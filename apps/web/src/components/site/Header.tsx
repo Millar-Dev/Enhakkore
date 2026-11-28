@@ -139,7 +139,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
         )}
       >
         {/* Phones and tablets */}
-        <div className="shell grid h-14 grid-cols-[1fr_auto_1fr] items-center md:h-16 lg:hidden">
+        <div className="shell grid h-14 grid-cols-[auto_1fr_auto] items-center md:h-16 lg:hidden">
           <div className="-ml-2 flex items-center">
             <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
@@ -158,6 +158,9 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
             <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
               {BELL}
               {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#e5484d] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
+            </Link>
+            <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10', isActive('/discovery') && 'text-clay-400')}>
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
             </Link>
             <Link href={status === 'authenticated' ? accountHref : '/signin?next=/account'} aria-label={status === 'authenticated' ? 'Account Centre' : 'Sign in'} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
               {status === 'authenticated' && user ? (
@@ -232,6 +235,10 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
                 {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#e5484d] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
               </Link>
             )}
+            <Link href="/discovery" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('ml-1 inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-bold', isActive('/discovery') ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-clay-400/70 text-clay-400 hover:bg-clay-400 hover:text-acacia-700')}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
+              Discover
+            </Link>
             {status === 'authenticated' && user ? (
               <Link href={accountHref} className="ml-1 inline-flex items-center gap-2 rounded-full border border-white/20 py-1 pl-1 pr-3 text-[0.8125rem] font-semibold hover:border-clay-400">
                 <Avatar name={user.name} src={user.avatarUrl} size="xs" />

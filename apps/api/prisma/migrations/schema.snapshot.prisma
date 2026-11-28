@@ -979,6 +979,15 @@ model Activity {
   endsAt               DateTime?
   timezone             String    @default("Africa/Dar_es_Salaam")
   recurrence           String?
+  /// ONE_TIME | RECURRING | ONGOING
+  scheduleType         String    @default("ONE_TIME")
+  /// RECURRING: JSON weekday numbers (0 = Sunday) for weekly / fortnightly repeats.
+  repeatDays           String    @default("[]")
+  /// WEEKLY | FORTNIGHTLY | MONTHLY | CUSTOM (dates listed one by one)
+  repeatEvery          String?
+  repeatUntil          DateTime?
+  /// Status before it was paused, so resuming puts it back.
+  pausedFrom           String?
   /// Applications close at this moment (UTC).
   registrationDeadline DateTime?
   eligibility          String?
@@ -1346,6 +1355,10 @@ model Enquiry {
   notifyError   String?
   internalNotes String?
   handledById   String?
+  /// Accept / decline decision: who, when and why (Account Centre "Processed").
+  decidedAt      DateTime?
+  decidedById    String?
+  decisionReason String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -2583,4 +2596,25 @@ model NiaUsage {
   count  Int    @default(0)
 
   @@unique([userId, day])
+}
+
+/// A team announcement sent to members as in-app notifications (and push where members allow it).
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String
+  link        String?
+  /// Notification type it is sent as, e.g. ANNOUNCEMENT, IMPACT_UPDATE, SYSTEM_ALERT.
+  type        String    @default("ANNOUNCEMENT")
+  /// JSON: { kind: ALL | COUNTRY | CITY | COMMUNITY | ACTIVITY | ROLE, value? }
+  audience    String    @default("{\"kind\":\"ALL\"}")
+  audienceLabel String?
+  /// SENT | WITHDRAWN
+  status      String    @default("SENT")
+  recipients  Int       @default(0)
+  createdById String
+  createdAt   DateTime  @default(now())
+  withdrawnAt DateTime?
+
+  @@index([createdAt])
 }

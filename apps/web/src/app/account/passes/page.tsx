@@ -1,45 +1,45 @@
 'use client';
 
-import Link from 'next/link';
+import { useState } from 'react';
+import { PASS_STATUS_LABELS } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
-import { PassCard, type PassView } from '@/components/public/PassCard';
+import { CardGrid, EmptyNote, FilterTabs, Loading, RecordCard, toneFor } from '@/components/account/RecordCards';
+import { passDate, type PassView } from '@/components/public/PassCard';
 import { useApi } from '@/lib/useApi';
 
-/** The member's Enhakkore Passes: confirmed entries to controlled events, trips and reservations. */
+const KIND: Record<string, string> = { EVENT: 'Event pass', ACTIVITY: 'Activity pass', TRIP: 'Trip pass', PLACE: 'Reservation pass', TOURNAMENT: 'Tournament pass' };
+
+/** My Passes: only passes actually issued — the organiser decides whether a listing needs one. */
 export default function PassesPage() {
-  const { data, error } = useApi<{ items: PassView[] }>('/passes/mine');
-  const active = data?.items.filter((pass) => pass.status === 'VALID' || pass.status === 'CHECKED_IN') ?? [];
-  const past = data?.items.filter((pass) => !active.includes(pass)) ?? [];
+  const { data, error } = useApi<{ items: (PassView & { image: string | null })[] }>('/passes/mine');
+  const [tab, setTab] = useState<'ALL' | 'UPCOMING' | 'USED'>('ALL');
+  const items = data?.items ?? [];
+  const upcoming = items.filter((pass) => pass.status === 'VALID');
+  const used = items.filter((pass) => pass.status === 'CHECKED_IN');
+  const shown = tab === 'ALL' ? items : tab === 'UPCOMING' ? upcoming : used;
   return (
-    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Enhakkore Pass">
-      <p className="max-w-2xl text-sm text-ink-muted">
-        A pass appears here when entry is controlled and your place is confirmed: paid or checked events, activities whose organiser uses check-in, confirmed trips and accepted hotel or restaurant reservations. Ordinary free activities do not need one.
-      </p>
-      {error && <p className="mt-4 text-sm text-[#b42318]">{error}</p>}
-      {!data && !error && <p className="mt-6 text-sm text-ink-muted">Loading…</p>}
-      {data && data.items.length === 0 && (
-        <div className="mt-6 rounded-2xl border border-dashed border-line bg-white p-6 text-sm text-ink-soft">
-          You have no passes yet. <Link href="/experiences" className="font-semibold text-acacia-700 underline">Find an experience</Link> or <Link href="/travel" className="font-semibold text-acacia-700 underline">see upcoming trips</Link>.
-        </div>
-      )}
-      {active.length > 0 && (
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {active.map((pass) => (
+    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My passes">
+      <p className="mb-4 max-w-2xl text-sm text-ink-muted">Passes and tickets issued to you for confirmed events, activities, trips and reservations that use entry control. Open one to show its QR code at the entrance.</p>
+      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'ALL', label: 'All', count: items.length }, { key: 'UPCOMING', label: 'Upcoming', count: upcoming.length }, { key: 'USED', label: 'Used', count: used.length }]} />
+      {!data ? <Loading error={error} /> : shown.length === 0 ? (
+        <EmptyNote text={items.length ? 'Nothing in this filter.' : "You don't have any passes yet."} links={items.length ? undefined : [{ href: '/discovery', label: 'Discover' }, { href: '/travel', label: 'See trips' }]} />
+      ) : (
+        <CardGrid>
+          {shown.map((pass) => (
             <li key={pass.id}>
-              <Link href={`/account/passes/${pass.reference}`} className="block h-full" aria-label={`Open pass ${pass.reference}`}>
-                <PassCard pass={pass} />
-              </Link>
+              <RecordCard
+                image={pass.image}
+                kind={KIND[pass.listingType] ?? 'Pass'}
+                status={pass.status === 'VALID' ? 'Upcoming' : pass.status === 'CHECKED_IN' ? 'Used' : PASS_STATUS_LABELS[pass.status] ?? pass.status}
+                tone={toneFor(pass.status === 'CHECKED_IN' ? 'USED' : pass.status === 'VALID' ? 'UPCOMING' : pass.status)}
+                title={pass.title}
+                href={`/account/passes/${pass.reference}`}
+                action="View pass"
+                lines={[<span>📅 {passDate(pass.startsAt)}</span>, pass.location && <span>📍 {pass.location}</span>, <span className="text-xs text-ink-faint">{pass.verification === 'QR' ? 'QR pass' : 'Checked by name'} · {pass.reference}</span>]}
+              />
             </li>
           ))}
-        </ul>
-      )}
-      {past.length > 0 && (
-        <section className="mt-10">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-ink-muted">Past and cancelled</h2>
-          <ul className="mt-3 grid gap-4 opacity-80 sm:grid-cols-2 lg:grid-cols-3">
-            {past.map((pass) => <li key={pass.id}><PassCard pass={pass} /></li>)}
-          </ul>
-        </section>
+        </CardGrid>
       )}
     </DashboardShell>
   );

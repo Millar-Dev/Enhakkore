@@ -103,7 +103,8 @@ export const MENU: MenuGroup[] = [
     items: [
       { href: '/admin/members', label: 'Member management', permission: 'members.view', keywords: 'users accounts suspend customers' },
       { href: '/admin/staff', label: 'Team & permissions', permission: 'staff.view', keywords: 'staff roles invite access' },
-      { href: '/admin/notifications', label: 'Notifications', permission: 'enquiries.view', keywords: 'whatsapp email delivery sent failed' },
+      { href: '/admin/announcements', label: 'Announcements', permission: 'homepage.view', keywords: 'broadcast notify members push message audience template' },
+      { href: '/admin/notifications', label: 'Notification delivery', permission: 'enquiries.view', keywords: 'whatsapp email delivery sent failed' },
       { href: '/admin/settings?group=contact', label: 'Contacts & social', permission: 'settings.view', keywords: 'whatsapp phone instagram tiktok email address' },
       { href: '/admin/settings', label: 'Website settings', permission: 'settings.view', keywords: 'brand logo seo legal terms privacy navigation menu' },
       { href: '/admin/settings?group=legal', label: 'Policies', permission: 'settings.view', keywords: 'terms privacy cookie gaming donation partner legal' },

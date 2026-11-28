@@ -34,6 +34,10 @@ export function SessionsBrowser() {
   const [form, setForm] = useState({ title: '', game: '', platform: 'Mobile', mode: 'ONLINE', sessionType: 'CASUAL', startsAt: '', capacity: 4, location: '', onlinePlatform: '', description: '' });
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    // Host & Organise → Gaming → Gaming Sessions opens the form directly.
+    if (new URLSearchParams(window.location.search).get('create') === '1') setCreating(true);
+  }, []);
+  useEffect(() => {
     const timer = window.setTimeout(() => api.get<{ items: SessionCard[] }>(`/public/gaming/sessions?mode=${mode}&game=${encodeURIComponent(game)}`).then((d) => setItems(d.items)).catch(() => setItems([])), 250);
     return () => window.clearTimeout(timer);
   }, [mode, game]);

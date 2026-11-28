@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import { NOTIFICATION_TOPICS } from '@enhakkore/shared';
 import { NotificationSettings } from '@/components/account/NotificationSettings';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui';
@@ -15,17 +16,16 @@ interface ActivityItem { id: string; action: string; label: string; title: strin
 const TABS = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
-  { key: 'messages', label: 'Messages' },
-  { key: 'requests', label: 'Requests' },
-  { key: 'updates', label: 'Updates' },
+  ...NOTIFICATION_TOPICS.map((topic) => ({ key: topic.key, label: topic.label })),
   { key: 'archived', label: 'Archived' },
 ] as const;
+const TOPIC_KEYS = new Set(NOTIFICATION_TOPICS.map((topic) => topic.key));
 const ACTIVITY_FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'communities', label: 'Communities' },
   { key: 'study', label: 'Study groups' },
   { key: 'gaming', label: 'Gaming' },
-  { key: 'events', label: 'Events & hosting' },
+  { key: 'events', label: 'Activities, events & hosting' },
   { key: 'trips', label: 'Trips' },
   { key: 'saved', label: 'Saved' },
 ];
@@ -46,7 +46,7 @@ function ago(iso: string) {
 export default function NotificationsPage() {
   const sectionParam = useQueryParam('section');
   const [section, setSection] = useState<'inbox' | 'activity' | 'settings'>('inbox');
-  const [tab, setTab] = useState<(typeof TABS)[number]['key']>('all');
+  const [tab, setTab] = useState<string>('all');
   const [q, setQ] = useState('');
   const [items, setItems] = useState<Note[] | null>(null);
   const [counts, setCounts] = useState<Counts>({ unread: 0, messages: 0, requests: 0, updates: 0 });
@@ -61,7 +61,7 @@ export default function NotificationsPage() {
 
   const load = useCallback(async (before?: string) => {
     try {
-      const data = await api.get<{ items: Note[]; counts: Counts; hasMore: boolean }>(`/me/notifications?tab=${tab}&q=${encodeURIComponent(q)}${before ? `&before=${encodeURIComponent(before)}` : ''}`);
+      const data = await api.get<{ items: Note[]; counts: Counts; hasMore: boolean }>(`/me/notifications?tab=${TOPIC_KEYS.has(tab) ? 'all' : tab}${TOPIC_KEYS.has(tab) ? `&topic=${tab}` : ''}&q=${encodeURIComponent(q)}${before ? `&before=${encodeURIComponent(before)}` : ''}`);
       setItems((current) => (before && current ? [...current, ...data.items] : data.items));
       setCounts(data.counts);
       setHasMore(data.hasMore);
@@ -84,6 +84,11 @@ export default function NotificationsPage() {
 
   async function mark(ids: string[] | undefined, read = true) {
     await api.post('/me/notifications/read', { ids, read }).catch(() => undefined);
+    void load();
+  }
+  async function remove(ids: string[] | undefined) {
+    if (!window.confirm(ids ? 'Delete this notification for good?' : 'Delete all archived notifications for good?')) return;
+    await api.post('/me/notifications/delete', ids ? { ids } : { allArchived: true }).catch(() => undefined);
     void load();
   }
   async function archive(ids: string[] | undefined, archiveIt = true, allRead = false) {
@@ -123,6 +128,7 @@ export default function NotificationsPage() {
               <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search notifications…" aria-label="Search notifications" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />
               <button type="button" onClick={() => mark(undefined)} className="h-11 rounded-full border border-line bg-white px-4 text-sm font-semibold">Mark all read</button>
               {tab !== 'archived' && <button type="button" onClick={() => archive(undefined, true, true)} className="h-11 rounded-full border border-line bg-white px-4 text-sm font-semibold">Clear read</button>}
+              {tab === 'archived' && items && items.length > 0 && <button type="button" onClick={() => remove(undefined)} className="h-11 rounded-full border border-danger/40 bg-white px-4 text-sm font-semibold text-danger">Delete all archived</button>}
             </div>
             {error && <p className="mt-3 text-sm text-danger">{error}</p>}
             <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
@@ -142,6 +148,7 @@ export default function NotificationsPage() {
                     {!note.read && <span className="h-2.5 w-2.5 rounded-full bg-clay-400" aria-label="Unread" />}
                     <button type="button" onClick={() => mark([note.id], !note.read)} className="inline-flex min-h-10 items-center px-1 text-ink-faint underline">{note.read ? 'Unread' : 'Read'}</button>
                     <button type="button" onClick={() => archive([note.id], !note.archived)} className="inline-flex min-h-10 items-center px-1 text-ink-faint underline">{note.archived ? 'Restore' : 'Archive'}</button>
+                    {note.archived && <button type="button" onClick={() => remove([note.id])} className="inline-flex min-h-10 items-center px-1 text-danger underline">Delete</button>}
                   </span>
                 </li>
               ))}

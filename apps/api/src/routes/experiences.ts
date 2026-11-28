@@ -722,6 +722,7 @@ experiencesMember.post(
     const session = await prisma.activitySession.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!session || !ACTIVITY_PUBLIC_STATUSES.includes(session.activity.status as any)) throw ApiError.notFound('That session is not available.');
     if (session.activity.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
+    if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
     const capacity = session.capacity ?? session.activity.capacity;
     const result = await prisma.$transaction(async (tx) => {
@@ -736,6 +737,7 @@ experiencesMember.post(
         : tx.sessionRegistration.create({ data: { sessionId: session.id, userId: req.auth!.id } });
     });
     await recordEngagement(req, 'ACTIVITY', session.activityId, 'REGISTER');
+    await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Registered for ${session.activity.title}`, link: `/activities/${session.activity.slug}`, subjectType: 'ACTIVITY', subjectId: session.activityId });
     await notify({
       userId: req.auth!.id,
       type: 'REGISTRATION_CONFIRMED',

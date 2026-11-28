@@ -29,9 +29,10 @@ export const ACTIVITY_STATUSES = [
   'REJECTED',
   'DRAFT',
   'ARCHIVED',
+  'PAUSED',
 ] as const;
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
-export const ACTIVITY_PUBLIC_STATUSES: ActivityStatus[] = ['PUBLISHED', 'FULL', 'COMPLETED', 'CANCELLED'];
+export const ACTIVITY_PUBLIC_STATUSES: ActivityStatus[] = ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED', 'CANCELLED'];
 
 export const EVENT_STATUSES = ['DRAFT', 'PUBLISHED', 'SOLD_OUT', 'COMPLETED', 'CANCELLED', 'ARCHIVED'] as const;
 export const EVENT_PUBLIC_STATUSES = ['PUBLISHED', 'SOLD_OUT', 'COMPLETED', 'CANCELLED'];
@@ -808,6 +809,10 @@ export const GAME_INVITE_DEFAULT_MINUTES = 10;
 /** Member activity (Activity Centre) labels. */
 export const MEMBER_ACTIVITY_LABELS: Record<string, string> = {
   JOINED_COMMUNITY: 'Joined a community',
+  JOINED_GROUP: 'Joined a group',
+  CREATED_GROUP: 'Created a group',
+  CREATED_ACTIVITY: 'Hosted an activity',
+  ACTIVITY_REGISTERED: 'Registered for an activity',
   CREATED_COMMUNITY: 'Created a community',
   JOINED_STUDY_GROUP: 'Joined a study group',
   CREATED_STUDY_GROUP: 'Created a study group',
@@ -840,3 +845,15 @@ export function ageFrom(dateOfBirth: string | Date | null | undefined, at = new 
 
 /** Usernames: 3–20 characters, lowercase letters, numbers, dot and underscore. */
 export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
+
+/** Notification filters in My Notifications (Phase 1H). Each maps to the notification types it shows. */
+export const NOTIFICATION_TOPICS: { key: string; label: string; types: string[] }[] = [
+  { key: 'messages', label: 'Messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST', 'CHAT_MESSAGE'] },
+  { key: 'friends', label: 'Friend Requests', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER', 'INVITATION'] },
+  { key: 'gaming', label: 'Gaming', types: ['GAMING_INVITE', 'TOURNAMENT_UPDATE', 'GAMING_SESSION'] },
+  { key: 'trips', label: 'Trips & Bookings', types: ['BOOKING_CONFIRMED', 'PAYMENT_CONFIRMED', 'PAYMENT_FAILED', 'TRIP_REMINDER', 'TRIP_UPDATE', 'TRIP_STATUS', 'ENQUIRY_RECEIVED', 'ENQUIRY_UPDATE', 'PASS_UPDATE'] },
+  { key: 'communities', label: 'Communities', types: ['COMMUNITY_ANNOUNCEMENT', 'NEARBY'] },
+  { key: 'study', label: 'Study Groups', types: ['STUDY_GROUP', 'SESSION_REMINDER'] },
+  { key: 'experiences', label: 'Experiences & Events', types: ['EVENT_CHANGE', 'REGISTRATION_RECEIVED', 'REGISTRATION_CONFIRMED', 'HOSTED_ACTIVITY', 'ORGANISER_APPROVAL', 'ORGANIZER_STATUS'] },
+  { key: 'impact', label: 'Impact & Announcements', types: ['ANNOUNCEMENT', 'IMPACT_UPDATE', 'SYSTEM_ALERT', 'PARTNERSHIP_UPDATE'] },
+];

@@ -55,6 +55,7 @@ const CONCEPTS: string[][] = [
   ['tourism', 'hospitality', 'travel', 'hotel management'],
   ['nutrition', 'diet', 'food science', 'dietetics'],
   ['fitness', 'sports science', 'exercise', 'physiotherapy', 'physio'],
+  ['running', 'jogging', 'jog', 'runner', 'marathon', 'fun run', '5k', '10k'],
 ];
 
 function stem(word: string) {
@@ -62,6 +63,8 @@ function stem(word: string) {
     .toLowerCase()
     .replace(/(ies)$/, 'y')
     .replace(/(ing|ers|er|ed|es|s)$/, '')
+    // running → run, jogging → jog, swimmer → swim (doubled consonant left by the suffix)
+    .replace(/([bdgklmnprt])\1$/, '$1')
     .replace(/[^a-z0-9]/g, '');
 }
 

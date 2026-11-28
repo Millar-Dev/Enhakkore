@@ -54,7 +54,23 @@ passesRouter.get(
   route(async (req, res) => {
     await syncPassesForUser(req.auth!.id);
     const passes = await prisma.pass.findMany({ where: { userId: req.auth!.id }, orderBy: [{ startsAt: 'asc' }] });
-    const items = passes.map(memberView);
+    // Pictures from the listing each pass admits to, for the My Passes cards.
+    const ids = (type: string) => passes.filter((pass) => pass.listingType === type).map((pass) => pass.listingId);
+    const [events, activities, trips, places, tournaments] = await Promise.all([
+      prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, poster: true } }),
+      prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, coverImage: true } }),
+      prisma.trip.findMany({ where: { id: { in: ids('TRIP') } }, select: { id: true, heroImage: true } }),
+      prisma.place.findMany({ where: { id: { in: ids('PLACE') } }, select: { id: true, coverImage: true } }),
+      prisma.tournament.findMany({ where: { id: { in: ids('TOURNAMENT') } }, select: { id: true, coverImage: true } }),
+    ]);
+    const images = new Map<string, string | null>([
+      ...events.map((row) => [`EVENT:${row.id}`, row.poster] as [string, string | null]),
+      ...activities.map((row) => [`ACTIVITY:${row.id}`, row.coverImage] as [string, string | null]),
+      ...trips.map((row) => [`TRIP:${row.id}`, row.heroImage] as [string, string | null]),
+      ...places.map((row) => [`PLACE:${row.id}`, row.coverImage] as [string, string | null]),
+      ...tournaments.map((row) => [`TOURNAMENT:${row.id}`, row.coverImage] as [string, string | null]),
+    ]);
+    const items = passes.map((pass) => ({ ...memberView(pass), image: images.get(`${pass.listingType}:${pass.listingId}`) ?? null }));
     const active = items.filter((pass) => pass.status === 'VALID' || pass.status === 'CHECKED_IN');
     res.json({ items: [...active, ...items.filter((pass) => !active.includes(pass))] });
   }),

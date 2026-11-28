@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { ADULT_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom } from '@enhakkore/shared';
+import { NOTIFICATION_TOPICS, ADULT_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -179,6 +179,7 @@ meRouter.get(
   route(async (req, res) => {
     const tab = z.enum(TABS).catch('all').parse(req.query.tab ?? 'all');
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 80) : '';
+    const topic = NOTIFICATION_TOPICS.find((item) => item.key === req.query.topic) ?? null;
     const take = Math.min(60, Number(req.query.limit ?? 40) || 40);
     const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
     const base = { userId: req.auth!.id };
@@ -187,6 +188,7 @@ meRouter.get(
       ...(tab === 'archived' ? { archivedAt: { not: null } } : { archivedAt: null }),
       ...(tab === 'unread' ? { read: false } : {}),
       ...(tab === 'messages' ? { category: 'MESSAGES' } : tab === 'requests' ? { category: 'REQUESTS' } : tab === 'updates' ? { category: 'UPDATES' } : {}),
+      ...(topic ? { type: { in: topic.types } } : {}),
       ...(q ? { OR: [{ title: textContains(q) }, { body: textContains(q) }] } : {}),
       ...(before && !Number.isNaN(before.getTime()) ? { createdAt: { lt: before } } : {}),
     };
@@ -218,6 +220,17 @@ meRouter.post(
   }),
 );
 
+/** Delete notifications for good (the member's own only). Essential security notices can be deleted too: they are copies, the account log keeps its own record. */
+meRouter.post(
+  '/notifications/delete',
+  route(async (req, res) => {
+    const input = z.object({ ids: z.array(z.string()).min(1).max(200).optional(), allArchived: z.boolean().optional() }).parse(req.body ?? {});
+    if (!input.ids && !input.allArchived) throw ApiError.badRequest('Choose what to delete.');
+    const removed = await prisma.notification.deleteMany({ where: { userId: req.auth!.id, ...(input.ids ? { id: { in: input.ids } } : { archivedAt: { not: null } }) } });
+    res.json({ ok: true, removed: removed.count });
+  }),
+);
+
 /** Archive (clear from the inbox) or bring back. Archiving also marks as read. */
 meRouter.post(
   '/notifications/archive',
@@ -238,11 +251,11 @@ meRouter.get(
   route(async (req, res) => {
     const filter = typeof req.query.filter === 'string' ? req.query.filter : 'all';
     const groups: Record<string, string[]> = {
-      communities: ['JOINED_COMMUNITY', 'CREATED_COMMUNITY'],
+      communities: ['JOINED_COMMUNITY', 'CREATED_COMMUNITY', 'JOINED_GROUP', 'CREATED_GROUP'],
       study: ['JOINED_STUDY_GROUP', 'CREATED_STUDY_GROUP'],
       gaming: ['TOURNAMENT_REGISTERED', 'TOURNAMENT_CREATED', 'TOURNAMENT_COMPLETED', 'FRIEND_ADDED', 'TEAM_CREATED', 'TEAM_JOINED', 'GAMING_SESSION_JOINED', 'GAMING_SESSION_CREATED'],
       trips: ['TRIP_JOINED'],
-      events: ['EVENT_REGISTERED', 'HOSTED_ACTIVITY'],
+      events: ['EVENT_REGISTERED', 'HOSTED_ACTIVITY', 'CREATED_ACTIVITY', 'ACTIVITY_REGISTERED'],
       saved: ['SAVED'],
     };
     const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;

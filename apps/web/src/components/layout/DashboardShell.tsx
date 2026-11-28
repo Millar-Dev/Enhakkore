@@ -155,9 +155,12 @@ export function DashboardShell({
 
 export const TRAVELLER_NAV: NavItem[] = [
   { href: '/account', label: 'Account Centre', exact: true },
-  { href: '/account/applications', label: 'My trips & payments' },
-  { href: '/account/enquiries', label: 'My reservations' },
-  { href: '/account/passes', label: 'Passes' },
+  { href: '/account/reservations', label: 'My reservations' },
+  { href: '/account/requests', label: 'Booking requests' },
+  { href: '/account/trips', label: 'My trips' },
+  { href: '/account/payments', label: 'Trip payments' },
+  { href: '/account/passes', label: 'My passes' },
+  { href: '/account/host', label: 'Host & organise' },
   { href: '/account/experiences', label: 'My experiences' },
   { href: '/account/study-groups', label: 'Study groups' },
   { href: '/account/gaming', label: 'Gaming Hub' },
@@ -165,7 +168,6 @@ export const TRAVELLER_NAV: NavItem[] = [
   { href: '/account/chats', label: 'Group chats' },
   { href: '/account/groups', label: 'Trip groups' },
   { href: '/account/notifications', label: 'Notifications' },
-  { href: '/account/hosting', label: 'Hosting' },
   { href: '/account/saved', label: 'Wishlist' },
   { href: '/account/profile', label: 'Profile & privacy' },
   { href: '/account/settings', label: 'Settings' },

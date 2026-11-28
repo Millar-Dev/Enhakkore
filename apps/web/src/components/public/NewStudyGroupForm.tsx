@@ -14,12 +14,13 @@ const COMMUNITY_CATEGORIES = ['Sports and Fitness', 'Gaming', 'Study and Learnin
  * Create a community or a study group. Published straight away; the creator
  * becomes its admin. Private groups are joined by invitation link or password.
  */
-export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' }) {
+export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GROUP' }) {
   const { status, user } = useSession();
   const router = useRouter();
   const study = kind === 'STUDY_GROUP';
   const back = study ? '/experiences/study-groups' : '/experiences/communities';
-  const next = study ? '/experiences/study-groups/new' : '/experiences/communities/new';
+  const next = study ? '/experiences/study-groups/new' : kind === 'GROUP' ? '/experiences/communities/new?kind=group' : '/experiences/communities/new';
+  const noun = study ? 'study group' : kind === 'GROUP' ? 'group' : 'community';
   const [place, setPlace] = useState({ country: user?.country ?? '', city: user?.city ?? '' });
   const [cover, setCover] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
@@ -35,7 +36,8 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' }) {
   return (
     <section className="shell max-w-2xl py-8 md:py-12">
       <Link href={back} className="text-sm font-semibold text-acacia-700">‹ {study ? 'Study groups' : 'Communities'}</Link>
-      <h1 className="mt-2 font-display text-3xl text-acacia-700">{study ? 'Create a study group' : 'Create a community'}</h1>
+      <h1 className="mt-2 font-display text-3xl text-acacia-700">{`Create a ${noun}`}</h1>
+      {!study && <p className="mt-2 text-sm text-ink-soft">{kind === 'GROUP' ? 'A group is organised around a specific purpose, programme or place — for example Dar es Salaam Runners.' : 'A community is a space for people with a shared interest to connect and share ideas, locally or globally — for example Global Running Community.'} <a href={kind === 'GROUP' ? '/experiences/communities/new' : '/experiences/communities/new?kind=group'} className="font-semibold text-acacia-700 underline">{kind === 'GROUP' ? 'Create a community instead' : 'Create a group instead'}</a></p>}
       <p className="mt-2 text-sm text-ink-muted">It is published straight away — no waiting for approval. The Enhakkore team is told and looks into anything that is reported.</p>
       {status !== 'authenticated' ? (
         <p className="mt-4 rounded-2xl border border-line bg-white p-5 text-sm text-ink-soft">
@@ -132,7 +134,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' }) {
           </fieldset>
           <p className="rounded-xl bg-sand p-3 text-xs text-ink-soft">You become the group admin: you can appoint moderators, create invitation links, mute or remove members and remove messages. Members appear by username; phone numbers and emails are never shown to them.</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <button disabled={busy} className="h-12 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">{busy ? 'Creating…' : study ? 'Create study group' : 'Create community'}</button>
+          <button disabled={busy} className="h-12 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">{busy ? 'Creating…' : `Create ${noun}`}</button>
         </form>
       )}
     </section>

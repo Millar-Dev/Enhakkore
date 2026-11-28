@@ -53,9 +53,11 @@ export interface NiaResult {
 
 /** Where things are in the member's account — used to answer "where do I find…" questions. */
 export const ACCOUNT_GUIDE: { keywords: string[]; title: string; link: string; help: string }[] = [
-  { keywords: ['trip', 'trips', 'arusha', 'my trips', 'booking status', 'itinerary'], title: 'My Trips', link: '/account/applications', help: 'Your trip bookings: upcoming, active and completed, with status and itinerary.' },
-  { keywords: ['payment', 'deposit', 'receipt', 'balance', 'pay'], title: 'My Trip Payments', link: '/account/applications', help: 'Open a trip to see the price, deposit, balance and upload a payment receipt.' },
-  { keywords: ['reservation', 'hotel', 'restaurant', 'venue', 'table', 'room'], title: 'My Reservations', link: '/account/enquiries', help: 'Hotel, restaurant and venue requests with their reference and status.' },
+  { keywords: ['trip', 'trips', 'arusha', 'my trips', 'booking status', 'itinerary'], title: 'My Trips', link: '/account/trips', help: 'Trips you booked that were accepted: upcoming and completed.' },
+  { keywords: ['payment', 'deposit', 'receipt', 'balance', 'pay'], title: 'My Trip Payments', link: '/account/payments', help: 'Verified payments, and deposits or balances still to complete.' },
+  { keywords: ['reservation', 'hotel', 'restaurant', 'venue', 'table', 'room'], title: 'My Reservations', link: '/account/reservations', help: 'Hotel, restaurant and venue reservations with their status.' },
+  { keywords: ['request', 'requests', 'pending', 'accepted', 'declined'], title: 'My Booking Requests', link: '/account/requests', help: 'Requests waiting for a decision (Pending) and decided ones (Processed).' },
+  { keywords: ['discover', 'near me', 'nearby', 'happening'], title: 'Discover', link: '/discovery', help: 'Activities, events, trips, communities, groups, study groups, gaming and places near your chosen city.' },
   { keywords: ['pass', 'ticket', 'qr', 'check-in'], title: 'My Passes', link: '/account/passes', help: 'Your Enhakkore Pass for confirmed events, trips and reservations.' },
   { keywords: ['wishlist', 'saved', 'favourite', 'favorite'], title: 'Wishlist', link: '/account/saved', help: 'Places, trips, events and activities you saved.' },
   { keywords: ['message', 'messages', 'dm', 'chat with', 'inbox'], title: 'My Messages', link: '/account/messages', help: 'Private one-to-one conversations with friends and members who follow you back.' },
@@ -65,7 +67,7 @@ export const ACCOUNT_GUIDE: { keywords: string[]; title: string; link: string; h
   { keywords: ['notification', 'notifications', 'alerts', 'quiet hours'], title: 'My Notifications', link: '/account/notifications', help: 'All your updates; switch types and push notifications on or off under Settings there.' },
   { keywords: ['profile', 'username', 'photo', 'privacy', 'date of birth'], title: 'Profile & privacy', link: '/account/profile', help: 'Edit your photo, name, username, interests and who sees each part of your profile.' },
   { keywords: ['password', 'security', 'sign out', 'sessions'], title: 'Settings', link: '/account/settings', help: 'Password, signed-in devices and preferences.' },
-  { keywords: ['host', 'organise', 'organize', 'create activity', 'create event'], title: 'Host & Organise', link: '/experiences/host', help: 'Apply as an organiser and publish your own activities.' },
+  { keywords: ['host', 'organise', 'organize', 'create activity', 'create event'], title: 'Host & Organise', link: '/account/host', help: 'Create and manage your activities, events, gaming, study groups and communities.' },
 ];
 
 export function guideFor(text: string) {
@@ -73,12 +75,39 @@ export function guideFor(text: string) {
   return ACCOUNT_GUIDE.filter((entry) => entry.keywords.some((keyword) => lower.includes(keyword))).slice(0, 3);
 }
 
+/** Chat words that say nothing about what to look for. */
+const STOP_WORDS = new Set(['the', 'and', 'for', 'find', 'show', 'look', 'looking', 'want', 'need', 'any', 'some', 'are', 'there', 'what', 'where', 'when', 'who', 'how', 'can', 'you', 'your', 'please', 'help', 'with', 'about', 'near', 'nearby', 'this', 'that', 'thi', 'week', 'weekend', 'today', 'tomorrow', 'good', 'best', 'recommend', 'suggest', 'tell', 'give', 'get', 'have', 'has', 'into', 'from', 'like', 'nia', 'hello', 'hey', 'thanks', 'thank']);
+
+const GREETING = /^(hi|hello|hey|habari|mambo|jambo|good (morning|afternoon|evening)|hi nia|hello nia)[\s!.,?]*$/i;
+
+/**
+ * The signed-in member's own records, for "where is my booking?" questions.
+ * Only their rows, read with the same rules as the Account Centre pages.
+ */
+export async function memberRecords(userId: string) {
+  const [requests, trips, reservations, passes] = await Promise.all([
+    prisma.booking.count({ where: { userId, channel: 'APPLICATION', status: 'APPLIED' } }).then(async (applied) => applied + (await prisma.enquiry.count({ where: { userId, status: { in: ['NEW', 'CONTACTED', 'AWAITING_BUSINESS', 'ALTERNATIVE_OFFERED', 'NEGOTIATING', 'AWAITING_VERIFICATION', 'AWAITING_AGREEMENT', 'IN_PROGRESS'] } } }))),
+    prisma.booking.findMany({ where: { userId, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } }, include: { trip: { select: { title: true } }, departure: { select: { startDate: true } } }, orderBy: { departure: { startDate: 'asc' } }, take: 5 }),
+    prisma.enquiry.findMany({ where: { userId, type: { in: ['ROOM', 'TABLE', 'VENUE', 'PLACE'] }, status: { notIn: ['SPAM'] } }, orderBy: { createdAt: 'desc' }, take: 5 }),
+    prisma.pass.count({ where: { userId, status: 'VALID' } }),
+  ]);
+  const day = (value: Date | null) => (value ? value.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Dar_es_Salaam' }) : 'date to be confirmed');
+  return {
+    pendingRequests: requests,
+    trips: trips.map((b) => ({ reference: b.reference, trip: b.trip.title, starts: day(b.departure.startDate), status: b.status === 'CONFIRMED' ? 'Confirmed' : 'Accepted, awaiting payment', outstanding: Math.max(0, b.totalAmount - b.amountPaid), currency: b.currency })),
+    reservations: reservations.map((e) => ({ reference: e.reference, title: e.subjectTitle ?? e.type, date: e.startDate ? day(e.startDate) : null, status: e.status })),
+    upcomingPasses: passes,
+  };
+}
+
+const ABOUT_ME = /\b(my|mine)\b.*\b(booking|bookings|trip|trips|reservation|reservations|request|requests|payment|payments|pass|passes|ticket)\b/i;
+
 /** Searches real, published Enhakkore records. */
 export async function searchPlatform(query: string, categories: string[], limit = 8): Promise<NiaResult[]> {
   const q = query.trim().slice(0, 120);
   if (!q) return [];
   const expanded = expandQuery(q);
-  const terms = [...new Set([...expanded.direct.filter((word) => word.length >= 3), ...expanded.related.filter((term) => !term.includes(' ')).slice(0, 6)])].slice(0, 8);
+  const terms = [...new Set([...expanded.direct.filter((word) => word.length >= 3 && !STOP_WORDS.has(word)), ...expanded.related.filter((term) => !term.includes(' ')).slice(0, 6)])].slice(0, 8);
   if (terms.length === 0) return [];
   const anyOf = (fields: string[]) => ({ OR: terms.flatMap((term) => fields.map((field) => ({ [field]: textContains(term) }))) });
   const on = (key: string) => categories.includes(key);
@@ -135,7 +164,8 @@ const SYSTEM = (categories: string[]) =>
     '- Availability, prices and bookings are confirmed by Enhakkore or the business, not by you. Never say something is booked, confirmed or paid.',
     '- You cannot take actions yourself. Cards under your reply may offer a button (save to wishlist, join a public group); the member decides.',
     '- You cannot see other members’ private information, messages or locations, and you never ask for passwords or payment details.',
-    '- Use the account_guide tool for "where do I find…" questions.',
+    '- Use the account_guide tool for "where do I find…" questions, and my_records (when available) for the member’s own bookings. Never guess a booking status.',
+    '- If the person is not signed in, you cannot see any bookings: tell them to sign in.',
     '- Keep replies short: two to four sentences, or a short list. Do not repeat every card — the member sees them.',
   ].join('\n');
 
@@ -143,14 +173,27 @@ const SYSTEM = (categories: string[]) =>
  * Asks Nia. Without an Anthropic key she still searches and answers in a fixed,
  * honest form; with one, Claude writes the reply from the same real results.
  */
-export async function askNia(message: string, history: { role: string; content: string }[], settings: NiaSettings) {
+export async function askNia(message: string, history: { role: string; content: string }[], settings: NiaSettings, userId: string | null = null) {
   const guide = guideFor(message);
   if (!niaAiConnected()) {
+    if (GREETING.test(message.trim())) {
+      return { reply: 'Hello! I’m Nia, Enhakkore’s assistant. Tell me what you are looking for — for example “jogging groups in Dar es Salaam”, “events this month” or “where are my trip payments?” — and I will search Enhakkore for you.', results: [], guide: [], ai: false };
+    }
+    if (ABOUT_ME.test(message)) {
+      if (!userId) return { reply: 'Sign in and I can tell you where your bookings, requests and passes stand. Your own records are private, so I only read them for you.', results: [], guide, ai: false };
+      const mine = await memberRecords(userId);
+      const lines = [
+        mine.trips.length ? `Trips: ${mine.trips.map((t) => `${t.trip} (${t.starts}) — ${t.status}`).join('; ')}.` : 'You have no accepted trips yet.',
+        `Booking requests waiting for a decision: ${mine.pendingRequests}.`,
+        mine.reservations.length ? `Latest reservations: ${mine.reservations.map((r) => `${r.title} (${r.reference})`).join('; ')}.` : null,
+        `Valid passes: ${mine.upcomingPasses}.`,
+      ].filter(Boolean);
+      return { reply: `Here is where your records stand. ${lines.join(' ')}`, results: [], guide: guide.length ? guide : guideFor('my trips requests'), ai: false };
+    }
     const results = await searchPlatform(message, settings.categories);
     const parts: string[] = [];
     if (guide.length) parts.push(guide.map((entry) => `${entry.title}: ${entry.help}`).join(' '));
     parts.push(results.length ? `Here is what I found on Enhakkore for “${message.slice(0, 60)}”.` : `I could not find anything on Enhakkore matching “${message.slice(0, 60)}”. Try other words, or browse Explore and Experiences.`);
-    parts.push('(My conversation features are not connected yet, so I can only search for now.)');
     return { reply: parts.join(' '), results, guide, ai: false };
   }
 
@@ -163,6 +206,13 @@ export async function askNia(message: string, history: { role: string; content: 
       description: 'Searches published Enhakkore records (places, experiences, trips, events, activities, communities, study groups, tournaments, gaming sessions). Returns real records only. Use specific words; call again with different words if the first search finds nothing.',
       input_schema: { type: 'object', properties: { query: { type: 'string', description: 'What to look for, in plain words.' }, areas: { type: 'array', items: { type: 'string', enum: settings.categories }, description: 'Optional: limit to these areas.' } }, required: ['query'] },
     },
+    ...(userId
+      ? [{
+          name: 'my_records',
+          description: 'The signed-in member’s own trips, pending booking requests, reservations and pass count. Use it when they ask about their bookings, requests, reservations, payments or passes.',
+          input_schema: { type: 'object' as const, properties: {} },
+        }]
+      : []),
     {
       name: 'account_guide',
       description: 'Where a feature is in the member’s account (trips, payments, reservations, passes, messages, study groups, gaming hub, notifications, profile, settings).',
@@ -201,6 +251,8 @@ export async function askNia(message: string, history: { role: string; content: 
         const results = await searchPlatform(String(input.query ?? message), areas);
         for (const result of results) found.set(`${result.type}:${result.id}`, result);
         toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(results.map((r) => ({ type: r.type, title: r.title, details: r.subtitle, link: r.link }))) || '[]' });
+      } else if (block.name === 'my_records' && userId) {
+        toolResults.push({ type: 'tool_result', tool_use_id: block.id, content: JSON.stringify(await memberRecords(userId)) });
       } else if (block.name === 'account_guide') {
         const entries = guideFor(String(input.topic ?? message));
         for (const entry of entries) guides.set(entry.link, entry);

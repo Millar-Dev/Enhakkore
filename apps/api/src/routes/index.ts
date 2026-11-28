@@ -31,6 +31,9 @@ import { niaAdmin, niaRouter } from './nia';
 import { gamingMember, gamingPublic } from './gaming';
 import { groupsMember, groupsPublic } from './groups';
 import { messagesRouter } from './messages';
+import { centreRouter } from './centre';
+import { discoverPublic } from './discover';
+import { hostRouter } from './host';
 
 export const apiRouter = Router();
 
@@ -105,4 +108,7 @@ apiRouter.use('/social', socialRouter);
 apiRouter.use('/gaming', gamingMember);
 apiRouter.use('/public', gamingPublic);
 apiRouter.use('/messages', messagesRouter);
+apiRouter.use('/account', centreRouter);
+apiRouter.use('/public', discoverPublic);
+apiRouter.use('/host', hostRouter);
 apiRouter.use('/cc', controlCentreRouter);

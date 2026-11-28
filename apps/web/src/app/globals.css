@@ -682,6 +682,10 @@ section + .band::before {
 @keyframes nia-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
 .nia-orb .nia-electron { animation: nia-orbit linear infinite; filter: drop-shadow(0 0 2px #f4d78f); }
 .nia-orb .nia-pulse { animation: nia-pulse 1.2s ease-in-out infinite; }
+/* Holding the Nia orb: a gold ring fills in over two seconds, then she can be dragged. */
+@keyframes nia-hold { from { --nia-hold: 0deg; } to { --nia-hold: 360deg; } }
+@property --nia-hold { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.nia-hold-ring { background: conic-gradient(#f4d78f var(--nia-hold), transparent 0); -webkit-mask: radial-gradient(circle, transparent 62%, #000 64%); mask: radial-gradient(circle, transparent 62%, #000 64%); animation: nia-hold linear forwards; }
 @media (prefers-reduced-motion: reduce) {
   .nia-orb .nia-electron, .nia-orb .nia-pulse { animation: none; }
 }

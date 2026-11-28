@@ -21,25 +21,26 @@ export default function AccountHome() {
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [unread, setUnread] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [pendingRequests, setPendingRequests] = useState(0);
   useEffect(() => {
     api.get<Application[]>('/community/applications').then(setApplications).catch(() => setApplications([]));
     api
       .get<{ items: { read: boolean }[]; unread?: number }>('/me/notifications')
       .then((data) => setUnread(data.unread ?? data.items.filter((item) => !item.read).length))
       .catch(() => undefined);
+    api.get<{ counts: { pending: number } }>('/account/requests').then((data) => setPendingRequests(data.counts.pending)).catch(() => undefined);
     api.get<{ counts: { unread: number } }>('/messages').then((data) => setUnreadMessages(data.counts.unread)).catch(() => undefined);
   }, []);
-  const openApplications = (applications ?? []).filter((item) => !['CANCELLED', 'DECLINED', 'COMPLETED'].includes(item.status)).length;
 
   /** The Account Centre, in groups — counts only where they are real. */
   const groups: { title: string; items: { href: string; label: string; icon: string; body: string; count?: number; badge?: string }[] }[] = [
     {
       title: 'Bookings & trips',
       items: [
-        { href: '/account/enquiries', label: 'My reservations', icon: '🛎️', body: 'Hotel, restaurant and venue requests, with status and reference.' },
-        { href: '/account/enquiries#other', label: 'My booking requests', icon: '✉️', body: 'Trip requests, event plans and other enquiries, with our replies.' },
-        { href: '/account/applications', label: 'My trips', icon: '🧭', body: 'Upcoming, active and completed trips, with status and itinerary.', count: openApplications },
-        { href: '/account/applications?view=payments', label: 'My trip payments', icon: '💳', body: 'Deposits, receipts, balances and payment status.' },
+        { href: '/account/reservations', label: 'My reservations', icon: '🛎️', body: 'Hotel, restaurant and venue requests, with status and reference.' },
+        { href: '/account/requests', label: 'My booking requests', icon: '✉️', body: 'Requests waiting for a decision, and processed ones.', count: pendingRequests },
+        { href: '/account/trips', label: 'My trips', icon: '🧭', body: 'Trips you booked that were accepted — upcoming and completed.' },
+        { href: '/account/payments', label: 'My trip payments', icon: '💳', body: 'Deposits, receipts, balances and payment status.' },
         { href: '/account/passes', label: 'My passes', icon: '🎟️', body: 'Enhakkore Pass for confirmed events, trips and reservations.' },
         { href: '/account/saved', label: 'Wishlist', icon: '❤️', body: 'Saved trips, places, events and activities.' },
       ],
@@ -68,7 +69,7 @@ export default function AccountHome() {
     {
       title: 'Host & organise',
       items: [
-        { href: '/experiences/host', label: 'Host & organise', icon: '🏁', body: 'Apply as an organiser and submit experiences.' },
+        { href: '/account/host', label: 'Host & organise', icon: '🏁', body: 'Create and manage activities, events, gaming and groups.' },
         { href: '/account/hosting', label: 'Activities you host', icon: '🗂️', body: 'Approve people who asked to join.' },
         { href: '/account/scanner', label: 'Check-in scanner', icon: '📷', body: 'Check people in at the entrance.' },
       ],

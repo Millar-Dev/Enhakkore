@@ -2,12 +2,13 @@ import type { Metadata } from 'next';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { NewGroupForm } from '@/components/public/NewStudyGroupForm';
 
-export const metadata: Metadata = { title: 'Create a community' };
+export const metadata: Metadata = { title: 'Create a community or group' };
 
-export default function NewCommunityPage() {
+export default async function NewCommunityPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
+  const { kind } = await searchParams;
   return (
     <PublicShell>
-      <NewGroupForm kind="COMMUNITY" />
+      <NewGroupForm kind={kind === 'group' ? 'GROUP' : 'COMMUNITY'} />
     </PublicShell>
   );
 }

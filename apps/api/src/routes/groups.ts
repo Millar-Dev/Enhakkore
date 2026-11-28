@@ -29,7 +29,7 @@ import { expandQuery, scoreText } from '../services/semantic';
 export const groupsMember = Router();
 export const groupsPublic = Router();
 
-const KINDS = ['COMMUNITY', 'STUDY_GROUP'] as const;
+const KINDS = ['COMMUNITY', 'STUDY_GROUP', 'GROUP'] as const;
 const createLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000,
   limit: env.isProduction ? 5 : 1000,
@@ -160,14 +160,14 @@ groupsMember.post(
         members: { create: { userId: user.id, role: 'ADMIN', status: 'ACTIVE' } },
       },
     });
-    const label = input.kind === 'STUDY_GROUP' ? 'study group' : 'community';
+    const label = input.kind === 'STUDY_GROUP' ? 'study group' : input.kind === 'GROUP' ? 'group' : 'community';
     await notifyStaff('communities.view', {
       type: 'ANNOUNCEMENT',
       title: `New ${label}: ${group.name}`,
       body: `${user.name} created a ${input.visibility.toLowerCase()} ${label}. It is live; review it if needed.`,
       link: `/admin/r/${input.kind === 'STUDY_GROUP' ? 'study-groups' : 'communities'}/${group.id}`,
     });
-    await recordActivity({ userId: user.id, action: input.kind === 'STUDY_GROUP' ? 'CREATED_STUDY_GROUP' : 'CREATED_COMMUNITY', title: `Created ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
+    await recordActivity({ userId: user.id, action: input.kind === 'STUDY_GROUP' ? 'CREATED_STUDY_GROUP' : input.kind === 'GROUP' ? 'CREATED_GROUP' : 'CREATED_COMMUNITY', title: `Created ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
     res.status(201).json({ slug: group.slug, id: group.id });
   }),
 );
@@ -210,7 +210,7 @@ groupsMember.post(
     await prisma.communityMember.upsert({ where: key, create: { communityId: group.id, userId: req.auth!.id, status: 'ACTIVE' }, update: { status: 'ACTIVE', joinedAt: new Date(), message: null } });
     const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: group.id } } });
     if (conversation) await prisma.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } }, create: { conversationId: conversation.id, userId: req.auth!.id }, update: {} });
-    await recordActivity({ userId: req.auth!.id, action: group.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
+    await recordActivity({ userId: req.auth!.id, action: group.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : group.kind === 'GROUP' ? 'JOINED_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
     res.json({ joined: true, status: 'ACTIVE', via });
   }),
 );

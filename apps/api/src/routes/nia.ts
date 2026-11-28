@@ -1,5 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { Router } from 'express';
+import rateLimit from 'express-rate-limit';
+import { env } from '../env';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { writeJsonSetting } from '../lib/json';
@@ -34,6 +36,62 @@ niaRouter.get(
       dailyLimit: settings.dailyLimit,
       usedToday: used,
     });
+  }),
+);
+
+const visitorLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: (req) => (req.auth ? 600 : env.isProduction ? 30 : 1000),
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: { code: 'nia_limit', message: 'You have asked Nia a lot in the last hour. Sign in or try again a little later.' } },
+});
+
+const history = (turns?: { role: 'USER' | 'NIA'; content: string }[]) => (turns ?? []).slice(-8);
+
+async function askSafely(message: string, turns: { role: string; content: string }[], settings: Awaited<ReturnType<typeof niaSettings>>, userId: string | null) {
+  try {
+    return await askNia(message, turns, settings, userId);
+  } catch (error) {
+    // Never pretend: say the service failed. Typed SDK errors carry the HTTP status.
+    const status = error instanceof Anthropic.APIError ? error.status : null;
+    console.error('[nia]', status, error instanceof Error ? error.message : error);
+    throw new ApiError(502, status === 429 ? 'Nia is very busy right now. Try again in a minute.' : 'Nia could not answer just now. Please try again.', 'nia_failed');
+  }
+}
+
+niaRouter.post(
+  '/ask',
+  visitorLimiter,
+  route(async (req, res) => {
+    const input = z.object({ message: z.string().trim().min(1, 'Ask Nia something.').max(1000), conversationId: z.string().min(5).nullable().optional(), history: z.array(z.object({ role: z.enum(['USER', 'NIA']), content: z.string().max(4000) })).max(12).optional() }).parse(req.body);
+    const settings = await niaSettings();
+    if (!settings.enabled || !settings.text) throw new ApiError(503, 'Nia is switched off at the moment.', 'nia_disabled');
+    // Visitors can ask too: public search only, nothing stored, limited per connection.
+    if (!req.auth) {
+      const answer = await askSafely(input.message, history(input.history), settings, null);
+      return res.json({ conversationId: null, reply: answer.reply, results: answer.results, guide: answer.guide, ai: answer.ai, usedToday: null, dailyLimit: null, signedIn: false });
+    }
+    // Usage limit: counted atomically per member per day, whether or not history is kept.
+    const usage = await prisma.niaUsage.upsert({ where: { userId_day: { userId: req.auth!.id, day: today() } }, create: { userId: req.auth!.id, day: today(), count: 1 }, update: { count: { increment: 1 } } });
+    if (usage.count > settings.dailyLimit) throw new ApiError(429, `You have reached today’s limit of ${settings.dailyLimit} questions to Nia. Try again tomorrow.`, 'nia_limit');
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { niaHistory: true } });
+
+    let conversation = input.conversationId && me.niaHistory ? await prisma.niaConversation.findFirst({ where: { id: input.conversationId, userId: req.auth!.id } }) : null;
+    const stored = conversation ? await prisma.niaMessage.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'asc' }, take: 20 }) : [];
+    // Without stored history (history off, or a new chat), the panel sends its recent turns instead.
+    const answer = await askSafely(input.message, stored.length ? stored : history(input.history), settings, req.auth!.id);
+    if (me.niaHistory) {
+      if (!conversation) conversation = await prisma.niaConversation.create({ data: { userId: req.auth!.id, title: input.message.slice(0, 60) } });
+      await prisma.niaMessage.createMany({
+        data: [
+          { conversationId: conversation.id, role: 'USER', content: input.message },
+          { conversationId: conversation.id, role: 'NIA', content: answer.reply, results: JSON.stringify(answer.results) },
+        ],
+      });
+      await prisma.niaConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
+    }
+    res.json({ conversationId: conversation?.id ?? null, reply: answer.reply, results: answer.results, guide: answer.guide, ai: answer.ai, usedToday: usage.count, dailyLimit: settings.dailyLimit });
   }),
 );
 
@@ -90,42 +148,6 @@ niaRouter.put(
     await prisma.user.update({ where: { id: req.auth!.id }, data: { niaHistory: input.enabled } });
     if (!input.enabled && input.deleteExisting) await prisma.niaConversation.deleteMany({ where: { userId: req.auth!.id } });
     res.json({ ok: true, history: input.enabled });
-  }),
-);
-
-niaRouter.post(
-  '/ask',
-  route(async (req, res) => {
-    const input = z.object({ message: z.string().trim().min(1, 'Ask Nia something.').max(1000), conversationId: z.string().min(5).nullable().optional() }).parse(req.body);
-    const settings = await niaSettings();
-    if (!settings.enabled || !settings.text) throw new ApiError(503, 'Nia is switched off at the moment.', 'nia_disabled');
-    // Usage limit: counted atomically per member per day, whether or not history is kept.
-    const usage = await prisma.niaUsage.upsert({ where: { userId_day: { userId: req.auth!.id, day: today() } }, create: { userId: req.auth!.id, day: today(), count: 1 }, update: { count: { increment: 1 } } });
-    if (usage.count > settings.dailyLimit) throw new ApiError(429, `You have reached today’s limit of ${settings.dailyLimit} questions to Nia. Try again tomorrow.`, 'nia_limit');
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { niaHistory: true } });
-
-    let conversation = input.conversationId && me.niaHistory ? await prisma.niaConversation.findFirst({ where: { id: input.conversationId, userId: req.auth!.id } }) : null;
-    const history = conversation ? await prisma.niaMessage.findMany({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'asc' }, take: 20 }) : [];
-    let answer: Awaited<ReturnType<typeof askNia>>;
-    try {
-      answer = await askNia(input.message, history, settings);
-    } catch (error) {
-      // Never pretend: say the service failed. Typed SDK errors carry the HTTP status.
-      const status = error instanceof Anthropic.APIError ? error.status : null;
-      console.error('[nia]', status, error instanceof Error ? error.message : error);
-      throw new ApiError(502, status === 429 ? 'Nia is very busy right now. Try again in a minute.' : 'Nia could not answer just now. Please try again.', 'nia_failed');
-    }
-    if (me.niaHistory) {
-      if (!conversation) conversation = await prisma.niaConversation.create({ data: { userId: req.auth!.id, title: input.message.slice(0, 60) } });
-      await prisma.niaMessage.createMany({
-        data: [
-          { conversationId: conversation.id, role: 'USER', content: input.message },
-          { conversationId: conversation.id, role: 'NIA', content: answer.reply, results: JSON.stringify(answer.results) },
-        ],
-      });
-      await prisma.niaConversation.update({ where: { id: conversation.id }, data: { updatedAt: new Date() } });
-    }
-    res.json({ conversationId: conversation?.id ?? null, reply: answer.reply, results: answer.results, guide: answer.guide, ai: answer.ai, usedToday: usage.count, dailyLimit: settings.dailyLimit });
   }),
 );
 

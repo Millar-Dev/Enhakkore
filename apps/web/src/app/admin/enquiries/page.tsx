@@ -10,6 +10,8 @@ import { useApi } from '@/lib/useApi';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Every enquiry from the website in one inbox. Reply on WhatsApp or by phone, then mark progress. */
+const PENDING = ['NEW', 'CONTACTED', 'AWAITING_BUSINESS', 'ALTERNATIVE_OFFERED', 'NEGOTIATING', 'AWAITING_VERIFICATION', 'AWAITING_AGREEMENT', 'IN_PROGRESS'];
+
 export default function EnquiriesPage() {
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
@@ -35,6 +37,21 @@ export default function EnquiriesPage() {
   const { data, reload } = useApi<{ items: any[]; statusCounts: Record<string, number> }>(`/cc/enquiries?pageSize=100${status ? `&status=${status}` : ''}${type ? `&type=${type}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const [open, setOpen] = useState<string | null>(null);
 
+  const decide = async (item: { id: string; type: string }, action: 'accept' | 'decline') => {
+    let reason: string | undefined;
+    if (action === 'accept' && ['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) && !window.confirm('Accept only after the hotel, restaurant or venue has confirmed it to you. The member will be told it is confirmed. Continue?')) return;
+    if (action === 'decline') {
+      const answer = window.prompt('Reason for declining (shown to the member, optional):', '');
+      if (answer === null) return;
+      reason = answer.trim() || undefined;
+    }
+    try {
+      await api.post(`/cc/enquiries/${item.id}/decision`, { action, reason });
+    } catch (caught) {
+      window.alert(caught instanceof Error ? caught.message : 'Could not save the decision.');
+    }
+    await reload();
+  };
   const update = async (id: string, body: Record<string, unknown>) => {
     await api.patch(`/cc/enquiries/${id}`, body);
     await reload();
@@ -90,6 +107,14 @@ export default function EnquiriesPage() {
                       <div className="rounded-lg border border-[#ecd9a8] bg-[#fdf8ec] p-3 text-xs text-ink-soft">
                         The team was not notified automatically{item.notifyError ? ` (${item.notifyError})` : ''}. The enquiry is safe here — follow it up from this screen.
                         <button className="ml-2 font-bold text-acacia-700 underline" onClick={() => retry(item.id)}>Try the automatic notice again</button>
+                      </div>
+                    )}
+                    {PENDING.includes(item.status) && (
+                      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white p-3">
+                        <span className="text-xs font-semibold text-ink-soft">Decision:</span>
+                        <button className={btn.green} onClick={() => decide(item, 'accept')}>{['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) ? 'Accept — confirmed with the business' : 'Accept request'}</button>
+                        <button className={btn.secondary} onClick={() => decide(item, 'decline')}>Decline…</button>
+                        <span className="w-full text-xs text-ink-muted">The member sees it move from Pending to Processed in My Booking Requests and gets a notification. If a colleague decides first, you will be told.</span>
                       </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2">

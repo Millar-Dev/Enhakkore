@@ -475,7 +475,7 @@ communityRouter.post(
     const activity = await prisma.activity.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'FULL'] } } });
     if (activity?.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (!activity) throw ApiError.notFound('That activity is not taking requests.');
-    if (activity.startsAt && !activity.recurrence && (activity.endsAt ?? activity.startsAt).getTime() < Date.now()) {
+    if (activity.startsAt && !activity.recurrence && activity.scheduleType === 'ONE_TIME' && (activity.endsAt ?? activity.startsAt).getTime() < Date.now()) {
       throw ApiError.unprocessable('This activity has already happened.');
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
@@ -487,6 +487,7 @@ communityRouter.post(
     if (activity.organiserUserId) {
       await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New request · ${activity.title}`, body: `${req.auth!.name} would like to join.`, link: '/account/hosting' });
     }
+    await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Asked to join ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
     res.status(201).json({ status: participant.status });
   }),
 );
@@ -831,7 +832,7 @@ communityRouter.get(
     ]);
     res.json([
       ...trips.map((row) => ({ itemType: 'TRIP', itemId: row.id, title: row.title, href: `/travel/${row.slug}`, image: row.heroImage })),
-      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/discover/${row.slug}`, image: row.coverImage })),
+      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/explore/${row.slug}`, image: row.coverImage })),
       ...experiences.map((row) => ({ itemType: 'EXPERIENCE', itemId: row.id, title: row.title, href: `/experiences/${row.slug}`, image: row.coverImage })),
       ...events.map((row) => ({ itemType: 'EVENT', itemId: row.id, title: row.title, href: `/events/${row.slug}`, image: row.poster })),
       ...activities.map((row) => ({ itemType: 'ACTIVITY', itemId: row.id, title: row.title, href: `/activities/${row.slug}`, image: row.coverImage })),

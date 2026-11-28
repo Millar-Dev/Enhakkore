@@ -12,6 +12,7 @@ import { r8AdminRouter } from './r8Admin';
  * The control centre's API. Every route requires a signed-in team member, and
  * every route then checks the specific permission it needs.
  */
+import { announcementsRouter } from './announcements';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -20,5 +21,6 @@ controlCentreRouter.use('/finance', financeRouter);
 controlCentreRouter.use('/people', peopleRouter);
 controlCentreRouter.use(ccExperiencesRouter);
 controlCentreRouter.use(r8AdminRouter);
+controlCentreRouter.use(announcementsRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

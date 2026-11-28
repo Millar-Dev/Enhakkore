@@ -13,6 +13,7 @@ import { audit } from '../../services/audit';
 import { confirmBooking } from '../../services/bookings';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { notify } from '../../services/notifications';
+import { ENQUIRY_PENDING, enquiryState } from '../centre';
 
 /**
  * Day-to-day operations: enquiries, trip applications and their payments,
@@ -61,9 +62,10 @@ operationsRouter.patch(
       })
       .parse(req.body);
     const before = await prisma.enquiry.findUniqueOrThrow({ where: { id: req.params.id } });
+    const deciding = input.status && input.status !== before.status && enquiryState(input.status) !== 'PENDING' && enquiryState(before.status) === 'PENDING';
     const enquiry = await prisma.enquiry.update({
       where: { id: before.id },
-      data: { ...input, handledById: req.auth!.id },
+      data: { ...input, handledById: req.auth!.id, ...(deciding ? { decidedAt: new Date(), decidedById: req.auth!.id } : {}) },
     });
     await audit(req, {
       action: 'update',
@@ -81,6 +83,51 @@ operationsRouter.patch(
         title: `${enquiry.reference}: ${enquiryStatusLabel(enquiry.type, input.status)}`,
         body: enquiry.subjectTitle ?? 'Your enquiry was updated.',
         link: '/account/enquiries',
+      });
+    }
+    res.json(enquiry);
+  }),
+);
+
+/**
+ * Accept or decline a booking request in one step. The update only applies
+ * while the request is still pending, so two people pressing Accept and
+ * Decline at the same moment cannot both win: the second gets a clear 409.
+ */
+operationsRouter.post(
+  '/enquiries/:id/decision',
+  route(async (req, res) => {
+    assertPermission(req, 'enquiries.edit');
+    const input = z.object({ action: z.enum(['accept', 'decline']), reason: z.string().trim().max(1000).optional() }).parse(req.body);
+    const before = await prisma.enquiry.findUniqueOrThrow({ where: { id: req.params.id } });
+    const reservation = ['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(before.type);
+    const status = input.action === 'accept' ? (reservation ? 'CONFIRMED' : 'APPROVED') : 'DECLINED';
+    const now = new Date();
+    const changed = await prisma.enquiry.updateMany({
+      where: { id: before.id, status: { in: ENQUIRY_PENDING } },
+      data: { status, decidedAt: now, decidedById: req.auth!.id, handledById: req.auth!.id, decisionReason: input.reason ?? null },
+    });
+    if (changed.count === 0) throw new ApiError(409, 'Someone has already decided this request. Refresh to see its current status.', 'already_decided');
+    const enquiry = await prisma.enquiry.findUniqueOrThrow({ where: { id: before.id } });
+    await audit(req, {
+      action: 'status',
+      entityType: 'enquiries',
+      entityId: enquiry.id,
+      summary: `${input.action === 'accept' ? 'Accepted' : 'Declined'} request ${enquiry.reference}`,
+      before: { status: before.status },
+      after: { status, ...(input.reason ? { reason: input.reason } : {}) },
+    });
+    if (enquiry.userId) {
+      const accepted = input.action === 'accept';
+      await notify({
+        userId: enquiry.userId,
+        type: 'ENQUIRY_UPDATE',
+        title: `${enquiry.reference}: ${accepted ? (reservation ? 'Reservation confirmed' : 'Request accepted') : 'Request declined'}`,
+        body: accepted
+          ? `${enquiry.subjectTitle ?? 'Your request'} was accepted.${reservation ? ' It is now in My Reservations.' : ' The team will contact you about the next steps.'}`
+          : input.reason ?? `${enquiry.subjectTitle ?? 'Your request'} could not be accepted.`,
+        link: accepted && reservation ? '/account/reservations' : '/account/requests?tab=processed',
+        dedupeKey: `enquiry-decision:${enquiry.id}`,
       });
     }
     res.json(enquiry);
@@ -157,10 +204,15 @@ operationsRouter.get(
 );
 
 /** Returns seats to the departure and takes the traveller out of the group. */
-async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string) {
+async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
   await prisma.$transaction(async (tx) => {
     const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
-    await tx.booking.update({ where: { id: booking.id }, data: { status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED' } });
+    // Guarded so two people cancelling or declining at once cannot release the seats twice.
+    const moved = await tx.booking.updateMany({
+      where: { id: booking.id, status: { notIn: ['DECLINED', 'CANCELLED', 'REFUNDED', 'COMPLETED'] } },
+      data: { status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED', ...(actorId && status === 'DECLINED' ? { reviewedById: actorId, reviewedAt: new Date() } : {}) },
+    });
+    if (moved.count === 0) throw new ApiError(409, 'This booking was already closed by someone else. Refresh to see its current status.', 'already_decided');
     const seatsBooked = Math.max(0, departure.seatsBooked - booking.travellers);
     await tx.tripDate.update({
       where: { id: departure.id },
@@ -206,10 +258,11 @@ operationsRouter.post(
 
     const link = `/account/applications/${booking.reference}`;
     if (action === 'approve') {
-      await prisma.booking.update({ where: { id: booking.id }, data: { status: 'PENDING_PAYMENT', reviewedById: req.auth!.id, reviewedAt: new Date() } });
+      const moved = await prisma.booking.updateMany({ where: { id: booking.id, status: 'APPLIED' }, data: { status: 'PENDING_PAYMENT', reviewedById: req.auth!.id, reviewedAt: new Date() } });
+      if (moved.count === 0) throw new ApiError(409, 'Someone has already decided this application. Refresh to see its current status.', 'already_decided');
       await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Application approved · ${booking.trip.title}`, body: 'Your place is held. Follow the payment instructions on your booking to confirm it.', link });
     } else if (action === 'decline') {
-      await releaseSeats(booking, 'DECLINED', reason ?? 'Declined');
+      await releaseSeats(booking, 'DECLINED', reason ?? 'Declined', req.auth!.id);
       await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Application not accepted · ${booking.trip.title}`, body: reason ?? 'Contact Enhakkore on WhatsApp for details.', link });
     } else if (action === 'confirm') {
       await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date() } });
