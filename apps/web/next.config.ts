@@ -67,8 +67,7 @@ const nextConfig: NextConfig = {
       { source: '/operators/:slug', destination: '/contact', permanent: false },
       { source: '/organizer', destination: '/account', permanent: false },
       { source: '/organizer/:path*', destination: '/account', permanent: false },
-      { source: '/account/trips', destination: '/account/applications', permanent: false },
-      { source: '/account/bookings/:ref', destination: '/account/applications', permanent: false },
+      { source: '/account/bookings/:ref', destination: '/account/applications/:ref', permanent: false },
     ];
   },
   async headers() {

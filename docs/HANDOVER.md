@@ -200,6 +200,69 @@ Travel, Gaming, Communities and Search), and a navy-and-gold control centre.
 - **Tested:** 159 API tests (SQLite and PostgreSQL with migrations), 44 browser checks
   of the new journeys, 504 layout runs of the new pages.
 
+## R9 — Notifications, Host & Organise, Discover, booking pages, Nia
+
+**Account Centre: Bookings & trips.** Six separate pages, each reading the member's own existing records. Nothing is copied: one booking shown in Requests, Trips and Payments is the same row.
+
+- **My Reservations** (`/account/reservations`): All, Upcoming, Completed.
+- **My Booking Requests** (`/account/requests`): Pending and Processed.
+- **My Trips** (`/account/trips`): All, Upcoming, Completed.
+- **My Trip Payments** (`/account/payments`): To complete and Paid. Only verified payments show as paid.
+- **My Passes** (`/account/passes`): All, Upcoming, Used.
+- **Wishlist** (`/account/saved`): picture cards with a heart to unsave.
+
+Every page has a plain empty state.
+
+**Request workflow.**
+- The admin Accept and Decline buttons only work while a request is pending, so two people deciding at once cannot both succeed; the second gets a clear message.
+- Who decided, when and why is stored, and the member is notified once.
+- Trip application approval is protected the same way, and seats can no longer be released twice.
+
+**Host & Organise** (`/account/host`).
+- One dashboard: live activities, requests waiting, participants, check-ins, events, trips, gaming, groups.
+- **Create New** has exactly six categories; Gaming opens Sessions and Tournaments.
+- A four-step activity wizard: Details → Schedule → Settings → Publish.
+  - Schedules: one-time, recurring (weekly or fortnightly on chosen days, monthly, or chosen dates; one session per date) or ongoing.
+  - Save as a draft or publish.
+  - Paid activities, or those over 50 places, are reviewed by the team first.
+- Managing an activity: publish, unpublish, pause, resume, cancel, complete; cancel a single date; add dates; edit (participants are told when the time or place changes); announcements; approve or waitlist; attendance by name with no double check-in; QR scanner; CSV export with no contact details.
+- Members can now create a **Group** as well as a Community.
+
+**Discover** (`/discovery`). Discover sits in the header immediately left of the account icon, on phones and computers.
+- The page has a location picker (Dar es Salaam by default and no GPS prompt), a universal search with synonyms ("jogging" finds "jog" and "running"), eight category shortcuts and filters for date, price, online or in person, and availability.
+- Sections: Happening near you, Recommended (from profile interests), Trips & tours, Popular communities & groups (real member counts), Explore more (place categories in the city), and Beyond your location.
+- Join on public groups works directly. A visitor who tries to join or save is sent to sign in and brought back to the same page.
+
+**Notifications.**
+- Filters: All, Unread, Messages, Friend Requests, Gaming, Trips & Bookings, Communities, Study Groups, Experiences & Events, Impact & Announcements, plus Archived.
+- Archived notifications can be deleted.
+- New admin **Announcements** module: audience, category, reach preview, templates, delivered and opened counts, withdraw.
+
+**Nia.**
+- **Why she seemed broken:** the orb was on the left and only linked to a separate page, and asking required signing in.
+- **Now:**
+  - She sits on the right, opens a compact panel (about 80% of a phone's width, never full screen), and can be held two seconds and dragged; her position is remembered.
+  - Visitors can ask.
+  - Members can ask about their own bookings.
+  - Voice input is shown for review before sending, and microphone errors are explained.
+  - She answers greetings in search mode instead of saying "nothing found".
+
+**Database.**
+- Migration `20261128174102_host_discover_requests` is additive only: activity schedule fields, enquiry decision fields and the Announcement table.
+- A stale web redirect from `/account/trips` to `/account/applications` was removed.
+
+**Tests.**
+- API: 167 of 167 pass on SQLite and on PostgreSQL. 8 new tests cover accept and decline races, request → trip → payment, recurring schedules, the hosted activity life cycle, Discover filters, Nia for visitors and announcements.
+- Browser: 29 of 29 new checks pass (Nia panel and drag, Discover, the six pages through admin accept and decline, the hosting wizard, notification filters), plus 49 of 49 from the previous round.
+- Layout: 357 runs at phone, tablet and desktop sizes, landscape, 125% zoom and 150% text, with 0 issues.
+
+**Still limited, honestly.**
+- Events created by members are stored as activities with an event category; the separate Event records stay team-managed.
+- Co-hosts are not built yet.
+- Trips & Tours in Create New goes to the organiser application, because trips are reviewed by the travel team.
+- Distance filtering needs coordinates, which only places have.
+- SMS and WhatsApp to members are not connected.
+
 ## 3. What still needs you (approval, accounts or decisions)
 
 1. **Create your founder (Super Admin) account — once.** No default admin

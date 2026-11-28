@@ -550,6 +550,63 @@ per member, and which areas she searches; usage counts (no question text). Conve
 needs `ANTHROPIC_API_KEY` on the API (optional `NIA_MODEL`); without it Nia searches and
 lists real results only. Voice uses the member's browser (not every browser can).
 
+## 44. Booking requests: accept or decline
+
+Menu → **Operations → Enquiries**. Open a request that is still waiting. Two buttons:
+
+- **Accept**. For a hotel, restaurant or venue the button says **Accept — confirmed with the business**: press it only after the business has confirmed. The member sees the request move from *Pending* to *Processed → Accepted*. A reservation then shows as **Confirmed** in their **My Reservations**.
+- **Decline…**. You can type a reason; the member sees it.
+
+If a colleague decided first, you are told ("Someone has already decided this request") and nothing changes. Who decided, when and why is kept, and the audit log records it. Trip applications work the same way under **Trip applications**: once approved, the same booking appears in the member's **My Trips**, and its deposit or balance under **My Trip Payments**. Record money in **Trip applications → Record payment**: only recorded (verified) payments are ever shown to members as paid.
+
+*Accepted* means the request was agreed; *Completed* means the trip or stay has happened.
+
+## 45. Activities members host (Host & Organise)
+
+Members create activities and events in **Account → Host & organise → Create new**. There are six categories: Activities, Events, Trips & Tours, Gaming, Study Groups, and Communities & Groups. Gaming opens Gaming Sessions and Tournaments.
+
+- **Publishing.** Free activities of up to 50 people go live straight away, and the team gets a bell notification ("New activity published"). **Paid** activities, and those with more than 50 places, wait as *Pending review* in **Experiences → Activities** until you publish them.
+- **Schedules.** An activity can be one-time, recurring (weekly or fortnightly on chosen days, monthly, or on chosen dates) or ongoing. Each date of a recurring programme is a separate session with its own registrations and attendance. When the organiser cancels one date, only that date is cancelled and only the people registered for it are told.
+- **States.** Draft → Published → Paused / Cancelled / Completed. Paused activities stay visible but take no registrations.
+- **Organiser tools.** Approve, waitlist or decline requests; send an announcement; edit (a change of meeting place notifies participants); mark attendance by name or scan QR passes; export a participants CSV (names and usernames only, no phone numbers or emails).
+- **Your control.** You can still edit, archive or reject any activity in **Experiences → Activities**. The organiser's phone number is visible to the team only.
+
+Registering for an activity never makes someone a member of a community or group, and joining a group never registers anyone for an activity.
+
+## 46. Discover
+
+**Discover** (in the header, just left of the account icon) is built from the same records as everything else: activities, events, trips, communities, groups, study groups, gaming and places.
+
+- It starts in the member's own city, or Dar es Salaam for visitors. GPS is only used if the visitor chooses it in the location picker.
+- Ranking takes into account how well a listing matches the search, the chosen city, how soon it starts, real member counts and real reviews. Page views do not count.
+- **Spaces left** is the capacity minus real registrations. A **rating** appears only when published reviews exist.
+
+To keep something off Discover, unpublish or archive it.
+
+## 47. Announcements
+
+Menu → **People & settings → Announcements**.
+
+1. Write a title and message.
+2. Choose a category: Announcement, Impact update, System notice and others. It decides which notification filter members find it under.
+3. Choose who receives it: all members, a country, a city, a community or group (by its slug), an activity's participants, travellers on one departure, or the team only. The page shows how many people that reaches before you send.
+
+Every recipient gets it in **My Notifications**, plus a push where they allowed push and have that type switched on. The list shows how many inboxes received it and how many people opened it. These are real counts.
+
+**Withdraw** removes it from every inbox. A push already shown on a phone cannot be recalled. **Save as template** keeps wording you reuse.
+
+SMS and WhatsApp messages to members are not connected.
+
+## 48. Nia: what changed
+
+- Nia is a small navy-and-gold orb on the **right** of every public page, above the bottom bar on phones.
+- A **tap** opens a compact chat panel beside it.
+- **Holding for about two seconds** lets the member drag her anywhere; the position is remembered on that device. The panel's ⋯ menu offers the same move without dragging.
+- **Visitors can ask without signing in.** They get public search only, nothing is stored, and there is a limit per hour.
+- Signed-in members can also ask about their own trips, requests, reservations and passes. Nia reads only their own records.
+- **Voice input** writes what was heard into the box so the member can check it before sending.
+- Without `ANTHROPIC_API_KEY` Nia is in **search mode**: she answers greetings, finds real listings and reports the member's records, but cannot hold a free conversation.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

@@ -460,8 +460,9 @@ describe('1C Nia', () => {
     assert.equal(config.body.aiConnected, false);
     const asked = await api.request('POST', '/nia/ask', { token: m.token, body: { message: 'Where do I find my trips?' } });
     assert.equal(asked.status, 200, JSON.stringify(asked.body));
-    assert.match(asked.body.reply, /not connected/);
-    assert.ok(asked.body.guide.some((g: { link: string }) => g.link === '/account/applications'));
+    assert.equal(asked.body.ai, false, 'search mode, said plainly in the config');
+    assert.match(asked.body.reply, /records stand|trips/i);
+    assert.ok(asked.body.guide.some((g: { link: string }) => g.link === '/account/trips'));
     assert.ok(asked.body.conversationId, 'history kept by default');
     const renamed = await api.request('PATCH', `/nia/conversations/${asked.body.conversationId}`, { token: m.token, body: { title: 'Trips' } });
     assert.equal(renamed.status, 200);

@@ -63,7 +63,7 @@ export default function HostDashboard() {
                   {a.coverImage ? <img src={a.coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-xl" aria-hidden>🏃</span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{a.title}</span>
-                    <span className="block text-xs text-ink-muted">{a.scheduleType === 'RECURRING' ? 'Next: ' : ''}{day(a.startsAt)} · {a.approved}{a.capacity ? ` / ${a.capacity}` : ''} participants{a.waiting ? ` · ${a.waiting} waiting` : ''}</span>
+                    <span className="block text-xs text-ink-muted [overflow-wrap:anywhere]">{a.scheduleType === 'RECURRING' ? 'Next: ' : ''}{day(a.startsAt)} · {a.approved}{a.capacity ? ` / ${a.capacity}` : ''} participants{a.waiting ? ` · ${a.waiting} waiting` : ''}</span>
                     {a.reviewNotes && <span className="block text-xs text-[#9a6700]">{a.reviewNotes}</span>}
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${TONE[a.status] ?? 'bg-sand'}`}>{STATUS_LABELS[a.status] ?? a.status}</span>

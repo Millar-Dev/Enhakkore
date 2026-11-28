@@ -25,14 +25,14 @@ export default function CreateNewPage() {
             {option.href ? (
               <Link href={option.href} className="flex min-h-[4.5rem] items-center gap-4 rounded-2xl border border-line bg-white p-4 hover:border-clay-400">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-2xl" aria-hidden>{option.icon}</span>
-                <span className="min-w-0 flex-1"><span className="block font-bold text-ink">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-bold text-ink [overflow-wrap:anywhere]">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
                 <span className="text-ink-faint" aria-hidden>›</span>
               </Link>
             ) : (
               <>
                 <button type="button" aria-expanded={open === option.key} onClick={() => setOpen(open === option.key ? null : option.key)} className={`flex min-h-[4.5rem] w-full items-center gap-4 rounded-2xl border bg-white p-4 text-left hover:border-clay-400 ${open === option.key ? 'border-clay-400' : 'border-line'}`}>
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-2xl" aria-hidden>{option.icon}</span>
-                  <span className="min-w-0 flex-1"><span className="block font-bold text-ink">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-bold text-ink [overflow-wrap:anywhere]">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
                   <span className="text-ink-faint" aria-hidden>{open === option.key ? '⌃' : '⌄'}</span>
                 </button>
                 {open === option.key && (

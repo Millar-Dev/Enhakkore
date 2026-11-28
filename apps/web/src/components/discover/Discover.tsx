@@ -119,7 +119,7 @@ function Row({ title, sub, cards, seeAll, render }: { title: string; sub?: strin
           <h2 className="text-xl font-bold text-white md:text-2xl">{title}</h2>
           {sub && <p className="text-sm text-white/65">{sub}</p>}
         </div>
-        {seeAll && <Link href={seeAll} className="shrink-0 text-sm font-bold text-[#f4d78f]">See all →</Link>}
+        {seeAll && <Link href={seeAll} className="inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-bold text-[#f4d78f]">See all →</Link>}
       </div>
       <ul className="no-scrollbar -mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-4">
         {cards.map((card) => <li key={`${card.type}-${card.id}`} className="w-[78%] max-w-[20rem] shrink-0 snap-start sm:w-[45%] md:w-auto md:max-w-none">{render(card)}</li>)}

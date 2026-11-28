@@ -141,28 +141,28 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
         {/* Phones and tablets */}
         <div className="shell grid h-14 grid-cols-[auto_1fr_auto] items-center md:h-16 lg:hidden">
           <div className="-ml-2 flex items-center">
-            <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+            <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
             </button>
-            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
               <Icon.search size={21} />
             </button>
           </div>
-          <Link href="/" aria-label={`${brandName} — home`} className="flex justify-self-center">
+          <Link href="/" aria-label={`${brandName} — home`} className="flex min-w-[3rem] justify-self-center">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={emblem} alt="" width={64} height={45} className="h-11 w-auto max-w-full object-contain md:h-12" />
           </Link>
           <div className="-mr-2 flex items-center justify-end">
-            <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+            <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
               {BELL}
               {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#e5484d] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
             </Link>
-            <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10', isActive('/discovery') && 'text-clay-400')}>
+            <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10', isActive('/discovery') && 'text-clay-400')}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
             </Link>
-            <Link href={status === 'authenticated' ? accountHref : '/signin?next=/account'} aria-label={status === 'authenticated' ? 'Account Centre' : 'Sign in'} className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+            <Link href={status === 'authenticated' ? accountHref : '/signin?next=/account'} aria-label={status === 'authenticated' ? 'Account Centre' : 'Sign in'} className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
               {status === 'authenticated' && user ? (
                 <span className="rounded-full ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xs" /></span>
               ) : (
