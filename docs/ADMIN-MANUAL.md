@@ -646,6 +646,72 @@ Imported places are real, never demo. Once you have confirmed the details with a
 
 **How much at once.** The public map services allow one search at a time. Work city by city; a search covers up to 500 places.
 
+## 50. Communities, groups and their chats
+
+**Creating a group.**
+- Every community, group or study group a member creates is **live at once**. There is no approval step, and the team gets a bell notice.
+- When creating one, the member chooses how people join:
+  - **Public — join instantly:** one tap, and they are straight in the chat.
+  - **Public — admins approve new members:** people ask; the group's admins and moderators see **Join requests** on the group page and accept or decline.
+  - **Private:** joined with an invitation link or the group password.
+
+**Joining.** As soon as someone joins, the group chat opens for them. Members see **Open chat** and **＋ Invite** on the group page. Invite uses the phone's share sheet, or copies the link; for a private group it creates a 7-day invitation link.
+
+**Your view.** Menu → **Communities & groups** lists every community, group and study group with:
+- its join type, member count and waiting requests;
+- when it was created;
+- a **Latest joins** feed.
+
+Restrict, suspend or restore any group from there. Communities stuck in the old review flow were published automatically when this update went live.
+
+**Chats.**
+- Group and private chats now look and work like WhatsApp: the conversation fills the screen on phones, the typing bar sits at the bottom, and Send is a round button.
+- Tap a message to react, reply, report, block, pin or delete. The ⋮ menu holds group details, shared files, and switching the chat on or off.
+- You and other team members with access can open and post in any group chat.
+- If the live connection drops, new messages still appear within a few seconds.
+
+## 51. Adding a place: from a link, the map, or by hand
+
+Menu → **Explore → Add places (link, map or by hand)**. The page has four tabs.
+
+**Add a place**
+1. Paste a link:
+   - **Google Maps link:** gives the exact pin and the name. Only those are taken from Google.
+   - **The business's own website:** gives its description, phone, email, address, position, opening hours, menu link, Instagram, TikTok and Facebook, and suggested photos.
+   - **Instagram or TikTok link:** saved for visitors to open; those sites are not read.
+   - Booking.com, Airbnb and review sites are refused.
+2. Check and complete every field: choose the category, and set or adjust the pin by tapping the map or dragging the gold pin. Add Instagram, TikTok, Facebook, X, YouTube, WhatsApp, the website and the menu.
+3. Photos: upload your own, or tap suggested photos from the business's website — only after it allowed you to use them (there is a box to confirm that).
+4. Tick **I confirmed these details with the business** to **Publish to Explore** (shown as "Verified by Enhakkore"), or **Save as draft**.
+
+**Import a city** (OpenStreetMap)
+- The same as before, with modern picture tiles instead of drop-down lists.
+- Imports are **always drafts**.
+- If the map service cannot be reached, the message now says exactly why, and two backup servers are tried.
+
+**Check & publish** lists imported drafts. For each one:
+- confirm the details with the business;
+- check the photo, or remove it;
+- press **Verified — publish**.
+
+A place imported from the map cannot be published any other way until it is verified.
+
+**Photos & map pins** works as before.
+
+## 52. Maps, directions and the Explore globe
+
+- **Every place with a pin** shows its location on the Enhakkore globe. It opens from space and flies down to the place; there is no outside map.
+- **My location** shows the visitor's position, if they allow it in their browser. Their position is not stored.
+- **Directions** draws the way there on the same map, by car or on foot, with distance, time and step-by-step turns. Road routes use an OpenStreetMap routing service. If it is unavailable, the map shows the straight line and distance and says so; it never invents a road.
+- **Full screen** opens a larger map.
+- **Explore** now opens with the globe turning slowly, with no text. Every few seconds it flies to a trending place (one with a pin, ranked by real visits and freshness), shows its card for 4 seconds, zooms out and turns on. It scrolls away with the page and pauses when off screen.
+
+## 53. Speed
+
+The API runs on Render's free plan, which sleeps after 15 minutes without visitors and then takes up to a minute to wake. A scheduled GitHub job (`.github/workflows/keep-warm.yml`) now checks the API every 10 minutes, so visitors rarely hit a sleeping server. If GitHub Actions is turned off for the repository, the job does not run.
+
+The fully reliable fix is Render's paid Starter plan (never sleeps). After upgrading, delete that workflow file.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

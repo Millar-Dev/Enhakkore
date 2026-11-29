@@ -131,7 +131,7 @@ export function Composer({
     <form onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSend(); }} className="mx-auto max-w-3xl">
       {above}
       <div className="flex items-end gap-2">
-        <div className="flex min-h-12 flex-1 items-end gap-1 rounded-3xl bg-white px-2 shadow-sm">
+        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-white px-1.5 shadow-sm">
           {extras}
           <textarea
             ref={area}
@@ -141,7 +141,7 @@ export function Composer({
             maxLength={2000}
             placeholder={placeholder}
             aria-label="Message"
-            className="max-h-36 min-h-12 flex-1 resize-none bg-transparent px-2 py-3 text-[0.9375rem] leading-6 outline-none"
+            className="max-h-36 min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-[0.9375rem] leading-6 outline-none"
             onKeyDown={(event) => {
               // Enter sends on computers; on phones the return key adds a line, as in WhatsApp.
               if (event.key === 'Enter' && !event.shiftKey && window.matchMedia('(hover: hover)').matches) {

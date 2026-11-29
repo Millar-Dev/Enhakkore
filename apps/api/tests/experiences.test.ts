@@ -117,19 +117,17 @@ describe('hotel enquiries and restaurant reservations', () => {
 });
 
 describe('communities', () => {
-  test('a member applies, the team approves, others join', async () => {
+  test('a member starts a community, it is live at once, others join', async () => {
     const founder = await api.register('founder');
     const applied = await api.request('POST', '/community/communities/apply', { token: founder.token, body: { name: `Dar Jogging ${Date.now()}`, summary: 'Saturday runners in Dar es Salaam.' } });
     assert.equal(applied.status, 201, JSON.stringify(applied.body));
-    assert.equal(applied.body.status, 'PENDING_REVIEW');
+    assert.equal(applied.body.status, 'PUBLISHED', 'no approval needed');
     const community = await prisma.community.findUniqueOrThrow({ where: { id: applied.body.id } });
-    assert.equal((await api.request('GET', `/public/communities/${community.slug}`)).status, 404, 'hidden until approved');
-    const published = await api.request('POST', `/cc/r/communities/${community.id}/status`, { token: owner, body: { status: 'PUBLISHED' } });
-    assert.equal(published.status, 200, JSON.stringify(published.body));
+    assert.equal((await api.request('GET', `/public/communities/${community.slug}`)).status, 200, 'public straight away');
     const joiner = await api.register('joiner');
     assert.equal((await api.request('POST', `/community/communities/${community.slug}/join`, { token: joiner.token })).status, 200);
     const page = await api.request('GET', `/public/communities/${community.slug}`, { token: joiner.token });
-    assert.equal(page.body.community.memberCount, 1);
+    assert.equal(page.body.community.memberCount, 2, 'the founder (admin) and the new member');
     assert.equal(page.body.viewer.isMember, true);
     assert.ok(!JSON.stringify(page.body.members).includes('@'), 'no email addresses are listed');
     const anonymous = await api.request('GET', `/public/communities/${community.slug}`);

@@ -293,6 +293,47 @@ Menu → Explore → **Add places from the map** (`/admin/places-import`).
 
 **Database:** migration `20261129050901_explore_import` adds `Place.imageCredit` and `Place.osmRef` (unique). It is additive only.
 
+## R10 — Working chats, instant groups, places from links, globe directions, speed
+
+**Chats.**
+- **No message box:** only group members could post. The Super Admin, and creators of groups made in the admin dashboard, were not members. Team members with access can now post too.
+- **Stuck on "reconnecting":** the live connection only let in people already registered on the chat. Everyone allowed in is now added automatically.
+- **"0 in the chat":** it counted chat visitors. The header now shows the group's member count.
+- **New screen:** group and private chats are full-screen on phones, like WhatsApp: header at the top, typing bar fixed at the bottom, a round send button, messages grouped by day, and tap-a-message actions.
+- **Fallback:** if the live connection drops, new messages are fetched every 4 seconds.
+
+**Groups.**
+- Every creation path is live immediately; the old review form now publishes too. One-time step `communities-live.v10` published anything still waiting.
+- Join type chosen on creation: join instantly, admins approve, or private.
+- Joining opens the group chat.
+- Members get Open chat and ＋ Invite. Admins get Join requests.
+- The admin list shows every type and status, member and request counts, and the latest joins.
+
+**Places.**
+- New **Add a place** form. It reads a pasted link with protections: public addresses only, small downloads, booking and review sites refused, social networks not read.
+- Any change of pin, social links and photos requires confirmation; publishing requires the details to be confirmed with the business.
+- Map imports are now always drafts. They are published through **Check & publish**, and the editor refuses to publish an unverified import.
+- The map importer now prefers IPv4, tries backup Overpass servers and a backup geocoder, and reports the real cause of a failure.
+- Place pages show Instagram, TikTok, Facebook and website buttons.
+
+**Maps.**
+- Place location on the Enhakkore globe, with My location, driving and walking directions (OpenStreetMap routing, or an honest straight-line fallback) and full screen.
+- The Explore hero globe tours trending places, with 4-second cards.
+- New endpoints: `/public/explore/spotlight` and `/public/route`.
+
+**Speed.** A keep-warm GitHub workflow pings the API every 10 minutes.
+
+**Tests.**
+- API: 182 of 182 pass on SQLite and PostgreSQL, including 14 new tests: groups and chats, approval mode, reading links (with a stand-in website), private-address blocking, manual add, spotlight and route, and drafts with verification.
+- Browser: 21 of 21 new checks pass (join → chat, sending, Super Admin posting, the bottom bar, approval, add from a Google Maps link, Instagram on the card, globe directions, the Explore globe tour), and the earlier suites still pass (29 of 29 and 49 of 49).
+- Layout: 189 runs on the changed screens, 0 issues.
+- No database migration was needed this round.
+
+**Known limits.**
+- Road directions depend on the public OpenStreetMap routing service; heavy use may need a paid routing provider.
+- The map importer was tested with recorded sample answers; this development environment cannot reach the map services.
+- Trip group chats (`/account/groups/…`) keep their earlier layout.
+
 ## 3. What still needs you (approval, accounts or decisions)
 
 1. **Create your founder (Super Admin) account — once.** No default admin

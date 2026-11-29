@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { SearchSelect } from '@/components/ui/SearchSelect';
+import { AddPlaceForm } from '@/components/admin/AddPlaceForm';
 import { ApiError, api } from '@/lib/api';
 
 interface Candidate { osmRef: string; name: string; latitude: number; longitude: number; category: string; address: string | null; area: string | null; phone: string | null; website: string | null; menuUrl: string | null; openingHours: { days: string; hours: string }[]; services: string[]; commonsFile: string | null; osmUrl: string; existing: string | null }
@@ -17,15 +18,16 @@ interface PlaceRow { id: string; values?: Record<string, unknown>; name?: string
  * and Google Maps content are never copied.
  */
 export default function PlacesImportPage() {
-  const [tab, setTab] = useState<'import' | 'check' | 'photos'>('import');
+  const [tab, setTab] = useState<'add' | 'import' | 'check' | 'photos'>('add');
   return (
-    <AdminShell title="Add places from the map" permission="places.create">
+    <AdminShell title="Add places to Explore" permission="places.create">
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
-        <button type="button" className={`chip ${tab === 'import' ? 'chip-active' : ''}`} onClick={() => setTab('import')}>Import a city</button>
+        <button type="button" className={`chip shrink-0 ${tab === 'add' ? 'chip-active' : ''}`} onClick={() => setTab('add')}>Add a place</button>
+        <button type="button" className={`chip shrink-0 ${tab === 'import' ? 'chip-active' : ''}`} onClick={() => setTab('import')}>Import a city</button>
         <button type="button" className={`chip ${tab === 'check' ? 'chip-active' : ''}`} onClick={() => setTab('check')}>Check & publish</button>
         <button type="button" className={`chip ${tab === 'photos' ? 'chip-active' : ''}`} onClick={() => setTab('photos')}>Photos & map pins</button>
       </div>
-      {tab === 'import' ? <Importer /> : tab === 'check' ? <CheckAndPublish /> : <PhotosAndPins />}
+      {tab === 'add' ? <AddPlaceForm /> : tab === 'import' ? <Importer /> : tab === 'check' ? <CheckAndPublish /> : <PhotosAndPins />}
     </AdminShell>
   );
 }

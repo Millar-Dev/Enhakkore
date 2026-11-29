@@ -12,15 +12,18 @@ let api: Api;
 let owner: string;
 const stamp = Date.now().toString(36).slice(-5);
 const calls: string[] = [];
+// Fresh map ids every run, so earlier runs' imports never collide.
+const base = 100_000_000 + Math.floor(Math.random() * 800_000_000);
+const ID = (k: number) => base + k;
 const realFetch = globalThis.fetch;
 
 const NOMINATIM = [{ name: `Testville ${stamp}`, display_name: `Testville ${stamp}, Tanzania`, lat: '-6.80', lon: '39.28', boundingbox: ['-6.90', '-6.70', '39.20', '39.35'] }];
 const OVERPASS = {
   elements: [
-    { type: 'node', id: 9000001, lat: -6.7712, lon: 39.2731, tags: { tourism: 'hotel', name: `Ocean View Lodge ${stamp}`, 'addr:street': 'Toure Drive', 'addr:suburb': 'Msasani', phone: '+255 22 000 0000', website: 'https://oceanview.example', internet_access: 'wlan', swimming_pool: 'yes', stars: '4', wikimedia_commons: 'File:Ocean view.jpg', opening_hours: '24/7' } },
-    { type: 'way', id: 9000002, center: { lat: -6.79, lon: 39.27 }, tags: { amenity: 'restaurant', name: `Mama Lishe Kitchen ${stamp}`, cuisine: 'african;seafood', outdoor_seating: 'yes', 'website:menu': 'https://mamalishe.example/menu', opening_hours: 'Mo-Fr 08:00-22:00; Sa,Su 09:00-23:00' } },
-    { type: 'node', id: 9000003, lat: -6.78, lon: 39.26, tags: { amenity: 'bar', name: `Sunset Lounge ${stamp}`, live_music: 'yes', cocktails: 'yes', wikimedia_commons: 'File:Not free.jpg' } },
-    { type: 'node', id: 9000004, lat: -6.78, lon: 39.26, tags: { amenity: 'bar' } },
+    { type: 'node', id: ID(1), lat: -6.7712, lon: 39.2731, tags: { tourism: 'hotel', name: `Ocean View Lodge ${stamp}`, 'addr:street': 'Toure Drive', 'addr:suburb': 'Msasani', phone: '+255 22 000 0000', website: 'https://oceanview.example', internet_access: 'wlan', swimming_pool: 'yes', stars: '4', wikimedia_commons: 'File:Ocean view.jpg', opening_hours: '24/7' } },
+    { type: 'way', id: ID(2), center: { lat: -6.79, lon: 39.27 }, tags: { amenity: 'restaurant', name: `Mama Lishe Kitchen ${stamp}`, cuisine: 'african;seafood', outdoor_seating: 'yes', 'website:menu': 'https://mamalishe.example/menu', opening_hours: 'Mo-Fr 08:00-22:00; Sa,Su 09:00-23:00' } },
+    { type: 'node', id: ID(3), lat: -6.78, lon: 39.26, tags: { amenity: 'bar', name: `Sunset Lounge ${stamp}`, live_music: 'yes', cocktails: 'yes', wikimedia_commons: 'File:Not free.jpg' } },
+    { type: 'node', id: ID(4), lat: -6.78, lon: 39.26, tags: { amenity: 'bar' } },
   ],
 };
 const commons = (title: string, license: string) => ({
@@ -75,43 +78,53 @@ describe('reading map data', () => {
 });
 
 describe('admin import', () => {
-  test('search → import as published → real, unverified listings with pins, services, hours, menu link and credited free photos', async () => {
+  test('search → import as drafts → nothing public until a person verifies it → then live, with pins, services, hours, menu link and credited free photos', async () => {
     const found = await api.request('POST', '/cc/places-import/search', { token: owner, body: { country: 'TZ', city: `Testville ${stamp}`, kind: 'stays' } });
     assert.equal(found.status, 200, JSON.stringify(found.body));
     assert.equal(found.body.items.length, 3, 'the unnamed bar is left out');
     const refs = found.body.items.map((i: { osmRef: string }) => i.osmRef);
 
     const imported = await api.request('POST', '/cc/places-import/import', { token: owner, body: { country: 'TZ', city: `Testville ${stamp}`, refs, status: 'PUBLISHED', withPhotos: true } });
+    // Asking to publish is ignored: imports are always drafts.
     assert.equal(imported.status, 201, JSON.stringify(imported.body));
     assert.equal(imported.body.created.length, 3);
 
-    const lodge = await prisma.place.findFirstOrThrow({ where: { osmRef: 'node/9000001' }, include: { category: true, city: true } });
+    const lodge = await prisma.place.findFirstOrThrow({ where: { osmRef: `node/${ID(1)}` }, include: { category: true, city: true } });
     assert.equal(lodge.isDemo, false);
     assert.equal(lodge.infoSource, 'UNVERIFIED');
-    assert.equal(lodge.status, 'PUBLISHED');
+    assert.equal(lodge.status, 'DRAFT', 'imports never go live by themselves');
     assert.equal(lodge.category?.name, 'Lodges');
     assert.equal(lodge.latitude, -6.7712);
-    assert.match(lodge.sourceUrl ?? '', /openstreetmap\.org\/node\/9000001/);
+    assert.match(lodge.sourceUrl ?? '', new RegExp(`openstreetmap\\.org/node/${ID(1)}`));
     assert.match(lodge.coverImage ?? '', /upload\.wikimedia\.org/);
     assert.match(lodge.imageCredit ?? '', /Jane Photographer, CC BY-SA 4.0, via Wikimedia Commons/);
     assert.ok(JSON.parse(lodge.facilities).includes('Swimming pool'));
     assert.equal(lodge.bookingMode, 'EXTERNAL', 'its own website, never a fake Enhakkore booking');
 
-    const kitchen = await prisma.place.findFirstOrThrow({ where: { osmRef: 'way/9000002' }, include: { category: true } });
+    const kitchen = await prisma.place.findFirstOrThrow({ where: { osmRef: `way/${ID(2)}` }, include: { category: true } });
     assert.equal(kitchen.category?.name, 'Restaurants');
     assert.equal(kitchen.menuUrl, 'https://mamalishe.example/menu');
     assert.equal(JSON.parse(kitchen.openingHours).length, 2);
 
-    const lounge = await prisma.place.findFirstOrThrow({ where: { osmRef: 'node/9000003' }, include: { category: true } });
+    const lounge = await prisma.place.findFirstOrThrow({ where: { osmRef: `node/${ID(3)}` }, include: { category: true } });
     assert.equal(lounge.category?.name, 'Bars & lounges');
     assert.equal(lounge.coverImage, null, 'a photo without a free licence is not used');
 
+    assert.equal((await api.request('GET', `/public/places/${lodge.slug}`)).status, 404, 'not public before checks');
+    // The ordinary editor cannot publish it while it is unverified either.
+    const sneak = await api.request('PATCH', `/cc/r/places/${lodge.id}`, { token: owner, body: { values: { status: 'PUBLISHED' } } });
+    assert.equal(sneak.status, 422, JSON.stringify(sneak.body));
+    const noPhotoCheck = await api.request('POST', `/cc/places/${lodge.id}/verify-publish`, { token: owner, body: { detailsConfirmed: true } });
+    assert.equal(noPhotoCheck.status, 422, 'the photo must be checked or removed');
+    const ok = await api.request('POST', `/cc/places/${lodge.id}/verify-publish`, { token: owner, body: { detailsConfirmed: true, photoChecked: true } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
     const page = await api.request('GET', `/public/places/${lodge.slug}`);
     assert.equal(page.status, 200);
+    assert.equal(page.body.place.infoSource, 'VERIFIED');
     assert.match(page.body.place.imageCredit, /Wikimedia Commons/);
 
     // Running it again never duplicates.
-    const again = await api.request('POST', '/cc/places-import/import', { token: owner, body: { country: 'TZ', city: `Testville ${stamp}`, refs, status: 'PUBLISHED' } });
+    const again = await api.request('POST', '/cc/places-import/import', { token: owner, body: { country: 'TZ', city: `Testville ${stamp}`, refs } });
     assert.equal(again.body.created.length, 0);
     assert.equal(again.body.skipped.length, 3);
     const marked = await api.request('POST', '/cc/places-import/search', { token: owner, body: { country: 'TZ', city: `Testville ${stamp}`, kind: 'stays' } });
@@ -119,7 +132,7 @@ describe('admin import', () => {
   });
 
   test('photo search offers only free photos to choose from; the pin comes from a pasted link', async () => {
-    const place = await prisma.place.findFirstOrThrow({ where: { osmRef: 'node/9000003' } });
+    const place = await prisma.place.findFirstOrThrow({ where: { osmRef: `node/${ID(3)}` } });
     const search = await api.request('POST', `/cc/places/${place.id}/photo-search`, { token: owner, body: {} });
     assert.equal(search.status, 200, JSON.stringify(search.body));
     const notFree = await api.request('POST', `/cc/places/${place.id}/photo`, { token: owner, body: { file: 'File:Not free.jpg' } });

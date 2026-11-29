@@ -1,0 +1,28 @@
+# Keeps the API awake on Render's free plan, which sleeps after 15 minutes
+# without visitors and then takes up to a minute to wake. A light request to
+# the health check every 10 minutes avoids that delay for real visitors.
+# (One always-on free service stays within Render's monthly free hours.)
+# Remove this file if the API moves to a paid plan that never sleeps.
+name: Keep the API awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the API health check
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 60 -A "Enhakkore-keep-warm" https://enhakkore.onrender.com/api/health > /dev/null; then
+              echo "API is awake"; exit 0
+            fi
+            sleep 10
+          done
+          echo "API did not answer"; exit 0

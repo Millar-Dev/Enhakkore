@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EXPLORE_SECTIONS } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
+import { ExploreGlobe } from '@/components/maps/ExploreGlobe';
 import { CardGrid, Empty } from '@/components/public/Cards';
 import { FilterSheet } from '@/components/public/FilterSheet';
 import { Pager } from '@/components/public/Filters';
@@ -113,6 +114,8 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <PublicShell>
+      {/* The trending-places globe opens Explore (only on the main page, not when searching). */}
+      {!params.q && !params.section && !params.category ? <ExploreGlobe /> : null}
       {/* Hero: a destination photograph, the title, search and location. */}
       <section className="relative isolate overflow-hidden bg-[#06172b] text-white">
         <SmartImage src={settings.pages.exploreHeroImage} alt="" fill priority sizes="100vw" className="object-cover object-center opacity-80" />

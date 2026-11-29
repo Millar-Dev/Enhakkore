@@ -34,6 +34,7 @@ import { messagesRouter } from './messages';
 import { centreRouter } from './centre';
 import { discoverPublic } from './discover';
 import { hostRouter } from './host';
+import { mapsPublic } from './maps';
 
 export const apiRouter = Router();
 
@@ -111,4 +112,5 @@ apiRouter.use('/messages', messagesRouter);
 apiRouter.use('/account', centreRouter);
 apiRouter.use('/public', discoverPublic);
 apiRouter.use('/host', hostRouter);
+apiRouter.use('/public', mapsPublic);
 apiRouter.use('/cc', controlCentreRouter);

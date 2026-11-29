@@ -323,3 +323,17 @@ export function coordsFromMapsLink(link: string): { latitude: number; longitude:
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   return { latitude, longitude };
 }
+
+/** The address, city and country at a point (for a pasted link), from Nominatim. */
+export async function reverseGeocode(latitude: number, longitude: number): Promise<{ address: string | null; city: string | null; area: string | null; countryCode: string | null } | null> {
+  const params = new URLSearchParams({ lat: String(latitude), lon: String(longitude), format: 'jsonv2', zoom: '18', 'accept-language': 'en' });
+  const row = await getJson<{ display_name?: string; address?: Record<string, string> }>(`${NOMINATIM}/reverse?${params}`).catch(() => null);
+  if (!row?.address) return null;
+  const a = row.address;
+  return {
+    address: [a.house_number, a.road, a.suburb || a.neighbourhood].filter(Boolean).join(' ').trim() || null,
+    city: a.city || a.town || a.village || a.municipality || a.county || null,
+    area: a.suburb || a.neighbourhood || a.quarter || null,
+    countryCode: a.country_code ? a.country_code.toUpperCase() : null,
+  };
+}

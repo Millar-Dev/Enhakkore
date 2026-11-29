@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { DemoNotice } from '@/components/public/DemoNotice';
 import { notFound } from 'next/navigation';
 import { INFO_SOURCE_LABELS } from '@enhakkore/shared';
+import { PlaceLocation } from '@/components/maps/PlaceLocation';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { EnquiryForm, ReportButton, SaveButton } from '@/components/public/Actions';
 import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
@@ -37,6 +38,8 @@ const SOURCE_TONE: Record<string, string> = {
   UNVERIFIED: 'bg-sand text-ink-muted ring-line',
 };
 
+const SOCIAL_ICON: Record<string, string> = { Instagram: '📸', TikTok: '🎵', Facebook: '👍', X: '𝕏', YouTube: '▶️', WhatsApp: '💬', LinkedIn: '💼' };
+
 export default async function PlacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [data, { settings }] = await Promise.all([load(slug), getSite()]);
@@ -48,7 +51,6 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
   const enquiryType = place.enquiryKind === 'ROOM' ? 'ROOM' : place.enquiryKind === 'TABLE' ? 'TABLE' : place.enquiryKind === 'VENUE' ? 'VENUE' : 'PLACE';
   const verifiedWhatsapp = !!place.whatsapp && source === 'VERIFIED';
   const roomTypes = ((place.roomTypes as string[] | undefined) ?? []).filter(Boolean);
-  const mapLink = place.latitude && place.longitude ? `https://www.google.com/maps/search/?api=1&query=${place.latitude},${place.longitude}` : place.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.address}`)}` : null;
 
   return (
     <PublicShell>
@@ -164,14 +166,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           ))}
           <div id="location" className="scroll-mt-20" />
           {place.latitude && place.longitude ? (
-            <div className="overflow-hidden rounded-[1.1rem] border border-line">
-              <iframe
-                title={`Map: ${String(place.name)}`}
-                loading="lazy"
-                className="h-72 w-full"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${Number(place.longitude) - 0.01}%2C${Number(place.latitude) - 0.006}%2C${Number(place.longitude) + 0.01}%2C${Number(place.latitude) + 0.006}&layer=mapnik&marker=${place.latitude}%2C${place.longitude}`}
-              />
-            </div>
+            <PlaceLocation name={String(place.name)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
           ) : null}
           <VideoBlock url={place.videoUrl} />
           <Gallery images={(place.gallery ?? []).map((src) => ({ src }))} />
@@ -242,11 +237,15 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
               {place.phone ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" href={`tel:${String(place.phone).replace(/\s/g, '')}`}>{String(place.phone)}</a> : null}
               {place.whatsapp ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" target="_blank" rel="noreferrer noopener" href={`https://wa.me/${String(place.whatsapp).replace(/\D/g, '')}`}>WhatsApp {String(place.whatsapp)}</a> : null}
               {place.email ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" href={`mailto:${place.email}`}>{String(place.email)}</a> : null}
-              {place.website ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" target="_blank" rel="noreferrer noopener" href={String(place.website)}>Website</a> : null}
-              {socials.map((link) => (
-                <a key={link.url} className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" target="_blank" rel="noreferrer noopener" href={link.url}>{link.label}</a>
-              ))}
-              {mapLink && <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" target="_blank" rel="noreferrer noopener" href={mapLink}>Open in Google Maps</a>}
+              {(place.website || socials.length > 0) && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {place.website ? <a className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#06152a] px-4 font-semibold text-white" target="_blank" rel="noreferrer noopener" href={String(place.website)}>🌐 Website</a> : null}
+                  {socials.map((link) => (
+                    <a key={link.url} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-4 font-semibold text-ink hover:border-clay-400" target="_blank" rel="noreferrer noopener" href={link.url}>{SOCIAL_ICON[link.label] ?? '🔗'} {link.label}</a>
+                  ))}
+                </div>
+              )}
+              {place.latitude && place.longitude ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600" href="#location">📍 Show on the map and get directions</a> : null}
               {!place.phone && !place.whatsapp && !place.email && !place.website && socials.length === 0 && <p className="text-ink-muted">No direct contact details listed — message Enhakkore and we will help.</p>}
             </div>
             <div className="mt-4"><ReportButton targetType="PLACE" targetId={place.id} /></div>
