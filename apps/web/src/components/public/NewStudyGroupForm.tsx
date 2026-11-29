@@ -24,6 +24,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
   const [place, setPlace] = useState({ country: user?.country ?? '', city: user?.city ?? '' });
   const [cover, setCover] = useState<string | null>(null);
   const [visibility, setVisibility] = useState<'PUBLIC' | 'PRIVATE'>('PUBLIC');
+  const [joinMode, setJoinMode] = useState<'INSTANT' | 'APPROVAL'>('INSTANT');
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +71,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
                 city: place.city,
                 mode: get('mode') || 'ONLINE',
                 visibility,
+                joinMode,
                 password: visibility === 'PRIVATE' ? get('password') : '',
                 schedule: get('schedule'),
                 rules: get('rules'),
@@ -78,6 +80,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
                 contactPhone: get('contactPhone'),
               });
               router.push(`/experiences/communities/${result.slug}`);
+              router.refresh();
             } catch (caught) {
               setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not create the group.');
               setBusy(false);
@@ -117,12 +120,19 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
           </div>
           <fieldset className="grid gap-2">
             <legend className="text-sm font-semibold text-ink-soft">Who can join</legend>
-            {(['PUBLIC', 'PRIVATE'] as const).map((value) => (
-              <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${visibility === value ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
-                <input type="radio" name="visibility" checked={visibility === value} onChange={() => setVisibility(value)} className="mt-1" />
-                <span>{value === 'PUBLIC' ? <><strong>Public</strong> — listed and anyone can join instantly.</> : <><strong>Private</strong> — still listed with its basic information, but chat, members, files and sessions are for members only. People join with an invitation link or the group password.</>}</span>
-              </label>
-            ))}
+            {([
+              ['PUBLIC', 'INSTANT', 'Public — join instantly', 'Anyone can join with one tap and goes straight into the group chat.'],
+              ['PUBLIC', 'APPROVAL', 'Public — admins approve new members', 'Anyone can see the group and ask to join; you or your moderators accept each request.'],
+              ['PRIVATE', 'INSTANT', 'Private — invitation or password', 'Listed with basic information only. Chat, members, files and sessions are for members; people join with your invitation link or the group password.'],
+            ] as const).map(([vis, mode, label, help]) => {
+              const active = visibility === vis && (vis === 'PRIVATE' || joinMode === mode);
+              return (
+                <label key={`${vis}-${mode}`} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${active ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
+                  <input type="radio" name="access" checked={active} onChange={() => { setVisibility(vis); setJoinMode(mode); }} className="mt-1" />
+                  <span><strong>{label}</strong><span className="block text-ink-muted">{help}</span></span>
+                </label>
+              );
+            })}
           </fieldset>
           {visibility === 'PRIVATE' && <label className="grid gap-1 text-sm font-semibold text-ink-soft">Group password (optional — you can use invitation links only)<input name="password" type="password" minLength={6} maxLength={100} className="field" autoComplete="new-password" /><span className="text-xs font-normal text-ink-muted">Stored scrambled. Nobody can read it back, including the Enhakkore team; you can reset it.</span></label>}
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">Rules (optional)<textarea name="rules" maxLength={3000} rows={2} className="field" placeholder="Be respectful. No spam. Keep personal details private." /></label>

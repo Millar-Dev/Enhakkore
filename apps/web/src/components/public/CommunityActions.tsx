@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -16,6 +17,9 @@ const PERIOD: Record<string, string> = { MONTH: 'per month', YEAR: 'per year', O
 /** Join / leave, and the member list (signed-in members only). */
 export function CommunityMembership({ slug, memberCount }: { slug: string; memberCount: number }) {
   const { status } = useSession();
+  const router = useRouter();
+  const [requests, setRequests] = useState<{ userId: string; message: string | null; member: { name: string; avatarUrl: string | null; city: string | null } }[]>([]);
+  const [copied, setCopied] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -29,6 +33,31 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
   useEffect(() => {
     if (status === 'authenticated') void load();
   }, [status, load]);
+  const canManage = detail?.viewer?.role === 'ADMIN' || detail?.viewer?.role === 'MODERATOR';
+  const loadRequests = useCallback(() => api.get<{ items: typeof requests }>(`/community/groups/${slug}/requests`).then((d) => setRequests(d.items)).catch(() => setRequests([])), [slug]);
+  useEffect(() => {
+    if (canManage) void loadRequests();
+  }, [canManage, loadRequests]);
+  /** Invite: share the group's page with the phone's share sheet, or copy the link. Private groups use an invitation link. */
+  async function invitePeople() {
+    let link = `${window.location.origin}/experiences/communities/${slug}`;
+    if (detail?.community?.accessType === 'PRIVATE') {
+      try {
+        link = (await api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 })).link;
+      } catch (caught) {
+        setNotice(caught instanceof ApiError ? caught.message : 'Only group admins can create invitation links for a private group.');
+        return;
+      }
+    }
+    const text = 'Join me on Enhakkore';
+    if (navigator.share) {
+      await navigator.share({ title: text, text, url: link }).catch(() => undefined);
+      return;
+    }
+    await navigator.clipboard?.writeText(link).catch(() => undefined);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 2500);
+  }
 
   if (status !== 'authenticated') {
     return (
@@ -48,7 +77,8 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
     <div className="space-y-4">
       {access !== 'FREE' && (
         <div className="rounded-[1.1rem] border border-line bg-white p-5 text-sm text-ink-soft">
-          <p className="font-bold text-acacia-700">{access === 'PAID' ? 'Paid membership' : 'Private community'}</p>
+          <p className="font-bold text-acacia-700">{access === 'PAID' ? 'Paid membership' : access === 'APPROVAL' ? 'Admins approve new members' : 'Private community'}</p>
+          {access === 'APPROVAL' && <p className="mt-1">Send a request; you are told as soon as an admin accepts, and the group chat opens for you.</p>}
           {access === 'PAID' && c?.membershipPrice != null && <p className="mt-1">{c.membershipCurrency ?? 'TZS'} {c.membershipPrice.toLocaleString()} {PERIOD[c.membershipPeriod ?? ''] ?? ''} — separate from the cost of any event.</p>}
           {access === 'PAID' && <p className="mt-1">Online payment is not switched on yet. Send a request; the community team will contact you about payment and approve your membership.</p>}
           {access === 'PRIVATE' && <p className="mt-1">Join with an invitation link or the group password from its admin. Chat, members, files and sessions are visible to members only.</p>}
@@ -67,10 +97,10 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
             <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} maxLength={100} placeholder="Group password" aria-label="Group password" className="field w-full" autoComplete="off" />
           )}
           {!isMember && access === 'PRIVATE' && invite && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">You have an invitation link for this group.</p>}
-          {!isMember && access === 'PAID' && (
+          {!isMember && (access === 'PAID' || access === 'APPROVAL') && (
             <textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={1000} rows={3} placeholder="Tell the community team a little about yourself" aria-label="Message to the community team" className="field w-full" />
           )}
-          <button
+          {!isMember && <button
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -80,8 +110,12 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
                   ? await api.post<{ message?: string }>(`/community/communities/${slug}/leave`, {})
                   : access === 'PAID'
                     ? await api.post<{ message?: string }>(`/community/communities/${slug}/join`, { message: note || undefined })
-                    : await api.post<{ message?: string; joined?: boolean }>(`/community/groups/${slug}/join`, access === 'PRIVATE' ? (invite ? { invite } : { password }) : {});
-                if (!isMember && access === 'PRIVATE') window.location.replace(`/experiences/communities/${slug}`);
+                    : await api.post<{ message?: string; joined?: boolean; chatId?: string | null }>(`/community/groups/${slug}/join`, access === 'PRIVATE' ? (invite ? { invite } : { password }) : access === 'APPROVAL' ? { message: note || undefined } : {});
+                // Joined: go straight into the group chat.
+                if (!isMember && 'chatId' in result && result.chatId) {
+                  router.push(`/account/chats/${result.chatId}`);
+                  return;
+                }
                 if (!isMember && result.message && access !== 'FREE') setNotice(result.message);
               } catch (caught) {
                 setNotice(caught instanceof ApiError ? caught.message : 'That did not work.');
@@ -91,9 +125,31 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
             }}
             className={isMember ? 'h-12 w-full rounded-full border border-line-strong bg-white font-semibold text-ink' : 'h-12 w-full rounded-full bg-acacia-600 font-bold text-white'}
           >
-            {isMember ? 'Leave' : access === 'FREE' ? 'Join' : access === 'PRIVATE' ? (invite ? 'Join with invitation' : 'Join with password') : 'Request to join'}
-          </button>
+            {access === 'FREE' ? 'Join' : access === 'PRIVATE' ? (invite ? 'Join with invitation' : 'Join with password') : 'Request to join'}
+          </button>}
         </>
+      )}
+      {isMember && (
+        <div className="grid grid-cols-2 gap-2">
+          <Link href={`/account/chats/open?type=COMMUNITY&id=${(detail?.community as { id?: string } | undefined)?.id ?? ''}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#06152a] text-sm font-bold text-white">💬 Open chat</Link>
+          <button type="button" onClick={invitePeople} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{copied ? '✓ Link copied' : '＋ Invite'}</button>
+        </div>
+      )}
+      {canManage && requests.length > 0 && (
+        <div className="rounded-[1.1rem] border border-clay-400/60 bg-[#fff8e6] p-4 text-sm">
+          <p className="font-bold text-acacia-700">Join requests ({requests.length})</p>
+          <ul className="mt-2 grid gap-2">
+            {requests.map((r) => (
+              <li key={r.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2">
+                <span className="flex min-w-0 items-center gap-2"><Avatar name={r.member.name} src={r.member.avatarUrl} size="xs" /><span className="min-w-0"><span className="block truncate font-semibold">{r.member.name}</span>{r.message && <span className="block truncate text-xs text-ink-muted">“{r.message}”</span>}</span></span>
+                <span className="flex gap-1">
+                  <button type="button" className="h-10 rounded-full bg-[#1f9a55] px-3 text-xs font-bold text-white" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: true }).catch(() => undefined); await Promise.all([loadRequests(), load()]); }}>Accept</button>
+                  <button type="button" className="h-10 rounded-full border border-line px-3 text-xs font-semibold" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: false }).catch(() => undefined); await loadRequests(); }}>Decline</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="rounded-[1.1rem] border border-line bg-white p-5">
         <p className="font-bold text-acacia-700">Members ({detail?.members.length ?? memberCount})</p>
@@ -110,6 +166,9 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
           ))}
         </ul>
         <p className="mt-3 text-xs text-ink-muted">Only names and photos members chose to share. No phone numbers or emails.</p>
+        {isMember && detail?.viewer?.role !== 'ADMIN' && (
+          <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-danger" onClick={async () => { if (!window.confirm('Leave this group? You will leave its chat too.')) return; await api.post(`/community/communities/${slug}/leave`, {}).catch(() => undefined); await load(); }}>Leave group</button>
+        )}
       </div>
     </div>
   );

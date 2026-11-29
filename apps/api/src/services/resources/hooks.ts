@@ -313,6 +313,16 @@ export function hooksFor(resource: ResourceDef): ResourceHooks {
     case 'experiences':
       return {
         include: GEO_INCLUDE,
+        async beforeSave(ctx, data) {
+          if (resource.key !== 'places') return;
+          // A place imported from outside sources goes live only after the team has checked it with the business.
+          const imported = !!(ctx.existing?.osmRef ?? data.osmRef);
+          const status = data.status ?? ctx.existing?.status;
+          const source = data.infoSource ?? ctx.existing?.infoSource;
+          if (imported && status === 'PUBLISHED' && source !== 'VERIFIED') {
+            throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { infoSource: 'This place was imported from the map. Confirm its details (and any photo) with the business and choose “Verified by Enhakkore” before publishing.' });
+          }
+        },
         async beforeDelete(record) {
           if (resource.key === 'places') {
             const deals = await prisma.deal.count({ where: { placeId: record.id } });

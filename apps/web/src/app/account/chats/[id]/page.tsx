@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { Bubble, ChatFrame, Composer, DayDivider, clock } from '@/components/chat/ChatFrame';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
@@ -77,13 +78,10 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   // Slow fallback poll while the live connection is down.
   useEffect(() => {
     if (live || !id) return;
-    const timer = window.setInterval(() => void load(), 15000);
+    const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
   }, [live, id, load]);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' });
-  }, [messages.length]);
 
   const [sendingFile, setSendingFile] = useState(false);
   const [recording, setRecording] = useState<MediaRecorder | null>(null);
@@ -189,124 +187,144 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     void load();
   }
 
+  const [openActions, setOpenActions] = useState<string | null>(null);
+  const memberCount = chat ? (chat as Chat & { memberCount?: number }).memberCount ?? chat.members.length : 0;
+
+  const fileButton = (
+    <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-xl text-ink-muted" title="Send a photo, video or file" aria-label="Send a photo, video or file">
+      📎
+      <input
+        type="file"
+        className="hidden"
+        accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file) return;
+          const kind = file.type.startsWith('image/') ? 'IMAGE' : file.type.startsWith('video/') ? 'VIDEO' : 'DOCUMENT';
+          void sendFile(file, kind, text.trim() || undefined);
+          setText('');
+        }}
+      />
+    </label>
+  );
+
+  let lastDay = '';
   return (
-    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={chat?.title ?? 'Group chat'}>
-      <div className="mx-auto flex max-w-3xl flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <Link href="/account/chats" className="font-semibold text-acacia-700">‹ All chats</Link>
-          {chat && <span className="text-ink-muted">{chat.members.length} in the chat · {live ? 'live' : 'reconnecting…'} · <Link href={chat.href} className="underline">details</Link></span>}
-        </div>
-        {chat && !chat.enabled && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">The organiser has switched this chat off. You can still read the history.</p>}
-        {chat?.archivedAt && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">This chat is closed and read-only.</p>}
-        {chat?.canModerate && (
-          <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={toggleChat} className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold">{chat.enabled ? 'Switch chat off' : 'Switch chat on'}</button>
-          </div>
-        )}
-        {chat && chat.pinned.length > 0 && (
-          <div className="rounded-xl border border-clay-400/50 bg-[#fff8e6] p-3 text-sm">
-            <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Pinned</p>
-            {chat.pinned.map((item) => <p key={item.id} className="mt-1 text-ink-soft">{item.body}</p>)}
-          </div>
-        )}
-        {error && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{error}</p>}
-        <div className="flex gap-2" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === 'chat'} onClick={() => setTab('chat')} className={`chip ${tab === 'chat' ? 'chip-active' : ''}`}>Chat</button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'resources'}
-            onClick={() => {
+    <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
+      <ChatFrame
+        title={chat?.title ?? 'Group chat'}
+        subtitle={chat ? <>{memberCount} {memberCount === 1 ? 'member' : 'members'} · <span className={live ? 'text-[#7ee2a8]' : ''}>{live ? 'online' : 'connecting…'}</span></> : error ? 'Unavailable' : 'Loading…'}
+        backHref="/account/chats"
+        avatar={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#d4a64a] text-lg font-bold text-[#06152a]" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
+        scrollKey={`${messages.length}-${tab}`}
+        menu={chat ? [
+          { label: 'Group details', href: chat.href },
+          { label: tab === 'chat' ? 'Shared files' : 'Back to chat', onClick: () => {
+            if (tab === 'chat') {
               setTab('resources');
               api.get<{ items: Message[] }>(`/experience-chats/${id}/resources`).then((data) => setResources(data.items)).catch(() => setResources([]));
-            }}
-            className={`chip ${tab === 'resources' ? 'chip-active' : ''}`}
-          >
-            Shared files
-          </button>
-        </div>
-        {tab === 'resources' && (
-          <ul className="grid gap-2 rounded-2xl border border-line bg-white p-4 text-sm">
-            {resources === null ? <li className="text-ink-muted">Loading…</li> : resources.length === 0 ? <li className="text-ink-muted">Nothing shared yet.</li> : resources.map((item) => (
-              <li key={item.id} className="border-b border-line pb-2 last:border-0">
+            } else setTab('chat');
+          } },
+          ...(chat.canModerate ? [{ label: chat.enabled ? 'Switch chat off' : 'Switch chat on', onClick: () => void toggleChat() }] : []),
+        ] : undefined}
+        banner={
+          <>
+            {chat && !chat.enabled && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">The organiser has switched this chat off. You can still read it.</p>}
+            {chat?.archivedAt && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">This chat is closed and read-only.</p>}
+            {chat && chat.pinned.length > 0 && <p className="truncate border-b border-line bg-white px-4 py-2 text-xs text-ink-soft">📌 {chat.pinned[0]!.body}</p>}
+            {error && <p role="status" className="bg-white px-4 py-2 text-center text-xs text-ink-soft">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
+          </>
+        }
+        composer={
+          chat?.canPost ? (
+            <Composer
+              value={text}
+              onChange={setText}
+              onSend={() => void send()}
+              placeholder={recording ? 'Recording… tap ⏹ to send' : 'Message'}
+              above={
+                <>
+                  {reply && (
+                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4a64a] bg-white px-3 py-2 text-xs text-ink-muted">
+                      <span className="truncate">Replying to <strong>{reply.author.name}</strong>: {reply.body}</span>
+                      <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
+                    </p>
+                  )}
+                  {sendingFile && <p className="mb-1 text-center text-xs text-ink-muted">Sending file…</p>}
+                </>
+              }
+              extras={
+                <>
+                  {fileButton}
+                  <button type="button" onClick={toggleVoice} className={`inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl ${recording ? 'text-danger' : 'text-ink-muted'}`} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'}>{recording ? '⏹' : '🎙️'}</button>
+                  {chat.viewerIsOrganiser && <button type="button" onClick={() => send('ANNOUNCEMENT')} disabled={!text.trim()} className="inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl text-ink-muted disabled:opacity-40" aria-label="Send as an announcement" title="Send as an announcement">📣</button>}
+                </>
+              }
+            />
+          ) : chat?.muted ? (
+            <p className="py-2 text-center text-sm text-ink-soft">A moderator has muted you in this group for now.</p>
+          ) : chat ? (
+            <p className="py-2 text-center text-sm text-ink-soft">Only members can send messages here.</p>
+          ) : null
+        }
+      >
+        {tab === 'resources' ? (
+          <ul className="mx-auto grid max-w-3xl gap-2">
+            {resources === null ? <li className="text-center text-sm text-ink-muted">Loading…</li> : resources.length === 0 ? <li className="text-center text-sm text-ink-muted">Nothing shared yet.</li> : resources.map((item) => (
+              <li key={item.id} className="rounded-xl bg-white p-3 text-sm shadow-sm">
                 <p className="text-xs text-ink-muted">{item.author.name} · {new Date(item.createdAt).toLocaleDateString('en-GB')}</p>
                 <Attachment message={item} />
               </li>
             ))}
           </ul>
+        ) : (
+          <div className="mx-auto max-w-3xl">
+            {chat && messages.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
+            {messages.map((message) => {
+              const mine = message.author.id === user?.id;
+              const day = new Date(message.createdAt).toDateString();
+              const divider = day !== lastDay;
+              lastDay = day;
+              return (
+                <div key={message.id}>
+                  {divider && <DayDivider iso={message.createdAt} />}
+                  <Bubble
+                    mine={mine}
+                    author={<>{message.author.name}{message.author.isOrganizer && <span className="ml-1 rounded bg-[#d4a64a]/25 px-1 text-[0.625rem] uppercase text-[#7a5a12]">Organiser</span>}</>}
+                    time={clock(message.createdAt)}
+                    tone={message.kind === 'ANNOUNCEMENT' ? 'announcement' : undefined}
+                    onTap={() => setOpenActions(openActions === message.id ? null : message.id)}
+                    footer={
+                      !!message.reactions?.length && (
+                        <span className={`absolute -bottom-3 ${mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs shadow`}>
+                          {message.reactions.map((reaction) => <span key={reaction.emoji}>{reaction.emoji}{reaction.count > 1 ? reaction.count : ''}</span>)}
+                        </span>
+                      )
+                    }
+                  >
+                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4a64a] px-2 py-1 text-xs ${mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
+                    {message.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
+                    {message.attachments?.length ? <Attachment message={message} /> : message.body}
+                  </Bubble>
+                  {message.reactions?.length ? <div className="h-2" /> : null}
+                  {openActions === message.id && (
+                    <div className={`mb-2 flex flex-wrap gap-1 ${mine ? 'justify-end' : ''}`}>
+                      {REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => { void react(message.id, emoji); setOpenActions(null); }} className="h-10 w-10 rounded-full bg-white text-lg shadow-sm" aria-label={`React ${emoji}`}>{emoji}</button>)}
+                      {chat?.canPost && <button type="button" onClick={() => { setReply(message); setOpenActions(null); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Reply</button>}
+                      {!mine && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'report'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Report</button>}
+                      {!mine && <button type="button" onClick={() => { setOpenActions(null); void block(message.author.id); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Block</button>}
+                      {chat?.canModerate && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'pin'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">{message.pinned ? 'Unpin' : 'Pin'}</button>}
+                      {(chat?.canModerate || mine) && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'remove'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-danger shadow-sm">Delete</button>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+            <div ref={end} />
+          </div>
         )}
-        <ol className={`grid gap-3 rounded-2xl border border-line bg-white p-4 ${tab === 'chat' ? '' : 'hidden'}`} aria-live="polite">
-          {messages.length === 0 && <li className="text-sm text-ink-muted">No messages yet. Say hello.</li>}
-          {messages.map((message) => {
-            const mine = message.author.id === user?.id;
-            return (
-              <li key={message.id} className={`max-w-[85%] ${mine ? 'ml-auto text-right' : ''}`}>
-                <p className="text-xs text-ink-muted">
-                  <strong className="text-ink-soft">{message.author.name}</strong>
-                  {message.author.isOrganizer && <span className="ml-1 rounded bg-clay-400/30 px-1 text-[0.625rem] font-bold uppercase">Organiser</span>} · {new Date(message.createdAt).toLocaleString('en-GB', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}
-                </p>
-                {message.replyTo && <p className="mt-1 inline-block max-w-full truncate rounded-lg border-l-4 border-clay-400 bg-sand px-2 py-1 text-left text-xs text-ink-muted">↩ {message.replyTo.author}: {message.replyTo.body}</p>}
-                <br className={message.replyTo ? '' : 'hidden'} />
-                {message.attachments?.length ? <Attachment message={message} /> : (
-                  <p className={`mt-1 inline-block whitespace-pre-line rounded-2xl px-3 py-2 text-left text-[0.9375rem] [overflow-wrap:anywhere] ${message.kind === 'ANNOUNCEMENT' ? 'bg-[#fff1c9] text-ink' : mine ? 'bg-acacia-700 text-white' : 'bg-sand text-ink'}`}>{message.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}{message.body}</p>
-                )}
-                {!!message.reactions?.length && (
-                  <p className="mt-1 flex flex-wrap justify-end gap-1">
-                    {message.reactions.map((reaction) => <button key={reaction.emoji} type="button" onClick={() => react(message.id, reaction.emoji)} className={`rounded-full border px-2 text-xs ${reaction.mine ? 'border-clay-400 bg-[#fff8e6]' : 'border-line bg-white'}`}>{reaction.emoji} {reaction.count}</button>)}
-                  </p>
-                )}
-                {reacting === message.id && (
-                  <p className="mt-1 flex justify-end gap-1">{REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => react(message.id, emoji)} className="h-9 w-9 rounded-full border border-line bg-white text-lg" aria-label={`React ${emoji}`}>{emoji}</button>)}</p>
-                )}
-                <p className="mt-1 flex justify-end gap-3 text-xs text-ink-faint">
-                  {chat?.canPost && <button type="button" onClick={() => setReply(message)}>Reply</button>}
-                  <button type="button" onClick={() => setReacting(reacting === message.id ? null : message.id)}>React</button>
-                  {!mine && <button type="button" onClick={() => act(message, 'report')}>Report</button>}
-                  {!mine && <button type="button" onClick={() => block(message.author.id)}>Block</button>}
-                  {chat?.canModerate && <button type="button" onClick={() => act(message, 'pin')}>{message.pinned ? 'Unpin' : 'Pin'}</button>}
-                  {(chat?.canModerate || mine) && <button type="button" onClick={() => act(message, 'remove')}>Remove</button>}
-                </p>
-              </li>
-            );
-          })}
-          <div ref={end} />
-        </ol>
-        {sendingFile && <p className="text-xs text-ink-muted">Sending file…</p>}
-        {recording && <p className="text-xs font-semibold text-danger">Recording… tap ⏹ to send.</p>}
-        {chat?.muted && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">A moderator has muted you in this group for now. You can still read it.</p>}
-        {chat?.canPost && (
-          <>
-          {reply && (
-            <p className="flex items-center justify-between gap-2 rounded-lg bg-sand px-3 py-1 text-xs text-ink-muted">
-              <span className="truncate">Replying to {reply.author.name}: {reply.body}</span>
-              <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply">✕</button>
-            </p>
-          )}
-          <form onSubmit={(event) => { event.preventDefault(); void send(); }} className="sticky bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] flex gap-2 rounded-2xl border border-line bg-white p-2">
-            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={1} maxLength={2000} placeholder="Write a message…" aria-label="Message" className="min-h-11 w-full resize-none rounded-xl px-3 py-2 outline-none" onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(); } }} />
-            <label className="inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line text-lg" title="Send a photo, video or file" aria-label="Send a photo, video or file">
-              📎
-              <input
-                type="file"
-                className="hidden"
-                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf"
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (!file) return;
-                  const kind = file.type.startsWith('image/') ? 'IMAGE' : file.type.startsWith('video/') ? 'VIDEO' : 'DOCUMENT';
-                  void sendFile(file, kind, text.trim() || undefined);
-                  setText('');
-                }}
-              />
-            </label>
-            <button type="button" onClick={toggleVoice} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${recording ? 'border-danger bg-danger-soft' : 'border-line'}`} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} title={recording ? 'Stop and send' : 'Voice message'}>{recording ? '⏹' : '🎙️'}</button>
-            {chat.viewerIsOrganiser && <button type="button" onClick={() => send('ANNOUNCEMENT')} className="h-11 shrink-0 rounded-full border border-line px-3 text-sm font-semibold" title="Send as an announcement">📣</button>}
-            <button className="h-11 shrink-0 rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Send</button>
-          </form>
-          </>
-        )}
-      </div>
+      </ChatFrame>
     </DashboardShell>
   );
 }

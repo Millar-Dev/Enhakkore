@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
+import { SearchSelect } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
 
 interface Candidate { osmRef: string; name: string; latitude: number; longitude: number; category: string; address: string | null; area: string | null; phone: string | null; website: string | null; menuUrl: string | null; openingHours: { days: string; hours: string }[]; services: string[]; commonsFile: string | null; osmUrl: string; existing: string | null }
@@ -16,14 +17,15 @@ interface PlaceRow { id: string; values?: Record<string, unknown>; name?: string
  * and Google Maps content are never copied.
  */
 export default function PlacesImportPage() {
-  const [tab, setTab] = useState<'import' | 'photos'>('import');
+  const [tab, setTab] = useState<'import' | 'check' | 'photos'>('import');
   return (
     <AdminShell title="Add places from the map" permission="places.create">
-      <div className="mb-4 flex gap-2">
+      <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
         <button type="button" className={`chip ${tab === 'import' ? 'chip-active' : ''}`} onClick={() => setTab('import')}>Import a city</button>
+        <button type="button" className={`chip ${tab === 'check' ? 'chip-active' : ''}`} onClick={() => setTab('check')}>Check & publish</button>
         <button type="button" className={`chip ${tab === 'photos' ? 'chip-active' : ''}`} onClick={() => setTab('photos')}>Photos & map pins</button>
       </div>
-      {tab === 'import' ? <Importer /> : <PhotosAndPins />}
+      {tab === 'import' ? <Importer /> : tab === 'check' ? <CheckAndPublish /> : <PhotosAndPins />}
     </AdminShell>
   );
 }
@@ -35,7 +37,6 @@ function Importer() {
   const [area, setArea] = useState<string | null>(null);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState('');
-  const [status, setStatus] = useState<'DRAFT' | 'PUBLISHED'>('DRAFT');
   const [withPhotos, setWithPhotos] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,11 +63,11 @@ function Importer() {
   const importChosen = async () => {
     const refs = [...chosen].slice(0, 200);
     if (!refs.length) return;
-    if (!window.confirm(`Import ${refs.length} places as ${status === 'PUBLISHED' ? 'published (visible in Explore now)' : 'drafts (you publish them after checking)'}?`)) return;
+    if (!window.confirm(`Import ${refs.length} places as drafts? Nothing is public until your team checks each one with the business.`)) return;
     setBusy(true);
     try {
-      const result = await api.post<{ created: { name: string; photo: boolean }[]; skipped: { name: string }[] }>('/cc/places-import/import', { country: form.country, city: form.city, refs, status, withPhotos });
-      setMessage(`${result.created.length} places added (${result.created.filter((c) => c.photo).length} with a free photo). ${result.skipped.length ? `${result.skipped.length} were already listed.` : ''} They are labelled “Not yet verified” until your team confirms them.`);
+      const result = await api.post<{ created: { name: string; photo: boolean }[]; skipped: { name: string }[] }>('/cc/places-import/import', { country: form.country, city: form.city, refs, withPhotos });
+      setMessage(`${result.created.length} places added (${result.created.filter((c) => c.photo).length} with a free photo). ${result.skipped.length ? `${result.skipped.length} were already listed.` : ''} They are drafts: open “Check & publish” to confirm each with the business before it goes live.`);
       await search();
     } catch (caught) {
       setMessage(caught instanceof ApiError ? caught.message : 'Import failed.');
@@ -79,12 +80,24 @@ function Importer() {
     <>
       <Panel>
         <p className="text-sm text-ink-soft">Search a city on <strong>OpenStreetMap</strong> — open map data anyone may reuse with credit. Every place found is real; you choose which to add. They are listed as <em>Not yet verified</em> with a link to the map source until your team confirms them with the business. Booking.com, Airbnb and Google Maps listings and photos are not copied: they belong to those companies and the owners.</p>
-        <div className="mt-3 grid gap-3 sm:grid-cols-4">
-          <label className="grid gap-1 text-sm font-semibold">Country<select value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className="field">{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-semibold">City or town<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="field" /></label>
-          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">What to find<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })} className="field">{kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}</select></label>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-1 text-sm font-semibold">Country<SearchSelect ariaLabel="Country" placeholder="Type a country…" value={form.country} options={COUNTRIES.map((c) => ({ value: c.code, label: c.name }))} onChange={(country) => setForm({ ...form, country })} /></div>
+          <label className="grid gap-1 text-sm font-semibold">City or town<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className="field" placeholder="Dar es Salaam" /></label>
         </div>
-        <button type="button" disabled={busy} onClick={search} className={`${btn.primary} mt-3`}>{busy && !items ? 'Searching the map…' : 'Search'}</button>
+        <p className="mt-4 text-sm font-semibold">What to find</p>
+        <div role="radiogroup" aria-label="What to find" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          {kinds.map((k) => {
+            const active = form.kind === k.key;
+            const icon = { stays: '🛏️', restaurants: '🍽️', cafes: '☕', bars: '🍸', attractions: '🏛️' }[k.key] ?? '📍';
+            return (
+              <button key={k.key} type="button" role="radio" aria-checked={active} onClick={() => setForm({ ...form, kind: k.key })} className={`flex min-h-[5.5rem] flex-col items-start justify-between rounded-2xl border p-3 text-left text-sm transition ${active ? 'border-[#d4a64a] bg-[#06152a] text-white shadow-md' : 'border-line bg-white text-ink hover:border-[#d4a64a]'}`}>
+                <span className="text-2xl" aria-hidden>{icon}</span>
+                <span className="font-semibold leading-tight">{k.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button type="button" disabled={busy} onClick={search} className={`${btn.primary} mt-4 h-12 w-full sm:w-auto`}>{busy && !items ? 'Searching the map…' : 'Search'}</button>
         {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
       </Panel>
 
@@ -97,9 +110,7 @@ function Importer() {
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
             <button type="button" className={btn.secondary} onClick={() => setChosen(new Set(shown.filter((i) => !i.existing).map((i) => i.osmRef)))}>Select all shown</button>
             <button type="button" className={btn.secondary} onClick={() => setChosen(new Set())}>Clear</button>
-            <label className="flex items-center gap-2"><input type="radio" checked={status === 'DRAFT'} onChange={() => setStatus('DRAFT')} /> Import as drafts</label>
-            <label className="flex items-center gap-2"><input type="radio" checked={status === 'PUBLISHED'} onChange={() => setStatus('PUBLISHED')} /> Publish now</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Add the free photo the map links to (if any)</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} /> Attach the free photo the map links to (checked before publishing)</label>
             <button type="button" disabled={busy || chosen.size === 0} onClick={importChosen} className={btn.gold}>Import {chosen.size} selected</button>
           </div>
           <ul className="mt-3 divide-y divide-line text-sm">
@@ -189,6 +200,77 @@ function PhotosAndPins() {
         </div>
       )}
       {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+    </Panel>
+  );
+}
+
+interface Draft { id: string; slug: string; name: string; category: string | null; city: string | null; phone: string | null; website: string | null; coverImage: string | null; imageCredit: string | null; sourceUrl: string | null; latitude: number | null; longitude: number | null }
+
+/** Imported places stay drafts until a person confirms them with the business (and checks any photo). */
+function CheckAndPublish() {
+  const [items, setItems] = useState<Draft[] | null>(null);
+  const [checks, setChecks] = useState<Record<string, { details: boolean; photo: boolean; removePhoto: boolean }>>({});
+  const [message, setMessage] = useState<string | null>(null);
+  const load = () => api.get<{ items: Draft[] }>('/cc/places-import/drafts').then((d) => setItems(d.items)).catch(() => setItems([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  const get = (id: string) => checks[id] ?? { details: false, photo: false, removePhoto: false };
+  const set = (id: string, change: Partial<{ details: boolean; photo: boolean; removePhoto: boolean }>) => setChecks((c) => ({ ...c, [id]: { ...get(id), ...change } }));
+  return (
+    <Panel>
+      <p className="text-sm text-ink-soft">Call or message the business to confirm the name, location and details. Then tick the boxes and publish. Until then nothing from the map is public.</p>
+      {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+      {items === null ? <p className="mt-3 text-sm text-ink-muted">Loading…</p> : items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing waiting. Import a city first.</p> : (
+        <ul className="mt-3 grid gap-3">
+          {items.map((p) => {
+            const c = get(p.id);
+            return (
+              <li key={p.id} className="rounded-2xl border border-line p-3 text-sm">
+                <div className="flex gap-3">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {p.coverImage && !c.removePhoto ? <img src={p.coverImage} alt="" className="h-20 w-24 shrink-0 rounded-xl object-cover" /> : <span className="flex h-20 w-24 shrink-0 items-center justify-center rounded-xl bg-sand text-2xl" aria-hidden>📍</span>}
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{p.name}</span>
+                    <span className="block text-xs text-ink-muted">{[p.category, p.city, p.phone, p.website].filter(Boolean).join(' · ')}</span>
+                    {p.imageCredit && <span className="block text-xs text-ink-muted">{p.imageCredit}</span>}
+                    <span className="mt-1 flex flex-wrap gap-3 text-xs">
+                      <Link href={`/admin/r/places/${p.id}`} className="underline">Edit details</Link>
+                      {p.sourceUrl && <a href={p.sourceUrl} target="_blank" rel="noreferrer" className="underline">Map source</a>}
+                      {p.latitude != null && <a href={`https://www.openstreetmap.org/?mlat=${p.latitude}&mlon=${p.longitude}#map=18/${p.latitude}/${p.longitude}`} target="_blank" rel="noreferrer" className="underline">Check the pin</a>}
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-2">
+                  <label className="flex items-start gap-2"><input type="checkbox" checked={c.details} onChange={(e) => set(p.id, { details: e.target.checked })} className="mt-0.5 h-5 w-5" /> I confirmed the name, location and details with the business.</label>
+                  {p.coverImage && (
+                    <>
+                      <label className="flex items-start gap-2"><input type="checkbox" checked={c.photo} disabled={c.removePhoto} onChange={(e) => set(p.id, { photo: e.target.checked })} className="mt-0.5 h-5 w-5" /> The photo shows this place, and its free licence and credit are shown.</label>
+                      <label className="flex items-start gap-2"><input type="checkbox" checked={c.removePhoto} onChange={(e) => set(p.id, { removePhoto: e.target.checked, photo: false })} className="mt-0.5 h-5 w-5" /> Remove the photo instead.</label>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!c.details || (!!p.coverImage && !c.photo && !c.removePhoto)}
+                    className={`${btn.green} justify-self-start`}
+                    onClick={async () => {
+                      try {
+                        await api.post(`/cc/places/${p.id}/verify-publish`, { detailsConfirmed: true, photoChecked: c.photo, removePhoto: c.removePhoto });
+                        setMessage(`${p.name} is live in Explore, marked “Verified by Enhakkore”.`);
+                        await load();
+                      } catch (caught) {
+                        setMessage(caught instanceof ApiError ? caught.message : 'Could not publish.');
+                      }
+                    }}
+                  >
+                    Verified — publish
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Panel>
   );
 }

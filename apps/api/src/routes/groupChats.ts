@@ -99,7 +99,12 @@ async function loadConversation(id: string, viewer: AuthUser) {
     await prisma.conversationMember.deleteMany({ where: { conversationId: id, userId: viewer.id } });
     throw ApiError.notFound('That group chat does not exist.');
   }
-  const canPost = (info.isMember || info.isOrganiser) && info.enabled && !conversation.archivedAt && !info.muted;
+  // The team (staff with access) can post too, so the Super Admin is never locked out of a group they oversee.
+  const canPost = (info.isMember || info.isOrganiser || info.isStaff) && info.enabled && !conversation.archivedAt && !info.muted;
+  // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
+  await prisma.conversationMember
+    .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: {} })
+    .catch(() => undefined);
   const canModerate = info.isOrganiser || info.isStaff;
   return { conversation, subjectType, info, canPost, canModerate };
 }
@@ -170,10 +175,10 @@ groupChatsRouter.post(
         .create({ data: { ...subject, title: info.title } })
         .catch(async () => (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } }))!);
     }
-    if (info.isMember || info.isOrganiser) {
+    if (info.isMember || info.isOrganiser || info.isStaff) {
       await prisma.conversationMember.upsert({
         where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } },
-        create: { conversationId: conversation.id, userId: req.auth!.id, role: info.isOrganiser ? 'ORGANIZER' : 'TRAVELER' },
+        create: { conversationId: conversation.id, userId: req.auth!.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' },
         update: {},
       });
     }
@@ -224,6 +229,8 @@ groupChatsRouter.get(
       muted: !!info.muted,
       viewerIsOrganiser: info.isOrganiser,
       members: members.map((member) => ({ ...author(member.user), groupRole: member.role })),
+      // For a community or group: everyone who belongs to it, not only those who opened the chat.
+      memberCount: subjectType === 'COMMUNITY' ? await prisma.communityMember.count({ where: { communityId: conversation.subjectId!, status: 'ACTIVE' } }) : members.length,
       pinned: pinned.map((message) => ({ ...toMessage(message, info.organiserUserId), author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } })),
     });
   }),

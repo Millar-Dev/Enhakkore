@@ -64,6 +64,8 @@ const createSchema = z
     city: z.string().trim().max(80).optional().or(z.literal('')),
     mode: z.enum(['IN_PERSON', 'ONLINE', 'BOTH']).default('ONLINE'),
     visibility: z.enum(['PUBLIC', 'PRIVATE']).default('PUBLIC'),
+    /** Public groups: join instantly, or new members wait for an admin to approve them. */
+    joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
     password: passwordRule.optional().or(z.literal('')),
     coverImage: z.string().url().optional().or(z.literal('')),
     schedule: z.string().trim().max(200).optional().or(z.literal('')),
@@ -89,6 +91,18 @@ async function membershipOf(communityId: string, userId: string) {
 }
 
 /** Group admin / moderator, or the Enhakkore team. */
+/** Puts a member into the group's chat (creating the chat on first use) and returns its id, so joining can open it. */
+export async function addToChat(group: { id: string; name: string; chatEnabled: boolean }, userId: string): Promise<string | null> {
+  if (!group.chatEnabled) return null;
+  const subject = { subjectType: 'COMMUNITY', subjectId: group.id };
+  const conversation =
+    (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ??
+    (await prisma.conversation.create({ data: { ...subject, title: group.name, kind: 'GROUP' } }).catch(async () => prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })));
+  if (!conversation) return null;
+  await prisma.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conversation.id, userId } }, create: { conversationId: conversation.id, userId }, update: {} });
+  return conversation.id;
+}
+
 async function manager(slug: string, auth: AuthUser, needAdmin = false) {
   const group = await prisma.community.findUnique({ where: { slug } });
   if (!group) throw ApiError.notFound('Group not found.');
@@ -147,7 +161,7 @@ groupsMember.post(
         categoryId: category?.id ?? null,
         ...geo,
         mode: input.mode,
-        accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : 'FREE',
+        accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE',
         passwordHash: input.visibility === 'PRIVATE' && input.password ? await bcrypt.hash(input.password, 12) : null,
         coverImage: input.coverImage || null,
         schedule: input.schedule || null,
@@ -190,6 +204,13 @@ groupsMember.post(
     if (existing?.status === 'DECLINED' && existing.message === 'REMOVED') throw ApiError.forbidden('You were removed from this group and cannot rejoin.');
 
     if (group.accessType === 'PAID') throw ApiError.badRequest('This is a paid community. Use the membership request on its page.');
+    if (group.accessType === 'APPROVAL') {
+      if (existing?.status === 'PENDING') return res.json({ joined: false, status: 'PENDING', message: 'Your request is with the group admins.' });
+      await prisma.communityMember.upsert({ where: key, create: { communityId: group.id, userId: req.auth!.id, status: 'PENDING', message: input.message || null }, update: { status: 'PENDING', message: input.message || null, joinedAt: new Date() } });
+      const admins = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, select: { userId: true } });
+      await notifyMany(admins.map((a) => a.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `Join request · ${group.name}`, body: `${req.auth!.name} would like to join.`, link: `/experiences/communities/${group.slug}?requests=1` });
+      return res.json({ joined: false, status: 'PENDING', message: 'Request sent. You will be notified when an admin accepts it.' });
+    }
     let via: 'PUBLIC' | 'INVITE' | 'PASSWORD' = 'PUBLIC';
     if (group.accessType === 'PRIVATE') {
       if (input.invite) {
@@ -208,10 +229,9 @@ groupsMember.post(
       }
     }
     await prisma.communityMember.upsert({ where: key, create: { communityId: group.id, userId: req.auth!.id, status: 'ACTIVE' }, update: { status: 'ACTIVE', joinedAt: new Date(), message: null } });
-    const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: group.id } } });
-    if (conversation) await prisma.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } }, create: { conversationId: conversation.id, userId: req.auth!.id }, update: {} });
+    const chatId = await addToChat(group, req.auth!.id);
     await recordActivity({ userId: req.auth!.id, action: group.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : group.kind === 'GROUP' ? 'JOINED_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
-    res.json({ joined: true, status: 'ACTIVE', via });
+    res.json({ joined: true, status: 'ACTIVE', via, chatId });
   }),
 );
 
@@ -271,12 +291,12 @@ groupsMember.put(
   '/:slug/visibility',
   requireAuth,
   route(async (req, res) => {
-    const input = z.object({ visibility: z.enum(['PUBLIC', 'PRIVATE']), password: passwordRule.optional() }).parse(req.body);
+    const input = z.object({ visibility: z.enum(['PUBLIC', 'PRIVATE']), joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'), password: passwordRule.optional() }).parse(req.body);
     const { group } = await manager(req.params.slug, req.auth!, true);
     if (group.accessType === 'PAID') throw ApiError.badRequest('Paid communities are managed by the Enhakkore team.');
     await prisma.community.update({
       where: { id: group.id },
-      data: { accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : 'FREE', ...(input.password ? { passwordHash: await bcrypt.hash(input.password, 12) } : input.visibility === 'PUBLIC' ? { passwordHash: null } : {}) },
+      data: { accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE', ...(input.password ? { passwordHash: await bcrypt.hash(input.password, 12) } : input.visibility === 'PUBLIC' ? { passwordHash: null } : {}) },
     });
     res.json({ ok: true });
   }),
@@ -593,5 +613,33 @@ groupsPublic.get(
   route(async (_req, res) => {
     const rows = await prisma.category.findMany({ where: { kind: 'ACTIVITY', status: 'PUBLISHED' }, select: { id: true, name: true, section: true }, orderBy: [{ section: 'asc' }, { sortOrder: 'asc' }, { name: 'asc' }], take: 300 });
     res.json(rows);
+  }),
+);
+
+/* ------------------------------ Join requests ------------------------------ */
+
+/** People waiting to join a group that needs approval (group admins and moderators). */
+groupsMember.get(
+  '/:slug/requests',
+  requireAuth,
+  route(async (req, res) => {
+    const { group } = await manager(req.params.slug, req.auth!);
+    const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' } });
+    res.json({ items: rows.map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: r.user.city } })) });
+  }),
+);
+
+groupsMember.post(
+  '/:slug/requests/:userId',
+  requireAuth,
+  route(async (req, res) => {
+    const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
+    const { group } = await manager(req.params.slug, req.auth!);
+    const changed = await prisma.communityMember.updateMany({ where: { communityId: group.id, userId: req.params.userId, status: 'PENDING' }, data: { status: accept ? 'ACTIVE' : 'DECLINED', joinedAt: new Date() } });
+    if (!changed.count) throw ApiError.conflict('That request was already answered.');
+    const chatId = accept ? await addToChat(group, req.params.userId) : null;
+    await notify({ userId: req.params.userId, type: 'COMMUNITY_ANNOUNCEMENT', title: accept ? `Welcome to ${group.name}` : `${group.name}`, body: accept ? 'Your request was accepted. Say hello in the group chat.' : 'Your request to join was not accepted this time.', link: accept && chatId ? `/account/chats/${chatId}` : `/experiences/communities/${group.slug}` });
+    if (accept) await recordActivity({ userId: req.params.userId, action: group.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : group.kind === 'GROUP' ? 'JOINED_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
+    res.json({ ok: true, status: accept ? 'ACTIVE' : 'DECLINED' });
   }),
 );

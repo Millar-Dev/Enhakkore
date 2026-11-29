@@ -81,7 +81,6 @@ const importSchema = z.object({
   country: z.string().trim().length(2),
   city: z.string().trim().min(2).max(80),
   refs: z.array(z.string().regex(/^(node|way|relation)\/\d+$/)).min(1, 'Choose at least one place.').max(200),
-  status: z.enum(['PUBLISHED', 'DRAFT']).default('DRAFT'),
   withPhotos: z.boolean().default(true),
 });
 
@@ -108,7 +107,6 @@ placesImportRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'places.create');
     const input = importSchema.parse(req.body);
-    if (input.status === 'PUBLISHED') assertPermission(req, 'places.publish');
     const country = await prisma.country.findFirst({ where: { code: input.country.toUpperCase() } });
     if (!country) throw ApiError.unprocessable('That country is not set up in Enhakkore yet. Add it under Destinations first.');
     const cached = [...cache.values()].find((entry) => entry.area.name.toLowerCase() === input.city.toLowerCase())?.area ?? null;
@@ -156,13 +154,14 @@ placesImportRouter.post(
           researchedAt: new Date(),
           osmRef: c.osmRef,
           isDemo: false,
-          status: input.status,
-          publishedAt: input.status === 'PUBLISHED' ? new Date() : null,
+          // Always a draft: it goes live only after a person confirms it with the business.
+          status: 'DRAFT',
+          publishedAt: null,
         },
       });
       created.push({ name: c.name, slug, photo: !!photo });
     }
-    await audit(req, { action: 'create', entityType: 'places', entityId: city.id, summary: `Imported ${created.length} places from OpenStreetMap in ${city.name} (${input.status.toLowerCase()})` });
+    await audit(req, { action: 'create', entityType: 'places', entityId: city.id, summary: `Imported ${created.length} places from OpenStreetMap in ${city.name} as drafts` });
     res.status(201).json({ created, skipped, city: { id: city.id, name: city.name } });
   }),
 );
@@ -211,5 +210,36 @@ placesImportRouter.post(
     const place = await prisma.place.update({ where: { id: req.params.id }, data: coords });
     await audit(req, { action: 'update', entityType: 'places', entityId: place.id, summary: `Set the map pin for ${place.name}` });
     res.json(coords);
+  }),
+);
+
+/** Imported drafts waiting for the team's checks. */
+placesImportRouter.get(
+  '/places-import/drafts',
+  route(async (req, res) => {
+    assertPermission(req, 'places.view');
+    const rows = await prisma.place.findMany({ where: { osmRef: { not: null }, status: 'DRAFT' }, include: { city: true, category: true }, orderBy: { createdAt: 'desc' }, take: 200 });
+    res.json({ items: rows.map((p) => ({ id: p.id, slug: p.slug, name: p.name, category: p.category?.name ?? null, city: p.city?.name ?? null, phone: p.phone, website: p.website, coverImage: p.coverImage, imageCredit: p.imageCredit, sourceUrl: p.sourceUrl, latitude: p.latitude, longitude: p.longitude })) });
+  }),
+);
+
+/**
+ * Publishes an imported place after a person has checked it: the details
+ * were confirmed with the business, and any photo shows this place with its
+ * credit. Without both confirmations it stays a draft.
+ */
+placesImportRouter.post(
+  '/places/:id/verify-publish',
+  route(async (req, res) => {
+    assertPermission(req, 'places.publish');
+    const input = z.object({ detailsConfirmed: z.literal(true, { errorMap: () => ({ message: 'Confirm the details with the business first.' }) }), photoChecked: z.boolean().default(false), removePhoto: z.boolean().default(false), note: z.string().trim().max(500).optional() }).parse(req.body);
+    const place = await prisma.place.findUniqueOrThrow({ where: { id: req.params.id } });
+    if (place.coverImage && !input.photoChecked && !input.removePhoto) throw ApiError.unprocessable('Check the photo (it must show this place, with its credit) or remove it.');
+    await prisma.place.update({
+      where: { id: place.id },
+      data: { status: 'PUBLISHED', publishedAt: place.publishedAt ?? new Date(), infoSource: 'VERIFIED', lastVerifiedAt: new Date(), ...(input.removePhoto ? { coverImage: null, imageCredit: null } : {}) },
+    });
+    await audit(req, { action: 'update', entityType: 'places', entityId: place.id, summary: `Verified with the business and published ${place.name}${input.removePhoto ? ' (photo removed)' : ''}${input.note ? ` — ${input.note}` : ''}` });
+    res.json({ ok: true });
   }),
 );

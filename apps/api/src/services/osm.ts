@@ -14,7 +14,9 @@ import { slugify } from '@enhakkore/shared';
 
 const UA = 'Enhakkore-Explore-Importer/1.0 (+https://enhakkore-one.vercel.app)';
 const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
-const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+/** Public Overpass servers, tried in turn if one is down or busy. */
+const OVERPASS_SERVERS = (process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : []).concat(['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']);
+const PHOTON = 'https://photon.komoot.io/api/';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 
 type Fetch = typeof fetch;
@@ -25,9 +27,32 @@ export function setOsmFetch(next: Fetch | null) {
 }
 
 async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const response = await http(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(90_000) });
-  if (!response.ok) throw new Error(`${new URL(url).hostname} answered ${response.status}`);
+  const host = new URL(url).hostname;
+  let response: Response;
+  try {
+    response = await http(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(60_000) });
+  } catch (error) {
+    // Say what actually went wrong (DNS, refused, timeout…), not just "fetch failed".
+    const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
+    const why = cause?.code ?? cause?.message ?? (error instanceof Error ? error.message : 'network error');
+    console.error('[osm]', host, why);
+    throw new Error(`${host}: ${why}`);
+  }
+  if (!response.ok) throw new Error(`${host} answered ${response.status}`);
   return (await response.json()) as T;
+}
+
+/** Tries each Overpass server until one answers. */
+async function overpass<T>(query: string): Promise<T> {
+  const errors: string[] = [];
+  for (const server of OVERPASS_SERVERS) {
+    try {
+      return await getJson<T>(server, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  throw new Error(errors.join('; '));
 }
 
 /* ------------------------------- Categories ------------------------------- */
@@ -193,6 +218,28 @@ export interface CityArea { name: string; displayName: string; latitude: number;
 
 /** Finds a city's boundary box with Nominatim. */
 export async function findCity(city: string, countryCode: string): Promise<CityArea | null> {
+  try {
+    return await findCityNominatim(city, countryCode);
+  } catch (first) {
+    // Fallback geocoder (also built on OpenStreetMap data).
+    try {
+      return await findCityPhoton(city, countryCode);
+    } catch {
+      throw first;
+    }
+  }
+}
+
+async function findCityPhoton(city: string, countryCode: string): Promise<CityArea | null> {
+  const params = new URLSearchParams({ q: city, limit: '5', lang: 'en' });
+  const data = await getJson<{ features: { geometry: { coordinates: [number, number] }; properties: { name: string; countrycode?: string; extent?: [number, number, number, number]; osm_value?: string } }[] }>(`${PHOTON}?${params}`);
+  const hit = data.features.find((f) => f.properties.countrycode?.toUpperCase() === countryCode.toUpperCase() && f.properties.extent) ?? null;
+  if (!hit) return null;
+  const [west, north, east, south] = hit.properties.extent!;
+  return { name: hit.properties.name || city, displayName: `${hit.properties.name}, ${countryCode.toUpperCase()}`, latitude: hit.geometry.coordinates[1], longitude: hit.geometry.coordinates[0], bbox: [south, west, north, east] };
+}
+
+async function findCityNominatim(city: string, countryCode: string): Promise<CityArea | null> {
   const params = new URLSearchParams({ q: city, countrycodes: countryCode.toLowerCase(), format: 'jsonv2', limit: '1', 'accept-language': 'en' });
   const rows = await getJson<{ name: string; display_name: string; lat: string; lon: string; boundingbox: [string, string, string, string] }[]>(`${NOMINATIM}/search?${params}`);
   const row = rows[0];
@@ -205,7 +252,7 @@ export async function findCity(city: string, countryCode: string): Promise<CityA
 export async function searchPlaces(area: CityArea, kind: OsmKind, limit = 200): Promise<OsmCandidate[]> {
   const [s, w, n, e] = area.bbox;
   const query = `[out:json][timeout:60];nwr${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags ${Math.min(500, Math.max(1, limit))};`;
-  const data = await getJson<{ elements: OsmElement[] }>(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  const data = await overpass<{ elements: OsmElement[] }>(query);
   const seen = new Set<string>();
   return data.elements
     .map(toCandidate)
@@ -222,7 +269,7 @@ export async function fetchByRefs(refs: string[]): Promise<OsmCandidate[]> {
   }
   const parts = (Object.keys(ids) as (keyof typeof ids)[]).filter((t) => ids[t].length).map((t) => `${t}(id:${ids[t].join(',')});`).join('');
   if (!parts) return [];
-  const data = await getJson<{ elements: OsmElement[] }>(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:60];(${parts});out center tags;` }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  const data = await overpass<{ elements: OsmElement[] }>(`[out:json][timeout:60];(${parts});out center tags;`);
   return data.elements.map(toCandidate).filter((c): c is OsmCandidate => !!c);
 }
 

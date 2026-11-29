@@ -22,7 +22,7 @@ import { parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
-import { notify, notifyMany } from '../services/notifications';
+import { notifyStaff, notify, notifyMany } from '../services/notifications';
 import { ENGAGEMENT_KINDS, freshness, popularityScores, rankByPopularity, recordEngagement } from '../services/popularity';
 import { toPublic, type Row } from '../services/resources/engine';
 import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public';
@@ -482,7 +482,7 @@ const communityApplySchema = z.object({
   rules: z.string().trim().max(3000).optional(),
 });
 
-/** A member applies to start a community. Nothing is public until the team approves it. */
+/** Older entry point for starting a community: now live straight away, the same as /community/groups. */
 experiencesMember.post(
   '/communities/apply',
   requireAuth,
@@ -501,11 +501,16 @@ experiencesMember.post(
         countryId: input.countryId || null,
         cityId: input.cityId || null,
         rules: input.rules ?? null,
-        status: 'PENDING_REVIEW',
+        // Live straight away, like every member-created group; the team is told and can restrict or suspend it.
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        chatEnabled: true,
         createdById: req.auth!.id,
+        members: { create: { userId: req.auth!.id, role: 'ADMIN', status: 'ACTIVE' } },
       },
     });
-    res.status(201).json({ id: community.id, status: community.status, message: 'Thank you — the Enhakkore team will review your community before it is published.' });
+    await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `New community: ${community.name}`, body: 'Created by a member. It is live; review it if needed.', link: '/admin/groups' });
+    res.status(201).json({ id: community.id, slug: community.slug, status: community.status, message: 'Your community is live. You are its admin.' });
   }),
 );
 

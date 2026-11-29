@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import http from 'node:http';
 import { createApp } from './app';
 import { env } from './env';
@@ -5,6 +6,9 @@ import { prisma } from './lib/prisma';
 import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
 import { startJobs } from './services/jobs';
+
+// Prefer IPv4 for outgoing requests: many hosts cannot route IPv6, which makes fetch() fail outright.
+dns.setDefaultResultOrder('ipv4first');
 
 const app = createApp();
 const server = http.createServer(app);

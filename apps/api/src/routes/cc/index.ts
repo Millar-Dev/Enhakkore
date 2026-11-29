@@ -14,6 +14,7 @@ import { r8AdminRouter } from './r8Admin';
  */
 import { announcementsRouter } from './announcements';
 import { placesImportRouter } from './placesImport';
+import { groupsAdminRouter } from './groupsAdmin';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -24,5 +25,6 @@ controlCentreRouter.use(ccExperiencesRouter);
 controlCentreRouter.use(r8AdminRouter);
 controlCentreRouter.use(announcementsRouter);
 controlCentreRouter.use(placesImportRouter);
+controlCentreRouter.use(groupsAdminRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

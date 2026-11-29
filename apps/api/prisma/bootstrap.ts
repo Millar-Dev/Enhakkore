@@ -660,6 +660,26 @@ async function rolesV2() {
  * Community and Gaming Manager roles the new permissions they need (union only —
  * nothing an owner granted is taken away).
  */
+/**
+ * Communities and groups that members asked to start under the old review
+ * flow go live now, with their creator as admin — creating a group no longer
+ * needs approval.
+ */
+async function communitiesLive() {
+  const waiting = await prisma.community.findMany({ where: { status: 'PENDING_REVIEW', isDemo: false } });
+  for (const group of waiting) {
+    await prisma.community.update({ where: { id: group.id }, data: { status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true } });
+    if (group.createdById) {
+      await prisma.communityMember.upsert({
+        where: { communityId_userId: { communityId: group.id, userId: group.createdById } },
+        create: { communityId: group.id, userId: group.createdById, role: 'ADMIN', status: 'ACTIVE' },
+        update: { role: 'ADMIN', status: 'ACTIVE' },
+      });
+    }
+  }
+  console.log(`  communities waiting for review published: ${waiting.length}`);
+}
+
 async function rolesV8() {
   await rolesV2();
   for (const name of ['Community Manager', 'Gaming Manager']) {
@@ -1001,6 +1021,7 @@ async function main() {
   await once('starter-communities.v7', starterCommunities);
   await once('venue-enquiries.v7', venueEnquiries);
   await once('roles.v8', rolesV8);
+  await once('communities-live.v10', communitiesLive);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
