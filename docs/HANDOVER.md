@@ -526,3 +526,12 @@ name ("WhatsApp", "prices", "expenses").
   text) checked automatically for sideways scrolling, cut-off text, covered
   controls, distorted images and tap-target size. Real phones were not
   available; emulated devices were used.
+
+## R10b — Explore hero globe with turn-by-turn directions
+
+- `components/maps/ExploreGlobe.tsx` is now the Explore hero: the globe is the background and the page's hero content is its children, which fade out while navigating.
+- `components/maps/navigation.ts`: route fetching, distances, off-route check, instruction wording (turns, roundabout exits, forks, ramps) and `requestDirections()` (a window event the hero globe listens for).
+- `components/maps/DirectionsButton.tsx` on place cards; outside Explore it opens `/explore?go=<slug>`. Place pages link there too.
+- `/public/route` steps include `exit` and `at` (the manoeuvre's point) so the guidance can advance as the visitor moves.
+- Only the latest route request is applied (stale answers are ignored), and the same Directions tap is not started twice.
+- The visitor's position is never stored; it is sent only in the route request.

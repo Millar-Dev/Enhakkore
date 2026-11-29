@@ -1,3 +1,4 @@
+import { DirectionsButton } from '@/components/maps/DirectionsButton';
 import Link from 'next/link';
 import { SmartImage } from './SmartImage';
 import { ACTIVITY_MODE_LABELS, EXPERIENCE_LEVEL_LABELS, INFO_SOURCE_LABELS, formatMoney } from '@enhakkore/shared';
@@ -56,6 +57,14 @@ export function PlaceCard({ item }: { item: Listing }) {
         item.infoSource !== 'VERIFIED' ? INFO_SOURCE_LABELS[String(item.infoSource)] : null,
       ]}
       price={(item.priceRange as string) || null}
+      footer={
+        item.address || (item.latitude != null && item.longitude != null) ? (
+          <div className="grid gap-1.5">
+            {item.address ? <p className="text-[0.72rem] leading-snug text-ink-soft md:text-[0.8125rem]"><span aria-hidden>📍 </span>{String(item.address)}</p> : null}
+            {item.latitude != null && item.longitude != null ? <DirectionsButton name={String(item.name)} slug={String(item.slug)} latitude={Number(item.latitude)} longitude={Number(item.longitude)} address={(item.address as string) ?? null} className="w-full" /> : null}
+          </div>
+        ) : undefined
+      }
     />
   );
 }

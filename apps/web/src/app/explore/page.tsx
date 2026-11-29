@@ -114,13 +114,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <PublicShell>
-      {/* The trending-places globe opens Explore (only on the main page, not when searching). */}
-      {!params.q && !params.section && !params.category ? <ExploreGlobe /> : null}
-      {/* Hero: a destination photograph, the title, search and location. */}
-      <section className="relative isolate overflow-hidden bg-[#06172b] text-white">
-        <SmartImage src={settings.pages.exploreHeroImage} alt="" fill priority sizes="100vw" className="object-cover object-center opacity-80" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#06172b]/40 via-[#06172b]/55 to-[#06172b]" />
-        <div className="shell relative flex min-h-[min(26rem,62svh)] flex-col items-center justify-end pb-6 pt-14 text-center md:min-h-[24rem] md:pb-10">
+      {/* Hero: the Enhakkore globe as the background, with the title, search and location on top. It also gives directions. */}
+      <ExploreGlobe tour={!params.q}>
+        <div className="shell relative flex min-h-[min(36rem,78svh)] flex-col items-center justify-end pb-8 pt-20 text-center md:min-h-[34rem] md:pb-12">
           <h1 className="font-display text-[clamp(2.2rem,10vw,4.4rem)] leading-none text-balance">{active ? active.label : 'Explore Places Worth Knowing'}</h1>
           <p className="mt-2 max-w-md text-[0.9375rem] text-white/85 md:text-lg">{active ? SECTION_INTRO[active.key] ?? '' : 'Stays, dining, venues and attractions'}{where ? ` in ${where}` : ' worldwide'}.</p>
           <span className="mt-3 h-[3px] w-12 rounded-full bg-clay-400" aria-hidden />
@@ -198,7 +194,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             </FilterSheet>
           </div>
         </div>
-      </section>
+      </ExploreGlobe>
 
       {/* Category tiles */}
       <section className="band-dark-a">

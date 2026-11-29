@@ -18,6 +18,7 @@ export function ListingCard({
   badges = [],
   tone = 'default',
   className,
+  footer,
 }: {
   href: string;
   image?: string | null;
@@ -28,9 +29,11 @@ export function ListingCard({
   badges?: { label: string; tone?: 'gold' | 'navy' | 'cream' | 'muted' | 'green' | 'demo' }[];
   tone?: 'default' | 'past';
   className?: string;
+  /** Extra actions under the card (outside its link). */
+  footer?: ReactNode;
 }) {
-  return (
-    <Link href={href} className={cx('group card-lift block overflow-hidden rounded-[1.1rem] border border-line bg-white', className)}>
+  const card = (
+    <Link href={href} className={cx('group card-lift block overflow-hidden rounded-[1.1rem] border border-line bg-white', !footer && className, footer ? 'rounded-b-none border-b-0' : '')}>
       <div className="relative aspect-[4/3] overflow-hidden bg-[color:var(--color-cream-deep)] md:aspect-[16/10]">
         {image ? (
           <Image
@@ -79,6 +82,13 @@ export function ListingCard({
         {price && <p className="mt-1.5 text-[0.8125rem] font-bold text-acacia-600 md:mt-2 md:text-[0.9375rem]">{price}</p>}
       </div>
     </Link>
+  );
+  if (!footer) return card;
+  return (
+    <div className={cx('flex h-full flex-col', className)}>
+      {card}
+      <div className="mt-auto rounded-b-[1.1rem] border border-t-0 border-line bg-white px-2.5 pb-2.5 md:px-4 md:pb-4">{footer}</div>
+    </div>
   );
 }
 

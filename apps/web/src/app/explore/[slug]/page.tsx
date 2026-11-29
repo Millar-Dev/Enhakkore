@@ -166,7 +166,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           ))}
           <div id="location" className="scroll-mt-20" />
           {place.latitude && place.longitude ? (
-            <PlaceLocation name={String(place.name)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
+            <PlaceLocation name={String(place.name)} slug={String(place.slug)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
           ) : null}
           <VideoBlock url={place.videoUrl} />
           <Gallery images={(place.gallery ?? []).map((src) => ({ src }))} />
@@ -245,7 +245,8 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                   ))}
                 </div>
               )}
-              {place.latitude && place.longitude ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600" href="#location">📍 Show on the map and get directions</a> : null}
+              {place.address ? <p className="text-ink-soft">📍 {String(place.address)}</p> : null}
+              {place.latitude && place.longitude ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600" href={`/explore?go=${place.slug}`}>🧭 Directions, turn by turn</a> : null}
               {!place.phone && !place.whatsapp && !place.email && !place.website && socials.length === 0 && <p className="text-ink-muted">No direct contact details listed — message Enhakkore and we will help.</p>}
             </div>
             <div className="mt-4"><ReportButton targetType="PLACE" targetId={place.id} /></div>

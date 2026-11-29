@@ -76,7 +76,7 @@ mapsPublic.get(
       const url = `${ROUTER}/route/v1/${profile}/${fromLng},${fromLat};${toLng},${toLat}?overview=full&geometries=geojson&steps=true`;
       const response = await fetch(url, { headers: { 'User-Agent': 'Enhakkore-Directions/1.0 (+https://enhakkore-one.vercel.app)' }, signal: AbortSignal.timeout(12_000) });
       if (!response.ok) throw new Error(String(response.status));
-      const data = (await response.json()) as { code: string; routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] }; legs: { steps: { distance: number; name: string; maneuver: { type: string; modifier?: string } }[] }[] }[] };
+      const data = (await response.json()) as { code: string; routes?: { distance: number; duration: number; geometry: { coordinates: [number, number][] }; legs: { steps: { distance: number; duration: number; name: string; maneuver: { type: string; modifier?: string; location: [number, number]; exit?: number } }[] }[] }[] };
       const best = data.routes?.[0];
       if (data.code !== 'Ok' || !best) throw new Error(data.code);
       body = {
@@ -86,11 +86,11 @@ mapsPublic.get(
         // Walking speed is estimated at 4.8 km/h when the router gives a car profile.
         duration: Math.round(input.mode === 'walking' ? best.distance / 1.33 : best.duration),
         line: best.geometry.coordinates,
-        steps: best.legs[0]!.steps.slice(0, 60).map((s) => ({ distance: Math.round(s.distance), road: s.name || null, action: s.maneuver.type, direction: s.maneuver.modifier ?? null })),
+        steps: best.legs[0]!.steps.slice(0, 120).map((s) => ({ distance: Math.round(s.distance), road: s.name || null, action: s.maneuver.type, direction: s.maneuver.modifier ?? null, exit: s.maneuver.exit ?? null, at: s.maneuver.location })),
         note: 'Route from OpenStreetMap road data. Check signs and local conditions as you go.',
       };
     } catch {
-      body = { kind: 'STRAIGHT', mode: input.mode, distance: Math.round(straight), duration: null, line: [[fromLng, fromLat], [toLng, toLat]], steps: [], note: 'Road directions are not available right now, so this shows the straight line and distance.' };
+      body = { kind: 'STRAIGHT', mode: input.mode, distance: Math.round(straight), duration: null, line: [[fromLng, fromLat], [toLng, toLat]], steps: [{ distance: Math.round(straight), road: null, action: 'depart', direction: null, exit: null, at: [fromLng, fromLat] }, { distance: 0, road: null, action: 'arrive', direction: null, exit: null, at: [toLng, toLat] }], note: 'Road directions are not available right now, so this shows the straight line and distance.' };
     }
     cache.set(key, { at: Date.now(), body });
     if (cache.size > 500) cache.delete(cache.keys().next().value!);

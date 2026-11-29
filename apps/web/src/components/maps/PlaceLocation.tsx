@@ -32,7 +32,7 @@ function say(step: RouteResult['steps'][number]) {
  * only in their browser), and "Directions" draws the way there on the same
  * map — no need to leave for another map app.
  */
-export function PlaceLocation({ name, latitude, longitude }: { name: string; latitude: number; longitude: number }) {
+export function PlaceLocation({ name, latitude, longitude, slug }: { name: string; latitude: number; longitude: number; slug?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   const me = useRef<Marker | null>(null);
@@ -138,7 +138,11 @@ export function PlaceLocation({ name, latitude, longitude }: { name: string; lat
       <div className="grid gap-2 bg-[#06152a] p-3 text-white">
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={() => locate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 px-4 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">📍 My location</button>
-          <button type="button" disabled={busy} onClick={() => void directions()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">🧭 {busy ? 'Finding the way…' : 'Directions'}</button>
+          {slug ? (
+            <a href={`/explore?go=${encodeURIComponent(slug)}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">🧭 Directions (turn by turn)</a>
+          ) : (
+            <button type="button" disabled={busy} onClick={() => void directions()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">🧭 {busy ? 'Finding the way…' : 'Directions'}</button>
+          )}
           <span className="inline-flex overflow-hidden rounded-full border border-white/25 text-xs">
             {(['driving', 'walking'] as const).map((m) => (
               <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (route && mine) void directions(mine, m); }} className={`min-h-11 px-3 ${mode === m ? 'bg-white text-[#06152a]' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>

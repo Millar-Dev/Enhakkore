@@ -704,7 +704,9 @@ A place imported from the map cannot be published any other way until it is veri
 - **My location** shows the visitor's position, if they allow it in their browser. Their position is not stored.
 - **Directions** draws the way there on the same map, by car or on foot, with distance, time and step-by-step turns. Road routes use an OpenStreetMap routing service. If it is unavailable, the map shows the straight line and distance and says so; it never invents a road.
 - **Full screen** opens a larger map.
-- **Explore** now opens with the globe turning slowly, with no text. Every few seconds it flies to a trending place (one with a pin, ranked by real visits and freshness), shows its card for 4 seconds, zooms out and turns on. It scrolls away with the page and pauses when off screen.
+- **Explore** opens like the homepage: the globe turns slowly behind the title, search and filters. Every few seconds it flies to a trending place (one with a pin, ranked by real visits and freshness) and shows its card for 4 seconds. It scrolls away with the page and pauses when off screen.
+- **Place cards** on Explore show the address (📍) and a **Directions** button when the place has a pin.
+- **Turn-by-turn directions.** Directions (on a card, or "Directions, turn by turn" on a place page) asks the visitor to turn on their location, scrolls the page back to the globe, fades the words away, pins the visitor and the place, and draws the route. A banner at the top says the next turn ("In 200 m — Turn left onto Toure Drive", roundabout exits, forks), and it updates as they move. It announces arrival, finds a new route if they leave the road by more than about 60 m, can read instructions aloud (Voice), and switches between Drive and Walk. The globe can be dragged and zoomed meanwhile; Recentre follows the visitor again, and End brings the Explore page back. The position stays in the browser and is only sent to work out the route; it is not stored. Without the routing service it shows a straight line and says so.
 
 ## 53. Speed
 
