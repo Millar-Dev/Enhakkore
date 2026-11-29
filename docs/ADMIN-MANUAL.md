@@ -730,6 +730,31 @@ Where it is chosen and changed:
 
 Activities with limited spaces still count them: when the last space is taken, the next person goes on the waitlist. Private groups are still joined only with an invitation link or password; paid communities still need the team's approval. Existing activities and squads were set to **Accept automatically**.
 
+## 55. Gaming Hub — games, guilds, matches and moderation
+
+The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own area is Account → Gaming Hub. Both use the same records and the same chat system. Manage everything in **Admin → Gaming**.
+
+**Games** (tab *Games*)
+- Add a game, then open it to set: enabled, featured, **Has guilds** (Free Fire, PUBG Mobile, COD Mobile and Mobile Legends start with guilds; eFootball, EA SPORTS FC and Fortnite do not and show Gaming Communities instead), competition modes (one per line, `KEY=Label`, e.g. `CS=Clash Squad`), what the game calls a player ID and a guild ID, and the statistics members may show on their card (`key=Label`).
+- Upload artwork you have the right to publish. Until then, a game shows a coloured tile with its initials — no copied game art is used.
+
+**Guild applications** (tab *Guild applications*)
+- Only a guild that already exists in the game can be registered, by its Leader or an Elder the Leader authorised. Each application has two private screenshots: the guild (name, Guild ID, leadership) and the applicant's own profile (player ID and role). Opening one is recorded in the audit log.
+- Duplicates are blocked twice: an in-game guild (game + Guild ID) can be listed once, and only one application per guild can be under review. The card warns when a guild is already listed or similar applications exist.
+- **Approve & verify** lists it in the Guild Directory with a verified badge and makes the applicant its Leader (or an Elder with every permission, if they applied as an Elder — use *Set as Leader* in *Verified guilds* once the real Leader joins). **Request more evidence** and **Reject** need a reason, which the applicant receives. Pending guilds are never shown as verified.
+
+**Verified guilds** (tab *Verified guilds*)
+- See every member, their role and past members (left, removed, moved to another guild). Suspend or restore a guild, or record who leads it.
+- In the guild itself: the Leader accepts requests, makes or removes Elders, chooses exactly what each Elder may do (answer requests, remove members, run competitions, invite), removes members and can hand the leadership over. A member is in one verified guild per game; accepting someone already in another guild of that game moves them, and only one guild can win if two accept at the same moment. Removed or departed members keep their gaming card and match history; the guild disappears from their card at once, and its chat becomes read-only history for them.
+
+**Matches & results** (tab *Matches & results*)
+- Match Finder (players, 18+) and guild-versus-guild matches work the same way: the other side accepts, a match chat opens, both sides agree the time; for guild matches each side picks its players privately, and the public match card appears only when both guilds agree.
+- One side reports the score; it counts only when the other side confirms it. A different score, or a dispute, comes here: open the evidence, then **Verify a score** or **Void the result** with a note to both sides. A countdown ending never decides a winner.
+
+**Ranking rules** (tab *Ranking rules*): points for a win, draw and loss, and the methodology text shown on the leaderboard. Only confirmed or verified guild-match results count.
+
+**Gaming chats**: guild, tournament, community, competition and match chats all use the normal group chats, listed for members under Account → Gaming Hub → Gaming Chats. Reports from those chats arrive like any other chat report; team members opening a chat they are not part of is written to the audit log.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

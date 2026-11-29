@@ -1,5 +1,6 @@
 import { expireGameInvites } from '../routes/gaming';
 import { sendSessionReminders } from '../routes/groups';
+import { sendMatchReminders } from '../routes/gamingHub';
 
 /**
  * Small recurring jobs: session reminders and expiring gaming invitations.
@@ -12,7 +13,7 @@ import { sendSessionReminders } from '../routes/groups';
 let timer: NodeJS.Timeout | null = null;
 
 export async function runJobsOnce() {
-  await Promise.allSettled([sendSessionReminders(), expireGameInvites()]);
+  await Promise.allSettled([sendSessionReminders(), expireGameInvites(), sendMatchReminders()]);
 }
 
 export function startJobs(intervalMs = 5 * 60 * 1000) {

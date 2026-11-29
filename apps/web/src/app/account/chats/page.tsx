@@ -13,10 +13,11 @@ const FILTERS = [
   { key: 'COMMUNITY', label: 'Communities' },
   { key: 'STUDY_GROUP', label: 'Study' },
   { key: 'TEAM', label: 'Teams' },
+  { key: 'GUILD', label: 'Guilds' },
   { key: 'GAMING', label: 'Gaming' },
   { key: 'EVENT', label: 'Events' },
 ];
-const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COMMUNITY: 'Community', STUDY_GROUP: 'Study group', TEAM: 'Team', TOURNAMENT: 'Tournament', GAMING_TEMP: 'Temporary gaming chat' };
+const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COMMUNITY: 'Community', STUDY_GROUP: 'Study group', TEAM: 'Team', GUILD: 'Guild', TOURNAMENT: 'Tournament', GAMING_TEMP: 'Temporary gaming chat', MATCH: 'Match', COMPETITION: 'Guild competition' };
 
 /**
  * My Group Chats — one inbox for communities, study groups, teams, guilds and
@@ -43,7 +44,7 @@ export default function ChatsPage() {
           {items.map((item) => (
             <li key={`${item.subjectType}-${item.subjectId}`}>
               <Link href={item.id ? `/account/chats/${item.id}` : `/account/chats/open?type=${item.subjectType}&id=${item.subjectId}`} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-sand">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#06152a] text-lg text-clay-400" aria-hidden>{item.category === 'STUDY_GROUP' ? '📚' : item.category === 'TEAM' ? '🛡️' : item.category === 'TOURNAMENT' || item.category === 'GAMING_TEMP' ? '🎮' : item.category === 'EVENT' ? '🎉' : '👥'}</span>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#06152a] text-lg text-clay-400" aria-hidden>{item.category === 'STUDY_GROUP' ? '📚' : item.category === 'TEAM' || item.category === 'GUILD' ? '🛡️' : item.category === 'COMPETITION' ? '⚔️' : item.category === 'TOURNAMENT' || item.category === 'GAMING_TEMP' || item.category === 'MATCH' ? '🎮' : item.category === 'EVENT' ? '🎉' : '👥'}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-ink">{item.title}</span>
                   <span className="block truncate text-xs text-ink-muted">{KIND[item.category] ?? item.subjectType}{item.lastMessage ? ` · ${item.lastMessage.author.name}: ${item.lastMessage.body}` : ' · No messages yet'}</span>

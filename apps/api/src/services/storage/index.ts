@@ -21,9 +21,9 @@ import { localStorage } from './local';
  * provider's own signature before the id is written to the database.
  */
 
-export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT';
+export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT' | 'GAMING_CARD' | 'GAMING_EVIDENCE';
 
-export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT'] as const;
+export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT', 'GAMING_CARD', 'GAMING_EVIDENCE'] as const;
 
 export interface UploadRule {
   /** Largest file accepted, in bytes. */
@@ -99,6 +99,20 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
     maxBytes: 10 * 1024 * 1024,
     accept: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
     folder: 'enhakkore/esports-verification',
+    visibility: 'private',
+  },
+  /** Gaming card photos, in-game profile screenshots and guild logos. Public: they show on the member's card or guild page. */
+  GAMING_CARD: {
+    maxBytes: 8 * 1024 * 1024,
+    accept: ['image/jpeg', 'image/png', 'image/webp'],
+    folder: 'enhakkore/gaming-cards',
+    visibility: 'public',
+  },
+  /** Guild registration screenshots and match-result evidence. Private: only the gaming team (and, for results, the two sides) can open them. */
+  GAMING_EVIDENCE: {
+    maxBytes: 10 * 1024 * 1024,
+    accept: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'],
+    folder: 'enhakkore/gaming-evidence',
     visibility: 'private',
   },
   /** Receipts and payment confirmations. Private: only finance staff can open one. */

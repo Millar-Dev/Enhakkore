@@ -2,6 +2,7 @@ import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { addToSubjectChat } from '../services/subjectChat';
+import { ELDER_PERMISSIONS, ROLE_LABEL, activate, authority, endMembership, parseList, requireAuthority } from '../services/guilds';
 import {
   BRACKET_FORMATS,
   GAME_INVITE_DEFAULT_MINUTES,
@@ -15,6 +16,7 @@ import { randomToken, sha256 } from '../lib/crypto';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { parseObjects } from '../lib/json';
 import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
@@ -697,19 +699,41 @@ gamingPublic.get(
   route(async (req, res) => {
     const group = await prisma.gamingGroup.findFirst({
       where: { slug: req.params.slug, status: 'ACTIVE' },
-      include: { parent: { select: { name: true, slug: true } }, children: { where: { status: 'ACTIVE' }, select: { name: true, slug: true, game: true } }, members: { where: { status: { in: ['ACTIVE', 'PENDING', 'INVITED'] } } } },
+      include: { parent: { select: { name: true, slug: true } }, children: { where: { status: 'ACTIVE' }, select: { name: true, slug: true, game: true } }, members: { where: { status: { in: ['ACTIVE', 'PENDING', 'INVITED'] } } }, gameRef: { include: { gameConfig: true } } },
     });
     if (!group) throw ApiError.notFound('Not found.');
     const active = group.members.filter((m) => m.status === 'ACTIVE');
     const users = new Map((await prisma.user.findMany({ where: { id: { in: group.members.map((m) => m.userId) } }, select: { id: true, name: true, username: true, avatarUrl: true } })).map((u) => [u.id, u]));
     const me = req.auth ? group.members.find((m) => m.userId === req.auth!.id) : null;
-    const canManage = !!me && me.status === 'ACTIVE' && ['OWNER', 'CAPTAIN'].includes(me.role);
+    const [isLeader, canRequests, canMembers, canCompete, canInvite] = req.auth
+      ? await Promise.all((['LEADER', 'REQUESTS', 'MEMBERS', 'COMPETITIONS', 'INVITE'] as const).map(async (p) => !!(await authority(group, req.auth!.id, p))))
+      : [false, false, false, false, false];
+    const canManage = canRequests || canMembers || isLeader;
     const conversation = me?.status === 'ACTIVE' ? await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GAMING_GROUP', subjectId: group.id } } }) : null;
+    const verified = group.verification === 'VERIFIED';
+    const modes = parseObjects<{ key: string; label: string }>(group.gameRef?.gameConfig?.modes);
+    const country = group.countryId ? await prisma.country.findUnique({ where: { id: group.countryId }, select: { name: true } }) : null;
+    // Record from counted results only (both guilds confirmed, or verified by the team).
+    const results = verified ? await prisma.gameMatch.findMany({ where: { kind: 'GUILD', resultStatus: { in: ['CONFIRMED', 'VERIFIED'] }, OR: [{ homeGuildId: group.id }, { awayGuildId: group.id }] }, select: { homeGuildId: true, homeScore: true, awayScore: true } }) : [];
+    const record = { played: results.length, wins: 0, draws: 0, losses: 0 };
+    for (const r of results) {
+      const mine = r.homeGuildId === group.id ? r.homeScore! : r.awayScore!;
+      const theirs = r.homeGuildId === group.id ? r.awayScore! : r.homeScore!;
+      if (mine === theirs) record.draws++; else if (mine > theirs) record.wins++; else record.losses++;
+    }
+    const history = isLeader || canMembers ? await prisma.gamingMembershipEvent.findMany({ where: { groupId: group.id }, orderBy: { createdAt: 'desc' }, take: 30 }) : [];
+    const historyUsers = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(history.flatMap((h) => [h.userId, h.byId].filter((x): x is string => !!x)))] } }, select: { id: true, name: true, username: true } })).map((u) => [u.id, playerName(u)]));
     res.json({
-      group: { slug: group.slug, name: group.name, kind: group.kind, game: group.game, description: group.description, privacy: group.privacy, joinMode: group.joinMode, guild: group.parent, squads: group.children },
-      members: req.auth ? active.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role })) : [],
-      requests: canManage ? group.members.filter((m) => m.status === 'PENDING').map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
-      viewer: req.auth ? { status: me?.status ?? null, role: me?.role ?? null, canManage, conversationId: conversation?.id ?? null } : null,
+      group: {
+        id: group.id, slug: group.slug, name: group.name, kind: group.kind, game: group.gameRef?.name ?? group.game, gameSlug: group.gameRef?.slug ?? null, description: group.description, privacy: group.privacy, joinMode: group.joinMode, guild: group.parent, squads: group.children,
+        verified, logoUrl: group.logoUrl, gameGuildId: verified ? group.gameGuildId : null, guildIdLabel: group.gameRef?.gameConfig?.guildIdLabel ?? 'Guild ID',
+        modes: parseList(group.modes).map((k) => modes.find((m) => m.key === k) ?? { key: k, label: k }), gameModes: modes,
+        country: country?.name ?? null, city: group.city, foundedOn: group.foundedOn, recruiting: group.recruiting, record, memberCount: active.length,
+      },
+      members: req.auth ? active.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
+      requests: canRequests ? group.members.filter((m) => m.status === 'PENDING').map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
+      history: history.map((h) => ({ action: h.action, member: historyUsers.get(h.userId) ?? 'Member', by: h.byId ? historyUsers.get(h.byId) ?? null : null, at: h.createdAt })),
+      viewer: req.auth ? { status: me?.status ?? null, role: me?.role ?? null, roleLabel: me?.status === 'ACTIVE' ? ROLE_LABEL(group, me.role) : null, canManage, isLeader, canRequests, canMembers, canCompete, canInvite, conversationId: conversation?.id ?? null } : null,
     });
   }),
 );
@@ -720,38 +744,42 @@ async function groupFor(slug: string) {
   return group;
 }
 
-async function captainOf(groupId: string, userId: string) {
-  const me = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId, userId } } });
-  if (!me || me.status !== 'ACTIVE' || !['OWNER', 'CAPTAIN'].includes(me.role)) throw ApiError.forbidden('Only the owner or a captain can do that.');
-  return me;
-}
 
-/** Public groups: in at once, or a request the owner or a captain accepts (their choice). Invite-only: by invitation. */
+/**
+ * Join. Public groups: in at once, or a request the owner or a captain
+ * accepts (their choice). Invite-only: by invitation. A verified guild is one
+ * per game: joining another guild of the same game moves the member, after
+ * they confirm (`confirmTransfer`).
+ */
 gamingMember.post(
   '/groups/:slug/join',
   requireAuth,
   route(async (req, res) => {
+    const { confirmTransfer, message } = z.object({ confirmTransfer: z.boolean().optional(), message: z.string().trim().max(500).optional() }).parse(req.body ?? {});
     const group = await groupFor(req.params.slug);
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } } });
-    const chat = () => addToSubjectChat({ subjectType: 'GAMING_GROUP', subjectId: group.id }, group.name, req.auth!.id, group.status === 'ACTIVE');
-    if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
-    if (existing?.status === 'INVITED') {
-      await prisma.gamingGroupMember.update({ where: { id: existing.id }, data: { status: 'ACTIVE', joinedAt: new Date() } });
-      await recordActivity({ userId: req.auth!.id, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
-      return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
+    if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', joined: true, chatId: await addToSubjectChat({ subjectType: 'GAMING_GROUP', subjectId: group.id }, group.name, req.auth!.id, true) });
+    if (existing?.status === 'REMOVED' && group.verification === 'VERIFIED') throw ApiError.forbidden('You were removed from this guild. Ask its Leader to invite you again.');
+    const leaders = await prisma.gamingGroupMember.findMany({ where: { groupId: group.id, status: 'ACTIVE', role: { in: ['OWNER', 'CAPTAIN'] } }, select: { userId: true } });
+    const link = `/experiences/gaming/groups/${group.slug}`;
+    if (existing?.status === 'INVITED' || (group.privacy !== 'INVITE' && group.joinMode !== 'APPROVAL')) {
+      if (existing?.status !== 'INVITED' && group.privacy === 'INVITE') throw ApiError.forbidden('This group is invitation only.');
+      if ((await blockedSet(req.auth!.id)).has(group.ownerId)) throw ApiError.notFound('Not found.');
+      const result = await activate(group, req.auth!.id, { byId: req.auth!.id, allowTransfer: !!confirmTransfer });
+      await recordActivity({ userId: req.auth!.id, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link, subjectType: 'GAMING_GROUP', subjectId: group.id });
+      await notifyMany(leaders.map((l) => l.userId).filter((id) => id !== req.auth!.id), { type: 'GUILD_UPDATE', title: `New member · ${group.name}`, body: `${req.auth!.name} joined.`, link });
+      if (result.transferredFrom) await notify({ userId: result.transferredFrom.ownerId, type: 'GUILD_UPDATE', title: `${req.auth!.name} moved to another guild`, body: `They left ${result.transferredFrom.name} for ${group.name}.`, link: `/experiences/gaming/groups/${result.transferredFrom.slug}` });
+      return res.json({ status: 'ACTIVE', joined: true, chatId: result.chatId, transferredFrom: result.transferredFrom?.name ?? null });
     }
     if (group.privacy === 'INVITE') throw ApiError.forbidden('This group is invitation only.');
     if ((await blockedSet(req.auth!.id)).has(group.ownerId)) throw ApiError.notFound('Not found.');
-    const leaders = await prisma.gamingGroupMember.findMany({ where: { groupId: group.id, status: 'ACTIVE', role: { in: ['OWNER', 'CAPTAIN'] } }, select: { userId: true } });
-    if (group.joinMode !== 'APPROVAL') {
-      // The owner chose automatic acceptance: in at once, straight to the group chat.
-      await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'ACTIVE' }, update: { status: 'ACTIVE', joinedAt: new Date() } });
-      await recordActivity({ userId: req.auth!.id, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
-      await notifyMany(leaders.map((l) => l.userId), { type: 'FRIEND_REQUEST', title: `New member · ${group.name}`, body: `${req.auth!.name} joined.`, link: `/experiences/gaming/groups/${group.slug}` });
-      return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
-    }
-    await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'PENDING' }, update: { status: 'PENDING' } });
-    await notifyMany(leaders.map((l) => l.userId), { type: 'FRIEND_REQUEST', title: `Request to join ${group.name}`, body: `${req.auth!.name} asked to join.`, link: `/experiences/gaming/groups/${group.slug}` });
+    if (existing?.status === 'PENDING') return res.json({ status: 'PENDING', joined: false });
+    await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'PENDING' }, update: { status: 'PENDING', leftAt: null } });
+    await prisma.gamingMembershipEvent.create({ data: { groupId: group.id, userId: req.auth!.id, action: 'REQUESTED', note: message ?? null } });
+    // Leaders, and Elders allowed to answer requests.
+    const answerers = [];
+    for (const l of leaders) if (await authority(group, l.userId, 'REQUESTS')) answerers.push(l.userId);
+    await notifyMany(answerers, { type: 'GUILD_UPDATE', title: `Request to join ${group.name}`, body: `${req.auth!.name} asked to join.${message ? ` “${message.slice(0, 120)}”` : ''}`, link: `${link}#requests` });
     res.json({ status: 'PENDING', joined: false });
   }),
 );
@@ -761,11 +789,27 @@ gamingMember.post(
   '/groups/:slug/settings',
   requireAuth,
   route(async (req, res) => {
-    const input = z.object({ joinMode: z.enum(['INSTANT', 'APPROVAL']).optional(), privacy: z.enum(['PUBLIC', 'INVITE']).optional() }).parse(req.body);
+    const input = z.object({
+      joinMode: z.enum(['INSTANT', 'APPROVAL']).optional(),
+      privacy: z.enum(['PUBLIC', 'INVITE']).optional(),
+      recruiting: z.boolean().optional(),
+      description: z.string().trim().max(1000).optional(),
+      logoUrl: z.string().url().max(500).optional().or(z.literal('')),
+      modes: z.array(z.string().max(20)).max(10).optional(),
+    }).parse(req.body);
     const group = await groupFor(req.params.slug);
-    await captainOf(group.id, req.auth!.id);
-    const updated = await prisma.gamingGroup.update({ where: { id: group.id }, data: input });
-    res.json({ joinMode: updated.joinMode, privacy: updated.privacy });
+    // Verified guilds: the Leader decides; ordinary squads and teams: the owner or a captain.
+    await requireAuthority(group, req.auth!.id, group.verification === 'VERIFIED' ? 'LEADER' : 'REQUESTS');
+    const { modes, logoUrl, ...rest } = input;
+    if (logoUrl && !logoUrl.includes(`enhakkore/gaming-cards/${req.auth!.id}/`) && logoUrl !== group.logoUrl) throw ApiError.badRequest('Upload the logo here, then save.');
+    let allowedModes: string[] | undefined;
+    if (modes && group.gameId) {
+      const config = await prisma.gameConfig.findUnique({ where: { categoryId: group.gameId } });
+      const known = new Set(parseObjects<{ key: string }>(config?.modes).map((m) => m.key));
+      allowedModes = modes.filter((m) => known.has(m));
+    }
+    const updated = await prisma.gamingGroup.update({ where: { id: group.id }, data: { ...rest, ...(logoUrl !== undefined ? { logoUrl: logoUrl || null } : {}), ...(allowedModes ? { modes: JSON.stringify(allowedModes) } : {}) } });
+    res.json({ joinMode: updated.joinMode, privacy: updated.privacy, recruiting: updated.recruiting });
   }),
 );
 
@@ -776,7 +820,7 @@ gamingMember.post(
   route(async (req, res) => {
     const { userId } = z.object({ userId: z.string().min(5) }).parse(req.body);
     const group = await groupFor(req.params.slug);
-    await captainOf(group.id, req.auth!.id);
+    await requireAuthority(group, req.auth!.id, 'INVITE');
     if (!(await friendIds(req.auth!.id)).includes(userId)) throw ApiError.forbidden('You can invite your friends.');
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE' });
@@ -786,28 +830,71 @@ gamingMember.post(
   }),
 );
 
+/**
+ * The Leader (or an Elder with that permission) answers requests and removes
+ * members; only the Leader makes or unmakes Elders and sets what they may do.
+ */
 gamingMember.post(
   '/groups/:slug/members/:userId',
   requireAuth,
   route(async (req, res) => {
-    const { action } = z.object({ action: z.enum(['approve', 'decline', 'remove', 'captain', 'member']) }).parse(req.body);
+    const input = z.object({ action: z.enum(['approve', 'decline', 'remove', 'captain', 'member', 'permissions']), permissions: z.array(z.enum(ELDER_PERMISSIONS)).optional(), confirmTransfer: z.boolean().optional() }).parse(req.body);
+    const { action } = input;
     const group = await groupFor(req.params.slug);
-    const me = await captainOf(group.id, req.auth!.id);
+    const need = action === 'approve' || action === 'decline' ? 'REQUESTS' : action === 'remove' ? 'MEMBERS' : 'LEADER';
+    await requireAuthority(group, req.auth!.id, need);
     const target = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.params.userId } } });
     if (!target) throw ApiError.notFound();
-    if (target.role === 'OWNER') throw ApiError.forbidden('The owner cannot be changed here.');
-    if ((action === 'captain' || action === 'member') && me.role !== 'OWNER') throw ApiError.forbidden('Only the owner can change captains.');
+    if (target.role === 'OWNER') throw ApiError.forbidden(group.kind === 'GUILD' ? 'The Guild Leader cannot be changed here. Use “Hand over leadership”.' : 'The owner cannot be changed here.');
+    const link = `/experiences/gaming/groups/${group.slug}`;
     if (action === 'approve') {
-      await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { status: 'ACTIVE', joinedAt: new Date() } });
-      await notify({ userId: target.userId, type: 'INVITATION', title: `Welcome to ${group.name}`, body: 'Your request was accepted.', link: `/experiences/gaming/groups/${group.slug}` });
-      await recordActivity({ userId: target.userId, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
-    } else if (action === 'decline' || action === 'remove') {
-      await prisma.gamingGroupMember.delete({ where: { id: target.id } });
-      const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GAMING_GROUP', subjectId: group.id } } });
-      if (conversation) await prisma.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: target.userId } });
+      if (target.status !== 'PENDING') throw ApiError.conflict('This request has already been answered.');
+      // Accepting someone already in another guild of this game moves them (they asked to join).
+      const result = await activate(group, target.userId, { byId: req.auth!.id, allowTransfer: true, event: 'APPROVED', requirePending: true });
+      await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `Welcome to ${group.name}`, body: result.transferredFrom ? `Your request was accepted. You moved from ${result.transferredFrom.name}.` : 'Your request was accepted. The guild chat is open.', link: result.chatId ? `/account/chats/${result.chatId}` : link });
+      if (result.transferredFrom) await notify({ userId: result.transferredFrom.ownerId, type: 'GUILD_UPDATE', title: 'A member moved to another guild', body: `They left ${result.transferredFrom.name} for ${group.name}.`, link: `/experiences/gaming/groups/${result.transferredFrom.slug}` });
+      await recordActivity({ userId: target.userId, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link, subjectType: 'GAMING_GROUP', subjectId: group.id });
+    } else if (action === 'decline') {
+      if (target.status !== 'PENDING') throw ApiError.conflict('This request has already been answered.');
+      await endMembership(group, target.userId, 'DECLINED', req.auth!.id);
+      await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `${group.name}`, body: 'Your request to join was not accepted this time.', link });
+    } else if (action === 'remove') {
+      if (target.status !== 'ACTIVE') throw ApiError.conflict('This player is not an active member.');
+      if (target.role === 'CAPTAIN' && !(await authority(group, req.auth!.id, 'LEADER'))) throw ApiError.forbidden('Only the Leader can remove an Elder.');
+      await endMembership(group, target.userId, 'REMOVED', req.auth!.id);
+      await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `Removed from ${group.name}`, body: 'You are no longer a member. Your gaming card and match history are kept.', link: '/account/gaming?tab=cards' });
+    } else if (action === 'permissions') {
+      if (target.role !== 'CAPTAIN') throw ApiError.badRequest('Make this member an Elder first.');
+      await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { permissions: JSON.stringify(input.permissions ?? []) } });
+      await prisma.gamingMembershipEvent.create({ data: { groupId: group.id, userId: target.userId, action: 'PERMISSIONS', byId: req.auth!.id, note: (input.permissions ?? []).join(',') } });
     } else {
-      await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { role: action === 'captain' ? 'CAPTAIN' : 'MEMBER' } });
+      if (target.status !== 'ACTIVE') throw ApiError.conflict('This player is not an active member.');
+      const role = action === 'captain' ? 'CAPTAIN' : 'MEMBER';
+      await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { role, ...(role === 'MEMBER' ? { permissions: '[]' } : {}) } });
+      await prisma.gamingMembershipEvent.create({ data: { groupId: group.id, userId: target.userId, action: role === 'CAPTAIN' ? 'PROMOTED' : 'DEMOTED', byId: req.auth!.id } });
+      await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `${group.name}`, body: role === 'CAPTAIN' ? `You are now ${group.kind === 'GUILD' ? 'an Elder' : 'a captain'}.` : `You are now a member (no longer ${group.kind === 'GUILD' ? 'an Elder' : 'a captain'}).`, link });
     }
+    res.json({ ok: true });
+  }),
+);
+
+/** The Leader hands the guild to another active member, who becomes Leader; the old Leader becomes an Elder. */
+gamingMember.post(
+  '/groups/:slug/leader',
+  requireAuth,
+  route(async (req, res) => {
+    const { userId } = z.object({ userId: z.string().min(5) }).parse(req.body);
+    const group = await groupFor(req.params.slug);
+    const me = await requireAuthority(group, req.auth!.id, 'LEADER');
+    const target = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId } } });
+    if (!target || target.status !== 'ACTIVE' || target.userId === me.userId) throw ApiError.badRequest('Choose an active member of this group.');
+    await prisma.$transaction([
+      prisma.gamingGroupMember.update({ where: { id: target.id }, data: { role: 'OWNER', permissions: '[]' } }),
+      prisma.gamingGroupMember.update({ where: { id: me.id }, data: { role: 'CAPTAIN', permissions: JSON.stringify(ELDER_PERMISSIONS) } }),
+      prisma.gamingGroup.update({ where: { id: group.id }, data: { ownerId: target.userId } }),
+      prisma.gamingMembershipEvent.create({ data: { groupId: group.id, userId: target.userId, action: 'LEADER_TRANSFERRED', byId: me.userId } }),
+    ]);
+    await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `You now lead ${group.name}`, body: `${req.auth!.name} handed the leadership to you.`, link: `/experiences/gaming/groups/${group.slug}` });
     res.json({ ok: true });
   }),
 );
@@ -817,8 +904,10 @@ gamingMember.post(
   requireAuth,
   route(async (req, res) => {
     const group = await groupFor(req.params.slug);
-    if (group.ownerId === req.auth!.id) throw ApiError.badRequest('You own this group. Make someone else the owner through support, or delete it.');
-    await prisma.gamingGroupMember.deleteMany({ where: { groupId: group.id, userId: req.auth!.id } });
+    const me = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } } });
+    if (!me || !['ACTIVE', 'PENDING'].includes(me.status)) return res.json({ ok: true });
+    if (me.role === 'OWNER') throw ApiError.badRequest(group.kind === 'GUILD' ? 'You lead this guild. Hand over the leadership first.' : 'You own this group. Hand it to another member first.');
+    await endMembership(group, req.auth!.id, me.status === 'PENDING' ? 'DECLINED' : 'LEFT', req.auth!.id);
     res.json({ ok: true });
   }),
 );

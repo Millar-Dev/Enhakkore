@@ -73,6 +73,25 @@ export function NiaLauncher() {
 
   // Close with Escape, and on navigation.
   useEffect(() => setOpen(false), [pathname]);
+
+  // Never in the way of a form: while a field or a form button is under the orb, it fades
+  // and lets taps through to the field (hold-to-move still works once it is clear again).
+  const [overField, setOverField] = useState(false);
+  useEffect(() => {
+    if (!pos) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const points = [[pos.x + SIZE / 2, pos.y + SIZE / 2], [pos.x + 6, pos.y + SIZE / 2], [pos.x + SIZE - 6, pos.y + SIZE / 2], [pos.x + SIZE / 2, pos.y + 6], [pos.x + SIZE / 2, pos.y + SIZE - 6]];
+      const hit = points.some(([x, y]) => document.elementsFromPoint(x!, y!).some((el) => el !== button.current && !button.current?.contains(el) && (el.matches('input, select, textarea, button[type=submit]') || !!el.closest('label')?.querySelector('input, select, textarea'))));
+      setOverField(hit);
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(check); };
+    check();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => { window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); if (frame) window.cancelAnimationFrame(frame); };
+  }, [pos, pathname]);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && (setOpen(false), button.current?.focus());
@@ -128,7 +147,7 @@ export function NiaLauncher() {
         aria-expanded={open}
         title="Ask Nia (hold to move)"
         className={`fixed z-50 inline-flex items-center justify-center rounded-full bg-[#06152a] shadow-[0_8px_24px_rgba(6,21,42,0.35)] ring-1 ring-[#d4a64a]/50 transition-transform ${dragging ? 'scale-110 cursor-grabbing ring-2 ring-[#f4d78f]' : 'hover:scale-105'} select-none`}
-        style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE, touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none' }}
+        style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE, touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', ...(overField && !open && !dragging ? { opacity: 0.25, pointerEvents: 'none' as const } : {}) }}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
           if (event.button !== 0) return;

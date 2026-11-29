@@ -71,6 +71,10 @@ export default function ProfilePage() {
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Your profile">
+      <Link href="/account/gaming?tab=cards" className="mb-5 flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-[#070b1f] p-4 text-white hover:ring-2 hover:ring-clay-400">
+        <span><span className="block text-xs font-bold uppercase tracking-[0.18em] text-clay-400">Gaming Profiles</span><span className="block text-sm text-white/80">Your gaming cards — one per game, on this same account.</span></span>
+        <span aria-hidden className="text-xl">🎮</span>
+      </Link>
       <form
         className="grid max-w-2xl gap-6"
         onSubmit={async (event) => {

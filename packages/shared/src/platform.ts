@@ -715,7 +715,7 @@ export const VISIBILITY_LEVELS = ['PUBLIC', 'MEMBERS', 'PRIVATE'] as const;
 export const OPTIONAL_NOTIFICATIONS: { key: string; label: string; types: string[] }[] = [
   { key: 'messages', label: 'Private messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST'] },
   { key: 'friendRequests', label: 'Friend requests and new followers', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER'] },
-  { key: 'gaming', label: 'Tournaments and gaming', types: ['TOURNAMENT_UPDATE', 'GAMING_SESSION'] },
+  { key: 'gaming', label: 'Tournaments, guilds and matches', types: ['TOURNAMENT_UPDATE', 'GAMING_SESSION', 'GUILD_UPDATE', 'MATCH_UPDATE'] },
   { key: 'gamingInvites', label: 'Gaming invitations', types: ['GAMING_INVITE'] },
   { key: 'chat', label: 'Group chat messages', types: ['CHAT_MESSAGE'] },
   { key: 'community', label: 'Communities and events', types: ['COMMUNITY_ANNOUNCEMENT', 'EVENT_CHANGE', 'HOSTED_ACTIVITY'] },
@@ -850,7 +850,7 @@ export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
 export const NOTIFICATION_TOPICS: { key: string; label: string; types: string[] }[] = [
   { key: 'messages', label: 'Messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST', 'CHAT_MESSAGE'] },
   { key: 'friends', label: 'Friend Requests', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER', 'INVITATION'] },
-  { key: 'gaming', label: 'Gaming', types: ['GAMING_INVITE', 'TOURNAMENT_UPDATE', 'GAMING_SESSION'] },
+  { key: 'gaming', label: 'Gaming', types: ['GAMING_INVITE', 'TOURNAMENT_UPDATE', 'GAMING_SESSION', 'GUILD_UPDATE', 'MATCH_UPDATE'] },
   { key: 'trips', label: 'Trips & Bookings', types: ['BOOKING_CONFIRMED', 'PAYMENT_CONFIRMED', 'PAYMENT_FAILED', 'TRIP_REMINDER', 'TRIP_UPDATE', 'TRIP_STATUS', 'ENQUIRY_RECEIVED', 'ENQUIRY_UPDATE', 'PASS_UPDATE'] },
   { key: 'communities', label: 'Communities', types: ['COMMUNITY_ANNOUNCEMENT', 'NEARBY'] },
   { key: 'study', label: 'Study Groups', types: ['STUDY_GROUP', 'SESSION_REMINDER'] },

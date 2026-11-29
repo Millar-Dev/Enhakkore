@@ -7,6 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { Avatar, EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
+import { GamingChats, MyGamingCards, MyGuilds, MyMatches } from '@/components/gaming/HubClient';
 
 interface Registered { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: 'UPCOMING' | 'CURRENT' | 'COMPLETED'; reference: string; teamName: string | null; nextMatch: { round: number; stage: string } | null; played: number; won: number; result: string | null }
 interface Created { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: string; entries: number; slots: number | null; checked: boolean; registrationRestricted: boolean }
@@ -23,30 +24,67 @@ function name(member: { name: string; username: string | null }) {
 }
 
 /**
- * Gaming Hub (Account Centre): the member's personal gaming dashboard with
- * two parts — My Tournaments and Game Friends. The public Gaming Hub under
- * Experiences is where tournaments and sessions are discovered.
+ * Gaming Hub (Account Centre): the member's personal gaming area — gaming
+ * chats, cards, guilds, tournaments, matches, guild competitions and game
+ * friends. The public Gaming Hub under Experiences is for discovery; both use
+ * the same records.
  */
+type Tab = 'chats' | 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'friends';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'chats', label: '💬 Gaming Chats' },
+  { key: 'cards', label: '🪪 My Gaming Cards' },
+  { key: 'guilds', label: '🛡️ My Guilds' },
+  { key: 'tournaments', label: '🏆 My Tournaments' },
+  { key: 'matches', label: '⚔️ My Matches' },
+  { key: 'competitions', label: '🏟️ Guild Competitions' },
+  { key: 'friends', label: '👥 Game Friends' },
+];
+
 export default function GamingHubPage() {
   const tabParam = useQueryParam('tab');
   const viewParam = useQueryParam('view');
-  const [tab, setTab] = useState<'tournaments' | 'friends'>('tournaments');
+  const [tab, setTab] = useState<Tab>('chats');
   useEffect(() => {
-    if (tabParam === 'friends' || tabParam === 'tournaments') setTab(tabParam);
+    if (tabParam && TABS.some((t) => t.key === tabParam)) setTab(tabParam as Tab);
   }, [tabParam]);
+  const choose = (key: Tab) => {
+    setTab(key);
+    window.history.replaceState(null, '', `/account/gaming?tab=${key}`);
+  };
+  const dark = !['tournaments', 'friends'].includes(tab);
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Gaming Hub">
-      <div className="mx-auto max-w-3xl">
-        <div className="overflow-hidden rounded-2xl bg-[#06152a] p-5 text-white">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-clay-400">Gaming Hub</p>
-          <p className="mt-1 text-xl font-bold">Compete, connect and play.</p>
-          <div className="mt-4 grid grid-cols-2 gap-2" role="tablist" aria-label="Gaming Hub">
-            <button type="button" role="tab" aria-selected={tab === 'tournaments'} onClick={() => setTab('tournaments')} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === 'tournaments' ? 'bg-clay-400 text-acacia-700' : 'bg-white/10 text-white'}`}>🏆 My Tournaments</button>
-            <button type="button" role="tab" aria-selected={tab === 'friends'} onClick={() => setTab('friends')} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === 'friends' ? 'bg-clay-400 text-acacia-700' : 'bg-white/10 text-white'}`}>👥 Game Friends</button>
+      <div className="mx-auto max-w-4xl">
+        <div className="overflow-hidden rounded-2xl bg-[#070b1f] p-5 text-white">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-clay-400">Gaming Hub</p>
+              <p className="mt-1 text-xl font-bold">Compete, connect and play.</p>
+            </div>
+            <Link href="/experiences/gaming" className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-3 text-xs font-semibold hover:bg-white/10">Public Gaming Hub →</Link>
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Gaming Hub">
+            {TABS.map((t) => (
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-clay-400 text-[#0b0f24]' : 'bg-white/10 text-white hover:bg-white/15'}`}>{t.label}</button>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            <Link href="/experiences/gaming/sessions" className="inline-flex min-h-10 items-center rounded-full bg-white/5 px-3 hover:bg-white/10">🎮 Gaming sessions</Link>
+            <Link href="/experiences/gaming/communities" className="inline-flex min-h-10 items-center rounded-full bg-white/5 px-3 hover:bg-white/10">👥 Gaming communities</Link>
+            <Link href="/experiences/gaming/match-finder" className="inline-flex min-h-10 items-center rounded-full bg-white/5 px-3 hover:bg-white/10">🔎 Match Finder</Link>
+            <Link href="/account/notifications" className="inline-flex min-h-10 items-center rounded-full bg-white/5 px-3 hover:bg-white/10">🔔 Gaming notifications</Link>
           </div>
         </div>
-        <div className="mt-5">{tab === 'tournaments' ? <MyTournaments view={viewParam} /> : <GameFriends initialView={viewParam} />}</div>
+        <div className={`mt-5 ${dark ? 'rounded-2xl bg-[#070b1f] p-4 text-white' : ''}`} role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}>
+          {tab === 'chats' && <GamingChats />}
+          {tab === 'cards' && <MyGamingCards />}
+          {tab === 'guilds' && <MyGuilds />}
+          {tab === 'matches' && <MyMatches kind="PLAYER" />}
+          {tab === 'competitions' && <MyMatches kind="GUILD" />}
+          {tab === 'tournaments' && <MyTournaments view={viewParam} />}
+          {tab === 'friends' && <GameFriends initialView={viewParam} />}
+        </div>
       </div>
     </DashboardShell>
   );

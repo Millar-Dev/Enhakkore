@@ -1022,6 +1022,7 @@ async function main() {
   await once('venue-enquiries.v7', venueEnquiries);
   await once('roles.v8', rolesV8);
   await once('communities-live.v10', communitiesLive);
+  await once('gaming-hub.v12', gamingHubGames);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1174,5 +1175,42 @@ async function starterCommunities() {
         });
       }
     }
+  }
+}
+
+/**
+ * R12 Gaming Hub: each game gets its settings — whether it has guilds, its
+ * competition modes, what it calls a player ID and which card statistics a
+ * member may show. Only games without settings are touched; everything stays
+ * editable in Admin → Gaming → Games.
+ */
+async function gamingHubGames() {
+  type Mode = { key: string; label: string };
+  const presets: Record<string, { guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[]; featured?: boolean }> = {
+    'free-fire': { guilds: true, featured: true, modes: [{ key: 'CS', label: 'Clash Squad' }, { key: 'BR', label: 'Battle Royale' }, { key: 'LW', label: 'Lone Wolf' }], playerId: 'Free Fire ID (UID)', guildId: 'Guild ID', stats: [{ key: 'kd', label: 'K/D' }, { key: 'winRate', label: 'Win rate' }, { key: 'matches', label: 'Matches' }] },
+    'pubg-mobile': { guilds: true, featured: true, modes: [{ key: 'BR', label: 'Classic (Battle Royale)' }, { key: 'TDM', label: 'Team Deathmatch' }, { key: 'ARENA', label: 'Arena' }], playerId: 'PUBG Mobile Character ID', guildId: 'Clan ID', stats: [{ key: 'kd', label: 'K/D' }, { key: 'tier', label: 'Tier' }, { key: 'matches', label: 'Matches' }] },
+    'call-of-duty-mobile': { guilds: true, featured: true, modes: [{ key: 'MP', label: 'Multiplayer' }, { key: 'BR', label: 'Battle Royale' }], playerId: 'COD Mobile UID', guildId: 'Clan ID', stats: [{ key: 'kd', label: 'K/D' }, { key: 'rank', label: 'Rank' }] },
+    'mobile-legends': { guilds: true, modes: [{ key: 'RANKED', label: 'Ranked 5v5' }, { key: 'CLASSIC', label: 'Classic 5v5' }], playerId: 'MLBB ID (with server)', guildId: 'Squad ID', stats: [{ key: 'rank', label: 'Rank' }, { key: 'winRate', label: 'Win rate' }] },
+    efootball: { guilds: false, featured: true, modes: [{ key: '1V1', label: '1 v 1 online' }, { key: 'COOP', label: 'Co-op' }], playerId: 'eFootball ID', stats: [{ key: 'matches', label: 'Matches' }, { key: 'winRate', label: 'Win rate' }, { key: 'goals', label: 'Goals' }] },
+    'ea-sports-fc': { guilds: false, featured: true, modes: [{ key: '1V1', label: '1 v 1' }, { key: 'PRO_CLUBS', label: 'Pro Clubs' }], playerId: 'EA ID', stats: [{ key: 'matches', label: 'Matches' }, { key: 'winRate', label: 'Win rate' }, { key: 'goals', label: 'Goals' }] },
+    'ea-sports-fc-mobile': { guilds: false, modes: [{ key: 'H2H', label: 'Head to head' }, { key: 'VSA', label: 'VS Attack' }], playerId: 'FC Mobile account ID', stats: [{ key: 'ovr', label: 'Team OVR' }, { key: 'division', label: 'Division' }] },
+    fortnite: { guilds: false, featured: true, modes: [{ key: 'BR', label: 'Battle Royale' }, { key: 'ZB', label: 'Zero Build' }], playerId: 'Epic Games username', stats: [{ key: 'wins', label: 'Wins' }, { key: 'kd', label: 'K/D' }] },
+  };
+  const games = await prisma.category.findMany({ where: { kind: 'GAME' }, include: { gameConfig: true } });
+  for (const game of games) {
+    if (game.gameConfig) continue;
+    const preset = presets[game.slug];
+    await prisma.gameConfig.create({
+      data: {
+        categoryId: game.id,
+        enabled: true,
+        featured: preset?.featured ?? false,
+        supportsGuilds: preset?.guilds ?? false,
+        modes: JSON.stringify(preset?.modes ?? []),
+        playerIdLabel: preset?.playerId ?? 'Player ID',
+        guildIdLabel: preset?.guildId ?? 'Guild ID',
+        statFields: JSON.stringify(preset?.stats ?? [{ key: 'matches', label: 'Matches' }]),
+      },
+    });
   }
 }

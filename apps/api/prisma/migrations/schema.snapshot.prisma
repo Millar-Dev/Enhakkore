@@ -124,6 +124,7 @@ model User {
   extraRoles           UserAdminRole[]
   following            Follow[]                @relation("FollowFollower")
   followers            Follow[]                @relation("FollowFollowing")
+  gamingProfiles       GamingProfile[]
 
   @@index([role])
   @@index([status])
@@ -617,6 +618,8 @@ model ConversationMember {
   muted          Boolean   @default(false)
   /// Private messages: archived from the inbox by this member.
   archivedAt     DateTime?
+  /// Left or removed from the group behind the chat: read-only history up to this moment.
+  leftAt         DateTime?
   /// "Delete chat for me": messages before this are hidden for this member.
   clearedAt      DateTime?
 
@@ -944,6 +947,12 @@ model Category {
   events      Event[]
   tournaments Tournament[] @relation("TournamentGame")
   communities Community[]
+  /// Games only: the Gaming Hub settings for this game.
+  gameConfig        GameConfig?
+  gamingProfiles    GamingProfile[]
+  guilds            GamingGroup[]      @relation("GuildGame")
+  guildApplications GuildApplication[]
+  gameMatches       GameMatch[]
 
   @@unique([kind, slug])
   @@index([kind, status])
@@ -2448,31 +2457,57 @@ model GamingGroup {
   game        String?
   description String?
   ownerId     String
-  /// PUBLIC (anyone may ask to join) | INVITE (invitation only)
   /// INSTANT: public groups are joined at once. APPROVAL: the owner or a captain accepts each request.
   joinMode    String   @default("INSTANT")
+  /// PUBLIC (anyone may join or ask) | INVITE (invitation only)
   privacy     String   @default("PUBLIC")
   /// ACTIVE | SUSPENDED
   status      String   @default("ACTIVE")
+  /// Verified guilds: an existing in-game guild, registered by its Leader or an authorised Elder and approved by the team.
+  /// NONE for member-made squads, teams and older guilds; VERIFIED once approved.
+  verification String   @default("NONE")
+  /// The game in the directory (a GAME category). Older groups keep the free-text `game` only.
+  gameId       String?
+  /// The guild's own ID inside the game.
+  gameGuildId  String?
+  /// gameId + normalised gameGuildId: one Enhakkore guild per in-game guild.
+  guildKey     String?   @unique
+  logoUrl      String?
+  countryId    String?
+  city         String?
+  /// JSON list of competition-mode keys from the game's settings, e.g. ["CS","BR"].
+  modes        String    @default("[]")
+  /// When the guild was founded in the game (from the registration evidence).
+  foundedOn    DateTime?
+  recruiting   Boolean   @default(true)
+  verifiedAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  parent   GamingGroup?        @relation("GuildSquads", fields: [parentId], references: [id], onDelete: SetNull)
-  children GamingGroup[]       @relation("GuildSquads")
+  parent   GamingGroup?            @relation("GuildSquads", fields: [parentId], references: [id], onDelete: SetNull)
+  children GamingGroup[]           @relation("GuildSquads")
   members  GamingGroupMember[]
+  gameRef  Category?               @relation("GuildGame", fields: [gameId], references: [id], onDelete: SetNull)
+  events   GamingMembershipEvent[]
 
   @@index([kind, status])
+  @@index([gameId, verification])
 }
 
 model GamingGroupMember {
   id       String   @id @default(cuid())
   groupId  String
   userId   String
-  /// OWNER | CAPTAIN | MEMBER
+  /// OWNER (shown as Guild Leader for guilds) | CAPTAIN (Elder) | MEMBER
   role     String   @default("MEMBER")
-  /// ACTIVE | PENDING (asked to join) | INVITED
+  /// ACTIVE | PENDING (asked to join) | INVITED | DECLINED | LEFT | REMOVED | TRANSFERRED
   status   String   @default("ACTIVE")
   joinedAt DateTime @default(now())
+  /// Elders: what the Leader allowed them to do (JSON): REQUESTS, MEMBERS, COMPETITIONS, INVITE.
+  permissions   String    @default("[]")
+  /// "<userId>:<gameId>" while ACTIVE in a verified guild: one active guild per member per game.
+  activeGameKey String?   @unique
+  leftAt        DateTime?
 
   group GamingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
 
@@ -2625,4 +2660,172 @@ model Announcement {
   withdrawnAt DateTime?
 
   @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Gaming Hub (R12): game settings, gaming cards, guild registration, matches
+// ---------------------------------------------------------------------------
+
+/// Gaming Hub settings for a game in the directory (a Category of kind GAME).
+model GameConfig {
+  id               String   @id @default(cuid())
+  categoryId       String   @unique
+  /// Artwork for the game tile and the game's hub (an uploaded image URL).
+  coverImage       String?
+  enabled          Boolean  @default(true)
+  featured         Boolean  @default(false)
+  /// Free Fire and PUBG Mobile have guilds; eFootball does not (it shows Gaming Communities instead).
+  supportsGuilds   Boolean  @default(false)
+  /// JSON [{ key, label }] competition modes, e.g. [{"key":"CS","label":"Clash Squad"}].
+  modes            String   @default("[]")
+  /// What the game calls a player's ID, e.g. "Free Fire ID".
+  playerIdLabel    String   @default("Player ID")
+  playerIdRequired Boolean  @default(true)
+  guildIdLabel     String   @default("Guild ID")
+  /// JSON [{ key, label }] statistics a member may show on the card (stated by the member).
+  statFields       String   @default("[]")
+  updatedAt        DateTime @updatedAt
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+}
+
+/// A member's card for one game. One Enhakkore account, one card per game.
+model GamingProfile {
+  id            String   @id @default(cuid())
+  userId        String
+  gameId        String
+  gameUsername  String
+  playerId      String?
+  /// The member's own screenshot of their in-game profile.
+  screenshotUrl String?
+  /// Their photo for the card; empty = their Enhakkore profile photo.
+  photoUrl      String?
+  /// JSON { key: value } of the game's stat fields, as stated by the member.
+  stats         String   @default("{}")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game Category @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, gameId])
+  @@index([gameId])
+}
+
+/// A request to list an existing in-game guild, made by its Leader or an authorised Elder.
+model GuildApplication {
+  id                String    @id @default(cuid())
+  applicantId       String
+  gameId            String
+  guildName         String
+  gameGuildId       String
+  /// gameId + normalised guild ID while pending or approved, so the same guild cannot be applied for twice.
+  activeKey         String?   @unique
+  applicantPlayerId String
+  applicantUsername String?
+  /// LEADER | ELDER
+  applicantRole     String
+  countryId         String?
+  city              String?
+  modes             String    @default("[]")
+  foundedOn         DateTime?
+  logoUrl           String?
+  /// JSON [{ assetId, format, name, kind: GUILD | PROFILE | OTHER }] private uploads.
+  evidence          String    @default("[]")
+  note              String?
+  /// PENDING | MORE_INFO | APPROVED | REJECTED
+  status            String    @default("PENDING")
+  reviewNote        String?
+  reviewedById      String?
+  reviewedAt        DateTime?
+  /// The guild created on approval.
+  groupId           String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  game Category @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([applicantId])
+}
+
+/// History of guild membership changes (joins, promotions, removals, transfers).
+model GamingMembershipEvent {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  /// JOINED | APPROVED | DECLINED | PROMOTED | DEMOTED | REMOVED | LEFT | TRANSFERRED_OUT | TRANSFERRED_IN | LEADER_TRANSFERRED
+  action    String
+  byId      String?
+  note      String?
+  createdAt DateTime @default(now())
+
+  group GamingGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId, createdAt])
+  @@index([userId, createdAt])
+}
+
+/// A challenge between two players (Match Finder) or two verified guilds (guild vs guild).
+model GameMatch {
+  id             String    @id @default(cuid())
+  /// PLAYER | GUILD
+  kind           String
+  gameId         String
+  mode           String?
+  /// PENDING | ACCEPTED | DECLINED | CANCELLED | COMPLETED
+  status         String    @default("PENDING")
+  homeUserId     String?
+  awayUserId     String?
+  homeGuildId    String?
+  awayGuildId    String?
+  createdById    String
+  message        String?
+  scheduledAt    DateTime?
+  /// A new time proposed by one side, waiting for the other.
+  proposedAt     DateTime?
+  proposedById   String?
+  /// Guild matches: shown on the public match card only once both sides agree.
+  published      Boolean   @default(false)
+  homePublishOk  Boolean   @default(false)
+  awayPublishOk  Boolean   @default(false)
+  streamUrl      String?
+  homeScore      Int?
+  awayScore      Int?
+  /// NONE | REPORTED | CONFIRMED | DISPUTED | VERIFIED | VOID. Only CONFIRMED (both sides agree) and VERIFIED (by the team) count.
+  resultStatus   String    @default("NONE")
+  reportedById   String?
+  reportedSide   String?
+  confirmedById  String?
+  /// JSON [{ assetId, format, name }] private evidence.
+  evidence       String    @default("[]")
+  disputeNote    String?
+  verifiedById   String?
+  resultAt       DateTime?
+  conversationId String?   @unique
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  game   Category          @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  roster GameMatchRoster[]
+
+  @@index([kind, status])
+  @@index([gameId, resultStatus])
+  @@index([homeUserId])
+  @@index([awayUserId])
+  @@index([homeGuildId])
+  @@index([awayGuildId])
+}
+
+/// Players a guild puts forward for a guild match. Private to the two guilds.
+model GameMatchRoster {
+  id      String @id @default(cuid())
+  matchId String
+  /// HOME | AWAY
+  side    String
+  userId  String
+
+  match GameMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
 }

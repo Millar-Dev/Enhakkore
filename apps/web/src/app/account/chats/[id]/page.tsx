@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session';
 
 interface Message { id: string; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
-interface Chat { id: string; subjectType: string; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string }[]; pinned: Message[] }
+interface Chat { id: string; subjectType: string; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string }[]; pinned: Message[] }
 
 /**
  * A group chat for an event, activity or community. `open` resolves a listing
@@ -262,6 +262,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 </>
               }
             />
+          ) : chat?.historyUntil ? (
+            <p className="py-2 text-center text-sm text-ink-soft">You left this group on {new Date(chat.historyUntil).toLocaleDateString('en-GB')}. This is your read-only history.</p>
           ) : chat?.muted ? (
             <p className="py-2 text-center text-sm text-ink-soft">A moderator has muted you in this group for now.</p>
           ) : chat ? (

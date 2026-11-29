@@ -7,6 +7,7 @@ import { peopleRouter } from './people';
 import { resourcesRouter } from './resources';
 import { ccExperiencesRouter } from './experiences';
 import { r8AdminRouter } from './r8Admin';
+import { gamingHubAdmin } from './gamingHubAdmin';
 
 /**
  * The control centre's API. Every route requires a signed-in team member, and
@@ -23,6 +24,7 @@ controlCentreRouter.use('/finance', financeRouter);
 controlCentreRouter.use('/people', peopleRouter);
 controlCentreRouter.use(ccExperiencesRouter);
 controlCentreRouter.use(r8AdminRouter);
+controlCentreRouter.use(gamingHubAdmin);
 controlCentreRouter.use(announcementsRouter);
 controlCentreRouter.use(placesImportRouter);
 controlCentreRouter.use(groupsAdminRouter);

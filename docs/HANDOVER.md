@@ -543,3 +543,25 @@ name ("WhatsApp", "prices", "expenses").
 - Join endpoints return `{ joined, status, chatId }`: `/community/activities/:slug/join` (instant uses `decideParticipant` so capacity is enforced; full → waitlist), `/community/communities/:slug/join`, `/community/groups/:slug/join`, `/gaming/groups/:slug/join`. The web opens `/account/chats/<chatId>` straight away.
 - Settings: `PATCH /host/activities/:id {joinMode, chatEnabled}`, `POST /gaming/groups/:slug/settings {joinMode, privacy}` (owner/captain), `joinMode` on `/community/communities/apply`, `/community/study-groups`, `/gaming/groups`, `/host/activities`.
 - Tests: `tests/r11.test.ts`.
+
+## R12 — Gaming Hub
+
+**Reused, not duplicated:** member accounts (one login), games as `Category` kind `GAME`, `GamingGroup`/`GamingGroupMember` (verified guilds are guilds with `verification = VERIFIED`), tournaments, gaming sessions, communities (gaming communities are communities whose category is a game), the group-chat system (`Conversation`, `ConversationMember`, socket.io `/realtime`), notifications, uploads (`services/storage`), audit log, Admin → Gaming.
+
+**Data (migration `20261129…_gaming_hub`):**
+- New: `GameConfig` (per game: guilds yes/no, modes, ID labels, card stats, artwork, enabled/featured), `GamingProfile` (one card per member per game), `GuildApplication` (`activeKey` unique while pending/approved), `GamingMembershipEvent` (membership history), `GameMatch` (+ `GameMatchRoster`) for Match Finder and guild-vs-guild.
+- Changed: `GamingGroup` (+ `verification`, `gameId`, `gameGuildId`, unique `guildKey`, `logoUrl`, `countryId`, `city`, `modes`, `foundedOn`, `recruiting`, `verifiedAt`), `GamingGroupMember` (+ `permissions`, unique `activeGameKey` = one active verified guild per game, `leftAt`; leaving/removal keeps the row), `ConversationMember` (+ `leftAt`: read-only history).
+- Upload kinds `GAMING_CARD` (public) and `GAMING_EVIDENCE` (private). Notification types `GUILD_UPDATE`, `MATCH_UPDATE`. Bootstrap `gaming-hub.v12` gives each game its settings.
+
+**Routes:**
+- Public: `/public/gaming/hub`, `/public/gaming/games/:slug`, `/public/gaming/guilds`, `/public/gaming/communities`, `/public/gaming/leaderboards`, `/public/gaming/challenges/:id`, `/public/gaming/groups/:slug` (extended).
+- Member: `/gaming/cards` (`PUT`, `GET mine`, `GET :id`, `DELETE :id`), `/gaming/players` (Match Finder), `/gaming/guild-applications` (+ `mine`, `PATCH :id`), `/gaming/challenges` (+ `mine`, `:id/respond|cancel|schedule|roster|publish|result|confirm|evidence/:i`), `/gaming/me`, `/gaming/groups/:slug/join|members/:userId|leader|leave|settings|invite` (rewritten on `services/guilds.ts`).
+- Admin: `/cc/gaming/games`, `/cc/gaming/guild-applications` (+ evidence, decision), `/cc/gaming/guilds` (+ action), `/cc/gaming/matches` (+ evidence, verify), `/cc/gaming/ranking`.
+- Chats: subject `GAME_MATCH`; `/experience-chats?type=GAMING` lists every gaming chat plus read-only history; the socket refuses members who left.
+- Jobs: `sendMatchReminders` (about an hour before an agreed match time).
+
+**Web:** `/experiences/gaming` (rebuilt), `/experiences/gaming/games/[slug]`, `/guilds`, `/guilds/register`, `/communities`, `/match-finder`, `/matches/[id]`, `/leaderboards`, `/groups/[slug]` (new `GuildPage`); Account → Gaming Hub tabs (Gaming Chats, Cards, Guilds, Tournaments, Matches, Guild Competitions, Game Friends); Profile links to Gaming Profiles; Admin → Gaming tabs (Games, Guild applications, Verified guilds, Matches & results, Ranking rules). Shared UI in `components/gaming/HubUI.tsx`, `HubClient.tsx`, `GuildPage.tsx`, `components/admin/GamingHubAdmin.tsx`. Nia's floating button now fades and lets taps through when a form field is under it.
+
+**Tests:** `apps/api/tests/r12.test.ts` (cards, registration + duplicates, roles/permissions/removal, transfer race, chat history, Match Finder, guild matches, disputes, leaderboards) on SQLite and PostgreSQL; browser journeys A–G (34 checks).
+
+**Limits, stated honestly:** card statistics are what members state (no game publisher API is connected); game artwork must be uploaded by the team; match reminders run while the API is awake; members who are known to be under 18 are not listed in Match Finder and cannot send or receive challenges there.

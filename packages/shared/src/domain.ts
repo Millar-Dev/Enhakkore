@@ -122,6 +122,8 @@ export const NOTIFICATION_TYPES = [
   'SESSION_REMINDER',
   'HOSTED_ACTIVITY',
   'SYSTEM_ALERT',
+  'GUILD_UPDATE',
+  'MATCH_UPDATE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

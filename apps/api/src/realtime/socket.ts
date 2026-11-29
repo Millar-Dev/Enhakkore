@@ -50,8 +50,9 @@ export function attachRealtime(server: HttpServer) {
       const membership = await prisma.conversationMember.findUnique({
         where: { conversationId_userId: { conversationId, userId } },
       });
-      if (!membership) {
-        socket.emit('conversation:error', { conversationId, message: 'You are not in this trip group.' });
+      // Left or removed: they keep their read-only history, but not the live channel.
+      if (!membership || membership.leftAt) {
+        socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
         return;
       }
       socket.join(room(conversationId));
@@ -74,6 +75,13 @@ export function attachRealtime(server: HttpServer) {
 /** Pushes an already-persisted message to everyone in the group. */
 export function broadcastMessage(conversationId: string, message: MessageDto) {
   io?.to(room(conversationId)).emit('message:new', { conversationId, message });
+}
+
+/** Takes someone off a chat's live channel at once (they left or were removed). */
+export async function removeFromConversation(conversationId: string, userId: string) {
+  if (!io) return;
+  const sockets = await io.in(room(conversationId)).fetchSockets();
+  for (const socket of sockets) if (socket.data.userId === userId) socket.leave(room(conversationId));
 }
 
 function room(conversationId: string): string {

@@ -6,13 +6,19 @@ import { BRACKET_FORMATS, ESPORTS_STATUS_LABELS, ORGANISER_TYPES, TOURNAMENT_CAT
 import { AdminShell, Panel } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { useApi, useQueryParam } from '@/lib/useApi';
+import { GamesAdmin, GuildApplicationsAdmin, MatchesAdmin, RankingAdmin, VerifiedGuildsAdmin } from '@/components/admin/GamingHubAdmin';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
+  { key: 'games', label: 'Games' },
+  { key: 'guild-applications', label: 'Guild applications' },
+  { key: 'guilds', label: 'Verified guilds' },
+  { key: 'matches', label: 'Matches & results' },
+  { key: 'ranking', label: 'Ranking rules' },
   { key: 'tournaments', label: 'Tournaments' },
   { key: 'esports', label: 'Esports organisers' },
   { key: 'sessions', label: 'Sessions' },
-  { key: 'groups', label: 'Squads & guilds' },
+  { key: 'groups', label: 'Squads & teams' },
   { key: 'disputes', label: 'Disputes' },
   { key: 'invites', label: 'Invitations' },
 ] as const;
@@ -39,6 +45,11 @@ export default function AdminGamingPage() {
         {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`chip shrink-0 ${tab === t.key ? 'chip-active' : ''}`}>{t.label}</button>)}
       </div>
       {tab === 'overview' && <Overview onTab={setTab} />}
+      {tab === 'games' && <GamesAdmin />}
+      {tab === 'guild-applications' && <GuildApplicationsAdmin initialId={idParam} />}
+      {tab === 'guilds' && <VerifiedGuildsAdmin />}
+      {tab === 'matches' && <MatchesAdmin initialId={idParam} />}
+      {tab === 'ranking' && <RankingAdmin />}
       {tab === 'tournaments' && <Tournaments initialId={idParam} />}
       {tab === 'esports' && <Esports initialId={idParam} />}
       {tab === 'sessions' && <Sessions />}

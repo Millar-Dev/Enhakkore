@@ -2,17 +2,17 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { TOURNAMENT_FORMAT_LABELS, formatInZone } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
-import { CardGrid, Empty, ListingCard, SectionTitle } from '@/components/public/Cards';
 import { cx } from '@/components/ui';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
 import { getSite } from '@/lib/site';
 import { SmartImage } from '@/components/public/SmartImage';
 import { LocationSelector } from '@/components/public/LocationSelector';
+import { DarkEmpty, GameTile, GuildCard, HUB_BG, MatchCard, SectionHead, type GameTileData, type GuildCardData, type MatchCardData } from '@/components/gaming/HubUI';
 
 export const metadata: Metadata = {
-  title: 'Gaming & esports',
-  description: 'Free online tournaments — Free Fire, PUBG Mobile, eFootball and more — and PlayStation / console sessions.',
+  title: 'Gaming Hub',
+  description: 'Enhakkore Gaming Hub — tournaments, verified guilds, gaming communities, Match Finder, sessions and leaderboards for Free Fire, PUBG Mobile, eFootball and more.',
 };
 export const revalidate = 60;
 
@@ -43,31 +43,13 @@ interface Data {
   games: { name: string; slug: string; icon: string | null; group: string | null }[];
 }
 
-function Card({ item }: { item: TournamentCard }) {
-  return (
-    <ListingCard
-      href={`/experiences/gaming/${item.slug}`}
-      image={item.coverImage}
-      kicker={`${item.game?.name ?? 'Gaming'} · ${TOURNAMENT_FORMAT_LABELS[item.format] ?? item.format}`}
-      title={item.title}
-      meta={[
-        item.startsAt ? formatInZone(item.startsAt, item.timezone, 'datetime') : null,
-        item.kind === 'ONLINE' ? `Online${item.server ? ` · ${item.server}` : ''}` : item.venue,
-        item.slots ? `${item.slotsLeft} of ${item.slots} slots left` : null,
-      ]}
-      badges={[...(item.isDemo ? [{ label: 'Demo', tone: 'demo' as const }] : []), { label: 'Free', tone: 'green' as const }, ...(item.registrationOpen && !item.isDemo ? [{ label: 'Registration open', tone: 'gold' as const }] : [])]}
-      tone={item.status === 'COMPLETED' ? 'past' : 'default'}
-    />
-  );
-}
-
 /** A large tournament card: picture, the facts and a clear register button. */
 function Feature({ item }: { item: TournamentCard }) {
   return (
-    <Link href={`/experiences/gaming/${item.slug}`} className="card-lift group block w-[84vw] max-w-[24rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-[#0d2240] md:w-auto md:max-w-none">
+    <Link href={`/experiences/gaming/${item.slug}`} className="card-lift group block w-[84vw] max-w-[24rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-[#0e1533] text-white md:w-auto md:max-w-none">
       <div className="relative aspect-[16/9] overflow-hidden bg-[#0b0a24]">
         {item.coverImage && <SmartImage src={item.coverImage} alt="" fill sizes="(max-width:768px) 84vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0d2240] via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0e1533] via-transparent to-transparent" />
         <div className="absolute left-3 top-3 flex gap-1">
           {item.isDemo && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-[#4b2a8a]">Demo</span>}
         </div>
@@ -88,125 +70,201 @@ function Feature({ item }: { item: TournamentCard }) {
   );
 }
 
+interface Hub {
+  stats: { players: number; verifiedGuilds: number };
+  games: (GameTileData & { featured: boolean; enabled: boolean })[];
+  guilds: GuildCardData[];
+  communities: { slug: string; name: string; summary: string | null; coverImage: string | null; game: { name: string; slug: string } | null; members: number; joinMode: string }[];
+  guildMatches: MatchCardData[];
+  sessions: { slug: string; title: string; game: string; platform: string; startsAt: string; capacity: number; players: number; mode: string }[];
+  leaderboard: { position: number; points: number; wins: number; draws: number; losses: number; guild: { name: string; slug: string; logoUrl: string | null; game: { name: string } | null } }[];
+}
+
+const AREAS = [
+  { href: '/experiences/gaming/tournaments', label: 'Tournaments', note: 'Compete for real', icon: '🏆', tone: 'from-[#f5b62a]/25' },
+  { href: '/experiences/gaming/guilds', label: 'Guilds', note: 'Verified in-game guilds', icon: '🛡️', tone: 'from-[#8f7bff]/30' },
+  { href: '/experiences/gaming/communities', label: 'Gaming Communities', note: 'Players near you', icon: '👥', tone: 'from-[#2f7bff]/30' },
+  { href: '/experiences/gaming/match-finder', label: 'Match Finder', note: 'Find and challenge players', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
+  { href: '/experiences/gaming/sessions', label: 'Gaming Sessions', note: 'Play together', icon: '🎮', tone: 'from-[#22c55e]/25' },
+  { href: '/experiences/gaming/leaderboards', label: 'Leaderboards', note: 'Verified results only', icon: '📊', tone: 'from-[#ec4899]/25' },
+];
+
 export default async function GamingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = pick(await searchParams, ['q', 'game', 'kind', 'country', 'city']);
   const { settings } = await getSite();
-  const [current, past] = await Promise.all([
+  const [current, past, hub] = await Promise.all([
     apiGet<Data>(`/public/tournaments${query(params)}`, 60),
     apiGet<Data>(`/public/tournaments${query({ ...params, when: 'past' })}`, 120),
+    apiGet<Hub>('/public/gaming/hub', 60),
   ]);
   const games = current?.games ?? [];
   const items = current?.items ?? [];
   const online = items.filter((item) => item.kind === 'ONLINE');
   const consoleSessions = items.filter((item) => item.kind === 'CONSOLE');
   const href = (changes: Record<string, string | undefined>) => `/experiences/gaming${query({ ...params, ...changes })}`;
-  const TITLE = settings.gaming.heroTitle.split(/(?<=\.)\s+/);
+  const hubGames = hub?.games ?? [];
+  const popular = [...hubGames].sort((a, b) => Number(b.featured) - Number(a.featured) || (b.players ?? 0) - (a.players ?? 0));
 
   return (
     <PublicShell>
-      {/* Hero: the gaming picture, the promise, and two clear ways in. */}
-      <section className="relative isolate overflow-hidden bg-[#0b0a24] text-white">
-        <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-80" />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0b0a24] via-[#0b0a24]/55 to-[#0b0a24]/20 md:bg-gradient-to-r md:from-[#0b0a24]/95 md:via-[#0b0a24]/55 md:to-transparent" />
-        <div className="shell relative flex min-h-[min(30rem,72svh)] flex-col justify-end py-7 text-center md:min-h-[28rem] md:justify-center md:py-16 md:text-left">
-          <h1 className="font-display text-[clamp(1.9rem,8vw,4rem)] uppercase leading-[1.02] tracking-wide">
-            {TITLE.map((part, index) => (
-              <span key={part + index} className={index === TITLE.length - 1 && TITLE.length > 1 ? 'block text-clay-400' : ''}>
-                {part}{' '}
-              </span>
-            ))}
-          </h1>
-          <p className="mx-auto mt-3 max-w-md text-[0.9375rem] text-white/85 md:mx-0 md:max-w-xl md:text-lg">{settings.gaming.heroSubtitle}</p>
-          <div className="mx-auto mt-5 grid w-full max-w-xs gap-2.5 sm:max-w-md sm:grid-cols-2 md:mx-0">
-            <Link href="#tournaments" className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Join a tournament →</Link>
-            <Link href="#games" className="inline-flex h-12 items-center justify-center rounded-full border border-white/50 px-5 text-sm font-semibold hover:bg-white/10">Browse games</Link>
-          </div>
-        </div>
-      </section>
-
-      {/* The Gaming Hub's areas — discovery here, personal dashboard in the Account Centre. */}
-      <nav aria-label="Gaming Hub" className="border-b border-line bg-white">
-        <div className="shell grid grid-cols-2 gap-2 py-4 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            { href: '/experiences/gaming/tournaments', label: 'Tournaments', icon: '🏆' },
-            { href: '/experiences/gaming/tournaments/new', label: 'Create a tournament', icon: '➕' },
-            { href: '/experiences/gaming/sessions', label: 'Gaming sessions', icon: '🎮' },
-            { href: '/experiences/gaming/groups', label: 'Squads & guilds', icon: '🛡️' },
-            { href: '/account/gaming?tab=friends&view=find', label: 'Find players', icon: '📍' },
-            { href: '/experiences/gaming/organisers/apply', label: 'Esports organisers', icon: '✓' },
-          ].map((item) => (
-            <Link key={item.href} href={item.href} className="flex min-h-12 items-center gap-2 rounded-xl border border-line px-3 py-2 text-sm font-semibold leading-tight text-ink [overflow-wrap:anywhere] hover:border-acacia-600">
-              <span aria-hidden>{item.icon}</span>{item.label}
-            </Link>
-          ))}
-        </div>
-      </nav>
-
-      {/* Featured: the next tournaments as large cards. */}
-      {items.length > 0 && (
-        <section id="tournaments" className="band band-dark-a scroll-mt-20 text-white">
-          <div className="shell py-6 md:py-10">
-            <div className="mb-3 flex items-end justify-between gap-3">
-              <h2 className="text-[1.15rem] font-bold md:text-[1.75rem]">Upcoming tournaments</h2>
-              <Link href="#online" className="inline-flex min-h-10 items-center text-sm font-semibold text-clay-400">See all →</Link>
+      <div className={`${HUB_BG} text-white`}>
+        {/* Hero: gaming artwork, the promise, and the two ways in. */}
+        <section className="relative isolate overflow-hidden">
+          <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-60" />
+          <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(143,123,255,.35),transparent_60%),linear-gradient(to_top,#070b1f,rgba(7,11,31,.55)_55%,rgba(7,11,31,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(143,123,255,.35),transparent_60%),linear-gradient(to_right,#070b1f_10%,rgba(7,11,31,.6)_55%,transparent)]" />
+          <div className="shell relative flex min-h-[min(30rem,70svh)] flex-col justify-end py-8 md:min-h-[30rem] md:justify-center md:py-16">
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-clay-400">Enhakkore</p>
+            <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-clay-400 to-[#f7d57a] bg-clip-text text-transparent">Hub</span></h1>
+            <p className="mt-3 max-w-lg text-base text-white/85 md:text-lg">Compete. Connect. Build. Play together.</p>
+            <div className="mt-5 grid max-w-md gap-2.5 sm:grid-cols-2">
+              <Link href="#games" className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 px-5 text-sm font-bold text-[#0b0f24]">Explore games →</Link>
+              <Link href="/account/gaming?tab=cards&new=1" className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-5 text-sm font-semibold hover:bg-white/10">Create game profile</Link>
             </div>
+            {hub && (hub.stats.players > 0 || hub.stats.verifiedGuilds > 0) && (
+              <p className="mt-4 text-xs text-white/60">{hub.stats.players} gaming card{hub.stats.players === 1 ? '' : 's'} · {hub.stats.verifiedGuilds} verified guild{hub.stats.verifiedGuilds === 1 ? '' : 's'}</p>
+            )}
+          </div>
+        </section>
+
+        {/* The six main areas. */}
+        <nav aria-label="Gaming Hub" className="shell -mt-2 pb-6">
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+            {AREAS.map((a) => (
+              <li key={a.href}>
+                <Link href={a.href} className={`flex h-full min-h-[5.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-[#0e1533] p-3 transition hover:-translate-y-0.5 hover:border-clay-400/60`}>
+                  <span className="text-2xl" aria-hidden>{a.icon}</span>
+                  <span className="min-w-0"><span className="block text-sm font-bold leading-tight [overflow-wrap:anywhere]">{a.label}</span><span className="block text-[0.6875rem] text-white/60">{a.note}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+            {[
+              { href: '/experiences/gaming/guilds/register', label: '🛡️ Register an existing guild' },
+              { href: '/experiences/gaming/tournaments/new', label: '➕ Create a tournament' },
+              { href: '/experiences/gaming/groups', label: 'Squads & teams' },
+              { href: '/account/gaming', label: 'My Gaming Hub' },
+              { href: '/experiences/gaming/organisers/apply', label: '✓ Esports organisers' },
+            ].map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 font-semibold text-white/85 hover:border-clay-400">{l.label}</Link>)}
+          </div>
+        </nav>
+
+        {/* Popular games: each opens its own game hub. */}
+        <section id="games" className="shell scroll-mt-20 py-6">
+          <SectionHead kicker="Choose your game" title="Popular games" />
+          {popular.length ? (
+            <ul className="no-scrollbar -mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6">
+              {popular.map((g) => <li key={g.slug} className="w-[38vw] max-w-[11rem] shrink-0 snap-start md:w-auto md:max-w-none"><GameTile game={g} /></li>)}
+            </ul>
+          ) : (
+            <DarkEmpty title="Games are loading" body="If this stays empty, refresh the page in a moment." />
+          )}
+        </section>
+
+        {/* Upcoming competitions. */}
+        <section id="tournaments" className="shell scroll-mt-20 py-6">
+          <SectionHead kicker="Compete" title="Upcoming competitions" href="/experiences/gaming/tournaments" />
+          {items.length ? (
             <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 xl:grid-cols-3">
               {items.slice(0, 6).map((item) => <Feature key={item.id} item={item} />)}
             </div>
-          </div>
+          ) : (
+            <DarkEmpty title="No tournaments are open right now" body="New tournaments appear here as soon as they are published." action={<Link href="/experiences/gaming/tournaments/new" className="text-sm font-semibold text-clay-400 underline">Create a tournament</Link>} />
+          )}
         </section>
-      )}
 
-      <section className="shell py-6 md:py-12">
-        <div className="mb-4 flex flex-wrap items-center gap-2">
-        <LocationSelector country={params.country} city={params.city} tone="light" compact />
-        <form action="/experiences/gaming" role="search" className="flex h-11 min-w-[14rem] flex-1 items-center gap-2 rounded-full border border-line bg-white pl-4 pr-1 md:max-w-xl">
-          <input name="q" defaultValue={params.q} placeholder="Search a game — e.g. Free Fire" className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" aria-label="Search gaming" />
-          {params.country && <input type="hidden" name="country" value={params.country} />}
-          {params.city && <input type="hidden" name="city" value={params.city} />}
-          <button className="h-9 shrink-0 rounded-full bg-acacia-700 px-4 text-xs font-bold text-white">Search</button>
-        </form>
-        </div>
-        <div id="games" className="no-scrollbar -mx-5 flex scroll-mt-24 gap-2 overflow-x-auto overscroll-x-contain px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
-          <Link href={href({ game: undefined })} className={cx('chip', !params.game && 'chip-active')}>All games</Link>
-          {games.map((game) => (
-            <Link key={game.slug} href={href({ game: game.slug })} className={cx('chip', params.game === game.slug && 'chip-active')}>
-              {game.icon} {game.name}
-            </Link>
-          ))}
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[
-            { value: undefined, label: 'Everything' },
-            { value: 'online', label: 'Online tournaments' },
-            { value: 'console', label: 'PS & console sessions' },
-          ].map((option) => (
-            <Link key={option.label} href={href({ kind: option.value })} className={cx('chip', params.kind === option.value && 'chip-active')}>{option.label}</Link>
-          ))}
+        <div className="shell grid gap-8 py-6 lg:grid-cols-2">
+          <section>
+            <SectionHead kicker="Verified" title="Featured guilds" href="/experiences/gaming/guilds" />
+            {hub?.guilds.length ? <div className="grid gap-2.5">{hub.guilds.map((g) => <GuildCard key={g.slug} guild={g} />)}</div> : <DarkEmpty title="No verified guilds yet" body="Lead a guild in Free Fire, PUBG Mobile or another guild game? Register it — the gaming team checks it before it is listed." action={<Link href="/experiences/gaming/guilds/register" className="text-sm font-semibold text-clay-400 underline">Register an existing guild</Link>} />}
+          </section>
+          <section>
+            <SectionHead kicker="Guild vs guild" title="Upcoming guild challenges" href="/experiences/gaming/guilds" more="Guilds" />
+            {hub?.guildMatches.length ? <div className="grid gap-2.5 sm:grid-cols-2">{hub.guildMatches.map((m) => <MatchCard key={m.id} match={m} />)}</div> : <DarkEmpty title="No public guild challenges scheduled" body="A challenge shows here once both guilds agree to publish it." />}
+          </section>
+          <section>
+            <SectionHead kicker="Together" title="Popular gaming communities" href="/experiences/communities?type=gaming" />
+            {hub?.communities.length ? (
+              <ul className="grid gap-2.5">
+                {hub.communities.map((c) => (
+                  <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0e1533]/80 p-3 hover:border-[#2f7bff]/70"><span className="min-w-0"><span className="block truncate font-bold">{c.name}</span><span className="block text-xs text-white/60">{c.game?.name} · {c.members} member{c.members === 1 ? '' : 's'}</span></span><span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">{c.joinMode === 'APPROVAL' ? 'Ask to join' : 'Join'}</span></Link></li>
+                ))}
+              </ul>
+            ) : <DarkEmpty title="No gaming communities yet" body="Start one for your game and city — no guild needed." action={<Link href="/experiences/communities/new?kind=group" className="text-sm font-semibold text-clay-400 underline">Start a gaming community</Link>} />}
+          </section>
+          <section>
+            <SectionHead kicker="Rankings" title="Guild leaderboard" href="/experiences/gaming/leaderboards" />
+            {hub?.leaderboard.length ? (
+              <ol className="grid gap-2">
+                {hub.leaderboard.map((r) => (
+                  <li key={r.guild.slug}><Link href={`/experiences/gaming/groups/${r.guild.slug}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0e1533]/80 px-3 py-2 hover:border-clay-400/60"><span className="w-6 text-center font-display text-lg text-clay-400">{r.position}</span><span className="min-w-0 flex-1 truncate font-semibold">{r.guild.name}</span><span className="text-xs text-white/60">{r.guild.game?.name}</span><span className="text-sm font-bold">{r.points} pts</span></Link></li>
+                ))}
+              </ol>
+            ) : <DarkEmpty title="No ranked results yet" body="Rankings use only guild-match results both sides confirmed, or the team verified." />}
+          </section>
         </div>
 
-        {(!params.kind || params.kind === 'online') && (
-          <div id="online" className="mt-10 scroll-mt-24">
-            <SectionTitle kicker="Online" title="Online tournaments" />
-            {online.length ? <CardGrid>{online.map((item) => <Card key={item.id} item={item} />)}</CardGrid> : <Empty title="No online tournaments open right now" body="New tournaments are announced here and on our Instagram and TikTok." />}
-          </div>
-        )}
-        {(!params.kind || params.kind === 'console') && (
-          <div className="mt-12">
-            <SectionTitle kicker="In person" title="PlayStation & console sessions" />
-            {consoleSessions.length ? <CardGrid>{consoleSessions.map((item) => <Card key={item.id} item={item} />)}</CardGrid> : <Empty title="No console sessions scheduled" body="EA SPORTS FC, eFootball, Tekken, Mortal Kombat, NBA 2K nights appear here when they are planned." />}
-          </div>
-        )}
-        {past?.items.length ? (
-          <div className="mt-12">
-            <SectionTitle kicker="Results" title="Past tournaments" />
-            <CardGrid>{past.items.map((item) => <Card key={item.id} item={item} />)}</CardGrid>
-          </div>
+        {hub?.sessions.length ? (
+          <section className="shell py-6">
+            <SectionHead kicker="Play together" title="Gaming sessions" href="/experiences/gaming/sessions" />
+            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {hub.sessions.map((s) => (
+                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-[#0e1533]/80 p-3 hover:border-[#22c55e]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-[#4ade80]">{s.players}/{s.capacity} players</span></Link></li>
+              ))}
+            </ul>
+          </section>
         ) : null}
-        <p className="mt-12 text-center text-sm text-ink-muted">
-          Want to run a tournament with Enhakkore? <Link href="/partner" className="font-semibold text-acacia-600 underline">Talk to us about gaming partnerships</Link>. Rules and disputes: <Link href="/legal/gaming" className="font-semibold text-acacia-600 underline">gaming rules</Link>.
-        </p>
-      </section>
+
+        {/* All tournaments, with filters. */}
+        <section className="shell py-8 md:py-12">
+          <SectionHead kicker="Browse" title="All tournaments" />
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            <LocationSelector country={params.country} city={params.city} tone="dark" compact />
+            <form action="/experiences/gaming" role="search" className="flex h-11 min-w-[14rem] flex-1 items-center gap-2 rounded-full border border-white/15 bg-[#0b1230] pl-4 pr-1 md:max-w-xl">
+              <input name="q" defaultValue={params.q} placeholder="Search a game — e.g. Free Fire" className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40" aria-label="Search tournaments" />
+              {params.country && <input type="hidden" name="country" value={params.country} />}
+              {params.city && <input type="hidden" name="city" value={params.city} />}
+              <button className="h-9 shrink-0 rounded-full bg-clay-400 px-4 text-xs font-bold text-[#0b0f24]">Search</button>
+            </form>
+          </div>
+          <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
+            <Link href={href({ game: undefined })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', !params.game ? 'border-clay-400 bg-clay-400 font-bold text-[#0b0f24]' : 'border-white/20 text-white/85')}>All games</Link>
+            {games.map((game) => (
+              <Link key={game.slug} href={href({ game: game.slug })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', params.game === game.slug ? 'border-clay-400 bg-clay-400 font-bold text-[#0b0f24]' : 'border-white/20 text-white/85')}>{game.name}</Link>
+            ))}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {[
+              { value: undefined, label: 'Everything' },
+              { value: 'online', label: 'Online tournaments' },
+              { value: 'console', label: 'PS & console sessions' },
+            ].map((option) => (
+              <Link key={option.label} href={href({ kind: option.value })} className={cx('inline-flex min-h-10 items-center rounded-full border px-3 text-sm', params.kind === option.value ? 'border-[#8f7bff] bg-[#8f7bff]/20 font-semibold' : 'border-white/20 text-white/80')}>{option.label}</Link>
+            ))}
+          </div>
+          {(!params.kind || params.kind === 'online') && (
+            <div id="online" className="mt-8 scroll-mt-24">
+              <h3 className="mb-3 text-lg font-bold">Online tournaments</h3>
+              {online.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{online.map((item) => <Feature key={item.id} item={item} />)}</div> : <DarkEmpty title="No online tournaments open right now" body="New tournaments are announced here and on our Instagram and TikTok." />}
+            </div>
+          )}
+          {(!params.kind || params.kind === 'console') && (
+            <div className="mt-10">
+              <h3 className="mb-3 text-lg font-bold">PlayStation & console sessions</h3>
+              {consoleSessions.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{consoleSessions.map((item) => <Feature key={item.id} item={item} />)}</div> : <DarkEmpty title="No console sessions scheduled" body="EA SPORTS FC, eFootball, Tekken, Mortal Kombat and NBA 2K nights appear here when they are planned." />}
+            </div>
+          )}
+          {past?.items.length ? (
+            <div className="mt-10">
+              <h3 className="mb-3 text-lg font-bold">Past tournaments</h3>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{past.items.map((item) => <Feature key={item.id} item={item} />)}</div>
+            </div>
+          ) : null}
+          <p className="mt-10 text-center text-sm text-white/60">
+            Want to run a tournament with Enhakkore? <Link href="/partner" className="font-semibold text-clay-400 underline">Talk to us about gaming partnerships</Link>. Rules and disputes: <Link href="/legal/gaming" className="font-semibold text-clay-400 underline">gaming rules</Link>.
+          </p>
+        </section>
+      </div>
     </PublicShell>
   );
 }
