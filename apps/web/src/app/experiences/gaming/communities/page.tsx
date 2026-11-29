@@ -13,7 +13,7 @@ interface List { game: { name: string; slug: string } | null; items: { slug: str
 
 export default async function GamingCommunitiesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = pick(await searchParams, ['game', 'q', 'country', 'city']);
-  const [list, hub] = await Promise.all([apiGet<List>(`/public/gaming/communities${query(params)}`, 30), apiGet<{ games: { id: string; slug: string; name: string }[] }>('/public/gaming/hub', 120)]);
+  const [list, hub] = await Promise.all([apiGet<List>(`/public/gaming/communities${query(params)}`, 30), apiGet<{ games: { id: string; slug: string; name: string }[] }>('/public/gaming/game-settings', 600)]);
   const games = hub?.games ?? [];
   return (
     <PublicShell>

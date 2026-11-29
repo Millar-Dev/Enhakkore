@@ -120,7 +120,7 @@ export function CreateTournamentForm() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get<{ items: { id: string; name: string }[] }>('/public/gaming/games', { token: null }).then((d) => setGames(d.items)).catch(() => undefined);
+    api.get<{ items: { id: string; name: string }[] }>('/public/gaming/game-settings', { token: null }).then((d) => setGames(d.items)).catch(() => undefined);
   }, []);
   useEffect(() => {
     if (user) setForm((f) => ({ ...f, contactName: f.contactName || user.name, organiserName: f.organiserName || user.name, contactEmail: f.contactEmail || user.email, contactPhone: f.contactPhone || (user.phone ?? '') }));

@@ -167,6 +167,16 @@ function ownImage(url: string | undefined | null, userId: string, avatar: string
 
 /* ------------------------------ Hub and games ------------------------------ */
 
+/** Just the games and their settings: small and quick, for forms and pickers. */
+hubPublic.get(
+  '/gaming/game-settings',
+  route(async (_req, res) => {
+    const games = await prisma.category.findMany({ where: { kind: 'GAME', status: 'PUBLISHED', OR: [{ gameConfig: null }, { gameConfig: { enabled: true } }] }, include: { gameConfig: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({ games: games.map((g) => ({ id: g.id, name: g.name, slug: g.slug, group: g.group, ...configOut(g.gameConfig) })) });
+  }),
+);
+
 hubPublic.get(
   '/gaming/hub',
   route(async (_req, res) => {

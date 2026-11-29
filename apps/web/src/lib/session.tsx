@@ -44,6 +44,15 @@ export interface RegisterInput {
 }
 
 const SessionContext = createContext<SessionState | null>(null);
+/** The signed-in member's own details, kept on their device so pages open without waiting for the API. */
+const USER_CACHE_KEY = 'enhakkore.session-user';
+/** A short fingerprint of the sign-in token (not the token itself), to match the saved details to it. */
+const tokenKey = (token: string | null) => {
+  if (!token) return '';
+  let h = 0;
+  for (let i = 0; i < token.length; i++) h = (h * 31 + token.charCodeAt(i)) | 0;
+  return `${token.length}:${h}`;
+};
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -78,15 +87,48 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         await new Promise((resolve) => setTimeout(resolve, Math.min(8000, 1500 * (attempt + 1))));
       }
     }
-    // Still unreachable after about a minute: keep the token, show signed-out views for now.
+    // Still unreachable after about a minute: keep the token and, if we have
+    // the member's details on this device, keep showing them; the API calls
+    // themselves report if something cannot be done.
+    try {
+      if (window.localStorage.getItem(USER_CACHE_KEY)) return;
+    } catch {
+      /* storage unavailable */
+    }
     setUser(null);
     setOrganizer(null);
     setStatus('anonymous');
   }, []);
 
+  // Open straight away: with a token and the member's last known details on
+  // this device, pages and forms show at once while the API confirms the
+  // session in the background (a sleeping API can take up to a minute).
+  // A definite "not signed in" from the API still signs them out.
   useEffect(() => {
+    if (getToken()) {
+      try {
+        const cached = JSON.parse(window.localStorage.getItem(USER_CACHE_KEY) ?? 'null') as { user: PublicUser; organizer: OrganizerSummary | null; key?: string } | null;
+        // Only the details saved with this same sign-in (another account's never show).
+        if (cached?.user && cached.key === tokenKey(getToken())) {
+          setUser(cached.user);
+          setOrganizer(cached.organizer ?? null);
+          setStatus('authenticated');
+        }
+      } catch {
+        /* no usable copy: wait for the API as before */
+      }
+    }
     void refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    try {
+      if (status === 'authenticated' && user) window.localStorage.setItem(USER_CACHE_KEY, JSON.stringify({ user, organizer, key: tokenKey(getToken()) }));
+      else if (status === 'anonymous') window.localStorage.removeItem(USER_CACHE_KEY);
+    } catch {
+      /* storage unavailable: nothing to remember */
+    }
+  }, [user, organizer, status]);
 
   const signIn = useCallback(async (email: string, password: string, code?: string) => {
     const result = await api.post<AuthResponse>('/auth/login', { email, password, ...(code ? { code } : {}) }, { token: null });

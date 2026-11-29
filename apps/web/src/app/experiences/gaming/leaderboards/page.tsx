@@ -17,7 +17,7 @@ interface Board {
 
 export default async function LeaderboardsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = pick(await searchParams, ['game', 'mode']);
-  const [board, hub] = await Promise.all([apiGet<Board>(`/public/gaming/leaderboards${query(params)}`, 30), apiGet<{ games: { slug: string; name: string; supportsGuilds: boolean }[] }>('/public/gaming/hub', 120)]);
+  const [board, hub] = await Promise.all([apiGet<Board>(`/public/gaming/leaderboards${query(params)}`, 30), apiGet<{ games: { slug: string; name: string; supportsGuilds: boolean }[] }>('/public/gaming/game-settings', 600)]);
   const games = (hub?.games ?? []).filter((g) => g.supportsGuilds);
   return (
     <PublicShell>

@@ -14,11 +14,35 @@ import { DarkEmpty, FIELD, GHOST_BTN, GOLD_BTN, GamingCardView, GuildLogo, PANEL
 
 export interface HubGame { id: string; name: string; slug: string; supportsGuilds: boolean; modes: { key: string; label: string }[]; playerIdLabel: string; playerIdRequired: boolean; guildIdLabel: string; statFields: { key: string; label: string }[]; coverImage: string | null }
 
-/** The games in the hub, loaded once per page. */
+/**
+ * The games in the hub: a small list, remembered for this visit (and on this
+ * device for a few hours), so forms open at once instead of waiting.
+ */
+const GAMES_CACHE_KEY = 'enhakkore.games.v1';
+let gamesMemory: HubGame[] | null = null;
+function cachedGames(): HubGame[] | null {
+  if (gamesMemory) return gamesMemory;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(GAMES_CACHE_KEY) ?? 'null') as { at: number; games: HubGame[] } | null;
+    if (raw && Date.now() - raw.at < 6 * 3600_000) return (gamesMemory = raw.games);
+  } catch {
+    /* no copy */
+  }
+  return null;
+}
 export function useHubGames() {
   const [games, setGames] = useState<HubGame[] | null>(null);
   useEffect(() => {
-    api.get<{ games: HubGame[] }>('/public/gaming/hub', { token: null }).then((d) => setGames(d.games)).catch(() => setGames([]));
+    const known = cachedGames();
+    if (known) setGames(known);
+    api
+      .get<{ games: HubGame[] }>('/public/gaming/game-settings', { token: null })
+      .then((d) => {
+        gamesMemory = d.games;
+        setGames(d.games);
+        try { window.localStorage.setItem(GAMES_CACHE_KEY, JSON.stringify({ at: Date.now(), games: d.games })); } catch { /* storage unavailable */ }
+      })
+      .catch(() => setGames((v) => v ?? []));
   }, []);
   return games;
 }
@@ -261,7 +285,7 @@ export function GuildRegister() {
           <p className="rounded-xl border border-clay-400/30 bg-clay-400/10 p-3 text-xs text-white/85">For guilds that already exist in the game. Only the Guild Leader, or an Elder the Leader authorised, may apply. Each in-game guild can be registered once.</p>
           <label className="grid gap-1 text-sm font-semibold text-white">Game
             <select required aria-label="Game" value={form.gameId} onChange={(e) => set('gameId', e.target.value)} className={FIELD}>
-              <option value="">Choose the game</option>
+              <option value="">{games === null ? 'Loading games…' : 'Choose the game'}</option>
               {guildGames.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
             </select>
           </label>

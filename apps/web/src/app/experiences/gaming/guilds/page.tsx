@@ -29,7 +29,7 @@ export default async function GuildDirectory({ searchParams }: { searchParams: P
   const params = pick(await searchParams, ['q', 'game', 'mode', 'age', 'country', 'city', 'recruiting', 'sort', 'page']);
   const [data, hub, countries] = await Promise.all([
     apiGet<Directory>(`/public/gaming/guilds${query(params)}`, 30),
-    apiGet<{ games: Game[] }>('/public/gaming/hub', 120),
+    apiGet<{ games: Game[] }>('/public/gaming/game-settings', 600),
     apiGet<{ id: string; name: string }[]>('/public/countries', 3600),
   ]);
   const guildGames = (hub?.games ?? []).filter((g) => g.supportsGuilds);
