@@ -1023,6 +1023,7 @@ async function main() {
   await once('roles.v8', rolesV8);
   await once('communities-live.v10', communitiesLive);
   await once('gaming-hub.v12', gamingHubGames);
+  await once('gaming-games.v13', moreGames);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1184,6 +1185,38 @@ async function starterCommunities() {
  * member may show. Only games without settings are touched; everything stays
  * editable in Admin → Gaming → Games.
  */
+/**
+ * More popular games for the Gaming Hub, each with its settings. Games that
+ * already exist (by slug or name) are left exactly as the team set them.
+ */
+async function moreGames() {
+  type Mode = { key: string; label: string };
+  const list: { name: string; group: string; guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[] }[] = [
+    { name: 'Honor of Kings', group: 'Mobile', guilds: true, modes: [{ key: 'RANKED', label: 'Ranked 5v5' }, { key: 'CLASSIC', label: 'Classic 5v5' }], playerId: 'Honor of Kings player ID', guildId: 'Guild ID', stats: [{ key: 'rank', label: 'Rank' }, { key: 'winRate', label: 'Win rate' }] },
+    { name: 'Blood Strike', group: 'Mobile & PC', guilds: true, modes: [{ key: 'BR', label: 'Battle Royale' }, { key: 'SQUAD', label: 'Squad Fight' }], playerId: 'Blood Strike UID', guildId: 'Clan ID', stats: [{ key: 'kd', label: 'K/D' }, { key: 'rank', label: 'Rank' }] },
+    { name: 'Clash of Clans', group: 'Mobile', guilds: true, modes: [{ key: 'WAR', label: 'Clan War' }, { key: 'CWL', label: 'Clan War League' }], playerId: 'Player tag (#…)', guildId: 'Clan tag (#…)', stats: [{ key: 'townHall', label: 'Town Hall' }, { key: 'trophies', label: 'Trophies' }] },
+    { name: 'Clash Royale', group: 'Mobile', guilds: true, modes: [{ key: '1V1', label: '1 v 1 battle' }, { key: '2V2', label: '2 v 2 battle' }], playerId: 'Player tag (#…)', guildId: 'Clan tag (#…)', stats: [{ key: 'trophies', label: 'Trophies' }, { key: 'arena', label: 'Arena' }] },
+    { name: 'Valorant', group: 'PC & console', guilds: false, modes: [{ key: 'COMP', label: 'Competitive 5v5' }, { key: 'PREMIER', label: 'Premier' }], playerId: 'Riot ID (name#tag)', stats: [{ key: 'rank', label: 'Rank' }, { key: 'kd', label: 'K/D' }] },
+    { name: 'Dream League Soccer', group: 'Mobile', guilds: false, modes: [{ key: 'ONLINE', label: 'Online match' }], playerId: 'DLS player ID', stats: [{ key: 'division', label: 'Division' }, { key: 'rating', label: 'Team rating' }] },
+    { name: '8 Ball Pool', group: 'Mobile', guilds: true, modes: [{ key: '1V1', label: '1 v 1' }, { key: 'TOURNAMENT', label: 'Tournament' }], playerId: 'Unique ID', guildId: 'Club ID', stats: [{ key: 'level', label: 'Level' }, { key: 'winRate', label: 'Win rate' }] },
+    { name: 'Stumble Guys', group: 'Mobile & PC', guilds: false, modes: [{ key: 'PARTY', label: 'Party' }, { key: 'BLOCK', label: 'Block Dash' }], playerId: 'Stumble Guys username', stats: [{ key: 'crowns', label: 'Crowns' }] },
+    { name: 'Roblox', group: 'Mobile, PC & console', guilds: true, modes: [{ key: 'PLAY', label: 'Play together' }], playerId: 'Roblox username', guildId: 'Group ID', stats: [{ key: 'favourite', label: 'Favourite experience' }] },
+    { name: 'Minecraft', group: 'Mobile, PC & console', guilds: false, modes: [{ key: 'SURVIVAL', label: 'Survival' }, { key: 'BEDWARS', label: 'Bed Wars' }], playerId: 'Minecraft username', stats: [{ key: 'edition', label: 'Edition' }] },
+    { name: 'Genshin Impact', group: 'Mobile, PC & console', guilds: false, modes: [{ key: 'COOP', label: 'Co-op' }], playerId: 'Genshin UID', stats: [{ key: 'ar', label: 'Adventure Rank' }] },
+  ];
+  for (const [index, game] of list.entries()) {
+    const slug = slugify(game.name);
+    let category = await prisma.category.findFirst({ where: { kind: 'GAME', OR: [{ slug }, { name: game.name }] }, include: { gameConfig: true } });
+    if (!category) {
+      category = { ...(await prisma.category.create({ data: { kind: 'GAME', name: game.name, slug, group: game.group, section: 'GAMING', icon: '🎮', sortOrder: 60 + index } })), gameConfig: null };
+    }
+    if (category.gameConfig) continue;
+    await prisma.gameConfig.create({
+      data: { categoryId: category.id, enabled: true, featured: false, supportsGuilds: game.guilds, modes: JSON.stringify(game.modes), playerIdLabel: game.playerId, guildIdLabel: game.guildId ?? 'Guild ID', statFields: JSON.stringify(game.stats) },
+    });
+  }
+}
+
 async function gamingHubGames() {
   type Mode = { key: string; label: string };
   const presets: Record<string, { guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[]; featured?: boolean }> = {

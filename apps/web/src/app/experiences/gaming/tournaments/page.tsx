@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: 'Gaming tournaments', description: 'F
 export default function TournamentsPage() {
   return (
     <PublicShell>
-      <TournamentDiscover />
+      <div className="zone zone-bg min-h-[60vh] pb-10">
+        <TournamentDiscover />
+      </div>
     </PublicShell>
   );
 }

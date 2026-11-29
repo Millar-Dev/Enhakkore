@@ -17,7 +17,7 @@ const FILTERS = [
   { key: 'GAMING', label: 'Gaming' },
   { key: 'EVENT', label: 'Events' },
 ];
-const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COMMUNITY: 'Community', STUDY_GROUP: 'Study group', TEAM: 'Team', GUILD: 'Guild', TOURNAMENT: 'Tournament', GAMING_TEMP: 'Temporary gaming chat', MATCH: 'Match', COMPETITION: 'Guild competition' };
+const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COMMUNITY: 'Community', STUDY_GROUP: 'Study group', TEAM: 'Team', GUILD: 'Guild', TOURNAMENT: 'Tournament', GAMING_TEMP: 'Temporary gaming chat', MATCH: 'Match', COMPETITION: 'Guild competition', SESSION: 'Gaming session' };
 
 /**
  * My Group Chats — one inbox for communities, study groups, teams, guilds and

@@ -100,7 +100,7 @@ function GameForm({ game, onSaved }: { game: GameRow; onSaved: (msg: string) => 
   );
 }
 
-interface AppRow { id: string; game: { name: string; slug: string }; guildName: string; gameGuildId: string; applicantRole: string; applicantPlayerId: string; applicantUsername: string | null; applicant: { id: string; name: string; username: string | null; email: string } | null; country: string | null; city: string | null; modes: string[]; foundedOn: string | null; logoUrl: string | null; note: string | null; evidence: { index: number; name: string; kind: string }[]; status: string; reviewNote: string | null; createdAt: string; duplicates: { listed: { name: string; slug: string } | null; otherApplications: { id: string; guildName: string; gameGuildId: string; status: string }[] } }
+interface AppRow { id: string; game: { name: string; slug: string }; guildName: string; gameGuildId: string; applicantRole: string; applicantPlayerId: string; applicantUsername: string | null; inviteUsernames?: string[]; applicant: { id: string; name: string; username: string | null; email: string } | null; country: string | null; city: string | null; modes: string[]; foundedOn: string | null; logoUrl: string | null; note: string | null; evidence: { index: number; name: string; kind: string }[]; status: string; reviewNote: string | null; createdAt: string; duplicates: { listed: { name: string; slug: string } | null; otherApplications: { id: string; guildName: string; gameGuildId: string; status: string }[] } }
 const APP_STATUS: Record<string, string> = { PENDING: 'Pending', MORE_INFO: 'More evidence requested', APPROVED: 'Approved', REJECTED: 'Rejected', WITHDRAWN: 'Withdrawn' };
 
 export function GuildApplicationsAdmin({ initialId }: { initialId?: string | null }) {
@@ -136,6 +136,7 @@ export function GuildApplicationsAdmin({ initialId }: { initialId?: string | nul
             {openId === a.id && (
               <div className="mt-3 grid gap-2">
                 <p>Applicant: <strong>{a.applicant?.username ? `@${a.applicant.username}` : a.applicant?.name}</strong> ({a.applicant?.email}) — {a.applicantRole === 'LEADER' ? 'Guild Leader' : 'Authorised Elder'} · player ID {a.applicantPlayerId}{a.applicantUsername ? ` · in-game ${a.applicantUsername}` : ''}</p>
+                {a.inviteUsernames && a.inviteUsernames.length > 0 && <p>Members to invite on approval ({a.inviteUsernames.length}): {a.inviteUsernames.map((u) => `@${u}`).join(', ')}</p>}
                 <p>{[a.city, a.country].filter(Boolean).join(', ') || 'No location'} · modes {a.modes.join(', ') || '—'} · founded {a.foundedOn ? new Date(a.foundedOn).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—'}</p>
                 {a.note && <p className="whitespace-pre-line rounded-lg bg-sand p-2">{a.note}</p>}
                 <p>Evidence: {a.evidence.map((e) => <button key={e.index} type="button" onClick={() => open(a.id, e.index)} className="mr-2 underline">📎 {e.kind === 'GUILD' ? 'Guild' : e.kind === 'PROFILE' ? 'Profile' : 'Other'}: {e.name}</button>)}</p>

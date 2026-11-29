@@ -64,7 +64,7 @@ export function TournamentDiscover() {
       <div className="mt-5 flex flex-wrap gap-2">
         <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search tournaments, games, organisers…" aria-label="Search tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line px-4 text-[0.9375rem] outline-none focus:border-acacia-600 sm:max-w-md" />
         <div className="flex gap-1 rounded-full border border-line p-1">
-          {(['upcoming', 'past'] as const).map((key) => <button key={key} type="button" onClick={() => setWhen(key)} className={`h-9 rounded-full px-4 text-sm font-semibold ${when === key ? 'bg-[#06152a] text-white' : ''}`}>{key === 'upcoming' ? 'Upcoming' : 'Results'}</button>)}
+          {(['upcoming', 'past'] as const).map((key) => <button key={key} type="button" onClick={() => setWhen(key)} className={`h-9 rounded-full px-4 text-sm font-semibold ${when === key ? 'bg-zone-cyan text-zone-bg' : ''}`}>{key === 'upcoming' ? 'Upcoming' : 'Results'}</button>)}
         </div>
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist" aria-label="Tournament category">
@@ -78,7 +78,7 @@ export function TournamentDiscover() {
           {items.map((t) => (
             <li key={t.slug}>
               <Link href={`/experiences/gaming/${t.slug}`} className="card-lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
-                <span className="relative block aspect-[16/9] bg-[linear-gradient(135deg,#04182a,#0e4269)]">
+                <span className="relative block aspect-[16/9] bg-[linear-gradient(135deg,#0b1230,#2a0b3a)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {t.coverImage && <img src={t.coverImage} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   <span className="absolute left-3 top-3 rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase text-acacia-700">{CATEGORY[t.category]?.replace(' Tournament', '') ?? t.category}</span>
@@ -120,7 +120,7 @@ export function CreateTournamentForm() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.get<{ items: { id: string; name: string }[] }>('/public/gaming/game-settings', { token: null }).then((d) => setGames(d.items)).catch(() => undefined);
+    api.get<{ games?: { id: string; name: string }[]; items?: { id: string; name: string }[] }>('/public/gaming/game-settings', { token: null }).then((d) => setGames(d.games ?? d.items ?? [])).catch(() => undefined);
   }, []);
   useEffect(() => {
     if (user) setForm((f) => ({ ...f, contactName: f.contactName || user.name, organiserName: f.organiserName || user.name, contactEmail: f.contactEmail || user.email, contactPhone: f.contactPhone || (user.phone ?? '') }));
@@ -372,6 +372,41 @@ export function InviteFriendsToTournament({ slug }: { slug: string }) {
           {chosen.length > 0 && <button type="button" onClick={() => api.post<{ invited: number }>(`/gaming/tournaments/${slug}/invite`, { userIds: chosen }).then((r) => setMessage(`Invited ${r.invited}.`)).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not invite.'))} className="mt-2 h-10 rounded-full bg-clay-400 px-4 font-bold text-acacia-700">Send invitations</button>}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The tournament's players' chat: registered players (and team members) and
+ * the organiser get together here to agree match times and share updates.
+ * Everyone else is asked to register first — the chat is not public.
+ */
+export function TournamentChat({ tournamentId, slug }: { tournamentId: string; slug: string }) {
+  const { status } = useSession();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const open = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const r = await api.post<{ id: string }>('/experience-chats/open', { subjectType: 'TOURNAMENT', subjectId: tournamentId });
+      window.location.href = `/account/chats/${r.id}`;
+    } catch (caught) {
+      setMessage(caught instanceof ApiError && caught.status === 403 ? 'Register for this tournament first — the chat is for registered players and the organiser.' : caught instanceof ApiError ? caught.message : 'Could not open the chat.');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="zone-card p-4">
+      <p className="text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-zone-pink">Lobby</p>
+      <p className="font-zone text-xl font-bold uppercase tracking-wide text-white">Players&apos; chat</p>
+      <p className="mt-1 text-sm text-white/70">Meet the other players and the organiser: agree match times, share room IDs and get updates.</p>
+      {status === 'authenticated' ? (
+        <button type="button" disabled={busy} onClick={() => void open()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 font-zone text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(0,240,255,.45)] disabled:opacity-60">💬 {busy ? 'Opening…' : 'Open players’ chat'}</button>
+      ) : (
+        <Link href={`/signin?next=/experiences/gaming/${slug}`} className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zone-cyan/60 px-5 text-sm font-semibold text-white">Sign in to chat</Link>
+      )}
+      {message && <p role="status" className="mt-2 text-sm text-white/80">{message}</p>}
     </div>
   );
 }

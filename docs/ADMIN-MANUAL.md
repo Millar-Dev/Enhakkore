@@ -755,6 +755,28 @@ The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own 
 
 **Gaming chats**: guild, tournament, community, competition and match chats all use the normal group chats, listed for members under Account → Gaming Hub → Gaming Chats. Reports from those chats arrive like any other chat report; team members opening a chat they are not part of is written to the audit log.
 
+## 56. Gaming Hub — recruiting, players' chats, game icons and the game-zone look
+
+**Recruiting members into a guild (Leader, or an Elder allowed to invite)** — on the guild page, the *Recruit* panel:
+- **Invite link**: *Create invite link*, then *Copy link*, *Share…* or *WhatsApp*. Anyone who opens the link and signs in joins straight away, with no approval, even if the guild is invitation-only. The one-guild-per-game rule still applies: someone in another guild of that game is asked to confirm the move. *New link* stops the old link working; *Turn off* disables it.
+- **Add players**: search by Enhakkore username, name, or in-game name or ID (from gaming cards). *Add* sends an invitation and a notification; nobody joins until they tap *Accept invitation*. Members who blocked the Leader cannot be found or added.
+- **Invited**: open invitations, each with *Cancel*.
+- **Recruiting / Not recruiting** switch (Leader): what the Guild Directory shows.
+
+**At registration**: the guild form has a *Members* step. The applicant may list their members' Enhakkore usernames; each is checked as it is added ("✓ found" or "not on Enhakkore yet"). In *Guild applications* the team sees "Members to invite on approval". On approval those members are invited automatically. The Leader's notification says how many were invited and how many usernames were not found; those players can join later with the invite link.
+
+**Players' chats**
+- **Tournament**: the tournament page has a *Players' chat* panel. Registered players, their team members and the organiser open it; anyone else is asked to register first.
+- **Gaming sessions**: joining a session takes the player straight into the session chat with the organiser. Leaving the session removes them from it.
+- **Gaming activities**: an activity in the Gaming section also shows its chat under Gaming Hub → Chats.
+- Account → Gaming Hub → Chats has the filters *Guilds*, *Tournaments*, *Competitions*, *Communities*, *Activities & sessions*, *Matches*, *Unread* and *Archived*.
+
+**Game icons and more games**
+- Every game has an emblem: an original, simple drawing of a motif players associate with the game, in its familiar colours (for example a flame for Free Fire, a parachute for PUBG Mobile, a crosshair for Call of Duty, a ball for football games). These are Enhakkore's own drawings, not the games' logos or artwork. To show real cover art instead, upload it under Control centre → Gaming → Games (only artwork you have the right to use).
+- Games added in this update, each with modes, ID labels and whether it has guilds or clans: Honor of Kings, Blood Strike, Clash of Clans, Clash Royale, Valorant, Dream League Soccer, 8 Ball Pool, Stumble Guys, Roblox, Minecraft and Genshin Impact. Games the team already edited are never changed. Switch a game off or edit it under Gaming → Games.
+
+**Look**: all Gaming Hub pages, the tournament pages and Account → Gaming Hub now use the game-zone style: neon cyan, magenta and lime on near-black, with a light grid. The rest of the website keeps the Enhakkore navy and gold.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

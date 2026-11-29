@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: 'Squads, guilds & teams' };
 export default function GroupsPage() {
   return (
     <PublicShell>
-      <GroupsBrowser />
+      <div className="zone zone-bg min-h-[60vh] pb-10">
+        <GroupsBrowser />
+      </div>
     </PublicShell>
   );
 }

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from 'next/font/google';
+import { Cormorant_Garamond, Plus_Jakarta_Sans, Rajdhani } from 'next/font/google';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
@@ -18,6 +18,14 @@ const cormorant = Cormorant_Garamond({
   variable: '--font-cormorant',
   display: 'swap',
   weight: ['500', '600', '700'],
+});
+
+/** The Gaming Hub's display face (headings and scoreboards only). */
+const rajdhani = Rajdhani({
+  subsets: ['latin'],
+  variable: '--font-zone',
+  display: 'swap',
+  weight: ['600', '700'],
 });
 
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
@@ -48,7 +56,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${cormorant.variable}`}>
+    <html lang="en" className={`${jakarta.variable} ${cormorant.variable} ${rajdhani.variable}`}>
       <body>
         {/* Keyboard users reach the content without walking the whole nav. */}
         <a

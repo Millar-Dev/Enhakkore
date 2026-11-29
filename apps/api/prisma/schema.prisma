@@ -2481,6 +2481,8 @@ model GamingGroup {
   foundedOn    DateTime?
   recruiting   Boolean   @default(true)
   verifiedAt   DateTime?
+  /// Shareable join link code (the Leader can turn it off or make a new one). Joining with it skips approval.
+  inviteCode   String?   @unique
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -2733,6 +2735,8 @@ model GuildApplication {
   /// JSON [{ assetId, format, name, kind: GUILD | PROFILE | OTHER }] private uploads.
   evidence          String    @default("[]")
   note              String?
+  /// JSON list of Enhakkore usernames to invite as soon as the guild is approved.
+  inviteUsernames   String    @default("[]")
   /// PENDING | MORE_INFO | APPROVED | REJECTED
   status            String    @default("PENDING")
   reviewNote        String?

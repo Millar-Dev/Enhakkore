@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: 'Create a tournament' };
 export default function NewTournamentPage() {
   return (
     <PublicShell>
-      <CreateTournamentForm />
+      <div className="zone zone-bg min-h-[60vh] pb-10">
+        <CreateTournamentForm />
+      </div>
     </PublicShell>
   );
 }

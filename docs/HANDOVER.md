@@ -565,3 +565,26 @@ name ("WhatsApp", "prices", "expenses").
 **Tests:** `apps/api/tests/r12.test.ts` (cards, registration + duplicates, roles/permissions/removal, transfer race, chat history, Match Finder, guild matches, disputes, leaderboards) on SQLite and PostgreSQL; browser journeys A–G (34 checks).
 
 **Limits, stated honestly:** card statistics are what members state (no game publisher API is connected); game artwork must be uploaded by the team; match reminders run while the API is awake; members who are known to be under 18 are not listed in Match Finder and cannot send or receive challenges there.
+
+## R13 — Game zone, game emblems, recruiting and players' chats
+
+- **Schema** (migration `guild_recruiting`): `GamingGroup.inviteCode` (unique, nullable) and `GuildApplication.inviteUsernames` (JSON list). Bootstrap step `gaming-games.v13` adds 11 games with `GameConfig`. It skips games that already exist and never edits existing ones.
+- **API**:
+  - `POST /gaming/groups/:slug/invite-link` `{action: create|reset|off}` (INVITE authority).
+  - `GET /public/gaming/groups/:slug/invite/:code` (valid or not; nothing about members).
+  - `POST /gaming/groups/:slug/join` accepts `invite` (a valid code acts as an invitation: no approval, invite-only bypassed, one-guild-per-game kept).
+  - `POST /gaming/groups/:slug/invite` takes `userId` or `username` (any active member, blocks respected, no longer friends-only; rate-limited to 60 per hour).
+  - `GET /gaming/groups/:slug/find-players?q=` (usernames, names, gaming cards of that game; INVITE authority).
+  - Members action `uninvite`. Guild detail returns `invited` and `inviteCode` to viewers who may invite.
+  - On approval, listed usernames are invited and the Leader is told how many were not found.
+- **Chats**: new subject `GAMING_SESSION`. Joining a session returns `chatId`; leaving removes the player. Activities whose category is in the Gaming section are flagged `gaming`. New filter "Activities & sessions".
+- **Web**:
+  - `components/gaming/GameEmblem.tsx`: original SVG emblems per game slug, with keyword fallback. `GameArt` uses them when there is no `coverImage`.
+  - The `.zone` theme in `globals.css` remaps the brand CSS variables inside gaming pages. Fonts: Rajdhani via `next/font`.
+  - `RecruitPanel` in `GuildPage.tsx`; the Members step in `GuildRegister`; `TournamentChat` in `Tournaments.tsx`; a session chat button and join-to-chat in `Social.tsx`.
+- **Bug fixed**: the create-tournament form crashed for signed-in members since commit 7ab08bc (it read `items` from `/public/gaming/game-settings`, which returns `games`).
+- **Tests**:
+  - API: `tests/r13.test.ts`. 201 tests pass on SQLite and on PostgreSQL.
+  - Browser (e2e): R13 14/14, R12 34/34, R8 49/49, R9 29/29, R10 21/21, R11 7/7, navigation 12/12.
+  - Responsive audit of the gaming pages: 567 runs, 0 issues.
+

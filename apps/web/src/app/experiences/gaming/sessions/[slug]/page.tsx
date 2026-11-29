@@ -8,7 +8,9 @@ export default async function SessionPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   return (
     <PublicShell>
-      <SessionDetail slug={slug} />
+      <div className="zone zone-bg min-h-[60vh] pb-10">
+        <SessionDetail slug={slug} />
+      </div>
     </PublicShell>
   );
 }

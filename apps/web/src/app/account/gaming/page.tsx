@@ -51,22 +51,21 @@ export default function GamingHubPage() {
     setTab(key);
     window.history.replaceState(null, '', `/account/gaming?tab=${key}`);
   };
-  const dark = !['tournaments', 'friends'].includes(tab);
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Gaming Hub">
-      <div className="mx-auto max-w-4xl">
-        <div className="overflow-hidden rounded-2xl bg-[#070b1f] p-5 text-white">
+      <div className="zone zone-bg mx-auto max-w-4xl overflow-hidden rounded-3xl p-3 sm:p-4">
+        <div className="zone-card overflow-hidden p-5 text-white">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-clay-400">Gaming Hub</p>
-              <p className="mt-1 text-xl font-bold">Compete, connect and play.</p>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-zone-cyan">Gaming Hub</p>
+              <h1 className="zone-glow mt-1 text-2xl font-bold">Compete. Connect. Play.</h1>
             </div>
             <Link href="/experiences/gaming" className="inline-flex min-h-10 items-center rounded-full border border-white/25 px-3 text-xs font-semibold hover:bg-white/10">Public Gaming Hub →</Link>
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Gaming Hub">
             {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-clay-400 text-[#0b0f24]' : 'bg-white/10 text-white hover:bg-white/15'}`}>{t.label}</button>
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-zone-cyan text-zone-bg shadow-[0_0_16px_rgba(0,240,255,.45)]' : 'bg-white/5 text-white ring-1 ring-white/10 hover:ring-zone-cyan/50'}`}>{t.label}</button>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -76,7 +75,7 @@ export default function GamingHubPage() {
             <Link href="/account/notifications" className="inline-flex min-h-10 items-center rounded-full bg-white/5 px-3 hover:bg-white/10">🔔 Gaming notifications</Link>
           </div>
         </div>
-        <div className={`mt-5 ${dark ? 'rounded-2xl bg-[#070b1f] p-4 text-white' : ''}`} role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}>
+        <div className="mt-4 p-1 text-white sm:p-2" role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}>
           {tab === 'chats' && <GamingChats />}
           {tab === 'cards' && <MyGamingCards />}
           {tab === 'guilds' && <MyGuilds />}
@@ -117,7 +116,7 @@ function MyTournaments({ view }: { view: string | null }) {
       <div className="flex items-center gap-2">
         <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search my tournaments…" aria-label="Search my tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />
         <Link href="/experiences/gaming/tournaments" aria-label="Discover tournaments" title="Discover tournaments" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-acacia-600/30 bg-white text-lg">🧭</Link>
-        <Link href="/experiences/gaming/tournaments/new" aria-label="Create a tournament" title="Create a tournament" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-clay-400 text-2xl font-light text-acacia-700">+</Link>
+        <Link href="/experiences/gaming/tournaments/new" aria-label="Create a tournament" title="Create a tournament" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zone-cyan text-2xl font-light text-acacia-700">+</Link>
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
         {(['UPCOMING', 'CURRENT', 'COMPLETED', 'CREATED'] as const).map((key) => (
@@ -142,7 +141,7 @@ function MyTournaments({ view }: { view: string | null }) {
           </ul>
         )
       ) : list.length === 0 ? (
-        <EmptyState className="mt-4" title={`No ${PHASE_LABEL[phase].toLowerCase()} tournaments`} description="Find one to join in Discover." action={<Link href="/experiences/gaming/tournaments" className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Discover tournaments</Link>} />
+        <EmptyState className="mt-4" title={`No ${PHASE_LABEL[phase].toLowerCase()} tournaments`} description="Find one to join in Discover." action={<Link href="/experiences/gaming/tournaments" className="inline-flex h-11 items-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-acacia-700">Discover tournaments</Link>} />
       ) : (
         <ul className="mt-4 grid gap-2">
           {list.map((item) => (
@@ -222,7 +221,7 @@ function GameFriends({ initialView }: { initialView: string | null }) {
         {FRIEND_VIEWS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={view === item.key} onClick={() => setView(item.key)} className={`chip shrink-0 ${view === item.key ? 'chip-active' : ''}`}>
             {item.label}
-            {item.key === 'requests' && (friends?.incoming.length ?? 0) > 0 && <span className="rounded-full bg-clay-400 px-1.5 text-[0.6875rem] font-bold text-acacia-700">{friends!.incoming.length}</span>}
+            {item.key === 'requests' && (friends?.incoming.length ?? 0) > 0 && <span className="rounded-full bg-zone-cyan px-1.5 text-[0.6875rem] font-bold text-acacia-700">{friends!.incoming.length}</span>}
           </button>
         ))}
       </div>
@@ -312,7 +311,7 @@ function DiscoverPlayers({ onAction }: { onAction: (run: () => Promise<unknown>,
               <span className="block truncate font-semibold">{name(player)}</span>
               <span className="block truncate text-xs text-ink-muted">{[player.games.slice(0, 3).join(', '), player.platforms.join(', ')].filter(Boolean).join(' · ') || player.city || 'Member'}</span>
             </span>
-            <button type="button" onClick={() => onAction(() => api.post('/social/friends', { userId: player.id }), 'Friend request sent.')} className="h-10 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">Add friend</button>
+            <button type="button" onClick={() => onAction(() => api.post('/social/friends', { userId: player.id }), 'Friend request sent.')} className="h-10 rounded-full bg-zone-cyan px-4 text-sm font-bold text-acacia-700">Add friend</button>
             <button type="button" onClick={() => onAction(() => api.post(`/social/follows/${player.id}`), 'Following.')} className="h-10 rounded-full border border-line px-4 text-sm font-semibold">Follow</button>
           </li>
         ))}
@@ -456,7 +455,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
           { key: 'FRIENDS', title: 'Invite My Game Friends', body: 'Your accepted friends' },
           { key: 'EXTERNAL', title: 'Invite Outside Enhakkore', body: 'A link to share' },
         ] as const).map((option) => (
-          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-clay-400 bg-[#06152a] text-white' : 'border-line bg-white'}`}>
+          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-zone-cyan bg-[#06152a] text-white' : 'border-line bg-white'}`}>
             <span className="block text-sm font-bold">{option.title}</span>
             <span className={`text-xs ${mode === option.key ? 'text-white/70' : 'text-ink-muted'}`}>{option.body}</span>
           </button>
@@ -513,7 +512,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
             <label className="grid gap-1 text-sm font-semibold">Expires after<select value={form.minutes} onChange={(event) => setForm((f) => ({ ...f, minutes: Number(event.target.value) }))} className="field">{(mode === 'NEARBY' ? [5, 10, 15, 30, 60] : [10, 30, 60, 180, 720, 1440]).map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`}</option>)}</select></label>
           </div>
           <label className="grid gap-1 text-sm font-semibold">Message (optional)<input maxLength={300} value={form.message} onChange={(event) => setForm((f) => ({ ...f, message: event.target.value }))} className="field" placeholder="Need two more for a squad match" /></label>
-          <button className="h-12 rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{mode === 'EXTERNAL' ? 'Create link' : 'Send invitation'}</button>
+          <button className="h-12 rounded-full bg-zone-cyan text-sm font-bold text-acacia-700">{mode === 'EXTERNAL' ? 'Create link' : 'Send invitation'}</button>
           {result && (
             <div className="rounded-xl bg-sand p-3 text-sm">
               {result.link ? (

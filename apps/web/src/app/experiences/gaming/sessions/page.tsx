@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: 'Gaming sessions', description: 'Casu
 export default function SessionsPage() {
   return (
     <PublicShell>
-      <SessionsBrowser />
+      <div className="zone zone-bg min-h-[60vh] pb-10">
+        <SessionsBrowser />
+      </div>
     </PublicShell>
   );
 }

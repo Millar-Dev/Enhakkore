@@ -689,3 +689,91 @@ section + .band::before {
 @media (prefers-reduced-motion: reduce) {
   .nia-orb .nia-electron, .nia-orb .nia-pulse { animation: none; }
 }
+
+/* ---------- Gaming Hub: the game zone ----------
+   Neon on near-black, only inside `.zone`. The brand's navy, gold and cream are
+   remapped here (CSS variables), so shared components render in the zone look
+   without a second copy of them. Purple stays an accent; cyan leads. */
+@theme {
+  --color-zone-bg: #05060d;
+  --color-zone-panel: #0c0f1d;
+  --color-zone-panel2: #121629;
+  --color-zone-field: #090c18;
+  --color-zone-cyan: #00f0ff;
+  --color-zone-cyan-soft: #7df9ff;
+  --color-zone-pink: #ff2bd6;
+  --color-zone-lime: #b6ff3b;
+  --color-zone-violet: #8b5cf6;
+}
+.zone {
+  --color-acacia-50: #141a33;
+  --color-acacia-600: #c41ea6;
+  --color-acacia-700: #eef6ff;
+  --color-ink: #eef2ff;
+  --color-ink-soft: #c4cbe0;
+  --color-ink-muted: #9aa3bd;
+  --color-ink-faint: #7d86a3;
+  --color-line: #232842;
+  --color-line-strong: #353c5e;
+  --color-sand: #11152a;
+  --color-clay-50: #0d1b24;
+  --color-clay-100: #133140;
+  --color-clay-400: #00f0ff;
+  --color-clay-600: #00e1f0;
+  --color-clay-700: #7df9ff;
+  --color-safari-50: #10261a;
+  --color-danger: #ff6b8a;
+  --color-danger-soft: #3a1022;
+  --color-cream: #11152a;
+  --color-cream-deep: #171c36;
+  --color-paper: #0c0f1d;
+  --color-safari-100: #1d4a30;
+  color: var(--color-ink);
+  background-color: var(--color-zone-bg);
+}
+.zone-bg {
+  background-color: var(--color-zone-bg);
+  background-image:
+    radial-gradient(60% 40% at 15% 0%, rgb(0 240 255 / 0.13), transparent 70%),
+    radial-gradient(50% 40% at 95% 10%, rgb(255 43 214 / 0.12), transparent 70%),
+    linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: auto, auto, 36px 36px, 36px 36px;
+}
+.zone .bg-white { background-color: var(--color-zone-panel); }
+.zone .bg-\[\#fff8e6\], .zone .bg-\[\#fff1c9\], .zone .bg-\[\#f1f6fb\] { background-color: var(--color-zone-panel2); }
+.zone .bg-clay-400 { color: #05060d; box-shadow: 0 0 18px rgb(0 240 255 / 0.35); }
+.zone .bg-acacia-600 { color: #fff; }
+.zone .text-acacia-600 { color: #ff7ae8; }
+.zone .field,
+.zone input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+.zone select,
+.zone textarea {
+  background-color: var(--color-zone-field);
+  color: #fff;
+  border-color: var(--color-line-strong);
+  color-scheme: dark;
+}
+.zone .field:focus { outline-color: var(--color-zone-cyan); }
+.zone ::placeholder { color: rgb(255 255 255 / 0.4); }
+.zone .chip { background: rgb(255 255 255 / 0.04); color: #e6ebff; }
+.zone .chip:hover { border-color: var(--color-zone-cyan); }
+.zone .chip-active,
+.zone .chip[aria-current='true'] { background: var(--color-zone-cyan); border-color: var(--color-zone-cyan); color: #05060d; box-shadow: 0 0 14px rgb(0 240 255 / 0.4); }
+.zone .kicker { color: var(--color-zone-pink); }
+.zone .kicker::before { background: var(--color-zone-pink); }
+.zone h1, .zone h2, .zone .display-lg, .zone .display-md, .zone .font-zone {
+  font-family: var(--font-zone), 'Rajdhani', 'Plus Jakarta Sans', sans-serif;
+  letter-spacing: 0.02em;
+}
+.zone h1, .zone .display-lg { text-transform: uppercase; font-weight: 700; }
+.zone .font-display { font-family: var(--font-zone), 'Rajdhani', sans-serif; font-weight: 700; }
+.zone-glow { text-shadow: 0 0 18px rgb(0 240 255 / 0.55); }
+.zone-card {
+  border: 1px solid rgb(255 255 255 / 0.09);
+  background: linear-gradient(160deg, rgb(18 22 41 / 0.92), rgb(9 12 24 / 0.92));
+  border-radius: 1rem;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+.zone-card:hover { border-color: rgb(0 240 255 / 0.55); box-shadow: 0 0 0 1px rgb(0 240 255 / 0.25), 0 0 24px rgb(0 240 255 / 0.18); }
+@media (prefers-reduced-motion: reduce) { .zone-card { transition: none; } }

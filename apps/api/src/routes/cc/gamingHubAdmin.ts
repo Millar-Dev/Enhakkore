@@ -108,7 +108,7 @@ gamingHubAdmin.get(
         ]);
         const u = users.get(r.applicantId);
         return {
-          id: r.id, game: r.game, guildName: r.guildName, gameGuildId: r.gameGuildId, applicantRole: r.applicantRole, applicantPlayerId: r.applicantPlayerId, applicantUsername: r.applicantUsername,
+          id: r.id, game: r.game, guildName: r.guildName, gameGuildId: r.gameGuildId, applicantRole: r.applicantRole, applicantPlayerId: r.applicantPlayerId, applicantUsername: r.applicantUsername, inviteUsernames: parseList(r.inviteUsernames),
           applicant: u ? { id: u.id, name: u.name, username: u.username, email: u.email } : null,
           country: r.countryId ? countries.get(r.countryId) ?? null : null, city: r.city, modes: parseList(r.modes), foundedOn: r.foundedOn, logoUrl: r.logoUrl, note: r.note,
           evidence: parseObjects<{ name: string; kind: string; format: string }>(r.evidence).map((e, index) => ({ index, name: e.name, kind: e.kind, format: e.format })),
@@ -176,7 +176,16 @@ gamingHubAdmin.post(
         throw error;
       }
       await prisma.guildApplication.update({ where: { id: app.id }, data: { status: 'APPROVED', groupId: group.id, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() } });
-      await notify({ userId: app.applicantId, type: 'GUILD_UPDATE', title: `${app.guildName} is verified`, body: 'Your guild is listed in the Guild Directory. Invite your members and manage it from its page.', link: `/experiences/gaming/groups/${group.slug}` });
+      // The members the applicant listed get an invitation now (they accept in one tap).
+      const listed = parseList(app.inviteUsernames).slice(0, 100);
+      const invitees = listed.length ? await prisma.user.findMany({ where: { username: { in: listed }, status: 'ACTIVE', id: { not: app.applicantId } }, select: { id: true } }) : [];
+      for (const u of invitees) {
+        await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: u.id } }, create: { groupId: group.id, userId: u.id, status: 'INVITED' }, update: {} });
+        await prisma.gamingMembershipEvent.create({ data: { groupId: group.id, userId: u.id, action: 'INVITED', byId: app.applicantId } });
+      }
+      await notifyMany(invitees.map((u) => u.id), { type: 'INVITATION', title: `Invitation: ${app.guildName}`, body: `You were invited to join the verified ${app.game.name} guild ${app.guildName}. Tap to accept.`, link: `/experiences/gaming/groups/${group.slug}` });
+      const missing = listed.length - invitees.length;
+      await notify({ userId: app.applicantId, type: 'GUILD_UPDATE', title: `${app.guildName} is verified`, body: `Your guild is listed in the Guild Directory.${invitees.length ? ` ${invitees.length} member${invitees.length > 1 ? 's were' : ' was'} invited.` : ''}${missing > 0 ? ` ${missing} username${missing > 1 ? 's were' : ' was'} not found — share the invite link with them.` : ''} Recruit more from the guild page.`, link: `/experiences/gaming/groups/${group.slug}` });
     }
     await audit(req, { action: 'update', entityType: 'guild_applications', entityId: app.id, summary: `${input.decision} guild application ${app.guildName} (${app.game.name}, ${app.gameGuildId})` });
     res.json({ ok: true });

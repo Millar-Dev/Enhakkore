@@ -22,11 +22,11 @@ import { looksLikeExactLocation } from './gaming';
 export const groupChatsRouter = Router();
 groupChatsRouter.use(requireAuth);
 
-const SUBJECTS = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH'] as const;
+const SUBJECTS = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION'] as const;
 type Subject = (typeof SUBJECTS)[number];
-const MODULE: Record<Subject, string> = { ACTIVITY: 'activities', EVENT: 'events', COMMUNITY: 'communities', TOURNAMENT: 'gaming', GAMING_GROUP: 'gaming', GAME_INVITE: 'gaming', GAME_MATCH: 'gaming' };
+const MODULE: Record<Subject, string> = { ACTIVITY: 'activities', EVENT: 'events', COMMUNITY: 'communities', TOURNAMENT: 'gaming', GAMING_GROUP: 'gaming', GAME_INVITE: 'gaming', GAME_MATCH: 'gaming', GAMING_SESSION: 'gaming' };
 /** Subjects whose chat cannot be switched off by an organiser (it is part of the feature). */
-const ALWAYS_ON: Subject[] = ['TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH'];
+const ALWAYS_ON: Subject[] = ['TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION'];
 
 interface Access {
   title: string;
@@ -49,13 +49,16 @@ interface Access {
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
   const isStaff = hasPermission(viewer.permissions, `${MODULE[subjectType]}.edit`) && viewer.scope !== 'OWN';
   if (subjectType === 'ACTIVITY') {
-    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true } });
+    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true } });
     if (!activity) return null;
+    // An activity in the Gaming section also shows under Gaming Hub → Chats.
+    const category = activity.categoryId ? await prisma.category.findUnique({ where: { id: activity.categoryId }, select: { section: true, kind: true, name: true } }) : null;
+    const gamingActivity = category?.section === 'GAMING' || category?.kind === 'GAME';
     const [participant, session] = await Promise.all([
       prisma.activityParticipant.findFirst({ where: { activityId: subjectId, userId: viewer.id, status: 'APPROVED' }, select: { id: true } }),
       prisma.sessionRegistration.findFirst({ where: { userId: viewer.id, status: 'REGISTERED', session: { activityId: subjectId } }, select: { id: true } }),
     ]);
-    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY' };
+    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null };
   }
   if (subjectType === 'EVENT') {
     const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true } });
@@ -68,6 +71,12 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
     if (!tournament || ['HIDDEN', 'SUSPENDED'].includes(tournament.status) && !isStaff) return null;
     const entry = await prisma.tournamentEntry.findFirst({ where: { tournamentId: subjectId, status: { in: ['REGISTERED', 'CONFIRMED'] }, OR: [{ captainId: viewer.id }, { members: { some: { userId: viewer.id } } }] }, select: { id: true } });
     return { title: tournament.title, href: `/experiences/gaming/${tournament.slug}`, enabled: !['CANCELLED', 'ARCHIVED'].includes(tournament.status), isMember: !!entry, isOrganiser: tournament.createdById === viewer.id, isStaff, organiserUserId: tournament.createdById, category: 'TOURNAMENT', gaming: true };
+  }
+  if (subjectType === 'GAMING_SESSION') {
+    const session = await prisma.gamingSession.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, game: true, organiserId: true, status: true, startsAt: true } });
+    if (!session || (session.status === 'HIDDEN' && !isStaff)) return null;
+    const player = await prisma.gamingSessionPlayer.findUnique({ where: { sessionId_userId: { sessionId: subjectId, userId: viewer.id } }, select: { id: true } });
+    return { title: session.title, href: `/experiences/gaming/sessions/${session.slug}`, enabled: session.status !== 'CANCELLED', isMember: !!player, isOrganiser: session.organiserId === viewer.id, isStaff, organiserUserId: session.organiserId, category: 'SESSION', gaming: true, game: session.game };
   }
   if (subjectType === 'GAMING_GROUP') {
     const group = await prisma.gamingGroup.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, kind: true, ownerId: true, status: true, gameRef: { select: { name: true } }, game: true } });
@@ -158,12 +167,14 @@ groupChatsRouter.get(
     ].map((subjectId) => ({ subjectType: 'ACTIVITY' as const, subjectId }));
     subjects.push(...[...new Set(events.map((r) => r.eventId))].map((subjectId) => ({ subjectType: 'EVENT' as const, subjectId })));
     subjects.push(...communities.map((r) => ({ subjectType: 'COMMUNITY' as const, subjectId: r.communityId })));
-    const [entries, createdTournaments, gamingGroups, invites] = await Promise.all([
+    const [entries, createdTournaments, gamingGroups, invites, gamingSessions] = await Promise.all([
       prisma.tournamentEntry.findMany({ where: { status: { in: ['REGISTERED', 'CONFIRMED'] }, OR: [{ captainId: userId }, { members: { some: { userId } } }], tournament: { status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'] } } }, select: { tournamentId: true } }),
       prisma.tournament.findMany({ where: { createdById: userId, status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } }),
       prisma.gamingGroupMember.findMany({ where: { userId, status: 'ACTIVE', group: { status: 'ACTIVE' } }, select: { groupId: true } }),
       prisma.gameInvite.findMany({ where: { OR: [{ requesterId: userId }, { responses: { some: { userId, status: 'ACCEPTED' } } }], createdAt: { gt: new Date(Date.now() - 2 * 86_400_000) } }, select: { id: true } }),
+      prisma.gamingSession.findMany({ where: { status: { in: ['OPEN', 'FULL', 'COMPLETED'] }, startsAt: { gt: new Date(Date.now() - 3 * 86_400_000) }, OR: [{ organiserId: userId }, { players: { some: { userId } } }] }, select: { id: true }, take: 40 }),
     ]);
+    subjects.push(...gamingSessions.map((r) => ({ subjectType: 'GAMING_SESSION' as const, subjectId: r.id })));
     subjects.push(...[...new Set([...entries.map((r) => r.tournamentId), ...createdTournaments.map((r) => r.id)])].map((subjectId) => ({ subjectType: 'TOURNAMENT' as const, subjectId })));
     subjects.push(...gamingGroups.map((r) => ({ subjectType: 'GAMING_GROUP' as const, subjectId: r.groupId })));
     subjects.push(...invites.map((r) => ({ subjectType: 'GAME_INVITE' as const, subjectId: r.id })));
@@ -188,7 +199,7 @@ groupChatsRouter.get(
       if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) continue;
       let conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } });
       // Tournament and team chats exist for everyone in them from the start.
-      if (!conversation && (subject.subjectType === 'TOURNAMENT' || subject.subjectType === 'GAMING_GROUP')) {
+      if (!conversation && (subject.subjectType === 'TOURNAMENT' || subject.subjectType === 'GAMING_GROUP' || subject.subjectType === 'GAMING_SESSION')) {
         conversation = await prisma.conversation.create({ data: { ...subject, title: info.title } }).catch(async () => prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } }));
       }
       const membership = conversation ? await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId } } }) : null;

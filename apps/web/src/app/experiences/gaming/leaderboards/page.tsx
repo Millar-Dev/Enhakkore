@@ -29,7 +29,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
           <form action="/experiences/gaming/leaderboards" className="mt-4 flex flex-wrap gap-2">
             <label><span className="sr-only">Game</span><select name="game" defaultValue={params.game ?? ''} className={`${FIELD} w-auto`}><option value="">Overall (all games)</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select></label>
             {board?.game && board.game.modes.length > 0 && <label><span className="sr-only">Mode</span><select name="mode" defaultValue={params.mode ?? ''} className={`${FIELD} w-auto`}><option value="">All modes</option>{board.game.modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></label>}
-            <button className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-[#0b0f24]">Show</button>
+            <button className="h-11 rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Show</button>
           </form>
           <div className="mt-5">
             {board?.items.length ? (
@@ -40,7 +40,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
                   <tbody>
                     {board.items.map((r) => (
                       <tr key={r.guild.slug} className="border-t border-white/10">
-                        <td className="px-3 py-2 font-display text-lg text-clay-400">{r.position}</td>
+                        <td className="px-3 py-2 font-display text-lg text-zone-cyan">{r.position}</td>
                         <td className="px-3 py-2"><Link href={`/experiences/gaming/groups/${r.guild.slug}`} className="flex items-center gap-2 font-semibold hover:underline"><GuildLogo name={r.guild.name} logoUrl={r.guild.logoUrl} size={32} /><span>{r.guild.name}<span className="block text-xs font-normal text-white/55">{r.guild.game?.name}</span></span></Link></td>
                         <td className="px-3 py-2 text-center">{r.played}</td><td className="px-3 py-2 text-center">{r.wins}</td><td className="px-3 py-2 text-center">{r.draws}</td><td className="px-3 py-2 text-center">{r.losses}</td>
                         <td className="px-3 py-2 text-right font-bold">{r.points}</td>

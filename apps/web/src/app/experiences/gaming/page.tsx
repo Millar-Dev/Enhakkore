@@ -46,12 +46,12 @@ interface Data {
 /** A large tournament card: picture, the facts and a clear register button. */
 function Feature({ item }: { item: TournamentCard }) {
   return (
-    <Link href={`/experiences/gaming/${item.slug}`} className="card-lift group block w-[84vw] max-w-[24rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-[#0e1533] text-white md:w-auto md:max-w-none">
-      <div className="relative aspect-[16/9] overflow-hidden bg-[#0b0a24]">
+    <Link href={`/experiences/gaming/${item.slug}`} className="card-lift group block w-[84vw] max-w-[24rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-white/10 bg-zone-panel text-white md:w-auto md:max-w-none">
+      <div className="relative aspect-[16/9] overflow-hidden bg-zone-panel">
         {item.coverImage && <SmartImage src={item.coverImage} alt="" fill sizes="(max-width:768px) 84vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.05]" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0e1533] via-transparent to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-zone-panel via-transparent to-transparent" />
         <div className="absolute left-3 top-3 flex gap-1">
-          {item.isDemo && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-[#4b2a8a]">Demo</span>}
+          {item.isDemo && <span className="rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-zone-bg">Demo</span>}
         </div>
         <div className="absolute inset-x-3 bottom-2 flex items-end justify-between gap-2">
           <p className="line-clamp-2 text-lg font-bold leading-tight">{item.title}</p>
@@ -64,7 +64,7 @@ function Feature({ item }: { item: TournamentCard }) {
           <span>👥 {TOURNAMENT_FORMAT_LABELS[item.format] ?? item.format}{item.teamSize > 1 ? ` (${item.teamSize})` : ''}</span>
           {item.slots ? <span>🏆 {item.slots} {item.teamSize > 1 ? 'teams' : 'players'}</span> : null}
         </p>
-        <span className="mt-3 flex h-11 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{item.isDemo ? 'See example →' : item.registrationOpen ? 'Register now →' : 'View tournament →'}</span>
+        <span className="mt-3 flex h-11 items-center justify-center rounded-full bg-zone-cyan text-sm font-bold text-acacia-700">{item.isDemo ? 'See example →' : item.registrationOpen ? 'Register now →' : 'View tournament →'}</span>
       </div>
     </Link>
   );
@@ -81,12 +81,12 @@ interface Hub {
 }
 
 const AREAS = [
-  { href: '/experiences/gaming/tournaments', label: 'Tournaments', note: 'Compete for real', icon: '🏆', tone: 'from-[#f5b62a]/25' },
-  { href: '/experiences/gaming/guilds', label: 'Guilds', note: 'Verified in-game guilds', icon: '🛡️', tone: 'from-[#8f7bff]/30' },
+  { href: '/experiences/gaming/tournaments', label: 'Tournaments', note: 'Compete for real', icon: '🏆', tone: 'from-zone-lime/25' },
+  { href: '/experiences/gaming/guilds', label: 'Guilds', note: 'Verified in-game guilds', icon: '🛡️', tone: 'from-zone-pink/30' },
   { href: '/experiences/gaming/communities', label: 'Gaming Communities', note: 'Players near you', icon: '👥', tone: 'from-[#2f7bff]/30' },
   { href: '/experiences/gaming/match-finder', label: 'Match Finder', note: 'Find and challenge players', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
   { href: '/experiences/gaming/sessions', label: 'Gaming Sessions', note: 'Play together', icon: '🎮', tone: 'from-[#22c55e]/25' },
-  { href: '/experiences/gaming/leaderboards', label: 'Leaderboards', note: 'Verified results only', icon: '📊', tone: 'from-[#ec4899]/25' },
+  { href: '/experiences/gaming/leaderboards', label: 'Leaderboards', note: 'Verified results only', icon: '📊', tone: 'from-zone-pink/25' },
 ];
 
 export default async function GamingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -111,13 +111,13 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         {/* Hero: gaming artwork, the promise, and the two ways in. */}
         <section className="relative isolate overflow-hidden">
           <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-60" />
-          <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(143,123,255,.35),transparent_60%),linear-gradient(to_top,#070b1f,rgba(7,11,31,.55)_55%,rgba(7,11,31,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(143,123,255,.35),transparent_60%),linear-gradient(to_right,#070b1f_10%,rgba(7,11,31,.6)_55%,transparent)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_top,#05060d,rgba(5,6,13,.55)_55%,rgba(5,6,13,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_right,#05060d_10%,rgba(5,6,13,.6)_55%,transparent)]" />
           <div className="shell relative flex min-h-[min(30rem,70svh)] flex-col justify-end py-8 md:min-h-[30rem] md:justify-center md:py-16">
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-clay-400">Enhakkore</p>
-            <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-clay-400 to-[#f7d57a] bg-clip-text text-transparent">Hub</span></h1>
+            <p className="text-xs font-bold uppercase tracking-[0.25em] text-zone-cyan">Enhakkore</p>
+            <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-zone-cyan to-zone-pink bg-clip-text text-transparent">Hub</span></h1>
             <p className="mt-3 max-w-lg text-base text-white/85 md:text-lg">Compete. Connect. Build. Play together.</p>
             <div className="mt-5 grid max-w-md gap-2.5 sm:grid-cols-2">
-              <Link href="#games" className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 px-5 text-sm font-bold text-[#0b0f24]">Explore games →</Link>
+              <Link href="#games" className="inline-flex h-12 items-center justify-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Explore games →</Link>
               <Link href="/account/gaming?tab=cards&new=1" className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-5 text-sm font-semibold hover:bg-white/10">Create game profile</Link>
             </div>
             {hub && (hub.stats.players > 0 || hub.stats.verifiedGuilds > 0) && (
@@ -131,7 +131,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
             {AREAS.map((a) => (
               <li key={a.href}>
-                <Link href={a.href} className={`flex h-full min-h-[5.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-[#0e1533] p-3 transition hover:-translate-y-0.5 hover:border-clay-400/60`}>
+                <Link href={a.href} className={`flex h-full min-h-[5.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60`}>
                   <span className="text-2xl" aria-hidden>{a.icon}</span>
                   <span className="min-w-0"><span className="block text-sm font-bold leading-tight [overflow-wrap:anywhere]">{a.label}</span><span className="block text-[0.6875rem] text-white/60">{a.note}</span></span>
                 </Link>
@@ -145,7 +145,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
               { href: '/experiences/gaming/groups', label: 'Squads & teams' },
               { href: '/account/gaming', label: 'My Gaming Hub' },
               { href: '/experiences/gaming/organisers/apply', label: '✓ Esports organisers' },
-            ].map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 font-semibold text-white/85 hover:border-clay-400">{l.label}</Link>)}
+            ].map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 font-semibold text-white/85 hover:border-zone-cyan">{l.label}</Link>)}
           </div>
         </nav>
 
@@ -169,14 +169,14 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
               {items.slice(0, 6).map((item) => <Feature key={item.id} item={item} />)}
             </div>
           ) : (
-            <DarkEmpty title="No tournaments are open right now" body="New tournaments appear here as soon as they are published." action={<Link href="/experiences/gaming/tournaments/new" className="text-sm font-semibold text-clay-400 underline">Create a tournament</Link>} />
+            <DarkEmpty title="No tournaments are open right now" body="New tournaments appear here as soon as they are published." action={<Link href="/experiences/gaming/tournaments/new" className="text-sm font-semibold text-zone-cyan underline">Create a tournament</Link>} />
           )}
         </section>
 
         <div className="shell grid gap-8 py-6 lg:grid-cols-2">
           <section>
             <SectionHead kicker="Verified" title="Featured guilds" href="/experiences/gaming/guilds" />
-            {hub?.guilds.length ? <div className="grid gap-2.5">{hub.guilds.map((g) => <GuildCard key={g.slug} guild={g} />)}</div> : <DarkEmpty title="No verified guilds yet" body="Lead a guild in Free Fire, PUBG Mobile or another guild game? Register it — the gaming team checks it before it is listed." action={<Link href="/experiences/gaming/guilds/register" className="text-sm font-semibold text-clay-400 underline">Register an existing guild</Link>} />}
+            {hub?.guilds.length ? <div className="grid gap-2.5">{hub.guilds.map((g) => <GuildCard key={g.slug} guild={g} />)}</div> : <DarkEmpty title="No verified guilds yet" body="Lead a guild in Free Fire, PUBG Mobile or another guild game? Register it — the gaming team checks it before it is listed." action={<Link href="/experiences/gaming/guilds/register" className="text-sm font-semibold text-zone-cyan underline">Register an existing guild</Link>} />}
           </section>
           <section>
             <SectionHead kicker="Guild vs guild" title="Upcoming guild challenges" href="/experiences/gaming/guilds" more="Guilds" />
@@ -187,17 +187,17 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             {hub?.communities.length ? (
               <ul className="grid gap-2.5">
                 {hub.communities.map((c) => (
-                  <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0e1533]/80 p-3 hover:border-[#2f7bff]/70"><span className="min-w-0"><span className="block truncate font-bold">{c.name}</span><span className="block text-xs text-white/60">{c.game?.name} · {c.members} member{c.members === 1 ? '' : 's'}</span></span><span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">{c.joinMode === 'APPROVAL' ? 'Ask to join' : 'Join'}</span></Link></li>
+                  <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#2f7bff]/70"><span className="min-w-0"><span className="block truncate font-bold">{c.name}</span><span className="block text-xs text-white/60">{c.game?.name} · {c.members} member{c.members === 1 ? '' : 's'}</span></span><span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">{c.joinMode === 'APPROVAL' ? 'Ask to join' : 'Join'}</span></Link></li>
                 ))}
               </ul>
-            ) : <DarkEmpty title="No gaming communities yet" body="Start one for your game and city — no guild needed." action={<Link href="/experiences/communities/new?kind=group" className="text-sm font-semibold text-clay-400 underline">Start a gaming community</Link>} />}
+            ) : <DarkEmpty title="No gaming communities yet" body="Start one for your game and city — no guild needed." action={<Link href="/experiences/communities/new?kind=group" className="text-sm font-semibold text-zone-cyan underline">Start a gaming community</Link>} />}
           </section>
           <section>
             <SectionHead kicker="Rankings" title="Guild leaderboard" href="/experiences/gaming/leaderboards" />
             {hub?.leaderboard.length ? (
               <ol className="grid gap-2">
                 {hub.leaderboard.map((r) => (
-                  <li key={r.guild.slug}><Link href={`/experiences/gaming/groups/${r.guild.slug}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-[#0e1533]/80 px-3 py-2 hover:border-clay-400/60"><span className="w-6 text-center font-display text-lg text-clay-400">{r.position}</span><span className="min-w-0 flex-1 truncate font-semibold">{r.guild.name}</span><span className="text-xs text-white/60">{r.guild.game?.name}</span><span className="text-sm font-bold">{r.points} pts</span></Link></li>
+                  <li key={r.guild.slug}><Link href={`/experiences/gaming/groups/${r.guild.slug}`} className="flex items-center gap-3 rounded-xl border border-white/10 bg-zone-panel/80 px-3 py-2 hover:border-zone-cyan/60"><span className="w-6 text-center font-display text-lg text-zone-cyan">{r.position}</span><span className="min-w-0 flex-1 truncate font-semibold">{r.guild.name}</span><span className="text-xs text-white/60">{r.guild.game?.name}</span><span className="text-sm font-bold">{r.points} pts</span></Link></li>
                 ))}
               </ol>
             ) : <DarkEmpty title="No ranked results yet" body="Rankings use only guild-match results both sides confirmed, or the team verified." />}
@@ -209,7 +209,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <SectionHead kicker="Play together" title="Gaming sessions" href="/experiences/gaming/sessions" />
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {hub.sessions.map((s) => (
-                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-[#0e1533]/80 p-3 hover:border-[#22c55e]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-[#4ade80]">{s.players}/{s.capacity} players</span></Link></li>
+                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#22c55e]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-zone-lime">{s.players}/{s.capacity} players</span></Link></li>
               ))}
             </ul>
           </section>
@@ -220,17 +220,17 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           <SectionHead kicker="Browse" title="All tournaments" />
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <LocationSelector country={params.country} city={params.city} tone="dark" compact />
-            <form action="/experiences/gaming" role="search" className="flex h-11 min-w-[14rem] flex-1 items-center gap-2 rounded-full border border-white/15 bg-[#0b1230] pl-4 pr-1 md:max-w-xl">
+            <form action="/experiences/gaming" role="search" className="flex h-11 min-w-[14rem] flex-1 items-center gap-2 rounded-full border border-white/15 bg-zone-field pl-4 pr-1 md:max-w-xl">
               <input name="q" defaultValue={params.q} placeholder="Search a game — e.g. Free Fire" className="h-full min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/40" aria-label="Search tournaments" />
               {params.country && <input type="hidden" name="country" value={params.country} />}
               {params.city && <input type="hidden" name="city" value={params.city} />}
-              <button className="h-9 shrink-0 rounded-full bg-clay-400 px-4 text-xs font-bold text-[#0b0f24]">Search</button>
+              <button className="h-9 shrink-0 rounded-full bg-zone-cyan px-4 text-xs font-bold text-zone-bg">Search</button>
             </form>
           </div>
           <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto overscroll-x-contain px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
-            <Link href={href({ game: undefined })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', !params.game ? 'border-clay-400 bg-clay-400 font-bold text-[#0b0f24]' : 'border-white/20 text-white/85')}>All games</Link>
+            <Link href={href({ game: undefined })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', !params.game ? 'border-zone-cyan bg-zone-cyan font-bold text-zone-bg' : 'border-white/20 text-white/85')}>All games</Link>
             {games.map((game) => (
-              <Link key={game.slug} href={href({ game: game.slug })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', params.game === game.slug ? 'border-clay-400 bg-clay-400 font-bold text-[#0b0f24]' : 'border-white/20 text-white/85')}>{game.name}</Link>
+              <Link key={game.slug} href={href({ game: game.slug })} className={cx('inline-flex min-h-10 shrink-0 items-center rounded-full border px-3 text-sm', params.game === game.slug ? 'border-zone-cyan bg-zone-cyan font-bold text-zone-bg' : 'border-white/20 text-white/85')}>{game.name}</Link>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
@@ -239,7 +239,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
               { value: 'online', label: 'Online tournaments' },
               { value: 'console', label: 'PS & console sessions' },
             ].map((option) => (
-              <Link key={option.label} href={href({ kind: option.value })} className={cx('inline-flex min-h-10 items-center rounded-full border px-3 text-sm', params.kind === option.value ? 'border-[#8f7bff] bg-[#8f7bff]/20 font-semibold' : 'border-white/20 text-white/80')}>{option.label}</Link>
+              <Link key={option.label} href={href({ kind: option.value })} className={cx('inline-flex min-h-10 items-center rounded-full border px-3 text-sm', params.kind === option.value ? 'border-zone-pink bg-zone-pink/20 font-semibold' : 'border-white/20 text-white/80')}>{option.label}</Link>
             ))}
           </div>
           {(!params.kind || params.kind === 'online') && (
@@ -261,7 +261,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             </div>
           ) : null}
           <p className="mt-10 text-center text-sm text-white/60">
-            Want to run a tournament with Enhakkore? <Link href="/partner" className="font-semibold text-clay-400 underline">Talk to us about gaming partnerships</Link>. Rules and disputes: <Link href="/legal/gaming" className="font-semibold text-clay-400 underline">gaming rules</Link>.
+            Want to run a tournament with Enhakkore? <Link href="/partner" className="font-semibold text-zone-cyan underline">Talk to us about gaming partnerships</Link>. Rules and disputes: <Link href="/legal/gaming" className="font-semibold text-zone-cyan underline">gaming rules</Link>.
           </p>
         </section>
       </div>

@@ -421,6 +421,8 @@ const applicationSchema = z.object({
   logoUrl: z.string().url().max(500).optional().or(z.literal('')),
   evidence: z.array(evidenceSchema).min(2).max(8),
   note: z.string().trim().max(1500).optional().or(z.literal('')),
+  /** Enhakkore usernames of members to invite as soon as the guild is approved. */
+  inviteUsernames: z.array(z.string().trim().toLowerCase().max(40)).max(100).default([]),
 });
 
 hubMember.post(
@@ -458,6 +460,7 @@ hubMember.post(
           logoUrl: input.logoUrl || null,
           evidence: JSON.stringify(input.evidence),
           note: input.note || null,
+          inviteUsernames: JSON.stringify([...new Set(input.inviteUsernames.map((u) => u.replace(/^@/, '')).filter((u) => u.length >= 2))].slice(0, 100)),
         },
       });
     } catch (error) {

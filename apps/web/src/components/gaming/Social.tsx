@@ -21,7 +21,7 @@ function SignInPrompt({ next, text }: { next: string; text: string }) {
 
 /* ---------------------------------- Sessions ---------------------------------- */
 
-interface SessionCard { slug: string; title: string; game: string; platform: string; mode: string; sessionType: string; startsAt: string; capacity: number; joined: number; spotsLeft: number; location: string | null; onlinePlatform: string | null; description: string | null; status: string; organiser: string | null; mine: boolean; joinedByMe: boolean }
+interface SessionCard { id?: string; slug: string; title: string; game: string; platform: string; mode: string; sessionType: string; startsAt: string; capacity: number; joined: number; spotsLeft: number; location: string | null; onlinePlatform: string | null; description: string | null; status: string; organiser: string | null; mine: boolean; joinedByMe: boolean }
 const SESSION_TYPE = Object.fromEntries(GAMING_SESSION_TYPES.map((t) => [t.key, t.label]));
 const time = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
 
@@ -132,8 +132,11 @@ export function SessionDetail({ slug }: { slug: string }) {
         ) : s.joinedByMe ? (
           <button type="button" onClick={() => run(`/gaming/sessions/${slug}/leave`)} className="h-11 rounded-full border border-line px-5 text-sm font-semibold">Leave</button>
         ) : s.status === 'OPEN' ? (
-          <button type="button" onClick={() => run(`/gaming/sessions/${slug}/join`)} className="h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">Join session</button>
+          <button type="button" onClick={async () => { try { const r = await api.post<{ chatId?: string | null }>(`/gaming/sessions/${slug}/join`); if (r.chatId) window.location.href = `/account/chats/${r.chatId}`; else void load(); } catch (caught) { setMessage(caught instanceof ApiError ? caught.message : 'That did not work.'); } }} className="h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">Join session</button>
         ) : <p className="text-sm text-ink-muted">This session is not taking players.</p>}
+        {status === 'authenticated' && (s.mine || s.joinedByMe) && s.id && s.status !== 'CANCELLED' && (
+          <Link href={`/account/chats/open?type=GAMING_SESSION&id=${s.id}`} className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold">💬 Session chat</Link>
+        )}
       </div>
       {data.players.length > 0 && <p className="mt-5 text-sm text-ink-muted">Players: {data.players.join(', ')}</p>}
     </div>

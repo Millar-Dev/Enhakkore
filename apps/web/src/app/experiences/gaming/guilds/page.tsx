@@ -46,10 +46,10 @@ export default async function GuildDirectory({ searchParams }: { searchParams: P
               <h1 className="font-display text-[clamp(1.9rem,7vw,3rem)] uppercase leading-none tracking-wide [overflow-wrap:anywhere]">Guild Directory</h1>
               <p className="mt-2 max-w-xl text-sm text-white/70">Every guild here exists in its game and was checked by the Enhakkore gaming team. Games without guilds (such as eFootball) have Gaming Communities instead.</p>
             </div>
-            <Link href="/experiences/gaming/guilds/register" className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-[#0b0f24]">Register an existing guild</Link>
+            <Link href="/experiences/gaming/guilds/register" className="inline-flex h-11 items-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Register an existing guild</Link>
           </div>
 
-          <form action="/experiences/gaming/guilds" role="search" className="mt-5 grid gap-2 rounded-2xl border border-white/10 bg-[#0e1533]/80 p-3 md:grid-cols-4">
+          <form action="/experiences/gaming/guilds" role="search" className="mt-5 grid gap-2 rounded-2xl border border-white/10 bg-zone-panel/80 p-3 md:grid-cols-4">
             <label className="md:col-span-2"><span className="sr-only">Search guilds</span><input name="q" defaultValue={params.q} placeholder="Guild name, game or Guild ID" className={FIELD} /></label>
             <label><span className="sr-only">Game</span>
               <select name="game" defaultValue={params.game ?? ''} className={FIELD}>
@@ -79,7 +79,7 @@ export default async function GuildDirectory({ searchParams }: { searchParams: P
             <label className="flex min-h-11 items-center gap-2 text-sm text-white/85"><input type="checkbox" name="recruiting" value="true" defaultChecked={params.recruiting === 'true'} className="h-5 w-5" /> Recruiting now</label>
             <div className="flex gap-2 md:col-span-3 md:justify-end">
               <Link href="/experiences/gaming/guilds" className="inline-flex h-11 items-center rounded-full border border-white/20 px-4 text-sm">Clear</Link>
-              <button className="h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-[#0b0f24]">Search</button>
+              <button className="h-11 rounded-full bg-zone-cyan px-6 text-sm font-bold text-zone-bg">Search</button>
             </div>
           </form>
 

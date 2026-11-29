@@ -8,7 +8,8 @@ import { Facts, Prose } from '@/components/public/Cards';
 import { SmartImage } from '@/components/public/SmartImage';
 import { ShareButton, TrackView } from '@/components/public/Track';
 import { TournamentJoin } from '@/components/public/TournamentJoin';
-import { InviteFriendsToTournament, TournamentFixtures } from '@/components/gaming/Tournaments';
+import { InviteFriendsToTournament, TournamentChat, TournamentFixtures } from '@/components/gaming/Tournaments';
+import { GameEmblem } from '@/components/gaming/GameEmblem';
 import { BRACKET_FORMATS, ORGANISER_TYPES, TOURNAMENT_CATEGORIES } from '@enhakkore/shared';
 import { apiGet } from '@/lib/api';
 import type { TournamentCard } from '../page';
@@ -54,15 +55,16 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
 
   return (
     <PublicShell>
-      <section className="relative overflow-hidden bg-[linear-gradient(135deg,#04182a,#0e4269)] text-white">
+      <div className="zone zone-bg">
+      <section className="relative overflow-hidden bg-[radial-gradient(70%_90%_at_90%_10%,rgba(255,43,214,.25),transparent_60%),linear-gradient(135deg,#05060d,#0b1230)] text-white">
         {t.coverImage && <SmartImage src={t.coverImage} alt="" fill sizes="100vw" className="object-cover opacity-30" />}
         <div className="shell relative py-12 md:py-16">
-          <Link href="/experiences/gaming" className="kicker !text-clay-400 inline-flex min-h-10 items-center">← Gaming & esports</Link>
-          <p className="mt-4 text-sm font-semibold text-clay-400">{t.game?.name} · {TOURNAMENT_KIND_LABELS[t.kind]} · {TOURNAMENT_FORMAT_LABELS[t.format]}{t.teamSize > 1 ? ` (${t.teamSize} players)` : ''}</p>
-          <h1 className="display-lg mt-2">{t.title}</h1>
+          <Link href="/experiences/gaming" className="kicker inline-flex min-h-10 items-center">← Gaming Hub</Link>
+          <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-zone-cyan">{t.game && <GameEmblem slug={t.game.slug} name={t.game.name} size={32} />}{t.game?.name} · {TOURNAMENT_KIND_LABELS[t.kind]} · {TOURNAMENT_FORMAT_LABELS[t.format]}{t.teamSize > 1 ? ` (${t.teamSize} players)` : ''}</p>
+          <h1 className="display-lg zone-glow mt-2 [overflow-wrap:anywhere]">{t.title}</h1>
           <p className="mt-3 text-white/80">{when(t.startsAt) ?? 'Date to be announced'}</p>
           <div className="mt-5 flex flex-wrap gap-2">
-            <span className="rounded-full bg-safari-500 px-3 py-1 text-xs font-bold">Free entry</span>
+            <span className="rounded-full bg-zone-lime px-3 py-1 text-xs font-bold text-zone-bg">Free entry</span>
             <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">{t.status.replace(/_/g, ' ').toLowerCase()}</span>
           </div>
         </div>
@@ -140,6 +142,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
           <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
             <TournamentJoin slug={t.slug} format={t.format} teamSize={t.teamSize} open={t.registrationOpen && !t.isDemo} minAge={t.minAge} />
           </div>
+          <TournamentChat tournamentId={t.id} slug={t.slug} />
           <InviteFriendsToTournament slug={t.slug} />
           <div className="rounded-[1.2rem] border border-line bg-white p-5">
             <p className="font-bold text-acacia-700">Line-up ({data.lineup.length}{t.slots ? ` / ${t.slots}` : ''})</p>
@@ -151,6 +154,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
           </div>
         </aside>
       </section>
+      </div>
     </PublicShell>
   );
 }
