@@ -1,3 +1,4 @@
+import { env } from '../env';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { route } from '../lib/http';
@@ -53,6 +54,8 @@ apiRouter.get(
       version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'local',
       // Stated plainly so no client has to guess whether money can actually move.
       payments: { provider: gateway.name, live: gateway.isLive },
+      // Whether emails (password-reset codes and links) are actually sent.
+      email: { connected: env.email.provider === 'resend' },
       demoData: await hasDemoData(),
     });
   }),

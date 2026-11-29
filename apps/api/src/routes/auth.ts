@@ -20,6 +20,7 @@ import {
   completePasswordReset,
   issuePasswordReset,
   recordPasswordChange,
+  completePasswordResetWithCode,
 } from '../services/passwordReset';
 
 export const authRouter = Router();
@@ -121,7 +122,7 @@ authRouter.post(
     });
 
     res.status(201).json({
-      token: await issueSession(user, req),
+      token: await issueSession(user, req, { remember: true }),
       user: toPublicUser(user),
       organizer: user.organizer ? toOrganizerSummary(user.organizer) : null,
     });
@@ -133,6 +134,8 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Enter your password.'),
   /** The 6-digit code from an authenticator app, for accounts with two-factor sign-in on. */
   code: z.string().trim().max(10).optional(),
+  /** "Keep me signed in" (on by default): a long session for members on their own device. */
+  remember: z.boolean().default(true),
 });
 
 authRouter.post(
@@ -178,7 +181,7 @@ authRouter.post(
     }
 
     await recordLogin(req, input.email, user.id, true, 'ok');
-    const token = await issueSession(user, req);
+    const token = await issueSession(user, req, { remember: input.remember });
     res.json({ token, ...(await sessionPayload(user.id)) });
   }),
 );
@@ -258,7 +261,9 @@ authRouter.post(
 
     res.json({
       ok: true,
-      message: `If an account exists for ${email}, we've sent a link to reset the password. It expires in ${RESET_TTL_MINUTES} minutes.`,
+      message: `If an account exists for ${email}, we've sent a 6-digit code and a link to reset the password. It expires in ${RESET_TTL_MINUTES} minutes.`,
+      // Site-wide, not about this address: when no email service is connected, nothing can arrive.
+      emailConnected: env.email.provider === 'resend',
     });
   }),
 );
@@ -307,6 +312,30 @@ authRouter.post(
       user: toPublicUser(user),
       organizer: user.organizer ? toOrganizerSummary(user.organizer) : null,
     });
+  }),
+);
+
+const codeResetSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email.'),
+  password: z.string().min(8, 'Use at least 8 characters.').max(200),
+});
+const CODE_FAILURE: Record<'invalid' | 'expired' | 'locked', string> = {
+  invalid: 'That code is not right. Check the latest email from Enhakkore and try again.',
+  expired: 'This code has expired. Ask for a new one — codes last 30 minutes.',
+  locked: 'Too many wrong codes. Ask for a new email.',
+};
+
+/** The same reset with the 6-digit code from the email; signs the member in on this device. */
+authRouter.post(
+  '/reset-password/code',
+  resetLimiter,
+  route(async (req, res) => {
+    const input = codeResetSchema.parse(req.body);
+    const result = await completePasswordResetWithCode(input.email, input.code, input.password);
+    if (!result.ok) throw ApiError.unprocessable(CODE_FAILURE[result.reason], `reset_code_${result.reason}`);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { organizer: true } });
+    res.json({ token: await issueSession(user, req, { remember: true }), user: toPublicUser(user), organizer: user.organizer ? toOrganizerSummary(user.organizer) : null });
   }),
 );
 

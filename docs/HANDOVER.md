@@ -588,3 +588,24 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): R13 14/14, R12 34/34, R8 49/49, R9 29/29, R10 21/21, R11 7/7, navigation 12/12.
   - Responsive audit of the gaming pages: 567 runs, 0 issues.
 
+## R14 — Account pages, interests onboarding, reset by code, staying signed in, demo events
+
+- **Web**:
+  - `components/auth/`:
+    - `AuthShell` (server; background from `settings.pages.signInBackgroundImage`, else the original `CommunityScene` SVG; black fade; small emblem and name in the footer).
+    - `AuthUI` (title, field, button styles), `SignInForm`, `JoinForm`, `ForgotPasswordForm` (email, then code and new password), `InterestsPicker` (`/welcome/interests`, minimum 3), `OnboardingGate` (in the root layout; sends members with no interests to the picker; never ADMIN or STAFF), `passwords.tsx` (show/hide toggle; `navigator.credentials.store` for Chrome's save prompt).
+  - Forms use named fields with `autocomplete` username, current-password and new-password.
+  - `lib/api.ts` `setToken(token, { remember })`: remembered tokens go to localStorage, otherwise sessionStorage. Later token updates keep the same place.
+- **API**:
+  - `POST /auth/login` accepts `remember` (default true). `issueSession(user, req, { remember })` gives members a 90-day session and JWT (`REMEMBERED_SESSION_MS`); ADMIN and STAFF keep `JWT_EXPIRES_IN`. Sign-up and code resets are remembered.
+  - `PasswordResetToken.codeHash` and `attempts` (migration `reset_codes`). The reset email now includes a 6-digit code (hash bound to the user id). `POST /auth/reset-password/code {email, code, password}` locks after 5 wrong codes.
+  - `/auth/forgot-password` returns `emailConnected`. `/health` reports `email.connected`; the startup banner shows the email status.
+- **Settings**: `pages.signInBackgroundImage` (shared settings default '').
+- **Bootstrap**: `demo-events.v14` adds 8 demo events (isDemo, "(demo)" in the title, registration refused by the existing demo rule).
+- **Tests**:
+  - API: `tests/r14.test.ts`. 206/206 pass on SQLite.
+  - Browser (e2e): R14 12/12. R8 49/49 (updated for the interests step). R9 29/29, R10 21/21, R11 7/7, R13 14/14 and navigation 12/12 pass.
+  - R12 locally: 31–33/34. The failing step changes between runs: hub listing capacity versus accumulated local test matches, and timing. The failing Match Finder step passes when run on its own.
+  - Responsive audit of the new pages: 147 runs, 0 issues.
+- **Email**: production email delivery depends on `RESEND_API_KEY`. Without it, no reset code arrives; the page says so.
+

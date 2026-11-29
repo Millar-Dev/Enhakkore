@@ -17,7 +17,7 @@ interface SessionState {
   user: PublicUser | null;
   organizer: OrganizerSummary | null;
   status: 'loading' | 'authenticated' | 'anonymous';
-  signIn(email: string, password: string, code?: string): Promise<PublicUser>;
+  signIn(email: string, password: string, code?: string, remember?: boolean): Promise<PublicUser>;
   register(input: RegisterInput): Promise<PublicUser>;
   signOut(): void;
   refresh(): Promise<void>;
@@ -130,9 +130,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, organizer, status]);
 
-  const signIn = useCallback(async (email: string, password: string, code?: string) => {
-    const result = await api.post<AuthResponse>('/auth/login', { email, password, ...(code ? { code } : {}) }, { token: null });
-    setToken(result.token);
+  const signIn = useCallback(async (email: string, password: string, code?: string, remember = true) => {
+    const result = await api.post<AuthResponse>('/auth/login', { email, password, remember, ...(code ? { code } : {}) }, { token: null });
+    setToken(result.token, { remember });
     setUser(result.user);
     setOrganizer(result.organizer);
     setStatus('authenticated');

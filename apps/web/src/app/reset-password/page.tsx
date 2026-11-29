@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
-import { Logo } from '@/components/brand/Logo';
+import { AuthShell } from '@/components/auth/AuthShell';
 import { ResetPasswordForm } from './ResetPasswordForm';
 
 export const metadata: Metadata = {
@@ -15,17 +14,10 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-sand/40 px-6 py-12">
-      <div className="w-full max-w-md">
-        <Link href="/" className="mb-10 inline-block">
-          <Logo size="md" withDescriptor />
-        </Link>
-        <div className="rounded-[var(--radius-card)] border border-line bg-white p-7 md:p-9">
-          <Suspense fallback={null}>
-            <ResetPasswordForm />
-          </Suspense>
-        </div>
-      </div>
-    </div>
+    <AuthShell>
+      <Suspense fallback={null}>
+        <ResetPasswordForm />
+      </Suspense>
+    </AuthShell>
   );
 }

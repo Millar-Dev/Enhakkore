@@ -21,6 +21,7 @@ server.listen(env.port, () => {
   console.log(`\n  ENHAKKORE API  ·  http://localhost:${env.port}/api`);
   console.log(`  environment    ·  ${env.nodeEnv}`);
   console.log(`  realtime       ·  ws://localhost:${env.port}/realtime`);
+  console.log(`  email          ·  ${env.email.provider === 'resend' ? 'Resend (sent)' : 'not connected — no emails are sent'}`);
   console.log(
     `  payments       ·  ${gateway.name}${gateway.isLive ? '' : '  (simulated — no real payments are processed)'}\n`,
   );

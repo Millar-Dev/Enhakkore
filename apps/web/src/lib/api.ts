@@ -42,17 +42,23 @@ export class ApiError extends Error {
 export function getToken(): string | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(TOKEN_KEY);
+    // "Keep me signed in" keeps the token on this device; otherwise it lives
+    // only until the browser is closed.
+    return window.localStorage.getItem(TOKEN_KEY) ?? window.sessionStorage.getItem(TOKEN_KEY);
   } catch {
     return null;
   }
 }
 
-export function setToken(token: string | null) {
+export function setToken(token: string | null, options: { remember?: boolean } = {}) {
   if (typeof window === 'undefined') return;
   try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
+    // Unless told otherwise, a new token goes where the current one was (so a
+    // password change keeps the member's "Keep me signed in" choice).
+    const remember = options.remember ?? !(window.sessionStorage.getItem(TOKEN_KEY) && !window.localStorage.getItem(TOKEN_KEY));
+    window.sessionStorage.removeItem(TOKEN_KEY);
+    window.localStorage.removeItem(TOKEN_KEY);
+    if (token) (remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
   } catch {
     /* storage unavailable (private mode) — the session simply won't persist */
   }

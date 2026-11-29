@@ -1024,6 +1024,7 @@ async function main() {
   await once('communities-live.v10', communitiesLive);
   await once('gaming-hub.v12', gamingHubGames);
   await once('gaming-games.v13', moreGames);
+  await once('demo-events.v14', demoEvents);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1189,6 +1190,59 @@ async function starterCommunities() {
  * More popular games for the Gaming Hub, each with its settings. Games that
  * already exist (by slug or name) are left exactly as the team set them.
  */
+/**
+ * Demonstration events, so the events pages show how a full calendar looks.
+ * Every one is marked DEMO (shown with the demo label), says so in its text,
+ * uses example venues, and cannot be registered for. Delete or replace them in
+ * the control centre (Events) once real events are listed.
+ */
+async function demoEvents() {
+  const tz = await prisma.country.findUnique({ where: { code: 'TZ' } });
+  const dar = await geoCity('TZ', 'Dar es Salaam');
+  const arusha = await geoCity('TZ', 'Arusha');
+  if (!tz || !dar) return;
+  const note = '\n\nThis is a DEMO event created to show how events work on Enhakkore. It is not a real scheduled event — registration is closed, and the team will replace it with real events.';
+  const list: { slug: string; title: string; category: string; summary: string; days: number; hour: number; hours: number; city: 'dar' | 'arusha'; capacity: number; age?: string; dress?: string }[] = [
+    { slug: 'demo-sunset-beach-party', title: 'Sunset Beach Party', category: 'Parties', summary: 'DJ sets from golden hour into the night, beach games and food stalls.', days: 6, hour: 17, hours: 6, city: 'dar', capacity: 300, age: '18+', dress: 'Beach casual' },
+    { slug: 'demo-silent-disco-night', title: 'Silent Disco Night', category: 'Silent parties', summary: 'Three DJs, three channels, one dance floor — pick your headphones colour.', days: 9, hour: 20, hours: 4, city: 'dar', capacity: 200, age: '18+' },
+    { slug: 'demo-afro-live-music-evening', title: 'Afro Live Music Evening', category: 'Music events', summary: 'Live bands playing bongo flava, amapiano and Afrobeats, with an open mic to close.', days: 12, hour: 19, hours: 4, city: 'dar', capacity: 250 },
+    { slug: 'demo-cultural-food-festival', title: 'Cultural Food & Music Festival', category: 'Cultural festivals', summary: 'Dishes from across Tanzania, traditional dance performances and craft stalls.', days: 16, hour: 11, hours: 8, city: 'arusha', capacity: 800 },
+    { slug: 'demo-board-games-social', title: 'Board Games Social', category: 'Games', summary: 'Card games, board games and quick tournaments — come alone, leave with friends.', days: 4, hour: 18, hours: 3, city: 'dar', capacity: 60 },
+    { slug: 'demo-rooftop-networking-mixer', title: 'Rooftop Networking Mixer', category: 'Social gatherings', summary: 'Meet young professionals, creators and founders over soft drinks and city views.', days: 8, hour: 18, hours: 3, city: 'dar', capacity: 120, dress: 'Smart casual' },
+    { slug: 'demo-comedy-night', title: 'Stand-up Comedy Night', category: 'Entertainment', summary: 'Five comedians, one host and an evening of laughs in English and Swahili.', days: 14, hour: 19, hours: 3, city: 'arusha', capacity: 150, age: '16+' },
+    { slug: 'demo-costume-halloween-party', title: 'Costume Party', category: 'Costume events', summary: 'Dress up as anyone you like — prizes for the best three costumes.', days: 21, hour: 19, hours: 5, city: 'dar', capacity: 180, age: '18+', dress: 'Costume' },
+  ];
+  for (const item of list) {
+    if (await prisma.event.findUnique({ where: { slug: item.slug } })) continue;
+    const cat = await category('EVENT', item.category);
+    const city = item.city === 'arusha' && arusha ? arusha : dar;
+    const startsAt = inDays(item.days, item.hour);
+    await prisma.event.create({
+      data: {
+        slug: item.slug,
+        title: `${item.title} (demo)`,
+        categoryId: cat.id,
+        summary: item.summary,
+        description: `${item.summary}${note}`,
+        host: 'ENHAKKORE',
+        hostName: 'Enhakkore (demo)',
+        countryId: tz.id,
+        cityId: city.id,
+        venue: 'Example venue (demo)',
+        startsAt,
+        endsAt: new Date(startsAt.getTime() + item.hours * 3_600_000),
+        registrationMode: 'ENHAKKORE',
+        capacity: item.capacity,
+        ageRestriction: item.age ?? null,
+        dressCode: item.dress ?? null,
+        status: 'PUBLISHED',
+        publishedAt: new Date(),
+        isDemo: true,
+      },
+    });
+  }
+}
+
 async function moreGames() {
   type Mode = { key: string; label: string };
   const list: { name: string; group: string; guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[] }[] = [

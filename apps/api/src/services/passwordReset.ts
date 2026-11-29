@@ -43,6 +43,7 @@ export async function issuePasswordReset(email: string): Promise<void> {
   if (recent) return;
 
   const token = crypto.randomBytes(32).toString('base64url');
+  const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
 
   await prisma.$transaction([
     // Retire every earlier unused link for this account.
@@ -54,6 +55,7 @@ export async function issuePasswordReset(email: string): Promise<void> {
       data: {
         userId: user.id,
         tokenHash: hashToken(token),
+        codeHash: codeHashFor(user.id, code),
         expiresAt: new Date(Date.now() + RESET_TTL_MINUTES * 60 * 1000),
       },
     }),
@@ -63,10 +65,55 @@ export async function issuePasswordReset(email: string): Promise<void> {
     passwordResetEmail({
       to: user.email,
       name: user.name,
+      code,
       link: `${env.appUrl}/reset-password?token=${encodeURIComponent(token)}`,
       expiresInMinutes: RESET_TTL_MINUTES,
     }),
   );
+}
+
+/** The code is bound to the account, so the same six digits mean nothing for anyone else. */
+function codeHashFor(userId: string, code: string): string {
+  return crypto.createHash('sha256').update(`${userId}:${code}`).digest('hex');
+}
+
+const MAX_CODE_ATTEMPTS = 5;
+
+/**
+ * Resets the password with the 6-digit code from the email instead of the link.
+ * Only the most recent, unused, unexpired reset counts; five wrong codes retire
+ * it (the member asks for a new email). The answer never says whether the
+ * address has an account.
+ */
+export async function completePasswordResetWithCode(
+  email: string,
+  code: string,
+  newPassword: string,
+): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' }> {
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true } });
+  if (!user || user.status !== 'ACTIVE') return { ok: false, reason: 'invalid' };
+  const record = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, usedAt: null, codeHash: { not: null } }, orderBy: { createdAt: 'desc' } });
+  if (!record) {
+    // Keep saying "too many tries" for a code that was locked, until a new one is requested.
+    const latest = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, codeHash: { not: null } }, orderBy: { createdAt: 'desc' } });
+    return { ok: false, reason: latest && latest.attempts >= MAX_CODE_ATTEMPTS && latest.expiresAt.getTime() > Date.now() ? 'locked' : 'invalid' };
+  }
+  if (record.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'expired' };
+  if (record.attempts >= MAX_CODE_ATTEMPTS) return { ok: false, reason: 'locked' };
+  const given = Buffer.from(codeHashFor(user.id, code.replace(/\s/g, '')));
+  const stored = Buffer.from(record.codeHash!);
+  if (given.length !== stored.length || !crypto.timingSafeEqual(given, stored)) {
+    const updated = await prisma.passwordResetToken.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+    if (updated.attempts >= MAX_CODE_ATTEMPTS) {
+      await prisma.passwordResetToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
+      return { ok: false, reason: 'locked' };
+    }
+    return { ok: false, reason: 'invalid' };
+  }
+  const consumed = await prisma.passwordResetToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
+  if (consumed.count === 0) return { ok: false, reason: 'invalid' };
+  await recordPasswordChange(user.id, newPassword);
+  return { ok: true, userId: user.id };
 }
 
 type Lookup =

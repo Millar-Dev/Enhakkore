@@ -1,0 +1,36 @@
+import type { InputHTMLAttributes, ReactNode } from 'react';
+
+/* Small building blocks shared by the account forms. */
+
+export function AuthTitle({ title, subtitle }: { title: string; subtitle?: ReactNode }) {
+  return (
+    <div className="mb-6">
+      <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight text-[#111] sm:text-[2rem] [overflow-wrap:anywhere]">{title}</h1>
+      {subtitle && <p className="mt-2 text-[0.9375rem] leading-relaxed text-[#5f6368]">{subtitle}</p>}
+    </div>
+  );
+}
+
+export function AuthField({ label, error, hint, trailing, ...props }: { label: string; error?: string; hint?: ReactNode; trailing?: ReactNode } & InputHTMLAttributes<HTMLInputElement>) {
+  const id = props.id ?? `f-${props.name ?? label.toLowerCase().replace(/\W+/g, '-')}`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-[0.8125rem] font-semibold text-[#3c4043]">{label}</label>
+      <div className="relative">
+        <input
+          id={id}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${id}-error` : hint ? `${id}-hint` : undefined}
+          className={`h-12 w-full rounded-xl border bg-[#f5f6f8] px-4 text-[1rem] text-[#111] outline-none transition placeholder:text-[#9aa0a6] focus:border-[#06152a] focus:bg-white focus:ring-2 focus:ring-[#06152a]/15 ${error ? 'border-[#d93025]' : 'border-transparent'} ${trailing ? 'pr-16' : ''}`}
+          {...props}
+        />
+        {trailing && <span className="absolute inset-y-0 right-2 flex items-center">{trailing}</span>}
+      </div>
+      {error ? <p id={`${id}-error`} className="mt-1.5 text-[0.8125rem] text-[#d93025]">{error}</p> : hint ? <p id={`${id}-hint`} className="mt-1.5 text-[0.8125rem] text-[#5f6368]">{hint}</p> : null}
+    </div>
+  );
+}
+
+export const AUTH_PRIMARY = 'inline-flex h-12 w-full items-center justify-center rounded-full bg-[#06152a] px-6 text-[0.9375rem] font-bold text-white transition hover:bg-[#0d2647] disabled:opacity-60';
+export const AUTH_SECONDARY = 'inline-flex h-12 w-full items-center justify-center rounded-full border border-[#dadce0] bg-white px-6 text-[0.9375rem] font-semibold text-[#06152a] transition hover:bg-[#f5f6f8]';
+export const AUTH_LINK = 'inline-flex min-h-10 items-center font-semibold text-[#0b57d0] hover:underline';

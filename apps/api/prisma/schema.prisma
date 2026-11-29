@@ -140,6 +140,11 @@ model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
   tokenHash String    @unique
+  /// SHA-256 of the 6-digit code sent in the same email (for typing on the
+  /// forgot-password page instead of opening the link). Null for team-made links.
+  codeHash  String?
+  /// Wrong codes typed for this reset; after 5 the code stops working.
+  attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())

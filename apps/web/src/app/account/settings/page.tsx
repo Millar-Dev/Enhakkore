@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { savePasswordInBrowser } from '@/components/auth/passwords';
 import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, api, setToken } from '@/lib/api';
@@ -78,7 +79,7 @@ function DevicesSection() {
         {rows === null ? <li className="text-ink-muted">Loading…</li> : rows.map((row) => (
           <li key={row.id} className="flex items-center justify-between gap-2 rounded-lg bg-sand px-3 py-2">
             <span>{device(row.userAgent)}{row.current ? ' · this device' : ''}<span className="block text-xs text-ink-muted">Last active {new Date(row.lastSeenAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></span>
-            {!row.current && <button type="button" className="font-semibold text-danger underline" onClick={async () => { await api.post(`/me/sessions/${row.id}/revoke`); void load(); }}>Sign out</button>}
+            {!row.current && <button type="button" className="inline-flex min-h-10 items-center px-2 font-semibold text-danger underline" onClick={async () => { await api.post(`/me/sessions/${row.id}/revoke`); void load(); }}>Sign out</button>}
           </li>
         ))}
       </ul>
@@ -155,6 +156,7 @@ export default function SettingsPage() {
                 const result = await api.post<{ token: string }>('/auth/password', { currentPassword: password.current, newPassword: password.next });
                 // Other sessions end; this device keeps working with the fresh token.
                 setToken(result.token);
+                if (user?.email) await savePasswordInBrowser(user.email, password.next, user.name);
                 await refresh();
                 setPassword({ current: '', next: '' });
                 setPwMessage('Password changed. You were signed out on your other devices.');
@@ -163,10 +165,14 @@ export default function SettingsPage() {
               }
             }}
           >
+            <input type="email" name="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">Current password<input type="password" autoComplete="current-password" required value={password.current} onChange={(event) => setPassword((p) => ({ ...p, current: event.target.value }))} className="field" /></label>
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">New password<input type="password" autoComplete="new-password" required minLength={8} value={password.next} onChange={(event) => setPassword((p) => ({ ...p, next: event.target.value }))} className="field" /><span className="text-xs font-normal text-ink-muted">At least 8 characters.</span></label>
             {pwMessage && <p role="status" className="text-sm text-ink-soft">{pwMessage}</p>}
-            <button className="h-12 w-fit rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">Change password</button>
+            <div className="flex flex-wrap items-center gap-3">
+              <button className="h-12 w-fit rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">Change password</button>
+              <Link href={`/forgot-password${user?.email ? `?email=${encodeURIComponent(user.email)}` : ''}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-acacia-700 underline">Forgot your current password? Get a code</Link>
+            </div>
           </form>
         </section>
 

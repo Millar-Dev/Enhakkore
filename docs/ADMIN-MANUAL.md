@@ -777,6 +777,23 @@ The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own 
 
 **Look**: all Gaming Hub pages, the tournament pages and Account → Gaming Hub now use the game-zone style: neon cyan, magenta and lime on near-black, with a light grid. The rest of the website keeps the Enhakkore navy and gold.
 
+## 57. Sign in, create account, interests, passwords and demo events
+
+**The account pages** (sign in, create account, forgot password, reset password, choose interests) have one design: a white card in the middle, a softly blurred picture of a crowd behind a black fade, and a small Enhakkore mark with the name at the bottom.
+- The default picture is an original drawing of people at an evening gathering, made for Enhakkore. To use a real photo of your community, upload it at **Settings → Pages → Sign-in background image**. Use only a photo you have the right to use, ideally with people not clearly identifiable. Leave it empty to keep the drawing.
+- The control-centre sign-in (`/admin/login`) uses the same page, titled "Control centre", without the "Create account" button.
+
+**Choosing interests (new members)**: after creating an account, the member chooses at least 3 interests (travel, sports, gaming, going out, learning and more) before using the site. A signed-in member with no interests is sent to that page first, then back to where they were. Team accounts (Admin, Staff) are never stopped. Members change their interests any time in their profile.
+
+**Staying signed in**: "Keep me signed in" is ticked by default. Members then stay signed in on that device for 90 days, even after closing the browser, until they sign out. Unticked, they are signed out when the browser closes. Team accounts always keep the standard 7-day session. The forms are marked so browsers (Chrome, Safari, Edge, Android, iPhone) offer to save and fill the password; Enhakkore itself never stores the password in readable form.
+
+**Forgot password — code by email**: the member enters their email and gets an email with a **6-digit code** (and a link). They type the code and a new password on the same page. Codes last 30 minutes and work once, only the newest one works, and 5 wrong codes stop it (they ask for a new email). The page never says whether an address has an account.
+- **Important:** emails only go out when the email service (Resend) is connected: `RESEND_API_KEY` on the API service in Render. Until then, the page tells the member plainly that emails are not switched on and asks them to contact the team. The team can then create a one-time "set your password" link from the member's record in the control centre.
+
+**Change password**: Account → Settings → Password & security (current password, then the new one). Every other device is signed out; this one stays signed in. "Forgot your current password? Get a code" leads to the code flow.
+
+**Demo events**: eight demonstration events (beach party, silent disco, live music, cultural food festival, board games, networking mixer, comedy night, costume party) are listed so the events pages look complete. Each is titled "(demo)", carries the DEMO label and an explanation, uses an example venue, and **cannot be registered for**. Delete them or replace them with real events in **Events** once real ones are listed.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

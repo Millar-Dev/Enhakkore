@@ -50,10 +50,21 @@ export function sessionLifetimeMs(): number {
   return n * unit;
 }
 
-export function signToken(userId: string, role: Role, sessionId: string): string {
+export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number): string {
   return jwt.sign({ sub: userId, role, sid: sessionId } satisfies TokenPayload, env.jwtSecret, {
-    expiresIn: env.jwtExpiresIn,
+    expiresIn: lifetimeMs ? Math.floor(lifetimeMs / 1000) : env.jwtExpiresIn,
   } as jwt.SignOptions);
+}
+
+/**
+ * "Keep me signed in": members stay signed in for 90 days on their own device
+ * (closing the browser does not sign them out). Team accounts (ADMIN, STAFF)
+ * always keep the standard, shorter session, because they reach the control centre.
+ */
+export const REMEMBERED_SESSION_MS = 90 * 86_400_000;
+export function rememberedLifetime(role: string, remember: boolean): number | undefined {
+  if (!remember || role === 'ADMIN' || role === 'STAFF') return undefined;
+  return Math.max(REMEMBERED_SESSION_MS, sessionLifetimeMs());
 }
 
 /**
@@ -63,16 +74,18 @@ export function signToken(userId: string, role: Role, sessionId: string): string
 export async function issueSession(
   user: { id: string; role: string },
   req?: Pick<Request, 'ip' | 'headers'>,
+  options: { remember?: boolean } = {},
 ): Promise<string> {
+  const lifetime = rememberedLifetime(user.role, !!options.remember) ?? sessionLifetimeMs();
   const session = await prisma.session.create({
     data: {
       userId: user.id,
       ip: req?.ip ?? null,
       userAgent: String(req?.headers?.['user-agent'] ?? '').slice(0, 300) || null,
-      expiresAt: new Date(Date.now() + sessionLifetimeMs()),
+      expiresAt: new Date(Date.now() + lifetime),
     },
   });
-  return signToken(user.id, user.role as Role, session.id);
+  return signToken(user.id, user.role as Role, session.id, lifetime);
 }
 
 /**

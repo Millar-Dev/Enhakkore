@@ -120,6 +120,11 @@ export interface SiteSettings {
     experiencesHeroImage: string;
     travelHeroImage: string;
     impactHeroImage: string;
+    /**
+     * Background of the sign-in, sign-up and password pages. Empty shows the
+     * built-in illustrated crowd; upload a photo of your community to replace it.
+     */
+    signInBackgroundImage: string;
   };
 }
 
@@ -334,6 +339,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     experiencesHeroImage: '/packages/arusha/chemka-2.webp',
     travelHeroImage: '/packages/arusha/mount-meru.webp',
     impactHeroImage: '/impact/mkuranga/cover.webp',
+    signInBackgroundImage: '',
   },
   gaming: {
     heroImage: '/media/gaming/gaming-hero.jpg',

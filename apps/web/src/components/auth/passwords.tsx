@@ -1,0 +1,25 @@
+'use client';
+
+/** Show / hide the typed password. */
+export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} className="min-h-10 rounded-full px-3 text-[0.8125rem] font-semibold text-[#0b57d0] hover:bg-[#e8f0fe]">
+      {shown ? 'Hide' : 'Show'}
+    </button>
+  );
+}
+
+/**
+ * Asks the browser to remember this email and password (Chrome, Edge and
+ * Android show their "Save password?" prompt). Other browsers offer the same
+ * from the named form fields. Nothing is stored by Enhakkore itself.
+ */
+export async function savePasswordInBrowser(id: string, password: string, name?: string) {
+  try {
+    const w = window as unknown as { PasswordCredential?: new (data: { id: string; password: string; name?: string }) => Credential };
+    if (!w.PasswordCredential || !navigator.credentials?.store) return;
+    await navigator.credentials.store(new w.PasswordCredential({ id, password, name }));
+  } catch {
+    /* the browser declined or does not support it: nothing else to do */
+  }
+}

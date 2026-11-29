@@ -49,15 +49,18 @@ export function passwordResetEmail(input: {
   to: string;
   name: string;
   link: string;
+  /** 6-digit code to type on the forgot-password page instead of opening the link. */
+  code?: string;
   expiresInMinutes: number;
 }): OutgoingEmail {
   const firstName = input.name.split(' ')[0] || 'there';
-  const subject = 'Reset your Enhakkore password';
+  const subject = input.code ? `${input.code} is your Enhakkore reset code` : 'Reset your Enhakkore password';
 
   const html = layout(
     subject,
     `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">Choose a new password</h1>
      <p style="margin:0;font-size:15px;line-height:1.6;">Hi ${escape(firstName)}, we received a request to reset the password for your Enhakkore account.</p>
+     ${input.code ? `<p style="margin:18px 0 6px;font-size:14px;line-height:1.6;">Your code:</p><p style="margin:0 0 6px;font-size:32px;font-weight:700;letter-spacing:8px;color:${INK};">${escape(input.code)}</p><p style="margin:0 0 4px;font-size:13px;line-height:1.6;color:${MUTED};">Type it on the Enhakkore page where you asked for it — or use the button.</p>` : ''}
      ${button(input.link, 'Choose a new password')}
      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:${MUTED};">This link works once and expires in ${input.expiresInMinutes} minutes. Resetting signs you out on every other device.</p>
      <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:${MUTED};"><strong style="color:${INK};">Didn't ask for this?</strong> Ignore this email — your password stays the same and nobody can change it without this link.</p>
@@ -69,6 +72,7 @@ export function passwordResetEmail(input: {
     '',
     'We received a request to reset the password for your Enhakkore account.',
     '',
+    ...(input.code ? [`Your code: ${input.code}`, ''] : []),
     'Choose a new password:',
     input.link,
     '',
