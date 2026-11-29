@@ -285,7 +285,7 @@ function DiscoverPlayers({ onAction }: { onAction: (run: () => Promise<unknown>,
 
 function SquadsAndGuilds() {
   const [items, setItems] = useState<GroupRow[] | null>(null);
-  const [form, setForm] = useState({ kind: 'SQUAD', name: '', game: '', description: '', privacy: 'PUBLIC', guildSlug: '' });
+  const [form, setForm] = useState({ kind: 'SQUAD', name: '', game: '', description: '', privacy: 'PUBLIC', joinMode: 'INSTANT', guildSlug: '' });
   const [message, setMessage] = useState<string | null>(null);
   const load = () => api.get<{ items: GroupRow[] }>('/gaming/groups/mine').then((d) => setItems(d.items)).catch(() => setItems([]));
   useEffect(() => {
@@ -336,8 +336,13 @@ function SquadsAndGuilds() {
         )}
         <label className="grid gap-1 text-sm font-semibold">Description<textarea maxLength={1000} rows={2} value={form.description} onChange={(event) => setForm((f) => ({ ...f, description: event.target.value }))} className="field" /></label>
         <label className="grid gap-1 text-sm font-semibold">Who can join
-          <select value={form.privacy} onChange={(event) => setForm((f) => ({ ...f, privacy: event.target.value }))} className="field"><option value="PUBLIC">Anyone can ask to join</option><option value="INVITE">Invitation only</option></select>
+          <select value={form.privacy} onChange={(event) => setForm((f) => ({ ...f, privacy: event.target.value }))} className="field"><option value="PUBLIC">Anyone can join</option><option value="INVITE">Invitation only</option></select>
         </label>
+        {form.privacy === 'PUBLIC' && (
+          <label className="grid gap-1 text-sm font-semibold">When someone taps Join
+            <select value={form.joinMode} onChange={(event) => setForm((f) => ({ ...f, joinMode: event.target.value }))} className="field"><option value="INSTANT">Accept automatically — straight to the team chat</option><option value="APPROVAL">I approve each person first</option></select>
+          </label>
+        )}
         <button className="h-12 rounded-full bg-acacia-600 text-sm font-bold text-white">Create</button>
       </form>
     </div>

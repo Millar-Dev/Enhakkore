@@ -235,6 +235,9 @@ function dateRange(req: Request, field: string): Row | undefined {
 export function toActivity(row: Row): Row {
   const out = toPublic(ACTIVITY_RESOURCE, row);
   out.spacesLeft = row.capacity === null ? null : Math.max(0, row.capacity - row.spotsTaken);
+  // INSTANT: "Join" lets people in at once. APPROVAL: "Request to join".
+  out.joinMode = row.joinMode ?? 'INSTANT';
+  out.chatEnabled = !!row.chatEnabled;
   delete out.organiserUserId;
   return out;
 }

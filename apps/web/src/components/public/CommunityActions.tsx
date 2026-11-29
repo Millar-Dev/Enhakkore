@@ -203,6 +203,7 @@ export function CommunityApplyForm({ categories, countries }: { categories: { id
             categoryId: get('categoryId'),
             countryId: get('countryId'),
             rules: get('rules'),
+            joinMode: get('joinMode') || 'INSTANT',
           });
           setMessage(result.message);
         } catch (caught) {
@@ -224,9 +225,16 @@ export function CommunityApplyForm({ categories, countries }: { categories: { id
         </select>
       </div>
       <textarea name="rules" className="field" placeholder="Community rules (optional)" aria-label="Rules" />
+      <label className="grid gap-1 text-sm font-semibold">
+        When someone taps Join
+        <select name="joinMode" className="field" defaultValue="INSTANT">
+          <option value="INSTANT">Accept automatically — they go straight to the community chat</option>
+          <option value="APPROVAL">I approve each person first</option>
+        </select>
+      </label>
       {error && <p className="text-sm text-danger">{error}</p>}
-      <button className="h-12 rounded-full bg-acacia-600 font-bold text-white">Apply to start this community</button>
-      <p className="text-xs text-ink-muted">The Enhakkore team reviews every community before it is published.</p>
+      <button className="h-12 rounded-full bg-acacia-600 font-bold text-white">Start this community</button>
+      <p className="text-xs text-ink-muted">It goes live at once and you are its admin. The Enhakkore team can review or restrict it if needed.</p>
     </form>
   );
 }

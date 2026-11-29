@@ -138,7 +138,9 @@ const activitySchema = z
     coverImage: z.string().url().optional().or(z.literal('')),
     paid: z.boolean().default(false),
     verification: z.enum(['NONE', 'QR', 'MANUAL']).default('NONE'),
-    chatEnabled: z.boolean().default(false),
+    // A group chat is on unless the organiser turns it off, so people who join land in it.
+    chatEnabled: z.boolean().default(true),
+    joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
     publish: z.boolean().default(false),
     acceptedRules: z.literal(true, { errorMap: () => ({ message: 'Please accept the activity rules.' }) }),
   })
@@ -249,6 +251,7 @@ hostRouter.post(
           coverImage: input.coverImage || null,
           verification: input.verification,
           chatEnabled: input.chatEnabled,
+          joinMode: input.joinMode,
           createdById: user.id,
         },
       });
@@ -309,6 +312,7 @@ const editSchema = z.object({
   equipment: z.string().trim().max(1000).optional(),
   verification: z.enum(['NONE', 'QR', 'MANUAL']).optional(),
   chatEnabled: z.boolean().optional(),
+  joinMode: z.enum(['INSTANT', 'APPROVAL']).optional(),
   notice: z.string().trim().max(500).optional(),
 });
 

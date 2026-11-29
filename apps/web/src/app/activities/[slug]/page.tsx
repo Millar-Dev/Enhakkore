@@ -126,7 +126,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
             <p className="font-display text-2xl text-acacia-700">{open ? 'Join this activity' : 'Activity'}</p>
             {item.contactMethod ? <p className="mt-1 text-sm text-ink-muted">{String(item.contactMethod)}</p> : null}
             <div className="mt-4">
-              <JoinPanel slug={slug} open={open} whatsappHref={waHref(settings, 'activityJoin', String(item.title))} />
+              <JoinPanel slug={slug} open={open} joinMode={String(item.joinMode ?? 'INSTANT')} whatsappHref={waHref(settings, 'activityJoin', String(item.title))} />
             </div>
             <div className="mt-5 rounded-xl bg-[color:var(--color-cream)] p-4 text-[0.8125rem] leading-relaxed text-ink-soft">
               <p className="font-bold text-acacia-700">Stay safe</p>

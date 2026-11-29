@@ -959,6 +959,8 @@ model Activity {
   verification String  @default("NONE")
   /// Group chat for registered participants and the organiser.
   chatEnabled  Boolean @default(false)
+  /// INSTANT: Join lets people in at once (straight to the chat). APPROVAL: the organiser accepts each request.
+  joinMode     String  @default("INSTANT")
   slug         String  @unique
   title        String
   summary      String?
@@ -2447,6 +2449,8 @@ model GamingGroup {
   description String?
   ownerId     String
   /// PUBLIC (anyone may ask to join) | INVITE (invitation only)
+  /// INSTANT: public groups are joined at once. APPROVAL: the owner or a captain accepts each request.
+  joinMode    String   @default("INSTANT")
   privacy     String   @default("PUBLIC")
   /// ACTIVE | SUSPENDED
   status      String   @default("ACTIVE")

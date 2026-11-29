@@ -142,7 +142,7 @@ export function SessionDetail({ slug }: { slug: string }) {
 
 /* ------------------------------- Squads & guilds ------------------------------- */
 
-interface GroupCard { slug: string; name: string; kind: string; game: string | null; description: string | null; privacy: string; members: number; squads: number; guild: { name: string; slug: string } | null }
+interface GroupCard { slug: string; name: string; kind: string; game: string | null; description: string | null; privacy: string; joinMode?: string; members: number; squads: number; guild: { name: string; slug: string } | null }
 const KIND = { GUILD: 'Guild', SQUAD: 'Squad', TEAM: 'Team' } as Record<string, string>;
 
 export function GroupsBrowser() {
@@ -198,6 +198,17 @@ export function GroupDetail({ slug }: { slug: string }) {
       setMessage(caught instanceof ApiError ? caught.message : 'That did not work.');
     }
   }
+  /** Join: in at once goes straight to the team chat; otherwise it is a request. */
+  async function join() {
+    try {
+      const result = await api.post<{ status: string; joined?: boolean; chatId?: string | null }>(`/gaming/groups/${slug}/join`);
+      if (result.joined && result.chatId) return void (window.location.href = `/account/chats/${result.chatId}`);
+      setMessage(result.joined ? 'Welcome!' : 'Request sent.');
+      void load();
+    } catch (caught) {
+      setMessage(caught instanceof ApiError ? caught.message : 'That did not work.');
+    }
+  }
   if (data === null) return <div className="shell py-12 text-sm text-ink-muted">Loading…</div>;
   if (data === 'missing') return <div className="shell py-12"><h1 className="text-h2">Not found.</h1></div>;
   const { group, viewer } = data;
@@ -206,7 +217,7 @@ export function GroupDetail({ slug }: { slug: string }) {
       <Link href="/experiences/gaming/groups" className="kicker inline-flex min-h-10 items-center">← Squads & guilds</Link>
       <p className="text-sm font-bold uppercase tracking-wider text-clay-700">{KIND[group.kind]}{group.guild ? <> in <Link href={`/experiences/gaming/groups/${group.guild.slug}`} className="underline">{group.guild.name}</Link></> : null}</p>
       <h1 className="text-h1">{group.name}</h1>
-      <p className="mt-1 text-sm text-ink-muted">{group.game ?? 'Any game'} · {group.privacy === 'INVITE' ? 'Invitation only' : 'Open to requests'}</p>
+      <p className="mt-1 text-sm text-ink-muted">{group.game ?? 'Any game'} · {group.privacy === 'INVITE' ? 'Invitation only' : group.joinMode === 'APPROVAL' ? 'Open — the owner approves new members' : 'Open — join instantly'}</p>
       {group.description && <p className="mt-3">{group.description}</p>}
       {message && <p className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
       <div className="mt-4 flex flex-wrap gap-2">
@@ -216,11 +227,20 @@ export function GroupDetail({ slug }: { slug: string }) {
             {viewer.role !== 'OWNER' && <button type="button" onClick={() => window.confirm('Leave?') && run(api.post(`/gaming/groups/${slug}/leave`), 'You left.')} className="h-11 rounded-full border border-line px-5 text-sm font-semibold">Leave</button>}
           </>
         ) : viewer?.status === 'INVITED' ? (
-          <button type="button" onClick={() => run(api.post(`/gaming/groups/${slug}/join`), 'Welcome!')} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Accept invitation</button>
+          <button type="button" onClick={() => void join()} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Accept invitation</button>
         ) : viewer?.status === 'PENDING' ? <p className="text-sm text-ink-muted">Request sent — waiting for the owner or a captain.</p> : group.privacy === 'PUBLIC' ? (
-          <button type="button" onClick={() => run(api.post(`/gaming/groups/${slug}/join`), 'Request sent.')} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Ask to join</button>
+          <button type="button" onClick={() => void join()} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">{group.joinMode === 'APPROVAL' ? 'Ask to join' : 'Join'}</button>
         ) : <p className="text-sm text-ink-muted">Invitation only.</p>}
       </div>
+      {viewer?.canManage && group.privacy === 'PUBLIC' && (
+        <label className="mt-4 grid max-w-sm gap-1 text-sm font-semibold">
+          When someone taps Join
+          <select value={group.joinMode ?? 'INSTANT'} onChange={(event) => void run(api.post(`/gaming/groups/${slug}/settings`, { joinMode: event.target.value }), 'Saved.')} className="field">
+            <option value="INSTANT">Accept automatically — straight to the team chat</option>
+            <option value="APPROVAL">I approve each person first</option>
+          </select>
+        </label>
+      )}
       {group.kind === 'GUILD' && (
         <section className="mt-6">
           <h2 className="text-h3">Squads</h2>

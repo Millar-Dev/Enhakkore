@@ -17,6 +17,7 @@ import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
+import { addToSubjectChat } from '../services/subjectChat';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -479,8 +480,33 @@ communityRouter.post(
       throw ApiError.unprocessable('This activity has already happened.');
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
+    const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
+    const before = await prisma.activityParticipant.findUnique({ where: key });
+    const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
+    if (before?.status === 'APPROVED') return res.json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
+
+    // The organiser chose: everyone who taps Join is in at once (default), or each request is accepted first.
+    if (activity.joinMode !== 'APPROVAL' && activity.status === 'PUBLISHED') {
+      const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: 'REQUESTED' }, update: { message: message ?? null, status: 'REQUESTED' } });
+      let joined = true;
+      try {
+        await decideParticipant(row.id, 'APPROVED');
+      } catch (error) {
+        // The last space went a moment ago: put them on the waitlist instead.
+        if ((error as { code?: string }).code !== 'activity_full') throw error;
+        await prisma.activityParticipant.update({ where: { id: row.id }, data: { status: 'WAITLIST' } });
+        joined = false;
+      }
+      if (joined) {
+        if (activity.organiserUserId) await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New participant · ${activity.title}`, body: `${req.auth!.name} joined.`, link: '/account/hosting' });
+        await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Joined ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
+        return res.status(201).json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
+      }
+      return res.status(201).json({ status: 'WAITLIST', joined: false, message: 'It just filled up, so you are on the waitlist.' });
+    }
+
     const participant = await prisma.activityParticipant.upsert({
-      where: { activityId_userId: { activityId: activity.id, userId: req.auth!.id } },
+      where: key,
       create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED' },
       update: { message: message ?? null, status: activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED' },
     });
@@ -488,7 +514,7 @@ communityRouter.post(
       await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New request · ${activity.title}`, body: `${req.auth!.name} would like to join.`, link: '/account/hosting' });
     }
     await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Asked to join ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
-    res.status(201).json({ status: participant.status });
+    res.status(201).json({ status: participant.status, joined: false });
   }),
 );
 

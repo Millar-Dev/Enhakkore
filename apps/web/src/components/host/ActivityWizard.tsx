@@ -50,7 +50,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
     scheduleType: 'ONE_TIME' as 'ONE_TIME' | 'RECURRING' | 'ONGOING', startDate: '', startTime: '06:30', durationMinutes: 90, endDate: '',
     repeatEvery: 'WEEKLY' as 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'CUSTOM', repeatDays: [6] as number[], customDates: [] as string[], customDraft: '',
     capacity: '', registrationDeadline: '', level: 'ALL', equipment: '', rules: '', cancellationTerms: '', ageRestriction: '',
-    organiserPhone: '', coverImage: null as string | null, paid: false, verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, acceptedRules: false,
+    organiserPhone: '', coverImage: null as string | null, paid: false, verification: 'NONE' as 'NONE' | 'QR' | 'MANUAL', chatEnabled: true, joinMode: 'INSTANT' as 'INSTANT' | 'APPROVAL', acceptedRules: false,
   });
   const set = <K extends keyof typeof f>(key: K, value: (typeof f)[K]) => setF((current) => ({ ...current, [key]: value }));
 
@@ -141,7 +141,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         capacity: f.capacity ? Number(f.capacity) : null,
         registrationDeadline: f.registrationDeadline ? utc(f.registrationDeadline) : '',
         level: f.level, equipment: f.equipment, rules: f.rules, cancellationTerms: f.cancellationTerms, ageRestriction: f.ageRestriction,
-        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, verification: f.verification, chatEnabled: f.chatEnabled,
+        organiserPhone: f.organiserPhone, coverImage: f.coverImage ?? '', paid: f.paid, verification: f.verification, chatEnabled: f.chatEnabled, joinMode: f.joinMode,
         publish, acceptedRules: true,
       });
       router.push(`/account/host/activities/${result.id}?created=${result.status}`);
@@ -283,6 +283,10 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
             <Field label="Entry check">
               <div className="flex flex-wrap gap-2">{(['NONE', 'QR', 'MANUAL'] as const).map((v) => <button key={v} type="button" className={chip(f.verification === v)} onClick={() => set('verification', v)}>{{ NONE: 'No pass needed', QR: 'QR pass', MANUAL: 'Check by name' }[v]}</button>)}</div>
               <span className="text-xs font-normal text-ink-muted">With a QR pass, each approved participant gets a pass in My Passes, and you scan it at the start with Check-in scanner.</span>
+            </Field>
+            <Field label="When someone taps Join">
+              <div className="flex flex-wrap gap-2">{(['INSTANT', 'APPROVAL'] as const).map((v) => <button key={v} type="button" aria-pressed={f.joinMode === v} className={chip(f.joinMode === v)} onClick={() => set('joinMode', v)}>{{ INSTANT: 'Accept automatically', APPROVAL: 'I approve each person' }[v]}</button>)}</div>
+              <span className="text-xs font-normal text-ink-muted">{f.joinMode === 'INSTANT' ? 'People are in at once and go straight to the group chat — nobody waits.' : 'Each person sends a request; you accept them in Host & Organise.'}</span>
             </Field>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.chatEnabled} onChange={(e) => set('chatEnabled', e.target.checked)} className="h-5 w-5" /> Group chat for registered participants</label>
             <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={f.paid} onChange={(e) => set('paid', e.target.checked)} className="h-5 w-5" /> There is a cost to take part (the team checks paid activities before they go live; Enhakkore does not collect the money)</label>

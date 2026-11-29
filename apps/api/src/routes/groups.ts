@@ -200,7 +200,7 @@ groupsMember.post(
     if (group.isDemo) throw ApiError.conflict('This is an example (DEMO) group, so it cannot be joined.');
     const key = { communityId_userId: { communityId: group.id, userId: req.auth!.id } };
     const existing = await prisma.communityMember.findUnique({ where: key });
-    if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE' });
+    if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(group, req.auth!.id) });
     if (existing?.status === 'DECLINED' && existing.message === 'REMOVED') throw ApiError.forbidden('You were removed from this group and cannot rejoin.');
 
     if (group.accessType === 'PAID') throw ApiError.badRequest('This is a paid community. Use the membership request on its page.');

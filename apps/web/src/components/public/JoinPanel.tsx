@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -11,26 +12,34 @@ interface Viewer {
   onlineDetails: string | null;
 }
 
+interface ActivityInfo { id: string; joinMode?: string; chatEnabled?: boolean }
+
 const STATUS_TEXT: Record<string, string> = {
   REQUESTED: 'Request sent — waiting for the organiser to approve it.',
-  APPROVED: 'You are going. See you there!',
+  APPROVED: 'You are in. See you there!',
   WAITLIST: 'You are on the waitlist. We will let you know if a space opens.',
   DECLINED: 'Your request was not accepted this time.',
   CANCELLED: 'You withdrew your request.',
 };
 
-/** Request to join an activity. Signed-in members only, so organisers know who is coming. */
-export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: boolean; whatsappHref: string }) {
+/**
+ * Join an activity. When the organiser accepts everyone automatically (the
+ * default), Join lets the member in at once and opens the activity's group
+ * chat. When the organiser approves each person, it sends a request instead.
+ */
+export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { slug: string; open: boolean; whatsappHref: string; joinMode?: string }) {
   const { status } = useSession();
+  const router = useRouter();
   const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [activity, setActivity] = useState<ActivityInfo | null>(null);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = () =>
     api
-      .get<{ viewer: Viewer | null }>(`/public/activities/${slug}`)
-      .then((result) => setViewer(result.viewer))
+      .get<{ viewer: Viewer | null; activity: ActivityInfo }>(`/public/activities/${slug}`)
+      .then((result) => { setViewer(result.viewer); setActivity(result.activity); })
       .catch(() => undefined);
 
   useEffect(() => {
@@ -45,7 +54,7 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
     return (
       <div className="grid gap-3">
         <Link href={`/signin?next=/activities/${slug}`} className="inline-flex h-12 items-center justify-center rounded-full bg-acacia-600 font-bold text-white">
-          Sign in to request to join
+          {instantFor(joinMode) ? 'Sign in to join' : 'Sign in to request to join'}
         </Link>
         <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center justify-center rounded-full border border-line-strong bg-white text-sm font-semibold">
           Ask about it on WhatsApp
@@ -63,6 +72,8 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
 
   const current = viewer?.requestStatus;
   const live = current && ['REQUESTED', 'APPROVED', 'WAITLIST'].includes(current);
+  const instant = instantFor(activity?.joinMode ?? joinMode);
+  const chatHref = activity?.chatEnabled && activity.id ? `/account/chats/open?type=ACTIVITY&id=${activity.id}` : null;
 
   return (
     <div className="grid gap-3">
@@ -75,7 +86,7 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
       )}
       {!live && (
         <>
-          <textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={500} placeholder="A short note to the organiser (optional)" className="field" />
+          {!instant && <textarea value={message} onChange={(event) => setMessage(event.target.value)} maxLength={500} placeholder="A short note to the organiser (optional)" className="field" />}
           <button
             type="button"
             disabled={busy}
@@ -83,7 +94,9 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
               setBusy(true);
               setError(null);
               try {
-                await api.post(`/community/activities/${slug}/join`, { message: message || undefined });
+                const result = await api.post<{ status: string; joined?: boolean; chatId?: string | null }>(`/community/activities/${slug}/join`, instant ? {} : { message: message || undefined });
+                // In at once: straight to the activity's group chat.
+                if (result.joined && result.chatId) return router.push(`/account/chats/${result.chatId}`);
                 await load();
               } catch (caught) {
                 setError(caught instanceof ApiError ? caught.message : 'Could not send your request.');
@@ -93,9 +106,13 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
             }}
             className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50"
           >
-            {busy ? 'Sending…' : 'Request to join'}
+            {busy ? (instant ? 'Joining…' : 'Sending…') : instant ? 'Join' : 'Request to join'}
           </button>
+          <p className="text-center text-xs text-ink-muted">{instant ? 'You are in at once — no waiting for approval.' : 'The organiser approves each person before they join.'}</p>
         </>
+      )}
+      {current === 'APPROVED' && chatHref && (
+        <Link href={chatHref} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#06152a] text-sm font-bold text-white">💬 Open the group chat</Link>
       )}
       {live && (
         <button
@@ -112,10 +129,12 @@ export function JoinPanel({ slug, open, whatsappHref }: { slug: string; open: bo
           }}
           className="h-11 rounded-full border border-line-strong text-sm font-semibold text-ink-muted"
         >
-          Withdraw my request
+          {current === 'APPROVED' ? 'Leave this activity' : 'Withdraw my request'}
         </button>
       )}
       {error && <p className="text-sm text-danger">{error}</p>}
     </div>
   );
 }
+
+const instantFor = (mode: string | undefined) => mode !== 'APPROVAL';

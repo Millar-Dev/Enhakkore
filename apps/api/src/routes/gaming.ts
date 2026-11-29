@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
+import { addToSubjectChat } from '../services/subjectChat';
 import {
   BRACKET_FORMATS,
   GAME_INVITE_DEFAULT_MINUTES,
@@ -630,6 +631,8 @@ const groupSchema = z.object({
   game: z.string().trim().max(60).optional().or(z.literal('')),
   description: z.string().trim().max(1000).optional().or(z.literal('')),
   privacy: z.enum(['PUBLIC', 'INVITE']).default('PUBLIC'),
+  /** Public groups: Join lets people in at once (default), or the owner or a captain accepts each request. */
+  joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
   /** A squad inside a guild. */
   guildSlug: z.string().max(80).optional(),
 });
@@ -652,7 +655,7 @@ gamingMember.post(
     let slug = slugify(input.name) || `${input.kind.toLowerCase()}-${shortCode(4).toLowerCase()}`;
     if (await prisma.gamingGroup.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
     const group = await prisma.gamingGroup.create({
-      data: { slug, kind: input.kind, name: input.name, game: input.game || null, description: input.description || null, privacy: input.privacy, ownerId: req.auth!.id, parentId, members: { create: { userId: req.auth!.id, role: 'OWNER', status: 'ACTIVE' } } },
+      data: { slug, kind: input.kind, name: input.name, game: input.game || null, description: input.description || null, privacy: input.privacy, joinMode: input.joinMode, ownerId: req.auth!.id, parentId, members: { create: { userId: req.auth!.id, role: 'OWNER', status: 'ACTIVE' } } },
     });
     await recordActivity({ userId: req.auth!.id, action: 'TEAM_CREATED', title: `Created the ${input.kind.toLowerCase()} ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
     res.status(201).json({ slug: group.slug });
@@ -703,7 +706,7 @@ gamingPublic.get(
     const canManage = !!me && me.status === 'ACTIVE' && ['OWNER', 'CAPTAIN'].includes(me.role);
     const conversation = me?.status === 'ACTIVE' ? await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GAMING_GROUP', subjectId: group.id } } }) : null;
     res.json({
-      group: { slug: group.slug, name: group.name, kind: group.kind, game: group.game, description: group.description, privacy: group.privacy, guild: group.parent, squads: group.children },
+      group: { slug: group.slug, name: group.name, kind: group.kind, game: group.game, description: group.description, privacy: group.privacy, joinMode: group.joinMode, guild: group.parent, squads: group.children },
       members: req.auth ? active.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role })) : [],
       requests: canManage ? group.members.filter((m) => m.status === 'PENDING').map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
       viewer: req.auth ? { status: me?.status ?? null, role: me?.role ?? null, canManage, conversationId: conversation?.id ?? null } : null,
@@ -723,25 +726,46 @@ async function captainOf(groupId: string, userId: string) {
   return me;
 }
 
-/** Public groups: a request the owner or a captain accepts. Invite-only: by invitation. */
+/** Public groups: in at once, or a request the owner or a captain accepts (their choice). Invite-only: by invitation. */
 gamingMember.post(
   '/groups/:slug/join',
   requireAuth,
   route(async (req, res) => {
     const group = await groupFor(req.params.slug);
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } } });
-    if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE' });
+    const chat = () => addToSubjectChat({ subjectType: 'GAMING_GROUP', subjectId: group.id }, group.name, req.auth!.id, group.status === 'ACTIVE');
+    if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
     if (existing?.status === 'INVITED') {
       await prisma.gamingGroupMember.update({ where: { id: existing.id }, data: { status: 'ACTIVE', joinedAt: new Date() } });
       await recordActivity({ userId: req.auth!.id, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
-      return res.json({ status: 'ACTIVE' });
+      return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
     }
     if (group.privacy === 'INVITE') throw ApiError.forbidden('This group is invitation only.');
     if ((await blockedSet(req.auth!.id)).has(group.ownerId)) throw ApiError.notFound('Not found.');
-    await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'PENDING' }, update: { status: 'PENDING' } });
     const leaders = await prisma.gamingGroupMember.findMany({ where: { groupId: group.id, status: 'ACTIVE', role: { in: ['OWNER', 'CAPTAIN'] } }, select: { userId: true } });
+    if (group.joinMode !== 'APPROVAL') {
+      // The owner chose automatic acceptance: in at once, straight to the group chat.
+      await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'ACTIVE' }, update: { status: 'ACTIVE', joinedAt: new Date() } });
+      await recordActivity({ userId: req.auth!.id, action: 'TEAM_JOINED', title: `Joined ${group.name}`, link: `/experiences/gaming/groups/${group.slug}`, subjectType: 'GAMING_GROUP', subjectId: group.id });
+      await notifyMany(leaders.map((l) => l.userId), { type: 'FRIEND_REQUEST', title: `New member · ${group.name}`, body: `${req.auth!.name} joined.`, link: `/experiences/gaming/groups/${group.slug}` });
+      return res.json({ status: 'ACTIVE', joined: true, chatId: await chat() });
+    }
+    await prisma.gamingGroupMember.upsert({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } }, create: { groupId: group.id, userId: req.auth!.id, status: 'PENDING' }, update: { status: 'PENDING' } });
     await notifyMany(leaders.map((l) => l.userId), { type: 'FRIEND_REQUEST', title: `Request to join ${group.name}`, body: `${req.auth!.name} asked to join.`, link: `/experiences/gaming/groups/${group.slug}` });
-    res.json({ status: 'PENDING' });
+    res.json({ status: 'PENDING', joined: false });
+  }),
+);
+
+/** The owner or a captain changes who can get in: automatic acceptance or approval, public or invite-only. */
+gamingMember.post(
+  '/groups/:slug/settings',
+  requireAuth,
+  route(async (req, res) => {
+    const input = z.object({ joinMode: z.enum(['INSTANT', 'APPROVAL']).optional(), privacy: z.enum(['PUBLIC', 'INVITE']).optional() }).parse(req.body);
+    const group = await groupFor(req.params.slug);
+    await captainOf(group.id, req.auth!.id);
+    const updated = await prisma.gamingGroup.update({ where: { id: group.id }, data: input });
+    res.json({ joinMode: updated.joinMode, privacy: updated.privacy });
   }),
 );
 

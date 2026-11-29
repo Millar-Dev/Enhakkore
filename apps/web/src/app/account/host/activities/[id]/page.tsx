@@ -11,7 +11,7 @@ import { useApi } from '@/lib/useApi';
 
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
 interface Detail {
-  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null };
+  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; joinMode?: string; chatEnabled?: boolean };
   sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; status: string; notice: string | null; capacity: number | null; registered: { id: string; attended: boolean; user: Person }[] }[];
   participants: { id: string; status: string; message: string | null; createdAt: string; checkedInAt: string | null; user: Person }[];
 }
@@ -98,6 +98,18 @@ export default function ManageActivityPage() {
           <div className="flex flex-wrap gap-2">
             {(ACTIONS[a.status] ?? []).map((item) => <button key={item.action} type="button" onClick={() => status(item.action, item.confirm)} className={`min-h-11 rounded-full px-5 text-sm font-bold ${item.tone}`}>{item.label}</button>)}
             {['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED', 'CANCELLED'].includes(a.status) && <Link href={`/activities/${a.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">View public page</Link>}
+          </div>
+          <div className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm font-semibold">
+              When someone taps Join
+              <select value={a.joinMode ?? 'INSTANT'} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { joinMode: event.target.value }), event.target.value === 'INSTANT' ? 'Saved. People who tap Join are in at once.' : 'Saved. You will approve each person.')} className="field">
+                <option value="INSTANT">Accept automatically — straight to the group chat</option>
+                <option value="APPROVAL">I approve each person first</option>
+              </select>
+            </label>
+            <label className="flex min-h-11 items-center gap-3 self-end text-sm font-semibold">
+              <input type="checkbox" checked={!!a.chatEnabled} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { chatEnabled: event.target.checked }), event.target.checked ? 'Group chat is on.' : 'Group chat is off.')} className="h-5 w-5" /> Group chat for participants
+            </label>
           </div>
           {editing && (
             <form

@@ -177,8 +177,13 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
     if (!window.confirm(`${action.label}: ${result.title}?`)) return;
     try {
       if (action.kind === 'SAVE') await api.post('/community/saved', { itemType: action.itemType, itemId: action.itemId });
-      if (action.kind === 'JOIN_GROUP') await api.post(`/community/groups/${action.slug}/join`, {});
-      setError(action.kind === 'SAVE' ? 'Saved to your wishlist (press again on the item to remove it).' : 'You joined the group.');
+      if (action.kind === 'JOIN_GROUP') {
+        const joined = await api.post<{ joined?: boolean; chatId?: string | null; message?: string }>(`/community/groups/${action.slug}/join`, {});
+        if (joined.joined && joined.chatId) return void (window.location.href = `/account/chats/${joined.chatId}`);
+        setError(joined.joined ? 'You joined the group.' : joined.message ?? 'Request sent to the group admins.');
+        return;
+      }
+      setError('Saved to your wishlist (press again on the item to remove it).');
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'That did not work.');
     }

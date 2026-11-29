@@ -262,6 +262,7 @@ export const ACTIVITY_RESOURCE: ResourceDef = {
     { name: 'capacity', label: 'Spaces available', type: 'integer', min: 1, max: 100000, section: 'Participants', help: 'Leave empty for no limit.' },
     { name: 'spotsTaken', label: 'Spaces already taken', type: 'integer', min: 0, section: 'Participants', help: 'Updated automatically when you approve a request.' },
     { name: 'verification', label: 'Entry check', type: 'select', options: opts(['NONE', 'QR', 'MANUAL'], { NONE: 'None — open to everyone registered (default)', QR: 'Enhakkore Pass with QR code', MANUAL: 'Manual check-in by reference' }), default: 'NONE', section: 'Participants', help: 'QR or manual check-in issues an Enhakkore Pass to each confirmed participant. Keep “None” for ordinary free activities.' },
+    { name: 'joinMode', label: 'When someone taps Join', type: 'select', options: opts(['INSTANT', 'APPROVAL'], { INSTANT: 'Accept automatically — they are in at once and go to the group chat', APPROVAL: 'Approve each person first' }), default: 'INSTANT', section: 'Participants' },
     { name: 'chatEnabled', label: 'Group chat for participants', type: 'boolean', section: 'Participants', help: 'Confirmed participants and the organiser can message each other. Moderated; members can report and block.' },
     { name: 'level', label: 'Experience level', type: 'select', options: opts(EXPERIENCE_LEVELS, EXPERIENCE_LEVEL_LABELS), default: 'ALL', section: 'Participants' },
     { name: 'equipment', label: 'Equipment to bring', type: 'textarea', max: 1000, section: 'Participants' },

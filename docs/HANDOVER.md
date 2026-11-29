@@ -535,3 +535,11 @@ name ("WhatsApp", "prices", "expenses").
 - `/public/route` steps include `exit` and `at` (the manoeuvre's point) so the guidance can advance as the visitor moves.
 - Only the latest route request is applied (stale answers are ignored), and the same Directions tap is not started twice.
 - The visitor's position is never stored; it is sent only in the route request.
+
+## R11 — Instant join with the creator's choice
+
+- `Activity.joinMode` and `GamingGroup.joinMode` (`INSTANT` default | `APPROVAL`), migration `20261129070319_instant_join`. Communities and groups keep using `Community.accessType` (`FREE` = instant, `APPROVAL`).
+- `services/subjectChat.ts` `addToSubjectChat()` adds a member to a subject's group chat (idempotent) and returns its id.
+- Join endpoints return `{ joined, status, chatId }`: `/community/activities/:slug/join` (instant uses `decideParticipant` so capacity is enforced; full → waitlist), `/community/communities/:slug/join`, `/community/groups/:slug/join`, `/gaming/groups/:slug/join`. The web opens `/account/chats/<chatId>` straight away.
+- Settings: `PATCH /host/activities/:id {joinMode, chatEnabled}`, `POST /gaming/groups/:slug/settings {joinMode, privacy}` (owner/captain), `joinMode` on `/community/communities/apply`, `/community/study-groups`, `/gaming/groups`, `/host/activities`.
+- Tests: `tests/r11.test.ts`.

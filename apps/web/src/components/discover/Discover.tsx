@@ -214,12 +214,14 @@ export function Discover() {
     if (status !== 'authenticated') return needSignIn();
     const slug = card.href.split('/').pop();
     try {
-      await api.post(`/community/groups/${slug}/join`, {});
-      setNotice(`You joined “${card.title}”. Its chat and updates are in your Account Centre.`);
-      router.push(card.href);
+      const result = await api.post<{ joined?: boolean; chatId?: string | null; message?: string }>(`/community/groups/${slug}/join`, {});
+      // In at once: straight to the group's chat. Groups that approve members first get a request.
+      if (result.joined && result.chatId) return router.push(`/account/chats/${result.chatId}`);
+      if (result.joined) return router.push(card.href);
+      setNotice(result.message ?? `Request sent to “${card.title}”.`);
     } catch (caught) {
       // Paid or invitation-only groups are joined from their own page.
-      if (caught instanceof ApiError && caught.status === 403) router.push(card.href);
+      if (caught instanceof ApiError && (caught.status === 403 || caught.status === 400)) router.push(card.href);
       else setNotice(caught instanceof ApiError ? caught.message : 'Could not join.');
     }
   };

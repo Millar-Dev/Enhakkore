@@ -714,6 +714,22 @@ The API runs on Render's free plan, which sleeps after 15 minutes without visito
 
 The fully reliable fix is Render's paid Starter plan (never sleeps). After upgrading, delete that workflow file.
 
+## 54. Joining is instant unless the creator chooses approval
+
+Every community, group, study group, activity and gaming squad, guild or team now has a setting **When someone taps Join**:
+
+- **Accept automatically** (the default): the person is in at once and goes straight to the group chat. Nobody waits.
+- **Approve each person first**: Join becomes **Request to join**; the creator (or the group's admins, moderators or captains) accepts or declines.
+
+Where it is chosen and changed:
+
+- Communities: on the **Start a community** form.
+- Groups and study groups: on the create form, and later in the group's settings.
+- Activities: in the **Create activity** wizard, and later on the activity's page in **Host & Organise** (with the group-chat switch). Staff can set it on the activity form in Admin.
+- Gaming squads, guilds and teams: on the create form in **Account → Gaming**, and on the group's page for the owner and captains.
+
+Activities with limited spaces still count them: when the last space is taken, the next person goes on the waitlist. Private groups are still joined only with an invitation link or password; paid communities still need the team's approval. Existing activities and squads were set to **Accept automatically**.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

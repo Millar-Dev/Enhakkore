@@ -27,6 +27,7 @@ import { ENGAGEMENT_KINDS, freshness, popularityScores, rankByPopularity, record
 import { toPublic, type Row } from '../services/resources/engine';
 import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public';
 import { DEMO_MESSAGE } from './community';
+import { addToChat } from './groups';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -424,15 +425,12 @@ experiencesMember.post(
     const input = z.object({ message: z.string().trim().max(1000).optional() }).parse(req.body ?? {});
     const key = { communityId_userId: { communityId: community.id, userId: req.auth!.id } };
     const existing = await prisma.communityMember.findUnique({ where: key });
-    if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE' });
+    if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(community, req.auth!.id) });
     // Private groups are joined with an invitation link or the group password (see /community/groups/:slug/join).
     if (community.accessType === 'PRIVATE') throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
     if (community.status !== 'PUBLISHED') throw ApiError.forbidden('This group is not accepting new members at the moment.');
-    // Free communities: join at once. Paid: a request the community team approves.
+    // Free (the default): in at once and straight to the chat. APPROVAL: an admin accepts. Paid: the team approves.
     const status = community.accessType === 'FREE' ? 'ACTIVE' : 'PENDING';
-    if (status === 'PENDING' && community.accessType === 'PRIVATE' && !input.message) {
-      throw ApiError.badRequest('Tell the community team a little about yourself.');
-    }
     await prisma.communityMember.upsert({
       where: key,
       create: { communityId: community.id, userId: req.auth!.id, status, message: input.message || null },
@@ -441,22 +439,20 @@ experiencesMember.post(
     if (status === 'ACTIVE') {
       await recordEngagement(req, 'COMMUNITY', community.id, 'REGISTER');
       await recordActivity({ userId: req.auth!.id, action: community.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${community.name}`, link: `/experiences/communities/${community.slug}`, subjectType: 'COMMUNITY', subjectId: community.id });
+      const chatId = await addToChat(community, req.auth!.id);
+      return res.json({ joined: true, status, chatId, message: 'You have joined.' });
     }
-    if (status === 'PENDING' && community.kind === 'STUDY_GROUP') {
+    if (community.accessType === 'APPROVAL') {
       const admins = await prisma.communityMember.findMany({ where: { communityId: community.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, select: { userId: true } });
-      await notifyMany(admins.map((row) => row.userId), { type: 'INVITATION', title: `Request to join ${community.name}`, body: input.message?.slice(0, 140) ?? 'A member asked to join your study group.', link: `/experiences/communities/${community.slug}#manage` });
+      await notifyMany(admins.map((row) => row.userId), { type: 'INVITATION', title: `Request to join ${community.name}`, body: input.message?.slice(0, 140) ?? `${req.auth!.name} asked to join.`, link: `/experiences/communities/${community.slug}#manage` });
     }
     res.json({
-      joined: status === 'ACTIVE',
+      joined: false,
       status,
       message:
-        community.kind === 'STUDY_GROUP' && status === 'PENDING'
-          ? 'Request sent. The group admin will review it and let you know.'
-          : community.accessType === 'PAID'
+        community.accessType === 'PAID'
           ? 'Request sent. Online payment is not switched on yet — the community team will contact you about the membership fee. You become a member once they approve.'
-          : community.accessType === 'PRIVATE'
-            ? 'Request sent. The community team will review it and let you know.'
-            : 'You have joined.',
+          : 'Request sent. An admin will review it and let you know.',
     });
   }),
 );
@@ -480,6 +476,7 @@ const communityApplySchema = z.object({
   countryId: z.string().max(60).optional().or(z.literal('')),
   cityId: z.string().max(60).optional().or(z.literal('')),
   rules: z.string().trim().max(3000).optional(),
+  joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
 });
 
 /** Older entry point for starting a community: now live straight away, the same as /community/groups. */
@@ -505,6 +502,8 @@ experiencesMember.post(
         status: 'PUBLISHED',
         publishedAt: new Date(),
         chatEnabled: true,
+        // The creator chose: Join lets people in at once (default), or an admin accepts each request.
+        accessType: input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE',
         createdById: req.auth!.id,
         members: { create: { userId: req.auth!.id, role: 'ADMIN', status: 'ACTIVE' } },
       },
