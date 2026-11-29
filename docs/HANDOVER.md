@@ -263,6 +263,36 @@ Every page has a plain empty state.
 - Distance filtering needs coordinates, which only places have.
 - SMS and WhatsApp to members are not connected.
 
+## R9b — Real places from the map
+
+Menu → Explore → **Add places from the map** (`/admin/places-import`).
+
+**What it does**
+- Searches a city on OpenStreetMap (open data, free to reuse with credit) for:
+  - hotels, lodges, guesthouses, hostels and apartments;
+  - restaurants;
+  - cafés;
+  - bars, pubs, lounges and nightclubs;
+  - attractions.
+- Shows a preview, then imports the places you choose, each with:
+  - the exact map pin, address, phone and website;
+  - the menu link and opening hours, when the map has them;
+  - services that are actually tagged (Wi-Fi, outdoor seating, live music, pool, cuisine…);
+  - a freely licensed Wikimedia Commons photo with its credit, when the map links one.
+- The second tab finds free photos for any listed place (staff choose) and sets the exact pin from a pasted Google Maps link.
+
+**How imports are marked**
+- Real, never demo.
+- Labelled "Not yet verified" with "© OpenStreetMap contributors", until your team confirms them.
+- Booking.com, Airbnb and Google content is never copied.
+
+**Where it runs, and testing**
+- It runs on the live API server, which can reach the map services. This development environment cannot (the network change was declined), so it was tested with recorded sample answers: 5 new tests.
+- Full API suite: 172 of 172 pass on SQLite and PostgreSQL.
+- The first real fetch happens when your team uses it.
+
+**Database:** migration `20261129050901_explore_import` adds `Place.imageCredit` and `Place.osmRef` (unique). It is additive only.
+
 ## 3. What still needs you (approval, accounts or decisions)
 
 1. **Create your founder (Super Admin) account — once.** No default admin

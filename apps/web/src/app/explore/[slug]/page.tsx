@@ -103,6 +103,12 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             <TrackView subjectType="PLACE" subjectId={place.id} />
           </div>
           {place.isDemo ? <DemoNotice what="listing" /> : null}
+          {(place.imageCredit || String(place.sourceUrl ?? '').includes('openstreetmap.org')) && (
+            <p className="text-xs text-ink-muted">
+              {place.imageCredit ? <span>{String(place.imageCredit)}. </span> : null}
+              {String(place.sourceUrl ?? '').includes('openstreetmap.org') ? <>Location and details: <a href={String(place.sourceUrl)} target="_blank" rel="noreferrer noopener" className="underline">© OpenStreetMap contributors</a> (ODbL).</> : null}
+            </p>
+          )}
           {source !== 'VERIFIED' && (
             <p className="rounded-xl bg-[color:var(--color-cream)] p-4 text-sm leading-relaxed text-ink-soft">
               {source === 'BUSINESS_SUBMITTED'

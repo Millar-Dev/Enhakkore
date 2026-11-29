@@ -1,0 +1,278 @@
+import { slugify } from '@enhakkore/shared';
+
+/**
+ * Real places from OpenStreetMap, and freely licensed photos from Wikimedia
+ * Commons, for the Explore directory.
+ *
+ * OpenStreetMap data is open (ODbL): it may be reused with credit to
+ * "© OpenStreetMap contributors". Booking sites and Google Maps are never
+ * copied — their listings and photos belong to them and the owners.
+ *
+ * Usage rules followed: one request at a time, a descriptive User-Agent,
+ * Nominatim no more than once a second, results cached by the caller.
+ */
+
+const UA = 'Enhakkore-Explore-Importer/1.0 (+https://enhakkore-one.vercel.app)';
+const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
+const OVERPASS = process.env.OVERPASS_URL || 'https://overpass-api.de/api/interpreter';
+const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+
+type Fetch = typeof fetch;
+let http: Fetch = (...args) => fetch(...args);
+/** Tests replace the network with recorded answers. */
+export function setOsmFetch(next: Fetch | null) {
+  http = next ?? ((...args) => fetch(...args));
+}
+
+async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+  const response = await http(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(90_000) });
+  if (!response.ok) throw new Error(`${new URL(url).hostname} answered ${response.status}`);
+  return (await response.json()) as T;
+}
+
+/* ------------------------------- Categories ------------------------------- */
+
+/** What can be imported, the OpenStreetMap tags behind it, and where it goes in Explore. */
+export const OSM_KINDS = {
+  stays: { label: 'Hotels, lodges, guesthouses, hostels and apartments', section: 'STAYS', filter: '["tourism"~"^(hotel|guest_house|hostel|motel|apartment|chalet|camp_site)$"]' },
+  restaurants: { label: 'Restaurants', section: 'FOOD', filter: '["amenity"="restaurant"]' },
+  cafes: { label: 'Cafés', section: 'FOOD', filter: '["amenity"="cafe"]' },
+  bars: { label: 'Bars, pubs, lounges and nightclubs', section: 'FOOD', filter: '["amenity"~"^(bar|pub|nightclub|biergarten)$"]' },
+  attractions: { label: 'Attractions, museums and viewpoints', section: 'ATTRACTIONS', filter: '["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|gallery|aquarium)$"]' },
+} as const;
+export type OsmKind = keyof typeof OSM_KINDS;
+
+/** The Explore category an OpenStreetMap object belongs in. */
+export function categoryFor(tags: Record<string, string>): { name: string; section: string; enquiryKind: 'ROOM' | 'TABLE' | 'PLACE' } {
+  const name = (tags.name ?? '').toLowerCase();
+  switch (tags.tourism) {
+    case 'hotel':
+    case 'motel':
+      return { name: /lodge|camp/.test(name) ? 'Lodges' : 'Hotels', section: 'STAYS', enquiryKind: 'ROOM' };
+    case 'guest_house':
+      return { name: /lodge/.test(name) ? 'Lodges' : 'Guesthouses', section: 'STAYS', enquiryKind: 'ROOM' };
+    case 'chalet':
+    case 'camp_site':
+      return { name: 'Lodges', section: 'STAYS', enquiryKind: 'ROOM' };
+    case 'hostel':
+      return { name: 'Hostels', section: 'STAYS', enquiryKind: 'ROOM' };
+    case 'apartment':
+      return { name: 'Apartments', section: 'STAYS', enquiryKind: 'ROOM' };
+    case 'museum':
+    case 'gallery':
+    case 'zoo':
+    case 'aquarium':
+    case 'theme_park':
+    case 'attraction':
+    case 'viewpoint':
+      return { name: 'Tourist attractions', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+  }
+  switch (tags.amenity) {
+    case 'restaurant':
+      return { name: 'Restaurants', section: 'FOOD', enquiryKind: 'TABLE' };
+    case 'cafe':
+      return { name: 'Cafes', section: 'FOOD', enquiryKind: 'TABLE' };
+    case 'bar':
+    case 'pub':
+    case 'nightclub':
+    case 'biergarten':
+      return { name: 'Bars & lounges', section: 'FOOD', enquiryKind: 'TABLE' };
+  }
+  return { name: 'Places worth visiting', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+}
+
+/* ------------------------------ Turning tags into a card ------------------------------ */
+
+const YES = (value?: string) => !!value && value !== 'no';
+
+/** Services and facilities stated in the map data — only what is tagged, nothing guessed. */
+export function servicesFrom(tags: Record<string, string>): string[] {
+  const out: string[] = [];
+  if (tags.cuisine) out.push(`Cuisine: ${tags.cuisine.split(';').map((c) => c.trim().replace(/_/g, ' ')).filter(Boolean).join(', ')}`);
+  if (YES(tags.internet_access) || YES(tags['internet_access:fee'] === 'no' ? 'yes' : undefined)) out.push('Wi-Fi');
+  if (YES(tags.outdoor_seating)) out.push('Outdoor seating');
+  if (YES(tags.takeaway)) out.push('Takeaway');
+  if (YES(tags.delivery)) out.push('Delivery');
+  if (tags.wheelchair === 'yes') out.push('Wheelchair accessible');
+  if (YES(tags.air_conditioning)) out.push('Air conditioning');
+  if (YES(tags.live_music)) out.push('Live music');
+  if (YES(tags.cocktails)) out.push('Cocktails');
+  if (YES(tags.shisha) || YES(tags.hookah)) out.push('Shisha');
+  if (YES(tags.swimming_pool) || tags.leisure === 'swimming_pool') out.push('Swimming pool');
+  if (YES(tags.parking) || tags.parking === 'yes') out.push('Parking');
+  if (YES(tags['diet:vegetarian'])) out.push('Vegetarian options');
+  if (YES(tags['diet:vegan'])) out.push('Vegan options');
+  if (YES(tags['diet:halal'])) out.push('Halal');
+  if (tags.stars) out.push(`${tags.stars}-star (as tagged on the map)`);
+  if (tags.rooms) out.push(`${tags.rooms} rooms`);
+  if (tags.beds) out.push(`${tags.beds} beds`);
+  if (YES(tags['payment:mobile_money']) || YES(tags['payment:mpesa'])) out.push('Mobile money accepted');
+  if (YES(tags['payment:cards']) || YES(tags['payment:credit_cards'])) out.push('Cards accepted');
+  return out;
+}
+
+const DAY_NAMES: Record<string, string> = { Mo: 'Mon', Tu: 'Tue', We: 'Wed', Th: 'Thu', Fr: 'Fri', Sa: 'Sat', Su: 'Sun', PH: 'Public holidays' };
+
+/** "Mo-Fr 08:00-22:00; Sa,Su 09:00-23:00" → [{ days: 'Mon–Fri', hours: '08:00–22:00' }, …]. Unusual formats are kept as written. */
+export function parseOpeningHours(value?: string): { days: string; hours: string }[] {
+  if (!value) return [];
+  if (value.trim() === '24/7') return [{ days: 'Every day', hours: 'Open 24 hours' }];
+  return value
+    .split(';')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .slice(0, 10)
+    .map((part) => {
+      const match = /^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su|PH))*)\s+(.+)$/.exec(part);
+      if (!match) return { days: 'Hours', hours: part };
+      const days = match[1]!.replace(/(Mo|Tu|We|Th|Fr|Sa|Su|PH)/g, (d) => DAY_NAMES[d] ?? d).replace(/-/g, '–').replace(/,/g, ', ');
+      return { days, hours: match[2]!.replace(/-/g, '–').replace(/\boff\b/, 'Closed') };
+    });
+}
+
+export interface OsmCandidate {
+  osmRef: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  category: string;
+  section: string;
+  enquiryKind: 'ROOM' | 'TABLE' | 'PLACE';
+  address: string | null;
+  area: string | null;
+  phone: string | null;
+  website: string | null;
+  email: string | null;
+  menuUrl: string | null;
+  openingHours: { days: string; hours: string }[];
+  services: string[];
+  description: string | null;
+  commonsFile: string | null;
+  osmUrl: string;
+}
+
+interface OsmElement { type: 'node' | 'way' | 'relation'; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> }
+
+const url = (value?: string) => (value && /^https?:\/\//i.test(value.trim()) ? value.trim().slice(0, 500) : value && /^www\./i.test(value.trim()) ? `https://${value.trim()}`.slice(0, 500) : null);
+
+export function toCandidate(element: OsmElement): OsmCandidate | null {
+  const tags = element.tags ?? {};
+  const name = (tags['name:en'] || tags.name || '').trim();
+  const lat = element.lat ?? element.center?.lat;
+  const lon = element.lon ?? element.center?.lon;
+  if (!name || lat === undefined || lon === undefined) return null;
+  const category = categoryFor(tags);
+  const street = [tags['addr:housenumber'], tags['addr:street']].filter(Boolean).join(' ');
+  const address = [street, tags['addr:suburb'] || tags['addr:neighbourhood'], tags['addr:city']].filter(Boolean).join(', ') || tags['addr:full'] || null;
+  const commons = tags.wikimedia_commons?.startsWith('File:') ? tags.wikimedia_commons : tags.image && /commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/.exec(tags.image)?.[1] ? decodeURIComponent(/commons\.wikimedia\.org\/wiki\/(File:[^?#]+)/.exec(tags.image)![1]!) : null;
+  return {
+    osmRef: `${element.type}/${element.id}`,
+    name: name.slice(0, 160),
+    latitude: Math.round(lat * 1e6) / 1e6,
+    longitude: Math.round(lon * 1e6) / 1e6,
+    category: category.name,
+    section: category.section,
+    enquiryKind: category.enquiryKind,
+    address,
+    area: tags['addr:suburb'] || tags['addr:neighbourhood'] || null,
+    phone: (tags.phone || tags['contact:phone'] || null)?.split(';')[0]?.trim() ?? null,
+    website: url(tags.website || tags['contact:website']),
+    email: tags.email || tags['contact:email'] || null,
+    menuUrl: url(tags['website:menu'] || tags['menu:url'] || (tags.menu?.startsWith('http') ? tags.menu : undefined)),
+    openingHours: parseOpeningHours(tags.opening_hours),
+    services: servicesFrom(tags),
+    description: (tags['description:en'] || tags.description || null)?.slice(0, 1000) ?? null,
+    commonsFile: commons,
+    osmUrl: `https://www.openstreetmap.org/${element.type}/${element.id}`,
+  };
+}
+
+/* --------------------------------- Lookups --------------------------------- */
+
+export interface CityArea { name: string; displayName: string; latitude: number; longitude: number; bbox: [number, number, number, number] }
+
+/** Finds a city's boundary box with Nominatim. */
+export async function findCity(city: string, countryCode: string): Promise<CityArea | null> {
+  const params = new URLSearchParams({ q: city, countrycodes: countryCode.toLowerCase(), format: 'jsonv2', limit: '1', 'accept-language': 'en' });
+  const rows = await getJson<{ name: string; display_name: string; lat: string; lon: string; boundingbox: [string, string, string, string] }[]>(`${NOMINATIM}/search?${params}`);
+  const row = rows[0];
+  if (!row) return null;
+  const [south, north, west, east] = row.boundingbox.map(Number) as [number, number, number, number];
+  return { name: row.name || city, displayName: row.display_name, latitude: Number(row.lat), longitude: Number(row.lon), bbox: [south, west, north, east] };
+}
+
+/** Named places of one kind inside a box. */
+export async function searchPlaces(area: CityArea, kind: OsmKind, limit = 200): Promise<OsmCandidate[]> {
+  const [s, w, n, e] = area.bbox;
+  const query = `[out:json][timeout:60];nwr${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags ${Math.min(500, Math.max(1, limit))};`;
+  const data = await getJson<{ elements: OsmElement[] }>(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  const seen = new Set<string>();
+  return data.elements
+    .map(toCandidate)
+    .filter((c): c is OsmCandidate => !!c && !seen.has(`${slugify(c.name)}`) && !!seen.add(`${slugify(c.name)}`))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Fetches particular objects again by reference, for importing exactly what was previewed. */
+export async function fetchByRefs(refs: string[]): Promise<OsmCandidate[]> {
+  const ids = { node: [] as string[], way: [] as string[], relation: [] as string[] };
+  for (const ref of refs) {
+    const [type, id] = ref.split('/');
+    if ((type === 'node' || type === 'way' || type === 'relation') && /^\d+$/.test(id ?? '')) ids[type].push(id!);
+  }
+  const parts = (Object.keys(ids) as (keyof typeof ids)[]).filter((t) => ids[t].length).map((t) => `${t}(id:${ids[t].join(',')});`).join('');
+  if (!parts) return [];
+  const data = await getJson<{ elements: OsmElement[] }>(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:60];(${parts});out center tags;` }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+  return data.elements.map(toCandidate).filter((c): c is OsmCandidate => !!c);
+}
+
+/* -------------------------------- Photos -------------------------------- */
+
+export interface CommonsPhoto { file: string; url: string; thumb: string; credit: string; license: string; descriptionUrl: string }
+
+/** Only free licences: public domain, CC0, CC BY and CC BY-SA. Anything else is skipped. */
+export const FREE_LICENSE = /^(public domain|pd|cc0|cc[ -]by(-sa)?([ -][\d.]+)?)/i;
+const strip = (html?: string) => (html ?? '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+
+function photoFrom(page: { title: string; imageinfo?: { url: string; thumburl?: string; descriptionurl: string; extmetadata?: Record<string, { value: string }> }[] }): CommonsPhoto | null {
+  const info = page.imageinfo?.[0];
+  if (!info) return null;
+  const meta = info.extmetadata ?? {};
+  const license = strip(meta.LicenseShortName?.value) || strip(meta.License?.value);
+  if (!FREE_LICENSE.test(license)) return null;
+  const artist = strip(meta.Artist?.value) || 'Unknown author';
+  return { file: page.title, url: info.url, thumb: info.thumburl ?? info.url, license, descriptionUrl: info.descriptionurl, credit: `Photo: ${artist.slice(0, 120)}, ${license}, via Wikimedia Commons` };
+}
+
+const IMAGE_PROPS = { prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '1600', iiextmetadatafilter: 'Artist|LicenseShortName|License', format: 'json', origin: '*' };
+
+/** The photo the map itself links to, if it is freely licensed. */
+export async function commonsFile(file: string): Promise<CommonsPhoto | null> {
+  const params = new URLSearchParams({ action: 'query', titles: file, ...IMAGE_PROPS });
+  const data = await getJson<{ query?: { pages?: Record<string, Parameters<typeof photoFrom>[0]> } }>(`${COMMONS}?${params}`);
+  const page = Object.values(data.query?.pages ?? {})[0];
+  return page ? photoFrom(page) : null;
+}
+
+/** Candidate photos for a person to choose from — never attached automatically, since a search can match the wrong building. */
+export async function searchCommons(text: string, limit = 12): Promise<CommonsPhoto[]> {
+  const params = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `${text} filetype:bitmap`, gsrnamespace: '6', gsrlimit: String(Math.min(20, limit)), ...IMAGE_PROPS });
+  const data = await getJson<{ query?: { pages?: Record<string, Parameters<typeof photoFrom>[0]> } }>(`${COMMONS}?${params}`);
+  return Object.values(data.query?.pages ?? {}).map(photoFrom).filter((p): p is CommonsPhoto => !!p);
+}
+
+/* ------------------------------ Google Maps links ------------------------------ */
+
+/** Reads the coordinates from a Google Maps link (the "@lat,lng" or "!3d…!4d…" part). Short links (maps.app.goo.gl) must be opened first. */
+export function coordsFromMapsLink(link: string): { latitude: number; longitude: number } | null {
+  const text = decodeURIComponent(link.trim());
+  const pin = /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/.exec(text);
+  const at = /@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/.exec(text);
+  const query = /[?&](?:q|query|ll|destination)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/.exec(text);
+  const hit = pin ?? query ?? at;
+  if (!hit) return null;
+  const latitude = Number(hit[1]);
+  const longitude = Number(hit[2]);
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
+  return { latitude, longitude };
+}

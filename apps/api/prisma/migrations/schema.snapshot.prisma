@@ -1111,6 +1111,10 @@ model Place {
   lastVerifiedAt DateTime?
   /// Where publicly researched details came from, and when they were checked.
   sourceUrl      String?
+  /// Photo credit and licence, shown under the picture (e.g. "Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons").
+  imageCredit    String?
+  /// OpenStreetMap object this place was imported from, e.g. "node/123456". Prevents importing it twice.
+  osmRef         String?   @unique
   researchedAt   DateTime?
   sponsored      Boolean   @default(false)
   hiddenGem      Boolean   @default(false)

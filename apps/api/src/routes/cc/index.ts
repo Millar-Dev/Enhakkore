@@ -13,6 +13,7 @@ import { r8AdminRouter } from './r8Admin';
  * every route then checks the specific permission it needs.
  */
 import { announcementsRouter } from './announcements';
+import { placesImportRouter } from './placesImport';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -22,5 +23,6 @@ controlCentreRouter.use('/people', peopleRouter);
 controlCentreRouter.use(ccExperiencesRouter);
 controlCentreRouter.use(r8AdminRouter);
 controlCentreRouter.use(announcementsRouter);
+controlCentreRouter.use(placesImportRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

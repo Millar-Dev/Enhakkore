@@ -355,6 +355,7 @@ export const PLACE_RESOURCE: ResourceDef = {
     { name: 'lastVerifiedAt', label: 'Last verified on', type: 'date', section: 'Trust' },
     { name: 'sourceUrl', label: 'Public source used', type: 'url', section: 'Trust', help: 'For researched listings: where the details came from (the business’s own website or official page).' },
     { name: 'researchedAt', label: 'Source checked on', type: 'date', section: 'Trust' },
+    { name: 'imageCredit', label: 'Photo credit and licence', type: 'text', max: 300, section: 'Trust', help: 'Required for photos you did not take yourself, e.g. “Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons”.' },
     { name: 'sponsored', label: 'Sponsored listing', type: 'boolean', section: 'Trust', help: 'Shown with a “Sponsored” label.' },
     { name: 'managerId', label: 'Managed by (partner account)', type: 'user', section: 'Trust', help: 'A Business Partner or Property Manager who may edit this listing.' },
     { name: 'status', label: 'Status', type: 'select', options: opts(CONTENT_STATUSES), default: 'DRAFT', section: 'Visibility' },

@@ -607,6 +607,45 @@ SMS and WhatsApp messages to members are not connected.
 - **Voice input** writes what was heard into the box so the member can check it before sending.
 - Without `ANTHROPIC_API_KEY` Nia is in **search mode**: she answers greetings, finds real listings and reports the member's records, but cannot hold a free conversation.
 
+## 49. Adding real places from the map (OpenStreetMap)
+
+Menu → **Explore → Add places from the map**.
+
+**Import a city**
+1. Choose the country, type a city or town, and choose what to find:
+   - hotels, lodges, guesthouses, hostels and apartments;
+   - restaurants;
+   - cafés;
+   - bars, pubs, lounges and nightclubs;
+   - attractions.
+2. Press **Search**. You see every named place OpenStreetMap has there, with what the map knows about it:
+   - address, phone, website and menu link;
+   - opening hours;
+   - services such as Wi-Fi, outdoor seating, live music, pool or cuisine;
+   - whether it has a free photo.
+
+   Places already on Enhakkore are marked and cannot be added twice.
+3. Tick the ones you want (or **Select all shown**). Import them as **drafts** to check first, or **publish now**.
+
+What every imported place gets:
+- the exact map pin;
+- its category in Explore: Hotels, Lodges, Guesthouses, Hostels, Apartments, Restaurants, Cafes, Bars & lounges or Tourist attractions;
+- the label **Not yet verified**;
+- a credit linking to its map source.
+
+Imported places are real, never demo. Once you have confirmed the details with a business, change *Who provided these details* to **Verified by Enhakkore** in the listing.
+
+**Photos and map pins** (second tab)
+- **Find a free photo:** choose a place, then search Wikimedia Commons. Only freely licensed photos appear. Pick one that really shows the place and use it as the cover or add it to the gallery; the photographer's credit is saved and shown on the listing.
+- **Your own photos:** upload them in **Explore listings** → the place → Cover image / Gallery.
+- **Exact pin:** open the place in Google Maps, copy the full link from the browser's address bar, and paste it here. Only the coordinates are read. Short `maps.app.goo.gl` links must be opened first.
+
+**What is never copied.** Booking.com, Airbnb and Google listings, photos, reviews and prices belong to those companies and the owners. Copying them breaks their terms and copyright, so the importer never does it.
+
+**Menus.** A restaurant's own menu link comes in when the map has one. The full menu is added only when the restaurant gives it to you.
+
+**How much at once.** The public map services allow one search at a time. Work city by city; a search covers up to 500 places.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

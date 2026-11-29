@@ -43,6 +43,7 @@ export const MENU: MenuGroup[] = [
     title: 'Explore',
     items: [
       resource('places', 'Explore listings', 'hotels restaurants venues attractions businesses'),
+      { href: '/admin/places-import', label: 'Add places from the map', permission: 'places.create', keywords: 'import openstreetmap hotels lodges guesthouses restaurants bars lounges photos commons pin google maps' },
       { href: '/admin/enquiries?type=PARTNERSHIP', label: 'Business partnerships', permission: 'enquiries.view', keywords: 'list business apply promote' },
       resource('agreements', 'Partner agreements', 'commission sponsored referral contract'),
       resource('deals', 'Local deals', 'offers'),
