@@ -42,14 +42,21 @@ async function getJson<T>(url: string, init: RequestInit = {}, timeoutMs = 60_00
   return (await response.json()) as T;
 }
 
+/** The server that answered last is tried first next time (some refuse or time out for long stretches). */
+let preferred: string | null = null;
+
 /** Tries each Overpass server until one answers. */
 async function overpass<T>(query: string): Promise<T> {
   const errors: string[] = [];
-  for (const server of OVERPASS_SERVERS) {
+  const order = preferred ? [preferred, ...OVERPASS_SERVERS.filter((s) => s !== preferred)] : OVERPASS_SERVERS;
+  for (const server of order) {
     try {
-      return await getJson<T>(server, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 100_000);
+      const result = await getJson<T>(server, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 100_000);
+      preferred = server;
+      return result;
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
+      if (server === preferred) preferred = null;
     }
   }
   throw new Error(errors.join('; '));
