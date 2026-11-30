@@ -9,8 +9,9 @@ import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { readLink } from '../../services/linkReader';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, missingFields } from '../../services/placeImport';
-import { AUTO_IMPORT_KEY, AUTO_KINDS, autoImportState, nextCity, runAutoImportOnce, runGoogleMatchOnce } from '../../services/placesAutoImport';
+import { AUTO_IMPORT_KEY, AUTO_KINDS, autoImportState, nextCity, runAutoImportOnce, runFreePhotosOnce, runGoogleMatchOnce } from '../../services/placesAutoImport';
 import { googleEnabled } from '../../services/googlePlaces';
+import { DEMOS, LANDMARKS, runTanzaniaSeedOnce, tanzaniaSeedState } from '../../services/tanzaniaSeed';
 import { writeJsonSetting } from '../../lib/json';
 import { reverseGeocode, OSM_KINDS, type OsmCandidate, type OsmKind, commonsFile, coordsFromMapsLink, fetchByRefs, findCity, searchCommons, searchPlaces, type CityArea } from '../../services/osm';
 
@@ -404,5 +405,31 @@ placesImportRouter.post(
     assertPermission(req, 'places.create');
     if (!googleEnabled()) throw ApiError.unprocessable('Google Places is not connected. Add GOOGLE_MAPS_API_KEY to the API service.');
     res.json({ result: await runGoogleMatchOnce(25) });
+  }),
+);
+
+/** Looks for free photos (map tags, Wikidata, nearby Commons) for a batch of listings now. */
+placesImportRouter.post(
+  '/places-import/photos/run',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    res.json({ result: await runFreePhotosOnce(40) });
+  }),
+);
+
+/** Tanzania landmarks (checked on Wikidata) and demo listings: progress, and one step now. */
+placesImportRouter.get(
+  '/places-import/tanzania',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    const state = await tanzaniaSeedState();
+    res.json({ ...state, totals: { landmarks: LANDMARKS.length, demos: DEMOS.length } });
+  }),
+);
+placesImportRouter.post(
+  '/places-import/tanzania/run',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    res.json({ result: await runTanzaniaSeedOnce(12) });
   }),
 );

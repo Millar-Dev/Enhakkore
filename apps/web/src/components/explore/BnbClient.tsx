@@ -5,22 +5,35 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { BnbCard, type BnbPlace } from './BnbUI';
+import { BnbCard, BnbRow, type BnbPlace } from './BnbUI';
 
-/* ------------------------------ Wishlist heart ------------------------------ */
+/* ------------------------------ Wishlists ------------------------------ */
 
-/** The member's saved items, loaded once and shared by every heart on the page. */
-let savedCache: Set<string> | null = null;
-let savedLoading: Promise<Set<string>> | null = null;
+interface Wishlist { id: string; name: string; count: number; cover: string | null }
+interface SaveTarget { itemType: string; itemId: string; image?: string | null }
+
+/**
+ * The member's saved items (item → wishlist), loaded once and shared by every
+ * heart on the page, plus the one sheet and toast those hearts open.
+ */
+let savedCache: Map<string, string | null> | null = null;
+let savedLoading: Promise<Map<string, string | null>> | null = null;
 const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((fn) => fn());
 function loadSaved() {
   if (savedCache) return Promise.resolve(savedCache);
-  savedLoading ??= api.get<string[]>('/community/saved/ids').then((ids) => (savedCache = new Set(ids))).catch(() => (savedCache = new Set()));
+  savedLoading ??= api
+    .get<{ itemType: string; itemId: string; wishlistId: string | null }[]>('/community/saved')
+    .then((rows) => (savedCache = new Map(rows.map((r) => [`${r.itemType}:${r.itemId}`, r.wishlistId]))))
+    .catch(() => (savedCache = new Map()));
   return savedLoading;
 }
 
-/** The pink heart on a picture: tap to add to (or remove from) the wishlist. */
-export function WishHeart({ itemId, itemType = 'PLACE', size = 26, className = '' }: { itemId: string; itemType?: string; size?: number; className?: string }) {
+type HostEvent = { kind: 'sheet'; target: SaveTarget } | { kind: 'toast'; text: string; target?: SaveTarget; change?: boolean };
+let host: ((e: HostEvent) => void) | null = null;
+
+/** The pink heart on a picture. First save opens "Save to wishlist"; later saves go to the last list, with "Change". */
+export function WishHeart({ itemId, itemType = 'PLACE', image, size = 26, className = '' }: { itemId: string; itemType?: string; image?: string | null; size?: number; className?: string }) {
   const { status } = useSession();
   const router = useRouter();
   const key = `${itemType}:${itemId}`;
@@ -41,14 +54,23 @@ export function WishHeart({ itemId, itemType = 'PLACE', size = 26, className = '
         event.preventDefault();
         event.stopPropagation();
         if (status !== 'authenticated') return router.push(`/signin?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-        setSaved((v) => !v);
+        const was = saved;
+        setSaved(!was);
         try {
-          const r = await api.post<{ saved: boolean }>('/community/saved', { itemType, itemId });
-          const set = await loadSaved();
-          if (r.saved) set.add(key); else set.delete(key);
-          listeners.forEach((fn) => fn());
+          const r = await api.post<{ saved: boolean; wishlist?: { id: string; name: string } | null }>('/community/saved', { itemType, itemId });
+          const map = await loadSaved();
+          const target = { itemType, itemId, image };
+          if (r.saved) {
+            map.set(key, r.wishlist?.id ?? null);
+            if (!r.wishlist) host?.({ kind: 'sheet', target }); // no wishlist yet: choose or create one
+            else host?.({ kind: 'toast', text: `Saved to ${r.wishlist.name}`, target, change: true });
+          } else {
+            map.delete(key);
+            host?.({ kind: 'toast', text: 'Removed from your wishlist' });
+          }
+          notify();
         } catch {
-          setSaved((v) => !v);
+          setSaved(was);
         }
       }}
       className={`inline-flex h-11 w-11 items-center justify-center rounded-full transition active:scale-90 ${className}`}
@@ -58,6 +80,230 @@ export function WishHeart({ itemId, itemType = 'PLACE', size = 26, className = '
       </svg>
     </button>
   );
+}
+
+/**
+ * Mounted once per page: the "Save to wishlist" sheet (pick a list, or create
+ * one — it saves straight away) and the "Saved to … · Change" toast.
+ */
+export function WishlistHost() {
+  const [sheet, setSheet] = useState<SaveTarget | null>(null);
+  const [toast, setToast] = useState<{ text: string; target?: SaveTarget; change?: boolean } | null>(null);
+  const [lists, setLists] = useState<Wishlist[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const show = useCallback((t: { text: string; target?: SaveTarget; change?: boolean }) => {
+    setToast(t);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setToast(null), 5000);
+  }, []);
+  useEffect(() => {
+    host = (e) => {
+      if (e.kind === 'toast') return show(e);
+      setToast(null);
+      setSheet(e.target);
+      setCreating(false);
+      setName('');
+      setError('');
+      setLists(null);
+      void api.get<{ items: Wishlist[] }>('/community/wishlists').then((r) => { setLists(r.items); if (!r.items.length) setCreating(true); }).catch(() => setLists([]));
+    };
+    return () => { host = null; };
+  }, [show]);
+  useEffect(() => {
+    if (!sheet) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSheet(null);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [sheet]);
+
+  const choose = async (list: Wishlist) => {
+    if (!sheet || busy) return;
+    setBusy(true);
+    try {
+      await api.post('/community/saved', { itemType: sheet.itemType, itemId: sheet.itemId, wishlistId: list.id });
+      (await loadSaved()).set(`${sheet.itemType}:${sheet.itemId}`, list.id);
+      notify();
+      show({ text: `Saved to ${list.name}`, target: sheet, change: true });
+      setSheet(null);
+    } catch (e) {
+      setError((e as Error).message || 'Could not save. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const create = async () => {
+    if (!sheet || busy || !name.trim()) return;
+    setBusy(true);
+    try {
+      const r = await api.post<{ wishlist: { id: string; name: string } }>('/community/wishlists', { name: name.trim(), itemType: sheet.itemType, itemId: sheet.itemId });
+      (await loadSaved()).set(`${sheet.itemType}:${sheet.itemId}`, r.wishlist.id);
+      notify();
+      show({ text: `Saved to ${r.wishlist.name}`, target: sheet, change: true });
+      setSheet(null);
+    } catch (e) {
+      setError((e as Error).message || 'Could not create the wishlist.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {toast && (
+        <div role="status" className="fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-[70] flex justify-center px-4 md:bottom-8">
+          <div className="flex w-full max-w-sm items-center gap-3 rounded-xl bg-white p-2.5 pr-4 text-[#222] shadow-[0_8px_28px_rgba(0,0,0,0.28)]">
+            {toast.target?.image ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={toast.target.image} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />
+            ) : null}
+            <p className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{toast.text}</p>
+            {toast.change && toast.target && (
+              <button type="button" onClick={() => host?.({ kind: 'sheet', target: toast.target! })} className="min-h-11 shrink-0 px-1 text-[0.9375rem] font-semibold underline underline-offset-2">Change</button>
+            )}
+          </div>
+        </div>
+      )}
+      {sheet && (
+        <div className="bnb fixed inset-0 z-[80] flex items-end justify-center bg-black/50 md:items-center" onClick={() => setSheet(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="wish-title" onClick={(e) => e.stopPropagation()} className="flex max-h-[88svh] w-full flex-col rounded-t-3xl bg-white text-[#222] shadow-2xl md:max-w-[34rem] md:rounded-3xl">
+            <div className="relative flex h-16 shrink-0 items-center justify-center border-b border-[#ebebeb] px-14">
+              <button type="button" aria-label={creating && lists?.length ? 'Back' : 'Close'} onClick={() => (creating && lists?.length ? setCreating(false) : setSheet(null))} className="absolute left-3 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#f7f7f7]">
+                {creating && lists?.length ? (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+                )}
+              </button>
+              <h2 id="wish-title" className="text-base font-semibold">{creating ? 'Create wishlist' : 'Save to wishlist'}</h2>
+            </div>
+            {creating ? (
+              <form className="flex flex-1 flex-col p-6" onSubmit={(e) => { e.preventDefault(); void create(); }}>
+                <label className="block rounded-xl border-2 border-[#222] px-3 pb-2 pt-1.5">
+                  <span className="block text-xs text-[#717171]">Name</span>
+                  <input autoFocus value={name} maxLength={50} onChange={(e) => setName(e.target.value)} className="w-full bg-transparent text-base outline-none" />
+                </label>
+                <p className="mt-2 text-xs text-[#717171]">{name.length}/50 characters</p>
+                {error && <p className="mt-2 text-sm text-[#c13515]">{error}</p>}
+                <div className="mt-auto flex items-center justify-between gap-3 border-t border-[#ebebeb] pt-4">
+                  <button type="button" onClick={() => setName('')} className="min-h-11 px-2 text-[0.9375rem] font-semibold underline">Clear</button>
+                  <button type="submit" disabled={!name.trim() || busy} className="min-h-12 rounded-lg bg-[#222] px-6 text-[0.9375rem] font-semibold text-white disabled:bg-[#dddddd]">{busy ? 'Creating…' : 'Create'}</button>
+                </div>
+              </form>
+            ) : (
+              <>
+                <div className="flex-1 overflow-y-auto p-6">
+                  {lists === null ? (
+                    <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3">{[0, 1, 2].map((i) => <li key={i} className="aspect-square animate-pulse rounded-xl bg-[#f2f2f2]" />)}</ul>
+                  ) : (
+                    <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3">
+                      {lists.map((list) => (
+                        <li key={list.id}>
+                          <button type="button" disabled={busy} onClick={() => void choose(list)} className="group block w-full text-left">
+                            <span className="block aspect-square overflow-hidden rounded-xl bg-[#f2f2f2] shadow-[0_2px_10px_rgba(0,0,0,0.12)]">
+                              {list.cover ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={list.cover} alt="" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
+                              ) : null}
+                            </span>
+                            <span className="mt-2 block truncate text-[0.9375rem] font-semibold">{list.name}</span>
+                            <span className="block text-sm text-[#717171]">{list.count} saved</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {error && <p className="mt-3 text-sm text-[#c13515]">{error}</p>}
+                </div>
+                <div className="shrink-0 border-t border-[#ebebeb] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
+                  <button type="button" onClick={() => { setCreating(true); setError(''); }} className="min-h-12 w-full rounded-lg bg-[#222] text-[0.9375rem] font-semibold text-white">Create wishlist</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ------------------------------ Recently viewed & for you ------------------------------ */
+
+const RECENT_KEY = 'enh.recentPlaces';
+type Recent = BnbPlace & { viewedAt: number };
+function readRecent(): Recent[] {
+  try {
+    const rows = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as Recent[];
+    return Array.isArray(rows) ? rows.filter((r) => r && r.id && r.slug) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** On a listing: remembers it (in this browser only) for "Recently viewed" and "Because you viewed". */
+export function RememberView({ place }: { place: BnbPlace }) {
+  useEffect(() => {
+    if (!place.coverImage) return;
+    try {
+      const keep: Recent = { id: place.id, slug: place.slug, name: place.name, coverImage: place.coverImage, category: place.category ?? null, city: place.city ? { name: place.city.name } : null, infoSource: place.infoSource, isDemo: place.isDemo, viewedAt: Date.now() };
+      localStorage.setItem(RECENT_KEY, JSON.stringify([keep, ...readRecent().filter((r) => r.id !== place.id)].slice(0, 24)));
+    } catch {
+      /* storage blocked: nothing to remember */
+    }
+  }, [place]);
+  return null;
+}
+
+/**
+ * The rows that follow what this visitor opened: "Recently viewed" and
+ * "Because you viewed …" (more of the same subcategory). In a category, only
+ * that category's places count.
+ */
+export function PersonalRows({ section, rowItemClass }: { section?: string; rowItemClass: string }) {
+  const [recent, setRecent] = useState<Recent[]>([]);
+  const [similar, setSimilar] = useState<{ basis: Recent; items: BnbPlace[] } | null>(null);
+  useEffect(() => {
+    const rows = readRecent().filter((r) => !section || r.category?.group === section || r.category?.section === section);
+    setRecent(rows);
+    const basis = rows.find((r) => r.category?.slug);
+    if (!basis?.category) return;
+    const seen = new Set(rows.map((r) => r.id));
+    const params = new URLSearchParams({ category: basis.category.slug, pageSize: '16', sort: 'recent' });
+    fetch(`${API_URL}/public/places?${params}`)
+      .then((r) => r.json() as Promise<{ items: BnbPlace[] }>)
+      .then((d) => {
+        const items = d.items.filter((p) => !seen.has(p.id)).slice(0, 10);
+        if (items.length >= 2) setSimilar({ basis, items });
+      })
+      .catch(() => undefined);
+  }, [section]);
+  return (
+    <>
+      {recent.length > 0 && (
+        <BnbRow title="Recently viewed">
+          {recent.slice(0, 10).map((p) => <li key={p.id} className={rowItemClass}><BnbCard place={p} heart={<WishHeart itemId={p.id} image={p.coverImage} />} /></li>)}
+        </BnbRow>
+      )}
+      {similar && (
+        <BnbRow title={`Because you viewed ${similar.basis.name ?? 'a place'}`} href={`/explore?${similar.basis.category?.group ? `section=${similar.basis.category.group}&` : ''}category=${similar.basis.category!.slug}`}>
+          {similar.items.map((p) => <li key={p.id} className={rowItemClass}><BnbCard place={p} heart={<WishHeart itemId={p.id} image={p.coverImage} />} /></li>)}
+        </BnbRow>
+      )}
+    </>
+  );
+}
+
+/** Keeps the chosen chip in view when the chip row scrolls sideways. */
+export function ChipRow({ label, className, children }: { label: string; className: string; children: React.ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const on = ref.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    on?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, []);
+  return <nav ref={ref} aria-label={label} className={className}>{children}</nav>;
 }
 
 /* ------------------------------ Endless scrolling ------------------------------ */
@@ -101,7 +347,7 @@ export function InfiniteFeed({ initial, total, query, big = false }: { initial: 
   return (
     <>
       <ul className={big ? 'grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'}>
-        {items.map((p) => <li key={p.id}><BnbCard place={p} heart={<WishHeart itemId={p.id} />} big={big} /></li>)}
+        {items.map((p) => <li key={p.id}><BnbCard place={p} heart={<WishHeart itemId={p.id} image={p.coverImage} />} big={big} /></li>)}
       </ul>
       <div ref={sentinel} aria-hidden className="h-4" />
       {busy && <p className="py-6 text-center text-sm text-[#717171]">Loading more places…</p>}

@@ -23,7 +23,7 @@ import { textContains } from '../lib/search';
 import { toPublic, type Row } from '../services/resources/engine';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { getSettings } from '../services/settings';
-import { rankByPopularity } from '../services/popularity';
+import { popularityScores, rankByPopularity } from '../services/popularity';
 import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
@@ -335,6 +335,13 @@ publicRouter.get(
     if (cuisine) and.push({ OR: [{ category: { name: textContains(cuisine) } }, { summary: textContains(cuisine) }, { menu: textContains(cuisine) }] });
     const price = str(req.query.price);
     if (price) and.push({ priceRange: price });
+    // Trending: only places with real engagement (views, saves, shares, enquiries) in recent weeks.
+    let trendingOrder: string[] | null = null;
+    if (str(req.query.sort) === 'trending') {
+      const scores = await popularityScores('PLACE');
+      trendingOrder = [...scores.entries()].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).slice(0, 300).map(([id]) => id);
+      and.push({ id: { in: trendingOrder } });
+    }
     const where = { AND: and };
     const [rows, total] = await Promise.all([
       prisma.place.findMany({
@@ -345,13 +352,17 @@ publicRouter.get(
             ? [{ publishedAt: 'desc' }]
             : [{ featured: 'desc' }, { name: 'asc' }],
         // Rating order is worked out over every match, then paged.
-        skip: str(req.query.sort) === 'rating' ? 0 : page.skip,
-        take: str(req.query.sort) === 'rating' ? 500 : page.take,
+        skip: str(req.query.sort) === 'rating' || trendingOrder ? 0 : page.skip,
+        take: str(req.query.sort) === 'rating' || trendingOrder ? 500 : page.take,
       }),
       prisma.place.count({ where }),
     ]);
     // Sponsored listings are labelled and never ranked by popularity; organic order comes from real engagement.
     let ordered = str(req.query.sort) === 'popular' ? await rankByPopularity('PLACE', rows) : rows;
+    if (trendingOrder) {
+      const rank = new Map(trendingOrder.map((id, i) => [id, i]));
+      ordered = [...rows].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)).slice(page.skip, page.skip + page.take);
+    }
     // Rating: the average of published member reviews only. Places without reviews come last, unrated.
     const ratings = await prisma.placeReview.groupBy({ by: ['placeId'], where: { placeId: { in: rows.map((row) => row.id) }, status: 'PUBLISHED' }, _avg: { rating: true }, _count: { _all: true } });
     const rated = new Map(ratings.map((row) => [row.placeId, { rating: Math.round((row._avg.rating ?? 0) * 10) / 10, count: row._count._all }]));

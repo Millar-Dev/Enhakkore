@@ -355,6 +355,10 @@ function AutoImport() {
           <p className="mt-3 rounded-xl bg-[color:var(--color-cream)] p-3 text-sm">Not connected. Add <code>GOOGLE_MAPS_API_KEY</code> to the API service on Render (Settings → Environment), then redeploy. Until then only listings with their own photos appear.</p>
         )}
       </Panel>
+      <Panel title="Free photos and Tanzania landmarks">
+        <p className="text-sm text-ink-soft">Every few minutes the server also looks for <strong>free photos</strong> for listings without one: the photo the map links to, the place’s Wikidata image, or a Wikimedia Commons photo taken within 300 m whose title names the place. It also lists well-known <strong>Tanzanian landmarks</strong> (national parks, beaches, heritage sites) — only when Wikidata places them in Tanzania and has a free photo — and labelled <strong>demo</strong> stays, food spots and venues that cannot be booked.</p>
+        <TanzaniaSeed onMessage={setMessage} />
+      </Panel>
       <Panel title="Progress">
         <p className="text-sm text-ink-soft">{data.totals.imported} imported listings live ({data.totals.unverified} not yet verified) · {data.citiesDone} towns done · next: {data.next ? `${data.next.name} (${data.next.country}, about ${data.next.population.toLocaleString()} people)` : 'nothing left for these settings'}{data.settings.lastRunAt ? ` · last run ${new Date(data.settings.lastRunAt).toLocaleString()}` : ''}</p>
         <p className="mt-1 text-xs text-ink-muted">The import runs while the API is awake. On the free hosting plan it sleeps when nobody visits, so progress pauses then.</p>
@@ -403,5 +407,33 @@ function MissingInfo() {
         </ul>
       )}
     </Panel>
+  );
+}
+
+/** Progress of the landmarks and demo listings, with buttons to run a step now. */
+function TanzaniaSeed({ onMessage }: { onMessage: (text: string) => void }) {
+  const [state, setState] = useState<{ landmarks: Record<string, string>; demos: Record<string, string>; totals: { landmarks: number; demos: number }; lastError?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.get<NonNullable<typeof state>>('/cc/places-import/tanzania').then(setState).catch(() => undefined);
+  useEffect(() => { void load(); }, []);
+  const count = (rec: Record<string, string>, v: string) => Object.values(rec).filter((x) => x === v).length;
+  const run = async (path: string, done: (r: Record<string, number | string | null>) => string) => {
+    setBusy(true);
+    try { const r = await api.post<{ result: Record<string, number | string | null> }>(path); onMessage(done(r.result)); await load(); } catch (e) { onMessage(e instanceof ApiError ? e.message : 'Failed.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-3">
+      {state && (
+        <p className="text-sm">
+          Landmarks: <strong>{count(state.landmarks, 'listed')}</strong> listed, {count(state.landmarks, 'skipped')} skipped (no free photo), {state.totals.landmarks - Object.keys(state.landmarks).length} to check ·
+          Demos: <strong>{count(state.demos, 'listed')}</strong> of {state.totals.demos}
+          {state.lastError ? <span className="text-danger"> · last problem: {state.lastError}</span> : null}
+        </p>
+      )}
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" disabled={busy} className={btn.secondary} onClick={() => void run('/cc/places-import/photos/run', (r) => `Checked ${r.checked} listings; found free photos for ${r.found}.`)}>Find free photos now</button>
+        <button type="button" disabled={busy} className={btn.secondary} onClick={() => void run('/cc/places-import/tanzania/run', (r) => (r.error ? `Stopped: ${r.error}` : `Listed ${r.listed}, skipped ${r.skipped}; ${r.remaining} to go.`))}>Add the next landmarks and demos</button>
+      </div>
+    </div>
   );
 }

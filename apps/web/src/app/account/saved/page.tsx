@@ -13,25 +13,73 @@ interface Saved {
   title: string;
   href: string;
   image: string | null;
+  wishlistId: string | null;
 }
+interface List { id: string; name: string; count: number; cover: string | null }
 
 const LABEL: Record<string, string> = { TRIP: 'Trip', PLACE: 'Place', EXPERIENCE: 'Experience', EVENT: 'Event', ACTIVITY: 'Activity', COUNTRY: 'Destination', CITY: 'Destination' };
 const GROUP: Record<string, string> = { TRIP: 'TRIP', PLACE: 'PLACE', EVENT: 'EVENT', ACTIVITY: 'ACTIVITY', EXPERIENCE: 'ACTIVITY', COUNTRY: 'TRIP', CITY: 'TRIP' };
 
-/** Wishlist: picture cards of saved listings. Each card opens the original listing; the heart unsaves it. */
+/**
+ * Wishlists: the member's named lists (cover, name, how many saved), then the
+ * picture cards of what is in the chosen list. Each card opens the listing;
+ * the heart unsaves it. Lists can be renamed or deleted.
+ */
 export default function WishlistPage() {
   const [items, setItems] = useState<Saved[] | null>(null);
+  const [lists, setLists] = useState<List[]>([]);
+  const [open, setOpen] = useState<string | null>(null); // a wishlist id, 'NONE' for unsorted, or null for all
   const [tab, setTab] = useState<'ALL' | 'TRIP' | 'PLACE' | 'EVENT' | 'ACTIVITY'>('ALL');
-  const load = () => api.get<Saved[]>('/community/saved').then(setItems).catch(() => setItems([]));
+  const [note, setNote] = useState('');
+  const load = () => {
+    void api.get<Saved[]>('/community/saved').then(setItems).catch(() => setItems([]));
+    void api.get<{ items: List[] }>('/community/wishlists').then((r) => setLists(r.items)).catch(() => setLists([]));
+  };
   useEffect(() => {
-    void load();
+    load();
   }, []);
-  const count = (key: string) => (items ?? []).filter((item) => GROUP[item.itemType] === key).length;
-  const shown = (items ?? []).filter((item) => tab === 'ALL' || GROUP[item.itemType] === tab);
-  const tabs = [{ key: 'ALL' as const, label: 'All', count: items?.length }, ...(['TRIP', 'PLACE', 'EVENT', 'ACTIVITY'] as const).map((key) => ({ key, label: { TRIP: 'Trips', PLACE: 'Places', EVENT: 'Events', ACTIVITY: 'Activities' }[key], count: count(key) })).filter((tabItem) => tabItem.count > 0)];
+  const inList = (items ?? []).filter((item) => (open === null ? true : open === 'NONE' ? !item.wishlistId : item.wishlistId === open));
+  const unsorted = (items ?? []).filter((item) => !item.wishlistId).length;
+  const current = lists.find((l) => l.id === open);
+  const count = (key: string) => inList.filter((item) => GROUP[item.itemType] === key).length;
+  const shown = inList.filter((item) => tab === 'ALL' || GROUP[item.itemType] === tab);
+  const tabs = [{ key: 'ALL' as const, label: 'All', count: inList.length }, ...(['TRIP', 'PLACE', 'EVENT', 'ACTIVITY'] as const).map((key) => ({ key, label: { TRIP: 'Trips', PLACE: 'Places', EVENT: 'Events', ACTIVITY: 'Activities' }[key], count: count(key) })).filter((tabItem) => tabItem.count > 0)];
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Wishlist">
-      {items && items.length > 0 && <FilterTabs value={tab} onChange={setTab} tabs={tabs} />}
+      {lists.length > 0 && (
+        <ul className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Your wishlists">
+          {[{ id: '', name: 'Everything', count: items?.length ?? 0, cover: items?.find((i) => i.image)?.image ?? null }, ...lists, ...(unsorted ? [{ id: 'NONE', name: 'Not in a list', count: unsorted, cover: items?.find((i) => !i.wishlistId && i.image)?.image ?? null }] : [])].map((l) => {
+            const on = (open ?? '') === l.id;
+            return (
+              <li key={l.id || 'all'}>
+                <button type="button" aria-pressed={on} onClick={() => { setOpen(l.id || null); setTab('ALL'); }} className="block w-full text-left">
+                  <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-[#0b2342] ${on ? 'ring-2 ring-clay-400' : 'ring-1 ring-line'}`}>
+                    {l.cover && <SmartImage src={l.cover} alt="" fill sizes="(max-width: 640px) 50vw, 20vw" className="object-cover" />}
+                  </span>
+                  <span className="mt-2 block truncate text-sm font-bold">{l.name}</span>
+                  <span className="block text-xs text-ink-muted">{l.count} saved</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {current && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <h2 className="mr-auto text-lg font-bold">{current.name}</h2>
+          <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-line" onClick={async () => {
+            const name = window.prompt('Rename this wishlist', current.name)?.trim();
+            if (!name) return;
+            await api.patch(`/community/wishlists/${current.id}`, { name }).then(load).catch((e: Error) => setNote(e.message));
+          }}>Rename</button>
+          <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold text-[#c0392b] ring-1 ring-line" onClick={async () => {
+            if (!window.confirm(`Delete “${current.name}” and the ${current.count} saved in it?`)) return;
+            await api.delete(`/community/wishlists/${current.id}`).then(() => { setOpen(null); load(); }).catch((e: Error) => setNote(e.message));
+          }}>Delete</button>
+        </div>
+      )}
+      {note && <p className="mb-3 text-sm text-[#c0392b]">{note}</p>}
+      {inList.length > 0 && <FilterTabs value={tab} onChange={setTab} tabs={tabs} />}
       {items === null ? <Loading /> : items.length === 0 ? (
         <EmptyNote text="Your saved places and experiences will appear here." links={[{ href: '/discovery', label: 'Discover' }, { href: '/explore', label: 'Explore places' }]} />
       ) : (

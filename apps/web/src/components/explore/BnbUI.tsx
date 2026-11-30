@@ -13,7 +13,7 @@ export interface BnbPlace {
   name?: string;
   title?: string;
   coverImage?: string | null;
-  category?: { name: string; slug: string; section?: string | null } | null;
+  category?: { name: string; slug: string; section?: string | null; group?: string | null } | null;
   city?: { name: string } | null;
   country?: { name: string } | null;
   area?: string | null;
@@ -22,6 +22,7 @@ export interface BnbPlace {
   hiddenGem?: boolean;
   memberRating?: { rating: number; count: number } | null;
   photoSource?: 'OWN' | 'GOOGLE' | null;
+  isDemo?: boolean;
 }
 
 /** "Hotels" → "Hotel", "Parks & gardens" → "Park", for "Hotel in Arusha". */
@@ -35,15 +36,15 @@ export const kindOf = (p: BnbPlace) => SINGULAR[p.category?.name ?? ''] ?? p.cat
 
 export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace; heart?: ReactNode; big?: boolean; width?: string }) {
   const where = place.city?.name ?? place.area ?? place.country?.name ?? '';
-  const badge = place.infoSource === 'VERIFIED' ? 'Verified' : place.hiddenGem ? 'Hidden gem' : null;
+  const badge = place.isDemo ? 'Demo' : place.infoSource === 'VERIFIED' ? 'Verified' : place.hiddenGem ? 'Hidden gem' : null;
   return (
-    <Link href={`/explore/${place.slug}`} className="group block" style={width ? { width } : undefined}>
+    <Link href={`/explore/${place.slug}`} prefetch={false} className="group block" style={width ? { width } : undefined}>
       <div className={`relative overflow-hidden rounded-2xl bg-[#f2f2f2] ${big ? 'aspect-[20/19]' : 'aspect-square'}`}>
         {place.coverImage && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={place.coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
         )}
-        {badge && <span className="absolute left-3 top-3 rounded-full bg-white/95 px-3 py-1 text-[0.75rem] font-semibold text-[#222] shadow-sm">{badge}</span>}
+        {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-[#222] text-white' : 'bg-white/95 text-[#222]'}`}>{badge}</span>}
         {heart && <span className="absolute right-1.5 top-1.5">{heart}</span>}
       </div>
       <div className="mt-2.5 space-y-0.5 text-[0.9375rem] leading-snug">
@@ -52,7 +53,7 @@ export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace;
         <p className="flex items-center gap-1 text-[#717171]">
           {place.priceRange ? <span className="text-[#222]">{place.priceRange}</span> : null}
           {place.priceRange && place.memberRating ? <span aria-hidden>·</span> : null}
-          {place.memberRating ? <span className="text-[#222]">★ {place.memberRating.rating.toFixed(2)}</span> : !place.priceRange ? <span>{place.infoSource === 'VERIFIED' ? 'Verified by Enhakkore' : 'New on Enhakkore'}</span> : null}
+          {place.memberRating ? <span className="text-[#222]">★ {place.memberRating.rating.toFixed(2)}</span> : !place.priceRange ? <span>{place.isDemo ? 'Example listing' : place.infoSource === 'VERIFIED' ? 'Verified by Enhakkore' : 'New on Enhakkore'}</span> : null}
         </p>
       </div>
     </Link>
@@ -91,5 +92,24 @@ export function BnbIcon({ name, size = 22 }: { name: string; size?: number }) {
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[name] ?? ICONS.ALL}
     </svg>
+  );
+}
+
+/** A town tile for "Destinations for you": its picture and how many places are listed. */
+export function DestinationCard({ name, href, image, count }: { name: string; href: string; image: string | null; count: number }) {
+  return (
+    <Link href={href} prefetch={false} className="group block">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#f2f2f2]">
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
+        )}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden />
+        <span className="absolute inset-x-3 bottom-3 text-white">
+          <span className="block truncate text-[1.05rem] font-semibold leading-tight">{name}</span>
+          <span className="block text-[0.8125rem] text-white/85">{count} place{count === 1 ? '' : 's'}</span>
+        </span>
+      </div>
+    </Link>
   );
 }

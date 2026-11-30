@@ -845,6 +845,18 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Airbnb.** Airbnb's listings and photos cannot be copied (their terms, and the photos belong to the hosts). "Airbnb stays" is a subcategory for stays whose owners list them with Enhakkore: with their own photos, and their Airbnb link as the booking link.
 
+## 60. Explore rows, wishlists, free photos and Tanzania listings
+
+**Rows that follow what is tapped.** Explore's home shows, in order: *Recently viewed* (what this visitor opened, kept only in their own browser), *Because you viewed …* (more of the same subcategory), *Destinations for you* (towns with the most listings, each with one of its pictures), *Trending on Enhakkore* (only places with real views, saves, shares or enquiries in the last weeks; the row is hidden until there are at least three), then rows per town. Tap a category and every row is about that category; tap a subcategory (e.g. Restaurants) and the rows become "Restaurants in Zanzibar", "Restaurants in Arusha" and so on. There is no "available this weekend" row: Enhakkore has no live availability, so it never claims any.
+
+**Faster category taps.** A tapped category shows a grey outline at once while its places load. Place cards no longer pre-load in the background, which used to queue dozens of requests ahead of the category you tapped.
+
+**Wishlists (members).** The first heart opens *Save to wishlist*: pick a list (cover picture, name, "N saved") or *Create wishlist* — the place is saved as soon as the list is made. Later hearts save to the last list used and show "Saved to … · Change"; *Change* moves it to another list. Account Centre → Wishlist shows each list; open one to see its places, rename it or delete it (deleting removes what was saved in it). Lists are private to the member.
+
+**Free photos (automatic).** Every few minutes the server looks for a freely licensed photo for listings without one: the photo the map links to, the place's Wikidata image, or a Wikimedia Commons photo taken within 300 m whose title names the place. Each place is checked once. The credit is shown on the listing. *Places import → Free photos and Tanzania landmarks → Find free photos now* runs a batch at once.
+
+**Tanzania landmarks and demos.** The server also lists well-known Tanzanian places — national parks, beaches, heritage sites, markets, viewpoints — but only when Wikidata places them in Tanzania with coordinates and a free photo. They are marked "Not yet verified" and carry no fees or opening hours. It also adds about 25 **demo** stays, food spots and venues, titled "(demo)", with a black *Demo* badge, an "Example listing" line and a notice; they cannot be enquired about or booked, and their photos are credited Commons pictures that do not show the demo business. To remove demos later, use the Places list filter for demo records and archive them.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

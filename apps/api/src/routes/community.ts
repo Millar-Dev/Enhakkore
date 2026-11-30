@@ -849,22 +849,24 @@ communityRouter.get(
     const ids = (type: string) => rows.filter((row) => row.itemType === type).map((row) => row.itemId);
     const [trips, places, experiences, events, activities, countries, cities] = await Promise.all([
       prisma.trip.findMany({ where: { id: { in: ids('TRIP') } }, select: { id: true, title: true, slug: true, heroImage: true } }),
-      prisma.place.findMany({ where: { id: { in: ids('PLACE') }, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, coverImage: true } }),
+      prisma.place.findMany({ where: { id: { in: ids('PLACE') }, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, coverImage: true, googlePhotoCount: true } }),
       prisma.experience.findMany({ where: { id: { in: ids('EXPERIENCE') }, status: 'PUBLISHED' }, select: { id: true, title: true, slug: true, coverImage: true } }),
       prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, poster: true, startsAt: true } }),
       prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, coverImage: true, startsAt: true } }),
       prisma.country.findMany({ where: { id: { in: ids('COUNTRY') } }, select: { id: true, name: true, slug: true, heroImage: true } }),
       prisma.city.findMany({ where: { id: { in: ids('CITY') } }, select: { id: true, name: true, slug: true, heroImage: true, country: { select: { slug: true, name: true } } } }),
     ]);
+    const listOf = new Map(rows.map((row) => [`${row.itemType}:${row.itemId}`, row.wishlistId]));
+    const withList = <T extends { itemType: string; itemId: string }>(item: T) => ({ ...item, wishlistId: listOf.get(`${item.itemType}:${item.itemId}`) ?? null });
     res.json([
       ...trips.map((row) => ({ itemType: 'TRIP', itemId: row.id, title: row.title, href: `/travel/${row.slug}`, image: row.heroImage })),
-      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/explore/${row.slug}`, image: row.coverImage })),
+      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/explore/${row.slug}`, image: row.coverImage ?? (row.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${row.slug}/photo/0?w=600` : null) })),
       ...experiences.map((row) => ({ itemType: 'EXPERIENCE', itemId: row.id, title: row.title, href: `/experiences/${row.slug}`, image: row.coverImage })),
       ...events.map((row) => ({ itemType: 'EVENT', itemId: row.id, title: row.title, href: `/events/${row.slug}`, image: row.poster })),
       ...activities.map((row) => ({ itemType: 'ACTIVITY', itemId: row.id, title: row.title, href: `/activities/${row.slug}`, image: row.coverImage })),
       ...countries.map((row) => ({ itemType: 'COUNTRY', itemId: row.id, title: row.name, href: `/destinations/${row.slug}`, image: row.heroImage })),
       ...cities.map((row) => ({ itemType: 'CITY', itemId: row.id, title: `${row.name}, ${row.country.name}`, href: `/destinations/${row.country.slug}/${row.slug}`, image: row.heroImage })),
-    ]);
+    ].map(withList));
   }),
 );
 
@@ -873,16 +875,83 @@ communityRouter.post(
   requireAuth,
   socialLimiter,
   route(async (req, res) => {
-    const input = z.object({ itemType: z.enum(SAVE_TYPES), itemId: z.string().min(5).max(60) }).parse(req.body);
+    const { wishlistId, ...input } = z.object({ itemType: z.enum(SAVE_TYPES), itemId: z.string().min(5).max(60), wishlistId: z.string().min(5).max(40).optional() }).parse(req.body);
+    const list = wishlistId ? await prisma.wishlist.findFirst({ where: { id: wishlistId, userId: req.auth!.id } }) : null;
+    if (wishlistId && !list) throw ApiError.notFound('That wishlist was not found.');
     const existing = await prisma.savedItem.findUnique({ where: { userId_itemType_itemId: { userId: req.auth!.id, ...input } } });
     if (existing) {
+      // Saved already: a named list moves it there ("Change"); otherwise the heart removes it.
+      if (list && existing.wishlistId !== list.id) {
+        await prisma.savedItem.update({ where: { id: existing.id }, data: { wishlistId: list.id } });
+        await prisma.wishlist.update({ where: { id: list.id }, data: { updatedAt: new Date() } });
+        return res.json({ saved: true, wishlist: { id: list.id, name: list.name } });
+      }
+      if (list) return res.json({ saved: true, wishlist: { id: list.id, name: list.name } });
       await prisma.savedItem.delete({ where: { id: existing.id } });
       return res.json({ saved: false });
     }
     if (await prisma.savedItem.count({ where: { userId: req.auth!.id } }) >= 500) throw ApiError.unprocessable('Your wishlist is full.');
-    await prisma.savedItem.create({ data: { userId: req.auth!.id, ...input } });
+    // No list named: the one used most recently.
+    const target = list ?? (await prisma.wishlist.findFirst({ where: { userId: req.auth!.id }, orderBy: { updatedAt: 'desc' } }));
+    await prisma.savedItem.create({ data: { userId: req.auth!.id, ...input, wishlistId: target?.id ?? null } });
+    if (target) await prisma.wishlist.update({ where: { id: target.id }, data: { updatedAt: new Date() } });
     await recordActivity({ userId: req.auth!.id, action: 'SAVED', title: `Saved a ${input.itemType.toLowerCase()} to your wishlist`, link: '/account/saved', subjectType: input.itemType, subjectId: input.itemId });
-    res.status(201).json({ saved: true });
+    res.status(201).json({ saved: true, wishlist: target ? { id: target.id, name: target.name } : null });
+  }),
+);
+
+/** The member's wishlists, newest activity first, each with its cover picture and count. */
+communityRouter.get(
+  '/wishlists',
+  requireAuth,
+  route(async (req, res) => {
+    const lists = await prisma.wishlist.findMany({ where: { userId: req.auth!.id }, orderBy: { updatedAt: 'desc' }, include: { items: { orderBy: { createdAt: 'desc' }, take: 1 }, _count: { select: { items: true } } } });
+    const placeIds = lists.flatMap((l) => l.items.filter((i) => i.itemType === 'PLACE').map((i) => i.itemId));
+    const places = new Map((await prisma.place.findMany({ where: { id: { in: placeIds } }, select: { id: true, slug: true, coverImage: true, googlePhotoCount: true } })).map((p) => [p.id, p]));
+    const cover = (item?: { itemType: string; itemId: string }) => {
+      const p = item?.itemType === 'PLACE' ? places.get(item.itemId) : null;
+      return p ? p.coverImage ?? (p.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${p.slug}/photo/0?w=600` : null) : null;
+    };
+    res.json({ items: lists.map((l) => ({ id: l.id, name: l.name, count: l._count.items, cover: cover(l.items[0]), updatedAt: l.updatedAt })) });
+  }),
+);
+
+communityRouter.post(
+  '/wishlists',
+  requireAuth,
+  socialLimiter,
+  route(async (req, res) => {
+    const { name, itemType, itemId } = z.object({ name: z.string().trim().min(1, 'Give your wishlist a name.').max(50), itemType: z.enum(SAVE_TYPES).optional(), itemId: z.string().min(5).max(60).optional() }).parse(req.body);
+    if ((await prisma.wishlist.count({ where: { userId: req.auth!.id } })) >= 50) throw ApiError.unprocessable('You have 50 wishlists already.');
+    const list = await prisma.wishlist.create({ data: { userId: req.auth!.id, name } });
+    // Created from a heart: the place goes straight into the new list.
+    if (itemType && itemId) {
+      await prisma.savedItem.upsert({ where: { userId_itemType_itemId: { userId: req.auth!.id, itemType, itemId } }, create: { userId: req.auth!.id, itemType, itemId, wishlistId: list.id }, update: { wishlistId: list.id } });
+    }
+    res.status(201).json({ wishlist: { id: list.id, name: list.name }, saved: !!(itemType && itemId) });
+  }),
+);
+
+communityRouter.patch(
+  '/wishlists/:id',
+  requireAuth,
+  route(async (req, res) => {
+    const { name } = z.object({ name: z.string().trim().min(1).max(50) }).parse(req.body);
+    const updated = await prisma.wishlist.updateMany({ where: { id: req.params.id, userId: req.auth!.id }, data: { name } });
+    if (!updated.count) throw ApiError.notFound();
+    res.json({ ok: true });
+  }),
+);
+
+/** Deleting a wishlist removes the places saved in it. */
+communityRouter.delete(
+  '/wishlists/:id',
+  requireAuth,
+  route(async (req, res) => {
+    const list = await prisma.wishlist.findFirst({ where: { id: req.params.id, userId: req.auth!.id } });
+    if (!list) throw ApiError.notFound();
+    await prisma.$transaction([prisma.savedItem.deleteMany({ where: { wishlistId: list.id } }), prisma.wishlist.delete({ where: { id: list.id } })]);
+    res.json({ ok: true });
   }),
 );
 

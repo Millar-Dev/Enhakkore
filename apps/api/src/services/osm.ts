@@ -194,6 +194,8 @@ export interface OsmCandidate {
   services: string[];
   description: string | null;
   commonsFile: string | null;
+  /** Wikidata item (e.g. Q12345), whose chosen image is a reliable photo of this exact place. */
+  wikidata: string | null;
   osmUrl: string;
 }
 
@@ -229,6 +231,7 @@ export function toCandidate(element: OsmElement): OsmCandidate | null {
     services: servicesFrom(tags),
     description: (tags['description:en'] || tags.description || null)?.slice(0, 1000) ?? null,
     commonsFile: commons,
+    wikidata: /^Q\d+$/.test(tags.wikidata ?? '') ? tags.wikidata! : null,
     osmUrl: `https://www.openstreetmap.org/${element.type}/${element.id}`,
   };
 }
@@ -330,6 +333,66 @@ export async function searchCommons(text: string, limit = 12): Promise<CommonsPh
   const params = new URLSearchParams({ action: 'query', generator: 'search', gsrsearch: `${text} filetype:bitmap`, gsrnamespace: '6', gsrlimit: String(Math.min(20, limit)), ...IMAGE_PROPS });
   const data = await getJson<{ query?: { pages?: Record<string, Parameters<typeof photoFrom>[0]> } }>(`${COMMONS}?${params}`);
   return Object.values(data.query?.pages ?? {}).map(photoFrom).filter((p): p is CommonsPhoto => !!p);
+}
+
+const WIKIDATA = 'https://www.wikidata.org/w/api.php';
+
+/** The image Wikidata records for an item (property P18): a curated photo of that exact place. */
+export async function wikidataImage(qid: string): Promise<CommonsPhoto | null> {
+  const params = new URLSearchParams({ action: 'wbgetclaims', entity: qid, property: 'P18', format: 'json' });
+  const data = await getJson<{ claims?: { P18?: { mainsnak?: { datavalue?: { value?: string } } }[] } }>(`${WIKIDATA}?${params}`);
+  const file = data.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
+  return file ? commonsFile(`File:${file}`) : null;
+}
+
+const words = (v: string) => v.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').split(' ').filter((w) => w.length > 2 && !['the', 'and', 'hotel', 'restaurant', 'bar', 'cafe', 'lodge', 'park'].includes(w));
+
+/**
+ * A freely licensed photo taken within 300 m whose title names the place
+ * (every distinctive word of the name). Strict on purpose: no match is better
+ * than a photo of the wrong building.
+ */
+export async function commonsNearby(latitude: number, longitude: number, name: string): Promise<CommonsPhoto | null> {
+  const need = words(name);
+  if (!need.length) return null;
+  const params = new URLSearchParams({ action: 'query', generator: 'geosearch', ggscoord: `${latitude}|${longitude}`, ggsradius: '300', ggsnamespace: '6', ggslimit: '30', ...IMAGE_PROPS });
+  const data = await getJson<{ query?: { pages?: Record<string, Parameters<typeof photoFrom>[0]> } }>(`${COMMONS}?${params}`);
+  for (const page of Object.values(data.query?.pages ?? {})) {
+    const have = new Set(words(page.title));
+    if (need.every((w) => have.has(w))) {
+      const photo = photoFrom(page);
+      if (photo) return photo;
+    }
+  }
+  return null;
+}
+
+type WikidataClaim = { mainsnak?: { datavalue?: { value?: unknown } } };
+export interface WikidataPlace { id: string; label: string; description: string | null; latitude: number; longitude: number; image: string | null; country: string | null }
+
+/**
+ * Looks a place up on Wikidata by name and returns the first match in the
+ * given country (P17) that has coordinates (P625). Used for well-known
+ * landmarks, so the location and photo come from the record, not a guess.
+ */
+export async function wikidataFind(name: string, countryQid: string): Promise<WikidataPlace | null> {
+  const search = await getJson<{ search?: { id: string }[] }>(`${WIKIDATA}?${new URLSearchParams({ action: 'wbsearchentities', search: name, language: 'en', type: 'item', limit: '6', format: 'json' })}`);
+  const ids = (search.search ?? []).map((r) => r.id);
+  if (!ids.length) return null;
+  const data = await getJson<{ entities?: Record<string, { labels?: { en?: { value: string } }; descriptions?: { en?: { value: string } }; claims?: Record<string, WikidataClaim[]> }> }>(
+    `${WIKIDATA}?${new URLSearchParams({ action: 'wbgetentities', ids: ids.join('|'), props: 'labels|descriptions|claims', languages: 'en', format: 'json' })}`,
+  );
+  for (const id of ids) {
+    const e = data.entities?.[id];
+    if (!e?.claims) continue;
+    const countries = (e.claims.P17 ?? []).map((c) => (c.mainsnak?.datavalue?.value as { id?: string } | undefined)?.id);
+    if (!countries.includes(countryQid)) continue;
+    const coord = e.claims.P625?.[0]?.mainsnak?.datavalue?.value as { latitude?: number; longitude?: number } | undefined;
+    if (typeof coord?.latitude !== 'number' || typeof coord.longitude !== 'number') continue;
+    const image = e.claims.P18?.[0]?.mainsnak?.datavalue?.value;
+    return { id, label: e.labels?.en?.value ?? name, description: e.descriptions?.en?.value ?? null, latitude: coord.latitude, longitude: coord.longitude, image: typeof image === 'string' ? image : null, country: countryQid };
+  }
+  return null;
 }
 
 /* ------------------------------ Google Maps links ------------------------------ */

@@ -3,7 +3,7 @@ import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { readLink } from './linkReader';
-import { commonsFile, type CityArea, type OsmCandidate } from './osm';
+import { commonsFile, commonsNearby, fetchByRefs, wikidataImage, type CityArea, type OsmCandidate } from './osm';
 
 /**
  * Turning an OpenStreetMap place into an Explore listing. Shared by the team's
@@ -51,6 +51,7 @@ export async function createPlaceFromCandidate(
   if (await prisma.place.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
   let photo: Awaited<ReturnType<typeof commonsFile>> = null;
   if (opts.withPhotos && c.commonsFile) photo = await commonsFile(c.commonsFile).catch(() => null);
+  if (opts.withPhotos && !photo && c.wikidata) photo = await wikidataImage(c.wikidata).catch(() => null);
   const where = [c.area, opts.city.name].filter(Boolean).join(', ');
   const kind = SINGULAR[c.category];
   return prisma.place.create({
@@ -81,6 +82,8 @@ export async function createPlaceFromCandidate(
       sourceUrl: c.osmUrl,
       researchedAt: new Date(),
       osmRef: c.osmRef,
+      wikidataId: c.wikidata,
+      photoCheckedAt: photo ? new Date() : null,
       isDemo: false,
       status: opts.publish ? 'PUBLISHED' : 'DRAFT',
       publishedAt: opts.publish ? new Date() : null,
@@ -131,4 +134,34 @@ export function missingFields(p: { phone: string | null; website: string | null;
   if (!p.coverImage) out.push('Photo');
   if (!p.description || (p.description.includes(GENERIC_DESCRIPTION_MARK) && !p.description.includes('own website'))) out.push('Description');
   return out;
+}
+
+/**
+ * Finds a free photo for published places that have none: the photo the map
+ * links to, the place's Wikidata image, or a nearby Commons photo that names
+ * it. Each place is checked once (photoCheckedAt).
+ */
+export async function findFreePhotos(limit = 40) {
+  const rows = await prisma.place.findMany({ where: { status: 'PUBLISHED', coverImage: null, photoCheckedAt: null }, orderBy: [{ featured: 'desc' }, { publishedAt: 'desc' }], take: limit });
+  if (!rows.length) return { checked: 0, found: 0 };
+  // The map's own tags (photo, Wikidata) for imported places, in one request.
+  const tagged = new Map<string, OsmCandidate>();
+  const refs = rows.map((r) => r.osmRef).filter((r): r is string => !!r);
+  if (refs.length) for (const c of await fetchByRefs(refs).catch(() => [])) tagged.set(c.osmRef, c);
+  let found = 0;
+  for (const row of rows) {
+    const c = row.osmRef ? tagged.get(row.osmRef) : undefined;
+    let photo: Awaited<ReturnType<typeof commonsFile>> = null;
+    try {
+      if (c?.commonsFile) photo = await commonsFile(c.commonsFile);
+      const qid = c?.wikidata ?? row.wikidataId;
+      if (!photo && qid) photo = await wikidataImage(qid);
+      if (!photo && row.latitude !== null && row.longitude !== null) photo = await commonsNearby(row.latitude, row.longitude, row.name);
+    } catch {
+      continue; // the photo services were unreachable: try this place again next time
+    }
+    await prisma.place.update({ where: { id: row.id }, data: { photoCheckedAt: new Date(), ...(c?.wikidata ? { wikidataId: c.wikidata } : {}), ...(photo ? { coverImage: photo.thumb, imageCredit: photo.credit } : {}) } });
+    if (photo) found += 1;
+  }
+  return { checked: rows.length, found };
 }

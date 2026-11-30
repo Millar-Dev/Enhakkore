@@ -129,6 +129,7 @@ model User {
   @@index([role])
   @@index([status])
   @@index([country, city])
+  wishlists Wishlist[]
 }
 
 /// A pending "forgot password" link.
@@ -1125,6 +1126,10 @@ model Place {
   /// VERIFIED | BUSINESS_SUBMITTED | UNVERIFIED
   /// Google Places: only the place ID is stored (Google allows keeping it);
   /// photos and their credits are fetched live when shown.
+  /// Wikidata item of the place (from the map), used to find its free photo.
+  wikidataId       String?
+  /// When the free-photo search (Wikidata / Wikimedia Commons) last ran for this place.
+  photoCheckedAt   DateTime?
   googlePlaceId    String?
   googlePhotoCount Int       @default(0)
   googleCheckedAt  DateTime?
@@ -1604,16 +1609,34 @@ model Report {
 
 /// Wishlist: any listing a member wants to come back to.
 model SavedItem {
-  id        String   @id @default(cuid())
-  userId    String
+  id         String   @id @default(cuid())
+  userId     String
   /// TRIP | PLACE | EXPERIENCE | EVENT | ACTIVITY | COUNTRY | CITY
-  itemType  String
-  itemId    String
-  createdAt DateTime @default(now())
+  itemType   String
+  itemId     String
+  /// The member's named wishlist ("Zanzibar trip"). Null for items saved before wishlists existed.
+  wishlistId String?
+  createdAt  DateTime @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  wishlist Wishlist? @relation(fields: [wishlistId], references: [id], onDelete: SetNull)
 
   @@unique([userId, itemType, itemId])
+  @@index([wishlistId])
+}
+
+/// A member's named wishlist, like "Mwanza 2025".
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items SavedItem[]
+
+  @@index([userId])
 }
 
 // ---------------------------------------------------------------------------

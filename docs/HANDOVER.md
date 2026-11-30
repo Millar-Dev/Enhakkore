@@ -626,6 +626,23 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R17 — Explore rows, named wishlists, free photos, Tanzania landmarks and demos
+
+- **API**:
+  - Migration `wishlists_photos`: `Wishlist` model, `SavedItem.wishlistId` (SetNull), `Place.wikidataId`, `Place.photoCheckedAt`.
+  - `community.ts`: `GET/POST /community/wishlists`, `PATCH/DELETE /community/wishlists/:id`; `POST /community/saved` takes `wishlistId` (moves a saved item) and returns the list it went to (the most recently used list by default); `GET /community/saved` items carry `wishlistId`.
+  - `osm.ts`: `wikidataImage(qid)`, `commonsNearby(lat, lng, name)` (300 m, every distinctive word of the name in the file title), `wikidataFind(name, countryQid)`; `OsmCandidate.wikidata`.
+  - `placeImport.findFreePhotos()` and `placesAutoImport.runFreePhotosOnce()` on the import timer; `POST /cc/places-import/photos/run`.
+  - `services/tanzaniaSeed.ts`: `LANDMARKS` (checked on Wikidata: Tanzania, coordinates, free photo) and `DEMOS` (isDemo, "(demo)", bookingMode NONE, Commons photo); progress in setting `places.tanzaniaSeed`; runs from the timer until done; `GET /cc/places-import/tanzania`, `POST /cc/places-import/tanzania/run`.
+  - `/public/places?sort=trending`: places ranked by engagement score (no freshness boost), only those with a score.
+- **Web**:
+  - `BnbClient`: `WishHeart` (first save → sheet, later → toast with Change), `WishlistHost` (sheet + toast, mounted on Explore and listing pages), `RememberView`, `PersonalRows` (Recently viewed, Because you viewed), `ChipRow` (keeps the chosen chip in view).
+  - `BnbUI`: `DestinationCard`, Demo badge, cards with `prefetch={false}`.
+  - Explore rows follow section/subcategory; `explore/loading.tsx` and `explore/[slug]/loading.tsx` skeletons; subcategory chips with vertical room (no clipping).
+  - Account Centre Wishlist grouped by list (rename, delete). Admin import page panel for free photos and Tanzania seed.
+  - Demo listing pages show "Demo listing — an example only" instead of the enquire bar.
+- **Tests**: `tests/r17.test.ts`; e2e harness `e2e-r17.js` (17 checks).
+
 ## R16 — Airbnb-style Explore, photos-only listings, Google Places photos
 
 - **Shared**: `EXPLORE_SECTIONS` kinds gain "Airbnb stays", "National parks", "Parks & gardens", "Beaches", "Museums & heritage", "Viewpoints" and "Zoos & wildlife". Bootstrap `explore-kinds.v16` creates the missing PLACE categories.

@@ -3,8 +3,9 @@ import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { citiesOf } from '../routes/geo';
 import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
-import { cityFor, createPlaceFromCandidate, enrichFromWebsite } from './placeImport';
+import { cityFor, createPlaceFromCandidate, enrichFromWebsite, findFreePhotos } from './placeImport';
 import { googleEnabled, matchPlacesBatch } from './googlePlaces';
+import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -181,6 +182,24 @@ export async function runGoogleMatchOnce(batch = 15) {
   return result;
 }
 
+/** Free photos (map tags, Wikidata, nearby Commons) for listings that have none. */
+export async function runFreePhotosOnce(batch = 40) {
+  const result = await findFreePhotos(batch);
+  if (result.checked) console.log(`[photos] checked ${result.checked} listings, found free photos for ${result.found}`);
+  return result;
+}
+
+/** Tanzania landmarks and demo listings, a few at a time until all are done. */
+async function seedWhileUnfinished() {
+  try {
+    const state = await tanzaniaSeedState();
+    if (Object.keys(state.landmarks).length >= LANDMARKS.length && Object.keys(state.demos).length >= DEMOS.length) return;
+    await runTanzaniaSeedOnce(10);
+  } catch (e) {
+    console.error('[tanzania]', e);
+  }
+}
+
 let timer: NodeJS.Timeout | null = null;
 /** One city every few minutes while the API is awake. */
 export function startAutoImport(intervalMs = 4 * 60 * 1000) {
@@ -188,6 +207,10 @@ export function startAutoImport(intervalMs = 4 * 60 * 1000) {
   timer = setInterval(() => {
     void runAutoImportOnce().catch((e) => console.error('[places]', e));
     void runGoogleMatchOnce().catch((e) => console.error('[google]', e));
+    void runFreePhotosOnce().catch((e) => console.error('[photos]', e));
+    void seedWhileUnfinished();
   }, intervalMs);
+  setTimeout(() => void seedWhileUnfinished(), 30_000);
   setTimeout(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), 60_000);
+  setTimeout(() => void runFreePhotosOnce().catch((e) => console.error('[photos]', e)), 20_000);
 }

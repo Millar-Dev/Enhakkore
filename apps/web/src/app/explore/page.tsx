@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { EXPLORE_SECTIONS } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { ExploreGlobe } from '@/components/maps/ExploreGlobe';
-import { InfiniteFeed, WishHeart } from '@/components/explore/BnbClient';
-import { BnbCard, BnbIcon, BnbRow, ROW_ITEM, type BnbPlace } from '@/components/explore/BnbUI';
+import { ChipRow, InfiniteFeed, PersonalRows, WishHeart, WishlistHost } from '@/components/explore/BnbClient';
+import { BnbCard, BnbIcon, BnbRow, DestinationCard, ROW_ITEM, type BnbPlace } from '@/components/explore/BnbUI';
 import { getCatalogue, getList, pick } from '@/lib/public';
 
 export const metadata: Metadata = {
@@ -65,20 +65,30 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
   const chosenSub = subcategories.find((c) => c.slug === params.category);
   const query: Record<string, string> = Object.fromEntries(Object.entries({ section: active?.key, category: params.category, q: params.q, country: params.country, city: params.city }).filter(([, v]) => !!v)) as Record<string, string>;
 
-  // Home of Explore: rows by category and town, then everything.
-  const showRows = !params.category && !params.q && !params.city;
+  // Rows follow what was clicked: everything, one category, or one subcategory.
+  // A town or a search shows the plain list.
+  const showRows = !params.q && !params.city;
   const rowSections = active ? [active] : EXPLORE_SECTIONS;
-  const [feed, ...sectionSamples] = await Promise.all([
+  const scope = { ...(params.country ? { country: params.country } : {}), ...(chosenSub ? { category: chosenSub.slug } : {}) };
+  const [feed, trending, ...sectionSamples] = await Promise.all([
     getList<Place>('/public/places', { ...query, pageSize: '24', sort: 'recent' }),
-    ...(showRows ? rowSections.map((s) => getList<Place>('/public/places', { section: s.key, pageSize: '60', ...(params.country ? { country: params.country } : {}) })) : []),
+    showRows ? getList<Place>('/public/places', { ...scope, ...(active ? { section: active.key } : {}), pageSize: '12', sort: 'trending' }) : null,
+    ...(showRows ? rowSections.map((s) => getList<Place>('/public/places', { section: s.key, pageSize: '60', ...scope })) : []),
   ]);
+  const sample = sectionSamples.flatMap((r) => r?.items ?? []);
+  const label = chosenSub ? chosenSub.name : active ? SHORT[active.key]! : null;
   const rows = showRows
     ? rowSections.flatMap((s, i) => {
         const items = sectionSamples[i]?.items ?? [];
-        const cities = byCity(items).slice(0, active ? 4 : 2);
-        const out = cities.map((c) => ({ key: `${s.key}-${c.name}`, title: ROW_TITLE[s.key]!(c.name), href: `/explore?section=${s.key}${c.slug ? `&city=${c.slug}` : ''}`, items: c.items.slice(0, 10) }));
-        // In one category, also a row for each subcategory that has places.
-        if (active) {
+        const cities = byCity(items, chosenSub ? 2 : 3).slice(0, active ? 5 : 2);
+        const out = cities.map((c) => ({
+          key: `${s.key}-${c.name}`,
+          title: chosenSub ? `${chosenSub.name} in ${c.name}` : ROW_TITLE[s.key]!(c.name),
+          href: `/explore?section=${s.key}${chosenSub ? `&category=${chosenSub.slug}` : ''}${c.slug ? `&city=${c.slug}` : ''}`,
+          items: c.items.slice(0, 10),
+        }));
+        // In one category, also a row for each of its subcategories that has places.
+        if (active && !chosenSub) {
           for (const sub of subcategories) {
             const its = items.filter((p) => p.category?.slug === sub.slug);
             if (its.length >= 2) out.push({ key: `sub-${sub.slug}`, title: sub.name, href: `/explore?section=${s.key}&category=${sub.slug}`, items: its.slice(0, 10) });
@@ -87,6 +97,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
         return out;
       })
     : [];
+  // "Destinations for you": the towns with the most listings here, each with one of its pictures.
+  const destinations = showRows ? byCity(sample, 2).slice(0, 10) : [];
+  const trendingItems = (trending?.items ?? []).filter((p) => p.coverImage);
   const chipHref = (section?: string) => (section ? `/explore?section=${section}` : '/explore');
 
   return (
@@ -100,7 +113,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input name="q" defaultValue={params.q ?? ''} placeholder="Start your search" aria-label="Search places" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] font-semibold text-[#222] outline-none placeholder:text-[#222]" />
             </form>
-            <nav aria-label="Categories" className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
+            <ChipRow label="Categories" className="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 py-1.5">
               {[{ key: '', label: 'All' }, ...EXPLORE_SECTIONS.map((s) => ({ key: s.key, label: s.label }))].map((s) => {
                 const on = (active?.key ?? '') === s.key;
                 return (
@@ -110,24 +123,45 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
                   </Link>
                 );
               })}
-            </nav>
+            </ChipRow>
             {active && subcategories.length > 0 && (
-              <nav aria-label={`${active.label} types`} className="no-scrollbar mt-1 flex gap-2 overflow-x-auto pb-1">
-                <Link href={chipHref(active.key)} className={`inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-medium ${!chosenSub ? 'bg-[#f2f2f2] text-[#222] ring-1 ring-[#222]' : 'text-[#717171] hover:bg-[#f7f7f7]'}`}>All {SHORT[active.key]!.toLowerCase()}</Link>
+              // Its own row with room above and below, so no chip is cut off under the categories.
+              <ChipRow label={`${active.label} types`} className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1.5">
+                <Link href={chipHref(active.key)} aria-current={!chosenSub ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium ${!chosenSub ? 'border-[#222] bg-[#f7f7f7] text-[#222]' : 'border-transparent text-[#717171] hover:bg-[#f7f7f7]'}`}>All {SHORT[active.key]!.toLowerCase()}</Link>
                 {subcategories.map((c) => (
-                  <Link key={c.slug} href={`/explore?section=${active.key}&category=${c.slug}`} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-medium ${chosenSub?.slug === c.slug ? 'bg-[#f2f2f2] text-[#222] ring-1 ring-[#222]' : 'text-[#717171] hover:bg-[#f7f7f7]'}`}>
+                  <Link key={c.slug} href={`/explore?section=${active.key}&category=${c.slug}`} aria-current={chosenSub?.slug === c.slug ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[0.8125rem] font-medium ${chosenSub?.slug === c.slug ? 'border-[#222] bg-[#f7f7f7] text-[#222]' : 'border-transparent text-[#717171] hover:bg-[#f7f7f7]'}`}>
                     {c.icon && <span aria-hidden>{c.icon}</span>}{c.name}
                   </Link>
                 ))}
-              </nav>
+              </ChipRow>
             )}
           </div>
         </div>
 
         <div className="mx-auto max-w-[90rem] px-4 pb-10 pt-4 sm:px-6 lg:px-10">
+          {showRows && <PersonalRows section={active?.key} rowItemClass={ROW_ITEM} />}
+          {destinations.length >= 2 && (
+            <BnbRow title={label ? `Destinations for ${label.toLowerCase()}` : 'Destinations for you'}>
+              {destinations.map((d) => (
+                <li key={d.name} className={ROW_ITEM}>
+                  <DestinationCard
+                    name={d.name}
+                    count={d.items.length}
+                    image={d.items.find((p) => p.coverImage)?.coverImage ?? null}
+                    href={`/explore?${new URLSearchParams({ ...(active ? { section: active.key } : {}), ...(chosenSub ? { category: chosenSub.slug } : {}), ...(d.slug ? { city: d.slug } : {}) })}`}
+                  />
+                </li>
+              ))}
+            </BnbRow>
+          )}
+          {trendingItems.length >= 3 && (
+            <BnbRow title={label ? `Trending: ${label.toLowerCase()}` : 'Trending on Enhakkore'}>
+              {trendingItems.slice(0, 10).map((p) => <li key={p.id} className={ROW_ITEM}><BnbCard place={p} heart={<WishHeart itemId={p.id} image={p.coverImage} />} /></li>)}
+            </BnbRow>
+          )}
           {rows.map((row) => (
             <BnbRow key={row.key} title={row.title} href={row.href}>
-              {row.items.map((p) => <li key={p.id} className={ROW_ITEM}><BnbCard place={p} heart={<WishHeart itemId={p.id} />} /></li>)}
+              {row.items.map((p) => <li key={p.id} className={ROW_ITEM}><BnbCard place={p} heart={<WishHeart itemId={p.id} image={p.coverImage} />} /></li>)}
             </BnbRow>
           ))}
 
@@ -147,6 +181,7 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             )}
           </section>
         </div>
+        <WishlistHost />
       </div>
     </PublicShell>
   );

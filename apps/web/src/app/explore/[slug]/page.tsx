@@ -13,7 +13,7 @@ import { SocialIcon } from '@/components/site/SocialIcon';
 import { HotelEnquiryForm, RestaurantReservationForm, VenueEnquiryForm } from '@/components/public/Reservations';
 import { ShareButton, TrackView } from '@/components/public/Track';
 import { apiGet } from '@/lib/api';
-import { PhotoCarousel } from '@/components/explore/BnbClient';
+import { PhotoCarousel, RememberView, WishlistHost } from '@/components/explore/BnbClient';
 import { kindOf } from '@/components/explore/BnbUI';
 import { placeLabel, type Listing } from '@/lib/public';
 import { getSite, waHref } from '@/lib/site';
@@ -272,8 +272,13 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
         </aside>
       </section>
 
-      {/* Phones: call, WhatsApp and enquire always within reach. */}
+      <WishlistHost />
+      <RememberView place={{ id: place.id, slug: String(place.slug), name: String(place.name), coverImage: photos[0] ?? null, category: place.category as never, city: place.city as never, infoSource: place.infoSource as string, isDemo: !!place.isDemo }} />
+      {/* Phones: call, WhatsApp and enquire always within reach (never on a demo listing). */}
       <div className="h-24 md:hidden" aria-hidden />
+      {place.isDemo ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm font-semibold text-[#222] backdrop-blur md:hidden">Demo listing — an example only, it cannot be booked</div>
+      ) : (
       <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {place.phone ? (
           <a href={`tel:${String(place.phone).replace(/\s/g, '')}`} className="flex h-12 w-14 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-acacia-700">
@@ -287,6 +292,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           {enquiryType === 'ROOM' ? 'Enquire / book' : enquiryType === 'TABLE' ? 'Reserve a table' : 'Enquire'}
         </a>
       </div>
+      )}
       </div>
     </PublicShell>
   );
