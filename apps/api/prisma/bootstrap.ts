@@ -1026,6 +1026,7 @@ async function main() {
   await once('gaming-games.v13', moreGames);
   await once('demo-events.v14', demoEvents);
   await once('explore-kinds.v16', exploreKinds);
+  await once('own-photos.v16', ownPhotos);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1198,6 +1199,17 @@ async function starterCommunities() {
  * the control centre (Events) once real events are listed.
  */
 /** Every Explore subcategory exists as a category (Airbnb stays, national parks, gardens…). Existing ones are untouched. */
+/** Freely licensed photos the project already holds, for the listings they show (credit kept). Only where a listing has no photo. */
+async function ownPhotos() {
+  const pairs: { name: string; src: string; credit: string }[] = [
+    { name: 'Arusha Cultural Heritage Centre', src: '/packages/arusha/cultural-heritage-centre.webp', credit: 'Photo: George Lamson, CC BY-SA 2.0, via Wikimedia Commons' },
+  ];
+  for (const p of pairs) {
+    const place = await prisma.place.findFirst({ where: { name: p.name, coverImage: null } });
+    if (place) await prisma.place.update({ where: { id: place.id }, data: { coverImage: p.src, imageCredit: p.credit } });
+  }
+}
+
 async function exploreKinds() {
   const icons: Record<string, string> = { 'Airbnb stays': '🏠', Apartments: '🏢', Hotels: '🏨', Lodges: '🛖', 'National parks': '🦁', 'Parks & gardens': '🌳', Beaches: '🏖️', 'Museums & heritage': '🏛️', Viewpoints: '🌄', 'Zoos & wildlife': '🦒', 'Bars & lounges': '🍸', Cafes: '☕', Restaurants: '🍽️' };
   for (const section of EXPLORE_SECTIONS) {
