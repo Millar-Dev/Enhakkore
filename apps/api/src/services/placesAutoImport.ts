@@ -75,6 +75,15 @@ export function boxAround(lat: number, lng: number, population: number): CityAre
   return [lat - dLat, lng - dLng, lat + dLat, lng + dLng];
 }
 
+/** One box for small towns; a 2×2 grid for big ones. */
+export function tilesOf(bbox: CityArea['bbox'], population: number): CityArea['bbox'][] {
+  if (population < 300_000) return [bbox];
+  const [s, w, n, e] = bbox;
+  const midLat = (s + n) / 2;
+  const midLng = (w + e) / 2;
+  return [[midLat, w, n, midLng], [midLat, midLng, n, e], [s, w, midLat, midLng], [s, midLng, midLat, e]];
+}
+
 let running = false;
 
 /** Imports one city. Returns what happened, or null when there was nothing to do. */
@@ -96,7 +105,12 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
     const city = await cityFor(country.id, target.name, area);
     const newIds: string[] = [];
     for (const kind of state.kinds.filter((k) => k in OSM_KINDS)) {
-      const found = await searchPlaces(area, kind, state.perKind);
+      // Big towns are searched in four smaller squares: one huge query is what busy servers give up on.
+      const found = [];
+      for (const tile of tilesOf(area.bbox, target.population)) {
+        found.push(...(await searchPlaces({ ...area, bbox: tile }, kind, state.perKind)));
+        if (found.length >= state.perKind * 2) break;
+      }
       for (const c of found.slice(0, state.perKind)) {
         const place = await createPlaceFromCandidate(c, { countryId: country.id, city, publish: state.publish, withPhotos: true });
         if (place) {

@@ -38,7 +38,10 @@ async function getJson<T>(url: string, init: RequestInit = {}, timeoutMs = 60_00
     console.error('[osm]', host, why);
     throw new Error(`${host}: ${why}`);
   }
-  if (!response.ok) throw new Error(`${host} answered ${response.status}`);
+  if (!response.ok) {
+    console.error('[osm]', host, 'answered', response.status);
+    throw new Error(`${host} answered ${response.status}`);
+  }
   return (await response.json()) as T;
 }
 
