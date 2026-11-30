@@ -60,7 +60,8 @@ export function nextCity(state: AutoImportState): { country: string; name: strin
       const d = state.done[`${code}|${c.name}`];
       // A town that failed waits a while before its next try; others go ahead meanwhile.
       if (d?.retry && d.retryAfter && Date.parse(d.retryAfter) > Date.now()) continue;
-      if (!d || d.retry) return { country: code, name: c.name, lat: c.lat, lng: c.lng, population: c.population };
+      // Failures recorded before retries waited (fewer than six tries) are tried again too.
+      if (!d || d.retry || (d.error && (d.attempts ?? 1) < 6)) return { country: code, name: c.name, lat: c.lat, lng: c.lng, population: c.population };
     }
   }
   return null;
