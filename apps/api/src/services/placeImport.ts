@@ -31,7 +31,7 @@ export async function placeCategory(name: string, section: string) {
   );
 }
 
-const SINGULAR: Record<string, string> = { Hotels: 'hotel', Lodges: 'lodge', Guesthouses: 'guesthouse', Hostels: 'hostel', Apartments: 'apartment', Restaurants: 'restaurant', Cafes: 'café', 'Bars & lounges': 'bar and lounge', 'Tourist attractions': 'place to visit', 'Places worth visiting': 'place to visit' };
+const SINGULAR: Record<string, string> = { Hotels: 'hotel', Lodges: 'lodge', Guesthouses: 'guesthouse', Hostels: 'hostel', Apartments: 'apartment', Restaurants: 'restaurant', Cafes: 'café', 'Bars & lounges': 'bar and lounge', 'Tourist attractions': 'place to visit', 'Places worth visiting': 'place to visit', 'National parks': 'national park', 'Parks & gardens': 'park', Beaches: 'beach', 'Museums & heritage': 'museum', Viewpoints: 'viewpoint', 'Zoos & wildlife': 'zoo', Nature: 'nature area', Entertainment: 'place to visit' };
 
 /** The wording every imported listing starts with, so the team can spot what still needs a real description. */
 export const GENERIC_DESCRIPTION_MARK = 'These details come from OpenStreetMap and have not yet been verified by Enhakkore';

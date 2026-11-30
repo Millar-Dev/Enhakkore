@@ -18,7 +18,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
-import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_SUBCATEGORIES, slugify } from '@enhakkore/shared';
+import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_SUBCATEGORIES, EXPLORE_SECTIONS, slugify } from '@enhakkore/shared';
 
 const prisma = new PrismaClient();
 
@@ -1025,6 +1025,7 @@ async function main() {
   await once('gaming-hub.v12', gamingHubGames);
   await once('gaming-games.v13', moreGames);
   await once('demo-events.v14', demoEvents);
+  await once('explore-kinds.v16', exploreKinds);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1196,6 +1197,22 @@ async function starterCommunities() {
  * uses example venues, and cannot be registered for. Delete or replace them in
  * the control centre (Events) once real events are listed.
  */
+/** Every Explore subcategory exists as a category (Airbnb stays, national parks, gardens…). Existing ones are untouched. */
+async function exploreKinds() {
+  const icons: Record<string, string> = { 'Airbnb stays': '🏠', Apartments: '🏢', Hotels: '🏨', Lodges: '🛖', 'National parks': '🦁', 'Parks & gardens': '🌳', Beaches: '🏖️', 'Museums & heritage': '🏛️', Viewpoints: '🌄', 'Zoos & wildlife': '🦒', 'Bars & lounges': '🍸', Cafes: '☕', Restaurants: '🍽️' };
+  for (const section of EXPLORE_SECTIONS) {
+    for (const [index, name] of section.kinds.entries()) {
+      const slug = slugify(name);
+      const found = await prisma.category.findFirst({ where: { kind: 'PLACE', OR: [{ slug }, { name }] } });
+      if (found) {
+        if (!found.section) await prisma.category.update({ where: { id: found.id }, data: { section: section.key } });
+        continue;
+      }
+      await prisma.category.create({ data: { kind: 'PLACE', name, slug, section: section.key, group: section.label, icon: icons[name] ?? section.icon, sortOrder: index } });
+    }
+  }
+}
+
 async function demoEvents() {
   const tz = await prisma.country.findUnique({ where: { code: 'TZ' } });
   const dar = await geoCity('TZ', 'Dar es Salaam');

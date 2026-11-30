@@ -37,11 +37,33 @@ function useTabBarVisible(): boolean {
   return true;
 }
 
-export function MobileTabBar() {
+export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
   const pathname = usePathname();
   const visible = useTabBarVisible();
 
   if (!visible) return null;
+
+  if (everywhere) {
+    // Explore: light bar with icons on every screen size; the active one in pink.
+    return (
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[#ebebeb] bg-white pb-[env(safe-area-inset-bottom)]" aria-label="Main">
+        <ul className="mx-auto grid max-w-xl grid-cols-5">
+          {TABS.map((tab) => {
+            const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
+            const TabIcon = tab.icon;
+            return (
+              <li key={tab.href}>
+                <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-medium tracking-tight max-[359px]:text-[0.5625rem] max-[359px]:tracking-tighter sm:text-[0.6875rem]', active ? 'text-[#FF385C]' : 'text-[#717171] hover:text-[#222]')}>
+                  <TabIcon size={24} />
+                  <span className="block max-w-full truncate px-0.5">{tab.label}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    );
+  }
 
   return (
     <nav
@@ -77,8 +99,9 @@ export function MobileTabBar() {
  * Matching spacer so page content is never hidden behind the bar — and no dead
  * space is left on the screens where the bar does not render.
  */
-export function MobileTabBarSpacer() {
+export function MobileTabBarSpacer({ everywhere = false }: { everywhere?: boolean }) {
   const visible = useTabBarVisible();
   if (!visible) return null;
+  if (everywhere) return <div className="h-[calc(3.75rem+env(safe-area-inset-bottom))] bg-white" aria-hidden="true" />;
   return <div className="h-[calc(3.75rem+env(safe-area-inset-bottom))] bg-[#030b17] md:hidden" aria-hidden="true" />;
 }

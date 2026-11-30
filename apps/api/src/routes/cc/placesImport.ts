@@ -9,7 +9,8 @@ import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { readLink } from '../../services/linkReader';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, missingFields } from '../../services/placeImport';
-import { AUTO_IMPORT_KEY, AUTO_KINDS, autoImportState, nextCity, runAutoImportOnce } from '../../services/placesAutoImport';
+import { AUTO_IMPORT_KEY, AUTO_KINDS, autoImportState, nextCity, runAutoImportOnce, runGoogleMatchOnce } from '../../services/placesAutoImport';
+import { googleEnabled } from '../../services/googlePlaces';
 import { writeJsonSetting } from '../../lib/json';
 import { reverseGeocode, OSM_KINDS, type OsmCandidate, type OsmKind, commonsFile, coordsFromMapsLink, fetchByRefs, findCity, searchCommons, searchPlaces, type CityArea } from '../../services/osm';
 
@@ -320,7 +321,12 @@ placesImportRouter.get(
       prisma.place.count({ where: { osmRef: { not: null }, status: 'PUBLISHED', infoSource: 'UNVERIFIED' } }),
     ]);
     const { done, ...settings } = state;
-    res.json({ settings, kinds: AUTO_KINDS.map((k) => ({ key: k, label: OSM_KINDS[k].label })), next: nextCity(state), citiesDone: Object.keys(done).length, recent, totals: { imported, unverified } });
+    const [withPhotos, googlePhotos, noPhoto] = await Promise.all([
+      prisma.place.count({ where: { status: 'PUBLISHED', coverImage: { not: null } } }),
+      prisma.place.count({ where: { status: 'PUBLISHED', coverImage: null, googlePhotoCount: { gt: 0 } } }),
+      prisma.place.count({ where: { status: 'PUBLISHED', coverImage: null, googlePhotoCount: 0 } }),
+    ]);
+    res.json({ settings, kinds: AUTO_KINDS.map((k) => ({ key: k, label: OSM_KINDS[k].label })), next: nextCity(state), citiesDone: Object.keys(done).length, recent, totals: { imported, unverified, withPhotos, googlePhotos, noPhoto }, google: { connected: googleEnabled(), usedToday: state.googleUsed?.date === new Date().toISOString().slice(0, 10) ? state.googleUsed.count : 0 } });
   }),
 );
 
@@ -336,6 +342,7 @@ placesImportRouter.put(
       kinds: z.array(z.enum(kinds)).min(1),
       publish: z.boolean(),
       enrichWebsites: z.boolean(),
+      googleDailyLimit: z.number().int().min(0).max(5000).default(150),
     }).parse(req.body);
     const known = await prisma.country.findMany({ where: { code: { in: input.countries } }, select: { code: true } });
     const unknown = input.countries.filter((c) => !known.some((k) => k.code === c));
@@ -387,5 +394,15 @@ placesImportRouter.post(
     assertPermission(req, 'places.edit');
     const changed = await enrichFromWebsite(req.params.id);
     res.json({ changed });
+  }),
+);
+
+/** Looks up Google photos for a batch of listings now (within today's limit). */
+placesImportRouter.post(
+  '/places-import/google/run',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    if (!googleEnabled()) throw ApiError.unprocessable('Google Places is not connected. Add GOOGLE_MAPS_API_KEY to the API service.');
+    res.json({ result: await runGoogleMatchOnce(25) });
   }),
 );

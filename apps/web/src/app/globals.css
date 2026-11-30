@@ -791,3 +791,23 @@ body:has(.zone) .site-footer {
 }
 .zone-card:hover { border-color: rgb(0 240 255 / 0.55); box-shadow: 0 0 0 1px rgb(0 240 255 / 0.25), 0 0 24px rgb(0 240 255 / 0.18); }
 @media (prefers-reduced-motion: reduce) { .zone-card { transition: none; } }
+
+/* ---------- Explore: the clean, photo-first look of the reference ----------
+   Scoped to `.bnb`; Enhakkore's categories and the rest of the site are unchanged. */
+.bnb {
+  --color-acacia-700: #222222;
+  --color-acacia-600: #222222;
+  --color-ink: #222222;
+  --color-ink-soft: #3f3f3f;
+  --color-ink-muted: #717171;
+  --color-line: #ebebeb;
+  --color-line-strong: #dddddd;
+  --color-sand: #f7f7f7;
+  --color-cream: #f7f7f7;
+  --color-clay-400: #e31c5f;
+  --color-clay-600: #e31c5f;
+  color: #222222;
+}
+.bnb .font-display { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.01em; }
+.bnb .bg-clay-400 { color: #fff; }
+.bnb .chip-active { background: #222; border-color: #222; color: #fff; }

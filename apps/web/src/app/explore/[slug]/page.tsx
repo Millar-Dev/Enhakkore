@@ -13,6 +13,8 @@ import { SocialIcon } from '@/components/site/SocialIcon';
 import { HotelEnquiryForm, RestaurantReservationForm, VenueEnquiryForm } from '@/components/public/Reservations';
 import { ShareButton, TrackView } from '@/components/public/Track';
 import { apiGet } from '@/lib/api';
+import { PhotoCarousel } from '@/components/explore/BnbClient';
+import { kindOf } from '@/components/explore/BnbUI';
 import { placeLabel, type Listing } from '@/lib/public';
 import { getSite, waHref } from '@/lib/site';
 
@@ -20,6 +22,9 @@ export const revalidate = 60;
 
 interface PlaceResponse {
   place: Listing;
+  photos?: string[];
+  photoSource?: 'OWN' | 'GOOGLE' | null;
+  photoCredits?: { name: string; uri: string | null }[];
   rating: { average: number; count: number } | null;
   reviews: { id: string; rating: number; body: string; createdAt: string; author: { name: string; country: string | null } }[];
   deals: Listing[];
@@ -51,42 +56,35 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
   const enquiryType = place.enquiryKind === 'ROOM' ? 'ROOM' : place.enquiryKind === 'TABLE' ? 'TABLE' : place.enquiryKind === 'VENUE' ? 'VENUE' : 'PLACE';
   const verifiedWhatsapp = !!place.whatsapp && source === 'VERIFIED';
   const roomTypes = ((place.roomTypes as string[] | undefined) ?? []).filter(Boolean);
+  const photos = data.photos?.length ? data.photos : [place.coverImage, ...((place.gallery as string[] | undefined) ?? [])].filter((p): p is string => !!p);
 
   return (
-    <PublicShell>
-      <section className="relative">
-        <div className="relative h-[36svh] min-h-[14rem] w-full overflow-hidden bg-acacia-600 md:h-[52vh] md:min-h-[280px]">
-          {place.coverImage && <SmartImage src={place.coverImage} alt="" fill priority sizes="100vw" className="object-cover" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-acacia-900/30 to-transparent md:from-acacia-900/80 md:via-acacia-900/10" />
-          <Link href="/explore" aria-label="Back to Explore" className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:hidden">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
-          </Link>
-          <div className="shell absolute inset-x-0 bottom-0 hidden pb-8 text-white md:block">
-            <Link href={`/explore?category=${place.category?.slug ?? ''}`} className="text-[0.75rem] font-bold uppercase tracking-[0.16em] text-clay-400">
-              {place.category?.icon} {place.category?.name}
-            </Link>
-            <h1 className="display-lg mt-2">{String(place.name)}</h1>
-            <p className="mt-2 text-white/80">{[place.area as string, placeLabel(place)].filter(Boolean).join(' · ')}</p>
-          </div>
+    <PublicShell footer={false}>
+      <div className="bnb bg-white text-[#222]">
+      <div className="mx-auto max-w-[80rem] md:px-6 md:pt-6 lg:px-10">
+        <PhotoCarousel photos={photos} title={String(place.name)} placeId={place.id} backHref={(place.category as { section?: string } | null)?.section ? `/explore?section=${(place.category as { section?: string }).section}` : '/explore'} />
+        {data.photoSource === 'GOOGLE' && (
+          <p className="px-5 pt-2 text-[0.6875rem] text-[#717171] md:px-0">
+            Photos: Google{data.photoCredits?.length ? ' · ' : ''}
+            {data.photoCredits?.slice(0, 4).map((c, i) => (
+              <span key={c.name}>{i ? ', ' : ''}{c.uri ? <a href={c.uri} target="_blank" rel="noreferrer noopener" className="underline">{c.name}</a> : c.name}</span>
+            ))}
+          </p>
+        )}
+      </div>
+
+      {/* Title sheet, centred like the reference. */}
+      <section className="relative z-10 -mt-6 rounded-t-[1.75rem] bg-white px-5 pt-6 text-center md:mt-0 md:pt-8">
+        <h1 className="mx-auto max-w-3xl text-[1.75rem] font-semibold leading-tight tracking-tight md:text-[2.1rem]">{String(place.name)}</h1>
+        <p className="mt-2 text-[1rem] text-[#717171]">{kindOf({ id: place.id, slug: String(place.slug), category: place.category as never })} in {[place.area as string, placeLabel(place)].filter(Boolean).join(', ')}</p>
+        {((place.facilities as string[]) ?? []).length > 0 && <p className="mt-1 text-[0.9375rem] text-[#717171]">{((place.facilities as string[]) ?? []).slice(0, 3).join(' · ')}</p>}
+        <div className="mx-auto mt-5 grid max-w-xl grid-cols-3 items-center rounded-2xl border border-[#dddddd] py-4">
+          <div>{data.rating ? <><p className="text-[1.15rem] font-semibold">{data.rating.average.toFixed(2)}</p><p className="text-[0.75rem] tracking-widest">★★★★★</p></> : <p className="text-[0.8125rem] font-semibold">New</p>}</div>
+          <div className="border-x border-[#dddddd] px-2 text-[0.8125rem] font-semibold leading-tight">{INFO_SOURCE_LABELS[source]}</div>
+          <div><p className="text-[1.15rem] font-semibold">{data.rating?.count ?? 0}</p><p className="text-[0.75rem] underline">Reviews</p></div>
         </div>
       </section>
-
-      {/* Phones: name and essentials on a sheet over the picture, then quick links. */}
-      <section className="relative -mt-6 rounded-t-[1.75rem] bg-white px-5 pb-1 pt-5 md:hidden">
-        <h1 className="text-[1.5rem] font-bold leading-tight text-acacia-700">{String(place.name)}</h1>
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          {data.rating && <span className="font-bold text-ink">★ {data.rating.average} <span className="font-normal text-ink-muted">({data.rating.count})</span></span>}
-          <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ring-1 ${SOURCE_TONE[source] ?? SOURCE_TONE.UNVERIFIED}`}>{INFO_SOURCE_LABELS[source]}</span>
-        </p>
-        <p className="mt-1.5 text-sm text-ink-muted">📍 {[place.area as string, placeLabel(place)].filter(Boolean).join(' · ')}</p>
-        <nav aria-label="On this page" className="no-scrollbar -mx-5 mt-3 flex gap-1 overflow-x-auto border-b border-line px-5">
-          {[['#overview', 'Overview'], ...(roomTypes.length ? [['#book', 'Rooms']] : []), ['#facilities', 'Facilities'], ['#location', 'Location']].map(([href, label]) => (
-            <a key={href} href={href} className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-semibold text-ink-soft first:border-clay-400 first:text-acacia-700">{label}</a>
-          ))}
-        </nav>
-      </section>
-
-      <section className="shell grid gap-10 py-6 md:py-10 lg:grid-cols-[1.45fr_1fr]">
+      <section className="mx-auto grid max-w-[80rem] gap-10 px-5 py-6 md:px-6 md:py-10 lg:grid-cols-[1.6fr_1fr] lg:px-10">
         <div id="overview" className="scroll-mt-20 space-y-8">
           <div className="flex flex-wrap items-center gap-2">
             <span className={`rounded-full px-3 py-1.5 text-xs font-bold ring-1 ${SOURCE_TONE[source] ?? SOURCE_TONE.UNVERIFIED}`}>
@@ -100,7 +98,6 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                 ★ {data.rating.average} · {data.rating.count} member review{data.rating.count === 1 ? '' : 's'}
               </span>
             )}
-            <SaveButton itemType="PLACE" itemId={place.id} />
             <ShareButton subjectType="PLACE" subjectId={place.id} title={String(place.name)} />
             <TrackView subjectType="PLACE" subjectId={place.id} />
           </div>
@@ -120,13 +117,23 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           )}
           {place.summary && <p className="font-display text-2xl leading-snug text-acacia-700">{place.summary}</p>}
           <Prose text={place.description} />
-          <div id="facilities" className="scroll-mt-20" />
+          <div id="facilities" className="scroll-mt-20 border-t border-[#ebebeb] pt-8">
+            {[...((place.facilities as string[]) ?? []), ...((place.amenities as string[]) ?? [])].length > 0 && (
+              <>
+                <h2 className="text-[1.35rem] font-semibold">What this place offers</h2>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {[...new Set([...((place.facilities as string[]) ?? []), ...((place.amenities as string[]) ?? [])])].map((f) => (
+                    <li key={f} className="flex items-center gap-3 text-[1rem]"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{f}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
           <Facts
             items={[
               { label: 'Price range', value: place.priceRange as string },
               { label: 'Address', value: place.address as string },
-              { label: 'Facilities', value: ((place.facilities as string[]) ?? []).join(', ') || null },
-              { label: 'Amenities', value: ((place.amenities as string[]) ?? []).join(', ') || null },
+
             ]}
           />
           {hours.length > 0 && (
@@ -166,10 +173,21 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           ))}
           <div id="location" className="scroll-mt-20" />
           {place.latitude && place.longitude ? (
-            <PlaceLocation name={String(place.name)} slug={String(place.slug)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
+            data.photoSource === 'GOOGLE' ? (
+              // Google content is shown with Google's own map (their terms), never on another map.
+              <div className="border-t border-[#ebebeb] pt-8">
+                <h2 className="text-[1.35rem] font-semibold">Where you’ll be</h2>
+                {process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY ? (
+                  <iframe title={`Map: ${String(place.name)}`} loading="lazy" className="mt-4 h-72 w-full rounded-2xl border-0" referrerPolicy="no-referrer-when-downgrade" src={`https://www.google.com/maps/embed/v1/place?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY}&q=${place.googlePlaceId ? `place_id:${String(place.googlePlaceId)}` : `${Number(place.latitude)},${Number(place.longitude)}`}`} />
+                ) : null}
+                <a href={`https://www.google.com/maps/search/?api=1&query=${Number(place.latitude)},${Number(place.longitude)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[#222] px-4 text-sm font-semibold">Open in Google Maps ↗</a>
+              </div>
+            ) : (
+              <PlaceLocation name={String(place.name)} slug={String(place.slug)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
+            )
           ) : null}
           <VideoBlock url={place.videoUrl} />
-          <Gallery images={(place.gallery ?? []).map((src) => ({ src }))} />
+
 
           <div>
             <p className="font-display text-2xl text-acacia-700">Member reviews</p>
@@ -265,9 +283,10 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
         <a href={verifiedWhatsapp ? `https://wa.me/${String(place.whatsapp).replace(/\D/g, '')}` : waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="flex h-12 w-16 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-[#1f9d55]">
           <SocialIcon platform="whatsapp" size={20} />WhatsApp
         </a>
-        <a href={place.bookingMode === 'ENQUIRY' ? '#book' : place.bookingUrl ? String(place.bookingUrl) : '#book'} className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">
+        <a href={place.bookingMode === 'ENQUIRY' ? '#book' : place.bookingUrl ? String(place.bookingUrl) : '#book'} className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#E31C5F] text-[0.9375rem] font-semibold text-white">
           {enquiryType === 'ROOM' ? 'Enquire / book' : enquiryType === 'TABLE' ? 'Reserve a table' : 'Enquire'}
         </a>
+      </div>
       </div>
     </PublicShell>
   );

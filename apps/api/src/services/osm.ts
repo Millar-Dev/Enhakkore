@@ -73,13 +73,20 @@ export const OSM_KINDS = {
   restaurants: { label: 'Restaurants', section: 'FOOD', filter: '["amenity"="restaurant"]' },
   cafes: { label: 'Cafés', section: 'FOOD', filter: '["amenity"="cafe"]' },
   bars: { label: 'Bars, pubs, lounges and nightclubs', section: 'FOOD', filter: '["amenity"~"^(bar|pub|nightclub|biergarten)$"]' },
-  attractions: { label: 'Attractions, museums and viewpoints', section: 'ATTRACTIONS', filter: '["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|gallery|aquarium)$"]' },
+  attractions: { label: 'Attractions, museums, viewpoints and zoos', section: 'ATTRACTIONS', filter: '["tourism"~"^(attraction|museum|viewpoint|zoo|theme_park|gallery|aquarium)$"]' },
+  parks: { label: 'National parks, parks, gardens and beaches', section: 'ATTRACTIONS', filter: '["leisure"~"^(park|garden|nature_reserve)$"]' },
+  nationalParks: { label: 'National parks and reserves', section: 'ATTRACTIONS', filter: '["boundary"~"^(national_park|protected_area)$"]' },
+  beaches: { label: 'Beaches', section: 'ATTRACTIONS', filter: '["natural"="beach"]' },
 } as const;
 export type OsmKind = keyof typeof OSM_KINDS;
 
 /** The Explore category an OpenStreetMap object belongs in. */
 export function categoryFor(tags: Record<string, string>): { name: string; section: string; enquiryKind: 'ROOM' | 'TABLE' | 'PLACE' } {
   const name = (tags.name ?? '').toLowerCase();
+  if (tags.boundary === 'national_park' || (tags.boundary === 'protected_area' && /national park|game reserve|conservation/.test(name)) || /national park/.test(name)) return { name: 'National parks', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+  if (tags.natural === 'beach') return { name: 'Beaches', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+  if (tags.leisure === 'park' || tags.leisure === 'garden') return { name: 'Parks & gardens', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+  if (tags.leisure === 'nature_reserve' || tags.boundary === 'protected_area') return { name: 'Nature', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
   switch (tags.tourism) {
     case 'hotel':
     case 'motel':
@@ -95,11 +102,15 @@ export function categoryFor(tags: Record<string, string>): { name: string; secti
       return { name: 'Apartments', section: 'STAYS', enquiryKind: 'ROOM' };
     case 'museum':
     case 'gallery':
+      return { name: 'Museums & heritage', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
     case 'zoo':
     case 'aquarium':
-    case 'theme_park':
-    case 'attraction':
+      return { name: 'Zoos & wildlife', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
     case 'viewpoint':
+      return { name: 'Viewpoints', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+    case 'theme_park':
+      return { name: 'Entertainment', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
+    case 'attraction':
       return { name: 'Tourist attractions', section: 'ATTRACTIONS', enquiryKind: 'PLACE' };
   }
   switch (tags.amenity) {
@@ -262,7 +273,9 @@ async function findCityNominatim(city: string, countryCode: string): Promise<Cit
 export async function searchPlaces(area: CityArea, kind: OsmKind, limit = 200): Promise<OsmCandidate[]> {
   const [s, w, n, e] = area.bbox;
   // Nodes and ways only (businesses are almost never relations), unsorted (qt): much lighter on the public servers.
-  const query = `[out:json][timeout:90];nw${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags qt ${Math.min(500, Math.max(1, limit))};`;
+  // Parks and reserves are often mapped as relations; businesses almost never are.
+  const types = kind === 'parks' || kind === 'nationalParks' ? 'nwr' : 'nw';
+  const query = `[out:json][timeout:90];${types}${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags qt ${Math.min(500, Math.max(1, limit))};`;
   const data = await overpass<{ elements: OsmElement[] }>(query);
   const seen = new Set<string>();
   return data.elements

@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { citiesOf } from '../routes/geo';
 import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite } from './placeImport';
+import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -14,7 +15,7 @@ import { cityFor, createPlaceFromCandidate, enrichFromWebsite } from './placeImp
  * listing to add what the map did not have.
  */
 
-export const AUTO_KINDS: OsmKind[] = ['stays', 'restaurants', 'bars', 'cafes'];
+export const AUTO_KINDS: OsmKind[] = ['stays', 'restaurants', 'bars', 'cafes', 'attractions', 'parks', 'nationalParks', 'beaches'];
 export const AUTO_IMPORT_KEY = 'places.autoImport';
 
 export interface AutoImportState {
@@ -31,6 +32,9 @@ export interface AutoImportState {
   /** Fill gaps from the place's own website (social links, phone, email, a short description). */
   enrichWebsites: boolean;
   /** "TZ|Dar es Salaam" → result of that city. */
+  /** Most Google photo lookups per day (each is billed by Google). 0 = off. */
+  googleDailyLimit: number;
+  googleUsed: { date: string; count: number };
   done: Record<string, { at: string; created: number; skipped: number; attempts?: number; error?: string; retry?: boolean; retryAfter?: string }>;
   lastRunAt: string | null;
 }
@@ -43,6 +47,8 @@ export const AUTO_DEFAULTS: AutoImportState = {
   kinds: AUTO_KINDS,
   publish: true,
   enrichWebsites: true,
+  googleDailyLimit: 150,
+  googleUsed: { date: '', count: 0 },
   done: {},
   lastRunAt: null,
 };
@@ -159,10 +165,29 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
   return { city: target.name, country: target.country, created, skipped, error: error ?? null };
 }
 
+/** Finds Google photos for listings that have none, within today's limit. */
+export async function runGoogleMatchOnce(batch = 15) {
+  if (!googleEnabled()) return null;
+  const state = await autoImportState();
+  const today = new Date().toISOString().slice(0, 10);
+  const used = state.googleUsed?.date === today ? state.googleUsed.count : 0;
+  const allowed = Math.min(batch, Math.max(0, state.googleDailyLimit - used));
+  if (allowed <= 0) return { checked: 0, matched: 0 };
+  const result = await matchPlacesBatch(allowed);
+  const latest = await autoImportState();
+  const usedNow = (latest.googleUsed?.date === today ? latest.googleUsed.count : 0) + result.checked;
+  await writeJsonSetting(AUTO_IMPORT_KEY, { ...latest, googleUsed: { date: today, count: usedNow } });
+  if (result.checked) console.log(`[google] checked ${result.checked} listings, found photos for ${result.matched}`);
+  return result;
+}
+
 let timer: NodeJS.Timeout | null = null;
 /** One city every few minutes while the API is awake. */
 export function startAutoImport(intervalMs = 4 * 60 * 1000) {
   if (timer || (env.nodeEnv === 'test')) return;
-  timer = setInterval(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), intervalMs);
+  timer = setInterval(() => {
+    void runAutoImportOnce().catch((e) => console.error('[places]', e));
+    void runGoogleMatchOnce().catch((e) => console.error('[google]', e));
+  }, intervalMs);
   setTimeout(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), 60_000);
 }

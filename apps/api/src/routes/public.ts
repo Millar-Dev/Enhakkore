@@ -24,6 +24,26 @@ import { toPublic, type Row } from '../services/resources/engine';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { getSettings } from '../services/settings';
 import { rankByPopularity } from '../services/popularity';
+import { env } from '../env';
+import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
+import { googlePhotoUri } from '../services/googlePlaces';
+
+/** Explore lists only places with at least one photo: their own, or Google's. */
+const placeHasImage = () => ({ OR: [{ AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] }, ...(googleEnabled() ? [{ googlePhotoCount: { gt: 0 } }] : [])] });
+
+/** Cover picture for a card: the place's own, or the first Google photo through our server. */
+function withPlaceImages(out: Row, row: { slug: string; coverImage: string | null; googlePlaceId: string | null; googlePhotoCount: number; gallery: string }) {
+  const own = [row.coverImage, ...parseList(row.gallery)].filter(Boolean).length;
+  if (!row.coverImage && row.googlePlaceId && row.googlePhotoCount > 0 && googleEnabled()) {
+    out.coverImage = `${env.apiUrl}/public/places/${row.slug}/photo/0?w=800`;
+    out.photoSource = 'GOOGLE';
+    out.photoCount = row.googlePhotoCount;
+  } else {
+    out.photoSource = own ? 'OWN' : null;
+    out.photoCount = own;
+  }
+  return out;
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -303,7 +323,7 @@ publicRouter.get(
   '/places',
   route(async (req, res) => {
     const page = pageParams(req.query as Record<string, unknown>, 24, 60);
-    const and: Row[] = [{ status: 'PUBLISHED' }, geoWhere(req)];
+    const and: Row[] = [{ status: 'PUBLISHED' }, geoWhere(req), placeHasImage()];
     if (req.query.hiddenGem === 'true') and.push({ hiddenGem: true });
     if (req.query.verified === 'true') and.push({ infoSource: 'VERIFIED' });
     const search = searchWhere(req, ['name', 'summary', 'area', 'address']);
@@ -336,7 +356,7 @@ publicRouter.get(
     const ratings = await prisma.placeReview.groupBy({ by: ['placeId'], where: { placeId: { in: rows.map((row) => row.id) }, status: 'PUBLISHED' }, _avg: { rating: true }, _count: { _all: true } });
     const rated = new Map(ratings.map((row) => [row.placeId, { rating: Math.round((row._avg.rating ?? 0) * 10) / 10, count: row._count._all }]));
     if (str(req.query.sort) === 'rating') ordered = [...rows].sort((a, b) => (rated.get(b.id)?.rating ?? -1) - (rated.get(a.id)?.rating ?? -1)).slice(page.skip, page.skip + page.take);
-    res.json(paginated(ordered.map((row) => { const out = toPublic(PLACE_RESOURCE, row); delete out.managerId; out.memberRating = rated.get(row.id) ?? null; return out; }), total, page));
+    res.json(paginated(ordered.map((row) => { const out = withPlaceImages(toPublic(PLACE_RESOURCE, row), row); delete out.managerId; out.memberRating = rated.get(row.id) ?? null; return out; }), total, page));
   }),
 );
 
@@ -356,15 +376,53 @@ publicRouter.get(
       prisma.deal.findMany({ where: { placeId: row.id, status: 'PUBLISHED', verified: true, OR: [{ validUntil: null }, { validUntil: { gte: today } }] } }),
       prisma.placeReview.aggregate({ where: { placeId: row.id, status: 'PUBLISHED' }, _avg: { rating: true }, _count: { _all: true } }),
     ]);
-    const place = toPublic(PLACE_RESOURCE, row);
+    const place = withPlaceImages(toPublic(PLACE_RESOURCE, row), row);
     delete place.managerId;
+    // Every photo: the place's own (cover + gallery), else Google's, fetched live with their credits.
+    let photos: string[] = [row.coverImage, ...parseList(row.gallery)].filter((u): u is string => !!u);
+    let photoCredits: { name: string; uri: string | null }[] = [];
+    let photoSource: 'OWN' | 'GOOGLE' | null = photos.length ? 'OWN' : null;
+    if (!photos.length && row.googlePlaceId && googleEnabled()) {
+      try {
+        const g = await googlePhotos(row.googlePlaceId);
+        photos = g.map((_, i) => `${env.apiUrl}/public/places/${row.slug}/photo/${i}`);
+        photoCredits = creditsOf(g);
+        photoSource = photos.length ? 'GOOGLE' : null;
+      } catch (error) {
+        console.warn('[google] photos', row.slug, error instanceof Error ? error.message : error);
+      }
+    }
     res.json({
       place,
+      photos,
+      photoSource,
+      photoCredits,
       // Ratings only from real, moderated member reviews; none means none.
       rating: aggregate._count._all > 0 ? { average: Math.round((aggregate._avg.rating ?? 0) * 10) / 10, count: aggregate._count._all } : null,
       reviews: reviews.map((review) => ({ id: review.id, rating: review.rating, body: review.body, createdAt: review.createdAt, author: { name: review.user.name.split(' ')[0], avatarUrl: review.user.avatarUrl, country: review.user.country } })),
       deals: deals.map((deal) => toPublic(DEAL_RESOURCE, deal)),
     });
+  }),
+);
+
+/**
+ * One Google photo of a listing: the server asks Google for a temporary
+ * address and sends the browser there. The API key never leaves the server,
+ * and nothing is stored.
+ */
+publicRouter.get(
+  '/places/:slug/photo/:index',
+  route(async (req, res) => {
+    const index = Math.max(0, Math.min(9, Number(req.params.index) || 0));
+    const width = Math.max(200, Math.min(1600, Number(req.query.w) || 1200));
+    const row = await prisma.place.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, select: { googlePlaceId: true } });
+    if (!row?.googlePlaceId || !googleEnabled()) throw ApiError.notFound('No photo.');
+    const photos = await googlePhotos(row.googlePlaceId);
+    const photo = photos[index];
+    if (!photo) throw ApiError.notFound('No photo.');
+    const uri = await googlePhotoUri(photo.name, width);
+    res.setHeader('Cache-Control', 'public, max-age=600');
+    res.redirect(302, uri);
   }),
 );
 

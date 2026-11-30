@@ -17,11 +17,14 @@ const HEX = /^#[0-9a-f]{6}$/i;
 export async function PublicShell({
   children,
   footer = true,
+  bottomBar,
 }: {
   children: ReactNode;
   /** Kept for older pages; the header is always solid now. */
   transparentHeader?: boolean;
   footer?: boolean;
+  /** "always": the bottom icon bar on every screen size (Explore), in the light style. */
+  bottomBar?: 'always';
 }) {
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
@@ -72,8 +75,8 @@ export async function PublicShell({
       {numbers.length > 0 && (
         <FloatingWhatsApp href={waHref(settings, 'general')} label={`Chat with Enhakkore on WhatsApp (${numbers[0]!.display})`} />
       )}
-      <MobileTabBarSpacer />
-      <MobileTabBar />
+      <MobileTabBarSpacer everywhere={bottomBar === 'always'} />
+      <MobileTabBar everywhere={bottomBar === 'always'} />
     </div>
   );
 }

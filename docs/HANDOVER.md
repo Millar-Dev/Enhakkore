@@ -626,3 +626,24 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R16 — Airbnb-style Explore, photos-only listings, Google Places photos
+
+- **Shared**: `EXPLORE_SECTIONS` kinds gain "Airbnb stays", "National parks", "Parks & gardens", "Beaches", "Museums & heritage", "Viewpoints" and "Zoos & wildlife". Bootstrap `explore-kinds.v16` creates the missing PLACE categories.
+- **API**:
+  - `Place.googlePlaceId`, `googlePhotoCount`, `googleCheckedAt` (migration `google_places`).
+  - `services/googlePlaces.ts`: Places API (New) text search match by name and distance (≤600 m); live photos (in-memory for 10 minutes); `photoUri` via `skipHttpRedirect`; credits.
+  - `matchPlacesBatch` runs from the auto-import timer under the daily limit (`places.autoImport.googleDailyLimit`).
+  - `/public/places` lists only places with an image (own, or Google when the key is set); cards get `coverImage` = `/public/places/:slug/photo/0` for Google photos, plus `photoSource` and `photoCount`.
+  - `/public/places/:slug` returns `photos`, `photoSource` and `photoCredits`. `/public/places/:slug/photo/:i` redirects (302) to Google's temporary image; the key stays on the server.
+  - `POST /cc/places-import/google/run`.
+  - OSM kinds `parks`, `nationalParks` and `beaches`, plus finer attraction categories.
+- **Web**:
+  - `components/explore/BnbUI.tsx` (card, row, icons) and `BnbClient.tsx` (`WishHeart` with a shared saved-ids cache, `InfiniteFeed` with IntersectionObserver, `PhotoCarousel`).
+  - `app/explore/page.tsx` rewritten (search pill, category and subcategory chips, rows by town and subcategory, infinite feed). `?go=` still opens the globe directions.
+  - Place page restyled (carousel, centred title, stats strip, offers list, pink CTA). For Google-photo listings it shows a Google Maps Embed iframe (`NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY`) or an "Open in Google Maps" link instead of MapLibre.
+  - The `.bnb` scoped theme is in `globals.css`. The `PublicShell` `bottomBar="always"` light tab bar shows on Explore with no footer. `SaveButton` is now a heart.
+- **Tests**:
+  - API: `tests/r16.test.ts`. 213/213 pass.
+  - Browser (e2e): R16 10/10. R10 and navigation were updated for the new Explore (19/19 and 9/9). R9 29/29.
+  - Responsive audit of Explore: 84 runs, 0 issues.
+

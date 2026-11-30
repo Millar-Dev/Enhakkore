@@ -281,12 +281,13 @@ function CheckAndPublish() {
 
 
 interface AutoData {
-  settings: { enabled: boolean; countries: string[]; minPopulation: number; perKind: number; kinds: string[]; publish: boolean; enrichWebsites: boolean; lastRunAt: string | null };
+  settings: { enabled: boolean; countries: string[]; minPopulation: number; perKind: number; kinds: string[]; publish: boolean; enrichWebsites: boolean; googleDailyLimit: number; lastRunAt: string | null };
   kinds: { key: string; label: string }[];
   next: { country: string; name: string; population: number } | null;
   citiesDone: number;
   recent: { country: string; city: string; at: string; created: number; skipped: number; error?: string; retry?: boolean }[];
-  totals: { imported: number; unverified: number };
+  totals: { imported: number; unverified: number; withPhotos: number; googlePhotos: number; noPhoto: number };
+  google: { connected: boolean; usedToday: number };
 }
 
 /** Automatic import of every town in the chosen countries, one town every few minutes. */
@@ -340,6 +341,19 @@ function AutoImport() {
         <fieldset className="mt-3"><legend className="text-sm font-semibold">What to import</legend><div className="mt-1 flex flex-wrap gap-2">{data.kinds.map((k) => <label key={k.key} className={`chip cursor-pointer !h-auto min-h-10 max-w-full !whitespace-normal py-2 text-left ${form.kinds.includes(k.key) ? 'chip-active' : ''}`}><input type="checkbox" className="sr-only" checked={form.kinds.includes(k.key)} onChange={(e) => setForm({ ...form, kinds: e.target.checked ? [...form.kinds, k.key] : form.kinds.filter((x) => x !== k.key) })} />{k.label}</label>)}</div></fieldset>
         <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void save()} className={btn.primary}>Save</button><button type="button" disabled={busy} onClick={() => void runNow()} className={btn.secondary}>Import the next town now</button></div>
         {message && <p role="status" className="mt-2 text-sm text-ink-soft">{message}</p>}
+      </Panel>
+      <Panel title="Photos (Google Places)">
+        <p className="text-sm text-ink-soft">Explore shows <strong>only listings with photos</strong>. Listings without their own photo are matched to Google Maps; Google’s photos are then shown live with the photographers’ credits (Google allows that; their photos are never copied into Enhakkore). Each lookup is billed by Google, so there is a daily limit.</p>
+        <p className="mt-2 text-sm"><strong>{data.totals.withPhotos}</strong> with their own photos · <strong>{data.totals.googlePhotos}</strong> with Google photos · <strong>{data.totals.noPhoto}</strong> without photos (hidden until they have one)</p>
+        {data.google.connected ? (
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-sm font-semibold">Most Google lookups per day<input type="number" min={0} max={5000} value={form.googleDailyLimit} onChange={(e) => setForm({ ...form, googleDailyLimit: Number(e.target.value) })} className="field w-40" /></label>
+            <span className="pb-3 text-sm text-ink-muted">{data.google.usedToday} used today</span>
+            <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { const r = await api.post<{ result: { checked: number; matched: number } | null }>('/cc/places-import/google/run'); setMessage(r.result ? `Checked ${r.result.checked} listings; found photos for ${r.result.matched}.` : 'Nothing to check.'); await load(); } catch (e) { setMessage(e instanceof ApiError ? e.message : 'Failed.'); } finally { setBusy(false); } }} className={btn.secondary}>Find photos now</button>
+          </div>
+        ) : (
+          <p className="mt-3 rounded-xl bg-[color:var(--color-cream)] p-3 text-sm">Not connected. Add <code>GOOGLE_MAPS_API_KEY</code> to the API service on Render (Settings → Environment), then redeploy. Until then only listings with their own photos appear.</p>
+        )}
       </Panel>
       <Panel title="Progress">
         <p className="text-sm text-ink-soft">{data.totals.imported} imported listings live ({data.totals.unverified} not yet verified) · {data.citiesDone} towns done · next: {data.next ? `${data.next.name} (${data.next.country}, about ${data.next.population.toLocaleString()} people)` : 'nothing left for these settings'}{data.settings.lastRunAt ? ` · last run ${new Date(data.settings.lastRunAt).toLocaleString()}` : ''}</p>

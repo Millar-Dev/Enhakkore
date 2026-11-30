@@ -815,6 +815,36 @@ The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own 
 
 **Header and footer**: the full logo appears in the header on the homepage only; other pages show a quiet ENHAKKORE wordmark that leads home. The footer uses the clean logo with the name in text. On Gaming Hub pages the footer takes the game-zone colours.
 
+## 59. Explore: photo-first listings, Google photos, endless scrolling
+
+**What visitors see.** Explore now works like the reference app:
+- A search pill ("Start your search") and category chips: All, Stays, Food & dining, Venues, Attractions.
+- Choosing a category shows its subcategory chips:
+  - **Stays:** Hotels, Airbnb stays, Apartments, Lodges, Resorts and the rest.
+  - **Attractions:** National parks, Parks & gardens, Beaches, Museums & heritage, Viewpoints, Zoos & wildlife and the rest.
+- Rows of photo cards ("Places to stay in Arusha", "Things to see in Mwanza", one row per subcategory), each card with a **pink heart** that saves to the wishlist.
+- Below the rows, an endless list that keeps loading as you scroll (no page numbers).
+- On Explore there is no footer; the icon bar sits at the bottom of the screen.
+- A listing opens with a swipeable photo carousel ("1 / 12"), a centred title, a rating / verification / reviews strip, "What this place offers", opening hours, location, reviews and a pink Reserve/Enquire button at the bottom.
+
+**Only places with photos are listed.** A place without any photo stays published but hidden from Explore until it has one; the *Missing information* list and the photo counts on *All towns (automatic)* show which. Photos come from:
+1. **The place's own photos**: uploaded by your team or the business (cover + gallery in the listing form). This is always the best option.
+2. **Google Places** (once connected): places without their own photo are matched to their Google Maps listing. Their Google photos are then shown live, with "Photos: Google" and the photographers' names, as Google's terms require. Only Google's ID for the place is stored, never the photos. On those listings the map shown is Google's (as their terms require), or an "Open in Google Maps" button.
+
+**Connecting Google (paid by you).** On console.cloud.google.com:
+1. Create a project, add a billing account and **set a budget alert** (Billing → Budgets).
+2. Enable **Places API (New)** and **Maps Embed API**.
+3. Create two API keys:
+   - **Server key:** restrict it to "Places API (New)". Put it on Render → enhakkore API service → Environment as `GOOGLE_MAPS_API_KEY`.
+   - **Browser key:** restrict it to "Maps Embed API" and to the websites `enhakkore-one.vercel.app/*` (and your domain). Put it on Vercel → project enhakkore_ → Settings → Environment Variables as `NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY`.
+4. Redeploy both. Then, under *Add places → All towns (automatic) → Photos*, set **Most Google lookups per day** (default 150) and press **Find photos now**.
+
+Never paste keys into chats or emails.
+
+Each lookup and each photo shown is billed by Google: check their current prices on the Google Maps Platform pricing page. The daily limit keeps the cost predictable.
+
+**Airbnb.** Airbnb's listings and photos cannot be copied (their terms, and the photos belong to the hosts). "Airbnb stays" is a subcategory for stays whose owners list them with Enhakkore: with their own photos, and their Airbnb link as the booking link.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

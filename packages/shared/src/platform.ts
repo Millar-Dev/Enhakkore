@@ -94,10 +94,10 @@ export type ExperienceSection = (typeof EXPERIENCE_SECTIONS)[number]['key'];
 
 /** The four sections of Explore, with the kinds of place each holds. */
 export const EXPLORE_SECTIONS = [
-  { key: 'STAYS', label: 'Stays & accommodation', icon: '🛏️', kinds: ['Hotels', 'Resorts', 'Apartments', 'Villas', 'Holiday homes', 'Guesthouses', 'Lodges', 'Hostels', 'Other accommodation'] },
+  { key: 'STAYS', label: 'Stays & accommodation', icon: '🛏️', kinds: ['Hotels', 'Airbnb stays', 'Apartments', 'Lodges', 'Resorts', 'Villas', 'Holiday homes', 'Guesthouses', 'Hostels', 'Other accommodation'] },
   { key: 'FOOD', label: 'Food & dining', icon: '🍽️', kinds: ['Restaurants', 'Cafes', 'Bars & lounges', 'Food outlets', 'Catering', 'Trip lunchboxes'] },
   { key: 'VENUES', label: 'Venues & event spaces', icon: '🏛️', kinds: ['Wedding venues', 'Conference halls', 'Party venues', 'Gardens', 'Rooftops', 'Private event spaces'] },
-  { key: 'ATTRACTIONS', label: 'Places & attractions', icon: '🗺️', kinds: ['Tourist attractions', 'Entertainment', 'Recreation centres', 'Nature', 'Places worth visiting'] },
+  { key: 'ATTRACTIONS', label: 'Places & attractions', icon: '🗺️', kinds: ['National parks', 'Parks & gardens', 'Beaches', 'Museums & heritage', 'Viewpoints', 'Zoos & wildlife', 'Tourist attractions', 'Entertainment', 'Recreation centres', 'Nature', 'Places worth visiting'] },
 ] as const;
 export type ExploreSection = (typeof EXPLORE_SECTIONS)[number]['key'];
 

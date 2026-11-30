@@ -1123,6 +1123,11 @@ model Place {
   videoUrl   String?
 
   /// VERIFIED | BUSINESS_SUBMITTED | UNVERIFIED
+  /// Google Places: only the place ID is stored (Google allows keeping it);
+  /// photos and their credits are fetched live when shown.
+  googlePlaceId    String?
+  googlePhotoCount Int       @default(0)
+  googleCheckedAt  DateTime?
   infoSource     String    @default("UNVERIFIED")
   lastVerifiedAt DateTime?
   /// Where publicly researched details came from, and when they were checked.
