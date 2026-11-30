@@ -94,7 +94,11 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
   const [searching, setSearching] = useState(false);
   const [dropdown, setDropdown] = useState<string | null>(null);
   const hidden = useScrollHide();
-  const emblem = logoOnDarkUrl || '/brand/refined/enhakkore-emblem-on-dark-96.png';
+  // The clean light artwork (no halo), so it reads as a logo rather than a picture.
+  const emblem = logoOnDarkUrl || '/brand/refined/enhakkore-mark-header.webp';
+  // The logo appears on the homepage header only; elsewhere a quiet wordmark leads home.
+  const isHome = pathname === '/';
+  const wordmark = (brandName || 'Enhakkore').split(/\s+/)[0]!.toUpperCase();
 
   useEffect(() => {
     if (status !== 'authenticated') return;
@@ -150,9 +154,13 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
               <Icon.search size={21} />
             </button>
           </div>
-          <Link href="/" aria-label={`${brandName} — home`} className="flex min-w-[3rem] justify-self-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={emblem} alt="" width={64} height={45} className="h-11 w-auto max-w-full object-contain md:h-12" />
+          <Link href="/" aria-label={`${brandName} — home`} className="flex min-h-11 min-w-[3rem] items-center justify-self-center">
+            {isHome ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={emblem} alt="" width={52} height={35} className="h-9 w-auto max-w-full object-contain" />
+            ) : (
+              <span className="text-[0.95rem] font-semibold tracking-[0.28em] text-white/90">{wordmark}</span>
+            )}
           </Link>
           <div className="-mr-2 flex items-center justify-end">
             <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
@@ -174,10 +182,15 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
 
         {/* Computers */}
         <div className="shell hidden h-[4.5rem] items-center gap-4 lg:flex">
-          <Link href="/" aria-label={`${brandName} — home`} className="flex shrink-0 items-center gap-2">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={emblem} alt="" width={74} height={52} className="h-[3.25rem] w-auto" />
-            <span className="sr-only">{brandName}</span>
+          <Link href="/" aria-label={`${brandName} — home`} className="flex min-h-11 shrink-0 items-center gap-2.5">
+            {isHome && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={emblem} alt="" width={56} height={38} className="h-[2.35rem] w-auto" />
+            )}
+            <span className={cx('flex-col leading-none', isHome ? 'hidden xl:flex' : 'flex')}>
+              <span className="text-[1.05rem] font-semibold tracking-[0.3em] text-white">{wordmark}</span>
+              {isHome && <span className="mt-1 text-[0.5625rem] font-medium tracking-[0.42em] text-clay-400">TRAVEL &amp; IMPACT</span>}
+            </span>
           </Link>
           <nav className="ml-2 flex flex-1 items-center gap-0.5" aria-label="Primary">
             {items.map((item) => {
@@ -226,7 +239,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
             </Link>
           </nav>
           <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
+            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10">
               <Icon.search size={20} />
             </button>
             {status === 'authenticated' && (

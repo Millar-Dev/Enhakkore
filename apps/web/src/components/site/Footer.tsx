@@ -60,8 +60,14 @@ export function Footer({ settings }: { settings: SiteSettings }) {
         <div className="grid gap-8 lg:grid-cols-[1.15fr_2.6fr_1.3fr] lg:gap-10">
           <div className="text-center lg:text-left">
             <Link href="/" aria-label="Enhakkore Travel & Impact — home" className="inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/brand/refined/enhakkore-logo-on-dark.png" alt="Enhakkore Travel & Impact" width={180} height={143} className="mx-auto h-28 w-auto lg:mx-0 lg:h-32" />
+              <span className="flex items-center justify-center gap-3 lg:justify-start">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/brand/refined/enhakkore-mark-header.webp" alt="" width={66} height={44} className="h-11 w-auto" />
+                <span className="flex flex-col items-start leading-none">
+                  <span className="text-[1.25rem] font-semibold tracking-[0.3em] text-white">ENHAKKORE</span>
+                  <span className="mt-1.5 text-[0.625rem] font-medium tracking-[0.42em] text-clay-400">TRAVEL &amp; IMPACT</span>
+                </span>
+              </span>
             </Link>
             <p className="mt-3 text-sm font-semibold text-clay-400">Explore · Connect · Create Impact</p>
             <ul className="mt-4 flex justify-center gap-2 lg:justify-start" aria-label="Social media">

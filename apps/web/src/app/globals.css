@@ -585,6 +585,20 @@ section + .band::before {
 /* Footer: the deepest navy, set apart from the page by a gold rule. */
 .site-footer { background: radial-gradient(ellipse at 85% 0%, #0d2c4a 0%, #06142a 45%, #030b17 100%); color: #d6dde6; border-top: 3px solid var(--color-clay-400); }
 .site-footer .kicker { color: var(--color-clay-400); }
+/* On Gaming Hub pages the footer joins the game zone: near-black, grid, neon cyan and magenta. */
+body:has(.zone) .site-footer {
+  --color-clay-400: #00f0ff;
+  --color-acacia-700: #05060d;
+  background-color: #05060d;
+  background-image:
+    radial-gradient(60% 80% at 90% 0%, rgb(255 43 214 / 0.14), transparent 65%),
+    radial-gradient(50% 70% at 0% 100%, rgb(0 240 255 / 0.1), transparent 65%),
+    linear-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: auto, auto, 36px 36px, 36px 36px;
+  border-top: 1px solid rgb(0 240 255 / 0.5);
+  box-shadow: 0 -1px 18px rgb(0 240 255 / 0.25);
+}
 
 /* A grid column may never grow wider than the screen because of one long word,
    link or line of text (the usual cause of a page that drags sideways). */

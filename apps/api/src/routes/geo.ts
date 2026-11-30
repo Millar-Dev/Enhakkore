@@ -65,6 +65,11 @@ function cities(): Map<string, GeoCity[]> {
   return index;
 }
 
+/** A country's cities, largest first (GeoNames). */
+export function citiesOf(countryCode: string) {
+  return cities().get(countryCode.toUpperCase()) ?? [];
+}
+
 /** Search a country's cities by name: prefix matches first, then larger places. */
 geoPublic.get(
   '/geo/cities',

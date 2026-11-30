@@ -609,3 +609,20 @@ name ("WhatsApp", "prices", "expenses").
   - Responsive audit of the new pages: 147 runs, 0 issues.
 - **Email**: production email delivery depends on `RESEND_API_KEY`. Without it, no reset code arrives; the page says so.
 
+## R15 — Automatic Explore import, header logo, gaming footer
+
+- **API**:
+  - `services/placeImport.ts`: `createPlaceFromCandidate` (shared by the manual import, which stays drafts, and the auto import), `enrichFromWebsite` (social links, missing phone, email and menu, and a description from the place's own site; never images), `missingFields`.
+  - `services/placesAutoImport.ts`: setting `places.autoImport` (enabled, countries, minPopulation, perKind, kinds, publish, enrichWebsites, done). Takes one town per run, largest first, from the GeoNames list (`citiesOf` in `routes/geo.ts`), with a search box around the town (3–25 km by population). Overpass searches the stays, restaurants, bars and cafés kinds; places are published `infoSource: UNVERIFIED`. A failed town is retried once.
+  - `startAutoImport()` runs every 4 minutes (the first run 1 minute after start); `PLACES_AUTO_IMPORT=off` disables it.
+  - Endpoints: `GET`/`PUT /cc/places-import/auto`, `POST /cc/places-import/auto/run`, `GET /cc/places-import/missing`, `POST /cc/places/:id/enrich`.
+- **Web**:
+  - `admin/places-import` gains the "All towns (automatic)" and "Missing information" tabs.
+  - Header: the clean light mark (`/brand/refined/enhakkore-mark-header.webp`, cropped from `partners/enhakkore-mark-light.webp`, no halo) plus a typographic wordmark on the homepage only; other pages show the text wordmark. The footer uses the same mark and text.
+  - The gaming footer is restyled by `body:has(.zone) .site-footer` in `globals.css`.
+  - `Countdown` has `suppressHydrationWarning`: its minute can differ between server and browser, which caused the intermittent React error #418.
+- **Tests**:
+  - API: `tests/r15.test.ts` (recorded OpenStreetMap answers). 210/210 pass.
+  - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
+  - Responsive audit of the changed pages: 105 runs, 0 issues.
+

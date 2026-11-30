@@ -8,6 +8,9 @@ import { textContains } from '../../lib/search';
 import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { readLink } from '../../services/linkReader';
+import { cityFor, createPlaceFromCandidate, enrichFromWebsite, missingFields } from '../../services/placeImport';
+import { AUTO_IMPORT_KEY, AUTO_KINDS, autoImportState, nextCity, runAutoImportOnce } from '../../services/placesAutoImport';
+import { writeJsonSetting } from '../../lib/json';
 import { reverseGeocode, OSM_KINDS, type OsmCandidate, type OsmKind, commonsFile, coordsFromMapsLink, fetchByRefs, findCity, searchCommons, searchPlaces, type CityArea } from '../../services/osm';
 
 /**
@@ -85,24 +88,6 @@ const importSchema = z.object({
   withPhotos: z.boolean().default(true),
 });
 
-async function cityFor(countryId: string, name: string, area: CityArea | null) {
-  const found = await prisma.city.findFirst({ where: { countryId, name: textContains(name) } });
-  if (found) return found;
-  let slug = slugify(name) || `city-${shortCode(4).toLowerCase()}`;
-  if (await prisma.city.findFirst({ where: { countryId, slug } })) slug = `${slug}-${shortCode(3).toLowerCase()}`;
-  return prisma.city.create({ data: { countryId, name: name.slice(0, 80), slug, latitude: area?.latitude ?? null, longitude: area?.longitude ?? null } });
-}
-
-async function categoryFor(name: string, section: string) {
-  const slug = slugify(name);
-  return (
-    (await prisma.category.findFirst({ where: { kind: 'PLACE', OR: [{ slug }, { name }] } })) ??
-    prisma.category.create({ data: { kind: 'PLACE', name, slug, section, group: section } })
-  );
-}
-
-const SINGULAR: Record<string, string> = { Hotels: 'hotel', Lodges: 'lodge', Guesthouses: 'guesthouse', Hostels: 'hostel', Apartments: 'apartment', Restaurants: 'restaurant', Cafes: 'café', 'Bars & lounges': 'bar and lounge', 'Tourist attractions': 'place to visit', 'Places worth visiting': 'place to visit' };
-
 placesImportRouter.post(
   '/places-import/import',
   route(async (req, res) => {
@@ -116,51 +101,13 @@ placesImportRouter.post(
     const created: { name: string; slug: string; photo: boolean }[] = [];
     const skipped: { name: string; reason: string }[] = [];
     for (const c of candidates) {
-      if (await prisma.place.findUnique({ where: { osmRef: c.osmRef } })) {
-        skipped.push({ name: c.name, reason: 'Already imported' });
+      // Always a draft here: it goes live only after a person confirms it with the business.
+      const place = await createPlaceFromCandidate(c, { countryId: country.id, city, publish: false, withPhotos: input.withPhotos });
+      if (!place) {
+        skipped.push({ name: c.name, reason: 'Already listed' });
         continue;
       }
-      const category = await categoryFor(c.category, c.section);
-      let slug = slugify(`${c.name} ${city.name}`) || `place-${shortCode(5).toLowerCase()}`;
-      if (await prisma.place.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
-      let photo: Awaited<ReturnType<typeof commonsFile>> = null;
-      if (input.withPhotos && c.commonsFile) photo = await commonsFile(c.commonsFile).catch(() => null);
-      const where = [c.area, city.name].filter(Boolean).join(', ');
-      await prisma.place.create({
-        data: {
-          slug,
-          name: c.name,
-          categoryId: category.id,
-          countryId: country.id,
-          cityId: city.id,
-          area: c.area,
-          address: c.address,
-          latitude: c.latitude,
-          longitude: c.longitude,
-          summary: `${SINGULAR[c.category] ? `${SINGULAR[c.category]![0]!.toUpperCase()}${SINGULAR[c.category]!.slice(1)}` : c.category} in ${where}`,
-          description: c.description ?? `${c.name} is a ${SINGULAR[c.category] ?? 'place'} in ${where}. These details come from OpenStreetMap and have not yet been verified by Enhakkore — confirm prices, opening hours and availability directly before you go.`,
-          facilities: JSON.stringify(c.services),
-          openingHours: JSON.stringify(c.openingHours),
-          phone: c.phone,
-          email: c.email,
-          website: c.website,
-          menuUrl: c.menuUrl,
-          bookingMode: c.website ? 'EXTERNAL' : 'NONE',
-          bookingUrl: c.website,
-          enquiryKind: c.enquiryKind,
-          coverImage: photo?.thumb ?? null,
-          imageCredit: photo?.credit ?? null,
-          infoSource: 'UNVERIFIED',
-          sourceUrl: c.osmUrl,
-          researchedAt: new Date(),
-          osmRef: c.osmRef,
-          isDemo: false,
-          // Always a draft: it goes live only after a person confirms it with the business.
-          status: 'DRAFT',
-          publishedAt: null,
-        },
-      });
-      created.push({ name: c.name, slug, photo: !!photo });
+      created.push({ name: c.name, slug: place.slug, photo: !!place.coverImage });
     }
     await audit(req, { action: 'create', entityType: 'places', entityId: city.id, summary: `Imported ${created.length} places from OpenStreetMap in ${city.name} as drafts` });
     res.status(201).json({ created, skipped, city: { id: city.id, name: city.name } });
@@ -355,5 +302,90 @@ placesImportRouter.post(
     });
     await audit(req, { action: 'create', entityType: 'places', entityId: place.id, summary: `Added ${place.name} (${input.publish ? 'published, verified' : 'draft'})` });
     res.status(201).json({ id: place.id, slug: place.slug, status: place.status });
+  }),
+);
+
+
+/* -------------------------- Automatic import (all towns) -------------------------- */
+
+/** Settings and progress of the automatic import. */
+placesImportRouter.get(
+  '/places-import/auto',
+  route(async (req, res) => {
+    assertPermission(req, 'places.view');
+    const state = await autoImportState();
+    const recent = Object.entries(state.done).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 40).map(([key, v]) => ({ country: key.split('|')[0], city: key.split('|')[1], ...v }));
+    const [imported, unverified] = await Promise.all([
+      prisma.place.count({ where: { osmRef: { not: null }, status: 'PUBLISHED' } }),
+      prisma.place.count({ where: { osmRef: { not: null }, status: 'PUBLISHED', infoSource: 'UNVERIFIED' } }),
+    ]);
+    const { done, ...settings } = state;
+    res.json({ settings, kinds: AUTO_KINDS.map((k) => ({ key: k, label: OSM_KINDS[k].label })), next: nextCity(state), citiesDone: Object.keys(done).length, recent, totals: { imported, unverified } });
+  }),
+);
+
+placesImportRouter.put(
+  '/places-import/auto',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    const input = z.object({
+      enabled: z.boolean(),
+      countries: z.array(z.string().trim().length(2).transform((c) => c.toUpperCase())).max(60),
+      minPopulation: z.number().int().min(1000).max(5_000_000),
+      perKind: z.number().int().min(5).max(200),
+      kinds: z.array(z.enum(kinds)).min(1),
+      publish: z.boolean(),
+      enrichWebsites: z.boolean(),
+    }).parse(req.body);
+    const known = await prisma.country.findMany({ where: { code: { in: input.countries } }, select: { code: true } });
+    const unknown = input.countries.filter((c) => !known.some((k) => k.code === c));
+    if (unknown.length) throw ApiError.unprocessable(`Not set up in Enhakkore: ${unknown.join(', ')}.`);
+    const state = await autoImportState();
+    await writeJsonSetting(AUTO_IMPORT_KEY, { ...state, ...input });
+    await audit(req, { action: 'update', entityType: 'settings', entityId: AUTO_IMPORT_KEY, summary: `Automatic place import ${input.enabled ? 'on' : 'off'} for ${input.countries.join(', ') || 'no countries'}` });
+    res.json({ ok: true });
+  }),
+);
+
+/** Runs the next town now instead of waiting for the timer. */
+placesImportRouter.post(
+  '/places-import/auto/run',
+  route(async (req, res) => {
+    assertPermission(req, 'places.create');
+    const result = await runAutoImportOnce({ force: true });
+    if (result && 'busy' in result) throw new ApiError(429, 'An import is already running. Try again in a minute.', 'import_busy');
+    res.json({ result: result ?? null });
+  }),
+);
+
+/** Published imported listings that still miss details the team should add. */
+placesImportRouter.get(
+  '/places-import/missing',
+  route(async (req, res) => {
+    assertPermission(req, 'places.view');
+    const q = z.object({ city: z.string().max(80).optional(), field: z.string().max(30).optional(), q: z.string().max(80).optional(), page: z.coerce.number().int().min(1).max(500).default(1) }).parse(req.query);
+    const where = {
+      osmRef: { not: null },
+      status: { in: ['PUBLISHED', 'DRAFT'] },
+      infoSource: { not: 'VERIFIED' },
+      ...(q.city ? { city: { name: textContains(q.city) } } : {}),
+      ...(q.q ? { name: textContains(q.q) } : {}),
+    };
+    const rows = await prisma.place.findMany({ where, include: { city: true, category: true }, orderBy: [{ updatedAt: 'desc' }], skip: (q.page - 1) * 50, take: 400 });
+    const items = rows
+      .map((p) => ({ id: p.id, slug: p.slug, name: p.name, status: p.status, city: p.city?.name ?? null, category: p.category?.name ?? null, website: p.website, missing: missingFields(p) }))
+      .filter((p) => p.missing.length && (!q.field || p.missing.includes(q.field)))
+      .slice(0, 50);
+    res.json({ items, total: await prisma.place.count({ where }) });
+  }),
+);
+
+/** Reads the place's own website again for social links, phone, email or a description. */
+placesImportRouter.post(
+  '/places/:id/enrich',
+  route(async (req, res) => {
+    assertPermission(req, 'places.edit');
+    const changed = await enrichFromWebsite(req.params.id);
+    res.json({ changed });
   }),
 );

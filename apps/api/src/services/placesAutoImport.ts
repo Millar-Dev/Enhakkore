@@ -1,0 +1,130 @@
+import { env } from '../env';
+import { readJsonSetting, writeJsonSetting } from '../lib/json';
+import { prisma } from '../lib/prisma';
+import { citiesOf } from '../routes/geo';
+import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
+import { cityFor, createPlaceFromCandidate, enrichFromWebsite } from './placeImport';
+
+/**
+ * Automatic Explore import: city by city, largest first, for the countries the
+ * team chose. Each run takes ONE city (so the free OpenStreetMap services are
+ * used politely), finds named hotels and other stays, restaurants, cafés, and
+ * bars, pubs, lounges and nightclubs, and publishes them in Explore marked
+ * "Not yet verified", with the map source credited. The team edits any
+ * listing to add what the map did not have.
+ */
+
+export const AUTO_KINDS: OsmKind[] = ['stays', 'restaurants', 'bars', 'cafes'];
+export const AUTO_IMPORT_KEY = 'places.autoImport';
+
+export interface AutoImportState {
+  enabled: boolean;
+  /** ISO country codes, worked through in this order. */
+  countries: string[];
+  /** Towns smaller than this are skipped. */
+  minPopulation: number;
+  /** Most listings taken per kind in one city. */
+  perKind: number;
+  kinds: OsmKind[];
+  /** Publish straight away (marked "Not yet verified") or keep as drafts. */
+  publish: boolean;
+  /** Fill gaps from the place's own website (social links, phone, email, a short description). */
+  enrichWebsites: boolean;
+  /** "TZ|Dar es Salaam" → result of that city. */
+  done: Record<string, { at: string; created: number; skipped: number; attempts?: number; error?: string; retry?: boolean }>;
+  lastRunAt: string | null;
+}
+
+export const AUTO_DEFAULTS: AutoImportState = {
+  enabled: true,
+  countries: ['TZ', 'KE', 'UG', 'RW'],
+  minPopulation: 20_000,
+  perKind: 60,
+  kinds: AUTO_KINDS,
+  publish: true,
+  enrichWebsites: true,
+  done: {},
+  lastRunAt: null,
+};
+
+export async function autoImportState() {
+  const state = await readJsonSetting<AutoImportState>(AUTO_IMPORT_KEY, AUTO_DEFAULTS);
+  return { ...AUTO_DEFAULTS, ...state, done: state.done ?? {} };
+}
+
+/** The next city to do: the first country's largest not-yet-done town above the size limit. */
+export function nextCity(state: AutoImportState): { country: string; name: string; lat: number; lng: number; population: number } | null {
+  for (const code of state.countries) {
+    for (const c of citiesOf(code)) {
+      if (c.population < state.minPopulation) break;
+      const d = state.done[`${code}|${c.name}`];
+      if (!d || d.retry) return { country: code, name: c.name, lat: c.lat, lng: c.lng, population: c.population };
+    }
+  }
+  return null;
+}
+
+/** A search box around the town, larger for bigger towns (3–25 km). */
+export function boxAround(lat: number, lng: number, population: number): CityArea['bbox'] {
+  const km = Math.min(25, Math.max(3, 3 + Math.sqrt(population) / 60));
+  const dLat = km / 111;
+  const dLng = km / (111 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+  return [lat - dLat, lng - dLng, lat + dLat, lng + dLng];
+}
+
+let running = false;
+
+/** Imports one city. Returns what happened, or null when there was nothing to do. */
+export async function runAutoImportOnce(options: { force?: boolean } = {}) {
+  if (running) return { busy: true as const };
+  const state = await autoImportState();
+  if (!state.enabled && !options.force) return null;
+  const target = nextCity(state);
+  if (!target) return null;
+  running = true;
+  const key = `${target.country}|${target.name}`;
+  let created = 0;
+  let skipped = 0;
+  let error: string | undefined;
+  try {
+    const country = await prisma.country.findFirst({ where: { code: target.country } });
+    if (!country) throw new Error(`Country ${target.country} is not set up`);
+    const area: CityArea = { name: target.name, displayName: `${target.name}, ${target.country}`, latitude: target.lat, longitude: target.lng, bbox: boxAround(target.lat, target.lng, target.population) };
+    const city = await cityFor(country.id, target.name, area);
+    const newIds: string[] = [];
+    for (const kind of state.kinds.filter((k) => k in OSM_KINDS)) {
+      const found = await searchPlaces(area, kind, state.perKind);
+      for (const c of found.slice(0, state.perKind)) {
+        const place = await createPlaceFromCandidate(c, { countryId: country.id, city, publish: state.publish, withPhotos: true });
+        if (place) {
+          created += 1;
+          if (place.website) newIds.push(place.id);
+        } else skipped += 1;
+      }
+      // A short pause between searches, as the public servers ask.
+      await new Promise((r) => setTimeout(r, (env.nodeEnv === 'test') ? 0 : 2000));
+    }
+    if (state.enrichWebsites) for (const id of newIds.slice(0, 25)) await enrichFromWebsite(id).catch(() => false);
+  } catch (e) {
+    error = e instanceof Error ? e.message.slice(0, 300) : 'failed';
+  } finally {
+    running = false;
+  }
+  // Read again so changes the team made meanwhile are kept. A city that fails
+  // is tried once more on the next run; after a second failure it is recorded and skipped.
+  const latest = await autoImportState();
+  const attempts = (latest.done[key]?.attempts ?? 0) + 1;
+  const entry = { at: new Date().toISOString(), created, skipped, attempts, ...(error ? { error } : {}), ...(error && attempts < 2 ? { retry: true } : {}) };
+  await writeJsonSetting(AUTO_IMPORT_KEY, { ...latest, done: { ...latest.done, [key]: entry }, lastRunAt: new Date().toISOString() });
+  if (!error) console.log(`[places] imported ${created} listings in ${target.name} (${target.country}); ${skipped} already listed`);
+  else console.warn(`[places] ${target.name} (${target.country}): ${error}`);
+  return { city: target.name, country: target.country, created, skipped, error: error ?? null };
+}
+
+let timer: NodeJS.Timeout | null = null;
+/** One city every few minutes while the API is awake. */
+export function startAutoImport(intervalMs = 4 * 60 * 1000) {
+  if (timer || (env.nodeEnv === 'test')) return;
+  timer = setInterval(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), intervalMs);
+  setTimeout(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), 60_000);
+}

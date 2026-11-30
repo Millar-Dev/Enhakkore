@@ -794,6 +794,27 @@ The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own 
 
 **Demo events**: eight demonstration events (beach party, silent disco, live music, cultural food festival, board games, networking mixer, comedy night, costume party) are listed so the events pages look complete. Each is titled "(demo)", carries the DEMO label and an explanation, uses an example venue, and **cannot be registered for**. Delete them or replace them with real events in **Events** once real ones are listed.
 
+## 58. Explore: restaurants, hotels, bars and lounges in every town (automatic)
+
+**Control centre → Add places → All towns (automatic).** Every few minutes Enhakkore takes the next town in the chosen countries, largest first. It adds the town's named **hotels, lodges, guesthouses and other stays, restaurants, cafés, and bars, pubs, lounges and nightclubs** from **OpenStreetMap**, the open world map that anyone may reuse with credit.
+- Each listing has what the map holds: name, category, address and area, map pin, phone, email, website, menu link, opening hours and stated facilities (Wi-Fi, outdoor seating, live music, pool…). Where a free Wikimedia Commons photo is linked it is used, with its credit.
+- Where a place has a website, Enhakkore reads **that website** for social links, a missing phone, email or menu, and a short description. Its pictures are never taken: they need the owner's permission.
+- Listings are published at once and say **"Not yet verified"**, with the map source linked, until the team checks them. Untick "Publish at once" to keep new ones as drafts instead.
+- **Google Maps and booking sites are never copied.** Their listings, photos, ratings and reviews belong to them, and their terms forbid copying. To set an exact pin from Google Maps, paste its long link on the place (Photos & map pins).
+- Settings:
+  - countries, as two-letter codes in order (default TZ, KE, UG, RW; add any other, e.g. ZA, NG, AE);
+  - the smallest town to include (default 20,000 people);
+  - the most listings per kind per town (default 60);
+  - which kinds to import;
+  - whether to read websites.
+  - **Import the next town now** runs one town immediately.
+- Progress lists each town with how many listings were added and how many were already listed. A town whose search fails is tried once more, then shown with the error. The import only runs while the API is awake; on the free hosting plan it sleeps when nobody visits.
+- To stop it: untick "Import automatically" and save. (`PLACES_AUTO_IMPORT=off` on the API switches it off completely.)
+
+**Missing information** (same page): imported listings not yet verified that still lack a phone, website, email, address, opening hours, photo or a real description. Filter by what is missing or by city. **Read website** tries the place's website again; **Edit** opens the listing so you can add what you found. When a listing has been checked with the business, set its information source to **Verified**.
+
+**Header and footer**: the full logo appears in the header on the homepage only; other pages show a quiet ENHAKKORE wordmark that leads home. The footer uses the clean logo with the name in text. On Gaming Hub pages the footer takes the game-zone colours.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

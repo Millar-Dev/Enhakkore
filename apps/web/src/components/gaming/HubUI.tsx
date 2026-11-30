@@ -138,11 +138,12 @@ export function MatchCard({ match }: { match: MatchCardData }) {
 /** Text countdown, rendered on the server and refreshed on each visit; it never decides a winner. */
 export function Countdown({ to }: { to: string }) {
   const ms = new Date(to).getTime() - Date.now();
-  if (ms <= 0) return <p className="mt-1 text-center text-[0.6875rem] font-semibold text-zone-lime">Started — waiting for the result</p>;
+  // The text depends on the current minute, which can differ between the server and the browser.
+  if (ms <= 0) return <p suppressHydrationWarning className="mt-1 text-center text-[0.6875rem] font-semibold text-zone-lime">Started — waiting for the result</p>;
   const d = Math.floor(ms / 86_400_000);
   const h = Math.floor((ms % 86_400_000) / 3_600_000);
   const m = Math.floor((ms % 3_600_000) / 60_000);
-  return <p className="mt-1 text-center text-[0.6875rem] font-semibold text-zone-cyan">Starts in {d ? `${d}d ` : ''}{h}h {m}m</p>;
+  return <p suppressHydrationWarning className="mt-1 text-center text-[0.6875rem] font-semibold text-zone-cyan">Starts in {d ? `${d}d ` : ''}{h}h {m}m</p>;
 }
 
 export interface GamingCardData {

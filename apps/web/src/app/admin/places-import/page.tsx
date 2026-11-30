@@ -18,16 +18,18 @@ interface PlaceRow { id: string; values?: Record<string, unknown>; name?: string
  * and Google Maps content are never copied.
  */
 export default function PlacesImportPage() {
-  const [tab, setTab] = useState<'add' | 'import' | 'check' | 'photos'>('add');
+  const [tab, setTab] = useState<'add' | 'import' | 'auto' | 'missing' | 'check' | 'photos'>('auto');
   return (
     <AdminShell title="Add places to Explore" permission="places.create">
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        <button type="button" className={`chip shrink-0 ${tab === 'auto' ? 'chip-active' : ''}`} onClick={() => setTab('auto')}>All towns (automatic)</button>
+        <button type="button" className={`chip shrink-0 ${tab === 'missing' ? 'chip-active' : ''}`} onClick={() => setTab('missing')}>Missing information</button>
         <button type="button" className={`chip shrink-0 ${tab === 'add' ? 'chip-active' : ''}`} onClick={() => setTab('add')}>Add a place</button>
         <button type="button" className={`chip shrink-0 ${tab === 'import' ? 'chip-active' : ''}`} onClick={() => setTab('import')}>Import a city</button>
         <button type="button" className={`chip ${tab === 'check' ? 'chip-active' : ''}`} onClick={() => setTab('check')}>Check & publish</button>
         <button type="button" className={`chip ${tab === 'photos' ? 'chip-active' : ''}`} onClick={() => setTab('photos')}>Photos & map pins</button>
       </div>
-      {tab === 'add' ? <AddPlaceForm /> : tab === 'import' ? <Importer /> : tab === 'check' ? <CheckAndPublish /> : <PhotosAndPins />}
+      {tab === 'auto' ? <AutoImport /> : tab === 'missing' ? <MissingInfo /> : tab === 'add' ? <AddPlaceForm /> : tab === 'import' ? <Importer /> : tab === 'check' ? <CheckAndPublish /> : <PhotosAndPins />}
     </AdminShell>
   );
 }
@@ -271,6 +273,119 @@ function CheckAndPublish() {
               </li>
             );
           })}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+
+interface AutoData {
+  settings: { enabled: boolean; countries: string[]; minPopulation: number; perKind: number; kinds: string[]; publish: boolean; enrichWebsites: boolean; lastRunAt: string | null };
+  kinds: { key: string; label: string }[];
+  next: { country: string; name: string; population: number } | null;
+  citiesDone: number;
+  recent: { country: string; city: string; at: string; created: number; skipped: number; error?: string; retry?: boolean }[];
+  totals: { imported: number; unverified: number };
+}
+
+/** Automatic import of every town in the chosen countries, one town every few minutes. */
+function AutoImport() {
+  const [data, setData] = useState<AutoData | null>(null);
+  const [form, setForm] = useState<AutoData['settings'] | null>(null);
+  const [countryText, setCountryText] = useState('');
+  const [message, setMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => api.get<AutoData>('/cc/places-import/auto').then((d) => { setData(d); setForm(d.settings); setCountryText(d.settings.countries.join(', ')); }).catch((e) => setMessage(e instanceof ApiError ? e.message : 'Could not load.'));
+  useEffect(() => void load(), []);
+  if (!data || !form) return <Panel title="Automatic import"><p className="text-sm text-ink-muted">{message ?? 'Loading…'}</p></Panel>;
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.put('/cc/places-import/auto', { ...form, countries: countryText.split(/[\s,]+/).filter(Boolean) });
+      setMessage('Saved.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : 'Could not save.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const runNow = async () => {
+    setBusy(true);
+    setMessage('Importing the next town — this can take a minute…');
+    try {
+      const r = await api.post<{ result: { city: string; created: number; skipped: number; error: string | null } | null }>('/cc/places-import/auto/run');
+      setMessage(r.result ? (r.result.error ? `${r.result.city}: ${r.result.error}` : `${r.result.city}: ${r.result.created} new listings, ${r.result.skipped} already listed.`) : 'Nothing left to import for these settings.');
+      await load();
+    } catch (e) {
+      setMessage(e instanceof ApiError ? e.message : 'The import failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="grid gap-4">
+      <Panel title="Restaurants, hotels, bars and lounges in every town">
+        <p className="text-sm text-ink-soft">Every few minutes Enhakkore takes the next town in the countries below (largest first) and adds its named hotels and other stays, restaurants, cafés, and bars, pubs, lounges and nightclubs from <strong>OpenStreetMap</strong> (open map data, credited on each listing). Where a place has a website, its social links, phone, email and a short description are read from that website. Listings say <strong>“Not yet verified”</strong> until the team checks them. Google Maps and booking sites are never copied — their listings, photos and reviews belong to them.</p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} className="h-5 w-5" /> Import automatically</label>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="h-5 w-5" /> Publish at once (marked “Not yet verified”)</label>
+          <label className="grid gap-1 text-sm font-semibold">Countries (codes, in order)<input value={countryText} onChange={(e) => setCountryText(e.target.value)} className="field" placeholder="TZ, KE, UG, RW" /><span className="text-xs font-normal text-ink-muted">Two-letter codes, e.g. TZ Tanzania, KE Kenya, UG Uganda, RW Rwanda, ZA South Africa, NG Nigeria, AE UAE.</span></label>
+          <label className="grid gap-1 text-sm font-semibold">Skip towns smaller than<input type="number" min={1000} step={1000} value={form.minPopulation} onChange={(e) => setForm({ ...form, minPopulation: Number(e.target.value) })} className="field" /></label>
+          <label className="grid gap-1 text-sm font-semibold">Most listings per kind per town<input type="number" min={5} max={200} value={form.perKind} onChange={(e) => setForm({ ...form, perKind: Number(e.target.value) })} className="field" /></label>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={form.enrichWebsites} onChange={(e) => setForm({ ...form, enrichWebsites: e.target.checked })} className="h-5 w-5" /> Fill gaps from each place’s own website</label>
+        </div>
+        <fieldset className="mt-3"><legend className="text-sm font-semibold">What to import</legend><div className="mt-1 flex flex-wrap gap-2">{data.kinds.map((k) => <label key={k.key} className={`chip cursor-pointer !h-auto min-h-10 max-w-full !whitespace-normal py-2 text-left ${form.kinds.includes(k.key) ? 'chip-active' : ''}`}><input type="checkbox" className="sr-only" checked={form.kinds.includes(k.key)} onChange={(e) => setForm({ ...form, kinds: e.target.checked ? [...form.kinds, k.key] : form.kinds.filter((x) => x !== k.key) })} />{k.label}</label>)}</div></fieldset>
+        <div className="mt-4 flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => void save()} className={btn.primary}>Save</button><button type="button" disabled={busy} onClick={() => void runNow()} className={btn.secondary}>Import the next town now</button></div>
+        {message && <p role="status" className="mt-2 text-sm text-ink-soft">{message}</p>}
+      </Panel>
+      <Panel title="Progress">
+        <p className="text-sm text-ink-soft">{data.totals.imported} imported listings live ({data.totals.unverified} not yet verified) · {data.citiesDone} towns done · next: {data.next ? `${data.next.name} (${data.next.country}, about ${data.next.population.toLocaleString()} people)` : 'nothing left for these settings'}{data.settings.lastRunAt ? ` · last run ${new Date(data.settings.lastRunAt).toLocaleString()}` : ''}</p>
+        <p className="mt-1 text-xs text-ink-muted">The import runs while the API is awake. On the free hosting plan it sleeps when nobody visits, so progress pauses then.</p>
+        <ul className="mt-3 divide-y divide-line text-sm">{data.recent.map((r) => <li key={`${r.country}|${r.city}`} className="flex flex-wrap justify-between gap-2 py-2"><span className="font-semibold">{r.city} <span className="font-normal text-ink-muted">({r.country})</span></span><span className={r.error ? 'text-danger' : 'text-ink-muted'}>{r.error ? r.error : `${r.created} new · ${r.skipped} already listed`} · {new Date(r.at).toLocaleDateString()}</span></li>)}</ul>
+      </Panel>
+    </div>
+  );
+}
+
+const FIELDS = ['Phone', 'Website', 'Email', 'Address', 'Opening hours', 'Photo', 'Description'];
+
+/** Imported listings that still miss details: open one to add what the map did not have. */
+function MissingInfo() {
+  const [field, setField] = useState('');
+  const [city, setCity] = useState('');
+  const [q, setQ] = useState('');
+  const [items, setItems] = useState<{ id: string; slug: string; name: string; status: string; city: string | null; category: string | null; website: string | null; missing: string[] }[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const params = new URLSearchParams({ ...(field ? { field } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}) });
+      api.get<{ items: NonNullable<typeof items> }>(`/cc/places-import/missing?${params}`).then((d) => setItems(d.items)).catch(() => setItems([]));
+    }, 300);
+    return () => clearTimeout(t);
+  }, [field, city, q]);
+  return (
+    <Panel title="Missing information">
+      <p className="text-sm text-ink-soft">Imported listings that are not yet verified and still miss details. Open one, add what you found (call the place, visit, or ask the owner), and set its information source to Verified when it is checked.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <input value={q} onChange={(e) => setQ(e.target.value)} className="field" placeholder="Search by name" aria-label="Search by name" />
+        <input value={city} onChange={(e) => setCity(e.target.value)} className="field" placeholder="City" aria-label="City" />
+        <select value={field} onChange={(e) => setField(e.target.value)} className="field" aria-label="Missing"><option value="">Anything missing</option>{FIELDS.map((f) => <option key={f}>{f}</option>)}</select>
+      </div>
+      {note && <p role="status" className="mt-2 text-sm text-ink-soft">{note}</p>}
+      {items === null ? <p className="mt-3 text-sm text-ink-muted">Loading…</p> : items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing missing here.</p> : (
+        <ul className="mt-3 divide-y divide-line">
+          {items.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+              <span className="min-w-0"><span className="block font-semibold">{p.name} {p.status === 'DRAFT' && <span className="text-xs text-ink-muted">(draft)</span>}</span><span className="block text-xs text-ink-muted">{[p.category, p.city].filter(Boolean).join(' · ')} — missing: {p.missing.join(', ')}</span></span>
+              <span className="flex gap-2">
+                {p.website && <button type="button" className="chip" onClick={async () => { const r = await api.post<{ changed: boolean }>(`/cc/places/${p.id}/enrich`).catch(() => ({ changed: false })); setNote(r.changed ? `Found more for ${p.name} on its website.` : `Nothing new on ${p.name}’s website.`); }}>Read website</button>}
+                <Link href={`/admin/r/places/${p.id}`} className={btn.primary}>Edit</Link>
+              </span>
+            </li>
+          ))}
         </ul>
       )}
     </Panel>
