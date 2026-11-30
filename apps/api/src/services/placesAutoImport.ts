@@ -31,7 +31,7 @@ export interface AutoImportState {
   /** Fill gaps from the place's own website (social links, phone, email, a short description). */
   enrichWebsites: boolean;
   /** "TZ|Dar es Salaam" → result of that city. */
-  done: Record<string, { at: string; created: number; skipped: number; attempts?: number; error?: string; retry?: boolean }>;
+  done: Record<string, { at: string; created: number; skipped: number; attempts?: number; error?: string; retry?: boolean; retryAfter?: string }>;
   lastRunAt: string | null;
 }
 
@@ -58,6 +58,8 @@ export function nextCity(state: AutoImportState): { country: string; name: strin
     for (const c of citiesOf(code)) {
       if (c.population < state.minPopulation) break;
       const d = state.done[`${code}|${c.name}`];
+      // A town that failed waits a while before its next try; others go ahead meanwhile.
+      if (d?.retry && d.retryAfter && Date.parse(d.retryAfter) > Date.now()) continue;
       if (!d || d.retry) return { country: code, name: c.name, lat: c.lat, lng: c.lng, population: c.population };
     }
   }
@@ -111,10 +113,12 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
     running = false;
   }
   // Read again so changes the team made meanwhile are kept. A city that fails
-  // is tried once more on the next run; after a second failure it is recorded and skipped.
+  // is tried again later (waiting longer each time); after six failures it is recorded and skipped.
   const latest = await autoImportState();
   const attempts = (latest.done[key]?.attempts ?? 0) + 1;
-  const entry = { at: new Date().toISOString(), created, skipped, attempts, ...(error ? { error } : {}), ...(error && attempts < 2 ? { retry: true } : {}) };
+  const MAX_ATTEMPTS = 6;
+  const wait = Math.min(24 * 60, 15 * 2 ** (attempts - 1)) * 60_000; // 15 min, 30, 60 … up to a day
+  const entry = { at: new Date().toISOString(), created, skipped, attempts, ...(error ? { error } : {}), ...(error && attempts < MAX_ATTEMPTS ? { retry: true, retryAfter: new Date(Date.now() + wait).toISOString() } : {}) };
   await writeJsonSetting(AUTO_IMPORT_KEY, { ...latest, done: { ...latest.done, [key]: entry }, lastRunAt: new Date().toISOString() });
   if (!error) console.log(`[places] imported ${created} listings in ${target.name} (${target.country}); ${skipped} already listed`);
   else console.warn(`[places] ${target.name} (${target.country}): ${error}`);

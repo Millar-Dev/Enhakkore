@@ -15,7 +15,7 @@ import { slugify } from '@enhakkore/shared';
 const UA = 'Enhakkore-Explore-Importer/1.0 (+https://enhakkore-one.vercel.app)';
 const NOMINATIM = process.env.NOMINATIM_URL || 'https://nominatim.openstreetmap.org';
 /** Public Overpass servers, tried in turn if one is down or busy. */
-const OVERPASS_SERVERS = (process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : []).concat(['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter']);
+const OVERPASS_SERVERS = (process.env.OVERPASS_URL ? [process.env.OVERPASS_URL] : []).concat(['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.openstreetmap.ru/api/interpreter']);
 const PHOTON = 'https://photon.komoot.io/api/';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 
@@ -26,11 +26,11 @@ export function setOsmFetch(next: Fetch | null) {
   http = next ?? ((...args) => fetch(...args));
 }
 
-async function getJson<T>(url: string, init: RequestInit = {}): Promise<T> {
+async function getJson<T>(url: string, init: RequestInit = {}, timeoutMs = 60_000): Promise<T> {
   const host = new URL(url).hostname;
   let response: Response;
   try {
-    response = await http(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(60_000) });
+    response = await http(url, { ...init, headers: { 'User-Agent': UA, Accept: 'application/json', ...(init.headers ?? {}) }, signal: AbortSignal.timeout(timeoutMs) });
   } catch (error) {
     // Say what actually went wrong (DNS, refused, timeout…), not just "fetch failed".
     const cause = (error as { cause?: { code?: string; message?: string } })?.cause;
@@ -47,7 +47,7 @@ async function overpass<T>(query: string): Promise<T> {
   const errors: string[] = [];
   for (const server of OVERPASS_SERVERS) {
     try {
-      return await getJson<T>(server, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      return await getJson<T>(server, { method: 'POST', body: new URLSearchParams({ data: query }).toString(), headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }, 100_000);
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }
@@ -251,7 +251,8 @@ async function findCityNominatim(city: string, countryCode: string): Promise<Cit
 /** Named places of one kind inside a box. */
 export async function searchPlaces(area: CityArea, kind: OsmKind, limit = 200): Promise<OsmCandidate[]> {
   const [s, w, n, e] = area.bbox;
-  const query = `[out:json][timeout:60];nwr${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags ${Math.min(500, Math.max(1, limit))};`;
+  // Nodes and ways only (businesses are almost never relations), unsorted (qt): much lighter on the public servers.
+  const query = `[out:json][timeout:90];nw${OSM_KINDS[kind].filter}["name"](${s},${w},${n},${e});out center tags qt ${Math.min(500, Math.max(1, limit))};`;
   const data = await overpass<{ elements: OsmElement[] }>(query);
   const seen = new Set<string>();
   return data.elements

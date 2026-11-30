@@ -808,7 +808,7 @@ The Gaming Hub (Experiences → Gaming Hub) is for discovery; each member's own 
   - which kinds to import;
   - whether to read websites.
   - **Import the next town now** runs one town immediately.
-- Progress lists each town with how many listings were added and how many were already listed. A town whose search fails is tried once more, then shown with the error. The import only runs while the API is awake; on the free hosting plan it sleeps when nobody visits.
+- Progress lists each town with how many listings were added and how many were already listed. A town whose search fails is tried again later (waiting longer each time, up to six tries), then shown with the error. The import only runs while the API is awake; on the free hosting plan it sleeps when nobody visits.
 - To stop it: untick "Import automatically" and save. (`PLACES_AUTO_IMPORT=off` on the API switches it off completely.)
 
 **Missing information** (same page): imported listings not yet verified that still lack a phone, website, email, address, opening hours, photo or a real description. Filter by what is missing or by city. **Read website** tries the place's website again; **Edit** opens the listing so you can add what you found. When a listing has been checked with the business, set its information source to **Verified**.
