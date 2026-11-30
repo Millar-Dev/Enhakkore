@@ -75,13 +75,20 @@ export function boxAround(lat: number, lng: number, population: number): CityAre
   return [lat - dLat, lng - dLng, lat + dLat, lng + dLng];
 }
 
-/** One box for small towns; a 2×2 grid for big ones. */
+/** One box for small towns; a 2×2 grid for big ones, 3×3 for cities over a million. */
 export function tilesOf(bbox: CityArea['bbox'], population: number): CityArea['bbox'][] {
   if (population < 300_000) return [bbox];
+  const k = population >= 1_000_000 ? 3 : 2;
   const [s, w, n, e] = bbox;
-  const midLat = (s + n) / 2;
-  const midLng = (w + e) / 2;
-  return [[midLat, w, n, midLng], [midLat, midLng, n, e], [s, w, midLat, midLng], [s, midLng, midLat, e]];
+  const out: CityArea['bbox'][] = [];
+  // The centre first: that is where most places are.
+  const order = k === 3 ? [4, 1, 3, 5, 7, 0, 2, 6, 8] : [0, 1, 2, 3];
+  for (const i of order) {
+    const r = Math.floor(i / k);
+    const c = i % k;
+    out.push([s + ((n - s) * r) / k, w + ((e - w) * c) / k, s + ((n - s) * (r + 1)) / k, w + ((e - w) * (c + 1)) / k]);
+  }
+  return out;
 }
 
 let running = false;
@@ -98,6 +105,9 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
   let created = 0;
   let skipped = 0;
   let error: string | undefined;
+  let tilesTried = 0;
+  let tilesOk = 0;
+  let lastTileError = '';
   try {
     const country = await prisma.country.findFirst({ where: { code: target.country } });
     if (!country) throw new Error(`Country ${target.country} is not set up`);
@@ -106,9 +116,17 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
     const newIds: string[] = [];
     for (const kind of state.kinds.filter((k) => k in OSM_KINDS)) {
       // Big towns are searched in four smaller squares: one huge query is what busy servers give up on.
+      // A square that fails is skipped (the town is kept with what was found); only a town
+      // where every square fails counts as failed.
       const found = [];
       for (const tile of tilesOf(area.bbox, target.population)) {
-        found.push(...(await searchPlaces({ ...area, bbox: tile }, kind, state.perKind)));
+        tilesTried += 1;
+        try {
+          found.push(...(await searchPlaces({ ...area, bbox: tile }, kind, state.perKind)));
+          tilesOk += 1;
+        } catch (e) {
+          lastTileError = e instanceof Error ? e.message : String(e);
+        }
         if (found.length >= state.perKind * 2) break;
       }
       for (const c of found.slice(0, state.perKind)) {
@@ -122,6 +140,7 @@ export async function runAutoImportOnce(options: { force?: boolean } = {}) {
       await new Promise((r) => setTimeout(r, (env.nodeEnv === 'test') ? 0 : 2000));
     }
     if (state.enrichWebsites) for (const id of newIds.slice(0, 25)) await enrichFromWebsite(id).catch(() => false);
+    if (tilesTried > 0 && tilesOk === 0) throw new Error(lastTileError || 'No map server answered');
   } catch (e) {
     error = e instanceof Error ? e.message.slice(0, 300) : 'failed';
   } finally {
