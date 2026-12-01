@@ -153,7 +153,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         <section id="games" className="shell scroll-mt-20 py-6">
           <SectionHead kicker="Choose your game" title="Popular games" />
           {popular.length ? (
-            <ul className="no-scrollbar -mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6">
+            <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6">
               {popular.map((g) => <li key={g.slug} className="w-[38vw] max-w-[11rem] shrink-0 snap-start md:w-auto md:max-w-none"><GameTile game={g} /></li>)}
             </ul>
           ) : (
@@ -165,7 +165,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         <section id="tournaments" className="shell scroll-mt-20 py-6">
           <SectionHead kicker="Compete" title="Upcoming competitions" href="/experiences/gaming/tournaments" />
           {items.length ? (
-            <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 xl:grid-cols-3">
+            <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1 md:mx-0 md:grid md:grid-cols-2 md:gap-5 md:overflow-visible md:px-0 xl:grid-cols-3">
               {items.slice(0, 6).map((item) => <Feature key={item.id} item={item} />)}
             </div>
           ) : (

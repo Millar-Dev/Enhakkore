@@ -839,7 +839,7 @@ communityRouter.post(
 
 /* -------------------------- Wishlist, polls, stories ------------------------ */
 
-const SAVE_TYPES = ['TRIP', 'PLACE', 'EXPERIENCE', 'EVENT', 'ACTIVITY', 'COUNTRY', 'CITY'] as const;
+const SAVE_TYPES = ['TRIP', 'PLACE', 'EXPERIENCE', 'EVENT', 'ACTIVITY', 'COUNTRY', 'CITY', 'COMMUNITY'] as const;
 
 communityRouter.get(
   '/saved',
@@ -847,7 +847,7 @@ communityRouter.get(
   route(async (req, res) => {
     const rows = await prisma.savedItem.findMany({ where: { userId: req.auth!.id }, orderBy: { createdAt: 'desc' } });
     const ids = (type: string) => rows.filter((row) => row.itemType === type).map((row) => row.itemId);
-    const [trips, places, experiences, events, activities, countries, cities] = await Promise.all([
+    const [trips, places, experiences, events, activities, countries, cities, communities] = await Promise.all([
       prisma.trip.findMany({ where: { id: { in: ids('TRIP') } }, select: { id: true, title: true, slug: true, heroImage: true } }),
       prisma.place.findMany({ where: { id: { in: ids('PLACE') }, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, coverImage: true, googlePhotoCount: true } }),
       prisma.experience.findMany({ where: { id: { in: ids('EXPERIENCE') }, status: 'PUBLISHED' }, select: { id: true, title: true, slug: true, coverImage: true } }),
@@ -855,6 +855,7 @@ communityRouter.get(
       prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, coverImage: true, startsAt: true } }),
       prisma.country.findMany({ where: { id: { in: ids('COUNTRY') } }, select: { id: true, name: true, slug: true, heroImage: true } }),
       prisma.city.findMany({ where: { id: { in: ids('CITY') } }, select: { id: true, name: true, slug: true, heroImage: true, country: { select: { slug: true, name: true } } } }),
+      prisma.community.findMany({ where: { id: { in: ids('COMMUNITY') } }, select: { id: true, name: true, slug: true, coverImage: true, parent: { select: { coverImage: true } } } }),
     ]);
     const listOf = new Map(rows.map((row) => [`${row.itemType}:${row.itemId}`, row.wishlistId]));
     const withList = <T extends { itemType: string; itemId: string }>(item: T) => ({ ...item, wishlistId: listOf.get(`${item.itemType}:${item.itemId}`) ?? null });
@@ -866,6 +867,7 @@ communityRouter.get(
       ...activities.map((row) => ({ itemType: 'ACTIVITY', itemId: row.id, title: row.title, href: `/activities/${row.slug}`, image: row.coverImage })),
       ...countries.map((row) => ({ itemType: 'COUNTRY', itemId: row.id, title: row.name, href: `/destinations/${row.slug}`, image: row.heroImage })),
       ...cities.map((row) => ({ itemType: 'CITY', itemId: row.id, title: `${row.name}, ${row.country.name}`, href: `/destinations/${row.country.slug}/${row.slug}`, image: row.heroImage })),
+      ...communities.map((row) => ({ itemType: 'COMMUNITY', itemId: row.id, title: row.name, href: `/experiences/communities/${row.slug}`, image: row.coverImage ?? row.parent?.coverImage ?? null })),
     ].map(withList));
   }),
 );

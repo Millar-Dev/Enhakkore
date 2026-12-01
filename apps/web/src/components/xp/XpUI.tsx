@@ -26,7 +26,7 @@ export interface XpCardData {
   host?: string | null;
 }
 export interface XpRows { featured: XpCardData[]; recommended: XpCardData[]; upcoming: XpCardData[]; popular: XpCardData[]; total: number }
-export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string }
+export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; accessType?: string; chatEnabled?: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string }
 
 export const CATEGORY = Object.fromEntries(EXPERIENCE_CATEGORIES.map((c) => [c.key, c])) as Record<string, (typeof EXPERIENCE_CATEGORIES)[number]>;
 export const SECTION_PATH: Record<string, string> = { SPORTS: 'sports', ENTERTAINMENT: 'entertainment', ARTS: 'arts', LEARNING: 'learning', EVENTS: 'events', NIGHTLIFE: 'nightlife' };
@@ -125,7 +125,7 @@ export function XpRow({ title, icon, href, linkLabel = 'View all', children, gri
         <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight text-[#222] sm:text-[1.4rem]">{icon && <span aria-hidden>{icon}</span>}{title}</h2>
         {href && <Link href={href} className="inline-flex min-h-11 shrink-0 items-center gap-1 text-sm font-bold text-[#E31C5F]">{linkLabel} <span aria-hidden>→</span></Link>}
       </div>
-      <ul className={`no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 ${grid ? 'lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0' : ''}`}>{children}</ul>
+      <ul className={`no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 ${grid ? 'lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0' : ''}`}>{children}</ul>
     </section>
   );
 }

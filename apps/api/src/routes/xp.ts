@@ -180,17 +180,24 @@ xpPublic.get(
         ...(section || category ? { category: { ...(section ? { experienceSection: section } : {}), ...(category ? { slug: category } : {}) } } : {}),
         ...(str(req.query.country) ? { OR: [{ country: { code: str(req.query.country)!.toUpperCase() } }, { scope: 'GLOBAL' }] } : {}),
         ...(q ? { name: textContains(q) } : {}),
-        ...(str(req.query.club) ? { clubId: str(req.query.club) } : {}),
+        ...(str(req.query.club) ? { club: { OR: [{ id: str(req.query.club) }, { slug: str(req.query.club) }] } } : {}),
       },
       select: COMMUNITY_SELECT,
       orderBy: [{ featured: 'desc' }, { official: 'desc' }, { name: 'asc' }],
-      take: 120,
+      // Paged for the continuous directory (?page=); the older callers get the first 120.
+      skip: str(req.query.page) ? (Math.max(1, Number(req.query.page)) - 1) * Math.min(60, Number(req.query.pageSize) || 24) : 0,
+      take: str(req.query.page) ? Math.min(60, Number(req.query.pageSize) || 24) + 1 : 120,
     });
+    const paged = !!str(req.query.page);
+    const pageSize = Math.min(60, Number(req.query.pageSize) || 24);
+    const hasMore = paged && rows.length > pageSize;
+    if (hasMore) rows.pop();
     const items = rows.map((r) => communityCard(r));
     const taste = await tasteOf(req.auth);
     const recommended = taste ? items.filter((c) => taste.words.some((w) => `${c.name} ${c.category ?? ''}`.toLowerCase().includes(w)) || (!!taste.country && (c.country ?? '').toLowerCase() === taste.country)).slice(0, 12) : [];
     res.json({
       items,
+      hasMore,
       featured: items.filter((c) => c.featured).slice(0, 12),
       recommended,
       popular: [...items].filter((c) => c.members > 0).sort((a, b) => b.members - a.members).slice(0, 12),
@@ -574,8 +581,11 @@ xpPublic.get(
     // The tiles show the category's own subcategories, in order. Older categories filed under it still
     // appear in the listings, but not as tiles.
     const canonical = (EXPERIENCE_CATEGORIES.find((c) => c.key === section)?.subcategories ?? []) as readonly string[];
-    const rowsCat = await prisma.category.findMany({ where: { kind, experienceSection: section, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, icon: true } });
-    const subcategories = canonical.map((name) => rowsCat.find((c) => c.name === name) ?? rowsCat.find((c) => c.slug === slugify(name) || c.slug === slugify(`event ${name}`))).filter((c): c is (typeof rowsCat)[number] => !!c);
+    // Plus any the team added as a main category (Admin → categories → "Show as a main category"), in the team's order.
+    const rowsCat = await prisma.category.findMany({ where: { kind, experienceSection: section, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, icon: true, featured: true, sortOrder: true } });
+    const listed = canonical.map((name) => rowsCat.find((c) => c.name === name) ?? rowsCat.find((c) => c.slug === slugify(name) || c.slug === slugify(`event ${name}`))).filter((c): c is (typeof rowsCat)[number] => !!c);
+    const extra = rowsCat.filter((c) => c.featured && !listed.includes(c));
+    const subcategories = [...listed, ...extra].sort((a, b) => a.sortOrder - b.sortOrder).map(({ featured: _f, sortOrder: _s, ...c }) => c);
     const rows = await discover({ section, categorySlug: category, country, q: str(req.query.q), viewer: req.auth });
     res.json({ section, subcategories, ...rows });
   }),
@@ -877,8 +887,8 @@ xpAdmin.get(
   route(async (req, res) => {
     needStaff(req.auth!);
     const q = str(req.query.q);
-    const rows = await prisma.community.findMany({ where: { kind: { in: ['COMMUNITY', 'GROUP'] }, ...(str(req.query.parent) ? { parentId: str(req.query.parent) } : { parentId: null, kind: 'COMMUNITY' }), ...(q ? { name: textContains(q) } : {}) }, select: { ...COMMUNITY_SELECT, createdById: true }, orderBy: [{ name: 'asc' }], take: 400 });
-    res.json({ items: rows.map((r) => ({ ...communityCard(r), status: r.status, createdById: r.createdById })) });
+    const rows = await prisma.community.findMany({ where: { kind: { in: ['COMMUNITY', 'GROUP'] }, ...(str(req.query.parent) ? { parentId: str(req.query.parent) } : { parentId: null, kind: 'COMMUNITY' }), ...(q ? { name: textContains(q) } : {}) }, select: { ...COMMUNITY_SELECT, createdById: true, description: true }, orderBy: [{ name: 'asc' }], take: 400 });
+    res.json({ items: rows.map((r) => ({ ...communityCard(r), status: r.status, createdById: r.createdById, description: r.description })) });
   }),
 );
 
@@ -1082,6 +1092,156 @@ xpAdmin.post(
     if (!c) throw ApiError.notFound();
     await prisma.community.update({ where: { id: c.id }, data: { coverImage: input.url || null, coverCredit: input.url ? input.credit ?? null : null } });
     await audit(req, { action: 'COMMUNITY_COVER', entityType: 'Community', entityId: c.id, summary: `Cover photo ${input.url ? 'set' : 'cleared'} for ${c.name}` });
+    res.json({ ok: true });
+  }),
+);
+
+/* ------------------------------------------------------------------ */
+/* Activities directory (Sports & Fitness → Activities)                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The continuous activities list: All, Upcoming, Following (hosted by people
+ * you follow or by groups you are in), country, sport and dates. Real records
+ * only; counts are approved participants.
+ */
+xpPublic.get(
+  '/xp/activities',
+  route(async (req, res) => {
+    const pageSize = Math.min(48, Number(req.query.pageSize) || 24);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const now = new Date();
+    const filter = str(req.query.filter) ?? 'all';
+    const section = str(req.query.section) ?? 'SPORTS';
+    const from = str(req.query.from) ? new Date(String(req.query.from)) : null;
+    const to = str(req.query.to) ? new Date(new Date(String(req.query.to)).getTime() + 86_400_000 - 1) : null;
+    const and: Record<string, unknown>[] = [
+      { status: { in: ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED'] }, isDemo: false },
+      { category: { experienceSection: section, ...(str(req.query.category) ? { slug: str(req.query.category) } : {}) } },
+    ];
+    if (str(req.query.country)) and.push({ country: { code: str(req.query.country)!.toUpperCase() } });
+    if (str(req.query.q)) and.push({ OR: [{ title: textContains(str(req.query.q)!) }, { meetingPoint: textContains(str(req.query.q)!) }, { description: textContains(str(req.query.q)!) }] });
+    if (filter === 'upcoming') and.push({ OR: [{ startsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], status: { in: ['PUBLISHED', 'FULL', 'PAUSED'] } });
+    else and.push({ OR: [{ startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] });
+    if (from || to) and.push({ startsAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } });
+    if (filter === 'following') {
+      if (!req.auth) return res.json({ items: [], hasMore: false, needsSignIn: true });
+      const [follows, groups] = await Promise.all([
+        prisma.follow.findMany({ where: { followerId: req.auth.id }, select: { followingId: true } }),
+        prisma.communityMember.findMany({ where: { userId: req.auth.id, status: 'ACTIVE' }, select: { communityId: true } }),
+      ]);
+      and.push({ OR: [{ organiserUserId: { in: follows.map((f) => f.followingId) } }, { communityId: { in: groups.map((g) => g.communityId) } }] });
+    }
+    const rows = await prisma.activity.findMany({
+      where: { AND: and },
+      include: { category: { select: { name: true, slug: true } }, city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } },
+      orderBy: [{ startsAt: 'asc' }],
+      skip: (page - 1) * pageSize,
+      take: pageSize + 1,
+    });
+    const hasMore = rows.length > pageSize;
+    res.json({
+      hasMore,
+      items: rows.slice(0, pageSize).map((a) => ({
+        id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, endsAt: a.endsAt,
+        where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: a.category?.name ?? null,
+        summary: (a.summary ?? a.description).replace(/\s+/g, ' ').slice(0, 120), joined: a._count.participants, capacity: a.capacity,
+        host: a.community?.name ?? a.organiserName, status: a.status, featured: a.featured,
+      })),
+    });
+  }),
+);
+
+/* ------------------------------------------------------------------ */
+/* Community extras: members, notifications, my communities             */
+/* ------------------------------------------------------------------ */
+
+/** Members of a community, for signed-in members (only people whose profile is not hidden; no contact details). */
+xpMember.get(
+  '/xp/communities/:slug/people',
+  route(async (req, res) => {
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
+    if (!c) throw ApiError.notFound();
+    if (c.accessType === 'PRIVATE') {
+      const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
+      if (me?.status !== 'ACTIVE' && !isStaff(req.auth)) throw ApiError.forbidden('Members only.');
+    }
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
+    res.json({ items: rows.map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.city, role: r.role })) });
+  }),
+);
+
+/** Turn a community's notifications (announcements and chat in Chats) on or off for me. */
+xpMember.post(
+  '/xp/communities/:slug/notifications',
+  route(async (req, res) => {
+    const { on } = z.object({ on: z.boolean() }).parse(req.body);
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
+    if (!c) throw ApiError.notFound();
+    const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
+    if (me?.status !== 'ACTIVE') throw ApiError.forbidden('Join first.');
+    const chatId = await addToChat({ ...c, chatEnabled: true }, req.auth!.id);
+    if (chatId) await prisma.conversationMember.update({ where: { conversationId_userId: { conversationId: chatId, userId: req.auth!.id } }, data: { muted: !on } });
+    res.json({ on });
+  }),
+);
+
+xpMember.get(
+  '/xp/communities/:slug/notifications',
+  route(async (req, res) => {
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
+    if (!c) throw ApiError.notFound();
+    const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
+    const m = conv ? await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: conv.id, userId: req.auth!.id } } }) : null;
+    res.json({ on: !m?.muted });
+  }),
+);
+
+/** Chats → Communities: the main communities I belong to, each with its groups (and whether I am in them). */
+xpMember.get(
+  '/xp/my-communities',
+  route(async (req, res) => {
+    const mine = await prisma.communityMember.findMany({ where: { userId: req.auth!.id, status: 'ACTIVE', community: { kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] } } }, include: { community: { select: COMMUNITY_SELECT } }, orderBy: { joinedAt: 'desc' }, take: 60 });
+    res.json({ items: mine.map((m) => ({ ...communityCard(m.community), role: m.role })) });
+  }),
+);
+
+/* Admin: featured activities, community text */
+
+xpAdmin.get(
+  '/xp/activities',
+  route(async (req, res) => {
+    needStaff(req.auth!, 'activities');
+    const q = str(req.query.q);
+    const rows = await prisma.activity.findMany({ where: { isDemo: false, status: { in: ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED', 'CANCELLED'] }, ...(q ? { title: textContains(q) } : {}) }, include: { category: { select: { name: true, experienceSection: true } }, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: [{ featured: 'desc' }, { startsAt: 'desc' }], take: 200 });
+    res.json({ items: rows.map((a) => ({ id: a.id, slug: a.slug, title: a.title, featured: a.featured, status: a.status, startsAt: a.startsAt, category: a.category?.name ?? null, section: a.category?.experienceSection ?? null, group: a.community?.name ?? null, joined: a._count.participants })) });
+  }),
+);
+
+/** Featured Activities are picked by the team (never automatic). */
+xpAdmin.post(
+  '/xp/activities/:id/feature',
+  route(async (req, res) => {
+    needStaff(req.auth!, 'activities');
+    const { featured } = z.object({ featured: z.boolean() }).parse(req.body);
+    const a = await prisma.activity.findUnique({ where: { id: req.params.id } });
+    if (!a) throw ApiError.notFound();
+    await prisma.activity.update({ where: { id: a.id }, data: { featured } });
+    await audit(req, { action: featured ? 'ACTIVITY_FEATURED' : 'ACTIVITY_UNFEATURED', entityType: 'Activity', entityId: a.id, summary: `${featured ? 'Featured' : 'Unfeatured'} ${a.title}` });
+    res.json({ ok: true });
+  }),
+);
+
+/** The team edits a community's or group's summary and description. */
+xpAdmin.post(
+  '/xp/communities/:slug/details',
+  route(async (req, res) => {
+    needStaff(req.auth!);
+    const input = z.object({ summary: z.string().trim().max(300).optional(), description: z.string().trim().max(4000).optional() }).parse(req.body);
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
+    if (!c) throw ApiError.notFound();
+    await prisma.community.update({ where: { id: c.id }, data: { ...(input.summary !== undefined ? { summary: input.summary || null } : {}), ...(input.description !== undefined ? { description: input.description || null } : {}) } });
+    await audit(req, { action: 'COMMUNITY_DETAILS', entityType: 'Community', entityId: c.id, summary: `Edited the description of ${c.name}` });
     res.json({ ok: true });
   }),
 );

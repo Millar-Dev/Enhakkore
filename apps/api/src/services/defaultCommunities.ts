@@ -1,4 +1,4 @@
-import { DEFAULT_COMMUNITIES, DEFAULT_COMMUNITY_COUNTRIES, slugify } from '@enhakkore/shared';
+import { DEFAULT_COMMUNITIES, DEFAULT_COMMUNITY_COUNTRIES, DEFAULT_TOPIC_GROUPS, TOPIC_KIND, slugify } from '@enhakkore/shared';
 import { shortCode } from '../lib/ids';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -171,4 +171,33 @@ export async function fillMissingCovers(limit = 6) {
   }
   if (found) await writeJsonSetting(DEFAULTS_KEY, { ...(await defaultsState()), photos: { ...(await defaultsState()).photos, ...state.photos } });
   return found;
+}
+
+/**
+ * Topic groups inside every national community ("Matchmaking", "Players
+ * Network", "Training & Tips"…), next to the regional groups. Idempotent:
+ * each has a stable key; safe to run any time.
+ */
+export async function ensureTopicGroups(limit = 12) {
+  const owner = await ownerAccount().catch(() => null);
+  if (!owner) return 0;
+  const mains = await prisma.community.findMany({ where: { defaultKey: { not: null }, kind: 'COMMUNITY' }, select: { id: true, defaultKey: true, categoryId: true, countryId: true, coverImage: true, name: true, country: { select: { code: true } } } });
+  let made = 0;
+  for (const main of mains) {
+    const spec = DEFAULT_COMMUNITIES.find((x) => main.defaultKey!.startsWith(`${x.section}:${x.key}:`));
+    if (!spec) continue;
+    const topics = DEFAULT_TOPIC_GROUPS[TOPIC_KIND[spec.key] ?? 'team'] ?? [];
+    for (const t of topics) {
+      const name = t.name.replace('{s}', spec.name);
+      const key = `${main.defaultKey}:topic:${slugify(t.name)}`;
+      if (await prisma.community.findUnique({ where: { defaultKey: key }, select: { id: true } })) continue;
+      let slug = slugify(`${name} ${spec.key} ${main.country?.code ?? ''}`);
+      if (await prisma.community.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
+      await prisma.community.create({ data: { slug, name, defaultKey: key, kind: 'GROUP', parentId: main.id, official: true, summary: t.summary.replace(/\{s\}/g, spec.name.toLowerCase()), categoryId: main.categoryId, countryId: main.countryId, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true, accessType: 'FREE', createdById: owner } });
+      made += 1;
+      if (made >= limit * topics.length) return made;
+    }
+  }
+  if (made) console.log(`[communities] created ${made} topic groups`);
+  return made;
 }

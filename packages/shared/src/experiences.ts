@@ -8,10 +8,10 @@ export const EXPERIENCE_CATEGORIES = [
     key: 'SPORTS',
     label: 'Sports & Fitness',
     short: 'Sports',
-    blurb: 'Stay active, compete and connect with a strong sports community.',
+    blurb: 'Stay active, join communities, find teams and take part in exciting activities.',
     accent: '#16a34a',
     gradient: 'from-[#0f9d58] to-[#0b6b3a]',
-    subcategories: ['Football', 'Running & Jogging', 'Basketball', 'Tennis', 'Volleyball', 'Cycling', 'Swimming', 'Gym & Fitness', 'Hiking & Outdoors', 'Other Sports'],
+    subcategories: ['Football', 'Running & Jogging', 'Basketball', 'Tennis', 'Gym & Fitness', 'Cycling', 'Volleyball', 'Swimming', 'Badminton', 'Athletics', 'Boxing', 'Hiking & Outdoors', 'Other Sports'],
   },
   {
     key: 'ENTERTAINMENT',
@@ -106,3 +106,36 @@ export const FOOTBALL_LEAGUES = [
   { slug: 'uefa-champions-league', name: 'UEFA Champions League', shortName: 'UCL', country: null, level: 'CONTINENTAL' },
   { slug: 'uefa-europa-league', name: 'UEFA Europa League', shortName: 'UEL', country: null, level: 'CONTINENTAL' },
 ] as const;
+
+/**
+ * Topic groups made inside each national community, besides the regional
+ * groups ("Local groups"). `{s}` is the sport or interest name.
+ */
+export const DEFAULT_TOPIC_GROUPS: Record<string, { name: string; summary: string }[]> = {
+  team: [
+    { name: 'Matchmaking', summary: 'Find opponents, teammates and friendly games near you.' },
+    { name: 'Players Network', summary: 'Meet {s} players, share contacts and form teams.' },
+    { name: 'Training & Tips', summary: 'Drills, fitness, coaching tips and training sessions.' },
+    { name: 'General {s}', summary: 'Everything {s}: news, chat and questions.' },
+    { name: 'Leagues & Tournaments', summary: 'Local leagues, cups and tournaments — announcements and entries.' },
+  ],
+  endurance: [
+    { name: 'Training Partners', summary: 'Find people to train with at your pace.' },
+    { name: 'Training & Tips', summary: 'Plans, technique, kit and recovery tips.' },
+    { name: 'General {s}', summary: 'Everything {s}: news, chat and questions.' },
+    { name: 'Races & Events', summary: 'Upcoming races, sportives and events.' },
+  ],
+  gym: [
+    { name: 'Workout Partners', summary: 'Find a training buddy near you.' },
+    { name: 'Training & Tips', summary: 'Programmes, form checks, nutrition and recovery.' },
+    { name: 'General {s}', summary: 'Everything fitness: news, chat and questions.' },
+    { name: 'Challenges', summary: 'Monthly challenges and progress check-ins.' },
+  ],
+  movies: [
+    { name: 'General Movies', summary: 'Talk about anything film and TV.' },
+    { name: 'Reviews & Recommendations', summary: 'What to watch next, and what to skip.' },
+    { name: 'Movie Nights & Screenings', summary: 'Screenings, premieres and watch parties near you.' },
+    { name: 'Filmmakers & Creators', summary: 'Local filmmakers, actors and creators.' },
+  ],
+};
+export const TOPIC_KIND: Record<string, string> = { football: 'team', basketball: 'team', volleyball: 'team', tennis: 'team', running: 'endurance', cycling: 'endurance', swimming: 'endurance', gym: 'gym', movies: 'movies' };

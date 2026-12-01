@@ -313,7 +313,16 @@ publicRouter.get(
       };
     }
     const approved = await prisma.activityParticipant.count({ where: { activityId: row.id, status: 'APPROVED' } });
-    res.json({ activity, viewer, approvedCount: approved });
+    // Who runs it: the hosting group (and its community) and the organiser's public name.
+    const [group, organiser] = await Promise.all([
+      row.communityId ? prisma.community.findUnique({ where: { id: row.communityId }, select: { name: true, slug: true, coverImage: true, parent: { select: { name: true, slug: true } } } }) : null,
+      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { name: true, username: true, avatarUrl: true, profileVisibility: true } }) : null,
+    ]);
+    const host = {
+      group: group ? { name: group.name, slug: group.slug, parent: group.parent } : null,
+      organiser: organiser && organiser.profileVisibility !== 'HIDDEN' ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
+    };
+    res.json({ activity, viewer, approvedCount: approved, host });
   }),
 );
 

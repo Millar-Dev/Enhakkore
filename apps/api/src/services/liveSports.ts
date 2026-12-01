@@ -1,0 +1,191 @@
+import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
+import { readJsonSetting, writeJsonSetting } from '../lib/json';
+
+/**
+ * Live football data for Teams & Clubs: live scores, fixtures, results,
+ * standings, teams and squads, from API-Football (api-sports.io).
+ *
+ * The key stays on the server (API_FOOTBALL_KEY). Every answer is cached so a
+ * small plan goes far: live scores for a minute, fixtures and standings for a
+ * few minutes, teams for a day. Nothing is ever invented: without a key, or
+ * when the provider fails, callers get "not available" and say so.
+ */
+
+const BASE = 'https://v3.football.api-sports.io';
+type Fetch = typeof fetch;
+let http: Fetch = (...args) => fetch(...args);
+/** Tests replace the network with recorded answers. */
+export function setSportsFetch(next: Fetch | null) {
+  http = next ?? ((...args) => fetch(...args));
+  cache.clear();
+}
+export const sportsConnected = () => !!process.env.API_FOOTBALL_KEY;
+
+export class SportsUnavailable extends Error {}
+
+const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
+async function get<T>(path: string, ttlSeconds: number): Promise<T> {
+  if (!sportsConnected()) throw new SportsUnavailable('Live sports data is not connected yet.');
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  let response: Response;
+  try {
+    response = await http(`${BASE}${path}`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+  } catch (error) {
+    if (hit) return hit.value as T; // the provider is unreachable: last good answer
+    throw new SportsUnavailable(`The live sports service did not answer (${(error as Error).message}).`);
+  }
+  const body = (await response.json().catch(() => ({}))) as { response?: T; errors?: unknown };
+  const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors as object).length);
+  if (!response.ok || errors || body.response === undefined) {
+    if (hit) return hit.value as T;
+    throw new SportsUnavailable(`The live sports service refused the request${errors ? `: ${JSON.stringify(body.errors).slice(0, 160)}` : ''}.`);
+  }
+  if (cache.size > 800) cache.clear();
+  cache.set(path, { at: Date.now(), ttl: ttlSeconds, value: body.response });
+  return body.response;
+}
+
+/* --------------------------------- Leagues -------------------------------- */
+
+/** Provider ids for the big competitions; the others are looked up by country once and remembered. */
+const KNOWN: Record<string, number> = { 'premier-league': 39, 'la-liga': 140, 'serie-a': 135, bundesliga: 78, 'ligue-1': 61, 'uefa-champions-league': 2, 'uefa-europa-league': 3, 'caf-champions-league': 12, 'caf-confederation-cup': 20 };
+const COUNTRY_NAME: Record<string, string> = { TZ: 'Tanzania', KE: 'Kenya', UG: 'Uganda', NG: 'Nigeria', ZA: 'South-Africa', GB: 'England', DE: 'Germany', ES: 'Spain', IT: 'Italy', FR: 'France' };
+const MAP_KEY = 'sports.leagueIds';
+
+interface ProviderLeague { league: { id: number; name: string; type: string; logo: string }; country: { name: string; flag: string | null }; seasons: { year: number; current: boolean }[] }
+
+export interface LeagueInfo { slug: string; name: string; shortName: string | null; level: string; country: string | null; id: number | null; season: number | null; logo: string | null }
+
+async function providerIdFor(slug: string): Promise<number | null> {
+  if (KNOWN[slug]) return KNOWN[slug]!;
+  const map = await readJsonSetting<Record<string, number | null>>(MAP_KEY, {});
+  if (slug in map) return map[slug] ?? null;
+  const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
+  if (!l?.country) return null;
+  const list = await get<ProviderLeague[]>(`/leagues?country=${encodeURIComponent(COUNTRY_NAME[l.country] ?? l.country)}&type=league`, 86_400);
+  // The top division: the current league whose name looks like the premier one, else the first.
+  const top = list.find((x) => /premier|ligi kuu|super|npfl|professional/i.test(x.league.name)) ?? list[0];
+  const id = top?.league.id ?? null;
+  await writeJsonSetting(MAP_KEY, { ...map, [slug]: id });
+  return id;
+}
+
+export async function leagueInfo(slug: string): Promise<LeagueInfo> {
+  const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
+  if (!l) throw new SportsUnavailable('Unknown league.');
+  const id = await providerIdFor(slug);
+  if (!id) return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null };
+  const [info] = await get<ProviderLeague[]>(`/leagues?id=${id}`, 86_400);
+  const season = info?.seasons.find((s) => s.current)?.year ?? info?.seasons.at(-1)?.year ?? null;
+  return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id, season, logo: info?.league.logo ?? null };
+}
+
+export async function allLeagues() {
+  return Promise.all(FOOTBALL_LEAGUES.map((l) => leagueInfo(l.slug).catch(() => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null }) as LeagueInfo)));
+}
+
+/* -------------------------------- Fixtures -------------------------------- */
+
+interface ProviderFixture {
+  fixture: { id: number; date: string; status: { short: string; long: string; elapsed: number | null }; venue?: { name: string | null; city: string | null } };
+  league: { id: number; name: string; logo: string; round?: string };
+  teams: { home: { id: number; name: string; logo: string; winner: boolean | null }; away: { id: number; name: string; logo: string; winner: boolean | null } };
+  goals: { home: number | null; away: number | null };
+}
+export interface Fixture { id: number; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
+
+const LIVE = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
+const DONE = new Set(['FT', 'AET', 'PEN']);
+function toFixture(f: ProviderFixture, slugOf: Map<number, string>): Fixture {
+  return {
+    id: f.fixture.id, date: f.fixture.date, status: f.fixture.status.short, statusText: f.fixture.status.long, minute: f.fixture.status.elapsed,
+    live: LIVE.has(f.fixture.status.short), finished: DONE.has(f.fixture.status.short),
+    league: { id: f.league.id, name: f.league.name, logo: f.league.logo, slug: slugOf.get(f.league.id) ?? null, round: f.league.round ?? null },
+    home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo }, away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
+    score: { home: f.goals.home, away: f.goals.away }, venue: [f.fixture.venue?.name, f.fixture.venue?.city].filter(Boolean).join(', ') || null,
+  };
+}
+async function ourLeagueIds() {
+  const leagues = await allLeagues();
+  return new Map(leagues.filter((l) => l.id).map((l) => [l.id!, l.slug]));
+}
+
+/** Live matches in the followed competitions (refreshed every minute). */
+export async function liveFixtures() {
+  const ours = await ourLeagueIds();
+  const rows = await get<ProviderFixture[]>('/fixtures?live=all', 60);
+  return rows.filter((f) => ours.has(f.league.id)).map((f) => toFixture(f, ours));
+}
+
+/** All fixtures on a day (one request), filtered to the followed competitions. */
+export async function fixturesOn(date: string, leagueSlug?: string) {
+  const ours = await ourLeagueIds();
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 60 : date < today ? 3600 : 600);
+  const wanted = leagueSlug ? [...ours.entries()].find(([, s]) => s === leagueSlug)?.[0] : undefined;
+  return rows.filter((f) => ours.has(f.league.id) && (!wanted || f.league.id === wanted)).map((f) => toFixture(f, ours)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* -------------------------------- Standings ------------------------------- */
+
+interface ProviderStanding { rank: number; team: { id: number; name: string; logo: string }; points: number; goalsDiff: number; group: string; form: string | null; all: { played: number; win: number; draw: number; lose: number; goals: { for: number; against: number } } }
+export interface StandingRow { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number; form: string | null; group: string }
+
+export async function standings(slug: string) {
+  const l = await leagueInfo(slug);
+  if (!l.id || !l.season) return { league: l, groups: [] as { name: string; rows: StandingRow[] }[] };
+  const data = await get<{ league: { standings: ProviderStanding[][] } }[]>(`/standings?league=${l.id}&season=${l.season}`, 900);
+  const groups = (data[0]?.league.standings ?? []).map((table) => ({
+    name: table[0]?.group ?? l.name,
+    rows: table.map((r) => ({ rank: r.rank, team: r.team, played: r.all.played, won: r.all.win, drawn: r.all.draw, lost: r.all.lose, goalsFor: r.all.goals.for, goalsAgainst: r.all.goals.against, goalDifference: r.goalsDiff, points: r.points, form: r.form, group: r.group })),
+  }));
+  return { league: l, groups };
+}
+
+/** A competition's page: next fixtures, latest results, standings and teams. */
+export async function leagueOverview(slug: string) {
+  const l = await leagueInfo(slug);
+  if (!l.id || !l.season) return { league: l, upcoming: [], results: [], teams: [] };
+  const ours = await ourLeagueIds();
+  const [next, last, teams] = await Promise.all([
+    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&next=15&timezone=Africa/Dar_es_Salaam`, 600),
+    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&last=15&timezone=Africa/Dar_es_Salaam`, 600),
+    get<{ team: { id: number; name: string; logo: string; country: string } }[]>(`/teams?league=${l.id}&season=${l.season}`, 86_400),
+  ]);
+  return {
+    league: l,
+    upcoming: next.map((f) => toFixture(f, ours)),
+    results: last.map((f) => toFixture(f, ours)).sort((a, b) => b.date.localeCompare(a.date)),
+    teams: teams.map((t) => ({ id: t.team.id, name: t.team.name, logo: t.team.logo })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/* ---------------------------------- Teams --------------------------------- */
+
+export async function team(id: number) {
+  const ours = await ourLeagueIds();
+  const [info, next, last, squad, comps] = await Promise.all([
+    get<{ team: { id: number; name: string; logo: string; country: string; founded: number | null; code: string | null }; venue: { name: string | null; city: string | null; capacity: number | null } }[]>(`/teams?id=${id}`, 86_400),
+    get<ProviderFixture[]>(`/fixtures?team=${id}&next=5&timezone=Africa/Dar_es_Salaam`, 600),
+    get<ProviderFixture[]>(`/fixtures?team=${id}&last=5&timezone=Africa/Dar_es_Salaam`, 600),
+    get<{ players: { id: number; name: string; age: number | null; number: number | null; position: string; photo: string }[] }[]>(`/players/squads?team=${id}`, 86_400).catch(() => []),
+    get<ProviderLeague[]>(`/leagues?team=${id}&current=true`, 86_400).catch(() => []),
+  ]);
+  const t = info[0];
+  if (!t) return null;
+  return {
+    team: { id: t.team.id, name: t.team.name, logo: t.team.logo, country: t.team.country, founded: t.team.founded, venue: [t.venue.name, t.venue.city].filter(Boolean).join(', ') || null },
+    competitions: comps.map((c) => ({ id: c.league.id, name: c.league.name, logo: c.league.logo, slug: ours.get(c.league.id) ?? null })),
+    upcoming: next.map((f) => toFixture(f, ours)),
+    results: last.map((f) => toFixture(f, ours)).sort((a, b) => b.date.localeCompare(a.date)),
+    squad: (squad[0]?.players ?? []).map((p) => ({ id: p.id, name: p.name, age: p.age, number: p.number, position: p.position, photo: p.photo })),
+  };
+}
+
+/** Search teams by name (3+ letters). */
+export async function searchTeams(q: string) {
+  if (q.trim().length < 3) return [];
+  const rows = await get<{ team: { id: number; name: string; logo: string; country: string } }[]>(`/teams?search=${encodeURIComponent(q.trim())}`, 86_400);
+  return rows.slice(0, 20).map((r) => ({ id: r.team.id, name: r.team.name, logo: r.team.logo, country: r.team.country }));
+}

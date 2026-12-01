@@ -1,10 +1,9 @@
 import type { Metadata } from 'next';
-import { CommunitiesPage } from '@/components/xp/CommunitiesPage';
-import { pick } from '@/lib/public';
+import { CommunitiesScreen } from '@/components/xp/DirectoryPages';
 
-export const metadata: Metadata = { title: 'Communities', description: 'National communities run by Enhakkore, with local groups in every region.' };
+export const metadata: Metadata = { title: 'Communities', description: 'Every community on Enhakkore: national communities run by Enhakkore, with groups for every area and interest.' };
 export const revalidate = 60;
 
-export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  return <CommunitiesPage base="/experiences/communities" params={pick(await searchParams, ['q', 'country', 'category', 'section'])} />;
+export default function Page() {
+  return <CommunitiesScreen back="/experiences" />;
 }

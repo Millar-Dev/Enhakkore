@@ -28,7 +28,7 @@ const TABS = [
 // Screens with their own pinned bottom action, or their own navigation (chat screens type at the bottom).
 // `/trips/` with the trailing slash matches trip detail (where the booking bar
 // lives) without matching `/trips` itself.
-const HIDDEN_PREFIXES = ['/book', '/organizer', '/admin', '/account/groups/', '/account/chats/', '/account/messages/', '/trips/', '/travel/', '/explore/', '/events/', '/activities/'];
+const HIDDEN_PREFIXES = ['/book', '/organizer', '/admin', '/account/groups/', '/account/chats/', '/account/messages/', '/trips/', '/travel/', '/explore/', '/events/'];
 
 /** Whether the tab bar shows on this route for this account type. */
 function useTabBarVisible(): boolean {

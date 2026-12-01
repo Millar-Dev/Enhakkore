@@ -51,6 +51,7 @@ const TABS = [
   { key: 'all', label: 'All' },
   { key: 'personal', label: 'Personal' },
   { key: 'groups', label: 'Groups' },
+  { key: 'communities', label: 'Communities' },
   { key: 'requests', label: 'Requests' },
 ] as const;
 
@@ -158,12 +159,12 @@ export function ChatsInbox() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your chats" aria-label="Search your chats" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#717171]" />
         </label>
 
-        <div role="tablist" aria-label="Chats" className="mt-4 grid grid-cols-4 gap-2">
+        <div role="tablist" aria-label="Chats" className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           {TABS.map((t) => {
             const on = tab === t.key;
             const badge = t.key === 'requests' ? requests.length : 0;
             return (
-              <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 rounded-full text-[0.875rem] font-semibold transition ${on ? 'bg-[#E31C5F] text-white' : 'bg-[#f7f7f7] text-[#222] hover:bg-[#ebebeb]'}`}>
+              <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 shrink-0 rounded-full px-4 text-[0.875rem] font-semibold transition ${on ? 'bg-[#E31C5F] text-white' : 'bg-[#f7f7f7] text-[#222] hover:bg-[#ebebeb]'}`}>
                 {t.label}
                 {badge > 0 && <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#FF385C] px-1 text-[0.6875rem] text-white ring-2 ring-white">{badge}</span>}
               </button>
@@ -171,6 +172,7 @@ export function ChatsInbox() {
           })}
         </div>
 
+        {tab === 'communities' ? <CommunitiesPanel /> : <>
         {tab !== 'personal' && tab !== 'requests' && (
           <nav aria-label="Filter by category" className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 py-1">
             {CHIPS.map((c) => {
@@ -223,7 +225,93 @@ export function ChatsInbox() {
             ))}
           </ul>
         )}
+        </>}
       </div>
+    </div>
+  );
+}
+
+interface MyCommunity { id: string; slug: string; name: string; image: string | null; members: number; groups: number; official: boolean }
+interface GroupRowData { id: string; slug: string; name: string; summary: string | null; members: number; mine: boolean; region: string | null; accessType?: string }
+
+/**
+ * Chats → Communities → a community → its groups. Members discover the
+ * groups of the communities they joined and join them here; group chats then
+ * appear under Groups. Same conversations as everywhere else.
+ */
+function CommunitiesPanel() {
+  const [list, setList] = useState<MyCommunity[] | null>(null);
+  const [open, setOpen] = useState<MyCommunity | null>(null);
+  const [groups, setGroups] = useState<GroupRowData[] | null>(null);
+  const [q, setQ] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  useEffect(() => { void api.get<{ items: MyCommunity[] }>('/community/xp/my-communities').then((r) => setList(r.items)).catch(() => setList([])); }, []);
+  const loadGroups = async (c: MyCommunity) => {
+    setGroups(null);
+    const d = await api.get<{ groups: GroupRowData[] }>(`/public/xp/communities/${c.slug}`).catch(() => ({ groups: [] as GroupRowData[] }));
+    setGroups(d.groups);
+  };
+  useEffect(() => { if (open) void loadGroups(open); }, [open]);
+  if (list === null) return <p className="mt-6 text-sm text-[#717171]">Loading your communities…</p>;
+  if (!open) {
+    return list.length ? (
+      <ul className="mt-3 divide-y divide-[#f0f0f0]">
+        {list.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => { setOpen(c); setNote(''); setQ(''); }} className="flex min-h-[4.5rem] w-full items-center gap-3 py-3 text-left">
+              {c.image ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={c.image} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" />
+              ) : <span aria-hidden className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#0f9d58] to-[#0b6b3a] text-xl text-white">👥</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="block text-sm text-[#717171]">{c.groups} groups · {c.members.toLocaleString()} members</span></span>
+              <span aria-hidden className="text-lg text-[#717171]">›</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <div className="mt-8 rounded-2xl border border-[#ebebeb] p-8 text-center">
+        <p className="font-semibold">You haven’t joined a community yet</p>
+        <Link href="/experiences/communities" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#222] px-5 text-sm font-semibold text-white">Find communities</Link>
+      </div>
+    );
+  }
+  const needle = q.trim().toLowerCase();
+  const shown = (groups ?? []).filter((g) => !needle || `${g.name} ${g.region ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => Number(b.mine) - Number(a.mine) || Number(!!a.region) - Number(!!b.region) || a.name.localeCompare(b.name));
+  return (
+    <div className="mt-3">
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setOpen(null)} aria-label="Back to communities" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-[#f7f7f7]">‹</button>
+        <div className="min-w-0 flex-1"><p className="truncate font-bold">{open.name}</p><p className="text-xs text-[#717171]">Choose the groups you want to be in</p></div>
+        <Link href={`/account/chats/open?type=COMMUNITY&id=${open.id}`} className="inline-flex min-h-10 items-center rounded-full border border-[#222] px-3 text-xs font-bold">📣 Announcements</Link>
+      </div>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="mt-3 h-11 w-full rounded-full bg-[#f7f7f7] px-4 text-sm outline-none" />
+      {note && <p role="status" className="mt-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
+      {groups === null ? <p className="mt-4 text-sm text-[#717171]">Loading groups…</p> : (
+        <ul className="mt-3 space-y-2">
+          {shown.map((g) => (
+            <li key={g.id} className="flex items-center gap-3 rounded-2xl border border-[#ebebeb] p-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{g.name}</p>
+                <p className="truncate text-xs text-[#717171]">{g.region ? `Local · ${g.region}` : g.summary ?? ''} · {g.members} members</p>
+              </div>
+              {g.mine ? (
+                <Link href={`/account/chats/open?type=COMMUNITY&id=${g.id}`} className="inline-flex min-h-10 items-center rounded-full bg-[#ecfbf1] px-3 text-xs font-bold text-[#0b6b3a]">Open chat</Link>
+              ) : (
+                <button type="button" disabled={busy === g.slug} onClick={async () => {
+                  setBusy(g.slug);
+                  try {
+                    const r = await api.post<{ joined: boolean; message?: string }>(`/community/xp/communities/${g.slug}/join`, {});
+                    setNote(r.joined ? `You joined ${g.name}.` : r.message ?? 'Request sent.');
+                    await loadGroups(open);
+                  } catch { setNote('Could not join that group.'); } finally { setBusy(null); }
+                }} className="inline-flex min-h-10 items-center rounded-full bg-[#222] px-4 text-xs font-bold text-white">{busy === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join'}</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { NIGHTLIFE_MAIN } from '@enhakkore/shared';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { apiGet } from '@/lib/api';
 import { RecommendedRow } from './XpClient';
@@ -45,10 +46,10 @@ export async function SectionPage({ section, params }: { section: string; params
   const createLabel = section === 'NIGHTLIFE' ? 'Create Experience' : section === 'EVENTS' ? 'Host an Event' : section === 'SPORTS' ? 'Create Activity' : 'Create Experience';
 
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
+      <AppBar back="/experiences" />
       <div className="min-h-[70svh] bg-white text-[#222]">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
-          <nav aria-label="Breadcrumb" className="mb-2 text-sm"><Link href="/experiences" className="inline-flex min-h-10 items-center font-semibold text-[#717171]">← Experiences</Link></nav>
           <XpIntro section={section} kicker="Experiences" title={meta.title} blurb={meta.blurb}>
             <XpSearch
               action={path}

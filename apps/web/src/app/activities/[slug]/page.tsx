@@ -1,155 +1,126 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { DemoNotice } from '@/components/public/DemoNotice';
 import { notFound } from 'next/navigation';
-import { ACTIVITY_MODE_LABELS, EXPERIENCE_LEVEL_LABELS, zoneLabel } from '@enhakkore/shared';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { ReportButton, SaveButton } from '@/components/public/Actions';
-import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
-import { JoinPanel } from '@/components/public/JoinPanel';
 import { Sessions } from '@/components/public/Sessions';
-import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
-import { SmartImage } from '@/components/public/SmartImage';
+import { ShareButton, TrackView } from '@/components/public/Track';
+import { ActivityJoin } from '@/components/xp/ActivityJoin';
+import { SUB_ICON } from '@/components/xp/XpUI';
 import { apiGet } from '@/lib/api';
-import { placeLabel, priceLabel, whenLabel, type Listing } from '@/lib/public';
-import { getSite, waHref } from '@/lib/site';
+import { placeLabel, priceLabel, type Listing } from '@/lib/public';
 
-export const revalidate = 60;
+export const revalidate = 30;
 
 interface ActivityResponse {
   activity: Listing;
   approvedCount: number;
+  host?: { group: { name: string; slug: string; parent: { name: string; slug: string } | null } | null; organiser: { name: string; username: string | null; avatarUrl: string | null } | null };
 }
-
-async function load(slug: string) {
-  return apiGet<ActivityResponse>(`/public/activities/${slug}`, 60);
-}
+const load = (slug: string) => apiGet<ActivityResponse>(`/public/activities/${slug}`, 30);
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const data = await load((await params).slug);
-  return data ? { title: String(data.activity.title), description: data.activity.summary ?? undefined } : { title: 'Activity' };
+  return data ? { title: String(data.activity.title), description: data.activity.summary ?? undefined, openGraph: data.activity.coverImage ? { images: [String(data.activity.coverImage)] } : undefined } : { title: 'Activity' };
 }
 
+const fmt = (iso: string, zone: string, opts: Intl.DateTimeFormatOptions) => new Date(iso).toLocaleString('en-GB', { ...opts, timeZone: zone });
+
+/** Activity Details: image first, then what, when, where, who is going, what to bring — and Join Activity. */
 export default async function ActivityPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [data, { settings }] = await Promise.all([load(slug), getSite()]);
+  const data = await load(slug);
   if (!data) notFound();
-  const item = data.activity;
-  const ended = item.status === 'COMPLETED' || (!!item.startsAt && !item.recurrence && new Date(String(item.endsAt ?? item.startsAt)).getTime() < Date.now());
-  const open = !ended && ['PUBLISHED', 'FULL'].includes(String(item.status));
-  const zone = String(item.timezone ?? 'Africa/Dar_es_Salaam');
-
+  const a = data.activity;
+  const zone = String(a.timezone ?? 'Africa/Dar_es_Salaam');
+  const ended = a.status === 'COMPLETED' || (!!a.startsAt && !a.recurrence && new Date(String(a.endsAt ?? a.startsAt)).getTime() < Date.now());
+  const open = !ended && ['PUBLISHED', 'FULL'].includes(String(a.status));
+  const where = [a.meetingPoint as string | null, placeLabel(a)].filter(Boolean).join(', ');
+  const mapHref = where ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}` : null;
+  const sport = a.category?.name ?? 'Activity';
+  const capacity = typeof a.capacity === 'number' ? (a.capacity as number) : null;
+  const host = data.host;
+  const gallery = ((a.gallery as string[] | undefined) ?? []).filter(Boolean);
   return (
-    <PublicShell>
-      <section className="bg-[color:var(--color-cream)]">
-        <div className="shell grid gap-6 pb-8 md:gap-8 md:py-14 lg:grid-cols-[1.4fr_1fr] lg:items-end">
-          <div className="order-2 lg:order-1">
-            <Link href={`/activities${item.category ? `?category=${item.category.slug}` : ''}`} className="kicker">
-              {item.category?.icon} {item.category?.name ?? 'Activity'}
-            </Link>
-            <h1 className="display-lg mt-4 text-acacia-700">{String(item.title)}</h1>
-            {item.isDemo ? <DemoNotice what="activity" /> : null}
-          {item.summary && <p className="mt-4 max-w-2xl text-[1.0625rem] leading-relaxed text-ink-soft">{item.summary}</p>}
-            <div className="mt-5 flex flex-wrap items-center gap-2 text-sm">
-              <span className="rounded-full bg-white px-3 py-1.5 font-semibold text-acacia-700 ring-1 ring-line">
-                {item.source === 'COMMUNITY' ? `Organised by ${item.organiserName}` : 'Organised by Enhakkore'}
-              </span>
-              {item.status === 'FULL' && <span className="rounded-full bg-ink px-3 py-1.5 font-semibold text-white">Full — waitlist open</span>}
-              {item.status === 'CANCELLED' && <span className="rounded-full bg-danger px-3 py-1.5 font-semibold text-white">Cancelled</span>}
-              {ended && item.status !== 'CANCELLED' && <span className="rounded-full bg-ink-muted px-3 py-1.5 font-semibold text-white">This activity has taken place</span>}
-              <SaveButton itemType="ACTIVITY" itemId={item.id} />
-              <ShareButton subjectType="ACTIVITY" subjectId={item.id} title={String(item.title)} />
-              <GroupChatLink subjectType="ACTIVITY" subjectId={item.id} enabled={Boolean(item.chatEnabled)} />
-              <TrackView subjectType="ACTIVITY" subjectId={item.id} />
-            </div>
-          </div>
-          <div className="relative order-1 -mx-5 aspect-[16/11] overflow-hidden bg-acacia-700 md:mx-0 md:mt-0 md:rounded-[1.4rem] lg:order-2 lg:aspect-[4/3]">
-            {item.coverImage && <SmartImage src={item.coverImage} alt="" fill priority sizes="(max-width: 1024px) 100vw, 40vw" className="object-cover" />}
-            <Link href="/experiences" aria-label="Back to Experiences" className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:hidden">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
-            </Link>
-          </div>
+    <PublicShell app footer={false}>
+      <AppBar title="" back transparent actions={<span className="inline-flex"><ShareButton subjectType="ACTIVITY" subjectId={a.id} title={String(a.title)} /></span>} />
+      <TrackView subjectType="ACTIVITY" subjectId={a.id} />
+      <div className="relative aspect-[4/3] max-h-[62svh] w-full overflow-hidden bg-gradient-to-br from-[#0f9d58] to-[#0b6b3a] sm:aspect-[16/7]">
+        {a.coverImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={String(a.coverImage)} alt="" className="h-full w-full object-cover" />
+        ) : <span aria-hidden className="flex h-full items-center justify-center text-7xl">{SUB_ICON[sport] ?? '🏃'}</span>}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" aria-hidden />
+      </div>
+      <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-white px-5 pb-36 pt-5 text-[#222] sm:px-8">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfbf1] px-3 py-1 text-xs font-bold text-[#0b6b3a]">{SUB_ICON[sport] ?? '🏅'} {sport}</span>
+          {a.status === 'FULL' && <span className="rounded-full bg-[#222] px-3 py-1 text-xs font-bold text-white">Full — waiting list</span>}
+          {a.status === 'CANCELLED' && <span className="rounded-full bg-[#c13515] px-3 py-1 text-xs font-bold text-white">Cancelled</span>}
+          {ended && a.status !== 'CANCELLED' && <span className="rounded-full bg-[#717171] px-3 py-1 text-xs font-bold text-white">Has taken place</span>}
+          <span className="ml-auto"><SaveButton itemType="ACTIVITY" itemId={a.id} /></span>
         </div>
-      </section>
+        <h1 className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight">{String(a.title)}</h1>
+        {a.summary && <p className="mt-2 text-[0.98rem] leading-relaxed text-[#484848]">{a.summary}</p>}
 
-      <section className="shell grid gap-10 py-10 md:py-14 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-8">
-          <Facts
-            items={[
-              { label: 'When', value: whenLabel(item.startsAt, zone, 'full') ? `${whenLabel(item.startsAt, zone, 'full')} (${zoneLabel(new Date(String(item.startsAt)), zone)})` : null },
-              { label: 'Repeats', value: item.recurrence as string },
-              { label: 'Where', value: item.mode === 'ONLINE' ? (item.platformName as string) || ACTIVITY_MODE_LABELS.ONLINE : [item.meetingPoint as string, placeLabel(item)].filter(Boolean).join(', ') },
-              { label: 'Level', value: EXPERIENCE_LEVEL_LABELS[String(item.level)] },
-              { label: 'Spaces', value: typeof item.capacity === 'number' ? `${item.spacesLeft} of ${item.capacity} left` : 'Open' },
-              { label: 'Going', value: data.approvedCount > 0 ? `${data.approvedCount} approved` : null },
-              { label: 'Price', value: priceLabel(item.price, item.currency) ?? 'Free' },
-            ]}
-          />
-          <Prose text={item.description} />
-          {item.equipment ? (
-            <div>
-              <p className="font-display text-xl text-acacia-700">Bring</p>
-              <Prose text={String(item.equipment)} className="mt-2" />
-            </div>
-          ) : null}
-          {item.requirements ? (
-            <div>
-              <p className="font-display text-xl text-acacia-700">To take part</p>
-              <Prose text={String(item.requirements)} className="mt-2" />
-            </div>
-          ) : null}
-          {item.eligibility ? (
-            <div>
-              <p className="font-display text-xl text-acacia-700">Who can take part</p>
-              <Prose text={String(item.eligibility)} className="mt-2" />
-            </div>
-          ) : null}
-          {item.rules ? (
-            <div>
-              <p className="font-display text-xl text-acacia-700">Rules</p>
-              <Prose text={String(item.rules)} className="mt-2" />
-            </div>
-          ) : null}
-          {item.cancellationTerms ? (
-            <div>
-              <p className="font-display text-xl text-acacia-700">Cancellation</p>
-              <Prose text={String(item.cancellationTerms)} className="mt-2" />
-            </div>
-          ) : null}
-          <Sessions slug={slug} />
-          <VideoBlock url={item.videoUrl} />
-          <Gallery images={(item.gallery ?? []).map((src) => ({ src }))} />
-        </div>
+        <dl className="mt-5 space-y-3 rounded-2xl bg-[#f7f7f7] p-4 text-[0.95rem]">
+          {a.startsAt ? (
+            <>
+              <div className="flex gap-3"><dt aria-hidden>📅</dt><dd><span className="sr-only">Date: </span><strong>{fmt(String(a.startsAt), zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong></dd></div>
+              <div className="flex gap-3"><dt aria-hidden>🕒</dt><dd><span className="sr-only">Time: </span>{fmt(String(a.startsAt), zone, { hour: '2-digit', minute: '2-digit' })}{a.endsAt ? ` – ${fmt(String(a.endsAt), zone, { hour: '2-digit', minute: '2-digit' })}` : ''}</dd></div>
+            </>
+          ) : a.recurrence ? <div className="flex gap-3"><dt aria-hidden>🔁</dt><dd>{String(a.recurrence)}</dd></div> : null}
+          {where && (
+            <div className="flex gap-3"><dt aria-hidden>📍</dt><dd className="min-w-0"><span className="sr-only">Meeting point: </span>{where}{mapHref && <a href={mapHref} target="_blank" rel="noreferrer noopener" className="ml-2 font-semibold text-[#2563eb] underline">Directions</a>}</dd></div>
+          )}
+          <div className="flex gap-3"><dt aria-hidden>👥</dt><dd><strong>{data.approvedCount}</strong> confirmed{capacity ? ` · ${Math.max(0, capacity - data.approvedCount)} of ${capacity} places left` : ''}</dd></div>
+          {priceLabel(a.price, a.currency) && <div className="flex gap-3"><dt aria-hidden>💳</dt><dd>{priceLabel(a.price, a.currency)}</dd></div>}
+        </dl>
 
-        <aside id="register" className="scroll-mt-20 lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-            <p className="font-display text-2xl text-acacia-700">{open ? 'Join this activity' : 'Activity'}</p>
-            {item.contactMethod ? <p className="mt-1 text-sm text-ink-muted">{String(item.contactMethod)}</p> : null}
-            <div className="mt-4">
-              <JoinPanel slug={slug} open={open} joinMode={String(item.joinMode ?? 'INSTANT')} whatsappHref={waHref(settings, 'activityJoin', String(item.title))} />
+        {host && (host.group || host.organiser) && (
+          <section className="mt-6">
+            <h2 className="text-lg font-extrabold">Organiser</h2>
+            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#ebebeb] p-3">
+              {host.organiser?.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={host.organiser.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+              ) : <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#222] font-bold text-white">{(host.organiser?.name ?? host.group?.name ?? 'E').slice(0, 1)}</span>}
+              <div className="min-w-0 text-sm">
+                <p className="font-bold">{host.organiser ? (host.organiser.username ? `@${host.organiser.username}` : host.organiser.name) : String(a.organiserName ?? 'Enhakkore')}</p>
+                {host.group && <p className="truncate text-[#717171]">Hosted by <Link href={`/experiences/communities/${host.group.slug}`} className="font-semibold underline">{host.group.name}</Link>{host.group.parent ? <> · <Link href={`/experiences/communities/${host.group.parent.slug}`} className="underline">{host.group.parent.name}</Link></> : null}</p>}
+              </div>
             </div>
-            <div className="mt-5 rounded-xl bg-[color:var(--color-cream)] p-4 text-[0.8125rem] leading-relaxed text-ink-soft">
-              <p className="font-bold text-acacia-700">Stay safe</p>
-              <p className="mt-1">{settings.legal.safety}</p>
-            </div>
-            <div className="mt-4">
-              <ReportButton targetType="ACTIVITY" targetId={item.id} />
-            </div>
-          </div>
-        </aside>
-      </section>
+          </section>
+        )}
 
-      {/* Phones: the main action always within reach. */}
-      {open && !ended && (
-        <>
-          <div className="h-24 md:hidden" aria-hidden />
-          <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
-            <a href="#register" className="flex h-12 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">
-              {item.isDemo ? 'Example activity — see details' : `Register now${priceLabel(item.price, item.currency) ? '' : ' (free)'}`}
-            </a>
-          </div>
-        </>
-      )}
+        <section className="mt-6">
+          <h2 className="text-lg font-extrabold">About</h2>
+          <p className="mt-1 whitespace-pre-line leading-relaxed text-[#333]">{String(a.description ?? '')}</p>
+        </section>
+        {Boolean(a.requirements || a.equipment) && (
+          <section className="mt-6">
+            <h2 className="text-lg font-extrabold">Requirements & what to bring</h2>
+            {a.requirements ? <p className="mt-1 whitespace-pre-line text-[#333]">{String(a.requirements)}</p> : null}
+            {a.equipment ? <p className="mt-1 whitespace-pre-line text-[#333]">{String(a.equipment)}</p> : null}
+          </section>
+        )}
+        {Boolean(a.eligibility || a.rules || a.cancellationTerms) && (
+          <section className="mt-6">
+            <h2 className="text-lg font-extrabold">Additional notes</h2>
+            {[a.eligibility, a.rules, a.cancellationTerms].filter(Boolean).map((t, i) => <p key={i} className="mt-1 whitespace-pre-line text-[#333]">{String(t)}</p>)}
+          </section>
+        )}
+        <Sessions slug={slug} />
+        {gallery.length > 0 && (
+          <section className="mt-6">
+            <h2 className="text-lg font-extrabold">Photos</h2>
+            <ul className="mt-2 grid grid-cols-3 gap-2">{gallery.map((g) => <li key={g} className="aspect-square overflow-hidden rounded-xl">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={g} alt="" className="h-full w-full object-cover" /></li>)}</ul>
+          </section>
+        )}
+        <div className="mt-8"><ReportButton targetType="ACTIVITY" targetId={a.id} /></div>
+      </div>
+      <ActivityJoin slug={slug} open={open} joinMode={String(a.joinMode ?? 'INSTANT')} initialCount={data.approvedCount} capacity={capacity} chatEnabled={Boolean(a.chatEnabled)} activityId={a.id} />
     </PublicShell>
   );
 }

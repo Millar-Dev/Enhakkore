@@ -874,6 +874,22 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Social & Nightlife.** Members publish house parties, club nights, rooftops, lounges, brunches, meetups and more **at once**, with up to three photos (the chosen cover becomes the page background). Public, link-only or invitation-only (the host approves guests; only approved guests see the exact address). Guests answer Going / Maybe / Can't go; capacity is enforced with a waiting list; only Going counts. The host can switch on a chat, which opens in Chats. Moderators see reports and can hide or remove listings (Admin → Experiences → Social & Nightlife); hosts are told.
 
+## 62. Sports & Fitness, Communities, Activities and Teams & Clubs (app screens)
+
+**App screens.** Experiences pages now look like the mobile app: no website header or footer, just a top bar (back, title, notifications bell, account) and the six-button bottom bar. Chats uses the same screen.
+
+**Sports & Fitness.** Search, three shortcuts (Activities, Communities, Teams & Clubs) and **Browse Sports** (Football, Running, Basketball, Tennis, Gym & Fitness, Cycling, then More: Volleyball, Swimming, Badminton, Athletics, Boxing, Hiking…). Tapping a sport shows that sport's communities and activities. To add a sport tile: **Admin → Categories**, create an Activity category with Experience section "Sports & Fitness" and tick "Show as a main category". Rows: **Featured** (only what the team features), **Recommended** (from the member's interests and city), **Upcoming**, **Popular** (real participation), **Discover More**. Empty rows say so; nothing is padded.
+
+**Featured activities.** Admin → Experiences → **Activities**: search and press Feature / Unfeature. Audited.
+
+**Communities directory.** Search plus filters All · Sports & Fitness ▾ · Teams & Clubs ▾ · Country ▾ (each a small searchable list; picking one filters at once). One continuous two-column grid. Each card: cover, member count, heart (save to a wishlist), name, Enhakkore tick, short description. Change a description under Admin → Experiences → Communities → **Description**; cover under **Cover photo**.
+
+**Community page.** Cover, name and tick, description, country, member count, Public/Approval/Private. Buttons: Join Community, Notifications on/off (members), Invite. Tabs: Overview, **Groups**, Posts (announcements), Events, Members. Joining a community does **not** join its groups: each group has its own Join Group button and joining one opens its chat in Chats. National communities have ready-made topic groups (for football: Matchmaking, Players Network, Training & Tips, General Football, Leagues & Tournaments) as well as a group for every region. Members can create groups. In **Chats → Communities** members pick a community, see its groups and join them there too.
+
+**Activities directory and page.** Filters All · Upcoming · Following (organised by people you follow or in your groups) · Country ▾ · Date ▾ (Today, Tomorrow, This weekend, Next 7 days, or a range) · Sport ▾. The activity page shows date, start and end time, meeting point with Directions, confirmed participants and places left, organiser and group, requirements and notes, Share and Save. **Join Activity** reserves a place only (once per person, capacity enforced, waiting list when full); it does not join a community or group and does not start a chat.
+
+**Teams & Clubs (live).** Live scores, fixtures by date and competition, results, standings (Pos, Team, P, W, D, L, GD, Pts), leagues, competitions, team pages with upcoming matches, recent results, competitions and squad. All of it comes from the live sports data service (API-Football). **No communities here** — fan communities are in Communities (old club pages now open the Communities list filtered by that club). Until the service is connected every screen says "Live scores aren’t available right now"; nothing is ever entered by hand or invented. Check the connection under Admin → Experiences → **Live sports** (Test the connection). To connect, a developer adds the provider key as `API_FOOTBALL_KEY` on the API service (Render) — never in chat or email.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

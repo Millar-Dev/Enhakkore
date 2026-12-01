@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import type { CommunityData } from '@/components/xp/CommunityView';
 import { NewActivityForm } from '@/components/xp/XpForms';
@@ -16,9 +17,9 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   if (!data) notFound();
   const c = data.community;
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
+      <AppBar back={c.href} />
       <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#222]">
-        <Link href={c.href} className="inline-flex min-h-10 items-center text-sm font-semibold text-[#717171]">← {c.name}</Link>
         <h1 className="mb-4 text-[1.75rem] font-extrabold tracking-tight">Create Activity</h1>
         {c.kind === 'GROUP' ? (
           <NewActivityForm group={{ slug: c.slug, name: c.name, parent: data.parent?.name ?? null, category: c.category, country: c.country, region: c.region ?? null }} />

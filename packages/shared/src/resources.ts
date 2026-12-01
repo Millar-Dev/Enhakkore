@@ -912,6 +912,7 @@ export const CATEGORY_RESOURCE: ResourceDef = {
     { name: 'kind', label: 'Used for', type: 'select', options: opts(CATEGORY_KINDS, CATEGORY_KIND_LABELS), required: true, default: 'ACTIVITY', section: 'Basics' },
     { name: 'group', label: 'Group', type: 'text', max: 80, section: 'Basics', placeholder: 'Sports, Console gaming…', help: 'Categories with the same group are shown together.' },
     { name: 'section', label: 'Part of the website', type: 'select', options: SECTION_OPTIONS, section: 'Basics', help: 'Activity and event categories go in one of the eight Experiences sections; place categories in one of the four Explore sections.' },
+    { name: 'experienceSection', label: 'Experiences category', type: 'select', options: [{ value: 'SPORTS', label: 'Sports & Fitness' }, { value: 'ENTERTAINMENT', label: 'Entertainment' }, { value: 'ARTS', label: 'Arts & Creativity' }, { value: 'LEARNING', label: 'Learning & Skills' }, { value: 'EVENTS', label: 'Events' }, { value: 'NIGHTLIFE', label: 'Social & Nightlife' }], section: 'Basics', help: 'Which of the six Experiences categories lists it. To add a sport tile to Sports & Fitness, choose Sports & Fitness and tick “Show as a main category”.' },
     { name: 'description', label: 'Description', type: 'textarea', max: 500, section: 'Basics' },
     { name: 'icon', label: 'Icon (emoji)', type: 'text', max: 8, section: 'Basics', placeholder: '🏀' },
     { name: 'featured', label: 'Show as a main category', type: 'boolean', section: 'Visibility' },

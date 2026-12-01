@@ -18,6 +18,7 @@ export async function PublicShell({
   children,
   footer = true,
   bottomBar,
+  app = false,
 }: {
   children: ReactNode;
   /** Kept for older pages; the header is always solid now. */
@@ -25,6 +26,8 @@ export async function PublicShell({
   footer?: boolean;
   /** "always": the bottom icon bar on every screen size (Explore), in the light style. */
   bottomBar?: 'always';
+  /** App screens (Experiences, Chats): no site header, banner, footer or WhatsApp bubble — only the page's own app bar and the bottom icons. */
+  app?: boolean;
 }) {
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
@@ -37,7 +40,7 @@ export async function PublicShell({
   return (
     <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-white">
       {overrides && <style>{`:root{${overrides}}`}</style>}
-      {top.map((banner) => (
+      {!app && top.map((banner) => (
         <div
           key={banner.id}
           className={
@@ -58,25 +61,25 @@ export async function PublicShell({
           </div>
         </div>
       ))}
-      <Header
+      {!app && <Header
         logoUrl={settings.brand.logoUrl}
         logoOnDarkUrl={settings.brand.logoOnDarkUrl}
         brandName={settings.brand.name}
         nav={settings.navigation.primary}
         hostHref="/activities/host"
         whatsapp={numbers.map((number, index) => ({ label: number.label, display: number.display, href: waHref(settings, 'general', null, index) }))}
-      />
+      />}
       <main id="main" className="flex-1">
         {children}
       </main>
-      {footer && <Footer settings={settings} />}
+      {footer && !app && <Footer settings={settings} />}
 
       {nia?.enabled !== false && <NiaLauncher />}
-      {numbers.length > 0 && (
+      {numbers.length > 0 && !app && (
         <FloatingWhatsApp href={waHref(settings, 'general')} label={`Chat with Enhakkore on WhatsApp (${numbers[0]!.display})`} />
       )}
-      <MobileTabBarSpacer everywhere={bottomBar === 'always'} />
-      <MobileTabBar everywhere={bottomBar === 'always'} />
+      <MobileTabBarSpacer everywhere={bottomBar === 'always' || app} />
+      <MobileTabBar everywhere={bottomBar === 'always' || app} />
     </div>
   );
 }

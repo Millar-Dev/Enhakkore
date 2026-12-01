@@ -13,11 +13,13 @@ import { ApiError, api } from '@/lib/api';
  * moderation, and the countries that get Enhakkore's national communities.
  * Every action is checked and audited on the server.
  */
-type Tab = 'communities' | 'suggestions' | 'clubs' | 'nightlife' | 'defaults';
+type Tab = 'communities' | 'activities' | 'suggestions' | 'clubs' | 'live' | 'nightlife' | 'defaults';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'communities', label: 'Communities & groups' },
+  { key: 'activities', label: 'Activities' },
   { key: 'suggestions', label: 'Suggestions' },
-  { key: 'clubs', label: 'Teams & Clubs' },
+  { key: 'clubs', label: 'Club records' },
+  { key: 'live', label: 'Live sports' },
   { key: 'nightlife', label: 'Social & Nightlife' },
   { key: 'defaults', label: 'National communities' },
 ];
@@ -35,14 +37,16 @@ export default function ExperiencesAdmin() {
       </div>
       {tab === 'communities' && <Communities />}
       {tab === 'suggestions' && <Suggestions />}
+      {tab === 'activities' && <Activities />}
       {tab === 'clubs' && <Clubs />}
+      {tab === 'live' && <LiveSportsStatus />}
       {tab === 'nightlife' && <Nightlife />}
       {tab === 'defaults' && <Defaults />}
     </AdminShell>
   );
 }
 
-interface C { id: string; slug: string; name: string; kind: string; status: string; category: string | null; country: string | null; members: number; groups: number; official: boolean; region: string | null }
+interface C { id: string; slug: string; name: string; kind: string; status: string; category: string | null; country: string | null; members: number; groups: number; official: boolean; region: string | null; summary?: string | null; description?: string | null }
 
 function Communities() {
   const [q, setQ] = useState('');
@@ -80,6 +84,7 @@ function Communities() {
                   <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="underline" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
                   <td className="flex flex-wrap gap-1 py-2">
                     <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
+                    <button type="button" onClick={async () => { const summary = window.prompt(`Short description of ${c.name} (shown on cards):`, c.summary ?? ''); if (summary === null) return; const description = window.prompt('Full description (About):', c.description ?? ''); if (description === null) return; try { await api.post(`/cc/xp/communities/${c.slug}/details`, { summary, description }); setMsg('Description saved.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Description</button>
                     <button type="button" onClick={async () => { const url = window.prompt('Cover photo address (an uploaded photo, or a freely licensed one). Leave empty to let Enhakkore pick one automatically.', ''); if (url === null) return; const credit = url ? window.prompt('Photo credit (photographer and licence), if any:', '') ?? undefined : undefined; try { await api.post(`/cc/xp/communities/${c.slug}/cover`, { url, credit }); setMsg('Cover updated.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Cover photo</button>
                     {c.status === 'PUBLISHED' ? <button type="button" onClick={() => void status(c, 'SUSPENDED')} className="chip">Suspend</button> : <button type="button" onClick={() => void status(c, 'PUBLISHED')} className="chip">Restore</button>}
                     <button type="button" onClick={() => { if (window.confirm(`Archive ${c.name}? It disappears from the site; nothing is deleted.`)) void status(c, 'ARCHIVED'); }} className="chip">Archive</button>
@@ -229,6 +234,55 @@ function Defaults() {
         <button type="button" onClick={async () => { try { const r = await api.post<{ result: { created: number; groups: number; remaining: number } }>('/cc/xp/defaults/run'); setMsg(`Created ${r.result.created} communities and ${r.result.groups} groups; ${r.result.remaining} to go.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className={btn.secondary}>Create the next ones now</button>
       </div>
       {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+    </Panel>
+  );
+}
+
+interface A { id: string; slug: string; title: string; featured: boolean; status: string; startsAt: string | null; category: string | null; section: string | null; group: string | null; joined: number }
+
+/** Featured Activities on Sports & Fitness are picked here, never automatically. */
+function Activities() {
+  const [rows, setRows] = useState<A[] | null>(null);
+  const [q, setQ] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: A[] }>(`/cc/xp/activities${q ? `?q=${encodeURIComponent(q)}` : ''}`).then((r) => setRows(r.items)).catch(() => setRows([])), [q]);
+  useEffect(() => { const t = setTimeout(() => void load(), 250); return () => clearTimeout(t); }, [load]);
+  const toggle = async (a: A) => { try { await api.post(`/cc/xp/activities/${a.id}/feature`, { featured: !a.featured }); setMsg(a.featured ? `${a.title} is no longer featured.` : `${a.title} is now featured.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } };
+  return (
+    <Panel title="Activities">
+      <p className="text-sm text-ink-soft">Featured activities appear in the Featured row of their section (for example Sports &amp; Fitness). Only real, published activities can be featured.</p>
+      <input className="field mt-3" type="search" placeholder="Search activities" aria-label="Search activities" value={q} onChange={(e) => setQ(e.target.value)} />
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No activities yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {rows.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span><Link href={`/activities/${a.slug}`} className="font-semibold underline">{a.title}</Link> <span className="text-ink-muted">· {a.category ?? '—'}{a.group ? ` · ${a.group}` : ''} · {a.startsAt ? new Date(a.startsAt).toLocaleDateString() : 'no date'} · {a.joined} joined · {a.status}</span>{a.featured && <span className="ml-1 rounded-full bg-[#E31C5F] px-2 text-xs font-bold text-white">Featured</span>}</span>
+              <button type="button" onClick={() => void toggle(a)} className="chip">{a.featured ? 'Unfeature' : 'Feature'}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+/** Teams & Clubs shows live data from the sports provider; this says whether it is connected. */
+function LiveSportsStatus() {
+  const [s, setS] = useState<{ connected: boolean; provider: string } | null>(null);
+  const [probe, setProbe] = useState<string>('');
+  useEffect(() => { void api.get<{ connected: boolean; provider: string }>('/public/sports/status').then(setS).catch(() => setS(null)); }, []);
+  const test = async () => {
+    setProbe('Checking…');
+    try { const r = await api.get<{ available: boolean; reason?: string; items?: unknown[] }>('/public/sports/live'); setProbe(r.available ? `Connected. ${r.items?.length ?? 0} live matches right now.` : `Not available: ${r.reason ?? 'unknown reason'}`); } catch { setProbe('The check failed.'); }
+  };
+  return (
+    <Panel title="Live sports (Teams & Clubs)">
+      <p className="text-sm text-ink-soft">Teams &amp; Clubs shows live scores, fixtures, results, standings, teams and squads from {s?.provider ?? 'API-Football'} (api-sports.io). Nothing is entered by hand and nothing is shown when the service is not connected. Fan communities are managed under Communities, not here.</p>
+      <p className="mt-3 text-sm font-semibold">Status: {s === null ? '…' : s.connected ? <span className="text-success">connected</span> : <span className="text-danger">not connected</span>}</p>
+      {s && !s.connected && <p className="mt-2 text-sm">To connect: create an account at api-sports.io, choose a plan that covers the competitions you follow, then add the key as <code>API_FOOTBALL_KEY</code> in the API service’s environment settings on Render and redeploy. Never paste the key in chat or email.</p>}
+      <div className="mt-3"><button type="button" onClick={() => void test()} className={btn.secondary}>Test the connection</button></div>
+      {probe && <p role="status" className="mt-2 text-sm">{probe}</p>}
     </Panel>
   );
 }

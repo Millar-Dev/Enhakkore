@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { CommunityView, type CommunityData } from '@/components/xp/CommunityView';
 import { LegacyCommunityPage } from '@/components/xp/LegacyCommunity';
@@ -12,13 +13,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return { title: data?.community.name ?? 'Community', description: data?.community.summary ?? undefined };
 }
 
-/** Communities and their groups use the new layout; study groups keep their full page. */
+/** Communities and their groups use the app layout; study groups keep their full page. */
 export default async function CommunityPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const data = await load(slug);
   if (!data || data.community.kind === 'STUDY_GROUP') return <LegacyCommunityPage slug={slug} />;
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
+      <AppBar back={data.parent ? data.parent.href : true} transparent />
       <div className="min-h-[70svh] bg-white text-[#222]">
         <CommunityView initial={data} />
       </div>

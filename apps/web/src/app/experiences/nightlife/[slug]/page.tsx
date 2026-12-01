@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { GatheringView } from '@/components/xp/Nightlife';
 import { apiGet } from '@/lib/api';
@@ -18,7 +19,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { code } = pick(await searchParams, ['code']);
   const initial = code ? null : await apiGet<NonNullable<Data>>(`/public/xp/gatherings/${slug}`, 15);
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
+      <AppBar back={true} />
       <GatheringView slug={slug} code={code} initial={initial} />
     </PublicShell>
   );

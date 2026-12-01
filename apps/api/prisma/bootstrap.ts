@@ -1030,6 +1030,8 @@ async function main() {
   await once('experiences-taxonomy.v19', experiencesTaxonomy);
   await once('leagues.v19', leagues);
   await once('no-demos.v19', noDemos);
+  await once('experiences-taxonomy.v20', experiencesTaxonomy);
+  await once('sports-tiles.v20', sportsTiles);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1401,4 +1403,18 @@ async function noDemos() {
   await prisma.trip.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
   await prisma.impactProject.updateMany({ where: { isDemo: true }, data: { status: 'DRAFT' } });
   console.log('[bootstrap] demo content archived');
+}
+
+/**
+ * Older categories had "main category" ticked for the previous design. Under
+ * the six Experiences categories only the listed subcategories are tiles; the
+ * flag is cleared on the rest so the team's own additions are the only extras.
+ */
+async function sportsTiles() {
+  for (const section of EXPERIENCE_CATEGORIES) {
+    const names = section.subcategories as readonly string[];
+    const slugs = new Set(names.flatMap((n) => [slugify(n), slugify(`event ${n}`)]));
+    const rows = await prisma.category.findMany({ where: { experienceSection: section.key, featured: true } });
+    for (const r of rows) if (!names.includes(r.name) && !slugs.has(r.slug)) await prisma.category.update({ where: { id: r.id }, data: { featured: false } });
+  }
 }

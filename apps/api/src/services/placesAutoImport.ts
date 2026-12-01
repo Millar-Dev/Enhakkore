@@ -6,7 +6,7 @@ import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, findFreePhotos } from './placeImport';
 import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
-import { fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
+import { ensureTopicGroups, fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -206,6 +206,7 @@ let coversRechecked = false;
 async function communitiesWhileUnfinished() {
   try {
     const r = await runDefaultCommunitiesOnce(6);
+    await ensureTopicGroups(12);
     if (r.remaining === 0) {
       if (!coversRechecked) { coversRechecked = true; await recheckCovers(); }
       await fillMissingCovers(6);

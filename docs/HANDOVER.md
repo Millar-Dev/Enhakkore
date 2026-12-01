@@ -626,6 +626,21 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R20 — App screens, Sports & Fitness, Communities & Activities directories, live Teams & Clubs
+
+- **App shell**: `PublicShell app` hides banners, Header, Footer and the WhatsApp button and always shows the bottom bar; `components/layout/AppBar.tsx` (back, title, bell with unread dot, account). Used across Experiences (landing, sections, sports, communities, activities, forms, nightlife), `/activities/[slug]` and `/chats`. Gaming keeps its own zone design.
+- **Shared**: SPORTS subcategories (13), `DEFAULT_TOPIC_GROUPS` / `TOPIC_KIND`; category resource gains `experienceSection`.
+- **Bootstrap**: `experiences-taxonomy.v20`, `sports-tiles.v20` (only canonical sports are tiles; admin-featured extras added).
+- **API**:
+  - `routes/xp.ts`: `GET /public/xp/activities` (all/upcoming/following, section, category, country, q, from/to; paging), community paging (`page`, `pageSize`, `hasMore`) and `club` filter; member routes `GET /community/xp/communities/:slug/people`, `GET/POST …/notifications` (mutes the community conversation), `GET /community/xp/my-communities`; admin `GET /cc/xp/activities`, `POST /cc/xp/activities/:id/feature`, `POST /cc/xp/communities/:slug/details` (audited). Admin community list returns `description`.
+  - `public.ts` activity detail returns `host.group` (+ parent) and `host.organiser` (first name; omitted for hidden profiles). `community.ts` saves `COMMUNITY` items.
+  - `services/defaultCommunities.ensureTopicGroups(limit)` (stable `…:topic:<slug>` keys), run from the import timer.
+  - `services/liveSports.ts` (API-Football v3, `API_FOOTBALL_KEY`, in-memory TTL cache, last-good fallback, league ids resolved once into setting `sports.leagueIds`) and `routes/sports.ts` mounted on `/public`: `/sports/status`, `/sports/leagues`, `/sports/live`, `/sports/fixtures`, `/sports/leagues/:slug`, `/sports/standings/:slug`, `/sports/teams/:id`, `/sports/search`. Without a key or on provider errors they answer `{available:false, reason}`.
+- **Web**: `components/xp/Directory.tsx` (`FilterDropdown`, `CommunitiesDirectory`, `ActivitiesDirectory`, URL-synced filters, infinite scroll), `DirectoryPages.tsx`, `SportsUI.tsx`, `ActivityJoin.tsx`, `LiveSports.tsx` (`SportsCenter`, `LeagueView`, `TeamView`, standings table, live refresh every minute); rewritten `experiences/sports/page.tsx`, `activities/[slug]/page.tsx`, `CommunityView` (tabs Overview/Groups/Posts/Events/Members, notifications toggle, inline Join Group → chat); routes `/experiences/sports/clubs`, `/clubs/[league]`, `/clubs/team/[id]`; `/experiences/clubs/[slug]` redirects to `/experiences/communities?club=`. `ChatsInbox` gains a Communities tab. Admin → Experiences gains Activities and Live sports tabs and a Description action.
+- **Behaviour change**: Join Activity no longer opens a chat (it shows "You’re going"; a Chat link appears only if the activity has its own chat). Joining a group still opens its chat.
+- **Tests**: `tests/r20.test.ts` (12; sports provider mocked with `setSportsFetch`); suite 241/241 on SQLite and PostgreSQL. e2e `e2e-r20.js` journeys A–C (18/18); older harnesses updated for the new screens and all green.
+- **Needs from the owner**: `API_FOOTBALL_KEY` on Render (api-sports.io plan covering the followed leagues; the free plan has a low daily limit and limited seasons). Until then Teams & Clubs shows the unavailable state.
+
 ## R19 — Experiences restructure, unified Chats, communities with groups, Social & Nightlife
 
 - **Chats (R19-A)**: `MobileTabBar` six items with the pink Chats button and unread dot (`GET /messages/summary`, one SQL count). `/chats` (`ChatsInbox`) merges `/messages`, `/messages?box=requests`, `/experience-chats` and `/conversations`; chats open in the existing screens. Chat entries removed from the Account Centre and gaming account page; `/account/chats` and `/account/groups` redirect to `/chats`.

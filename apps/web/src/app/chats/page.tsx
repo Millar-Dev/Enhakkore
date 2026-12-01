@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Chats', description: 'All your conve
 /** Chats: every conversation a member has, in one inbox (the sixth button in the bottom bar). */
 export default function ChatsPage() {
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
       <ChatsInbox />
     </PublicShell>
   );

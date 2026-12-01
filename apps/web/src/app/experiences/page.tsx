@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { RecommendedRow } from '@/components/xp/XpClient';
 import { CategoryTiles, DiscoverMore, ROW_ITEM, XpCard, XpEmpty, XpIntro, XpRow, XpSearch, PRIMARY, type XpRows } from '@/components/xp/XpUI';
@@ -25,7 +26,8 @@ export default async function ExperiencesPage({ searchParams }: { searchParams: 
   const searching = !!params.q;
 
   return (
-    <PublicShell footer={false} bottomBar="always">
+    <PublicShell app footer={false}>
+      <AppBar title="Experiences" />
       <div className="min-h-[70svh] bg-white text-[#222]">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
           <XpIntro kicker="Experiences" title="Discover Experiences" blurb="Sports, entertainment, arts, learning, events and nightlife — discover, join and create, all in one place.">
