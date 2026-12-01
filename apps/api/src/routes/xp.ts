@@ -585,7 +585,9 @@ xpPublic.get(
     const rowsCat = await prisma.category.findMany({ where: { kind, experienceSection: section, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, icon: true, featured: true, sortOrder: true } });
     const listed = canonical.map((name) => rowsCat.find((c) => c.name === name) ?? rowsCat.find((c) => c.slug === slugify(name) || c.slug === slugify(`event ${name}`))).filter((c): c is (typeof rowsCat)[number] => !!c);
     const extra = rowsCat.filter((c) => c.featured && !listed.includes(c));
-    const subcategories = [...listed, ...extra].sort((a, b) => a.sortOrder - b.sortOrder).map(({ featured: _f, sortOrder: _s, ...c }) => c);
+    // Canonical sports keep the brief's order and names (an older "Gym and Fitness" shows as "Gym & Fitness"); team-added ones follow.
+    const named = listed.map((c) => ({ ...c, name: canonical.find((n) => n === c.name || slugify(n) === c.slug) ?? c.name }));
+    const subcategories = [...named, ...extra.sort((a, b) => a.sortOrder - b.sortOrder)].map(({ featured: _f, sortOrder: _s, ...c }) => c);
     const rows = await discover({ section, categorySlug: category, country, q: str(req.query.q), viewer: req.auth });
     res.json({ section, subcategories, ...rows });
   }),

@@ -30,7 +30,7 @@ const req = (method: string, path: string, token?: string, body?: unknown) => ap
 describe('default communities', () => {
   test('national communities per country, owned by the Enhakkore account, with a group per region; nothing invented', async () => {
     for (let i = 0; i < 20; i++) if ((await runDefaultCommunitiesOnce(10)).remaining === 0) break;
-    const football = await prisma.community.findUniqueOrThrow({ where: { defaultKey: 'SPORTS:football:TZ' }, include: { category: true, _count: { select: { groups: { where: { defaultKey: { not: null } } }, members: true } } } });
+    const football = await prisma.community.findUniqueOrThrow({ where: { defaultKey: 'SPORTS:football:TZ' }, include: { category: true, _count: { select: { groups: { where: { defaultKey: { contains: ':region:' } } }, members: true } } } });
     assert.equal(football.name, 'Football Tanzania');
     assert.equal(football.kind, 'COMMUNITY');
     assert.equal(football.official, true);
