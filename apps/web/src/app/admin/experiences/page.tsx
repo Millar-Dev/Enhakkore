@@ -1,0 +1,233 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+import { COUNTRIES } from '@enhakkore/shared';
+import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
+import { ApiError, api } from '@/lib/api';
+
+/**
+ * Experiences management in the existing Admin Dashboard: communities and
+ * their groups (status, admins and moderators), member suggestions, Teams &
+ * Clubs with leagues and supporter communities, Social & Nightlife
+ * moderation, and the countries that get Enhakkore's national communities.
+ * Every action is checked and audited on the server.
+ */
+type Tab = 'communities' | 'suggestions' | 'clubs' | 'nightlife' | 'defaults';
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'communities', label: 'Communities & groups' },
+  { key: 'suggestions', label: 'Suggestions' },
+  { key: 'clubs', label: 'Teams & Clubs' },
+  { key: 'nightlife', label: 'Social & Nightlife' },
+  { key: 'defaults', label: 'National communities' },
+];
+
+export default function ExperiencesAdmin() {
+  const [tab, setTab] = useState<Tab>('communities');
+  useEffect(() => {
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t && TABS.some((x) => x.key === t)) setTab(t as Tab);
+  }, []);
+  return (
+    <AdminShell title="Experiences" permission="communities.view">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist">
+        {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => { setTab(t.key); window.history.replaceState(null, '', `/admin/experiences?tab=${t.key}`); }} className={`chip ${tab === t.key ? 'chip-active' : ''}`}>{t.label}</button>)}
+      </div>
+      {tab === 'communities' && <Communities />}
+      {tab === 'suggestions' && <Suggestions />}
+      {tab === 'clubs' && <Clubs />}
+      {tab === 'nightlife' && <Nightlife />}
+      {tab === 'defaults' && <Defaults />}
+    </AdminShell>
+  );
+}
+
+interface C { id: string; slug: string; name: string; kind: string; status: string; category: string | null; country: string | null; members: number; groups: number; official: boolean; region: string | null }
+
+function Communities() {
+  const [q, setQ] = useState('');
+  const [parent, setParent] = useState<C | null>(null);
+  const [rows, setRows] = useState<C[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: C[] }>(`/cc/xp/communities?${new URLSearchParams({ ...(q ? { q } : {}), ...(parent ? { parent: parent.id } : {}) })}`).then((r) => setRows(r.items)).catch(() => setRows([])), [q, parent]);
+  useEffect(() => { void load(); }, [load]);
+  const status = async (c: C, s: string) => {
+    const reason = s === 'PUBLISHED' ? undefined : window.prompt(`Reason for ${s.toLowerCase()} (shown in the audit log):`) ?? undefined;
+    try { await api.post(`/cc/xp/communities/${c.slug}/status`, { status: s, reason }); setMsg(`${c.name}: ${s.toLowerCase()}.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  const appoint = async (c: C) => {
+    const username = window.prompt(`Username of the member to appoint in ${c.name}:`);
+    if (!username) return;
+    const role = window.confirm('OK = Admin, Cancel = Moderator') ? 'ADMIN' : 'MODERATOR';
+    try { await api.post(`/cc/xp/communities/${c.slug}/appoint`, { username, role }); setMsg(`@${username.replace(/^@/, '')} is now ${role.toLowerCase()} of ${c.name}.`); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  return (
+    <Panel title={parent ? `Groups in ${parent.name}` : 'Main communities'}>
+      <p className="text-sm text-ink-soft">Main communities are owned by the Enhakkore account. Appoint admins and moderators here; open a community to manage its groups. On each community’s page, admins also see the member list with Promote / Demote / Remove.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {parent && <button type="button" onClick={() => setParent(null)} className={btn.secondary}>← All communities</button>}
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" className="field max-w-xs" aria-label="Search communities" />
+      </div>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[46rem] text-left text-sm">
+            <thead><tr className="text-ink-muted"><th className="py-2">Name</th><th>Category</th><th>Country</th><th>Members</th>{!parent && <th>Groups</th>}<th>Status</th><th>Actions</th></tr></thead>
+            <tbody className="divide-y divide-line">
+              {rows.map((c) => (
+                <tr key={c.id}>
+                  <td className="py-2 font-semibold"><Link href={`/experiences/communities/${c.slug}`} className="underline">{c.name}</Link>{c.official ? ' ✓' : ''}</td>
+                  <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="underline" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
+                  <td className="flex flex-wrap gap-1 py-2">
+                    <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
+                    {c.status === 'PUBLISHED' ? <button type="button" onClick={() => void status(c, 'SUSPENDED')} className="chip">Suspend</button> : <button type="button" onClick={() => void status(c, 'PUBLISHED')} className="chip">Restore</button>}
+                    <button type="button" onClick={() => { if (window.confirm(`Archive ${c.name}? It disappears from the site; nothing is deleted.`)) void status(c, 'ARCHIVED'); }} className="chip">Archive</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
+interface S { id: string; section: string; interest: string; name: string; country: string | null; reason: string; details: string | null; status: string; createdAt: string; by: string }
+
+function Suggestions() {
+  const [rows, setRows] = useState<S[] | null>(null);
+  const [filter, setFilter] = useState('PENDING');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: S[] }>(`/cc/xp/suggestions${filter ? `?status=${filter}` : ''}`).then((r) => setRows(r.items)).catch(() => setRows([])), [filter]);
+  useEffect(() => { void load(); }, [load]);
+  const decide = async (s: S, decision: 'ACCEPT' | 'REJECT' | 'DUPLICATE') => {
+    const note = decision === 'ACCEPT' ? undefined : window.prompt('Note for the member (optional):') ?? undefined;
+    const name = decision === 'ACCEPT' ? window.prompt('Community name', s.name) ?? undefined : undefined;
+    try { await api.post(`/cc/xp/suggestions/${s.id}`, { decision, note, name }); setMsg(decision === 'ACCEPT' ? `Created “${name ?? s.name}”.` : 'Done.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  return (
+    <Panel title="Community suggestions">
+      <p className="text-sm text-ink-soft">Members suggest communities; nothing is created until you accept. Accepting creates a main community owned by the Enhakkore account.</p>
+      <div className="mt-3 flex gap-2">{['PENDING', 'ACCEPTED', 'REJECTED', 'DUPLICATE', ''].map((f) => <button key={f || 'all'} type="button" onClick={() => setFilter(f)} className={`chip ${filter === f ? 'chip-active' : ''}`}>{f || 'All'}</button>)}</div>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing here.</p> : (
+        <ul className="mt-3 space-y-3">
+          {rows.map((s) => (
+            <li key={s.id} className="rounded-xl border border-line p-3 text-sm">
+              <p className="font-semibold">{s.name} <span className="font-normal text-ink-muted">· {s.interest} · {s.section} · {s.country ?? '—'} · by {s.by} · {new Date(s.createdAt).toLocaleDateString()}</span></p>
+              <p className="mt-1">{s.reason}</p>
+              {s.details && <p className="mt-1 text-ink-muted">{s.details}</p>}
+              {s.status === 'PENDING' ? (
+                <div className="mt-2 flex flex-wrap gap-2"><button type="button" onClick={() => void decide(s, 'ACCEPT')} className={btn.primary}>Accept & create</button><button type="button" onClick={() => void decide(s, 'DUPLICATE')} className={btn.secondary}>Duplicate</button><button type="button" onClick={() => void decide(s, 'REJECT')} className={btn.secondary}>Reject</button></div>
+              ) : <p className="mt-1 text-xs font-bold">{s.status}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+interface Club { id: string; slug: string; name: string; country: string | null; countryCode: string | null; verified: boolean; status: string; logoUrl: string | null; sportId: string | null; description: string | null; website: string | null; founded: number | null; stadium: string | null; leagues: string[]; supporterCommunities: number }
+interface League { slug: string; name: string; shortName: string | null }
+
+function Clubs() {
+  const [rows, setRows] = useState<Club[] | null>(null);
+  const [leagues, setLeagues] = useState<League[]>([]);
+  const [edit, setEdit] = useState<Partial<Club> | null>(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: Club[] }>('/cc/xp/clubs').then((r) => setRows(r.items)).catch(() => setRows([])), []);
+  useEffect(() => { void load(); void api.get<{ items: League[] }>('/public/xp/leagues').then((r) => setLeagues(r.items)).catch(() => undefined); }, [load]);
+  const save = async () => {
+    if (!edit?.name) return;
+    const body = { name: edit.name, countryCode: edit.countryCode ?? '', logoUrl: edit.logoUrl ?? '', description: edit.description ?? undefined, website: edit.website ?? '', founded: edit.founded ?? undefined, stadium: edit.stadium ?? undefined, verified: !!edit.verified, status: edit.status ?? 'DRAFT', leagues: edit.leagues ?? [] };
+    try { if (edit.id) await api.patch(`/cc/xp/clubs/${edit.id}`, body); else await api.post('/cc/xp/clubs', body); setEdit(null); setMsg('Saved.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  const supporters = async (c: Club) => {
+    const list = window.prompt('Country groups to create (two-letter codes, comma separated), e.g. TZ, KE, NG, GB', 'TZ, KE, UG, NG');
+    if (list === null) return;
+    try { const r = await api.post<{ slug: string; created: number }>(`/cc/xp/clubs/${c.id}/supporters`, { countries: list.split(/[,\s]+/).filter(Boolean) }); setMsg(`Supporter community ready (+${r.created} country groups).`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  return (
+    <Panel title="Teams & Clubs">
+      <p className="text-sm text-ink-soft">Only verified, published clubs appear on the site. Members cannot create club listings. Supporter communities are fan communities, not official club pages.</p>
+      <div className="mt-3"><button type="button" onClick={() => setEdit({ status: 'DRAFT', leagues: [] })} className={btn.primary}>Add a club</button></div>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {edit && (
+        <div className="mt-3 grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm font-semibold">Official name<input className="field" value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Country<select className="field" value={edit.countryCode ?? ''} onChange={(e) => setEdit({ ...edit, countryCode: e.target.value })}><option value="">—</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-semibold">Logo URL<input className="field" value={edit.logoUrl ?? ''} onChange={(e) => setEdit({ ...edit, logoUrl: e.target.value })} placeholder="Only with the club’s permission" /></label>
+          <label className="grid gap-1 text-sm font-semibold">Official website<input className="field" value={edit.website ?? ''} onChange={(e) => setEdit({ ...edit, website: e.target.value })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Founded<input className="field" type="number" value={edit.founded ?? ''} onChange={(e) => setEdit({ ...edit, founded: e.target.value ? Number(e.target.value) : null })} /></label>
+          <label className="grid gap-1 text-sm font-semibold">Home ground<input className="field" value={edit.stadium ?? ''} onChange={(e) => setEdit({ ...edit, stadium: e.target.value })} /></label>
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Description<textarea className="field" rows={3} value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
+          <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold">Leagues & competitions</legend><div className="mt-1 flex flex-wrap gap-2">{leagues.map((l) => <label key={l.slug} className={`chip cursor-pointer ${edit.leagues?.includes(l.slug) ? 'chip-active' : ''}`}><input type="checkbox" className="sr-only" checked={!!edit.leagues?.includes(l.slug)} onChange={(e) => setEdit({ ...edit, leagues: e.target.checked ? [...(edit.leagues ?? []), l.slug] : (edit.leagues ?? []).filter((x) => x !== l.slug) })} />{l.shortName ?? l.name}</label>)}</div></fieldset>
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={!!edit.verified} onChange={(e) => setEdit({ ...edit, verified: e.target.checked })} /> Verified (identity checked)</label>
+          <label className="grid gap-1 text-sm font-semibold">Status<select className="field" value={edit.status ?? 'DRAFT'} onChange={(e) => setEdit({ ...edit, status: e.target.value })}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
+          <div className="flex gap-2 sm:col-span-2"><button type="button" onClick={() => void save()} className={btn.primary}>Save</button><button type="button" onClick={() => setEdit(null)} className={btn.secondary}>Cancel</button></div>
+        </div>
+      )}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-ink-muted">No clubs yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {rows.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span><strong>{c.name}</strong> <span className="text-ink-muted">· {c.country ?? '—'} · {c.leagues.join(', ') || 'no league'} · {c.verified ? 'verified' : 'not verified'} · {c.status}{c.supporterCommunities ? ' · has supporters' : ''}</span></span>
+              <span className="flex gap-1"><button type="button" onClick={() => setEdit(c)} className="chip">Edit</button><button type="button" onClick={() => void supporters(c)} className="chip">Supporter community</button></span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+interface G { slug: string; title: string; status: string; visibility: string; startsAt: string; host: string; going: number; reports: number; moderationNote: string | null }
+
+function Nightlife() {
+  const [rows, setRows] = useState<G[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: G[] }>('/cc/xp/gatherings').then((r) => setRows(r.items)).catch(() => setRows([])), []);
+  useEffect(() => { void load(); }, [load]);
+  const moderate = async (g: G, status: string) => {
+    const note = status === 'PUBLISHED' ? undefined : window.prompt('Reason (sent to the host):') ?? undefined;
+    try { await api.post(`/cc/xp/gatherings/${g.slug}/moderate`, { status, note }); setMsg('Done.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  return (
+    <Panel title="Social & Nightlife">
+      <p className="text-sm text-ink-soft">Members publish without prior approval. Review reports and hide or remove listings that break the rules. Hosts are told.</p>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing published yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">
+          {rows.map((g) => (
+            <li key={g.slug} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span><Link href={`/experiences/nightlife/${g.slug}`} className="font-semibold underline">{g.title}</Link> <span className="text-ink-muted">· {g.host} · {new Date(g.startsAt).toLocaleDateString()} · {g.visibility.toLowerCase()} · {g.going} going · {g.status}</span>{g.reports > 0 && <span className="ml-1 rounded-full bg-danger px-2 text-xs font-bold text-white">{g.reports} report{g.reports === 1 ? '' : 's'}</span>}</span>
+              <span className="flex gap-1">{g.status === 'PUBLISHED' ? <><button type="button" onClick={() => void moderate(g, 'HIDDEN')} className="chip">Hide</button><button type="button" onClick={() => void moderate(g, 'REMOVED')} className="chip">Remove</button></> : <button type="button" onClick={() => void moderate(g, 'PUBLISHED')} className="chip">Restore</button>}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
+function Defaults() {
+  const [state, setState] = useState<{ countries: string[]; done: number; total: number; communities: number; groups: number; lastRunAt: string | null; lastError: string | null } | null>(null);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<NonNullable<typeof state>>('/cc/xp/defaults').then((r) => { setState(r); setText(r.countries.join(', ')); }).catch(() => undefined), []);
+  useEffect(() => { void load(); }, [load]);
+  return (
+    <Panel title="National communities">
+      <p className="text-sm text-ink-soft">In each country listed, Enhakkore runs one community per sport (Football, Running & Jogging, Basketball, Tennis, Volleyball, Cycling, Swimming, Gym & Fitness) and one for Movies, each with a group for every state or region. They are created in the background, start empty and are owned by the Enhakkore account.</p>
+      {state && <p className="mt-2 text-sm"><strong>{state.communities}</strong> communities and <strong>{state.groups}</strong> groups so far · {state.done}/{state.total} done{state.lastRunAt ? ` · last run ${new Date(state.lastRunAt).toLocaleString()}` : ''}{state.lastError ? <span className="text-danger"> · {state.lastError}</span> : null}</p>}
+      <label className="mt-3 grid gap-1 text-sm font-semibold">Countries (two-letter codes)<input className="field" value={text} onChange={(e) => setText(e.target.value)} /></label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={async () => { try { await api.put('/cc/xp/defaults', { countries: text.split(/[,\s]+/).filter(Boolean) }); setMsg('Saved. New countries are created in the background.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className={btn.primary}>Save countries</button>
+        <button type="button" onClick={async () => { try { const r = await api.post<{ result: { created: number; groups: number; remaining: number } }>('/cc/xp/defaults/run'); setMsg(`Created ${r.result.created} communities and ${r.result.groups} groups; ${r.result.remaining} to go.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className={btn.secondary}>Create the next ones now</button>
+      </div>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+    </Panel>
+  );
+}

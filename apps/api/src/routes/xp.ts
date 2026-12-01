@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { EXPERIENCE_CATEGORY_KEYS, slugify } from '@enhakkore/shared';
+import { EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -163,7 +163,7 @@ function communityCard(c: NonNullable<CommunityRow>, parentCover?: string | null
     id: c.id, slug: c.slug, name: c.name, summary: c.summary, image: c.coverImage ?? parentCover ?? null, kind: c.kind, scope: c.scope, region: c.region, official: c.official, featured: c.featured, chatEnabled: c.chatEnabled,
     category: c.category?.name ?? null, categorySlug: c.category?.slug ?? null, section: c.category?.experienceSection ?? null,
     country: c.country?.name ?? null, countryCode: c.country?.code ?? null, city: c.city?.name ?? null,
-    members: c._count.members, groups: c._count.groups, href: `/experiences/communities/${c.slug}`,
+    members: c._count.members, groups: c._count.groups, href: `/experiences/communities/${c.slug}`, accessType: c.accessType,
   };
 }
 
@@ -571,7 +571,11 @@ xpPublic.get(
     const category = str(req.query.category);
     const country = str(req.query.country);
     const kind = section === 'EVENTS' ? 'EVENT' : 'ACTIVITY';
-    const subcategories = await prisma.category.findMany({ where: { kind, experienceSection: section, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, icon: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    // The tiles show the category's own subcategories, in order. Older categories filed under it still
+    // appear in the listings, but not as tiles.
+    const canonical = (EXPERIENCE_CATEGORIES.find((c) => c.key === section)?.subcategories ?? []) as readonly string[];
+    const rowsCat = await prisma.category.findMany({ where: { kind, experienceSection: section, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, icon: true } });
+    const subcategories = canonical.map((name) => rowsCat.find((c) => c.name === name) ?? rowsCat.find((c) => c.slug === slugify(name) || c.slug === slugify(`event ${name}`))).filter((c): c is (typeof rowsCat)[number] => !!c);
     const rows = await discover({ section, categorySlug: category, country, q: str(req.query.q), viewer: req.auth });
     res.json({ section, subcategories, ...rows });
   }),

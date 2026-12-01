@@ -249,7 +249,8 @@ groupChatsRouter.post(
     const subject = subjectSchema.parse(req.body);
     const info = await access(subject.subjectType, subject.subjectId, req.auth!);
     if (!info || (!info.isMember && !info.isOrganiser && !info.isStaff)) throw ApiError.forbidden('Only confirmed participants can open this group chat.');
-    if (!info.enabled && !info.isOrganiser && !info.isStaff) throw ApiError.forbidden('The organiser has not switched on the group chat.');
+    // A closed community chat still opens read-only, so members can follow the announcements.
+    if (!info.enabled && !info.isOrganiser && !info.isStaff && subject.subjectType !== 'COMMUNITY') throw ApiError.forbidden('The organiser has not switched on the group chat.');
     let conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } });
     if (!conversation) {
       conversation = await prisma.conversation

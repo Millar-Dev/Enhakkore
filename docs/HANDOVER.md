@@ -626,6 +626,17 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R19 — Experiences restructure, unified Chats, communities with groups, Social & Nightlife
+
+- **Chats (R19-A)**: `MobileTabBar` six items with the pink Chats button and unread dot (`GET /messages/summary`, one SQL count). `/chats` (`ChatsInbox`) merges `/messages`, `/messages?box=requests`, `/experience-chats` and `/conversations`; chats open in the existing screens. Chat entries removed from the Account Centre and gaming account page; `/account/chats` and `/account/groups` redirect to `/chats`.
+- **Schema** (`experiences_r19`): `Category.experienceSection`; `Community.parentId/defaultKey/scope/region/clubId/coverCredit`; `CommunitySuggestion`, `Club`, `League`, `ClubLeague`, `Gathering`, `GatheringRsvp`, `GatheringUpdate`. Upload kind `EXPERIENCE_PHOTO`.
+- **Shared**: `EXPERIENCE_CATEGORIES` (six, with subcategories), `DEFAULT_COMMUNITIES`, `DEFAULT_COMMUNITY_COUNTRIES`, `FOOTBALL_LEAGUES`, `NIGHTLIFE_MAIN`.
+- **Bootstrap**: `experiences-taxonomy.v19` (categories + mapping of older ones), `leagues.v19`, `no-demos.v19` (production only: demo records archived).
+- **API** `routes/xp.ts`: discovery (`/public/xp/home`, `/public/xp/sections/:section`), communities and groups, roles, announcements, chat toggle, activities from groups, suggestions, clubs/leagues, gatherings (create, RSVP, guests, updates, edit/cancel, report), admin (`/cc/xp/*`). `services/defaultCommunities.ts` (background, from the import timer), `services/owner.ts`. Group chats: `GATHERING` subject; closed community chats open read-only; joined communities always listed. Discover hides ready-made regional groups.
+- **Web**: `components/xp/*` (XpUI, SectionPage, CommunitiesPage, CommunityView, XpForms, Nightlife); routes `/experiences/{sports,entertainment,arts,learning,events,nightlife}`, `/experiences/sports/{activities,communities,clubs}`, `/experiences/clubs/[slug]`, `/experiences/communities/[slug]` (+ `/group/new`, `/activity/new`; study groups keep `LegacyCommunity`), `/experiences/nightlife/{new,more,[slug]}`, `/experiences/create`, `/experiences/suggest`, `/admin/experiences`. `/experiences/c/[section]` redirects; `/experiences/communities/new` → suggest.
+- **Tests**: `tests/r19.test.ts`; e2e `e2e-r19a.js` (13), `e2e-r19.js` (24).
+- **Not done / next**: older member-made top-level communities (and gaming communities created from the Gaming Hub) stay as they are; the earlier "Enhakkore Football"-style starter communities remain alongside the new national ones and can be archived from Admin → Experiences.
+
 ## R18 — Faster sign-in; every country's states, regions and cities in location pickers
 
 - **Sign-in speed**: the page no longer waits for the browser's "Save password?" prompt before moving on (sign-in, sign-up, reset). Auth pages wake the API on open (`useWakeApi`). Server: bcrypt cost 10 (`lib/passwords.ts`, OWASP minimum) for new passwords; older cost-12 hashes are re-saved after a successful sign-in; session and account payload are built in parallel and the sign-in record is written after answering.

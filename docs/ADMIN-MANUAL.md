@@ -857,6 +857,23 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Tanzania landmarks and demos.** The server also lists well-known Tanzanian places — national parks, beaches, heritage sites, markets, viewpoints — but only when Wikidata places them in Tanzania with coordinates and a free photo. They are marked "Not yet verified" and carry no fees or opening hours. It also adds about 25 **demo** stays, food spots and venues, titled "(demo)", with a black *Demo* badge, an "Example listing" line and a notice; they cannot be enquired about or booked, and their photos are credited Commons pictures that do not show the demo business. To remove demos later, use the Places list filter for demo records and archive them.
 
+## 61. Experiences: six categories, communities and groups, Social & Nightlife, Chats
+
+**Bottom bar.** Six buttons on every page: Home, Explore, Experiences, Travel, **Chats** (pink, with a pink dot when something new is waiting) and Impact. My Account stays at the top right. Chats holds every conversation in one place: private messages and requests, communities, groups, events, activities, study groups, gaming chats and trip groups (filters: Personal, Groups, Requests, and by category). The Account Centre no longer lists chats.
+
+**Experiences page.** Search, then the six categories (Sports & Fitness, Entertainment, Arts & Creativity, Learning & Skills, Events, Social & Nightlife), Recommended for You (signed-in members, from their interests and city), Upcoming, Discover More and Trending. Every row reads the same records; Popular uses real participation (approved participants, confirmed registrations, Going answers). Nothing is padded with example content — the live site has no demo listings any more (old demo records were archived, not deleted).
+
+**Communities.** Sport (or interest) → national community → local groups. In each supported country Enhakkore runs Football, Running & Jogging, Basketball, Tennis, Volleyball, Cycling, Swimming, Gym & Fitness and Movies communities, each with a ready-made group for every state or region (or the 20 biggest towns where a country has very many small districts). They are owned by the Enhakkore admin account, start empty and get a freely licensed, credited cover photo. Change the countries under **Admin → Experiences → National communities** (default: Tanzania, Kenya, Uganda, Rwanda, Nigeria, United Kingdom).
+
+- Any member creates a **group** inside a community and becomes its Group Admin. Members cannot create main communities: they **suggest** one (Admin → Experiences → Suggestions); accepting creates it, owned by Enhakkore. Duplicates are caught.
+- **Roles.** Only Enhakkore (Super Admin and permitted staff) appoints, promotes, demotes or removes community admins (Admin → Experiences → Communities → Appoint, or the member list on the community page). Group admins appoint moderators and remove members; community admins and staff can override any group admin. Every change is in the audit log.
+- **Announcements** are posted by community admins and reach every member in Chats, even while the community chat is closed (closed by default; admins can open it).
+- **Activities** are created only from inside a group (Create Activity on the group page). Sport, community, group, country, city and organiser are filled in; the group's chat is used.
+
+**Teams & Clubs.** Only verified, published clubs are listed (Admin → Experiences → Teams & Clubs). Leagues (EPL, Bundesliga, La Liga, Serie A, Ligue 1, CAF and UEFA competitions, East African and Nigerian leagues) power the filters. "Supporter community" creates "<Club> Fans Worldwide" with country groups — a fan community, never presented as the official club.
+
+**Social & Nightlife.** Members publish house parties, club nights, rooftops, lounges, brunches, meetups and more **at once**, with up to three photos (the chosen cover becomes the page background). Public, link-only or invitation-only (the host approves guests; only approved guests see the exact address). Guests answer Going / Maybe / Can't go; capacity is enforced with a waiting list; only Going counts. The host can switch on a chat, which opens in Chats. Moderators see reports and can hide or remove listings (Admin → Experiences → Social & Nightlife); hosts are told.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

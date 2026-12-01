@@ -1,184 +1,99 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
-import type { HubData } from '@/components/home/types';
 import { PublicShell } from '@/components/layout/PublicShell';
-import { AppHero } from '@/components/public/AppHero';
-import { CardGrid, Empty, ListingCard, SectionTitle } from '@/components/public/Cards';
-import { CommunityTile, sectionHref } from '@/components/public/experience';
-import { ExperienceCard } from '@/components/public/listings';
-import { SmartImage } from '@/components/public/SmartImage';
-import { UpcomingGrid } from '@/components/public/UpcomingGrid';
-import { apiGet, query } from '@/lib/api';
-import { getCatalogue, pick } from '@/lib/public';
-import { getSite } from '@/lib/site';
+import { RecommendedRow } from '@/components/xp/XpClient';
+import { CategoryTiles, DiscoverMore, ROW_ITEM, XpCard, XpEmpty, XpIntro, XpRow, XpSearch, PRIMARY, type XpRows } from '@/components/xp/XpUI';
+import { apiGet } from '@/lib/api';
+import { pick } from '@/lib/public';
+import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
+import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Experiences',
-  description: 'Events, activities, communities, sports, gaming and more — discover what is on, plan an event, or publish your own activity.',
+  description: 'Sports, entertainment, arts, learning, events and nightlife — discover, join and create experiences.',
 };
-export const revalidate = 60;
+export const revalidate = 30;
 
-/** Photographs where Enhakkore has its own; otherwise a coloured tile. */
-const TILE_IMAGES: Record<string, string> = {
-  GAMING: '/media/gaming/gaming-hero.jpg',
-  ARTS: '/packages/arusha/cultural-heritage-centre.webp',
-  OUTDOOR: '/packages/arusha/napuru-waterfalls.webp',
-};
-const TILE_COLOURS: Record<string, string> = {
-  PARTIES: 'from-[#7a3b12] to-[#0a1a2e]',
-  COMMUNITIES: 'from-[#0f4a76] to-[#0a1a2e]',
-  SPORTS: 'from-[#1f6b3a] to-[#0a1a2e]',
-  LEARNING: 'from-[#7a5a14] to-[#0a1a2e]',
-  OTHER: 'from-[#28406b] to-[#0a1a2e]',
-};
-
-export default async function ExperiencesHub({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const params = pick(await searchParams, ['q', 'country', 'city', 'filters']);
-  const [hub, catalogue, { settings }] = await Promise.all([apiGet<HubData>(`/public/experiences-hub${query({ q: params.q, country: params.country, city: params.city })}`, 60), getCatalogue(), getSite()]);
-  const country = catalogue.countries.find((item) => item.code.toLowerCase() === params.country?.toLowerCase() || item.slug === params.country);
-  const showFilters = params.filters === '1' || !!params.country || !!params.city;
-  const upcoming = hub?.upcoming ?? [];
-  const gaming = upcoming.filter((item) => item.kind === 'Gaming').slice(0, 4);
-  const recurring = upcoming.filter((item) => item.recurrence).slice(0, 4);
+/**
+ * Experiences home, in order: introduction with search, the six categories,
+ * Recommended for You, Upcoming, Discover More, then Popular. Every row reads
+ * the same records; nothing is padded with invented content.
+ */
+export default async function ExperiencesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = pick(await searchParams, ['q', 'country', 'section']);
+  const query = new URLSearchParams(Object.entries({ q: params.q, country: params.country }).filter(([, v]) => !!v) as [string, string][]);
+  const rows = (await apiGet<XpRows>(`/public/xp/home?${query}`, 30)) ?? { featured: [], recommended: [], upcoming: [], popular: [], total: 0 };
+  const searching = !!params.q;
 
   return (
-    <PublicShell>
-      {/* 1–2. Title band with search and filter pills */}
-      <AppHero
-        title="Discover. Join. Create. Experience More."
-        subtitle="Events, sports, gaming, culture and communities — find something to join, or host your own"
-        image={settings.pages.experiencesHeroImage}
-        search={{ action: '/experiences', placeholder: 'Search events, activities, communities…', value: params.q, hidden: { country: params.country, city: params.city } }}
-        location={{ country: params.country, city: params.city }}
-        pills={[{ label: 'Gaming', icon: '🎮', href: '/experiences/gaming' }]}
-      >
-        {(params.q || params.country || params.city) && <Link href="/experiences" className="mt-2 inline-flex min-h-10 items-center text-xs text-white/70 underline">Clear search and location</Link>}
-      </AppHero>
+    <PublicShell footer={false} bottomBar="always">
+      <div className="min-h-[70svh] bg-white text-[#222]">
+        <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
+          <XpIntro kicker="Experiences" title="Discover Experiences" blurb="Sports, entertainment, arts, learning, events and nightlife — discover, join and create, all in one place.">
+            <XpSearch
+              action="/experiences"
+              placeholder="Search experiences, events, activities or categories…"
+              q={params.q}
+              country={params.country}
+              filters={
+                <label className="grid gap-1 text-sm font-semibold">Category
+                  <select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                    <option value="">All categories</option>
+                    {EXPERIENCE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+                  </select>
+                </label>
+              }
+            />
+          </XpIntro>
 
-      {/* 3. Three journeys */}
-      <section className="band band-dark-a text-white">
-        <div className="shell py-5 md:py-9">
-                {/* Three journeys: square tiles side by side on phones, wide cards on larger screens. */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3 md:gap-4">
-          {[
-            { href: '/experiences/discover', title: 'Discover Experiences', short: 'Discover', line: 'Filter by date, category, price and more', icon: '🔍', tone: 'bg-gradient-to-br from-[#d8a634] to-[#a87717] !text-[#06152a]' },
-            { href: '/experiences/host', title: 'Host & Organise', short: 'Host & Organise', line: 'Become an organiser and publish experiences', icon: '🏁', tone: 'bg-gradient-to-br from-[#164b80] to-[#0b2547]' },
-            { href: '/experiences/plan', title: 'Plan an Event with Enhakkore', short: 'Plan an event', line: 'We help with venue, catering and setup', icon: '🗓️', tone: 'bg-gradient-to-br from-[#1f7a52] to-[#0f4a33]' },
-          ].map((card) => (
-            <Link key={card.title} href={card.href} className={`card-lift flex min-h-[6.5rem] flex-col items-center justify-center gap-1.5 rounded-2xl p-2.5 text-center text-white sm:flex-row sm:justify-start sm:gap-3 sm:p-4 sm:text-left ${card.tone}`}>
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/20 text-lg" aria-hidden>{card.icon}</span>
-              <span className="min-w-0">
-                <span className="block text-[0.8125rem] font-bold leading-tight sm:hidden">{card.short}</span>
-                <span className="hidden font-display text-[1.15rem] leading-tight sm:block">{card.title} →</span>
-                <span className="hidden text-xs opacity-85 sm:block">{card.line}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-        </div>
-      </section>
+          {params.section && !searching && (
+            <p className="mt-4 text-sm"><Link className="font-bold text-[#E31C5F] underline" href={`/experiences/${params.section.toLowerCase()}`}>Open {EXPERIENCE_CATEGORIES.find((c) => c.key === params.section)?.label} →</Link></p>
+          )}
 
-      {/* 4. Categories */}
-      <section className="band band-dark-b text-white">
-        <div className="shell py-6 md:py-10">
-        <div className="mb-3 flex items-end justify-between">
-          <div>
-            <h2 className="text-[1.15rem] font-bold text-white md:text-[1.75rem]">Browse by category</h2>
-          </div>
-          <Link href="/experiences#upcoming" className="inline-flex min-h-10 items-center text-sm font-semibold text-clay-400">See all →</Link>
-        </div>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:gap-3">
-          {(hub?.sections ?? []).map((section) => (
-            <Link key={section.key} href={sectionHref(section.key)} className={`group relative flex min-h-[4.5rem] items-center gap-2.5 overflow-hidden rounded-xl bg-gradient-to-br px-3 py-2 text-white md:min-h-24 ${TILE_COLOURS[section.key] ?? 'from-acacia-600 to-acacia-900'}`}>
-              {TILE_IMAGES[section.key] && (
-                <>
-                  <SmartImage src={TILE_IMAGES[section.key]!} alt="" fill sizes="25vw" className="object-cover opacity-60 transition-transform duration-500 group-hover:scale-110" />
-                  <div className="absolute inset-0 bg-gradient-to-r from-acacia-900/90 to-acacia-900/30" />
-                </>
+          {searching ? (
+            <section className="mt-8">
+              <h2 className="mb-4 text-[1.25rem] font-extrabold">Results for “{params.q}”</h2>
+              {rows.upcoming.length ? (
+                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{rows.upcoming.map((c) => <li key={`${c.type}-${c.id}`}><XpCard card={c} /></li>)}</ul>
+              ) : (
+                <XpEmpty title="Nothing matches yet" body="Try another word, another country, or browse the categories." />
               )}
-              <span className="relative text-2xl md:text-3xl" aria-hidden>{section.icon}</span>
-              <span className="relative min-w-0 font-semibold leading-tight [overflow-wrap:anywhere]">{section.label}</span>
-            </Link>
-          ))}
-        </div>
-        </div>
-      </section>
-
-      {/* 5. Upcoming */}
-      <section id="upcoming" className="band band-dark-a scroll-mt-24 text-white">
-        <div className="shell py-6 md:py-10">
-        <SectionTitle dark kicker="Upcoming" title={params.q ? `Upcoming: “${params.q}”` : 'Upcoming experiences'} />
-        {upcoming.length ? (
-          <UpcomingGrid items={upcoming} limit={9} />
-        ) : (
-          <Empty title="Nothing matches yet" body="New activities, events and tournaments appear here as soon as they are published." action={<Link href="/experiences/host" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Host an experience</Link>} />
-        )}
-        </div>
-      </section>
-
-      {/* 6. Popular */}
-      {hub?.popular.length ? (
-        <section className="band band-dark-b text-white">
-          <div className="shell py-6 md:py-10">
-          <SectionTitle dark kicker="Popular" title="Popular and most visited" subtitle="Ranked by members’ real views, saves and sign-ups — never by payment." />
-          <UpcomingGrid items={hub.popular} />
-          </div>
-        </section>
-      ) : null}
-
-      {/* 7. Gaming hub */}
-      <section className="band band-gaming relative overflow-hidden text-white">
-        <SmartImage src={settings.gaming.heroImage} alt="" fill sizes="100vw" className="object-cover opacity-30" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#0b0a24]/70 to-[#04121e]/90" />
-        <div className="shell relative py-7 md:py-12">
-          <div className="mb-4 flex items-end justify-between">
-            <div>
-              <p className="text-[0.625rem] font-bold uppercase tracking-[0.2em] text-clay-400">Gaming & esports hub</p>
-              <h2 className="font-display text-[1.6rem] md:text-[2.2rem]">Tournaments, squads & console nights</h2>
-            </div>
-            <Link href="/experiences/gaming" className="inline-flex min-h-10 shrink-0 items-center text-sm font-semibold text-clay-400">Open hub →</Link>
-          </div>
-          {gaming.length ? (
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0">
-              {gaming.map((item) => (
-                <ListingCard key={item.id} href={item.href} image={item.image} kicker={item.category} title={item.title} meta={[item.where]} badges={[...(item.isDemo ? [{ label: 'Demo', tone: 'demo' as const }] : []), { label: 'Free', tone: 'green' as const }]} />
-              ))}
-            </div>
+            </section>
           ) : (
-            <p className="text-white/70">Tournaments are announced here — all free to enter at launch.</p>
+            <>
+              <section className="mt-7">
+                <div className="mb-3 flex items-end justify-between">
+                  <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">Explore by Category</h2>
+                </div>
+                <CategoryTiles />
+              </section>
+
+              <RecommendedRow path={`/public/xp/home?${query}`} />
+
+              <XpRow title="Upcoming Experiences" icon="📅" href="/experiences/discover">
+                {rows.upcoming.length ? rows.upcoming.map((c) => <li key={`${c.type}-${c.id}`} className={ROW_ITEM}><XpCard card={c} /></li>) : (
+                  <li className="w-full"><XpEmpty title="Nothing scheduled yet" body="Be the first: host a Social & Nightlife experience, or join a community group and organise an activity.">
+                    <Link href="/experiences/create" className={PRIMARY}>Create an experience</Link>
+                  </XpEmpty></li>
+                )}
+              </XpRow>
+
+              <DiscoverMore
+                items={[
+                  { href: '/experiences/discover?near=1', title: 'Nearby Experiences', body: 'Find what’s happening around you', icon: '📍', tone: 'bg-[#fff0f4]' },
+                  { href: '/experiences/communities', title: 'Communities', body: 'Join interest-based communities', icon: '👥', tone: 'bg-[#eef5ff]' },
+                  { href: '/experiences/create', title: 'Create Experience', body: 'Host an event, activity or party', icon: '➕', tone: 'bg-[#ecfbf1]' },
+                ]}
+              />
+
+              {rows.popular.length > 0 && (
+                <XpRow title="Trending Now" icon="🔥">
+                  {rows.popular.map((c) => <li key={`${c.type}-${c.id}`} className={ROW_ITEM}><XpCard card={c} dark /></li>)}
+                </XpRow>
+              )}
+            </>
           )}
         </div>
-      </section>
-
-      {/* 8. Communities and recurring activities */}
-      {(hub?.communities.length || recurring.length) ? (
-        <section className="band band-dark-a text-white">
-          <div className="shell py-7 md:py-10">
-          {recurring.length > 0 && (
-            <div className="mb-8">
-              <SectionTitle dark kicker="Every week" title="Recurring activities" />
-              <UpcomingGrid items={recurring} />
-            </div>
-          )}
-          {hub?.communities.length ? (
-            <div>
-              <SectionTitle dark kicker="Communities" title="Find your community" action={<Link href="/experiences/communities" className="inline-flex h-10 w-fit items-center rounded-full border border-white/30 px-4 text-sm font-semibold text-clay-400">All communities →</Link>} />
-              <CardGrid>{hub.communities.map((community) => <CommunityTile key={community.id} community={community} />)}</CardGrid>
-            </div>
-          ) : null}
-          </div>
-        </section>
-      ) : null}
-
-      {/* 9. Guided experiences */}
-      {hub?.guided.length ? (
-        <section className="band band-dark-b text-white">
-          <div className="shell py-7 md:py-10">
-          <SectionTitle dark kicker="Guided" title="Guided experiences and tours" action={<Link href="/experiences/guided" className="inline-flex h-10 w-fit items-center rounded-full border border-white/30 px-4 text-sm font-semibold text-clay-400">See all →</Link>} />
-          <CardGrid>{hub.guided.map((item) => <ExperienceCard key={item.id} item={item} />)}</CardGrid>
-          </div>
-        </section>
-      ) : null}
+      </div>
     </PublicShell>
   );
 }

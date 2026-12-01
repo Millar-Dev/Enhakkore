@@ -52,6 +52,7 @@ export const MENU: MenuGroup[] = [
   {
     title: 'Experiences',
     items: [
+      { href: '/admin/experiences', label: 'Experiences: communities, groups & roles', permission: 'communities.view', keywords: 'national communities groups admins moderators owner roles suggestions clubs leagues teams supporters nightlife parties moderation hide report default countries' },
       resource('activities', 'Events & activities', 'basketball running jogging sessions submissions approve'),
       resource('events', 'Ticketed events', 'parties tickets'),
       resource('communities', 'Communities', 'groups meetups members announcements'),

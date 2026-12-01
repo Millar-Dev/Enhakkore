@@ -1,14 +1,9 @@
-import type { Metadata } from 'next';
-import { PublicShell } from '@/components/layout/PublicShell';
-import { NewGroupForm } from '@/components/public/NewStudyGroupForm';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'Create a community or group' };
-
-export default async function NewCommunityPage({ searchParams }: { searchParams: Promise<{ kind?: string }> }) {
-  const { kind } = await searchParams;
-  return (
-    <PublicShell>
-      <NewGroupForm kind={kind === 'group' ? 'GROUP' : 'COMMUNITY'} />
-    </PublicShell>
-  );
+/**
+ * Main communities are created by Enhakkore. Members create groups inside a
+ * community, or suggest a new community for the team to review.
+ */
+export default function NewCommunity() {
+  redirect('/experiences/suggest');
 }
