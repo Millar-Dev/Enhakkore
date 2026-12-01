@@ -6,6 +6,7 @@ import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, findFreePhotos } from './placeImport';
 import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
+import { fillMissingCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -200,6 +201,16 @@ async function seedWhileUnfinished() {
   }
 }
 
+/** Enhakkore's national communities and their groups, a few at a time; then any missing cover photos. */
+async function communitiesWhileUnfinished() {
+  try {
+    const r = await runDefaultCommunitiesOnce(6);
+    if (r.remaining === 0) await fillMissingCovers(4);
+  } catch (e) {
+    console.error('[communities]', e);
+  }
+}
+
 let timer: NodeJS.Timeout | null = null;
 /** One city every few minutes while the API is awake. */
 export function startAutoImport(intervalMs = 4 * 60 * 1000) {
@@ -209,7 +220,9 @@ export function startAutoImport(intervalMs = 4 * 60 * 1000) {
     void runGoogleMatchOnce().catch((e) => console.error('[google]', e));
     void runFreePhotosOnce().catch((e) => console.error('[photos]', e));
     void seedWhileUnfinished();
+    void communitiesWhileUnfinished();
   }, intervalMs);
+  setTimeout(() => void communitiesWhileUnfinished(), 45_000);
   setTimeout(() => void seedWhileUnfinished(), 30_000);
   setTimeout(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), 60_000);
   setTimeout(() => void runFreePhotosOnce().catch((e) => console.error('[photos]', e)), 20_000);

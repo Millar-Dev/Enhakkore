@@ -118,7 +118,7 @@ describe('free photos and Tanzania listings', () => {
     assert.ok(n.photoCheckedAt, 'checked once, not again every run');
   });
 
-  test('landmarks are listed only when Wikidata places them in Tanzania with a photo; demos are labelled and not bookable', async () => {
+  test('landmarks are listed only when Wikidata places them in Tanzania with a photo; no demo listings are made', async () => {
     let r = await runTanzaniaSeedOnce(LANDMARKS.length + DEMOS.length);
     for (let i = 0; i < 3 && r.remaining > 0; i++) r = await runTanzaniaSeedOnce(LANDMARKS.length + DEMOS.length);
     assert.equal(r.error, null);
@@ -130,15 +130,9 @@ describe('free photos and Tanzania listings', () => {
     assert.equal(await prisma.place.count({ where: { wikidataId: 'Q1000' } }), 0, 'the Kenyan match is ignored');
     assert.equal(await prisma.place.count({ where: { wikidataId: 'Q2000' } }), 0, 'never listed without a photo');
 
-    const demos = await prisma.place.findMany({ where: { isDemo: true, name: { endsWith: '(demo)' } } });
-    assert.ok(demos.length >= DEMOS.length - 1, `${demos.length} demos`);
-    for (const d of demos) {
-      assert.equal(d.bookingMode, 'NONE');
-      assert.ok(d.coverImage && !/map/i.test(d.coverImage), 'maps and logos are never used as photos');
-      assert.match(d.description ?? '', /DEMO listing/);
-    }
-    const list = await api.request('GET', '/public/places?section=STAYS&pageSize=60&sort=recent');
-    assert.ok(list.body.items.some((p: { isDemo: boolean }) => p.isDemo), 'demo listings show in Explore (with their Demo badge)');
+    // Demo listings are no longer created (real content only).
+    assert.equal(DEMOS.length, 0);
+    assert.equal(await prisma.place.count({ where: { name: { endsWith: '(demo)' } } }), 0);
 
     // Running again adds nothing twice.
     const count = await prisma.place.count({ where: { isDemo: true } });

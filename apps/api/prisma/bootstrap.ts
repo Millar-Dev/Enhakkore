@@ -18,7 +18,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
-import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_SUBCATEGORIES, EXPLORE_SECTIONS, slugify } from '@enhakkore/shared';
+import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_CATEGORIES, EXPERIENCE_SUBCATEGORIES, EXPLORE_SECTIONS, FOOTBALL_LEAGUES, slugify } from '@enhakkore/shared';
 
 const prisma = new PrismaClient();
 
@@ -1027,6 +1027,9 @@ async function main() {
   await once('demo-events.v14', demoEvents);
   await once('explore-kinds.v16', exploreKinds);
   await once('own-photos.v16', ownPhotos);
+  await once('experiences-taxonomy.v19', experiencesTaxonomy);
+  await once('leagues.v19', leagues);
+  await once('no-demos.v19', noDemos);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1329,4 +1332,73 @@ async function gamingHubGames() {
       },
     });
   }
+}
+
+/* ------------------------------ R19: Experiences ------------------------------ */
+
+/** Where the older eight-section categories go among the six Experiences categories. */
+const OLD_SECTION: Record<string, string | null> = { SPORTS: 'SPORTS', OUTDOOR: 'SPORTS', ARTS: 'ARTS', LEARNING: 'LEARNING', GAMING: 'ENTERTAINMENT', OTHER: null };
+const PARTY_TO_EVENTS = /concert|festival|award|cultural|private|conference|exhibition/i;
+const COMMUNITY_TO = (name: string) => (/sport/i.test(name) ? 'SPORTS' : /gaming/i.test(name) ? 'ENTERTAINMENT' : /photo|art/i.test(name) ? 'ARTS' : /business|study/i.test(name) ? 'LEARNING' : /social/i.test(name) ? 'NIGHTLIFE' : null);
+
+/**
+ * The six Experiences categories and their subcategories as Category rows
+ * (EVENT kind for Events, so events keep one record each), and the older
+ * categories filed under the new six. Existing records keep their category.
+ */
+async function experiencesTaxonomy() {
+  for (const section of EXPERIENCE_CATEGORIES) {
+    const kind = section.key === 'EVENTS' ? 'EVENT' : 'ACTIVITY';
+    let order = 0;
+    for (const name of section.subcategories) {
+      order += 1;
+      const slug = slugify(`${section.key === 'EVENTS' ? 'event ' : ''}${name}`);
+      const found = await prisma.category.findFirst({ where: { kind, OR: [{ name }, { slug }] } });
+      if (found) await prisma.category.update({ where: { id: found.id }, data: { experienceSection: section.key, sortOrder: order, status: 'PUBLISHED' } });
+      else await prisma.category.create({ data: { kind, name, slug, section: section.key, group: section.key, experienceSection: section.key, sortOrder: order } });
+    }
+  }
+  // Older categories: filed under the new six without changing their own section.
+  const rest = await prisma.category.findMany({ where: { experienceSection: null, kind: { in: ['ACTIVITY', 'EVENT'] } } });
+  for (const c of rest) {
+    let to: string | null = null;
+    if (c.section === 'PARTIES') to = c.kind === 'EVENT' || PARTY_TO_EVENTS.test(c.name) ? 'EVENTS' : 'NIGHTLIFE';
+    else if (c.section === 'COMMUNITIES') to = COMMUNITY_TO(c.name);
+    else if (c.kind === 'EVENT') to = 'EVENTS';
+    else to = OLD_SECTION[c.section ?? ''] ?? null;
+    if (to) await prisma.category.update({ where: { id: c.id }, data: { experienceSection: to } });
+  }
+  // Games belong to Entertainment (Esports & Spectator Entertainment).
+  await prisma.category.updateMany({ where: { kind: 'GAME', experienceSection: null }, data: { experienceSection: 'ENTERTAINMENT' } });
+}
+
+/** Football leagues and competitions, for the Teams & Clubs filters. Clubs themselves are added by the team. */
+async function leagues() {
+  const football = await prisma.category.findFirst({ where: { kind: 'ACTIVITY', name: 'Football' } });
+  let order = 0;
+  for (const l of FOOTBALL_LEAGUES) {
+    order += 1;
+    if (await prisma.league.findUnique({ where: { slug: l.slug } })) continue;
+    const country = l.country ? await prisma.country.findUnique({ where: { code: l.country } }) : null;
+    await prisma.league.create({ data: { slug: l.slug, name: l.name, shortName: l.shortName, sportId: football?.id ?? null, countryId: country?.id ?? null, level: l.level, sortOrder: order } });
+  }
+}
+
+/**
+ * No demonstration content on the live site any more: demo activities,
+ * events, experiences, communities, places, tournaments, trips and impact
+ * projects are archived (kept, not deleted, so nothing is lost).
+ * Local and test databases keep theirs.
+ */
+async function noDemos() {
+  if (process.env.NODE_ENV !== 'production') return;
+  await prisma.activity.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.event.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.experience.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.community.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.place.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.tournament.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.trip.updateMany({ where: { isDemo: true }, data: { status: 'ARCHIVED' } });
+  await prisma.impactProject.updateMany({ where: { isDemo: true }, data: { status: 'DRAFT' } });
+  console.log('[bootstrap] demo content archived');
 }

@@ -77,33 +77,8 @@ export const LANDMARKS: Landmark[] = [
 ];
 
 type Demo = [name: string, category: string, city: string, photoSearch: string];
-export const DEMOS: Demo[] = [
-  ['Kilima View Hotel', 'Hotels', 'Arusha', 'hotel Arusha'],
-  ['Harbour Light Hotel', 'Hotels', 'Dar es Salaam', 'hotel Dar es Salaam'],
-  ['Coral Garden Stay', 'Airbnb stays', 'Zanzibar', 'Zanzibar house'],
-  ['Jacaranda Home', 'Airbnb stays', 'Moshi', 'house Moshi Tanzania'],
-  ['Msasani Bay Apartments', 'Apartments', 'Dar es Salaam', 'apartment building Dar es Salaam'],
-  ['Lakeside Apartments', 'Apartments', 'Mwanza', 'Mwanza city'],
-  ['Acacia Safari Lodge', 'Lodges', 'Karatu', 'safari lodge Tanzania'],
-  ['Kahawa Hill Lodge', 'Lodges', 'Moshi', 'lodge Kilimanjaro'],
-  ['Spice Coast Resort', 'Resorts', 'Zanzibar', 'Zanzibar resort beach'],
-  ['Baobab Villa', 'Villas', 'Zanzibar', 'Zanzibar villa'],
-  ['Mama Asha Guesthouse', 'Guesthouses', 'Arusha', 'guest house Tanzania'],
-  ['Backpackers Base', 'Hostels', 'Dar es Salaam', 'hostel Tanzania'],
-  ['Pwani Kitchen', 'Restaurants', 'Zanzibar', 'restaurant Zanzibar'],
-  ['Meru Grill', 'Restaurants', 'Arusha', 'restaurant Arusha'],
-  ['Kilele Coffee', 'Cafes', 'Moshi', 'coffee Kilimanjaro'],
-  ['Bahari Café', 'Cafes', 'Dar es Salaam', 'cafe Tanzania'],
-  ['Sunset Deck Lounge', 'Bars & lounges', 'Zanzibar', 'bar Zanzibar sunset'],
-  ['Night Owl Lounge', 'Bars & lounges', 'Dar es Salaam', 'Dar es Salaam night'],
-  ['Mishkaki Corner', 'Food outlets', 'Zanzibar', 'Forodhani food market'],
-  ['Chips Mayai Spot', 'Food outlets', 'Mwanza', 'Tanzanian street food'],
-  ['Pwani Garden Weddings', 'Wedding venues', 'Dar es Salaam', 'wedding Tanzania'],
-  ['Kibo Conference Hall', 'Conference halls', 'Arusha', 'conference centre Arusha'],
-  ['Mwambao Party Hall', 'Party venues', 'Dar es Salaam', 'Dar es Salaam hall'],
-  ['Mvule Garden Venue', 'Gardens', 'Arusha', 'garden Arusha'],
-  ['Skyline Rooftop', 'Rooftops', 'Dar es Salaam', 'Dar es Salaam skyline'],
-];
+/** No demo listings any more (the owner asked for real content only). Kept empty so the seeder skips them. */
+export const DEMOS: Demo[] = [];
 
 interface SeedState { landmarks: Record<string, 'listed' | 'skipped'>; demos: Record<string, 'listed' | 'skipped'>; lastRunAt?: string; lastError?: string }
 const empty = (): SeedState => ({ landmarks: {}, demos: {} });

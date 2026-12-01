@@ -120,6 +120,8 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
             AND: [
               { status: 'PUBLISHED' },
               { kind: { in: [...(want('community') ? ['COMMUNITY'] : []), ...(want('group') ? ['GROUP'] : []), ...(want('study') ? ['STUDY_GROUP'] : [])] } },
+              // Enhakkore's ready-made regional groups are found through their community, not one by one in search.
+              { OR: [{ kind: { not: 'GROUP' } }, { defaultKey: null }] },
               anyOf(['name', 'summary', 'description', 'subject', 'topic', 'course', 'tags']),
               f.mode === 'online' ? { mode: { in: ['ONLINE', 'BOTH'] } } : f.mode === 'in_person' ? { mode: { in: ['IN_PERSON', 'BOTH'] } } : {},
               f.price === 'free' ? { accessType: { in: ['FREE', 'PRIVATE', 'APPROVAL'] } } : f.price === 'paid' ? { accessType: 'PAID' } : {},

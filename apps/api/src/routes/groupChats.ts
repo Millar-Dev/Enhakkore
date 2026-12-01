@@ -22,9 +22,9 @@ import { looksLikeExactLocation } from './gaming';
 export const groupChatsRouter = Router();
 groupChatsRouter.use(requireAuth);
 
-const SUBJECTS = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION'] as const;
+const SUBJECTS = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION', 'GATHERING'] as const;
 type Subject = (typeof SUBJECTS)[number];
-const MODULE: Record<Subject, string> = { ACTIVITY: 'activities', EVENT: 'events', COMMUNITY: 'communities', TOURNAMENT: 'gaming', GAMING_GROUP: 'gaming', GAME_INVITE: 'gaming', GAME_MATCH: 'gaming', GAMING_SESSION: 'gaming' };
+const MODULE: Record<Subject, string> = { ACTIVITY: 'activities', EVENT: 'events', COMMUNITY: 'communities', TOURNAMENT: 'gaming', GAMING_GROUP: 'gaming', GAME_INVITE: 'gaming', GAME_MATCH: 'gaming', GAMING_SESSION: 'gaming', GATHERING: 'experiences' };
 /** Subjects whose chat cannot be switched off by an organiser (it is part of the feature). */
 const ALWAYS_ON: Subject[] = ['TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION'];
 
@@ -100,12 +100,21 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
   if (subjectType === 'GAME_MATCH') {
     return matchAccess(subjectId, viewer, isStaff);
   }
+  if (subjectType === 'GATHERING') {
+    // Social & Nightlife: the host and confirmed (Going) guests, when the host has switched chat on.
+    const g = await prisma.gathering.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, status: true, hostId: true, photos: true, coverIndex: true } });
+    if (!g) return null;
+    const rsvp = await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: subjectId, userId: viewer.id } }, select: { status: true } });
+    let cover: string | null = null;
+    try { const list = JSON.parse(g.photos) as string[]; cover = list[g.coverIndex] ?? list[0] ?? null; } catch { /* no photo */ }
+    return { title: g.title, href: `/experiences/nightlife/${g.slug}`, enabled: g.chatEnabled && g.status === 'PUBLISHED', isMember: rsvp?.status === 'GOING', isOrganiser: g.hostId === viewer.id, isStaff, organiserUserId: g.hostId, category: 'INVITE', section: 'NIGHTLIFE', image: cover };
+  }
   const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, category: { select: { kind: true, name: true, section: true } } } });
   if (!community) return null;
   const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: subjectId, userId: viewer.id } } });
   const active = member?.status === 'ACTIVE';
   const muted = !!member?.mutedUntil && member.mutedUntil.getTime() > Date.now();
-  return { title: community.name, href: `/experiences/communities/${community.slug}`, enabled: community.chatEnabled && community.status !== 'SUSPENDED', isMember: active, isOrganiser: active && (member?.role === 'MODERATOR' || member?.role === 'ADMIN'), isStaff, organiserUserId: community.createdById, muted, category: community.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY', gaming: community.category?.kind === 'GAME', game: community.category?.kind === 'GAME' ? community.category.name : null, section: community.kind === 'STUDY_GROUP' ? 'LEARNING' : community.category?.section ?? null, image: community.coverImage };
+  return { title: community.name, href: `/experiences/communities/${community.slug}`, enabled: community.chatEnabled && community.status !== 'SUSPENDED', isMember: active, isOrganiser: active && (member?.role === 'MODERATOR' || member?.role === 'ADMIN' || member?.role === 'OWNER'), isStaff, organiserUserId: community.createdById, muted, category: community.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY', gaming: community.category?.kind === 'GAME', game: community.category?.kind === 'GAME' ? community.category.name : null, section: community.kind === 'STUDY_GROUP' ? 'LEARNING' : community.category?.section ?? null, image: community.coverImage };
 }
 
 /**
@@ -145,7 +154,8 @@ async function loadConversation(id: string, viewer: AuthUser) {
     throw ApiError.notFound('That group chat does not exist.');
   }
   // The team (staff with access) can post too, so the Super Admin is never locked out of a group they oversee.
-  const canPost = (info.isMember || info.isOrganiser || info.isStaff) && info.enabled && !conversation.archivedAt && !info.muted;
+  // A closed community chat still reads; its owner, admins and the team can post (announcements and notices).
+  const canPost = (info.isMember || info.isOrganiser || info.isStaff) && (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted;
   // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
   await prisma.conversationMember
     .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: {} })
@@ -163,7 +173,7 @@ groupChatsRouter.get(
       prisma.activityParticipant.findMany({ where: { userId, status: 'APPROVED', activity: { chatEnabled: true } }, select: { activityId: true } }),
       prisma.sessionRegistration.findMany({ where: { userId, status: 'REGISTERED', session: { activity: { chatEnabled: true } } }, select: { session: { select: { activityId: true } } } }),
       prisma.eventRegistration.findMany({ where: { userId, status: 'CONFIRMED', event: { chatEnabled: true } }, select: { eventId: true } }),
-      prisma.communityMember.findMany({ where: { userId, status: 'ACTIVE', community: { chatEnabled: true } }, select: { communityId: true } }),
+      prisma.communityMember.findMany({ where: { userId, status: 'ACTIVE', community: { status: { in: ['PUBLISHED', 'RESTRICTED'] } } }, select: { communityId: true } }),
       prisma.activity.findMany({ where: { organiserUserId: userId, chatEnabled: true }, select: { id: true } }),
     ]);
     const subjects: { subjectType: Subject; subjectId: string }[] = [
@@ -171,6 +181,9 @@ groupChatsRouter.get(
     ].map((subjectId) => ({ subjectType: 'ACTIVITY' as const, subjectId }));
     subjects.push(...[...new Set(events.map((r) => r.eventId))].map((subjectId) => ({ subjectType: 'EVENT' as const, subjectId })));
     subjects.push(...communities.map((r) => ({ subjectType: 'COMMUNITY' as const, subjectId: r.communityId })));
+    // Social & Nightlife chats: hosting, or Going, with chat on.
+    const gatherings = await prisma.gathering.findMany({ where: { chatEnabled: true, status: 'PUBLISHED', OR: [{ hostId: userId }, { rsvps: { some: { userId, status: 'GOING' } } }] }, select: { id: true }, take: 60 });
+    subjects.push(...gatherings.map((r) => ({ subjectType: 'GATHERING' as const, subjectId: r.id })));
     const [entries, createdTournaments, gamingGroups, invites, gamingSessions] = await Promise.all([
       prisma.tournamentEntry.findMany({ where: { status: { in: ['REGISTERED', 'CONFIRMED'] }, OR: [{ captainId: userId }, { members: { some: { userId } } }], tournament: { status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'] } } }, select: { tournamentId: true } }),
       prisma.tournament.findMany({ where: { createdById: userId, status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'] } }, select: { id: true } }),

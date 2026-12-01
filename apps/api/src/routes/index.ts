@@ -1,4 +1,5 @@
 import { env } from '../env';
+import { xpAdmin, xpMember, xpPublic } from './xp';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { route } from '../lib/http';
@@ -115,6 +116,9 @@ apiRouter.use('/public', gamingPublic);
 apiRouter.use('/gaming', hubMember);
 apiRouter.use('/public', hubPublic);
 apiRouter.use('/messages', messagesRouter);
+apiRouter.use('/public', xpPublic);
+apiRouter.use('/community', xpMember);
+apiRouter.use('/cc', xpAdmin);
 apiRouter.use('/account', centreRouter);
 apiRouter.use('/public', discoverPublic);
 apiRouter.use('/host', hostRouter);

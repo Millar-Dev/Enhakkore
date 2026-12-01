@@ -130,6 +130,9 @@ model User {
   @@index([status])
   @@index([country, city])
   wishlists Wishlist[]
+  gatheringsHosted    Gathering[]              @relation("GatheringHost")
+  gatheringRsvps      GatheringRsvp[]
+  communitySuggestions CommunitySuggestion[]
 }
 
 /// A pending "forgot password" link.
@@ -884,6 +887,10 @@ model Country {
   challenges  Challenge[]
   communities Community[]
   tournaments Tournament[]
+  gatherings  Gathering[]
+  clubs       Club[]
+  leagues     League[]
+  suggestions CommunitySuggestion[]
 
   @@index([status])
 }
@@ -920,6 +927,7 @@ model City {
   challenges  Challenge[]
   communities Community[]
   tournaments Tournament[]
+  gatherings  Gathering[]
 
   @@unique([countryId, slug])
   @@index([status])
@@ -937,6 +945,8 @@ model Category {
   /// Which part of the site lists it: for ACTIVITY/EVENT categories one of the
   /// eight Experiences sections, for PLACE categories one of the Explore sections.
   section     String?
+  /// The six Experiences categories: SPORTS | ENTERTAINMENT | ARTS | LEARNING | EVENTS | NIGHTLIFE.
+  experienceSection String?
   description String?
   icon        String?
   /// Shown as a main category rather than inside a list.
@@ -1836,8 +1846,20 @@ model Community {
   membershipBenefits String?
   membershipTerms    String?
   chatEnabled        Boolean @default(false)
-  /// COMMUNITY | STUDY_GROUP. Study groups are created by members without prior approval.
+  /// COMMUNITY | STUDY_GROUP | GROUP. Groups live inside a main community (parentId) and are created by members.
   kind               String  @default("COMMUNITY")
+  /// GROUP: the main community it belongs to (never a disconnected group).
+  parentId           String?
+  /// Default communities made by Enhakkore: a stable key ("SPORTS:football:TZ", "…:region:Arusha") so they are created once.
+  defaultKey         String? @unique
+  /// COUNTRY (one per country) | GLOBAL (e.g. a club's worldwide supporters).
+  scope              String  @default("COUNTRY")
+  /// GROUP made for a state or region of the country.
+  region             String?
+  /// Supporter communities: the verified club they follow (not an official club page).
+  clubId             String?
+  /// Credit for a freely licensed cover photo (photographer and licence).
+  coverCredit        String?
   /// Run by Enhakkore (starter communities).
   official           Boolean @default(false)
   /// Study groups: subject or field, topic and optional school.
@@ -1892,15 +1914,20 @@ model Community {
   invites       CommunityInvite[]
   sessions      GroupSession[]
   resources     GroupResource[]
+  parent        Community?              @relation("CommunityGroups", fields: [parentId], references: [id], onDelete: Cascade)
+  groups        Community[]             @relation("CommunityGroups")
+  club          Club?                   @relation(fields: [clubId], references: [id], onDelete: SetNull)
 
   @@index([status])
+  @@index([parentId])
+  @@index([kind, status])
 }
 
 model CommunityMember {
   id          String    @id @default(cuid())
   communityId String
   userId      String
-  /// MEMBER | MODERATOR | ADMIN (the creator of a study group)
+  /// MEMBER | MODERATOR | ADMIN (the creator of a group or study group) | OWNER (the Enhakkore account, main communities)
   role        String    @default("MEMBER")
   /// A muted member can read but not post until this time.
   mutedUntil  DateTime?
@@ -2865,4 +2892,167 @@ model GameMatchRoster {
   match GameMatch @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
   @@unique([matchId, userId])
+}
+
+/// A member's idea for a new main community. Never creates one by itself: the team reviews it.
+model CommunitySuggestion {
+  id          String    @id @default(cuid())
+  userId      String
+  /// SPORTS | ENTERTAINMENT | ARTS | LEARNING | EVENTS | NIGHTLIFE
+  section     String
+  interest    String
+  name        String
+  countryId   String?
+  reason      String
+  details     String?
+  /// Name + country, normalised: the same idea is not filed twice.
+  dedupeKey   String
+  /// PENDING | ACCEPTED | REJECTED | DUPLICATE
+  status      String    @default("PENDING")
+  communityId String?
+  reviewNote  String?
+  reviewedById String?
+  reviewedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  country Country? @relation(fields: [countryId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([dedupeKey])
+}
+
+/// A recognised sporting organisation. Added and verified by Enhakkore only.
+model Club {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  /// The sport (an ACTIVITY category in Sports & Fitness).
+  sportId     String?
+  countryId   String?
+  logoUrl     String?
+  description String?
+  website     String?
+  founded     Int?
+  stadium     String?
+  /// Verified by the team: official name and identity checked.
+  verified    Boolean  @default(false)
+  /// DRAFT | PUBLISHED | ARCHIVED
+  status      String   @default("DRAFT")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  country     Country?     @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  leagues     ClubLeague[]
+  communities Community[]
+
+  @@index([status])
+}
+
+/// A league or competition (EPL, Bundesliga, CAF Champions League…), for club filters.
+model League {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  shortName String?
+  sportId   String?
+  /// Home country; empty for continental and international competitions.
+  countryId String?
+  /// DOMESTIC | CONTINENTAL | INTERNATIONAL
+  level     String   @default("DOMESTIC")
+  sortOrder Int      @default(100)
+  status    String   @default("PUBLISHED")
+  createdAt DateTime @default(now())
+
+  country Country?     @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  clubs   ClubLeague[]
+}
+
+model ClubLeague {
+  id       String @id @default(cuid())
+  clubId   String
+  leagueId String
+
+  club   Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, leagueId])
+}
+
+/// A Social & Nightlife experience published by a member: house party, club night, rooftop, brunch…
+/// Published at once (no prior approval); moderated after publication.
+model Gathering {
+  id                String    @id @default(cuid())
+  slug              String    @unique
+  title             String
+  description       String
+  categoryId        String?
+  hostId            String
+  countryId         String?
+  cityId            String?
+  /// Shown to everyone: the neighbourhood or venue name.
+  area              String?
+  /// The exact address: shown only to the host and approved guests of a private experience.
+  address           String?
+  startsAt          DateTime
+  endsAt            DateTime?
+  capacity          Int?
+  entryRequirements String?
+  /// e.g. "18+"; empty for all ages.
+  ageRestriction    String?
+  /// PUBLIC | PRIVATE (invitation only: the host approves guests) | UNLISTED (shareable link)
+  visibility        String    @default("PUBLIC")
+  /// Secret part of an unlisted or private invitation link.
+  shareCode         String    @unique
+  /// Up to three photo URLs (JSON array); coverIndex picks the background.
+  photos            String    @default("[]")
+  coverIndex        Int       @default(0)
+  /// The host switches the chat on or off; it opens the existing Messages conversation.
+  chatEnabled       Boolean   @default(false)
+  /// PUBLISHED | CANCELLED | HIDDEN (by moderators) | REMOVED
+  status            String    @default("PUBLISHED")
+  moderationNote    String?
+  featured          Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  host     User              @relation("GatheringHost", fields: [hostId], references: [id], onDelete: Cascade)
+  country  Country?          @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  city     City?             @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  rsvps    GatheringRsvp[]
+  updates  GatheringUpdate[]
+
+  @@index([status, startsAt])
+  @@index([visibility, status])
+}
+
+model GatheringRsvp {
+  id          String   @id @default(cuid())
+  gatheringId String
+  userId      String
+  /// GOING | MAYBE | NOT_GOING | REQUESTED (private: waiting for the host) | WAITLIST (full) | DECLINED
+  status      String
+  /// Updates from the host by notification.
+  notify      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  gathering Gathering @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([gatheringId, userId])
+  @@index([gatheringId, status])
+}
+
+model GatheringUpdate {
+  id          String   @id @default(cuid())
+  gatheringId String
+  authorId    String
+  body        String
+  createdAt   DateTime @default(now())
+
+  gathering Gathering @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
+
+  @@index([gatheringId, createdAt])
 }
