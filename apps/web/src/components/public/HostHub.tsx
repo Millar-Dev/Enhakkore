@@ -136,7 +136,7 @@ export function HostHub() {
         <div className="mt-4 flex flex-wrap gap-2 text-sm">
           <Link href="/account/hosting" className="chip">Requests & attendees</Link>
           <Link href="/account/scanner" className="chip">Check-in scanner</Link>
-          <Link href="/account/chats" className="chip">Group chats</Link>
+          <Link href="/chats?tab=groups" className="chip">Group chats</Link>
           <Link href="/account/notifications" className="chip">Notifications</Link>
         </div>
         {hosted.length > 0 && (

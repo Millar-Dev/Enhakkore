@@ -254,7 +254,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
           <div id="group" className="scroll-mt-20 rounded-[1.2rem] border border-acacia-600/20 bg-acacia-700 p-5 text-white">
             <p className="font-display text-xl">🔒 Private trip group</p>
             <p className="mt-1 text-sm text-white/80">Confirmed participants get access to this departure’s private group chat — live messages, the itinerary, documents, photos and announcements from the trip leader. Sign in with your member account to open it once your place is confirmed. Creating an account alone does not give access.</p>
-            <a href="/account/groups" className="mt-3 inline-flex h-9 items-center rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">My trip groups →</a>
+            <a href="/chats?tab=groups" className="mt-3 inline-flex h-9 items-center rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">My trip groups →</a>
           </div>
 
           {!trip.isPast && (paymentOptions.length > 0 || tripMethods.length > 0 || trip.paymentInstructions) && (

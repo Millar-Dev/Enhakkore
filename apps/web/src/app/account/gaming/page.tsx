@@ -7,7 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { Avatar, EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
-import { GamingChats, MyGamingCards, MyGuilds, MyMatches } from '@/components/gaming/HubClient';
+import { MyGamingCards, MyGuilds, MyMatches } from '@/components/gaming/HubClient';
 
 interface Registered { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: 'UPCOMING' | 'CURRENT' | 'COMPLETED'; reference: string; teamName: string | null; nextMatch: { round: number; stage: string } | null; played: number; won: number; result: string | null }
 interface Created { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: string; entries: number; slots: number | null; checked: boolean; registrationRestricted: boolean }
@@ -29,9 +29,8 @@ function name(member: { name: string; username: string | null }) {
  * friends. The public Gaming Hub under Experiences is for discovery; both use
  * the same records.
  */
-type Tab = 'chats' | 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'friends';
+type Tab = 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'friends';
 const TABS: { key: Tab; label: string }[] = [
-  { key: 'chats', label: '💬 Gaming Chats' },
   { key: 'cards', label: '🪪 My Gaming Cards' },
   { key: 'guilds', label: '🛡️ My Guilds' },
   { key: 'tournaments', label: '🏆 My Tournaments' },
@@ -43,7 +42,7 @@ const TABS: { key: Tab; label: string }[] = [
 export default function GamingHubPage() {
   const tabParam = useQueryParam('tab');
   const viewParam = useQueryParam('view');
-  const [tab, setTab] = useState<Tab>('chats');
+  const [tab, setTab] = useState<Tab>('cards');
   useEffect(() => {
     if (tabParam && TABS.some((t) => t.key === tabParam)) setTab(tabParam as Tab);
   }, [tabParam]);
@@ -76,7 +75,6 @@ export default function GamingHubPage() {
           </div>
         </div>
         <div className="mt-4 p-1 text-white sm:p-2" role="tabpanel" aria-label={TABS.find((t) => t.key === tab)?.label}>
-          {tab === 'chats' && <GamingChats />}
           {tab === 'cards' && <MyGamingCards />}
           {tab === 'guilds' && <MyGuilds />}
           {tab === 'matches' && <MyMatches kind="PLAYER" />}

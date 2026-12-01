@@ -226,7 +226,7 @@ export function GuildPage({ slug }: { slug: string }) {
             <Link href={`/signin?next=${encodeURIComponent(`/experiences/gaming/groups/${slug}${invite ? `?invite=${invite}` : ''}`)}`} className={GOLD_BTN}>Sign in to join</Link>
           ) : v?.status === 'ACTIVE' ? (
             <>
-              {v.conversationId ? <Link href={`/account/chats/${v.conversationId}`} className={GOLD_BTN}>💬 Open {isGuild ? 'guild' : 'team'} chat</Link> : <Link href="/account/gaming?tab=chats" className={GOLD_BTN}>💬 Chats</Link>}
+              {v.conversationId ? <Link href={`/account/chats/${v.conversationId}`} className={GOLD_BTN}>💬 Open {isGuild ? 'guild' : 'team'} chat</Link> : <Link href="/chats?tab=groups" className={GOLD_BTN}>💬 Chats</Link>}
               <span className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-4 text-sm text-white">You: {v.roleLabel}</span>
               {v.role !== 'OWNER' && <button type="button" disabled={busy} onClick={() => window.confirm(`Leave ${g.name}? You keep your gaming card and history.`) && run(() => api.post(`/gaming/groups/${slug}/leave`), 'You left.')} className={GHOST_BTN}>Leave</button>}
             </>

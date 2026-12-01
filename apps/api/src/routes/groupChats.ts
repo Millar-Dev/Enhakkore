@@ -44,12 +44,16 @@ interface Access {
   gaming?: boolean;
   /** The game's name, for the gaming chat list. */
   game?: string | null;
+  /** Experiences section of the listing (SPORTS, ARTS…), for the Chats filters. */
+  section?: string | null;
+  /** A picture for the inbox row. */
+  image?: string | null;
 }
 
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
   const isStaff = hasPermission(viewer.permissions, `${MODULE[subjectType]}.edit`) && viewer.scope !== 'OWN';
   if (subjectType === 'ACTIVITY') {
-    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true } });
+    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true, coverImage: true } });
     if (!activity) return null;
     // An activity in the Gaming section also shows under Gaming Hub → Chats.
     const category = activity.categoryId ? await prisma.category.findUnique({ where: { id: activity.categoryId }, select: { section: true, kind: true, name: true } }) : null;
@@ -58,13 +62,13 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
       prisma.activityParticipant.findFirst({ where: { activityId: subjectId, userId: viewer.id, status: 'APPROVED' }, select: { id: true } }),
       prisma.sessionRegistration.findFirst({ where: { userId: viewer.id, status: 'REGISTERED', session: { activityId: subjectId } }, select: { id: true } }),
     ]);
-    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null };
+    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage };
   }
   if (subjectType === 'EVENT') {
-    const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true } });
+    const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true, poster: true, category: { select: { section: true } } } });
     if (!event) return null;
     const registration = await prisma.eventRegistration.findFirst({ where: { eventId: subjectId, userId: viewer.id, status: 'CONFIRMED' }, select: { id: true } });
-    return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: !!event.managerId && event.managerId === viewer.id, isStaff, organiserUserId: event.managerId, category: 'EVENT' };
+    return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: !!event.managerId && event.managerId === viewer.id, isStaff, organiserUserId: event.managerId, category: 'EVENT', section: event.category?.section ?? 'EVENTS', image: event.poster };
   }
   if (subjectType === 'TOURNAMENT') {
     const tournament = await prisma.tournament.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, createdById: true, status: true } });
@@ -96,12 +100,12 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
   if (subjectType === 'GAME_MATCH') {
     return matchAccess(subjectId, viewer, isStaff);
   }
-  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, category: { select: { kind: true, name: true } } } });
+  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, category: { select: { kind: true, name: true, section: true } } } });
   if (!community) return null;
   const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: subjectId, userId: viewer.id } } });
   const active = member?.status === 'ACTIVE';
   const muted = !!member?.mutedUntil && member.mutedUntil.getTime() > Date.now();
-  return { title: community.name, href: `/experiences/communities/${community.slug}`, enabled: community.chatEnabled && community.status !== 'SUSPENDED', isMember: active, isOrganiser: active && (member?.role === 'MODERATOR' || member?.role === 'ADMIN'), isStaff, organiserUserId: community.createdById, muted, category: community.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY', gaming: community.category?.kind === 'GAME', game: community.category?.kind === 'GAME' ? community.category.name : null };
+  return { title: community.name, href: `/experiences/communities/${community.slug}`, enabled: community.chatEnabled && community.status !== 'SUSPENDED', isMember: active, isOrganiser: active && (member?.role === 'MODERATOR' || member?.role === 'ADMIN'), isStaff, organiserUserId: community.createdById, muted, category: community.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY', gaming: community.category?.kind === 'GAME', game: community.category?.kind === 'GAME' ? community.category.name : null, section: community.kind === 'STUDY_GROUP' ? 'LEARNING' : community.category?.section ?? null, image: community.coverImage };
 }
 
 /**
@@ -207,7 +211,7 @@ groupChatsRouter.get(
       const unreadCount = conversation
         ? await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: userId }, ...(membership?.lastReadAt ? { createdAt: { gt: membership.lastReadAt } } : {}) } })
         : 0;
-      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
+      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
     }
     for (const row of formerRows) {
       const subject = { subjectType: row.conversation.subjectType as Subject, subjectId: row.conversation.subjectId! };
@@ -216,7 +220,7 @@ groupChatsRouter.get(
       if (!info || (info.isMember && info.enabled)) continue;
       if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) continue;
       const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: row.leftAt! } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
-      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
+      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
     }
     items.sort((a, b) => (b.lastMessage?.createdAt ?? '').localeCompare(a.lastMessage?.createdAt ?? ''));
     res.json({ items });

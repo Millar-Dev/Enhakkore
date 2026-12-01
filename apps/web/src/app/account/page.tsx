@@ -20,7 +20,6 @@ export default function AccountHome() {
   const { user, signOut } = useSession();
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [unread, setUnread] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingRequests, setPendingRequests] = useState(0);
   useEffect(() => {
     api.get<Application[]>('/community/applications').then(setApplications).catch(() => setApplications([]));
@@ -29,7 +28,6 @@ export default function AccountHome() {
       .then((data) => setUnread(data.unread ?? data.items.filter((item) => !item.read).length))
       .catch(() => undefined);
     api.get<{ counts: { pending: number } }>('/account/requests').then((data) => setPendingRequests(data.counts.pending)).catch(() => undefined);
-    api.get<{ counts: { unread: number } }>('/messages').then((data) => setUnreadMessages(data.counts.unread)).catch(() => undefined);
   }, []);
 
   /** The Account Centre, in groups — counts only where they are real. */
@@ -58,11 +56,8 @@ export default function AccountHome() {
       ],
     },
     {
-      title: 'Messages & conversations',
+      title: 'Notifications',
       items: [
-        { href: '/account/messages', label: 'My messages', icon: '💬', body: 'Private one-to-one conversations.', count: unreadMessages },
-        { href: '/account/chats', label: 'My group chats', icon: '🗨️', body: 'Communities, study groups, teams and tournaments.' },
-        { href: '/account/groups', label: 'Trip group chats', icon: '🚌', body: 'Chat with the people on your confirmed trips.' },
         { href: '/account/notifications', label: 'My notifications', icon: '🔔', body: 'Updates, requests, activity and notification settings.', count: unread },
       ],
     },

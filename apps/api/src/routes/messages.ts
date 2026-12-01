@@ -117,6 +117,26 @@ async function canStart(meId: string, otherId: string) {
 
 /* ----------------------------------- Inbox ---------------------------------- */
 
+/**
+ * For the pink dot on the Chats button: unread messages across every chat the
+ * member is in (private, groups, communities, gaming, trips; muted chats
+ * excluded) and private-message requests waiting for an answer. One query.
+ */
+messagesRouter.get(
+  '/summary',
+  route(async (req, res) => {
+    const uid = req.auth!.id;
+    const [row] = await prisma.$queryRaw<{ n: bigint | number }[]>`
+      SELECT COUNT(*) AS n FROM "Message" m
+      JOIN "ConversationMember" cm ON cm."conversationId" = m."conversationId"
+      WHERE cm."userId" = ${uid} AND m."userId" <> ${uid} AND cm."leftAt" IS NULL AND cm."muted" = false AND m."deletedAt" IS NULL
+        AND (cm."lastReadAt" IS NULL OR m."createdAt" > cm."lastReadAt")
+        AND (cm."clearedAt" IS NULL OR m."createdAt" > cm."clearedAt")`;
+    const requests = await prisma.conversation.count({ where: { kind: 'DIRECT', requestStatus: 'PENDING', requestedById: { not: uid }, members: { some: { userId: uid } } } });
+    res.json({ unread: Number(row?.n ?? 0), requests });
+  }),
+);
+
 messagesRouter.get(
   '/',
   route(async (req, res) => {
