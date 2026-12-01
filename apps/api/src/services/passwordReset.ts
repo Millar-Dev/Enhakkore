@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
+import { hashPassword } from '../lib/passwords';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { sendEmail } from './email';
@@ -153,7 +153,7 @@ export async function completePasswordReset(
   const found = await lookup(token);
   if (!found.ok) return found;
 
-  const passwordHash = await bcrypt.hash(newPassword, 12);
+  const passwordHash = await hashPassword(newPassword);
   const now = new Date();
 
   const consumed = await prisma.passwordResetToken.updateMany({
@@ -184,7 +184,7 @@ export async function completePasswordReset(
 export async function recordPasswordChange(userId: string, newPassword: string) {
   const user = await prisma.user.update({
     where: { id: userId },
-    data: { passwordHash: await bcrypt.hash(newPassword, 12), passwordChangedAt: new Date() },
+    data: { passwordHash: await hashPassword(newPassword), passwordChangedAt: new Date() },
   });
   await prisma.passwordResetToken.updateMany({
     where: { userId, usedAt: null },

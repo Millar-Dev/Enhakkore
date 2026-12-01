@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import bcrypt from 'bcryptjs';
+import { hashPassword } from '../../lib/passwords';
 import { Router } from 'express';
 import { z } from 'zod';
 import { PERMISSION_ACTIONS, PERMISSION_MODULES } from '@enhakkore/shared';
@@ -276,7 +276,7 @@ peopleRouter.post(
       if (!base.name) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { name: 'Give their name, to create the account.' });
       // An unusable random password: the person sets their own through the invitation link.
       user = await prisma.user.create({
-        data: { email: base.email, name: base.name, role: 'STAFF', passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 12) },
+        data: { email: base.email, name: base.name, role: 'STAFF', passwordHash: await hashPassword(crypto.randomBytes(32).toString('hex')) },
       });
       invitation = await createPasswordLink(user.id, 72);
       void sendEmail({

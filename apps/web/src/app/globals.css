@@ -811,3 +811,10 @@ body:has(.zone) .site-footer {
 .bnb .font-display { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.01em; }
 .bnb .bg-clay-400 { color: #fff; }
 .bnb .chip-active { background: #222; border-color: #222; color: #fff; }
+
+/* Country / city picker inside the dark gaming forms. */
+.cc-dark label { color: #fff; }
+.cc-dark p { color: rgb(255 255 255 / 0.6); }
+.cc-dark .field { background: var(--color-zone-field, #101a2e); color: #fff; border-color: rgb(255 255 255 / 0.15); }
+.cc-dark .field::placeholder { color: rgb(255 255 255 / 0.4); }
+.cc-dark [role='listbox'] { color: #222; }

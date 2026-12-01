@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { GAMING_PLATFORMS, GAMING_SESSION_TYPES } from '@enhakkore/shared';
+import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
@@ -248,8 +249,7 @@ export function EsportsApplyForm() {
               <label className={label}>Representative’s role<input required value={form.representativeRole} onChange={(e) => set('representativeRole', e.target.value)} className="field" placeholder="Founder, director, tournament lead…" /></label>
               <label className={label}>Phone<input required type="tel" value={form.phone} onChange={(e) => set('phone', e.target.value)} className="field" /></label>
               <label className={label}>Email<input required type="email" value={form.email} onChange={(e) => set('email', e.target.value)} className="field" /></label>
-              <label className={label}>Country<input required value={form.country} onChange={(e) => set('country', e.target.value)} className="field" /></label>
-              <label className={label}>City / location<input value={form.location} onChange={(e) => set('location', e.target.value)} className="field" /></label>
+              <div className="sm:col-span-2"><CountryCity required country={form.country} city={form.location} onChange={(next) => setForm((f) => ({ ...f, country: next.country, location: next.city }))} /></div>
               <label className={label}>Website (optional)<input type="url" value={form.website} onChange={(e) => set('website', e.target.value)} className="field" placeholder="https://" /></label>
             </div>
             <label className={label}>Official social accounts (one per line)<textarea rows={2} value={form.socials} onChange={(e) => set('socials', e.target.value)} className="field" /></label>

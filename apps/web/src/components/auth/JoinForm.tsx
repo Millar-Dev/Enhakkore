@@ -8,10 +8,11 @@ import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AUTH_LINK, AUTH_PRIMARY, AUTH_SECONDARY, AuthField, AuthTitle } from './AuthUI';
-import { PasswordToggle, savePasswordInBrowser } from './passwords';
+import { PasswordToggle, savePasswordInBrowser, useWakeApi } from './passwords';
 
 /** Create an account. Next step, before anything else: choose interests (/welcome/interests). */
 export function JoinForm() {
+  useWakeApi();
   const router = useRouter();
   const params = useSearchParams();
   const { register } = useSession();
@@ -62,7 +63,7 @@ export function JoinForm() {
     setFields({});
     try {
       const user = await register({ name: form.name.trim(), email: form.email.trim(), password: form.password, accountType: 'TRAVELER', country: form.country, city: form.city, username: form.username.trim().toLowerCase(), acceptedTerms: true, dateOfBirth: form.dateOfBirth });
-      await savePasswordInBrowser(form.email.trim(), form.password, user.name);
+      void savePasswordInBrowser(form.email.trim(), form.password, user.name);
       const next = params.get('next');
       router.push(`/welcome/interests${next ? `?next=${encodeURIComponent(next)}` : ''}`);
     } catch (caught) {

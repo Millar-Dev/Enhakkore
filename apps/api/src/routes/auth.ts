@@ -1,6 +1,7 @@
 import { usernameProblem } from '../services/usernames';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { hashPassword, needsRehash } from '../lib/passwords';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom } from '@enhakkore/shared';
@@ -85,7 +86,7 @@ authRouter.post(
       if (problem) throw ApiError.conflict(problem, 'username_unavailable');
     }
 
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    const passwordHash = await hashPassword(input.password);
 
     const user = await prisma.user.create({
       data: {
@@ -180,9 +181,14 @@ authRouter.post(
       }
     }
 
-    await recordLogin(req, input.email, user.id, true, 'ok');
-    const token = await issueSession(user, req, { remember: input.remember });
-    res.json({ token, ...(await sessionPayload(user.id)) });
+    // The session and the account details are independent: fetch them together.
+    const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember }), sessionPayload(user.id)]);
+    res.json({ token, ...payload });
+    // After answering: the sign-in record, and re-saving an older, slower password hash.
+    void recordLogin(req, input.email, user.id, true, 'ok').catch(() => undefined);
+    if (needsRehash(user.passwordHash)) {
+      void hashPassword(input.password).then((passwordHash) => prisma.user.update({ where: { id: user.id }, data: { passwordHash } })).catch(() => undefined);
+    }
   }),
 );
 
@@ -461,7 +467,7 @@ authRouter.post(
       await recordLogin(req, input.email, null, false, 'bad_setup_token');
       throw new ApiError(401, 'That setup token is not right.', 'bad_setup_token');
     }
-    const passwordHash = await bcrypt.hash(input.password, 12);
+    const passwordHash = await hashPassword(input.password);
     const existing = await prisma.user.findUnique({ where: { email: input.email } });
     const user = existing
       ? await prisma.user.update({ where: { id: existing.id }, data: { name: input.name, role: 'ADMIN', adminRoleId: null, isDemo: false, status: 'ACTIVE', passwordHash, passwordChangedAt: new Date(), termsVersion: LEGAL_VERSION, termsAcceptedAt: new Date() } })
@@ -515,7 +521,7 @@ authRouter.post(
     await prisma.user.update({
       where: { id: owner.id },
       data: {
-        passwordHash: await bcrypt.hash(input.password, 12),
+        passwordHash: await hashPassword(input.password),
         passwordChangedAt: now,
         status: 'ACTIVE',
         ...(input.resetTwoFactor ? { totpEnabled: false, totpSecret: null } : {}),

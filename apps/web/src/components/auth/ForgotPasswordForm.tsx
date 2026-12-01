@@ -57,7 +57,7 @@ export function ForgotPasswordForm() {
     try {
       const r = await api.post<{ token: string; user: PublicUser; organizer: null }>('/auth/reset-password/code', { email: email.trim(), code: code.trim(), password }, { token: null });
       applyAuth(r as never);
-      await savePasswordInBrowser(email.trim(), password, r.user.name);
+      void savePasswordInBrowser(email.trim(), password, r.user.name);
       router.push(homeFor(r.user.role));
     } catch (caught) {
       if (caught instanceof ApiError) {

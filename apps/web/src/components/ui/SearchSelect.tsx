@@ -21,6 +21,8 @@ export function SearchSelect({
   remote,
   emptyLabel,
   ariaLabel,
+  allowCustom = false,
+  limit = 50,
 }: {
   options: SearchOption[];
   value: string;
@@ -29,6 +31,9 @@ export function SearchSelect({
   remote?: (query: string) => Promise<SearchOption[]>;
   emptyLabel?: string;
   ariaLabel?: string;
+  /** Accept what was typed when it is not in the list ("Use “Ikeja”"), so nobody is blocked. */
+  allowCustom?: boolean;
+  limit?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -39,8 +44,8 @@ export function SearchSelect({
   const local = useMemo(() => {
     const q = text.trim().toLowerCase();
     const list = q ? options.filter((option) => option.label.toLowerCase().includes(q)) : options;
-    return list.slice(0, 50);
-  }, [options, text]);
+    return list.slice(0, limit);
+  }, [options, text, limit]);
 
   useEffect(() => {
     if (!remote || text.trim().length < 2) return setFound([]);
@@ -50,12 +55,26 @@ export function SearchSelect({
     return () => clearTimeout(timer);
   }, [remote, text]);
 
+  const typed = text.trim();
+  const custom: SearchOption | null = allowCustom && typed.length >= 2 ? { value: `name:${typed}`, label: typed } : null;
+  // Tapping away after typing keeps what was typed (when typed text is allowed).
+  const latest = useRef({ custom, onChange });
+  latest.current = { custom, onChange };
   useEffect(() => {
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
+    const close = (event: MouseEvent | TouchEvent) => {
+      if (box.current && !box.current.contains(event.target as Node)) {
+        const c = latest.current.custom;
+        if (c) latest.current.onChange(c.value, c);
+        setText('');
+        setOpen(false);
+      }
     };
     document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close);
+    document.addEventListener('touchstart', close);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('touchstart', close);
+    };
   }, []);
 
   const pick = (option: SearchOption) => {
@@ -65,6 +84,7 @@ export function SearchSelect({
   };
   const localValues = new Set(local.map((option) => option.label.toLowerCase()));
   const extra = found.filter((option) => !localValues.has(option.label.toLowerCase()));
+  const exact = [...local, ...extra].some((option) => option.label.toLowerCase() === typed.toLowerCase());
 
   return (
     <div ref={box} className="relative">
@@ -76,6 +96,14 @@ export function SearchSelect({
         onChange={(event) => {
           setText(event.target.value);
           setOpen(true);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' || !open) return;
+          const first = local[0] ?? extra[0] ?? custom;
+          if (first && typed) {
+            event.preventDefault();
+            pick(exact || !custom ? first : custom);
+          }
         }}
         aria-label={ariaLabel ?? placeholder}
         role="combobox"
@@ -105,7 +133,12 @@ export function SearchSelect({
               </button>
             </li>
           ))}
-          {local.length === 0 && extra.length === 0 && <li className="px-3 py-2 text-sm text-ink-muted">{text.trim().length < 2 && remote ? 'Type to search' : 'No match'}</li>}
+          {custom && !exact && (
+            <li>
+              <button type="button" className="w-full px-3 py-2 text-left text-sm font-semibold hover:bg-sand" onClick={() => pick(custom)}>Use “{custom.label}”</button>
+            </li>
+          )}
+          {local.length === 0 && extra.length === 0 && !custom && <li className="px-3 py-2 text-sm text-ink-muted">{typed.length < 2 && remote ? 'Type to search' : 'No match'}</li>}
         </ul>
       )}
       {remote && <p className="mt-1 text-[0.6875rem] text-ink-faint">City data © GeoNames (CC BY 4.0)</p>}

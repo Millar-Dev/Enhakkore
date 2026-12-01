@@ -1,5 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
+import { API_URL } from '@/lib/api';
+
 /** Show / hide the typed password. */
 export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void }) {
   return (
@@ -22,4 +25,18 @@ export async function savePasswordInBrowser(id: string, password: string, name?:
   } catch {
     /* the browser declined or does not support it: nothing else to do */
   }
+}
+
+let woken = false;
+/**
+ * Wakes the API as soon as a sign-in or sign-up page opens. On the free
+ * hosting plan it sleeps when idle; this way it is starting up while the
+ * person types, instead of after they press the button.
+ */
+export function useWakeApi() {
+  useEffect(() => {
+    if (woken) return;
+    woken = true;
+    void fetch(`${API_URL}/health`, { cache: 'no-store' }).catch(() => undefined);
+  }, []);
 }

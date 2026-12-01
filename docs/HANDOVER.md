@@ -626,6 +626,13 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R18 — Faster sign-in; every country's states, regions and cities in location pickers
+
+- **Sign-in speed**: the page no longer waits for the browser's "Save password?" prompt before moving on (sign-in, sign-up, reset). Auth pages wake the API on open (`useWakeApi`). Server: bcrypt cost 10 (`lib/passwords.ts`, OWASP minimum) for new passwords; older cost-12 hashes are re-saved after a successful sign-in; session and account payload are built in parallel and the sign-in record is written after answering.
+- **Location pickers** (`CountryCity`): 250 countries; the City field is named after the country's divisions ("City or state" for Nigeria, "City or county" for Kenya) and lists, before any typing, the country's states/regions (bundled `country-region-data`, MIT) plus its 25 biggest towns; any of the ~135,000 GeoNames towns can be searched; a town that is not listed can be typed and used ("Use “…”", Enter, or tapping away). Used in sign-up, profile, guild registration, gaming community creation and organiser applications.
+- Guild applications accept `countryCode` (the bundled list), so the form works even when the API's country list has not loaded.
+- e2e harness `e2e-r18.js` (10 checks).
+
 ## R17 — Explore rows, named wishlists, free photos, Tanzania landmarks and demos
 
 - **API**:

@@ -415,6 +415,8 @@ const applicationSchema = z.object({
   applicantUsername: z.string().trim().max(40).optional().or(z.literal('')),
   applicantRole: z.enum(['LEADER', 'ELDER']),
   countryId: z.string().max(60).optional().or(z.literal('')),
+  /** Two-letter code, from the site's built-in country list (works even when the list could not be loaded). */
+  countryCode: z.string().regex(/^[A-Za-z]{2}$/).optional().or(z.literal('')),
   city: z.string().trim().max(80).optional().or(z.literal('')),
   modes: z.array(z.string().max(20)).max(10).default([]),
   foundedOn: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).optional().or(z.literal('')),
@@ -441,6 +443,7 @@ hubMember.post(
     if (registered) throw new ApiError(409, `This guild is already on Enhakkore as “${registered.name}”. Ask its Leader to add you.`, 'guild_registered', { slug: registered.slug });
     if ((await prisma.guildApplication.count({ where: { applicantId: req.auth!.id, status: { in: ['PENDING', 'MORE_INFO'] } } })) >= 3) throw ApiError.conflict('You already have applications under review. Wait for an answer first.');
     const known = new Set(config.modes.map((m) => m.key));
+    const countryId = input.countryId || (input.countryCode ? (await prisma.country.findFirst({ where: { code: input.countryCode.toUpperCase() }, select: { id: true } }))?.id : null) || null;
     let application;
     try {
       application = await prisma.guildApplication.create({
@@ -453,7 +456,7 @@ hubMember.post(
           applicantPlayerId: input.applicantPlayerId,
           applicantUsername: input.applicantUsername || null,
           applicantRole: input.applicantRole,
-          countryId: input.countryId || null,
+          countryId,
           city: input.city || null,
           modes: JSON.stringify(input.modes.filter((m) => known.has(m))),
           foundedOn: input.foundedOn ? new Date(input.foundedOn.length === 7 ? `${input.foundedOn}-01` : input.foundedOn) : null,

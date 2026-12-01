@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { ApiError } from '@/lib/api';
 import { homeFor, useSession } from '@/lib/session';
 import { AUTH_LINK, AUTH_PRIMARY, AUTH_SECONDARY, AuthField, AuthTitle } from './AuthUI';
-import { PasswordToggle, savePasswordInBrowser } from './passwords';
+import { PasswordToggle, savePasswordInBrowser, useWakeApi } from './passwords';
 
 /** Demo accounts — local development only. On the live site they cannot sign in and their password is never shown. */
 const DEMO_ACCOUNTS = [
@@ -18,6 +18,7 @@ const DEMO_PASSWORD = 'Enhakkore2026!';
 
 export function SignInForm() {
   const router = useRouter();
+  useWakeApi();
   const params = useSearchParams();
   const pathname = usePathname();
   const { signIn } = useSession();
@@ -40,7 +41,8 @@ export function SignInForm() {
     setFields({});
     try {
       const user = await signIn(email.trim(), password, needsCode ? code : undefined, remember);
-      if (remember) await savePasswordInBrowser(email.trim(), password, user.name);
+      // Offer to save the password, but never wait for the browser's prompt before moving on.
+      if (remember) void savePasswordInBrowser(email.trim(), password, user.name);
       router.push(next ?? homeFor(user.role));
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'two_factor_required') {

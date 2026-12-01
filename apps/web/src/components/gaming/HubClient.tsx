@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { COUNTRIES } from '@enhakkore/shared';
+import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
@@ -255,9 +257,8 @@ export function GuildRegister() {
   const router = useRouter();
   const games = useHubGames();
   const guildGames = (games ?? []).filter((g) => g.supportsGuilds);
-  const [countries, setCountries] = useState<{ id: string; name: string }[]>([]);
   const [step, setStep] = useState(1);
-  const [form, setForm] = useState({ gameId: params.get('game') ?? '', guildName: '', gameGuildId: '', applicantPlayerId: '', applicantUsername: '', applicantRole: 'LEADER' as 'LEADER' | 'ELDER', countryId: '', city: '', modes: [] as string[], foundedOn: '', logoUrl: '', note: '' });
+  const [form, setForm] = useState({ gameId: params.get('game') ?? '', guildName: '', gameGuildId: '', applicantPlayerId: '', applicantUsername: '', applicantRole: 'LEADER' as 'LEADER' | 'ELDER', country: '', city: '', modes: [] as string[], foundedOn: '', logoUrl: '', note: '' });
   const [evidence, setEvidence] = useState<{ assetId: string; format: string; name: string; kind: 'GUILD' | 'PROFILE' | 'OTHER' }[]>([]);
   const [members, setMembers] = useState<{ username: string; name: string | null; found: boolean | null }[]>([]);
   const [memberInput, setMemberInput] = useState('');
@@ -276,7 +277,6 @@ export function GuildRegister() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
-  useEffect(() => void api.get<{ id: string; name: string }[]>('/public/countries', { token: null }).then(setCountries).catch(() => undefined), []);
   const game = guildGames.find((g) => g.id === form.gameId);
   const set = (k: keyof typeof form, v: string | string[]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -321,8 +321,7 @@ export function GuildRegister() {
             <label className="flex min-h-11 items-center gap-2"><input type="radio" checked={form.applicantRole === 'ELDER'} onChange={() => set('applicantRole', 'ELDER')} className="h-5 w-5" /> Elder, authorised by the Leader</label>
           </fieldset>
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="grid gap-1 text-sm font-semibold text-white">Country<select value={form.countryId} onChange={(e) => set('countryId', e.target.value)} className={FIELD}><option value="">Choose</option>{countries.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-            <label className="grid gap-1 text-sm font-semibold text-white">City or region (optional)<input maxLength={80} value={form.city} onChange={(e) => set('city', e.target.value)} className={FIELD} /></label>
+            <div className="sm:col-span-2"><CountryCity tone="dark" country={form.country} city={form.city} onChange={(next) => setForm((f) => ({ ...f, ...next }))} /></div>
             <label className="grid gap-1 text-sm font-semibold text-white">Founded (month)<input type="month" value={form.foundedOn} onChange={(e) => set('foundedOn', e.target.value)} className={FIELD} /></label>
           </div>
           {game && game.modes.length > 0 && (
@@ -382,7 +381,7 @@ export function GuildRegister() {
         <div className="grid gap-3 text-white">
           <h2 className="text-lg font-bold">Review and submit</h2>
           <dl className="grid gap-1 text-sm sm:grid-cols-2">
-            {[['Game', game?.name], ['Guild', form.guildName], [game?.guildIdLabel ?? 'Guild ID', form.gameGuildId], ['Your role', form.applicantRole === 'LEADER' ? 'Guild Leader' : 'Authorised Elder'], ['Your ID', form.applicantPlayerId], ['Country', countries.find((c) => c.id === form.countryId)?.name ?? '—'], ['Modes', form.modes.join(', ') || '—'], ['Screenshots', String(evidence.length)], ['Members to invite', String(members.filter((m) => m.found !== false).length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-2 border-b border-white/10 py-1"><dt className="text-white/60">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}
+            {[['Game', game?.name], ['Guild', form.guildName], [game?.guildIdLabel ?? 'Guild ID', form.gameGuildId], ['Your role', form.applicantRole === 'LEADER' ? 'Guild Leader' : 'Authorised Elder'], ['Your ID', form.applicantPlayerId], ['Country', [form.city, form.country].filter(Boolean).join(', ') || '—'], ['Modes', form.modes.join(', ') || '—'], ['Screenshots', String(evidence.length)], ['Members to invite', String(members.filter((m) => m.found !== false).length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-2 border-b border-white/10 py-1"><dt className="text-white/60">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}
           </dl>
           <label className="grid gap-1 text-sm font-semibold">Note for the gaming team (optional)<textarea maxLength={1500} rows={3} value={form.note} onChange={(e) => set('note', e.target.value)} className={`${FIELD} h-auto py-2`} /></label>
           {error && <p role="alert" className="text-sm text-[#ff9b9b]">{error}</p>}
@@ -395,7 +394,7 @@ export function GuildRegister() {
                 setBusy(true);
                 setError(null);
                 try {
-                  await api.post('/gaming/guild-applications', { ...form, evidence, inviteUsernames: members.filter((m) => m.found !== false).map((m) => m.username) });
+                  await api.post('/gaming/guild-applications', { ...form, countryCode: COUNTRIES.find((c) => c.name === form.country)?.code ?? '', evidence, inviteUsernames: members.filter((m) => m.found !== false).map((m) => m.username) });
                   setDone(true);
                 } catch (caught) {
                   setError(message(caught, 'The application could not be sent.'));
@@ -852,9 +851,8 @@ export function StartGamingCommunity({ games, preset }: { games: { id: string; n
         <label className="grid gap-1 text-sm font-semibold text-white">Name<input required minLength={4} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder="Dar eFootball Players" /></label>
       </div>
       <label className="grid gap-1 text-sm font-semibold text-white">What is it about?<textarea required minLength={20} maxLength={4000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${FIELD} h-auto py-2`} placeholder="Weekly online friendlies, tips and local meet-ups." /></label>
+      <CountryCity tone="dark" country={form.country} city={form.city} onChange={(next) => setForm((f) => ({ ...f, ...next }))} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid gap-1 text-sm font-semibold text-white">Country<input value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value })} className={FIELD} /></label>
-        <label className="grid gap-1 text-sm font-semibold text-white">City<input value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} className={FIELD} /></label>
         <label className="grid gap-1 text-sm font-semibold text-white">Plays<select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option><option value="BOTH">Both</option></select></label>
       </div>
       <label className="grid gap-1 text-sm font-semibold text-white">When someone taps Join<select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">Accept automatically — straight to the community chat</option><option value="APPROVAL">I approve each person first</option></select></label>

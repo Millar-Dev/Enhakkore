@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import { hashPassword } from '../lib/passwords';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -162,7 +163,7 @@ groupsMember.post(
         ...geo,
         mode: input.mode,
         accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE',
-        passwordHash: input.visibility === 'PRIVATE' && input.password ? await bcrypt.hash(input.password, 12) : null,
+        passwordHash: input.visibility === 'PRIVATE' && input.password ? await hashPassword(input.password) : null,
         coverImage: input.coverImage || null,
         schedule: input.schedule || null,
         contactName: input.contactName,
@@ -281,7 +282,7 @@ groupsMember.put(
     const { password } = z.object({ password: passwordRule.nullable() }).parse(req.body);
     const { group } = await manager(req.params.slug, req.auth!, true);
     if (group.accessType !== 'PRIVATE') throw ApiError.badRequest('Only private groups use a password.');
-    await prisma.community.update({ where: { id: group.id }, data: { passwordHash: password ? await bcrypt.hash(password, 12) : null } });
+    await prisma.community.update({ where: { id: group.id }, data: { passwordHash: password ? await hashPassword(password) : null } });
     res.json({ ok: true, hasPassword: !!password });
   }),
 );
@@ -296,7 +297,7 @@ groupsMember.put(
     if (group.accessType === 'PAID') throw ApiError.badRequest('Paid communities are managed by the Enhakkore team.');
     await prisma.community.update({
       where: { id: group.id },
-      data: { accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE', ...(input.password ? { passwordHash: await bcrypt.hash(input.password, 12) } : input.visibility === 'PUBLIC' ? { passwordHash: null } : {}) },
+      data: { accessType: input.visibility === 'PRIVATE' ? 'PRIVATE' : input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE', ...(input.password ? { passwordHash: await hashPassword(input.password) } : input.visibility === 'PUBLIC' ? { passwordHash: null } : {}) },
     });
     res.json({ ok: true });
   }),
