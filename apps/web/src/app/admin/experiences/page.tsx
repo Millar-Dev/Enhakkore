@@ -80,6 +80,7 @@ function Communities() {
                   <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="underline" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
                   <td className="flex flex-wrap gap-1 py-2">
                     <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
+                    <button type="button" onClick={async () => { const url = window.prompt('Cover photo address (an uploaded photo, or a freely licensed one). Leave empty to let Enhakkore pick one automatically.', ''); if (url === null) return; const credit = url ? window.prompt('Photo credit (photographer and licence), if any:', '') ?? undefined : undefined; try { await api.post(`/cc/xp/communities/${c.slug}/cover`, { url, credit }); setMsg('Cover updated.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Cover photo</button>
                     {c.status === 'PUBLISHED' ? <button type="button" onClick={() => void status(c, 'SUSPENDED')} className="chip">Suspend</button> : <button type="button" onClick={() => void status(c, 'PUBLISHED')} className="chip">Restore</button>}
                     <button type="button" onClick={() => { if (window.confirm(`Archive ${c.name}? It disappears from the site; nothing is deleted.`)) void status(c, 'ARCHIVED'); }} className="chip">Archive</button>
                   </td>

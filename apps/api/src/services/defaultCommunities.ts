@@ -42,15 +42,44 @@ export function groupPlaces(code: string): string[] {
   return towns.length ? towns : list.slice(0, 20);
 }
 
+/** The word a cover photo's title must contain, so a "swimming" photo really shows swimming. */
+const MUST: Record<string, RegExp> = { football: /football|soccer/i, running: /marathon|running|runner|race/i, basketball: /basketball/i, tennis: /tennis/i, volleyball: /volleyball/i, cycling: /cycling|cyclist|bicycle race|tour du/i, swimming: /swimming|swimmer/i, gym: /gym|fitness|weight|workout/i, movies: /cinema|movie|film|theatre|theater/i };
+/** Maps, logos and old archive pictures are never used as covers. */
+const NOT_PHOTO = /\b(map|logo|flag|coat of arms|diagram|chart|svg|icon|stair|ca\.|statelib|library|archive|18\d\d|19[0-7]\d)\b/i;
+export function goodCover(key: string, raw: string) {
+  const file = raw.replace(/_/g, ' ');
+  return !NOT_PHOTO.test(file) && (MUST[key]?.test(file) ?? true);
+}
+
 async function coverFor(spec: (typeof DEFAULT_COMMUNITIES)[number], countryName: string, state: State) {
   const key = `${spec.key}:${countryName}`;
   if (key in state.photos) return state.photos[key];
-  const NOT_PHOTO = /\b(map|logo|flag|coat of arms|diagram|chart|svg|icon)\b/i;
-  let photo = (await searchCommons(`${spec.photo} ${countryName}`, 12)).find((p) => !NOT_PHOTO.test(p.file));
-  photo ??= (await searchCommons(spec.photo, 12)).find((p) => !NOT_PHOTO.test(p.file));
+  let photo = (await searchCommons(`${spec.photo} ${countryName}`, 20)).find((p) => goodCover(spec.key, p.file));
+  photo ??= (await searchCommons(spec.photo, 20)).find((p) => goodCover(spec.key, p.file));
   const value = photo ? { url: photo.thumb, credit: photo.credit } : null;
   state.photos[key] = value;
   return value;
+}
+
+/**
+ * Covers chosen before the stricter rule: if a cover's file no longer passes, it is
+ * cleared so fillMissingCovers picks a better one.
+ */
+export async function recheckCovers() {
+  const rows = await prisma.community.findMany({ where: { defaultKey: { not: null }, kind: 'COMMUNITY', coverImage: { not: null } }, select: { id: true, defaultKey: true, coverImage: true } });
+  const state = await defaultsState();
+  let cleared = 0;
+  for (const r of rows) {
+    const spec = DEFAULT_COMMUNITIES.find((s) => r.defaultKey?.startsWith(`${s.section}:${s.key}:`));
+    const file = decodeURIComponent(r.coverImage!.split('?')[0]!.split('/').pop() ?? '');
+    if (spec && !goodCover(spec.key, file)) {
+      await prisma.community.update({ where: { id: r.id }, data: { coverImage: null, coverCredit: null } });
+      for (const k of Object.keys(state.photos)) if (k.startsWith(`${spec.key}:`) && state.photos[k]?.url === r.coverImage) delete state.photos[k];
+      cleared += 1;
+    }
+  }
+  if (cleared) await writeJsonSetting(DEFAULTS_KEY, state);
+  return cleared;
 }
 
 /** Creates up to `batch` national communities (with their groups). Safe to run again: everything has a stable key. */

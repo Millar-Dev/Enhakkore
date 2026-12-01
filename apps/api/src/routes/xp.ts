@@ -1071,3 +1071,17 @@ xpAdmin.post(
     res.json({ result: await runDefaultCommunitiesOnce(6) });
   }),
 );
+
+/** The team sets (or clears) a community's cover photo and its credit. */
+xpAdmin.post(
+  '/xp/communities/:slug/cover',
+  route(async (req, res) => {
+    needStaff(req.auth!);
+    const input = z.object({ url: PHOTO_URL.or(z.literal('')), credit: z.string().trim().max(300).optional() }).parse(req.body);
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
+    if (!c) throw ApiError.notFound();
+    await prisma.community.update({ where: { id: c.id }, data: { coverImage: input.url || null, coverCredit: input.url ? input.credit ?? null : null } });
+    await audit(req, { action: 'COMMUNITY_COVER', entityType: 'Community', entityId: c.id, summary: `Cover photo ${input.url ? 'set' : 'cleared'} for ${c.name}` });
+    res.json({ ok: true });
+  }),
+);
