@@ -989,6 +989,13 @@ They are created a few at a time in the background. To create them sooner, open 
 - **Home page sections.** Below the existing rows: **More in Entertainment** (upcoming activities and communities), **Gaming Hub** (game communities with **Open the Hub**), **Group trips & weekends away** (published trips with date and price) and **Charity & volunteering** (Impact projects plus **Volunteer with us**). A section with nothing published shows one card linking to its page; nothing is invented.
 - **Control centre look.** Menu headings are grey bars with a gold dot, the sidebar shows the navy-and-gold Enhakkore emblem (no pink), and small actions such as **Edit permissions** and **Delete** are small outlined buttons (red outline for delete).
 
+## 70. New Chats look, team sign-in links and sending email to everyone
+
+- **Chats.** Messages opens with three tabs: **Personal Chats**, **Communities** and **Requests**. Communities lists the communities a member joined (with new announcements), then their group and activity chats. Tapping a community opens its page inside Chats: cover photo, logo, **Joined**, and **Announcements** (news, upcoming activities, guidelines), **Chat** and **Groups**. In a chat, your messages are pink with ticks, others show their picture and name in colour, and admins are marked **(Admin)**. A shared activity link shows as a card with **View Activity**.
+- **Team sign-in links.** **Staff → Password link** (and **Give someone access**) now opens a pop-up with the link and **Copy link**, **Send on WhatsApp** and **Send from my email app**. Send it to the person privately; they open it, choose a password and sign in at `/admin/login`.
+- **Emails to members and staff.** Until a sending domain is verified in Resend, Resend only delivers to the account owner's own address, so password-reset and invitation emails to anyone else are refused. To fix it: in Resend → **Domains**, add `theenhakkore.com`, copy the DNS records it shows into Hostinger DNS, wait until Resend shows **Verified**, then in Render (API service) → **Environment** set `EMAIL_FROM` = `Enhakkore <no-reply@theenhakkore.com>` and save.
+- **Live sports.** Live scores, fixtures and tables use API-Football: in Render → **Environment** add `API_FOOTBALL_KEY` with the key from your API-Football dashboard. Club badges use TheSportsDB; a paid TheSportsDB key goes in `THESPORTSDB_KEY`.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

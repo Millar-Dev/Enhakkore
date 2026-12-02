@@ -21,6 +21,7 @@ export default function StaffPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [share, setShare] = useState<{ name: string; email: string; link: string; hours: number; emailed?: boolean } | null>(null);
 
   const saveRole = async () => {
     try {
@@ -37,6 +38,7 @@ export default function StaffPage() {
   return (
     <AdminShell title="Staff & roles" permission="staff.view" actions={owner ? <button className={btn.gold} onClick={() => setInvite(true)}>+ Give someone access</button> : undefined}>
       {notice && <p className="mb-4 rounded-lg bg-[#fdf4e3] p-3 text-sm text-warning">{notice}</p>}
+      {share && <ShareLink {...share} onClose={() => setShare(null)} />}
       {invite && (
         <Panel title="Give a team member access" className="mb-5">
           <form
@@ -49,7 +51,8 @@ export default function StaffPage() {
                 if (roleIds.length === 0) { setNotice('Choose at least one role.'); return; }
                 const result = await api.post<any>('/cc/people/staff', { email: String(form.get('email')), name: String(form.get('name') ?? '') || undefined, roleIds });
                 setInvite(false);
-                setNotice(result.invitationLink ? `Account created for ${result.email}. ${result.emailed ? 'An invitation email was sent. ' : ''}Invitation link (works once, for 72 hours — send it to them privately so they can choose their own password): ${result.invitationLink}` : `${result.email} now has access.`);
+                if (result.invitationLink) setShare({ name: String(form.get('name') ?? '') || result.email, email: result.email, link: result.invitationLink, hours: 72, emailed: !!result.emailed });
+                else setNotice(`${result.email} now has access.`);
                 await staff.reload();
               } catch (caught) {
                 setNotice(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not give access.');
@@ -90,7 +93,7 @@ export default function StaffPage() {
                         })}
                       </div>
                     </details>
-                    <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ link: string }>(`/cc/people/people/${person.id}/password-link`); setNotice(`One-time password link for ${person.name} (24 hours): ${result.link}`); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
+                    <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ link: string }>(`/cc/people/people/${person.id}/password-link`); setShare({ name: person.name, email: person.email, link: result.link, hours: 24 }); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
                     <button className={btn.danger} onClick={async () => { if (window.confirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`)) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
                   </>
                 )}
@@ -149,5 +152,31 @@ export default function StaffPage() {
         </div>
       )}
     </AdminShell>
+  );
+}
+
+/**
+ * The one-time link, shown on top of the page (never lost at the top of a long
+ * list on a phone), with Copy, WhatsApp and email buttons so the owner can pass
+ * it on privately even when the email service cannot deliver it.
+ */
+function ShareLink({ name, email, link, hours, emailed, onClose }: { name: string; email: string; link: string; hours: number; emailed?: boolean; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  const message = `Hi ${name}, here is your private Enhakkore sign-in link. Open it to choose your password (it works once, for ${hours} hours): ${link}`;
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Sign-in link" className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-3 sm:items-center">
+      <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+        <h2 className="text-lg font-extrabold text-[#222]">Send {name} their sign-in link</h2>
+        <p className="mt-1 text-sm text-[#666]">{emailed ? `An email was also sent to ${email}. ` : ''}They open it, choose their own password, then sign in with {email}. It works once, for {hours} hours.</p>
+        <p className="mt-3 break-all rounded-xl bg-[#f6f6f6] p-3 font-mono text-xs text-[#333]">{link}</p>
+        <div className="mt-4 grid gap-2">
+          <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); } }} className="h-11 rounded-full bg-[#222] text-sm font-bold text-white">{copied ? 'Copied ✓' : 'Copy link'}</button>
+          <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer noopener" className="flex h-11 items-center justify-center rounded-full bg-[#25D366] text-sm font-bold text-white">Send on WhatsApp</a>
+          <a href={`mailto:${email}?subject=${encodeURIComponent('Your Enhakkore sign-in link')}&body=${encodeURIComponent(message)}`} className="flex h-11 items-center justify-center rounded-full border border-[#ddd] text-sm font-bold text-[#222]">Send from my email app</a>
+          <button type="button" onClick={onClose} className="h-10 text-sm font-semibold text-[#666]">Done</button>
+        </div>
+        <p className="mt-2 text-xs text-[#999]">Send it only to them, privately. Anyone with the link can set the password.</p>
+      </div>
+    </div>
   );
 }

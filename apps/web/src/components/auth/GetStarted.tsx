@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
@@ -10,25 +9,21 @@ import { SmartImage } from '@/components/public/SmartImage';
 import { Select } from '@/components/ui/Select';
 import { COUNTRIES } from '@enhakkore/shared';
 import { EnhakkoreMark } from '@/components/brand/Logo';
+import { Fredoka } from 'next/font/google';
+
+const rounded = Fredoka({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
+
+/** Real photos from Enhakkore's own outreach day in Mkuranga: one big picture and a ring of faces. */
+const MAIN_PHOTO = '/impact/mkuranga/together.webp';
+const FACES = ['/impact/mkuranga/waving.webp', '/impact/mkuranga/welcome.webp', '/impact/mkuranga/group-photo.webp', '/impact/mkuranga/gathering.webp', '/impact/mkuranga/eating.webp', '/impact/mkuranga/afternoon.webp'];
 
 /** Calm dark ground with faint warm and cool light, shared by both Get Started steps. */
-export const WELCOME_BG = 'bg-[radial-gradient(70%_45%_at_0%_60%,rgba(150,52,52,.16),transparent_70%),radial-gradient(70%_45%_at_100%_35%,rgba(70,104,128,.18),transparent_70%),linear-gradient(180deg,#121317,#0c0d10)]';
+export const WELCOME_BG = 'bg-[radial-gradient(80%_50%_at_0%_70%,rgba(176,98,98,.22),transparent_70%),radial-gradient(80%_50%_at_100%_20%,rgba(118,150,178,.28),transparent_70%),linear-gradient(180deg,#4a5063,#33384a)]';
 /** A soft glass surface: grey with a slight light-to-dark fade. */
 /** The wide Continue button: muted slate glass, label centred, arrow at the end. */
 export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-center justify-center rounded-full bg-gradient-to-r from-[#4d5872] via-[#3d4459] to-[#3a3448] text-[1.02rem] font-bold text-white ring-1 ring-white/15 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] disabled:opacity-60';
 export const GLASS = 'bg-gradient-to-b from-white/[0.11] to-white/[0.04] ring-1 ring-white/[0.08] backdrop-blur';
-interface Tile { label: string; icon: keyof typeof ICONS; cover?: string | null; tall?: boolean }
-interface NextEvent { title: string; image: string | null; startsAt: string | null; count: number; countLabel: string; href: string; where?: string | null }
 
-const ICONS = {
-  cake: 'M4 21h16M5 21v-7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7M4 16c2 1.3 4 1.3 6 0s4-1.3 6 0 3 1 4 .5M12 12V8M12 5.5c.9-.9.9-2 0-3-.9 1-.9 2.1 0 3Z',
-  people: 'M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1a3.5 3.5 0 0 0-2.5-3.3M15.5 4.2a3 3 0 0 1 0 5.6',
-  game: 'M6 9h12a4 4 0 0 1 4 4v1a3 3 0 0 1-5.4 1.8L15 14H9l-1.6 1.8A3 3 0 0 1 2 14v-1a4 4 0 0 1 4-4ZM7 11v4M5 13h4M16 12h.01M18 14h.01',
-  ticket: 'M3 9V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6ZM14 5v14',
-} as const;
-const Icon = ({ name }: { name: keyof typeof ICONS }) => (
-  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={ICONS[name]} /></svg>
-);
 
 /**
  * Get Started, first screen after sign-up: a collage of what happens on
@@ -70,44 +65,13 @@ export function GetStarted() {
     } catch { /* the location can be set later in the profile */ }
     router.push(`/welcome/interests${next ? `?next=${encodeURIComponent(next)}` : ''}`);
   };
-  const [covers, setCovers] = useState<Record<string, string>>({});
-  const [event, setEvent] = useState<NextEvent | null>(null);
   const next = params.get('next');
   const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
 
   useEffect(() => {
     if (status === 'anonymous') router.replace('/signin?next=/welcome');
   }, [status, router]);
-  useEffect(() => {
-    api.get<{ covers: Record<string, string> }>('/public/xp/interest-covers').then((r) => setCovers(r.covers)).catch(() => undefined);
-    api.get<{ upcoming: NextEvent[] }>('/public/xp/sections/EVENTS').then((r) => setEvent(r.upcoming.find((e) => e.image) ?? r.upcoming[0] ?? null)).catch(() => undefined);
-  }, []);
 
-  const left: Tile[] = [
-    { label: 'Birthdays', icon: 'cake', tall: true },
-    { label: 'Community', icon: 'people' },
-  ];
-  const right: Tile[] = [
-    { label: 'Gaming', icon: 'game' },
-    { label: 'Watch together', icon: 'ticket', cover: covers.Movies ?? covers.Anime ?? covers.Football, tall: true },
-  ];
-  const tile = (t: Tile, i: number) => (
-    <div key={t.label} className={`welcome-float relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-[1.25rem] text-white/90 ${GLASS} ${t.tall ? 'h-[calc(24svh-3.5rem)]' : 'h-[calc(19svh-3rem)]'}`} style={{ animationDelay: `${i * 0.5}s` }}>
-      {t.cover ? (
-        <>
-          <SmartImage src={t.cover} alt="" fill sizes="(max-width:640px) 33vw, 200px" className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-black/10" />
-          <span className="relative mt-auto mb-3 flex items-center gap-1.5 text-[0.9rem] font-extrabold drop-shadow"><span aria-hidden>✦</span>{t.label}</span>
-        </>
-      ) : (
-        <>
-          <Icon name={t.icon} />
-          <span className="text-[0.88rem] font-semibold">{t.label}</span>
-        </>
-      )}
-    </div>
-  );
-  const when = event?.startsAt ? new Date(event.startsAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
 
   return (
     <div className={`${WELCOME_BG} flex h-[100svh] flex-col overflow-hidden text-white`}>
@@ -117,38 +81,38 @@ export function GetStarted() {
           <button type="button" onClick={() => { markWelcomeSkipped(); router.push(safeNext); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/65 hover:text-white">Skip</button>
         </div>
 
-        {/* What happens here: quiet glass tiles around one real upcoming event. */}
-        <div className="flex min-h-0 flex-1 flex-col justify-center">
-          <div className="grid grid-cols-[1fr_1.12fr_1fr] items-center gap-2">
-            <div className="grid gap-2">{left.map(tile)}</div>
-            <div className="welcome-float relative h-[calc(43svh-6.5rem)] overflow-hidden rounded-[1.4rem] bg-[#2a2c33] shadow-[0_24px_50px_-24px_rgba(0,0,0,.8)] ring-1 ring-white/10" style={{ animationDelay: '.25s' }}>
-              {event?.image && <SmartImage src={event.image} alt="" fill sizes="(max-width:640px) 40vw, 240px" className="object-cover" />}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1b1c21] via-[#1b1c21]/45 to-transparent" />
-              <span aria-hidden className={`absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/25 backdrop-blur ${GLASS}`}>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4C11.8 6.1 13.2 5 15.2 5c3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21Z" /></svg>
-              </span>
-              {event ? (
-                <Link href={event.href} className="absolute inset-x-0 bottom-0 block p-2.5 text-center">
-                  {event.count > 0 && <p className="text-[0.62rem] font-semibold text-white/75">{event.count.toLocaleString()} {event.countLabel}</p>}
-                  <p className="mt-0.5 line-clamp-3 text-[0.95rem] font-extrabold leading-tight">{event.title}</p>
-                  {when && <p className="mt-1 text-[0.6rem] text-white/70">{when}</p>}
-                  {event.where && <p className="line-clamp-1 text-[0.6rem] text-white/70">{event.where}</p>}
-                </Link>
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
-                  <span className="text-white/80"><Icon name="ticket" /></span>
-                  <p className="text-[0.9rem] font-extrabold leading-tight">Events, games and meetups</p>
-                  <p className="text-[0.65rem] text-white/60">All in one place</p>
-                </div>
-              )}
+        {/* One big, bright photo card: real people from an Enhakkore day, a ring of faces and a few welcoming lines. */}
+        <div className="flex min-h-0 flex-1 flex-col py-2">
+          <div className="welcome-float relative min-h-0 flex-1 overflow-hidden rounded-[2rem] shadow-[0_30px_60px_-30px_rgba(0,0,0,.7)] ring-1 ring-white/15">
+            <SmartImage src={MAIN_PHOTO} alt="Friends together at an Enhakkore day out" fill priority sizes="(max-width:640px) 100vw, 448px" className="object-cover object-[50%_35%]" />
+            {/* Frosted fade: the lower part of the photo turns into soft grey glass. */}
+            <div className="absolute inset-x-0 bottom-0 h-[62%] bg-gradient-to-t from-[#6f7180] via-[#6f7180]/80 to-transparent" />
+            <div className="absolute inset-x-0 bottom-0 h-[48%] backdrop-blur-[6px] [mask-image:linear-gradient(to_top,black_55%,transparent)]" />
+            <span className="absolute left-4 top-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-white/25 px-4 text-[0.9rem] font-bold text-white ring-1 ring-white/30 backdrop-blur-md">👋 Karibu</span>
+            <span aria-hidden className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white/25 text-white ring-1 ring-white/30 backdrop-blur-md">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7.5-4.6-9.5-9.2C1.2 8.6 3.3 5 6.8 5c2 0 3.4 1.1 4.2 2.4C11.8 6.1 13.2 5 15.2 5c3.5 0 5.6 3.6 4.3 6.8C19.5 16.4 12 21 12 21Z" /></svg>
+            </span>
+            <div className="absolute inset-x-0 bottom-0 flex flex-col items-center px-5 pb-5 text-center">
+              {/* A ring of faces around one big one. */}
+              <div aria-hidden className="relative h-[clamp(5.5rem,14svh,7.5rem)] w-[clamp(9rem,23svh,12rem)]">
+                {FACES.slice(1).map((src, i) => {
+                  const spots = ['left-[0%] top-[18%]', 'left-[26%] -top-[8%]', 'right-[26%] -top-[8%]', 'right-[0%] top-[18%]', 'left-[6%] bottom-[-4%]'];
+                  return <span key={src} className={`absolute h-[34%] w-auto aspect-square overflow-hidden rounded-full ring-2 ring-white/80 shadow ${spots[i]}`}><SmartImage src={src} alt="" fill sizes="48px" className="object-cover" /></span>;
+                })}
+                <span className="absolute bottom-0 left-1/2 aspect-square h-[62%] -translate-x-1/2 overflow-hidden rounded-full ring-[3px] ring-white shadow-lg"><SmartImage src={FACES[0]!} alt="" fill sizes="80px" className="object-cover" /></span>
+              </div>
+              <p className="mt-2 text-[0.9rem] font-semibold text-white/90">Your people are here</p>
+              <h2 className={`${rounded.className} mt-1 text-[clamp(1.75rem,min(8.5vw,4.6svh),2.4rem)] font-bold leading-[1.05] text-white drop-shadow-sm`}>Come meet,<br />play &amp; belong</h2>
+              <ul className="mt-2.5 space-y-1 text-[0.92rem] text-white/90">
+                <li className="flex items-center justify-center gap-2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M16 19v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1M10 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM20 19v-1a3.5 3.5 0 0 0-2.5-3.3M15.5 4.2a3 3 0 0 1 0 5.6" /></svg>Make friends who love what you love</li>
+                <li className="flex items-center justify-center gap-2"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z" /><circle cx="12" cy="10" r="2.5" /></svg>Games, meetups and days out near you</li>
+              </ul>
             </div>
-            <div className="grid gap-2">{right.map(tile)}</div>
           </div>
         </div>
 
-        <div className="pt-3 text-center">
-          <h1 className="text-[clamp(1.7rem,min(8vw,4.6svh),2.3rem)] font-extrabold leading-tight tracking-tight">Get Started</h1>
-          <p className="mx-auto mt-1 max-w-xs text-[0.85rem] leading-snug text-white/65 [@media(max-height:680px)]:hidden">{user?.name ? `Welcome, ${user.name.split(' ')[0]}. ` : ''}Connect with communities and find what’s happening around you.</p>
+        <div className="pt-1 text-center">
+          <h1 className="sr-only">Get Started</h1>
           <section aria-labelledby="where-title" className={`mt-3 rounded-[1.25rem] p-3 text-left ${GLASS}`}>
             <h2 id="where-title" className="text-[0.9rem] font-bold">Where are you? <span className="font-normal text-white/55">We show what’s around you first.</span></h2>
             <div className="mt-2 grid grid-cols-2 gap-2">
