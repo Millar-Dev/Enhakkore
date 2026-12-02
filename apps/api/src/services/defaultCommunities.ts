@@ -94,6 +94,8 @@ export async function runDefaultCommunitiesOnce(batch = 4) {
     const country = await prisma.country.findFirst({ where: { code } });
     if (!country) continue;
     for (const spec of DEFAULT_COMMUNITIES) {
+      // Entertainment has one worldwide community per category instead.
+      if (spec.section === 'ENTERTAINMENT') continue;
       const key = `${spec.section}:${spec.key}:${code}`;
       if (state.done[key]) continue;
       if (created >= batch) break outer;
@@ -113,7 +115,7 @@ export async function runDefaultCommunitiesOnce(batch = 4) {
           main = await prisma.community.create({
             data: {
               slug, name, defaultKey: key, kind: 'COMMUNITY', official: true, scope: 'COUNTRY',
-              summary: spec.section === 'ENTERTAINMENT' ? `The ${country.name} community for film lovers: screenings, reviews, premieres and movie nights. Join a group near you.` : `The national ${spec.name.toLowerCase()} community for ${country.name}. Find a local group, meet players and join activities near you.`,
+              summary: `The national ${spec.name.toLowerCase()} community for ${country.name}. Find a local group, meet players and join activities near you.`,
               description: `${name} is run by Enhakkore. Join the community, then join the group for your area (or start one). Announcements from the community team appear in your Chats.`,
               categoryId: category?.id ?? null, countryId: country.id, coverImage: photo?.url ?? null, coverCredit: photo?.credit ?? null,
               status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: false, accessType: 'FREE', createdById: owner,
@@ -185,7 +187,7 @@ export async function ensureTopicGroups(limit = 12) {
   let made = 0;
   for (const main of mains) {
     const spec = DEFAULT_COMMUNITIES.find((x) => main.defaultKey!.startsWith(`${x.section}:${x.key}:`));
-    if (!spec) continue;
+    if (!spec || spec.section === 'ENTERTAINMENT') continue;
     const topics = DEFAULT_TOPIC_GROUPS[TOPIC_KIND[spec.key] ?? 'team'] ?? [];
     for (const t of topics) {
       const name = t.name.replace('{s}', spec.name);

@@ -10,7 +10,7 @@ import { GroupLookEditor } from './XpForms';
 import { CommunityTile, PRIMARY, SECONDARY, SUB_ICON, XpEmpty, when, type CommunityTileData } from './XpUI';
 
 export interface CommunityData {
-  community: CommunityTileData & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string };
+  community: CommunityTileData & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string; noGroups?: boolean };
   parent: CommunityTileData | null;
   club: { name: string; slug: string; logoUrl: string | null; verified: boolean } | null;
   groups: (CommunityTileData & { mine: boolean })[];
@@ -218,7 +218,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             <section aria-label="Groups" className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
                 <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="h-11 min-w-0 flex-1 rounded-full bg-[#f7f7f7] px-4 text-sm outline-none" />
-                <Link href={status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`} className="inline-flex min-h-11 items-center rounded-full border-2 border-dashed border-[#f59e0b] px-4 text-sm font-bold text-[#b45309]">+ Create Group</Link>
+                {!c.noGroups && <Link href={status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`} className="inline-flex min-h-11 items-center rounded-full border-2 border-dashed border-[#f59e0b] px-4 text-sm font-bold text-[#b45309]">+ Create Group</Link>}
               </div>
               {topicGroups.length > 0 && (
                 <div>

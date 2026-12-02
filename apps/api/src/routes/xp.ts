@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, slugify } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, isEntertainmentKey, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -361,7 +361,7 @@ xpPublic.get(
     const staff = isStaff(req.auth);
     const hiddenOwners = await hiddenOwnerIds();
     res.json({
-      community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules },
+      community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules, noGroups: isEntertainmentKey(row.defaultKey) },
       parent: parent ? communityCard(parent) : null,
       club,
       groups: groups.map((g) => ({ ...communityCard(g, row.coverImage), mine: myGroups.has(g.id) })),
@@ -456,6 +456,7 @@ xpMember.post(
     const input = groupSchema.parse(req.body);
     const parent = await prisma.community.findFirst({ where: { slug: req.params.slug, kind: 'COMMUNITY', parentId: null, status: 'PUBLISHED' } });
     if (!parent) throw ApiError.notFound('Groups are created inside an existing community.');
+    if (isEntertainmentKey(parent.defaultKey)) throw ApiError.conflict(`${parent.name} has no groups. Talk with everyone in the community chat.`);
     const uid = req.auth!.id;
     const user = await prisma.user.findUnique({ where: { id: uid }, select: { status: true } });
     if (user?.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot create groups right now.');

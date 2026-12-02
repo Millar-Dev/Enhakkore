@@ -40,10 +40,8 @@ describe('default communities', () => {
     assert.match(football.coverCredit ?? '', /A Photographer/);
     const owner = await prisma.user.findUniqueOrThrow({ where: { id: football.createdById! } });
     assert.equal(owner.role, 'ADMIN');
-    const movies = await prisma.community.findUniqueOrThrow({ where: { defaultKey: 'ENTERTAINMENT:movies:NG' }, include: { groups: { take: 50 } } });
-    assert.equal(movies.name, 'Movies Nigeria');
-    assert.ok(movies.groups.some((g) => g.name === 'Lagos Movies'));
-    assert.ok(movies.groups.every((g) => g.parentId === movies.id && g.kind === 'GROUP'));
+    // Entertainment has one worldwide community per category instead of one per country.
+    assert.equal(await prisma.community.count({ where: { defaultKey: { startsWith: 'ENTERTAINMENT:' } } }), 0);
     // Running again creates nothing twice.
     const count = await prisma.community.count({ where: { defaultKey: { not: null } } });
     await runDefaultCommunitiesOnce(10);

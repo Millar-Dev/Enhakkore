@@ -11,7 +11,7 @@ import { CommunityMedia } from './CommunityMedia';
 interface Card { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups?: number; region?: string | null; summary?: string | null; accessType?: string; mine?: boolean }
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; role: string }
 interface Detail {
-  community: Card & { description: string | null; rules: string | null; kind?: string };
+  community: Card & { description: string | null; rules: string | null; kind?: string; noGroups?: boolean };
   groups: Card[];
   announcements: { id: string; title: string; body: string; createdAt: string }[];
   activities: { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null; host: string | null }[];
@@ -22,17 +22,19 @@ interface Detail {
 const date = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
 /**
- * One community inside Chats: cover, logo and name, then four tabs —
- * Members (tap someone for Add friend, and admin options), Announcements
- * (news, upcoming activities, guidelines), Chat (the community's
- * conversation) and Groups (my groups, more groups, create a new group).
+ * One community inside Chats, like WhatsApp: a compact top bar with the
+ * avatar and name, and three sections — Announcements, Chat and this
+ * community's Groups. Tapping the name opens the info view: cover-free
+ * profile, description, guidelines, Members and Media.
  */
 export function CommunityChatHome({ slug }: { slug: string }) {
   const router = useRouter();
   const { status, user } = useSession();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'members' | 'news' | 'groups' | 'media'>('news');
+  const [tab, setTab] = useState<'news' | 'groups'>('news');
+  const [info, setInfo] = useState(false);
+  const [infoTab, setInfoTab] = useState<'members' | 'media'>('members');
   const [people, setPeople] = useState<Person[] | null>(null);
   const [peopleError, setPeopleError] = useState('');
   const [picked, setPicked] = useState<SheetMember | null>(null);
@@ -49,7 +51,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
     setPeopleError('');
     try { setPeople((await api.get<{ items: Person[] }>(`/community/xp/communities/${slug}/people`)).items); } catch (e) { setPeople([]); setPeopleError(e instanceof ApiError ? e.message : 'Could not load the members.'); }
   }, [slug]);
-  useEffect(() => { if (tab === 'members' && people === null && status === 'authenticated') void loadPeople(); }, [tab, people, status, loadPeople]);
+  useEffect(() => { if (info && infoTab === 'members' && people === null && status === 'authenticated') void loadPeople(); }, [info, infoTab, people, status, loadPeople]);
 
   async function join(target: Card, self = false) {
     if (status !== 'authenticated') return router.push(`/signin?next=/chats/c/${slug}`);
@@ -63,7 +65,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
   }
 
   if (error) return <div className="px-6 py-20 text-center"><p className="font-semibold">{error}</p><Link href="/chats?tab=communities" className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-semibold text-white">Back to Communities</Link></div>;
-  if (!d) return <div className="min-h-[100svh] bg-white"><div className="h-56 animate-pulse bg-[#2a0f2e]" /><div className="-mt-6 h-40 rounded-t-[1.75rem] bg-white" /></div>;
+  if (!d) return <div className="min-h-[100svh] bg-white"><div className="h-16 animate-pulse bg-[#2a0f2e]" /></div>;
 
   const c = d.community;
   const member = !!d.viewer?.isMember;
@@ -72,64 +74,57 @@ export function CommunityChatHome({ slug }: { slug: string }) {
   const groups = d.groups.filter((g) => !needle || `${g.name} ${g.region ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => a.name.localeCompare(b.name));
   const myGroups = groups.filter((g) => g.mine);
   const moreGroups = groups.filter((g) => !g.mine);
-  const canCreateGroup = c.kind !== 'GROUP';
+  const canCreateGroup = c.kind !== 'GROUP' && !c.noGroups;
+  const showGroups = c.kind !== 'GROUP' && !c.noGroups;
   const createHref = status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`;
   const ROLE_ORDER: Record<string, number> = { OWNER: 0, ADMIN: 1, MODERATOR: 2, MEMBER: 3 };
   const memberList = (people ?? []).filter((p) => !needle || `${p.name} ${p.username ?? ''} ${p.city ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || a.name.localeCompare(b.name));
   const chatHref = `/account/chats/open?type=COMMUNITY&id=${c.id}`;
 
-  return (
+  const avatar = (size: string) => (c.logo ?? c.image
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={(c.logo ?? c.image)!} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+    : <span aria-hidden className={`${size} inline-flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-white`}>👥</span>);
+  const joinButton = member ? null : d.viewer?.status === 'PENDING'
+    ? <span className="inline-flex h-10 items-center rounded-full bg-[#f3f3f3] px-6 text-sm font-bold text-[#555]">Request sent</span>
+    : <button type="button" disabled={busy === c.slug} onClick={() => void join(c, true)} className="inline-flex h-10 items-center rounded-full bg-[#E31C5F] px-7 text-sm font-bold text-white">{busy === c.slug ? '…' : c.accessType === 'APPROVAL' ? 'Request to join' : 'Join'}</button>;
+  const back = (onClick?: () => void) => {
+    const icon = <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>;
+    return onClick
+      ? <button type="button" onClick={onClick} aria-label="Back to the community" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white">{icon}</button>
+      : <Link href="/chats?tab=communities" aria-label="Back to Communities" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white">{icon}</Link>;
+  };
+
+  // Info view: opened by tapping the name in the top bar, like WhatsApp.
+  if (info) return (
     <div className="min-h-[100svh] bg-white text-[#222]">
-      <div className="relative h-56 overflow-hidden bg-[#2a0f2e] sm:h-72">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {c.image && <img src={c.image} alt="" className="h-full w-full object-cover" />}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/20" />
-        <Link href="/chats?tab=communities" aria-label="Back to Communities" className="absolute left-3 top-[calc(env(safe-area-inset-top)+0.75rem)] inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
-        </Link>
-        <Link href={`/experiences/communities/${c.slug}`} aria-label="Community page" className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 text-xl font-bold text-white backdrop-blur">⋯</Link>
+      <div className="sticky top-0 z-20 flex items-center gap-2 bg-[#2a0f2e] px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-white">
+        {back(() => { setInfo(false); setQ(''); })}
+        <p className="truncate font-bold">{kindLabel} info</p>
       </div>
-
-      <div className="relative mx-auto -mt-8 max-w-3xl rounded-t-[1.75rem] bg-white px-4 pb-12 pt-5 sm:px-6">
-        <div className="flex items-center gap-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {c.logo ?? c.image ? <img src={(c.logo ?? c.image)!} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover shadow-md ring-2 ring-white" /> : <span aria-hidden className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-2xl text-white">👥</span>}
-          <div className="min-w-0">
-            <h1 className="truncate text-[1.35rem] font-extrabold tracking-tight">{c.name}</h1>
-            <p className="text-sm text-[#666]">{kindLabel} · {c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'}</p>
-          </div>
+      <div className="mx-auto max-w-3xl px-4 pb-12 sm:px-6">
+        <div className="flex flex-col items-center pt-6 text-center">
+          {avatar('h-24 w-24 text-3xl')}
+          <h1 className="mt-3 text-[1.35rem] font-extrabold tracking-tight">{c.name}</h1>
+          <p className="text-sm text-[#666]">{kindLabel} · {c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'}</p>
+          <div className="mt-3">{member ? <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[#fde7ef] px-5 text-sm font-bold text-[#E31C5F]">Joined</span> : joinButton}</div>
         </div>
-
-        <div className="mt-4 flex justify-center">
-          {member ? (
-            <span className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#fde7ef] px-6 text-sm font-bold text-[#E31C5F]">Joined <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5 9-10" /></svg></span>
-          ) : d.viewer?.status === 'PENDING' ? (
-            <span className="inline-flex h-10 items-center rounded-full bg-[#f3f3f3] px-6 text-sm font-bold text-[#555]">Request sent</span>
-          ) : (
-            <button type="button" disabled={busy === c.slug} onClick={() => void join(c, true)} className="inline-flex h-10 items-center rounded-full bg-[#E31C5F] px-7 text-sm font-bold text-white">{busy === c.slug ? '…' : c.accessType === 'APPROVAL' ? 'Request to join' : 'Join'}</button>
-          )}
-        </div>
-
         {c.description && <p className="mt-4 text-[0.9375rem] leading-relaxed text-[#333]">{c.description}</p>}
-        {note && <p role="status" className="mt-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
-
-        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-6 gap-2 rounded-3xl bg-[#f6f5f7] p-2">
-          <TabButton wide on={tab === 'members'} onClick={() => { setTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
-          <TabButton wide on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
-          {member ? (
-            <Link href={chatHref} role="tab" aria-selected={false} className="col-span-2 flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#333] hover:bg-white">
-              <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
-            </Link>
-          ) : (
-            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="col-span-2 flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#999]">
-              <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
+        {c.rules && (
+          <div className="mt-3 border-y border-[#f1f1f1]">
+            <button type="button" onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+              <Bullet d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM12 8v4m0 3h.01" />
+              <span className="flex-1 font-bold">Community Guidelines</span><ChevronRight />
             </button>
-          )}
-          <TabButton on={tab === 'media'} onClick={() => setTab('media')} label="Media" icon="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM21 15l-5-5-11 9" />
-          <TabButton on={tab === 'groups'} onClick={() => { setTab('groups'); setQ(''); }} label="Groups" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
+            {rulesOpen && <p className="whitespace-pre-line pb-4 pl-11 text-sm text-[#444]">{c.rules}</p>}
+          </div>
+        )}
+        {note && <p role="status" className="mt-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
+        <div role="tablist" aria-label={`${kindLabel} info`} className="mt-5 grid grid-cols-2 gap-2 rounded-3xl bg-[#f6f5f7] p-1.5">
+          <TabButton on={infoTab === 'members'} onClick={() => { setInfoTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
+          <TabButton on={infoTab === 'media'} onClick={() => setInfoTab('media')} label="Media" icon="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM21 15l-5-5-11 9" />
         </div>
-
-        {tab === 'members' && (
+        {infoTab === 'members' && (
           <div className="mt-3">
             {status !== 'authenticated' ? (
               <p className="py-8 text-center text-sm text-[#717171]"><Link href={`/signin?next=/chats/c/${slug}`} className="font-bold text-[#E31C5F] underline">Sign in</Link> to see who is in this {kindLabel.toLowerCase()}.</p>
@@ -158,6 +153,48 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             )}
           </div>
         )}
+        {infoTab === 'media' && <CommunityMedia slug={c.slug} signedIn={status === 'authenticated'} member={member || !!d.viewer?.isStaff} kindLabel={kindLabel} />}
+        <MemberSheet member={picked} onClose={() => setPicked(null)} meId={user?.id} community={{ slug: c.slug, name: c.name, myRole: d.viewer?.isMember ? d.viewer.role : null, isStaff: d.viewer?.isStaff }} onChanged={() => { void loadPeople(); void load(); }} />
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-[100svh] bg-white text-[#222]">
+      <div className="sticky top-0 z-20 flex items-center gap-1 bg-[#2a0f2e] px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-white">
+        {back()}
+        <button type="button" onClick={() => setInfo(true)} aria-label={`${c.name}: ${kindLabel.toLowerCase()} info, members and media`} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-xl px-1 text-left">
+          {avatar('h-10 w-10 text-lg')}
+          <span className="min-w-0">
+            <span className="block truncate font-bold leading-tight">{c.name}</span>
+            <span className="block truncate text-xs text-white/70">{c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'} · tap for info</span>
+          </span>
+        </button>
+      </div>
+
+      <div className="mx-auto max-w-3xl px-4 pb-12 pt-3 sm:px-6">
+        {!member && (
+          <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl bg-[#fff6f9] px-3 py-2.5">
+            <p className="text-sm text-[#555]">Join to chat and see your groups.</p>
+            {joinButton}
+          </div>
+        )}
+        {note && <p role="status" className="mb-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
+
+        <div role="tablist" aria-label={kindLabel} className={`grid ${showGroups ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 rounded-3xl bg-[#f6f5f7] p-1.5`}>
+          <TabButton on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" short={showGroups ? 'News' : undefined} icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
+          {member ? (
+            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[3rem] items-center justify-center gap-1.5 rounded-2xl bg-white px-2 text-[0.875rem] font-bold whitespace-nowrap text-[#333]">
+              <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
+            </Link>
+          ) : (
+            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[3rem] items-center justify-center gap-1.5 rounded-2xl bg-white px-2 text-[0.875rem] font-bold whitespace-nowrap text-[#999]">
+              <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
+            </button>
+          )}
+          {showGroups && <TabButton on={tab === 'groups'} onClick={() => { setTab('groups'); setQ(''); }} label="Groups" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />}
+        </div>
+
         {tab === 'news' && (
           <ul className="mt-2">
             {d.activities.map((a) => (
@@ -175,22 +212,10 @@ export function CommunityChatHome({ slug }: { slug: string }) {
                 </details>
               </li>
             ))}
-            {c.rules && (
-              <li className="border-b border-[#f1f1f1]">
-                <button type="button" onClick={() => setRulesOpen((v) => !v)} aria-expanded={rulesOpen} className="flex min-h-[4.25rem] w-full items-center gap-3 py-3 text-left">
-                  <Bullet d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM12 8v4m0 3h.01" />
-                  <span className="min-w-0 flex-1"><span className="block font-bold">Community Guidelines</span><span className="block text-[0.8125rem] text-[#666]">Please read and follow the community rules.</span></span>
-                  <ChevronRight />
-                </button>
-                {rulesOpen && <p className="whitespace-pre-line pb-4 pl-11 text-sm text-[#444]">{c.rules}</p>}
-              </li>
-            )}
-            {member && <Row href={chatHref} icon="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" title="Open the community chat" meta="Messages from members and admins" />}
-            {!d.activities.length && !d.announcements.length && !c.rules && <p className="py-8 text-center text-sm text-[#717171]">No announcements yet. Admins’ news and upcoming activities will show here.</p>}
+            {!d.activities.length && !d.announcements.length && <p className="py-8 text-center text-sm text-[#717171]">No announcements yet. Admins’ news and upcoming activities will show here.</p>}
           </ul>
         )}
-        {tab === 'media' && <CommunityMedia slug={c.slug} signedIn={status === 'authenticated'} member={member || !!d.viewer?.isStaff} kindLabel={kindLabel} />}
-        {tab === 'groups' && (
+        {tab === 'groups' && showGroups && (
           <div className="mt-3">
             {canCreateGroup && (
               <Link href={createHref} className="mb-3 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border-2 border-dashed border-[#f4b6cb] bg-[#fff6f9] px-3 py-2">
@@ -199,7 +224,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
               </Link>
             )}
             {d.groups.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="mb-2 h-11 w-full rounded-full bg-[#f6f5f7] px-4 text-sm outline-none" />}
-            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">No groups yet. Be the first to create one.</p> : (
+            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">No groups in {c.name} yet.</p> : (
               <>
                 <h2 className="px-1 pb-1 pt-3 text-[0.9375rem] font-extrabold">My groups <span className="font-semibold text-[#999]">({myGroups.length})</span></h2>
                 {myGroups.length ? <ul>{myGroups.map((g) => <GroupRow key={g.id} g={g} busy={busy === g.slug} onJoin={() => void join(g)} />)}</ul> : <p className="px-1 pb-3 text-sm text-[#717171]">You have not joined a group here yet.</p>}
@@ -209,7 +234,6 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             )}
           </div>
         )}
-        <MemberSheet member={picked} onClose={() => setPicked(null)} meId={user?.id} community={{ slug: c.slug, name: c.name, myRole: d.viewer?.isMember ? d.viewer.role : null, isStaff: d.viewer?.isStaff }} onChanged={() => { void loadPeople(); void load(); }} />
       </div>
     </div>
   );
@@ -236,10 +260,10 @@ function GroupRow({ g, busy, onJoin }: { g: Card; busy: boolean; onJoin: () => v
 function Icon({ d }: { d: string }) {
   return <svg width="20" height="20" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 }
-function TabButton({ on, onClick, label, icon, wide }: { on: boolean; onClick: () => void; label: string; icon: string; wide?: boolean }) {
+function TabButton({ on, onClick, label, icon, short }: { on: boolean; onClick: () => void; label: string; icon: string; short?: string }) {
   return (
-    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={`${wide ? 'col-span-3' : 'col-span-2'} flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl px-2 text-[0.9375rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'bg-white text-[#333] hover:bg-[#fff6f9]'}`}>
-      <Icon d={icon} />{label}
+    <button type="button" role="tab" aria-selected={on} aria-label={label} onClick={onClick} className={`flex min-h-[3rem] min-w-0 items-center justify-center gap-1.5 rounded-2xl px-2 text-[0.875rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'bg-white text-[#333] hover:bg-[#fff6f9]'}`}>
+      <Icon d={icon} /><span className={short ? 'hidden min-[400px]:inline' : ''}>{label}</span>{short && <span className="min-[400px]:hidden">{short}</span>}
     </button>
   );
 }

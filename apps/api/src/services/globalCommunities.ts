@@ -168,3 +168,59 @@ export async function runGlobalCommunitiesOnce(batch = 6) {
   if (lastError) console.warn(`[communities] ${lastError}`);
   return { created, groups, remaining, error: lastError ?? null };
 }
+
+/**
+ * Entertainment has one worldwide community per category (Movie and TV
+ * Series Community, Anime and Manga Community…) and no groups. Every other
+ * community or group in an Entertainment category is hidden (archived, not
+ * deleted) and its members are added to the one community and its chat.
+ * Safe to run again.
+ */
+export async function mergeEntertainment() {
+  const owner = await ownerAccount().catch(() => null);
+  if (!owner) return { merged: 0, moved: 0, hidden: 0, error: 'No Enhakkore admin account yet.' };
+  let merged = 0;
+  let moved = 0;
+  let hidden = 0;
+  for (const spec of GLOBAL_ENTERTAINMENT) {
+    const cat = await category(spec.category);
+    if (!cat) continue;
+    const key = globalKey('ENT', spec.key);
+    const description = `${spec.name} is the one worldwide community for ${spec.category} on Enhakkore. Join and talk with fans in the community chat.`;
+    let main = await prisma.community.findUnique({ where: { defaultKey: key } });
+    if (main) {
+      main = await prisma.community.update({ where: { id: main.id }, data: { name: spec.name, summary: spec.summary, description, categoryId: cat.id, tags: JSON.stringify(spec.tags), status: 'PUBLISHED', chatEnabled: true, parentId: null, kind: 'COMMUNITY' } });
+    } else {
+      const hit = (await searchCommons(spec.photo, 20).catch(() => [])).find((x) => goodCover(key, x.file));
+      main = await prisma.community.create({
+        data: {
+          slug: await uniqueSlug(spec.name), name: spec.name, defaultKey: key, kind: 'COMMUNITY', official: true, scope: 'GLOBAL',
+          summary: spec.summary, description, categoryId: cat.id, coverImage: hit?.thumb ?? null, coverCredit: hit?.credit || null, tags: JSON.stringify(spec.tags),
+          status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true, accessType: 'FREE', createdById: owner,
+          members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } },
+        },
+      });
+    }
+    // Everything else in this category, and every group under any of it (the main's own included).
+    const tops = await prisma.community.findMany({ where: { categoryId: cat.id, id: { not: main.id }, status: { not: 'ARCHIVED' } }, select: { id: true } });
+    const ids = new Set(tops.map((t) => t.id));
+    const children = await prisma.community.findMany({ where: { parentId: { in: [main.id, ...ids] }, status: { not: 'ARCHIVED' } }, select: { id: true } });
+    for (const c of children) ids.add(c.id);
+    if (!ids.size) { merged += 1; continue; }
+    const people = await prisma.communityMember.findMany({ where: { communityId: { in: [...ids] }, status: 'ACTIVE', userId: { not: owner } }, select: { userId: true }, distinct: ['userId'] });
+    const already = new Set((await prisma.communityMember.findMany({ where: { communityId: main.id, userId: { in: people.map((p) => p.userId) } }, select: { userId: true, status: true } })).filter((m) => m.status === 'ACTIVE').map((m) => m.userId));
+    const subject = { subjectType: 'COMMUNITY', subjectId: main.id };
+    const conversation = (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ?? (await prisma.conversation.create({ data: { ...subject, title: main.name, kind: 'GROUP' } }));
+    for (const { userId } of people) {
+      if (!already.has(userId)) {
+        await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: main.id, userId } }, create: { communityId: main.id, userId, role: 'MEMBER', status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
+        moved += 1;
+      }
+      await prisma.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conversation.id, userId } }, create: { conversationId: conversation.id, userId }, update: {} });
+    }
+    hidden += (await prisma.community.updateMany({ where: { id: { in: [...ids] } }, data: { status: 'ARCHIVED', featured: false } })).count;
+    merged += 1;
+  }
+  console.log(`[communities] entertainment: ${merged} categories, ${moved} members added, ${hidden} older communities and groups hidden`);
+  return { merged, moved, hidden, error: null };
+}

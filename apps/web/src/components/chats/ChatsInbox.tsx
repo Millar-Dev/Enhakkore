@@ -67,7 +67,7 @@ const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 
 interface MyCommunity { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups: number; official: boolean }
 
 const PURPLE = 'bg-[radial-gradient(120%_90%_at_10%_0%,#4a1748_0%,#2a0f2e_45%,#1a0a1d_100%)]';
-const ICON = 'flex w-[4.25rem] flex-col items-center gap-1 text-[0.6875rem] font-medium text-white/85 hover:text-white';
+const ICON = 'inline-flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 hover:text-white';
 
 export function ChatsInbox() {
   const { status, user } = useSession();
@@ -204,22 +204,19 @@ export function ChatsInbox() {
         <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
           <div className="flex items-center justify-between gap-2">
             <h1 className="text-[1.85rem] font-extrabold tracking-tight text-white">Messages</h1>
-            <nav aria-label="Shortcuts" className="flex items-start">
-              <Link href="/discovery" className={ICON}>
+            <nav aria-label="Shortcuts" className="flex items-center gap-1">
+              <Link href="/discovery" className={ICON} aria-label="Discover">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
-                Discover
               </Link>
               <Link href="/account/notifications" className={`relative ${ICON}`} aria-label={unreadNotes ? `Notifications, ${unreadNotes} unread` : 'Notifications'}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-                {unreadNotes > 0 && <span className="absolute left-[2.35rem] -top-1 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#E31C5F] px-1 text-[0.625rem] font-bold text-white">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
-                Notifications
+                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#E31C5F] px-1 text-[0.625rem] font-bold text-white">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
               </Link>
-              <Link href="/account" className={ICON}>
+              <Link href="/account" className={ICON} aria-label="My Account">
                 {user?.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover ring-2 ring-white/80" />
                 ) : <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-bold text-[#2a0f2e]">{user?.name.slice(0, 1).toUpperCase()}</span>}
-                My Account
               </Link>
             </nav>
           </div>

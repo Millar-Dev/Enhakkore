@@ -18,69 +18,24 @@ export interface GlobalCommunitySpec {
   groups: GlobalGroupSpec[];
 }
 
-/** The topic groups the entertainment mockup shows, used by every entertainment community. */
-const ENTERTAINMENT_BASE: GlobalGroupSpec[] = [
-  { name: 'General Chat', summary: 'Say hello and talk about anything.' },
-  { name: 'Reviews & Recommendations', summary: 'What to watch next, and what to skip.' },
-  { name: 'New Releases & Updates', summary: 'Trailers, release dates and news.' },
-  { name: 'Discussions', summary: 'Theories, endings and deep dives — mark spoilers.' },
-  { name: 'Watch Together', summary: 'Plan watch parties and screenings with members.' },
-];
 
-/** One worldwide community per main entertainment category (and Swahili entertainment). */
+/**
+ * Entertainment: exactly one worldwide community per Entertainment category,
+ * like the Gaming Hub's one community per game. No groups: members talk in
+ * the community itself. Older communities and groups in these categories
+ * are merged into these (their members are added) and hidden.
+ */
 export const GLOBAL_ENTERTAINMENT: GlobalCommunitySpec[] = [
-  {
-    key: 'movies', name: 'Movies', category: 'Movies & Cinema', photo: 'cinema audience screen', tags: ['movies', 'film', 'cinema'],
-    summary: 'Film lovers worldwide: reviews, new releases, discussions and watch parties.',
-    groups: [...ENTERTAINMENT_BASE, { name: 'Action & Thrillers', summary: 'Action, crime and thrillers.' }, { name: 'Comedy', summary: 'Films that make you laugh.' }, { name: 'Horror', summary: 'Horror and suspense fans.' }, { name: 'Sci-Fi & Fantasy', summary: 'Science fiction and fantasy.' }, { name: 'Documentaries', summary: 'True stories and documentaries.' }],
-  },
-  {
-    key: 'tv-series', name: 'TV Series', category: 'TV & Digital Entertainment', photo: 'television series watching', tags: ['tv', 'series', 'shows', 'streaming'],
-    summary: 'Series and shows from every country: episodes, seasons, reviews and binge plans.',
-    groups: [...ENTERTAINMENT_BASE, { name: 'Drama Series', summary: 'Drama and crime series.' }, { name: 'K-Drama & Asian Series', summary: 'Korean, Chinese, Japanese and other Asian series.' }, { name: 'Telenovelas', summary: 'Telenovelas and soap operas.' }, { name: 'Reality TV', summary: 'Reality shows and competitions.' }],
-  },
-  {
-    key: 'anime', name: 'Anime & Manga', category: 'Anime & Manga', photo: 'anime convention cosplay', tags: ['anime', 'manga'],
-    summary: 'Anime fans and manga readers worldwide: seasons, chapters, recommendations and meetups.',
-    groups: [...ENTERTAINMENT_BASE, { name: 'Shōnen', summary: 'Action and adventure anime and manga.' }, { name: 'Seinen', summary: 'Anime and manga for older audiences.' }, { name: 'Isekai & Fantasy', summary: 'Other worlds and fantasy.' }, { name: 'Romance & Slice of Life', summary: 'Romance, school and everyday stories.' }, { name: 'Manga Readers', summary: 'Chapters, volumes and where to read legally.' }, { name: 'Cosplay & Fan Art', summary: 'Share cosplay and fan art.' }],
-  },
-  {
-    key: 'animation', name: 'Animation & Cartoons', category: 'Animation & Cartoons', photo: 'animation studio drawing', tags: ['animation', 'cartoons'],
-    summary: 'Animated films, cartoons and the people who make them.',
-    groups: [...ENTERTAINMENT_BASE, { name: 'Animated Films', summary: 'Animated feature films.' }, { name: 'Cartoons & Kids Shows', summary: 'Cartoons old and new.' }, { name: 'Animators & Creators', summary: 'Make animation: tools, tips and feedback.' }],
-  },
-  {
-    key: 'music', name: 'Music', category: 'Music & Live Shows', photo: 'concert crowd stage lights', tags: ['music', 'concerts'],
-    summary: 'Music fans worldwide: new songs, artists, concerts and playlists.',
-    groups: [
-      { name: 'General Chat', summary: 'Say hello and talk about anything music.' },
-      { name: 'New Music', summary: 'New songs, albums and videos.' },
-      { name: 'Afrobeats & Amapiano', summary: 'Afrobeats, Amapiano and African pop.' },
-      { name: 'Bongo Flava', summary: 'Bongo Flava and Tanzanian music.' },
-      { name: 'Hip Hop & R&B', summary: 'Hip hop, rap and R&B.' },
-      { name: 'Gospel', summary: 'Gospel and worship music.' },
-      { name: 'Concerts & Live Shows', summary: 'Upcoming concerts and live shows.' },
-      { name: 'Playlists', summary: 'Share and swap playlists.' },
-    ],
-  },
-  {
-    key: 'comedy', name: 'Comedy & Theatre', category: 'Comedy & Theatre', photo: 'theatre stage performance', tags: ['comedy', 'theatre', 'stand-up'],
-    summary: 'Stand-up, sketches, theatre and the shows that make us laugh.',
-    groups: [{ name: 'General Chat', summary: 'Say hello and talk about anything.' }, { name: 'Stand-up Comedy', summary: 'Comedians, specials and open mics.' }, { name: 'Theatre & Plays', summary: 'Plays, musicals and drama.' }, { name: 'Shows & Tickets', summary: 'Upcoming shows near you.' }],
-  },
-  {
-    key: 'swahili', name: 'Bongo Movies & Swahili Entertainment', category: 'Movies & Cinema', photo: 'Dar es Salaam cinema', tags: ['swahili', 'kiswahili', 'bongo', 'bongo movies', 'tanzania'],
-    summary: 'Filamu za Kibongo, tamthilia, Bongo Flava na vichekesho — Swahili entertainment for fans everywhere.',
-    groups: [
-      { name: 'General Chat', summary: 'Karibu! Talk about anything — in Kiswahili or English.' },
-      { name: 'Bongo Movies', summary: 'Filamu za Kibongo: new films, actors and reviews.' },
-      { name: 'Tamthilia & Swahili Series', summary: 'Swahili series and tamthilia.' },
-      { name: 'Bongo Flava & Singeli', summary: 'Bongo Flava, Singeli, Taarab and more.' },
-      { name: 'Vichekesho (Comedy)', summary: 'Swahili comedy and comedians.' },
-      { name: 'Reviews & Recommendations', summary: 'What to watch next.' },
-    ],
-  },
+  { key: 'movies', name: 'Movie and TV Series Community', category: 'Movies & Cinema', photo: 'cinema audience screen', tags: ['movies', 'film', 'cinema', 'tv', 'series', 'bongo movies'], summary: 'Film and series lovers worldwide: new releases, reviews, recommendations and watch parties.', groups: [] },
+  { key: 'anime', name: 'Anime and Manga Community', category: 'Anime & Manga', photo: 'anime convention cosplay', tags: ['anime', 'manga'], summary: 'Anime fans and manga readers worldwide: seasons, chapters, recommendations and meetups.', groups: [] },
+  { key: 'animation', name: 'Animation and Cartoons Community', category: 'Animation & Cartoons', photo: 'animation studio drawing', tags: ['animation', 'cartoons'], summary: 'Animated films, cartoons and the people who make them.', groups: [] },
+  { key: 'music', name: 'Music and Live Shows Community', category: 'Music & Live Shows', photo: 'concert crowd stage lights', tags: ['music', 'concerts', 'bongo flava'], summary: 'Music fans worldwide: new songs, artists, concerts and playlists.', groups: [] },
+  { key: 'comedy', name: 'Comedy and Theatre Community', category: 'Comedy & Theatre', photo: 'theatre stage performance', tags: ['comedy', 'theatre', 'stand-up'], summary: 'Stand-up, sketches, theatre and the shows that make us laugh.', groups: [] },
+  { key: 'live-performance', name: 'Live Performance and Shows Community', category: 'Live Performance & Shows', photo: 'live performance festival stage', tags: ['live shows', 'festivals', 'performances'], summary: 'Festivals, dance shows, circus and live performances worldwide.', groups: [] },
+  { key: 'tv-series', name: 'TV and Digital Entertainment Community', category: 'TV & Digital Entertainment', photo: 'television series watching', tags: ['tv', 'series', 'streaming', 'youtube'], summary: 'TV shows, streaming, online creators and digital entertainment.', groups: [] },
 ];
+/** Entertainment communities take no groups. */
+export const isEntertainmentKey = (defaultKey: string | null | undefined) => !!defaultKey && defaultKey.startsWith('GLOBAL:ENT:');
 
 /** The groups every game's worldwide community starts with. */
 export const GAME_COMMUNITY_GROUPS: GlobalGroupSpec[] = [

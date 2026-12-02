@@ -3,7 +3,7 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
+import type { Map as MapLibreMap } from 'maplibre-gl';
 import { EXPERIENCE_SECTIONS, EXPERIENCE_SECTION_NAMES, IMPACT_SUBCATEGORIES, TRAVEL_SUBCATEGORIES, type GlobeCategoryKey } from '@enhakkore/shared';
 import { api } from '@/lib/api';
 import { Globe } from './Globe';
@@ -188,7 +188,6 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
   const wrapper = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const markersRef = useRef<Marker[]>([]);
   const maplibreRef = useRef<typeof import('maplibre-gl') | null>(null);
   const [fallback, setFallback] = useState(false);
   const [ready, setReady] = useState(false);
@@ -442,7 +441,6 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     return () => {
       disposed = true;
       observer.disconnect();
-      markersRef.current.forEach((marker) => marker.remove());
       map?.remove();
       mapRef.current = null;
     };
@@ -480,35 +478,39 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     source?.setData?.({ type: 'FeatureCollection', features });
   }, [items, filtered, mode, ready, home.lat, home.lng]);
 
-  // Markers: soft gold lights normally; category pins in Locate.
+  // Pins: small dots drawn by the map itself (no DOM markers), so the globe stays light.
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+  const selectRef = useRef(select);
+  selectRef.current = select;
   useEffect(() => {
     const map = mapRef.current;
-    const maplibre = maplibreRef.current;
-    if (!map || !maplibre || !ready) return;
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
-    for (const group of groups) {
-      const first = group[0]!;
-      const key = pinKey(first);
-      const style = styleFor(key);
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.setAttribute('aria-label', group.length > 1 ? `${group.length} listings in ${first.city ?? first.country ?? 'this place'}` : first.title);
-      if (mode === 'locate') {
-        el.className = 'enh-pin';
-        el.style.setProperty('--pin', style.colour);
-        el.innerHTML = `<span class="enh-pin-head"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${style.d}"/></svg></span>${group.length > 1 ? `<span class="enh-pin-count">${group.length}</span>` : ''}`;
-      } else {
-        el.className = 'enh-light';
-      }
-      el.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (modeRef.current === 'hero') setMode('locate');
-        select(group);
-      });
-      markersRef.current.push(new maplibre.Marker({ element: el, anchor: mode === 'locate' ? 'bottom' : 'center' }).setLngLat([first.lng, first.lat]).addTo(map));
-    }
-  }, [groups, mode, ready, select]);
+    if (!map || !ready) return;
+    const data: GeoJSON.FeatureCollection = {
+      type: 'FeatureCollection',
+      features: groups.map((group, i) => ({
+        type: 'Feature',
+        properties: { i, colour: mode === 'locate' ? styleFor(pinKey(group[0]!)).colour : '#ffd27a' },
+        geometry: { type: 'Point', coordinates: [group[0]!.lng, group[0]!.lat] },
+      })),
+    };
+    const source = map.getSource('pins') as { setData?: (d: GeoJSON.FeatureCollection) => void } | undefined;
+    if (source?.setData) { source.setData(data); return; }
+    map.addSource('pins', { type: 'geojson', data });
+    map.addLayer({ id: 'pins-glow', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 4, 6, 7], 'circle-color': ['get', 'colour'], 'circle-opacity': 0.3, 'circle-blur': 0.8 } });
+    map.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2, 6, 3.5], 'circle-color': ['get', 'colour'], 'circle-stroke-width': 0.75, 'circle-stroke-color': '#fff7e6' } });
+    // A wider invisible ring so a small dot is still easy to tap.
+    map.addLayer({ id: 'pins-hit', type: 'circle', source: 'pins', paint: { 'circle-radius': 12, 'circle-opacity': 0 } });
+    map.on('click', 'pins-hit', (event) => {
+      const i = Number(event.features?.[0]?.properties?.i);
+      const group = groupsRef.current[i];
+      if (!group) return;
+      if (modeRef.current === 'hero') setMode('locate');
+      selectRef.current(group);
+    });
+    map.on('mouseenter', 'pins-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'pins-hit', () => { map.getCanvas().style.cursor = ''; });
+  }, [groups, mode, ready]);
 
   const current = selected ? selected.group[selected.index] : null;
   const activeLevel = LEVELS.find((item) => item.key === level1);

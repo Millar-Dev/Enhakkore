@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { GLOBAL_COURSES, GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey, slugify } from '@enhakkore/shared';
 import { resetGamingMembersCache } from '../src/services/gamingUnlock';
-import { runGlobalCommunitiesOnce } from '../src/services/globalCommunities';
+import { mergeEntertainment, runGlobalCommunitiesOnce } from '../src/services/globalCommunities';
 import { getSettings, saveSettingsGroup } from '../src/services/settings';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
@@ -51,20 +51,42 @@ describe('R26 worldwide and course communities', () => {
     }
   });
 
-  test('entertainment has one worldwide community per main category, including Swahili entertainment, with no invented members', async () => {
+  test('entertainment has exactly one worldwide community per category, with no groups and no invented members', async () => {
+    const names = GLOBAL_ENTERTAINMENT.map((s) => s.name);
+    assert.ok(names.includes('Movie and TV Series Community') && names.includes('Anime and Manga Community'));
     for (const spec of GLOBAL_ENTERTAINMENT) {
+      assert.equal(spec.groups.length, 0, spec.name);
       const c = await prisma.community.findUnique({ where: { defaultKey: globalKey('ENT', spec.key) }, include: { _count: { select: { groups: true, members: true } } } });
       assert.ok(c, spec.name);
-      assert.equal(c!._count.groups, spec.groups.length);
+      assert.equal(c!._count.groups, 0);
       assert.ok(c!._count.members <= 1, 'only the Enhakkore account');
     }
-    const swahili = await prisma.community.findUnique({ where: { defaultKey: globalKey('ENT', 'swahili') } });
-    assert.match(swahili!.name, /Swahili/);
     const list = await api.request('GET', '/public/xp/communities?section=ENTERTAINMENT&country=TZ');
     assert.equal(list.status, 200);
-    const names = list.body.items.map((c: { name: string }) => c.name);
-    assert.ok(names.includes('Anime & Manga') && names.includes('TV Series'), 'worldwide ones show in every country');
-    assert.ok(!names.some((n: string) => / Community$/.test(n) && /Free Fire|eFootball|PUBG/.test(n)), 'game communities stay in the Gaming Hub');
+    const shown = list.body.items.map((c: { name: string }) => c.name);
+    assert.ok(shown.includes('Anime and Manga Community'), 'worldwide ones show in every country');
+    assert.ok(!shown.some((n: string) => / Community$/.test(n) && /Free Fire|eFootball|PUBG/.test(n)), 'game communities stay in the Gaming Hub');
+  });
+
+  test('older entertainment communities and groups are merged: members join the one community, the rest is hidden, and no new groups', async () => {
+    const stamp = Date.now();
+    const movies = await prisma.category.findFirstOrThrow({ where: { OR: [{ name: 'Movies & Cinema' }, { slug: 'movies-cinema' }] } });
+    const fan = await api.register('r26fan');
+    const member = { id: fan.id };
+    const old = await prisma.community.create({ data: { slug: `r26-old-${stamp}`, name: `Old Movies ${stamp}`, kind: 'COMMUNITY', categoryId: movies.id, status: 'PUBLISHED', members: { create: { userId: member.id, role: 'MEMBER', status: 'ACTIVE' } } } });
+    const group = await prisma.community.create({ data: { slug: `r26-oldg-${stamp}`, name: `Old Group ${stamp}`, kind: 'GROUP', parentId: old.id, categoryId: movies.id, status: 'PUBLISHED' } });
+    const r = await mergeEntertainment();
+    assert.equal(r.error, null);
+    const main = await prisma.community.findUniqueOrThrow({ where: { defaultKey: globalKey('ENT', 'movies') } });
+    assert.equal(main.name, 'Movie and TV Series Community');
+    assert.ok(await prisma.communityMember.findFirst({ where: { communityId: main.id, userId: member.id, status: 'ACTIVE' } }), 'member moved over');
+    for (const id of [old.id, group.id]) assert.equal((await prisma.community.findUniqueOrThrow({ where: { id } })).status, 'ARCHIVED');
+    const make = await api.request('POST', `/community/xp/communities/${main.slug}/groups`, { token: fan.token, body: { name: 'Horror fans', summary: 'Horror films and series.', coverImage: '/media/gaming/gaming-hero.jpg', logoUrl: '/brand/refined/enhakkore-icon-192.png' } });
+    assert.equal(make.status, 409);
+    const detail = await api.request('GET', `/public/xp/communities/${main.slug}`);
+    assert.equal(detail.body.community.noGroups, true);
+    const again = await mergeEntertainment();
+    assert.equal(again.moved, 0);
   });
 
   test('Tanzanian course communities by sector, with the college list', async () => {

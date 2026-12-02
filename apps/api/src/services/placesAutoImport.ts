@@ -8,7 +8,9 @@ import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
 import { runWorldClubsOnce } from './worldClubs';
 import { ensureTopicGroups, fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
-import { runGlobalCommunitiesOnce } from './globalCommunities';
+import { mergeEntertainment, runGlobalCommunitiesOnce } from './globalCommunities';
+
+const ENT_MERGE_KEY = 'experiences.entertainmentMerge.v1';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -210,6 +212,11 @@ async function communitiesWhileUnfinished() {
     const r = await runDefaultCommunitiesOnce(6);
     await ensureTopicGroups(12);
     await runGlobalCommunitiesOnce(8);
+    // One community per Entertainment category: merge the older ones once.
+    if (!(await readJsonSetting<{ at?: string }>(ENT_MERGE_KEY, {})).at) {
+      const m = await mergeEntertainment();
+      if (!m.error) await writeJsonSetting(ENT_MERGE_KEY, { at: new Date().toISOString(), ...m });
+    }
     if (r.remaining === 0) {
       if (!coversRechecked) { coversRechecked = true; await recheckCovers(); }
       await fillMissingCovers(6);
