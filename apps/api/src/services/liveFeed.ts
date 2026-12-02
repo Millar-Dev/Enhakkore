@@ -1,5 +1,5 @@
 import { emitSports, watchedSportsRooms } from '../realtime/socket';
-import { liveFixtures, matchDetail, sportLive, sportsConnected, type Fixture } from './liveSports';
+import { liveFixtures, matchDetail, quota, sportLive, sportsConnected, type Fixture } from './liveSports';
 
 /**
  * Real-time scores. While anyone is watching, the server asks the provider
@@ -28,7 +28,20 @@ export async function pushLive(sport: string, items: Fixture[]) {
   if (changed.length || ended.length || !before.size) emitSports(`live:${sport}`, 'scores', { sport, items, changed: changed.map((f) => f.id), goals, ended, at: new Date().toISOString() });
 }
 
+/**
+ * How often live scores may be asked for, so watching never uses up the
+ * plan's day: at most 40% of the daily allowance goes to live updates
+ * (a 100-a-day plan refreshes about every 36 minutes; a 7,500-a-day plan
+ * every 15 seconds).
+ */
+export function liveSpacingMs(base: number) {
+  if (!quota.perDay) return base;
+  return Math.max(base, Math.ceil((86_400_000 / (quota.perDay * 0.4)) / 1000) * 1000);
+}
+
 let running = false;
+let lastRun = 0;
+let baseInterval = 15_000;
 export async function liveTick() {
   if (running || !sportsConnected()) return;
   running = true;
@@ -53,5 +66,11 @@ export async function liveTick() {
 let timer: NodeJS.Timeout | null = null;
 export function startLiveFeed(intervalMs = Number(process.env.LIVE_SCORES_INTERVAL_MS) || 15_000) {
   if (timer) return;
-  timer = setInterval(() => void liveTick(), intervalMs);
+  baseInterval = intervalMs;
+  timer = setInterval(() => {
+    // The timer keeps to the plan's allowance; a direct call (tests) always runs.
+    if (Date.now() - lastRun < liveSpacingMs(baseInterval) - 500) return;
+    lastRun = Date.now();
+    void liveTick();
+  }, intervalMs);
 }

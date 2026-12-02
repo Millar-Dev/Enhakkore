@@ -18,12 +18,49 @@ let http: Fetch = (...args) => fetch(...args);
 export function setSportsFetch(next: Fetch | null) {
   http = next ?? ((...args) => fetch(...args));
   cache.clear();
+  recent.length = 0;
+  pausedUntil = 0;
+  quota.perMinute = null;
+  quota.perDay = null;
+  quota.remainingToday = null;
 }
 export const sportsConnected = () => !!process.env.API_FOOTBALL_KEY;
 
 export class SportsUnavailable extends Error {}
 
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
+
+/**
+ * The plan's limits, as the provider reports them on every answer
+ * (per minute and per day). Requests are kept under them: when the minute's
+ * or the day's allowance is used up, callers get the last good answer or
+ * "not available", instead of the provider refusing and the page going blank.
+ */
+export const quota = { perMinute: null as number | null, perDay: null as number | null, remainingToday: null as number | null };
+const recent: number[] = [];
+/** After the provider refuses (limit reached, account paused), stay quiet for a while instead of retrying. */
+let pausedUntil = 0;
+let lastSent = 0;
+function headerNumber(r: Response, ...names: string[]) {
+  for (const n of names) {
+    const v = r.headers?.get?.(n);
+    if (v != null && v !== '' && Number.isFinite(Number(v))) return Number(v);
+  }
+  return null;
+}
+function allowanceLeft() {
+  const now = Date.now();
+  while (recent.length && now - recent[0]! > 60_000) recent.shift();
+  if (now < pausedUntil) return false;
+  // The limit the provider reported, else one set by hand, else the free plan's 10 a minute.
+  const fallback = process.env.NODE_ENV === 'test' ? null : 10;
+  const perMinute = quota.perMinute ?? (Number(process.env.SPORTS_REQUESTS_PER_MINUTE) || fallback);
+  if (perMinute && recent.length >= perMinute) return false;
+  // Never more than one request at a time to the provider within a second (no bursts).
+  if (process.env.NODE_ENV !== 'test' && recent.length && now - recent[recent.length - 1]! < 1_000) return false;
+  if (quota.remainingToday !== null && quota.remainingToday <= 0) return false;
+  return true;
+}
 export async function providerGet<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
   return get<T>(path, ttlSeconds, base);
 }
@@ -32,6 +69,16 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
   const key = `${base}${path}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  // No bursts: at most one request a second to the provider (waits up to a second).
+  if (process.env.NODE_ENV !== 'test') {
+    while (Date.now() - lastSent < 1_000) await new Promise((r) => setTimeout(r, 1_000 - (Date.now() - lastSent) + 5));
+    lastSent = Date.now();
+  }
+  if (!allowanceLeft()) {
+    if (hit) return hit.value as T;
+    throw new SportsUnavailable('The live sports plan’s request allowance is used up for now. Try again shortly.');
+  }
+  recent.push(Date.now());
   let response: Response;
   try {
     response = await http(`${base}${path}`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
@@ -39,9 +86,16 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
     if (hit) return hit.value as T; // the provider is unreachable: last good answer
     throw new SportsUnavailable(`The live sports service did not answer (${(error as Error).message}).`);
   }
+  const perMinute = headerNumber(response, 'x-ratelimit-limit');
+  const perDay = headerNumber(response, 'x-ratelimit-requests-limit');
+  const remainingToday = headerNumber(response, 'x-ratelimit-requests-remaining');
+  if (perMinute) quota.perMinute = perMinute;
+  if (perDay) quota.perDay = perDay;
+  if (remainingToday !== null) quota.remainingToday = remainingToday;
   const body = (await response.json().catch(() => ({}))) as { response?: T; errors?: unknown };
   const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors as object).length);
   if (!response.ok || errors || body.response === undefined) {
+    if (process.env.NODE_ENV !== 'test') pausedUntil = Date.now() + 10 * 60_000;
     if (hit) return hit.value as T;
     throw new SportsUnavailable(`The live sports service refused the request${errors ? `: ${JSON.stringify(body.errors).slice(0, 160)}` : ''}.`);
   }
@@ -78,6 +132,9 @@ async function providerIdFor(slug: string): Promise<number | null> {
   return id;
 }
 
+/** The last good answer for each league, so a busy minute never blanks the list. */
+const lastLeague = new Map<string, LeagueInfo>();
+
 export async function leagueInfo(slug: string): Promise<LeagueInfo> {
   const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
   if (!l) throw new SportsUnavailable('Unknown league.');
@@ -85,11 +142,19 @@ export async function leagueInfo(slug: string): Promise<LeagueInfo> {
   if (!id) return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null };
   const [info] = await get<ProviderLeague[]>(`/leagues?id=${id}`, 86_400);
   const season = info?.seasons.find((s) => s.current)?.year ?? info?.seasons.at(-1)?.year ?? null;
-  return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id, season, logo: info?.league.logo ?? null };
+  const out = { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id, season, logo: info?.league.logo ?? null };
+  lastLeague.set(slug, out);
+  return out;
 }
 
+/** One league after another, so the plan's per-minute limit is respected. */
 export async function allLeagues() {
-  return Promise.all(FOOTBALL_LEAGUES.map((l) => leagueInfo(l.slug).catch(() => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null }) as LeagueInfo)));
+  const out: LeagueInfo[] = [];
+  for (let i = 0; i < FOOTBALL_LEAGUES.length; i += 1) {
+    const batch = FOOTBALL_LEAGUES.slice(i, i + 1);
+    out.push(...(await Promise.all(batch.map((l) => leagueInfo(l.slug).catch(() => lastLeague.get(l.slug) ?? ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null } as LeagueInfo))))));
+  }
+  return out;
 }
 
 /* -------------------------------- Fixtures -------------------------------- */
