@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Experiences management in the existing Admin Dashboard: communities and
@@ -123,7 +124,7 @@ function Suggestions() {
         <ul className="mt-3 space-y-3">
           {rows.map((s) => (
             <li key={s.id} className="rounded-xl border border-line p-3 text-sm">
-              <p className="font-semibold">{s.name} <span className="font-normal text-ink-muted">· {s.interest} · {s.section} · {s.country ?? '—'} · by {s.by} · {new Date(s.createdAt).toLocaleDateString()}</span></p>
+              <p className="font-semibold">{s.name} <span className="font-normal text-ink-muted">· {s.interest} · {s.section} · {s.country ?? '🌍 Worldwide'} · by {s.by} · {new Date(s.createdAt).toLocaleDateString()}</span></p>
               <p className="mt-1">{s.reason}</p>
               {s.details && <p className="mt-1 text-ink-muted">{s.details}</p>}
               {s.status === 'PENDING' ? (
@@ -165,7 +166,7 @@ function Clubs() {
       {edit && (
         <div className="mt-3 grid gap-2 rounded-xl border border-line p-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Official name<input className="field" value={edit.name ?? ''} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></label>
-          <label className="grid gap-1 text-sm font-semibold">Country<select className="field" value={edit.countryCode ?? ''} onChange={(e) => setEdit({ ...edit, countryCode: e.target.value })}><option value="">—</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-semibold">Country<Select className="field" value={edit.countryCode ?? ''} onChange={(e) => setEdit({ ...edit, countryCode: e.target.value })}><option value="">—</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></label>
           <label className="grid gap-1 text-sm font-semibold">Logo URL<input className="field" value={edit.logoUrl ?? ''} onChange={(e) => setEdit({ ...edit, logoUrl: e.target.value })} placeholder="Only with the club’s permission" /></label>
           <label className="grid gap-1 text-sm font-semibold">Official website<input className="field" value={edit.website ?? ''} onChange={(e) => setEdit({ ...edit, website: e.target.value })} /></label>
           <label className="grid gap-1 text-sm font-semibold">Founded<input className="field" type="number" value={edit.founded ?? ''} onChange={(e) => setEdit({ ...edit, founded: e.target.value ? Number(e.target.value) : null })} /></label>
@@ -173,7 +174,7 @@ function Clubs() {
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Description<textarea className="field" rows={3} value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></label>
           <fieldset className="sm:col-span-2"><legend className="text-sm font-semibold">Leagues & competitions</legend><div className="mt-1 flex flex-wrap gap-2">{leagues.map((l) => <label key={l.slug} className={`chip cursor-pointer ${edit.leagues?.includes(l.slug) ? 'chip-active' : ''}`}><input type="checkbox" className="sr-only" checked={!!edit.leagues?.includes(l.slug)} onChange={(e) => setEdit({ ...edit, leagues: e.target.checked ? [...(edit.leagues ?? []), l.slug] : (edit.leagues ?? []).filter((x) => x !== l.slug) })} />{l.shortName ?? l.name}</label>)}</div></fieldset>
           <label className="flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" className="h-5 w-5" checked={!!edit.verified} onChange={(e) => setEdit({ ...edit, verified: e.target.checked })} /> Verified (identity checked)</label>
-          <label className="grid gap-1 text-sm font-semibold">Status<select className="field" value={edit.status ?? 'DRAFT'} onChange={(e) => setEdit({ ...edit, status: e.target.value })}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></select></label>
+          <label className="grid gap-1 text-sm font-semibold">Status<Select className="field" value={edit.status ?? 'DRAFT'} onChange={(e) => setEdit({ ...edit, status: e.target.value })}><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="ARCHIVED">Archived</option></Select></label>
           <div className="flex gap-2 sm:col-span-2"><button type="button" onClick={() => void save()} className={btn.primary}>Save</button><button type="button" onClick={() => setEdit(null)} className={btn.secondary}>Cancel</button></div>
         </div>
       )}

@@ -10,6 +10,7 @@ import { downloadCsv } from '@/lib/download';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -116,8 +117,8 @@ export default function FinancePage() {
             </Panel>
           )}
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <select className="field" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option><option value="REFUND">Refund</option></select>
-            <select className="field" value={filters.division} onChange={(event) => setFilters({ ...filters, division: event.target.value })}><option value="">All divisions</option>{Object.entries(DIVISION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select>
+            <Select className="field" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option><option value="REFUND">Refund</option></Select>
+            <Select className="field" value={filters.division} onChange={(event) => setFilters({ ...filters, division: event.target.value })}><option value="">All divisions</option>{Object.entries(DIVISION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
             <input className="field" placeholder="Currency (e.g. TZS)" value={filters.currency} onChange={(event) => setFilters({ ...filters, currency: event.target.value.toUpperCase() })} />
             <input className="field" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
             <input className="field" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />

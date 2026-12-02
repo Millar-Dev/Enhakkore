@@ -5,6 +5,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { apiGet } from '@/lib/api';
 import { RecommendedRow } from './XpClient';
 import { CATEGORY, CommunityTile, DiscoverMore, PRIMARY, ROW_ITEM, SECONDARY, SECTION_PATH, SubTiles, XpCard, XpEmpty, XpIntro, XpRow, XpSearch, type CommunityTileData, type XpRows } from './XpUI';
+import { Select } from '@/components/ui/Select';
 
 interface SectionData extends XpRows { section: string; subcategories: { id: string; name: string; slug: string }[] }
 interface CommunityList { items: CommunityTileData[]; featured: CommunityTileData[]; recommended: CommunityTileData[]; popular: CommunityTileData[] }
@@ -59,10 +60,10 @@ export async function SectionPage({ section, params }: { section: string; params
               hidden={{ category: params.category }}
               filters={
                 <label className="grid gap-1 text-sm font-semibold">{section === 'EVENTS' ? 'Event category' : 'Category'}
-                  <select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                  <Select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
                     <option value="">All</option>
                     {subs.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-                  </select>
+                  </Select>
                 </label>
               }
             />
@@ -172,7 +173,7 @@ export async function SectionPage({ section, params }: { section: string; params
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{communities.items.slice(0, 9).map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
               ) : (
                 <XpEmpty title="No community here yet" body="Can’t find the community you’re looking for? Suggest one — the Enhakkore team reviews every suggestion.">
-                  <Link href={`/experiences/suggest?section=${section}`} className={PRIMARY}>Suggest a Community</Link>
+                  <Link href={`/experiences/suggest?section=${section}`} className={PRIMARY}>Request a Community</Link>
                 </XpEmpty>
               )}
             </section>
@@ -183,7 +184,7 @@ export async function SectionPage({ section, params }: { section: string; params
               { href: '/experiences/discover?near=1', title: 'Nearby', body: `Find ${c.short.toLowerCase()} near you`, icon: '📍', tone: 'bg-[#fff0f4]' },
               section === 'EVENTS' || section === 'NIGHTLIFE'
                 ? { href: '/experiences/communities', title: 'Communities', body: 'Join interest-based communities', icon: '👥', tone: 'bg-[#eef5ff]' }
-                : { href: `/experiences/suggest?section=${section}`, title: 'Suggest a Community', body: 'Can’t find yours? Tell us.', icon: '💡', tone: 'bg-[#eef5ff]' },
+                : { href: `/experiences/suggest?section=${section}`, title: 'Request a Community', body: 'Can’t find yours? Tell us.', icon: '💡', tone: 'bg-[#eef5ff]' },
               { href: createHref, title: createLabel, body: section === 'SPORTS' ? 'Organise one from your group' : section === 'NIGHTLIFE' ? 'Publish instantly — no approval wait' : section === 'EVENTS' ? 'Publish your event' : 'Host something with your group', icon: '➕', tone: 'bg-[#ecfbf1]' },
             ]}
           />

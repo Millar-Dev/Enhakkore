@@ -211,17 +211,19 @@ export function GamingCardView({ card, footer }: { card: GamingCardData; footer?
 
 export interface GameCommunityData { slug: string; name: string; summary: string | null; coverImage: string | null; members: number; groups?: number; official?: boolean; joinMode?: string; game: { name: string; slug: string; group?: string | null } | null }
 
-/** A game's community: its art, name, genre and real member count. */
+/** A game's community, in the same tile as every community on Experiences: picture, name, genre and real member count. */
 export function GameCommunityCard({ c }: { c: GameCommunityData }) {
   return (
-    <Link href={`/experiences/communities/${c.slug}`} className="zone-card group flex items-center gap-3 p-2.5 hover:-translate-y-0.5 focus-visible:border-zone-cyan">
+    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#222] shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
       <GameArt name={c.game?.name ?? c.name} slug={c.game?.slug ?? c.slug} coverImage={c.coverImage} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" />
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5"><span className="truncate font-bold text-white">{c.name}</span>{c.official && <span title="Run by Enhakkore" className="shrink-0 text-xs text-zone-cyan">✔</span>}</span>
-        <span className="block text-[0.72rem] text-white/60">{[c.game?.group, `${c.members.toLocaleString()} member${c.members === 1 ? '' : 's'}`, typeof c.groups === 'number' && c.groups ? `${c.groups} groups` : null].filter(Boolean).join(' · ')}</span>
-        {c.summary && <span className="mt-0.5 line-clamp-1 block text-[0.72rem] text-white/50">{c.summary}</span>}
+      <span className="min-w-0">
+        <span className="flex items-center gap-1 text-[1rem] font-bold leading-tight">
+          <span className="truncate">{c.name}</span>
+          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#f59e0b] text-[0.6rem] text-white">✓</span>}
+        </span>
+        <span className="block truncate text-[0.8125rem] text-[#717171]">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[0.8125rem] font-semibold text-[#484848]">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>
       </span>
-      <span aria-hidden className="shrink-0 text-lg text-white/40 group-hover:text-zone-cyan">›</span>
     </Link>
   );
 }

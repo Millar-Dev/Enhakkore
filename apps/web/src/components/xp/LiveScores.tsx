@@ -214,7 +214,7 @@ export function MatchCentre({ id }: { id: string }) {
   const homeId = f.home.id;
   return (
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
-      <section className="relative overflow-hidden rounded-b-[1.75rem] bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+      <section className="relative overflow-hidden bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12,#0c3a1b)]" />
         <div className="relative mx-auto max-w-3xl text-center">
           <Link href={f.league.slug ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="text-xs font-semibold text-white/80">{f.league.name}{f.league.round ? ` · ${f.league.round}` : ''}</Link>

@@ -626,6 +626,17 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R27 — Modern dropdowns, Around you, community requests, admin look
+
+- `apps/web/src/components/ui/Select.tsx`: drop-in replacement for native `<select>` (options as children, hidden input for forms, portal popover, search, keyboard). Used everywhere; `form.tsx` imports it as `UiSelect`.
+- `POST /auth/register` requires `country`. `GET /public/xp/around-me` returns `{place, items, inCity}` from the viewer’s country/city; `AroundYouRow` on the home page.
+- Suggestions accept `section: GAMING` and `countryCode: WORLD`; accepting creates `scope: GLOBAL` communities, GAMING ones linked to the game category.
+- Bootstrap once-steps `community-names.v27` (drops the “Enhakkore ” prefix from names, slugs kept) and `gaming-games.v27` (adds GTA 6).
+- Gaming Hub removed from the Account Centre; `GameCommunityCard` uses the Experiences tile look.
+- `.admin-theme` tokens + `AdminShell` restyle (white/pink). `.bleed` utility for full-width hero bands (XpIntro, home globe hero, league heroes).
+- Nia: hides on scroll (back after 2 s), hold-to-move 1 s.
+- Tests: `apps/api/tests/r27.test.ts`; full suite 275/275 on SQLite and PostgreSQL.
+
 ## R26 — Worldwide & course communities, communities-first Gaming Hub, Get Started, new home
 
 - **Data** (no migration): `packages/shared/src/globalCommunities.ts` — `GLOBAL_ENTERTAINMENT` (incl. `swahili`), `GAME_COMMUNITY_GROUPS`, `COURSE_COMMUNITY_GROUPS`, `TZ_COURSE_SECTORS`, `TZ_INSTITUTIONS`, `globalKey()`/`courseKey()`, `ONBOARDING_INTERESTS`. `services/globalCommunities.ts` `runGlobalCommunitiesOnce(batch)` creates one GLOBAL community per enabled game, the entertainment ones and the TZ course communities (scope COUNTRY, category Study Groups) with topic groups, idempotent via `defaultKey`; state in setting `experiences.global`. Called from `placesAutoImport` and `/cc/xp/defaults/run` (returns `global`).

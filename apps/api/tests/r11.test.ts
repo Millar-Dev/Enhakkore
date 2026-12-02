@@ -12,7 +12,7 @@ const stamp = Date.now().toString(36).slice(-5);
 let n = 0;
 async function member(prefix: string) {
   n += 1;
-  const r = await api.request('POST', '/auth/register', { body: { name: `${prefix} Person`, email: `${prefix}-${stamp}-${n}@test.local`, password: 'TestPass-123', acceptedTerms: true, dateOfBirth: '1994-04-04', username: `${prefix}_${stamp}${n}`.slice(0, 20) } });
+  const r = await api.request('POST', '/auth/register', { body: { name: `${prefix} Person`, email: `${prefix}-${stamp}-${n}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1994-04-04', username: `${prefix}_${stamp}${n}`.slice(0, 20) } });
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return { token: r.body.token as string, id: r.body.user.id as string };
 }

@@ -50,8 +50,6 @@ export default function AccountHome() {
         { href: '/account/experiences#registrations', label: 'My registrations', icon: '📝', body: 'Activities, sessions, events and tournaments you registered for.' },
         { href: '/account/experiences#communities', label: 'My communities', icon: '👥', body: 'Communities you belong to.' },
         { href: '/account/study-groups', label: 'My study groups', icon: '📚', body: 'Your study group conversations, Discover and create.' },
-        { href: '/account/gaming', label: 'Gaming Hub', icon: '🎮', body: 'My Tournaments and Game Friends.', badge: 'New' },
-        { href: '/account/gaming?tab=friends&view=squads', label: 'My teams', icon: '🛡️', body: 'Squads, guilds and teams.' },
         { href: '/account/experiences#plans', label: 'My event plans', icon: '🎉', body: 'Events you asked Enhakkore to plan.' },
       ],
     },

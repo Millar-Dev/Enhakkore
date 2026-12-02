@@ -175,7 +175,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
           <p className="mt-1 text-sm text-[#717171]">{club ? 'No community is linked to this club yet.' : 'Try another sport or country, or clear the filters.'}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {anyFilter && <button type="button" onClick={() => p.set({ sport: '', club: '', country: '', q: '' })} className="inline-flex min-h-11 items-center rounded-full border border-[#222] px-5 text-sm font-bold">Clear filters</button>}
-            <Link href="/experiences/suggest?section=SPORTS" className="inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Suggest a Community</Link>
+            <Link href="/experiences/suggest?section=SPORTS" className="inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Request a Community</Link>
           </div>
         </div>
       ) : (

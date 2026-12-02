@@ -8,6 +8,7 @@ import { Avatar, EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
 import { MyGamingCards, MyGuilds, MyMatches } from '@/components/gaming/HubClient';
+import { Select } from '@/components/ui/Select';
 
 interface Registered { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: 'UPCOMING' | 'CURRENT' | 'COMPLETED'; reference: string; teamName: string | null; nextMatch: { round: number; stage: string } | null; played: number; won: number; result: string | null }
 interface Created { slug: string; title: string; game: string | null; startsAt: string | null; status: string; phase: string; entries: number; slots: number | null; checked: boolean; registrationRestricted: boolean }
@@ -370,16 +371,16 @@ function SquadsAndGuilds() {
         <label className="grid gap-1 text-sm font-semibold">Main game<input maxLength={60} value={form.game} onChange={(event) => setForm((f) => ({ ...f, game: event.target.value }))} className="field" placeholder="Free Fire, eFootball…" /></label>
         {form.kind === 'SQUAD' && guilds.length > 0 && (
           <label className="grid gap-1 text-sm font-semibold">Inside a guild (optional)
-            <select value={form.guildSlug} onChange={(event) => setForm((f) => ({ ...f, guildSlug: event.target.value }))} className="field"><option value="">Independent squad</option>{guilds.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select>
+            <Select value={form.guildSlug} onChange={(event) => setForm((f) => ({ ...f, guildSlug: event.target.value }))} className="field"><option value="">Independent squad</option>{guilds.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select>
           </label>
         )}
         <label className="grid gap-1 text-sm font-semibold">Description<textarea maxLength={1000} rows={2} value={form.description} onChange={(event) => setForm((f) => ({ ...f, description: event.target.value }))} className="field" /></label>
         <label className="grid gap-1 text-sm font-semibold">Who can join
-          <select value={form.privacy} onChange={(event) => setForm((f) => ({ ...f, privacy: event.target.value }))} className="field"><option value="PUBLIC">Anyone can join</option><option value="INVITE">Invitation only</option></select>
+          <Select value={form.privacy} onChange={(event) => setForm((f) => ({ ...f, privacy: event.target.value }))} className="field"><option value="PUBLIC">Anyone can join</option><option value="INVITE">Invitation only</option></Select>
         </label>
         {form.privacy === 'PUBLIC' && (
           <label className="grid gap-1 text-sm font-semibold">When someone taps Join
-            <select value={form.joinMode} onChange={(event) => setForm((f) => ({ ...f, joinMode: event.target.value }))} className="field"><option value="INSTANT">Accept automatically — straight to the team chat</option><option value="APPROVAL">I approve each person first</option></select>
+            <Select value={form.joinMode} onChange={(event) => setForm((f) => ({ ...f, joinMode: event.target.value }))} className="field"><option value="INSTANT">Accept automatically — straight to the team chat</option><option value="APPROVAL">I approve each person first</option></Select>
           </label>
         )}
         <button className="h-12 rounded-full bg-acacia-600 text-sm font-bold text-white">Create</button>
@@ -507,11 +508,11 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
           {error && <p role="status" className="text-sm text-ink-soft">{error}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold">Game<input required minLength={2} maxLength={60} value={form.game} onChange={(event) => setForm((f) => ({ ...f, game: event.target.value }))} className="field" placeholder="Free Fire" /></label>
-            <label className="grid gap-1 text-sm font-semibold">Platform<select value={form.platform} onChange={(event) => setForm((f) => ({ ...f, platform: event.target.value }))} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</select></label>
+            <label className="grid gap-1 text-sm font-semibold">Platform<Select value={form.platform} onChange={(event) => setForm((f) => ({ ...f, platform: event.target.value }))} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</Select></label>
             <label className="grid gap-1 text-sm font-semibold">Players needed<input type="number" min={1} max={10} value={form.slotsNeeded} onChange={(event) => setForm((f) => ({ ...f, slotsNeeded: Number(event.target.value) }))} className="field" /></label>
-            <label className="grid gap-1 text-sm font-semibold">Play style<select value={form.playStyle} onChange={(event) => setForm((f) => ({ ...f, playStyle: event.target.value }))} className="field">{PLAY_STYLES.map((p) => <option key={p}>{p}</option>)}</select></label>
+            <label className="grid gap-1 text-sm font-semibold">Play style<Select value={form.playStyle} onChange={(event) => setForm((f) => ({ ...f, playStyle: event.target.value }))} className="field">{PLAY_STYLES.map((p) => <option key={p}>{p}</option>)}</Select></label>
             {mode === 'NEARBY' && <label className="grid gap-1 text-sm font-semibold">Approximate meeting area (optional)<input maxLength={120} value={form.meetingArea} onChange={(event) => setForm((f) => ({ ...f, meetingArea: event.target.value }))} className="field" placeholder="near Mlimani City food court" /><span className="text-xs font-normal text-ink-muted">A public place by name — no addresses, coordinates or map pins.</span></label>}
-            <label className="grid gap-1 text-sm font-semibold">Expires after<select value={form.minutes} onChange={(event) => setForm((f) => ({ ...f, minutes: Number(event.target.value) }))} className="field">{(mode === 'NEARBY' ? [5, 10, 15, 30, 60] : [10, 30, 60, 180, 720, 1440]).map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`}</option>)}</select></label>
+            <label className="grid gap-1 text-sm font-semibold">Expires after<Select value={form.minutes} onChange={(event) => setForm((f) => ({ ...f, minutes: Number(event.target.value) }))} className="field">{(mode === 'NEARBY' ? [5, 10, 15, 30, 60] : [10, 30, 60, 180, 720, 1440]).map((m) => <option key={m} value={m}>{m < 60 ? `${m} minutes` : `${m / 60} hour${m > 60 ? 's' : ''}`}</option>)}</Select></label>
           </div>
           <label className="grid gap-1 text-sm font-semibold">Message (optional)<input maxLength={300} value={form.message} onChange={(event) => setForm((f) => ({ ...f, message: event.target.value }))} className="field" placeholder="Need two more for a squad match" /></label>
           <button className="h-12 rounded-full bg-zone-cyan text-sm font-bold text-acacia-700">{mode === 'EXTERNAL' ? 'Create link' : 'Send invitation'}</button>

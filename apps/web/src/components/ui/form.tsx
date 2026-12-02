@@ -3,6 +3,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 import { useId } from 'react';
 import { cx } from './index';
+import { Select as UiSelect } from '@/components/ui/Select';
 
 /* ==========================================================================
    Form controls
@@ -132,7 +133,7 @@ export function Select({
     <Field label={label} hint={hint} error={error} required={props.required} className={containerClassName}>
       {({ id, describedBy, invalid }) => (
         <div className="relative">
-          <select
+          <UiSelect
             id={id}
             aria-describedby={describedBy}
             aria-invalid={invalid || undefined}
@@ -140,7 +141,7 @@ export function Select({
             {...props}
           >
             {children}
-          </select>
+          </UiSelect>
           <svg
             className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-ink-muted"
             width="14"

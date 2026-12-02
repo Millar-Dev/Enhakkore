@@ -9,6 +9,7 @@ import { useSession } from '@/lib/session';
 import { BASE, Chips, FixtureCard, Hero, ResultCard, flag, useReminders } from './LeaguesHub';
 import { Loading, type Fixture } from './LiveSports';
 import { sportsSocket } from './LiveScores';
+import { Select } from '@/components/ui/Select';
 
 interface Data {
   competition: { slug: string; name: string; kindLabel: string; kind: string; countryCode: string | null; region: string | null; summary: string | null; description: string | null; logo: string | null; status: string; teams: number | null };
@@ -86,8 +87,8 @@ function Organiser({ data, onChange }: { data: Data; onChange: () => Promise<voi
       </form>
       <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); void run(() => api.post(`/community/sports/competitions/${slug}/matches`, { ...m, kickoffAt: m.kickoffAt ? new Date(m.kickoffAt).toISOString() : '' }), 'Fixture added.'); }}>
         <p className="text-sm font-bold sm:col-span-2">Add a fixture</p>
-        <select value={m.homeTeamId} onChange={(e) => setM({ ...m, homeTeamId: e.target.value })} aria-label="Home team" className={field}><option value="">Home team</option>{data.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
-        <select value={m.awayTeamId} onChange={(e) => setM({ ...m, awayTeamId: e.target.value })} aria-label="Away team" className={field}><option value="">Away team</option>{data.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        <Select value={m.homeTeamId} onChange={(e) => setM({ ...m, homeTeamId: e.target.value })} aria-label="Home team" className={field}><option value="">Home team</option>{data.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
+        <Select value={m.awayTeamId} onChange={(e) => setM({ ...m, awayTeamId: e.target.value })} aria-label="Away team" className={field}><option value="">Away team</option>{data.teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select>
         <input type="datetime-local" value={m.kickoffAt} onChange={(e) => setM({ ...m, kickoffAt: e.target.value })} aria-label="Kick-off" className={field} />
         <input value={m.round} onChange={(e) => setM({ ...m, round: e.target.value })} placeholder="Round (e.g. Quarter-final)" aria-label="Round" className={field} />
         <input value={m.venue} onChange={(e) => setM({ ...m, venue: e.target.value })} placeholder="Venue" aria-label="Venue" className={`${field} sm:col-span-2`} />
@@ -160,8 +161,8 @@ export function CreateCompetition() {
           <div className="mt-1 grid gap-2 sm:grid-cols-2">{KINDS.map(([k, label, note]) => <label key={k} className={`cursor-pointer rounded-2xl border bg-white p-3 ${v.kind === k ? 'border-[#16a34a] ring-2 ring-[#16a34a]/30' : 'border-[#ddd]'}`}><input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} className="sr-only" /><span className="block font-bold">{label}</span><span className="block text-xs text-[#717171]">{note}</span></label>)}</div>
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm font-semibold">Sport<select value={v.sport} onChange={(e) => setV({ ...v, sport: e.target.value })} className={field}>{['Football', 'Basketball', 'Volleyball', 'Netball', 'Futsal', 'Rugby', 'Cricket', 'Handball', 'Other'].map((s) => <option key={s}>{s}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-semibold">Country<select value={v.countryCode} onChange={(e) => setV({ ...v, countryCode: e.target.value })} className={field}><option value="">Regional / several countries</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-semibold">Sport<Select value={v.sport} onChange={(e) => setV({ ...v, sport: e.target.value })} className={field}>{['Football', 'Basketball', 'Volleyball', 'Netball', 'Futsal', 'Rugby', 'Cricket', 'Handball', 'Other'].map((s) => <option key={s}>{s}</option>)}</Select></label>
+          <label className="grid gap-1 text-sm font-semibold">Country<Select value={v.countryCode} onChange={(e) => setV({ ...v, countryCode: e.target.value })} className={field}><option value="">Regional / several countries</option>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></label>
           <label className="grid gap-1 text-sm font-semibold">City or region<input value={v.region} onChange={(e) => setV({ ...v, region: e.target.value })} className={field} /></label>
           <label className="grid gap-1 text-sm font-semibold">Starts<input type="date" value={v.startsAt} onChange={(e) => setV({ ...v, startsAt: e.target.value })} className={field} /></label>
         </div>

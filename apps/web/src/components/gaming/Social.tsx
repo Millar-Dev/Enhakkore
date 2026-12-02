@@ -7,6 +7,7 @@ import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
+import { Select } from '@/components/ui/Select';
 
 function SignInPrompt({ next, text }: { next: string; text: string }) {
   return (
@@ -67,9 +68,9 @@ export function SessionsBrowser() {
           {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Title<input required minLength={3} maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold">Game<input required value={form.game} onChange={(e) => setForm((f) => ({ ...f, game: e.target.value }))} className="field" /></label>
-          <label className="grid gap-1 text-sm font-semibold">Platform<select value={form.platform} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-semibold">Type<select value={form.sessionType} onChange={(e) => setForm((f) => ({ ...f, sessionType: e.target.value }))} className="field">{GAMING_SESSION_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
-          <label className="grid gap-1 text-sm font-semibold">Where<select value={form.mode} onChange={(e) => setForm((f) => ({ ...f, mode: e.target.value }))} className="field"><option value="ONLINE">Online</option><option value="PHYSICAL">In person (public venue)</option></select></label>
+          <label className="grid gap-1 text-sm font-semibold">Platform<Select value={form.platform} onChange={(e) => setForm((f) => ({ ...f, platform: e.target.value }))} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</Select></label>
+          <label className="grid gap-1 text-sm font-semibold">Type<Select value={form.sessionType} onChange={(e) => setForm((f) => ({ ...f, sessionType: e.target.value }))} className="field">{GAMING_SESSION_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</Select></label>
+          <label className="grid gap-1 text-sm font-semibold">Where<Select value={form.mode} onChange={(e) => setForm((f) => ({ ...f, mode: e.target.value }))} className="field"><option value="ONLINE">Online</option><option value="PHYSICAL">In person (public venue)</option></Select></label>
           <label className="grid gap-1 text-sm font-semibold">Starts<input type="datetime-local" required value={form.startsAt} onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold">Players (including you)<input type="number" min={2} max={200} value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: Number(e.target.value) }))} className="field" /></label>
           {form.mode === 'PHYSICAL' ? <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Venue (a public place)<input required value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="field" /></label> : <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Room code / server (shown to players only)<input value={form.onlinePlatform} onChange={(e) => setForm((f) => ({ ...f, onlinePlatform: e.target.value }))} className="field" /></label>}

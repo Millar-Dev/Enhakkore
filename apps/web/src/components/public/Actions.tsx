@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { cx } from '@/components/ui';
+import { Select } from '@/components/ui/Select';
 
 /** Heart-style wishlist toggle. Signed-out visitors are sent to sign in first. */
 export function SaveButton({ itemType, itemId, className }: { itemType: string; itemId: string; className?: string }) {
@@ -206,7 +207,7 @@ export function ReportButton({ targetType, targetId }: { targetType: string; tar
         setSent(true);
       }}
     >
-      <select name="reason" className="field" required defaultValue="">
+      <Select name="reason" className="field" required defaultValue="">
         <option value="" disabled>
           Why are you reporting this?
         </option>
@@ -215,7 +216,7 @@ export function ReportButton({ targetType, targetId }: { targetType: string; tar
         <option>Spam or scam</option>
         <option>Wrong or misleading information</option>
         <option>Something else</option>
-      </select>
+      </Select>
       <textarea name="details" className="field" placeholder="Anything we should know (optional)" />
       <button className="h-10 rounded-full bg-danger text-sm font-bold text-white">Send report</button>
     </form>

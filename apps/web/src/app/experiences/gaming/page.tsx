@@ -12,7 +12,7 @@ import { DarkEmpty, GameCommunityCard, GameTile, GuildCard, HUB_BG, LockedTile, 
 
 export const metadata: Metadata = {
   title: 'Gaming Hub',
-  description: 'Enhakkore Gaming Hub — tournaments, verified guilds, gaming communities, Match Finder, sessions and leaderboards for Free Fire, PUBG Mobile, eFootball and more.',
+  description: 'Gaming Hub — game communities, tournaments, verified guilds, gaming communities, Match Finder, sessions and leaderboards for Free Fire, PUBG Mobile, eFootball and more.',
 };
 export const revalidate = 60;
 
@@ -121,12 +121,11 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-60" />
           <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_top,#05060d,rgba(5,6,13,.55)_55%,rgba(5,6,13,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_right,#05060d_10%,rgba(5,6,13,.6)_55%,transparent)]" />
           <div className="shell relative flex min-h-[min(30rem,70svh)] flex-col justify-end py-8 md:min-h-[30rem] md:justify-center md:py-16">
-            <p className="text-xs font-bold uppercase tracking-[0.25em] text-zone-cyan">Enhakkore</p>
             <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-zone-cyan to-zone-pink bg-clip-text text-transparent">Hub</span></h1>
             <p className="mt-3 max-w-lg text-base text-white/85 md:text-lg">Compete. Connect. Build. Play together.</p>
-            <div className="mt-5 grid max-w-md gap-2.5 sm:grid-cols-2">
-              <Link href="#communities" className="inline-flex h-12 items-center justify-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Find your game’s community →</Link>
-              <Link href="/account/gaming?tab=cards&new=1" className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-5 text-sm font-semibold hover:bg-white/10">Create game profile</Link>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link href="#communities" className="inline-flex h-10 items-center justify-center rounded-full bg-zone-cyan px-4 text-sm font-bold text-zone-bg">Find your game’s community →</Link>
+              <Link href="/account/gaming?tab=cards&new=1" className="inline-flex h-10 items-center justify-center rounded-full border border-white/40 px-4 text-sm font-semibold hover:bg-white/10">Create game profile</Link>
             </div>
             {hub && (hub.stats.players > 0 || hub.stats.verifiedGuilds > 0) && (
               <p className="mt-4 text-xs text-white/60">{hub.stats.players} gaming card{hub.stats.players === 1 ? '' : 's'} · {hub.stats.verifiedGuilds} verified guild{hub.stats.verifiedGuilds === 1 ? '' : 's'}</p>
@@ -175,6 +174,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           {hub?.communities.length ? (
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">{hub.communities.map((c) => <li key={c.slug}><GameCommunityCard c={{ ...c, coverImage: c.coverImage ?? covers.get(c.game?.slug ?? '') ?? null, game: c.game ? { ...c.game, group: groupOf.get(c.game.slug) ?? null } : null }} /></li>)}</ul>
           ) : <DarkEmpty title="Game communities are being set up" body="Each game gets one worldwide community. Refresh in a moment." />}
+          <p className="mt-3 text-sm text-white/70">Your game isn’t here? <Link href="/experiences/suggest?section=GAMING&scope=world" className="font-bold text-zone-cyan underline">Request a community</Link></p>
         </section>
 
         {/* Popular games: each opens its own game hub. */}

@@ -5,6 +5,7 @@ import { StartGamingCommunity } from '@/components/gaming/HubClient';
 import { DarkEmpty, FIELD, GameCommunityCard, HUB_BG, type GameCommunityData } from '@/components/gaming/HubUI';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
+import { Select } from '@/components/ui/Select';
 
 export const metadata: Metadata = { title: 'Gaming Communities — Gaming Hub', description: 'Gaming communities by game, country and city — for every game, with or without guilds.' };
 export const revalidate = 60;
@@ -29,7 +30,7 @@ export default async function GamingCommunitiesPage({ searchParams }: { searchPa
             </div>
           )}
           <form action="/experiences/gaming/communities" className="mt-4 grid gap-2 rounded-2xl border border-white/10 bg-zone-panel/80 p-3 sm:grid-cols-5">
-            <label><span className="sr-only">Game</span><select name="game" defaultValue={params.game ?? ''} className={FIELD}><option value="">All games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select></label>
+            <label><span className="sr-only">Game</span><Select name="game" defaultValue={params.game ?? ''} className={FIELD}><option value="">All games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select></label>
             <label><span className="sr-only">Search</span><input name="q" defaultValue={params.q} placeholder="Search" className={FIELD} /></label>
             <label><span className="sr-only">Country</span><input name="country" defaultValue={params.country} placeholder="Country" className={FIELD} /></label>
             <label><span className="sr-only">City</span><input name="city" defaultValue={params.city} placeholder="City" className={FIELD} /></label>
@@ -40,7 +41,8 @@ export default async function GamingCommunitiesPage({ searchParams }: { searchPa
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {list.items.map((c) => <li key={c.slug}><GameCommunityCard c={c} /></li>)}
               </ul>
-            ) : <DarkEmpty title="No gaming communities match yet" body="Start the first one below." />}
+            ) : <DarkEmpty title="No gaming communities match yet" body="Request it, or start a local one below." />}
+            <p className="mt-3 text-sm text-white/70">Your game isn’t listed? <Link href="/experiences/suggest?section=GAMING&scope=world" className="font-bold text-zone-cyan underline">Request a community</Link> — the team reviews every request.</p>
           </div>
           <section id="start" className="mt-10 scroll-mt-24 max-w-3xl">
             <h2 className="mb-1 text-xl font-bold">Start a local gaming community</h2>

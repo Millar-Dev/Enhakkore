@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Enhakkore Enquiries & Reservations — the hotel enquiry and the restaurant
@@ -159,10 +160,10 @@ export function HotelEnquiryForm({ placeId, placeName, roomTypes = [], whatsappH
         <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">
           Preferred room type
           {roomTypes.length ? (
-            <select name="roomType" className="field" defaultValue="">
+            <Select name="roomType" className="field" defaultValue="">
               <option value="">No preference</option>
               {roomTypes.map((type) => <option key={type}>{type}</option>)}
-            </select>
+            </Select>
           ) : (
             <input name="roomType" className="field" placeholder="e.g. Double, twin, family" />
           )}
@@ -271,10 +272,10 @@ export function VenueEnquiryForm({ placeId, placeName, whatsappHref }: Props) {
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">
           Event type
-          <select name="eventType" className="field" required defaultValue="">
+          <Select name="eventType" className="field" required defaultValue="">
             <option value="" disabled>Choose</option>
             {EVENT_TYPES.map((type) => <option key={type}>{type}</option>)}
-          </select>
+          </Select>
           {fields.eventType && <span className="text-xs text-danger">{fields.eventType}</span>}
         </label>
         <Input name="date" label="Event date" type="date" required error={fields.startDate} />

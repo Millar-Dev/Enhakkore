@@ -198,7 +198,7 @@ export default function MessagesPage() {
             <p className="mt-1 text-sm text-ink-muted">Your friends and members who follow you back.</p>
             <ul className="mt-3 grid gap-1">
               {people === null ? <li className="text-sm text-ink-muted">Loading…</li> : people.length === 0 ? (
-                <li className="text-sm text-ink-muted">Nobody yet. Add friends in <Link href="/account/gaming?tab=friends" className="underline">Game Friends</Link>, or follow members from their profile.</li>
+                <li className="text-sm text-ink-muted">Nobody yet. Add friends from the Members tab of any <Link href="/experiences/communities" className="underline">community</Link>, or follow members from their profile.</li>
               ) : people.map((person) => (
                 <li key={person.id}>
                   <button type="button" onClick={() => start(person.id)} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-sand">

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PARTNER_CATEGORIES } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 /** A business applies to be listed, promoted or to partner. Nothing is published by the business itself. */
 export function PartnerForm({ whatsappHref }: { whatsappHref: string }) {
@@ -65,10 +66,10 @@ export function PartnerForm({ whatsappHref }: { whatsappHref: string }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <L label="Business name" error={fields.businessName}><input name="businessName" className="field" required maxLength={160} /></L>
         <L label="Business category">
-          <select name="category" className="field" required defaultValue="">
+          <Select name="category" className="field" required defaultValue="">
             <option value="" disabled>Choose…</option>
             {PARTNER_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
-          </select>
+          </Select>
         </L>
         <L label="Contact person" error={fields.name}><input name="contactName" className="field" required defaultValue={user?.name} /></L>
         <L label="Phone / WhatsApp" error={fields.phone}><input name="phone" type="tel" className="field" required defaultValue={user?.phone ?? ''} /></L>
@@ -78,7 +79,7 @@ export function PartnerForm({ whatsappHref }: { whatsappHref: string }) {
       <L label="Website or social links"><input name="links" className="field" placeholder="https://…, @instagram" /></L>
       <L label="About the business" error={fields.message}><textarea name="description" className="field" required minLength={5} /></L>
       <L label="What are you interested in?">
-        <select name="interest" className="field" defaultValue="">
+        <Select name="interest" className="field" defaultValue="">
           <option value="">Choose…</option>
           <option>Being listed on Explore</option>
           <option>Sponsored promotion (clearly labelled)</option>
@@ -87,7 +88,7 @@ export function PartnerForm({ whatsappHref }: { whatsappHref: string }) {
           <option>Gaming partnership or sponsorship</option>
           <option>Sponsoring Enhakkore or WSC</option>
           <option>Something else</option>
-        </select>
+        </Select>
       </L>
       <L label="Anything else"><textarea name="additional" className="field" /></L>
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />

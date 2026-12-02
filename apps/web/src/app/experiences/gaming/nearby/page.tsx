@@ -6,6 +6,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { DarkEmpty, FIELD, GHOST_BTN, GOLD_BTN, GuildCard, HUB_BG, type GuildCardData } from '@/components/gaming/HubUI';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 type Tab = 'players' | 'guilds' | 'sessions' | 'events';
 interface Player { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; distance: string; games: { name: string; slug: string; gameUsername: string | null }[] }
@@ -52,7 +53,7 @@ export default function NearbyPage() {
             <>
               <div className="mt-4 flex flex-wrap gap-2" role="tablist">
                 {(['players', 'guilds', 'sessions', 'events'] as const).map((t) => <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-bold ${tab === t ? 'bg-zone-cyan text-zone-bg' : 'bg-white/10'}`}>{{ players: 'Players', guilds: 'Guilds', sessions: 'Gaming Sessions', events: 'Events' }[t]}</button>)}
-                <select value={game} onChange={(e) => setGame(e.target.value)} aria-label="Game" className={`${FIELD} w-auto`}><option value="">All games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select>
+                <Select value={game} onChange={(e) => setGame(e.target.value)} aria-label="Game" className={`${FIELD} w-auto`}><option value="">All games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select>
               </div>
               {msg && <p role="status" className="mt-3 text-sm text-zone-cyan">{msg}</p>}
               <div className="mt-5">

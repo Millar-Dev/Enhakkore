@@ -8,6 +8,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { FilterTabs } from '@/components/account/RecordCards';
 import { API_URL, ApiError, api, getToken } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
 interface Detail {
@@ -102,10 +103,10 @@ export default function ManageActivityPage() {
           <div className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold">
               When someone taps Join
-              <select value={a.joinMode ?? 'INSTANT'} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { joinMode: event.target.value }), event.target.value === 'INSTANT' ? 'Saved. People who tap Join are in at once.' : 'Saved. You will approve each person.')} className="field">
+              <Select value={a.joinMode ?? 'INSTANT'} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { joinMode: event.target.value }), event.target.value === 'INSTANT' ? 'Saved. People who tap Join are in at once.' : 'Saved. You will approve each person.')} className="field">
                 <option value="INSTANT">Accept automatically — straight to the group chat</option>
                 <option value="APPROVAL">I approve each person first</option>
-              </select>
+              </Select>
             </label>
             <label className="flex min-h-11 items-center gap-3 self-end text-sm font-semibold">
               <input type="checkbox" checked={!!a.chatEnabled} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { chatEnabled: event.target.checked }), event.target.checked ? 'Group chat is on.' : 'Group chat is off.')} className="h-5 w-5" /> Group chat for participants

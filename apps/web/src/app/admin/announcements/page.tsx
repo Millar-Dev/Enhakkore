@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 interface Row { id: string; title: string; body: string; link: string | null; type: string; audienceLabel: string | null; status: string; recipients: number; inApp: number; opened: number; createdAt: string }
 interface Template { name: string; title: string; body: string; type: string }
@@ -65,10 +66,10 @@ export default function AnnouncementsPage() {
         <h2 className="font-bold">New announcement</h2>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Title<input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={120} className="field" /></label>
-          <label className="grid gap-1 text-sm font-semibold">Category<select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="field">{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-semibold">Category<Select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="field">{TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></label>
           <label className="grid gap-1 text-sm font-semibold md:col-span-2">Message<textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} maxLength={1000} rows={3} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold">Opens (link inside the site, optional)<input value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} placeholder="/travel/arusha-trip" className="field" /></label>
-          <label className="grid gap-1 text-sm font-semibold">Audience<select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value, value: '' })} className="field">{AUDIENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="grid gap-1 text-sm font-semibold">Audience<Select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value, value: '' })} className="field">{AUDIENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</Select></label>
           {form.kind !== 'ALL' && form.kind !== 'STAFF' && <label className="grid gap-1 text-sm font-semibold">{AUDIENCES.find(([v]) => v === form.kind)?.[1]}<input value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} className="field" /></label>}
         </div>
         {reach && <p className="mt-2 text-sm text-ink-soft">Reaches {reach}</p>}

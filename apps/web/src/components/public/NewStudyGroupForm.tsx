@@ -7,6 +7,7 @@ import { CountryCity } from '@/components/public/CountryCity';
 import { CropUpload } from '@/components/uploads/CropUpload';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 const COMMUNITY_CATEGORIES = ['Sports and Fitness', 'Gaming', 'Study and Learning', 'Arts and Culture', 'Social Activities', 'Other interests'];
 
@@ -101,10 +102,10 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
           ) : (
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">
               Category
-              <select name="categoryId" className="field" defaultValue="">
+              <Select name="categoryId" className="field" defaultValue="">
                 <option value="">Choose…</option>
                 {categories.length ? categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>) : COMMUNITY_CATEGORIES.map((name) => <option key={name} value="">{name}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">One-line summary (optional)<input name="summary" maxLength={300} className="field" /></label>
@@ -114,7 +115,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">
               Meets
-              <select name="mode" className="field" defaultValue={study ? 'ONLINE' : 'IN_PERSON'}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option><option value="BOTH">Both</option></select>
+              <Select name="mode" className="field" defaultValue={study ? 'ONLINE' : 'IN_PERSON'}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option><option value="BOTH">Both</option></Select>
             </label>
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">Schedule (optional)<input name="schedule" maxLength={200} className="field" placeholder="Tuesdays 19:00" /></label>
           </div>

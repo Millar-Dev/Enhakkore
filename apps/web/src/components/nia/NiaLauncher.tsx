@@ -10,7 +10,9 @@ const NiaChat = dynamic(() => import('./NiaChat').then((m) => m.NiaChat), { ssr:
 
 const SIZE = 60;
 const MARGIN = 12;
-const HOLD_MS = 2000;
+const HOLD_MS = 1000;
+/** Nia steps aside while the page scrolls and comes back after this long without scrolling. */
+const SCROLL_REST_MS = 2000;
 const KEY = 'enh.nia.position';
 
 interface Pos { x: number; y: number }
@@ -50,7 +52,7 @@ function save(pos: Pos | null) {
 
 /**
  * Nia's floating orb. A short tap opens a compact chat panel beside it; holding
- * it for about two seconds lets you drag it anywhere on screen (it stays inside
+ * it for about a second lets you drag it anywhere on screen (it stays inside
  * the screen and clear of the bottom navigation). The options menu in the panel
  * offers the same move without dragging.
  */
@@ -92,6 +94,20 @@ export function NiaLauncher() {
     window.addEventListener('resize', schedule);
     return () => { window.removeEventListener('scroll', schedule); window.removeEventListener('resize', schedule); if (frame) window.cancelAnimationFrame(frame); };
   }, [pos, pathname]);
+  // Out of the way while reading: hidden as soon as the page (or any list in it) scrolls,
+  // back once scrolling has stopped for two seconds. Never hidden while her panel is open.
+  const [scrolling, setScrolling] = useState(false);
+  useEffect(() => {
+    let rest = 0;
+    const onScroll = () => {
+      setScrolling(true);
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => setScrolling(false), SCROLL_REST_MS);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+    return () => { window.removeEventListener('scroll', onScroll, { capture: true }); window.clearTimeout(rest); };
+  }, []);
+  useEffect(() => setScrolling(false), [pathname]);
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => event.key === 'Escape' && (setOpen(false), button.current?.focus());
@@ -143,10 +159,11 @@ export function NiaLauncher() {
       <button
         ref={button}
         type="button"
-        aria-label={open ? 'Close Nia' : 'Ask Nia, the Enhakkore assistant. Hold for two seconds to move.'}
+        aria-label={open ? 'Close Nia' : 'Ask Nia, the Enhakkore assistant. Hold for a second to move.'}
         aria-expanded={open}
         title="Ask Nia (hold to move)"
-        className={`fixed z-50 inline-flex items-center justify-center rounded-full bg-[#06152a] shadow-[0_8px_24px_rgba(6,21,42,0.35)] ring-1 ring-[#d4a64a]/50 transition-transform ${dragging ? 'scale-110 cursor-grabbing ring-2 ring-[#f4d78f]' : 'hover:scale-105'} select-none`}
+        data-hidden={scrolling && !open && !dragging ? 'true' : undefined}
+        className={`fixed z-50 inline-flex items-center justify-center rounded-full bg-[#06152a] shadow-[0_8px_24px_rgba(6,21,42,0.35)] ring-1 ring-[#d4a64a]/50 transition-[transform,opacity] duration-300 ${scrolling && !open && !dragging ? 'pointer-events-none translate-y-3 scale-75 opacity-0' : ''} ${dragging ? 'scale-110 cursor-grabbing ring-2 ring-[#f4d78f]' : 'hover:scale-105'} select-none`}
         style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE, touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', ...(overField && !open && !dragging ? { opacity: 0.25, pointerEvents: 'none' as const } : {}) }}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {

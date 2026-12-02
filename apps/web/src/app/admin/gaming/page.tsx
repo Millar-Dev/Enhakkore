@@ -76,7 +76,7 @@ function Overview({ onTab }: { onTab: (tab: Tab) => void }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((tile) => (
           <button key={tile.label} type="button" onClick={() => onTab(tile.tab)} className="rounded-2xl border border-line bg-white p-4 text-left">
-            <p className="text-3xl font-bold text-[#06172b]">{tile.value ?? '…'}</p>
+            <p className="text-3xl font-bold text-[#222]">{tile.value ?? '…'}</p>
             <p className="mt-1 text-sm text-ink-muted [overflow-wrap:anywhere]">{tile.label}</p>
           </button>
         ))}

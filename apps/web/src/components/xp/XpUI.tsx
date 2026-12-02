@@ -47,11 +47,11 @@ export function when(iso: string | null) {
   return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' })} · ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}`;
 }
 
-/** Compact, colourful introduction (no oversized hero), with the search and filters inside. */
+/** Colourful banner across the full width of the screen (no box), with the search and filters inside. */
 export function XpIntro({ section, title, blurb, kicker, children }: { section?: string; title: string; blurb: string; kicker?: string; children?: ReactNode }) {
   const c = section ? CATEGORY[section] : null;
   return (
-    <section className={`relative overflow-hidden rounded-[1.75rem] bg-gradient-to-br ${c?.gradient ?? 'from-[#1b1036] via-[#3b0f5e] to-[#c2185b]'} px-5 pb-5 pt-5 text-white shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] sm:px-7 sm:pt-7`}>
+    <section className={`bleed relative overflow-hidden bg-gradient-to-br ${c?.gradient ?? 'from-[#1b1036] via-[#3b0f5e] to-[#c2185b]'} pb-6 pt-6 text-white sm:pb-8 sm:pt-8`}>
       <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
       <span aria-hidden className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-48 rounded-full bg-[#ff2d7a]/30 blur-3xl" />
       {kicker && <p className="relative text-[0.6875rem] font-bold uppercase tracking-[0.25em] text-white/80">{kicker}</p>}

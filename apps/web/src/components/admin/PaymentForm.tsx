@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { btn } from './AdminShell';
+import { Select } from '@/components/ui/Select';
 
 /** Records a payment that a person has checked arrived. Writes the books too. */
 export function PaymentForm({ endpoint, currency, onDone, label = 'Record a verified payment' }: { endpoint: string; currency: string; onDone: () => void; label?: string }) {
@@ -38,7 +39,7 @@ export function PaymentForm({ endpoint, currency, onDone, label = 'Record a veri
       }}
     >
       <label className="grid gap-1 text-xs font-semibold">Amount ({currency})<input name="amount" type="number" step="any" min="0" required className="field" /></label>
-      <label className="grid gap-1 text-xs font-semibold">Method<select name="method" className="field">{PAYMENT_RECORD_METHODS.map((method) => <option key={method} value={method}>{PAYMENT_RECORD_METHOD_LABELS[method]}</option>)}</select></label>
+      <label className="grid gap-1 text-xs font-semibold">Method<Select name="method" className="field">{PAYMENT_RECORD_METHODS.map((method) => <option key={method} value={method}>{PAYMENT_RECORD_METHOD_LABELS[method]}</option>)}</Select></label>
       <label className="grid gap-1 text-xs font-semibold">Transaction reference<input name="reference" className="field" placeholder="e.g. M-Pesa code" /></label>
       <label className="grid gap-1 text-xs font-semibold">Date received<input name="date" type="date" className="field" defaultValue={new Date().toISOString().slice(0, 10)} /></label>
       <label className="grid gap-1 text-xs font-semibold sm:col-span-2">Note<input name="note" className="field" /></label>

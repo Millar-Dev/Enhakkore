@@ -8,6 +8,7 @@ import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
 import { downloadCsv } from '@/lib/download';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -68,9 +69,9 @@ export default function DonationsPage() {
             }}
           >
             <label className="grid gap-1 text-xs font-semibold">Amount<input name="amount" type="number" step="any" min="0" required className="field" /></label>
-            <label className="grid gap-1 text-xs font-semibold">Currency<select name="currency" className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</select></label>
-            <label className="grid gap-1 text-xs font-semibold">Project<select name="projectId" className="field"><option value="">General outreach</option>{(projects.data?.items ?? []).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
-            <label className="grid gap-1 text-xs font-semibold">Method<select name="method" className="field"><option value="BANK_TRANSFER">Bank transfer</option><option value="MOBILE_MONEY">Mobile money</option><option value="CASH">Cash</option><option value="OTHER">Other</option></select></label>
+            <label className="grid gap-1 text-xs font-semibold">Currency<Select name="currency" className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</Select></label>
+            <label className="grid gap-1 text-xs font-semibold">Project<Select name="projectId" className="field"><option value="">General outreach</option>{(projects.data?.items ?? []).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</Select></label>
+            <label className="grid gap-1 text-xs font-semibold">Method<Select name="method" className="field"><option value="BANK_TRANSFER">Bank transfer</option><option value="MOBILE_MONEY">Mobile money</option><option value="CASH">Cash</option><option value="OTHER">Other</option></Select></label>
             <label className="grid gap-1 text-xs font-semibold">Donor name<input name="donorName" className="field" /></label>
             <label className="grid gap-1 text-xs font-semibold">Donor phone<input name="donorPhone" className="field" /></label>
             <label className="grid gap-1 text-xs font-semibold">Transfer reference<input name="reference" className="field" /></label>

@@ -76,6 +76,7 @@ export default async function StudyGroupsPage({ searchParams }: { searchParams: 
             <Link href="/experiences/study-groups/new" className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">＋ Create a study group</Link>
           </div>
           <CourseCommunities data={courses} q={params.q} />
+          <p className="mt-2 text-sm text-[#484848]">Your course isn’t listed? <Link href="/experiences/suggest?section=LEARNING&interest=Study%20groups" className="font-bold text-[#E31C5F] underline">Request a course community</Link></p>
           {params.q ? (
             <div>
               <h2 className="text-xl font-bold text-ink">Study groups for “{params.q}”</h2>

@@ -112,12 +112,12 @@ async function upcomingRecords(o: DiscoverOptions) {
   ]);
   const cats = new Map((await prisma.category.findMany({ where: { id: { in: gatherings.map((g) => g.categoryId).filter((x): x is string => !!x) } }, select: { id: true, name: true, slug: true, experienceSection: true } })).map((c) => [c.id, c]));
   const cards: Card[] = [
-    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName })),
-    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName })),
+    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName, city: a.city?.name ?? null })),
+    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName, city: e.city?.name ?? null })),
     ...gatherings.map((g) => {
       const c = g.categoryId ? cats.get(g.categoryId) : null;
       const list = photos(g.photos);
-      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] };
+      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0], city: g.city?.name ?? null };
     }),
   ];
   cards.sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9'));
@@ -581,10 +581,12 @@ xpMember.get(
 /* ------------------------------------------------------------------ */
 
 const suggestionSchema = z.object({
-  section: SECTION,
+  /** An Experiences category, or GAMING for a game's community. */
+  section: SECTION.or(z.literal('GAMING')),
   interest: z.string().trim().min(2, 'Which sport or interest?').max(80),
   name: z.string().trim().min(3, 'Suggest a name.').max(100),
-  countryCode: z.string().regex(/^[A-Za-z]{2}$/, 'Choose a country.'),
+  /** Two-letter country, or WORLD for a worldwide community. */
+  countryCode: z.string().regex(/^(?:[A-Za-z]{2}|WORLD)$/, 'Choose a country or Worldwide.'),
   reason: z.string().trim().min(10, 'Tell us why in a sentence or two.').max(1000),
   details: z.string().trim().max(2000).optional(),
 });
@@ -596,15 +598,16 @@ xpMember.post(
   limiter,
   route(async (req, res) => {
     const input = suggestionSchema.parse(req.body);
-    const country = await prisma.country.findFirst({ where: { code: input.countryCode.toUpperCase() } });
-    if (!country) throw ApiError.badRequest('Choose a country.');
-    const key = dedupe(input.name, country.code);
-    const exists = await prisma.community.findFirst({ where: { kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, countryId: country.id, name: textContains(input.name) }, select: { slug: true, name: true } });
+    const world = input.countryCode.toUpperCase() === 'WORLD';
+    const country = world ? null : await prisma.country.findFirst({ where: { code: input.countryCode.toUpperCase() } });
+    if (!world && !country) throw ApiError.badRequest('Choose a country or Worldwide.');
+    const key = dedupe(input.name, country?.code ?? 'WORLD');
+    const exists = await prisma.community.findFirst({ where: { kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, ...(country ? { countryId: country.id } : { scope: 'GLOBAL' }), name: textContains(input.name) }, select: { slug: true, name: true } });
     if (exists) throw new ApiError(409, `“${exists.name}” already exists. Join it instead.`, 'community_exists', { slug: exists.slug });
     const pending = await prisma.communitySuggestion.findFirst({ where: { dedupeKey: key, status: 'PENDING' } });
     if (pending) throw new ApiError(409, pending.userId === req.auth!.id ? 'You already suggested this. The team is reviewing it.' : 'Someone already suggested this. The team is reviewing it.', 'suggestion_exists');
-    const s = await prisma.communitySuggestion.create({ data: { userId: req.auth!.id, section: input.section, interest: input.interest, name: input.name, countryId: country.id, reason: input.reason, details: input.details ?? null, dedupeKey: key } });
-    await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `Community suggestion: ${input.name}`, body: `${input.interest} · ${country.name}`, link: '/admin/experiences?tab=suggestions' });
+    const s = await prisma.communitySuggestion.create({ data: { userId: req.auth!.id, section: input.section, interest: input.interest, name: input.name, countryId: country?.id ?? null, reason: input.reason, details: input.details ?? null, dedupeKey: key } });
+    await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `Community request: ${input.name}`, body: `${input.interest} · ${country?.name ?? 'Worldwide'}`, link: '/admin/experiences?tab=suggestions' });
     res.status(201).json({ id: s.id, message: 'Thank you. The Enhakkore team will review your suggestion.' });
   }),
 );
@@ -661,6 +664,30 @@ xpPublic.get(
     const country = str(req.query.country);
     const rows = await discover({ country, q: str(req.query.q), viewer: req.auth });
     res.json(rows);
+  }),
+);
+
+/**
+ * Around you: upcoming activities, events and get-togethers in the member's own
+ * country (from sign-up or their profile), their city first. Signed-out
+ * visitors and members without a country get nothing (the home page hides the row).
+ */
+xpPublic.get(
+  '/xp/around-me',
+  route(async (req, res) => {
+    const none = { place: null, items: [], inCity: 0 };
+    if (!req.auth) return void res.json(none);
+    const me = await prisma.user.findUnique({ where: { id: req.auth.id }, select: { country: true, city: true } });
+    const name = me?.country?.trim();
+    if (!name) return void res.json(none);
+    const country = await prisma.country.findFirst({ where: name.length === 2 ? { code: name.toUpperCase() } : { name: textContains(name) }, select: { code: true, name: true } });
+    if (!country) return void res.json({ ...none, place: { city: me?.city ?? null, country: name, code: null } });
+    const cards = await upcomingRecords({ country: country.code, viewer: req.auth });
+    const city = me?.city?.trim().toLowerCase() ?? '';
+    const here = (c: { city?: string | null; where?: string | null }) => !!city && ((c.city ?? '').toLowerCase() === city || (c.where ?? '').toLowerCase().includes(city));
+    const inCity = cards.filter(here);
+    const items = [...inCity, ...cards.filter((c) => !here(c))].slice(0, 12);
+    res.json({ place: { city: me?.city ?? null, country: country.name, code: country.code }, items, inCity: inCity.length });
   }),
 );
 
@@ -961,11 +988,15 @@ xpAdmin.post(
     if (input.decision === 'ACCEPT') {
       const owner = await ownerAccount(req.auth!.id);
       const name = input.name ?? s.name;
-      if (await prisma.community.findFirst({ where: { kind: 'COMMUNITY', parentId: null, countryId: s.countryId, name: textContains(name), status: { not: 'ARCHIVED' } } })) throw ApiError.conflict('That community already exists.');
-      const category = input.categoryId ? await prisma.category.findUnique({ where: { id: input.categoryId } }) : await prisma.category.findFirst({ where: { experienceSection: s.section, name: textContains(s.interest) } });
+      if (await prisma.community.findFirst({ where: { kind: 'COMMUNITY', parentId: null, ...(s.countryId ? { countryId: s.countryId } : { scope: 'GLOBAL' }), name: textContains(name), status: { not: 'ARCHIVED' } } })) throw ApiError.conflict('That community already exists.');
+      const category = input.categoryId
+        ? await prisma.category.findUnique({ where: { id: input.categoryId } })
+        : s.section === 'GAMING'
+          ? await prisma.category.findFirst({ where: { kind: 'GAME', name: textContains(s.interest) } })
+          : await prisma.category.findFirst({ where: { experienceSection: s.section, name: textContains(s.interest) } });
       let slug = slugify(name) || `community-${shortCode(4).toLowerCase()}`;
       if (await prisma.community.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
-      const c = await prisma.community.create({ data: { slug, name, summary: s.reason.slice(0, 300), kind: 'COMMUNITY', official: true, categoryId: category?.id ?? null, countryId: s.countryId, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: false, accessType: 'FREE', createdById: owner, members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } } } });
+      const c = await prisma.community.create({ data: { slug, name, summary: s.reason.slice(0, 300), kind: 'COMMUNITY', official: true, categoryId: category?.id ?? null, countryId: s.countryId, scope: s.countryId ? 'COUNTRY' : 'GLOBAL', status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: false, accessType: 'FREE', createdById: owner, members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } } } });
       communityId = c.id;
       await notify({ userId: s.userId, type: 'ANNOUNCEMENT', title: `Your suggestion is live: ${c.name}`, body: 'Join it and start a group.', link: `/experiences/communities/${c.slug}` });
     } else {

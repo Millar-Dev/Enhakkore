@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
+import { Select } from '@/components/ui/Select';
 
 interface Session { id: string; title: string; description: string | null; mode: string; startsAt: string; endsAt: string | null; location: string | null; link: string | null; going: number; maybe: number; myRsvp: string | null }
 interface Resource { id: string; kind: string; title: string; body: string | null; url: string | null; createdAt: string; mine: boolean; author: string }
@@ -66,7 +67,7 @@ function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; 
         <form onSubmit={create} className="mt-3 grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
           {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Title<input required minLength={3} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" /></label>
-          <label className="grid gap-1 text-sm font-semibold">How<select value={form.mode} onChange={(e) => setForm((f) => ({ ...f, mode: e.target.value }))} className="field"><option value="ONLINE">Online</option><option value="PHYSICAL">In person</option><option value="HYBRID">Hybrid</option></select></label>
+          <label className="grid gap-1 text-sm font-semibold">How<Select value={form.mode} onChange={(e) => setForm((f) => ({ ...f, mode: e.target.value }))} className="field"><option value="ONLINE">Online</option><option value="PHYSICAL">In person</option><option value="HYBRID">Hybrid</option></Select></label>
           <label className="grid gap-1 text-sm font-semibold">Starts<input type="datetime-local" required value={form.startsAt} onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))} className="field" /></label>
           {form.mode !== 'ONLINE' && <label className="grid gap-1 text-sm font-semibold">Place<input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="field" /></label>}
           {form.mode !== 'PHYSICAL' && <label className="grid gap-1 text-sm font-semibold">Meeting link<input type="url" value={form.link} onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))} className="field" placeholder="https://" /></label>}

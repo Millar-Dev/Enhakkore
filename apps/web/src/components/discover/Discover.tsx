@@ -7,6 +7,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { LocationSelector } from '@/components/public/LocationSelector';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 export interface Card {
   type: 'activity' | 'event' | 'trip' | 'community' | 'group' | 'study' | 'tournament' | 'gaming_session' | 'place';
@@ -269,9 +270,9 @@ export function Discover() {
               ] as [string, string, [string, string][]][]).map(([key, label, options]) => (
                 <label key={key} className="grid gap-1 text-xs font-semibold text-white/70">
                   {label}
-                  <select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-[#06152a] px-3 text-sm text-white">
+                  <Select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-[#06152a] px-3 text-sm text-white">
                     {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                  </select>
+                  </Select>
                 </label>
               ))}
               {filtersOn > 0 && <button type="button" onClick={() => set({ when: null, price: null, mode: null, open: null })} className="min-h-10 text-left text-sm font-semibold text-[#f4d78f] underline sm:col-span-2">Clear filters</button>}

@@ -7,6 +7,7 @@ import { apiGet } from '@/lib/api';
 import { pick } from '@/lib/public';
 import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import Link from 'next/link';
+import { Select } from '@/components/ui/Select';
 
 export const metadata: Metadata = {
   title: 'Experiences',
@@ -38,10 +39,10 @@ export default async function ExperiencesPage({ searchParams }: { searchParams: 
               country={params.country}
               filters={
                 <label className="grid gap-1 text-sm font-semibold">Category
-                  <select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                  <Select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
                     <option value="">All categories</option>
                     {EXPERIENCE_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
-                  </select>
+                  </Select>
                 </label>
               }
             />

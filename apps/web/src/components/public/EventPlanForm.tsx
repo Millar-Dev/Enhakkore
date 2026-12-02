@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 const SERVICES = ['Catering', 'Decoration', 'Photography / video', 'Entertainment', 'Equipment (sound, lights, tents)', 'Venue booking', 'Transport', 'Other services'];
 
@@ -72,10 +73,10 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <L label="What kind of event?">
-          <select name="eventType" className="field" required defaultValue="">
+          <Select name="eventType" className="field" required defaultValue="">
             <option value="" disabled>Choose…</option>
             {['Birthday', 'Wedding or engagement', 'Corporate / team event', 'Product launch', 'Party', 'Conference or workshop', 'Graduation', 'Community event', 'Other'].map((item) => <option key={item}>{item}</option>)}
-          </select>
+          </Select>
         </L>
         <L label="Where (city or area)"><input name="location" className="field" required placeholder="Dar es Salaam, Masaki" /></L>
         <L label="Preferred date" error={fields.startDate}><input name="date" type="date" className="field" /></L>
@@ -83,11 +84,11 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
         <L label="Number of guests" error={fields.people}><input name="guests" type="number" min={1} className="field" /></L>
         <L label="Budget (with currency)"><input name="budget" className="field" placeholder="e.g. TZS 2,000,000" /></L>
         <L label="Do you already have a venue?">
-          <select name="haveVenue" className="field" defaultValue="">
+          <Select name="haveVenue" className="field" defaultValue="">
             <option value="">Not sure</option>
             <option>Yes</option>
             <option>No — please suggest one</option>
-          </select>
+          </Select>
         </L>
         <L label="Style and theme"><input name="style" className="field" placeholder="Elegant, beach, traditional, neon…" /></L>
       </div>

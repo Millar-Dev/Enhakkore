@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { DarkEmpty, FIELD, GHOST_BTN, GOLD_BTN, GameEmblem, GamingCardView, GuildLogo, PANEL, type GamingCardData, type MatchCardData } from './HubUI';
+import { Select } from '@/components/ui/Select';
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                         */
@@ -304,10 +305,10 @@ export function GuildRegister() {
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); if (step1ok) setStep(2); }}>
           <p className="rounded-xl border border-zone-cyan/30 bg-zone-cyan/10 p-3 text-xs text-white/85">For guilds that already exist in the game. Only the Guild Leader, or an Elder the Leader authorised, may apply. Each in-game guild can be registered once.</p>
           <label className="grid gap-1 text-sm font-semibold text-white">Game
-            <select required aria-label="Game" value={form.gameId} onChange={(e) => set('gameId', e.target.value)} className={FIELD}>
+            <Select required aria-label="Game" value={form.gameId} onChange={(e) => set('gameId', e.target.value)} className={FIELD}>
               <option value="">{games === null ? 'Loading games…' : 'Choose the game'}</option>
               {guildGames.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
+            </Select>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold text-white">Guild name<input required minLength={2} maxLength={60} value={form.guildName} onChange={(e) => set('guildName', e.target.value)} className={FIELD} /></label>
@@ -450,10 +451,10 @@ export function MatchFinder() {
     <div className="grid gap-4">
       <form onSubmit={(e) => { e.preventDefault(); void search(); }} className={`${PANEL} grid gap-2 p-3 md:grid-cols-5`}>
         <label className="md:col-span-1"><span className="sr-only">Game</span>
-          <select value={game} onChange={(e) => { setGame(e.target.value); router.replace(`/experiences/gaming/match-finder?game=${e.target.value}`); }} className={FIELD}>
+          <Select value={game} onChange={(e) => { setGame(e.target.value); router.replace(`/experiences/gaming/match-finder?game=${e.target.value}`); }} className={FIELD}>
             <option value="">Choose a game</option>
             {(games ?? []).map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}
-          </select>
+          </Select>
         </label>
         <label><span className="sr-only">Name or ID</span><input value={filters.q} onChange={(e) => setFilters({ ...filters, q: e.target.value })} placeholder="Game name, ID or @username" className={FIELD} /></label>
         <label><span className="sr-only">Country</span><input value={filters.country} onChange={(e) => setFilters({ ...filters, country: e.target.value })} placeholder="Country" className={FIELD} /></label>
@@ -485,7 +486,7 @@ function ChallengeDialog({ card, modes, onClose, onSent }: { card: GamingCardDat
         <p className="text-lg font-bold">Challenge {card.gameUsername}</p>
         <p className="text-xs text-white/60">{card.game.name}</p>
         <div className="mt-3 grid gap-3">
-          {modes.length > 0 && <label className="grid gap-1 text-sm font-semibold">Mode<select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}>{modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></label>}
+          {modes.length > 0 && <label className="grid gap-1 text-sm font-semibold">Mode<Select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}>{modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>}
           <label className="grid gap-1 text-sm font-semibold">Proposed time (optional)<input type="datetime-local" value={form.proposedAt} onChange={(e) => setForm({ ...form, proposedAt: e.target.value })} className={FIELD} /></label>
           <label className="grid gap-1 text-sm font-semibold">Message (optional)<input maxLength={300} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={FIELD} placeholder="GG? Best of 3" /></label>
           {error && <p role="alert" className="text-sm text-[#ff9b9b]">{error}</p>}
@@ -847,15 +848,15 @@ export function StartGamingCommunity({ games, preset }: { games: { id: string; n
     >
       <p className="text-sm text-white/70">Communities need no guild verification. They go live at once, and you are their admin.</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-semibold text-white">Game<select required value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className={FIELD}><option value="">Choose the game</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select></label>
+        <label className="grid gap-1 text-sm font-semibold text-white">Game<Select required value={form.categoryId} onChange={(e) => setForm({ ...form, categoryId: e.target.value })} className={FIELD}><option value="">Choose the game</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select></label>
         <label className="grid gap-1 text-sm font-semibold text-white">Name<input required minLength={4} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder="Dar eFootball Players" /></label>
       </div>
       <label className="grid gap-1 text-sm font-semibold text-white">What is it about?<textarea required minLength={20} maxLength={4000} rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${FIELD} h-auto py-2`} placeholder="Weekly online friendlies, tips and local meet-ups." /></label>
       <CountryCity tone="dark" country={form.country} city={form.city} onChange={(next) => setForm((f) => ({ ...f, ...next }))} />
       <div className="grid gap-3 sm:grid-cols-3">
-        <label className="grid gap-1 text-sm font-semibold text-white">Plays<select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option><option value="BOTH">Both</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold text-white">Plays<Select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}><option value="ONLINE">Online</option><option value="IN_PERSON">In person</option><option value="BOTH">Both</option></Select></label>
       </div>
-      <label className="grid gap-1 text-sm font-semibold text-white">When someone taps Join<select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">Accept automatically — straight to the community chat</option><option value="APPROVAL">I approve each person first</option></select></label>
+      <label className="grid gap-1 text-sm font-semibold text-white">When someone taps Join<Select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">Accept automatically — straight to the community chat</option><option value="APPROVAL">I approve each person first</option></Select></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-semibold text-white">Your full name (team only)<input required minLength={2} value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} className={FIELD} /></label>
         <label className="grid gap-1 text-sm font-semibold text-white">Your phone (team only, never shown)<input required minLength={7} type="tel" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className={FIELD} /></label>

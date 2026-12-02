@@ -4,6 +4,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { DarkEmpty, FIELD, HUB_BG, MatchCard, type MatchCardData } from '@/components/gaming/HubUI';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
+import { Select } from '@/components/ui/Select';
 
 export const metadata: Metadata = { title: 'Guild competitions — Gaming Hub', description: 'Guild-versus-guild challenges: upcoming, live and completed.' };
 export const revalidate = 30;
@@ -24,7 +25,7 @@ export default async function CompetitionsPage({ searchParams }: { searchParams:
           <nav className="mt-4 flex flex-wrap gap-2" aria-label="Status">
             {(['upcoming', 'live', 'completed'] as const).map((s) => <Link key={s} href={`/experiences/gaming/competitions${query({ status: s, game: p.game })}`} aria-current={status === s ? 'page' : undefined} className={`inline-flex h-10 items-center rounded-full px-4 text-sm font-bold ${status === s ? 'bg-zone-cyan text-zone-bg' : 'bg-white/10 text-white'}`}>{{ upcoming: 'Upcoming', live: 'Live', completed: 'Completed' }[s]}</Link>)}
           </nav>
-          <form action="/experiences/gaming/competitions" className="mt-3 flex gap-2"><input type="hidden" name="status" value={status} /><select name="game" defaultValue={p.game ?? ''} aria-label="Game" className={`${FIELD} w-auto`}><option value="">All guild games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select><button className="h-11 rounded-full bg-white/10 px-4 text-sm font-bold">Filter</button></form>
+          <form action="/experiences/gaming/competitions" className="mt-3 flex gap-2"><input type="hidden" name="status" value={status} /><Select name="game" defaultValue={p.game ?? ''} aria-label="Game" className={`${FIELD} w-auto`}><option value="">All guild games</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select><button className="h-11 rounded-full bg-white/10 px-4 text-sm font-bold">Filter</button></form>
           <div className="mt-5">{data?.items.length ? <div className="grid gap-2.5 sm:grid-cols-2">{data.items.map((m) => <MatchCard key={m.id} match={m} />)}</div> : <DarkEmpty title={status === 'completed' ? 'No completed guild matches yet' : status === 'live' ? 'No guild match is live right now' : 'No public guild challenges scheduled'} body="Challenges appear once both guilds agree and publish the match card." />}</div>
         </div>
       </div>

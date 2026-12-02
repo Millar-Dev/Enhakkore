@@ -7,6 +7,7 @@ import type { Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { EXPERIENCE_SECTIONS, EXPERIENCE_SECTION_NAMES, IMPACT_SUBCATEGORIES, TRAVEL_SUBCATEGORIES, type GlobeCategoryKey } from '@enhakkore/shared';
 import { api } from '@/lib/api';
 import { Globe } from './Globe';
+import { Select } from '@/components/ui/Select';
 
 /**
  * The homepage hero: a real WebGL globe (MapLibre GL, globe projection) is the
@@ -616,17 +617,17 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   const Filters = (
     <div className="grid grid-cols-3 gap-2 lg:grid-cols-2 lg:[&>*:last-child]:col-span-2">
-      <select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      <Select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
         <option value="">All countries</option>
         {countries.map((name) => <option key={name}>{name}</option>)}
-      </select>
-      <select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      </Select>
+      <Select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
         <option value="">Any city</option>
         {cities.map((name) => <option key={name}>{name}</option>)}
-      </select>
-      <select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      </Select>
+      <Select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
         {WHEN.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-      </select>
+      </Select>
     </div>
   );
 
@@ -661,7 +662,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   return (
     <section ref={wrapper} className={card
-      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(255,45,122,.45),transparent_65%),linear-gradient(135deg,#1b1036,#3b0f5e_55%,#7a1048)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))] rounded-none' : 'min-h-[25rem] rounded-[1.75rem] md:min-h-[28rem]'}`
+      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(255,45,122,.45),transparent_65%),linear-gradient(135deg,#1b1036,#3b0f5e_55%,#7a1048)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
       : 'band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]'} aria-label="Enhakkore around the world">
       {/* Atmosphere glow behind the globe */}
       <div aria-hidden className={`enh-atmosphere ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
@@ -681,7 +682,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
       {/* Normal hero: words and actions. */}
       {card ? (
-      <div className={`pointer-events-none relative z-[3] flex w-full flex-col justify-end p-5 transition-all duration-500 sm:p-7 lg:justify-center ${mode === 'locate' ? 'translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={mode === 'locate'}>
+      <div className={`pointer-events-none relative z-[3] mx-auto flex w-full max-w-6xl flex-col justify-end px-5 py-6 transition-all duration-500 sm:px-7 sm:py-8 lg:justify-center ${mode === 'locate' ? 'translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={mode === 'locate'}>
         <div className="max-w-md [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           <p className="text-[0.6875rem] font-bold uppercase tracking-[0.25em] text-white/80">Enhakkore</p>
           <h1 className="mt-1 text-[clamp(1.9rem,8vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff8fd8] bg-clip-text text-transparent">Explore. Create impact.</span></h1>

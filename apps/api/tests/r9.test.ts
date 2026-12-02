@@ -16,7 +16,7 @@ let counter = 0;
 async function member(prefix: string) {
   counter += 1;
   const result = await api.request('POST', '/auth/register', {
-    body: { name: `${prefix} Person`, email: `${prefix}-${stamp}-${counter}@test.local`, password: 'TestPass-123', acceptedTerms: true, dateOfBirth: '1994-04-04', username: `${prefix}_${stamp}${counter}`.toLowerCase().slice(0, 20) },
+    body: { name: `${prefix} Person`, email: `${prefix}-${stamp}-${counter}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1994-04-04', username: `${prefix}_${stamp}${counter}`.toLowerCase().slice(0, 20) },
   });
   assert.equal(result.status, 201, JSON.stringify(result.body));
   return { token: result.body.token as string, id: result.body.user.id as string };

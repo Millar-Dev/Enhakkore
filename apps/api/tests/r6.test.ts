@@ -44,7 +44,7 @@ describe('usernames and registration', () => {
     assert.equal(saved.city, 'Dar es Salaam');
 
     const taken = await api.request('POST', '/auth/register', {
-      body: { name: 'Another One', email: `other-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, username: `AMINA_${stamp}`, dateOfBirth: '1996-01-15' },
+      body: { name: 'Another One', email: `other-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', username: `AMINA_${stamp}`, dateOfBirth: '1996-01-15' },
     });
     assert.equal(taken.status, 409);
     assert.match(taken.body.error.message, /taken/);

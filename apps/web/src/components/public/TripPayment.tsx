@@ -5,6 +5,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { CopyButton } from '@/components/public/Actions';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
+import { Select } from '@/components/ui/Select';
 
 interface Summary { total: number; deposit: number | null; balanceAfterDeposit: number | null; paid: number; outstanding: number; depositOutstanding: number | null; currency: string }
 interface PaymentData {
@@ -76,9 +77,9 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
         <div className="mt-5 grid gap-4">
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">
             Payment currency
-            <select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">
+            <Select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">
               {data.currencies.map((item) => <option key={item.code} value={item.code} disabled={!item.available}>{item.code}{item.available ? '' : ' — not available yet'}</option>)}
-            </select>
+            </Select>
             <span className="text-xs font-normal text-ink-muted">{data.currencies.find((item) => item.code === currency)?.note}</span>
           </label>
 
@@ -144,10 +145,10 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
                 <label className="grid gap-1 text-sm font-semibold text-ink-soft">Amount paid ({summary.currency})<input name="amount" type="number" min={1} required defaultValue={suggested} className="field" /></label>
                 <label className="grid gap-1 text-sm font-semibold text-ink-soft">
                   Paid with
-                  <select name="methodName" required className="field" defaultValue={data.methods[0]?.name ?? ''}>
+                  <Select name="methodName" required className="field" defaultValue={data.methods[0]?.name ?? ''}>
                     {data.methods.map((item) => <option key={item.name}>{item.name}</option>)}
                     <option>Other</option>
-                  </select>
+                  </Select>
                 </label>
                 <label className="grid gap-1 text-sm font-semibold text-ink-soft">Transaction ID (from your payment message)<input name="transactionRef" maxLength={120} className="field" /></label>
                 <label className="grid gap-1 text-sm font-semibold text-ink-soft">Phone number you paid from<input name="payerPhone" type="tel" maxLength={30} className="field" /></label>

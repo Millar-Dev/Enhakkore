@@ -73,7 +73,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
                   </Link>
                 ))}
               </div>
-            ) : <p className="text-sm text-[#717171]">No communities for this yet. <Link href="/experiences/suggest?section=SPORTS" className="font-semibold underline">Suggest one</Link>.</p>}
+            ) : <p className="text-sm text-[#717171]">No communities for this yet. <Link href="/experiences/suggest?section=SPORTS" className="font-semibold underline">Request one</Link>.</p>}
           </section>
         )}
 
@@ -96,7 +96,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
             {[
               { href: '/experiences/sports/activities?filter=following', icon: '⭐', t: 'Following', b: 'Activities from people and groups you follow' },
               { href: '/experiences/create?type=activity', icon: '➕', t: 'Create Activity', b: 'Organise one from your group' },
-              { href: '/experiences/suggest?section=SPORTS', icon: '💡', t: 'Suggest a Community', b: 'Can’t find your sport? Tell us' },
+              { href: '/experiences/suggest?section=SPORTS', icon: '💡', t: 'Request a Community', b: 'Can’t find your sport? Tell us' },
             ].map((x) => (
               <li key={x.href}><Link href={x.href} className="flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-[#ebebeb] px-4 py-2"><span aria-hidden className="text-xl">{x.icon}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{x.t}</span><span className="block truncate text-xs text-[#717171]">{x.b}</span></span><span aria-hidden>›</span></Link></li>
             ))}

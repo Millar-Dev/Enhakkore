@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { SocialIcon } from '@/components/site/SocialIcon';
+import { Select } from '@/components/ui/Select';
 
 interface Props {
   tripId: string;
@@ -89,10 +90,10 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
             <F label="Travellers" name="people" type="number" min={1} max={100} defaultValue="1" error={fields.people} required />
             <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">
               Preferred date
-              <select name="date" className="field">
+              <Select name="date" className="field">
                 {dates.map((date) => <option key={date.value} value={date.label}>{date.label}</option>)}
                 <option value="Flexible">Flexible</option>
-              </select>
+              </Select>
             </label>
           </div>
           <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">Special requests<textarea name="requests" className="field" placeholder="Dietary needs, room sharing, accessibility…" /></label>

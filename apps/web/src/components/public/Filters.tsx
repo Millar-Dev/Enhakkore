@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Catalogue } from '@/lib/public';
 import { cx } from '@/components/ui';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Location and category filters as a plain GET form, so they work on any phone
@@ -29,18 +30,18 @@ export function Filters({
       {Object.entries(hidden ?? {}).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
       <label className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted lg:w-48">
         Country
-        <select name="country" defaultValue={country?.code ?? ''} className="field">
+        <Select name="country" defaultValue={country?.code ?? ''} className="field">
           <option value="">Everywhere</option>
           {catalogue.countries.map((item) => (
             <option key={item.code} value={item.code}>
               {item.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted lg:w-48">
         City
-        <select name="city" defaultValue={values.city ?? ''} className="field">
+        <Select name="city" defaultValue={values.city ?? ''} className="field">
           <option value="">{country ? `All of ${country.name}` : 'Any city'}</option>
           {(country ? [country] : catalogue.countries).flatMap((item) =>
             item.cities.map((city) => (
@@ -50,12 +51,12 @@ export function Filters({
               </option>
             )),
           )}
-        </select>
+        </Select>
       </label>
       {categories.length > 0 && (
         <label className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted lg:w-52">
           Category
-          <select name="category" defaultValue={values.category ?? ''} className="field">
+          <Select name="category" defaultValue={values.category ?? ''} className="field">
             <option value="">All categories</option>
             {categories.map((item) => (
               <option key={item.slug} value={item.slug}>
@@ -63,19 +64,19 @@ export function Filters({
                 {item.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       {extra?.map((field) => (
         <label key={field.name} className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted lg:w-44">
           {field.label}
-          <select name={field.name} defaultValue={values[field.name] ?? ''} className="field">
+          <Select name={field.name} defaultValue={values[field.name] ?? ''} className="field">
             {field.options.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ))}
       <label className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted sm:col-span-2 lg:min-w-48 lg:flex-1">

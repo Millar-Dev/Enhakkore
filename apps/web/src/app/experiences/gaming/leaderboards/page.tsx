@@ -5,6 +5,7 @@ import { UnlockGate } from '@/components/gaming/UnlockGate';
 import { DarkEmpty, FIELD, GuildLogo, HUB_BG } from '@/components/gaming/HubUI';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
+import { Select } from '@/components/ui/Select';
 
 export const metadata: Metadata = { title: 'Leaderboards — Gaming Hub', description: 'Guild rankings from verified results only.' };
 export const revalidate = 60;
@@ -29,8 +30,8 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
           <h1 className="mt-1 font-display text-[clamp(1.9rem,7vw,3rem)] uppercase leading-none tracking-wide [overflow-wrap:anywhere]">Leaderboards</h1>
           <p className="mt-2 text-sm text-white/70">{board?.game ? `${board.game.name}${board.mode ? ` · ${board.game.modes.find((m) => m.key === board.mode)?.label ?? board.mode}` : ''}` : 'Overall — every guild game'}</p>
           <form action="/experiences/gaming/leaderboards" className="mt-4 flex flex-wrap gap-2">
-            <label><span className="sr-only">Game</span><select name="game" defaultValue={params.game ?? ''} className={`${FIELD} w-auto`}><option value="">Overall (all games)</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</select></label>
-            {board?.game && board.game.modes.length > 0 && <label><span className="sr-only">Mode</span><select name="mode" defaultValue={params.mode ?? ''} className={`${FIELD} w-auto`}><option value="">All modes</option>{board.game.modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></label>}
+            <label><span className="sr-only">Game</span><Select name="game" defaultValue={params.game ?? ''} className={`${FIELD} w-auto`}><option value="">Overall (all games)</option>{games.map((g) => <option key={g.slug} value={g.slug}>{g.name}</option>)}</Select></label>
+            {board?.game && board.game.modes.length > 0 && <label><span className="sr-only">Mode</span><Select name="mode" defaultValue={params.mode ?? ''} className={`${FIELD} w-auto`}><option value="">All modes</option>{board.game.modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>}
             <button className="h-11 rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Show</button>
           </form>
           <div className="mt-5">

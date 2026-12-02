@@ -5,6 +5,7 @@ import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShel
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -122,7 +123,7 @@ export default function StaffPage() {
             <p className="text-lg font-bold text-acacia-700">{editing.id ? `Edit “${editing.name}”` : 'New role'}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input className="field" placeholder="Role name" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
-              <select className="field" value={editing.scope} onChange={(event) => setEditing({ ...editing, scope: event.target.value })}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></select>
+              <Select className="field" value={editing.scope} onChange={(event) => setEditing({ ...editing, scope: event.target.value })}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></Select>
               <input className="field sm:col-span-2" placeholder="What this role is for" value={editing.description ?? ''} onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
             </div>
             <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={editing.permissions.includes('*')} onChange={() => toggle('*')} /> Everything (super administrator)</label>

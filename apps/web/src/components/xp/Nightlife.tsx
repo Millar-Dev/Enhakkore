@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AREA, FIELD, L, PhotoPicker } from './XpForms';
 import { PRIMARY, SECONDARY, SUB_ICON } from './XpUI';
+import { Select } from '@/components/ui/Select';
 
 /* ------------------------------------------------------------------ */
 /* Create                                                               */
@@ -45,7 +46,7 @@ export function NewGathering({ categories }: { categories: { id: string; name: s
       }
     }}>
       <div><p className="mb-1 text-sm font-semibold">Photos</p><PhotoPicker value={photos} onChange={setPhotos} cover={cover} onCover={setCover} max={3} /></div>
-      <L label="Category"><select required value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} className={FIELD}>{categories.map((c) => <option key={c.id} value={c.id}>{SUB_ICON[c.name] ?? '✨'} {c.name}</option>)}</select></L>
+      <L label="Category"><Select required value={form.categoryId} onChange={(e) => set('categoryId', e.target.value)} className={FIELD}>{categories.map((c) => <option key={c.id} value={c.id}>{SUB_ICON[c.name] ?? '✨'} {c.name}</option>)}</Select></L>
       <L label="Name"><input required minLength={3} maxLength={100} value={form.title} onChange={(e) => set('title', e.target.value)} className={FIELD} placeholder="e.g. The Move – House Party" /></L>
       <L label="Description"><textarea required minLength={10} maxLength={4000} rows={4} value={form.description} onChange={(e) => set('description', e.target.value)} className={AREA} placeholder="A chill house party with good music, great people and the right vibes." /></L>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -53,7 +54,7 @@ export function NewGathering({ categories }: { categories: { id: string; name: s
         <L label="Ends (optional)"><input type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} className={FIELD} /></L>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <L label="Country"><select value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} className={FIELD}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></L>
+        <L label="Country"><Select value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} className={FIELD}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></L>
         <L label="City"><input required minLength={2} maxLength={80} value={form.city} onChange={(e) => set('city', e.target.value)} className={FIELD} placeholder="e.g. Dar es Salaam" /></L>
       </div>
       <L label="Venue or area" hint="Shown to everyone."><input required minLength={2} maxLength={160} value={form.area} onChange={(e) => set('area', e.target.value)} className={FIELD} placeholder="e.g. Masaki" /></L>
@@ -75,7 +76,7 @@ export function NewGathering({ categories }: { categories: { id: string; name: s
       </fieldset>
       <div className="grid gap-3 sm:grid-cols-2">
         <L label="Maximum guests (optional)"><input type="number" min={2} max={100000} value={form.capacity} onChange={(e) => set('capacity', e.target.value)} className={FIELD} /></L>
-        <L label="Age"><select value={form.ageRestriction} onChange={(e) => set('ageRestriction', e.target.value)} className={FIELD}><option value="">All ages</option><option value="16+">16+</option><option value="18+">18+</option><option value="21+">21+</option></select></L>
+        <L label="Age"><Select value={form.ageRestriction} onChange={(e) => set('ageRestriction', e.target.value)} className={FIELD}><option value="">All ages</option><option value="16+">16+</option><option value="18+">18+</option><option value="21+">21+</option></Select></L>
       </div>
       <L label="Entry requirements (optional)"><input maxLength={500} value={form.entryRequirements} onChange={(e) => set('entryRequirements', e.target.value)} className={FIELD} placeholder="e.g. Dress code: all white · Bring your ID" /></L>
       <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={form.chatEnabled} onChange={(e) => set('chatEnabled', e.target.checked)} className="h-5 w-5" /> Guest chat (opens in Chats for people who are Going)</label>

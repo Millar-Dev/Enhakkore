@@ -7,6 +7,7 @@ import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 interface Country {
   id: string;
@@ -171,10 +172,10 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       <div ref={(el) => { stepRefs.current[0] = el; }} className={step === 0 ? 'grid gap-4' : 'hidden'}>
       <L label="Title" error={fields.title}><input name="title" className="field" required minLength={4} maxLength={160} placeholder="Saturday pickup basketball" /></L>
       <L label="Category" error={fields.categoryId}>
-        <select name="categoryId" className="field" required defaultValue="">
+        <Select name="categoryId" className="field" required defaultValue="">
           <option value="" disabled>Choose a category</option>
           {categories.map((category) => <option key={category.id} value={category.id}>{category.group ? `${category.group} — ` : ''}{category.name}</option>)}
-        </select>
+        </Select>
       </L>
       <L label="Description" error={fields.description}><textarea name="description" className="field min-h-32" required minLength={20} placeholder="What happens, who it is for, what to bring." /></L>
       <div className="flex gap-2">

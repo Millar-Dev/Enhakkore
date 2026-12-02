@@ -3,7 +3,7 @@ import { GlobeHero } from '@/components/home/GlobeHero';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { SmartImage } from '@/components/public/SmartImage';
 import { WscLogo } from '@/components/site/BrandLogo';
-import { RecommendedRow } from '@/components/xp/XpClient';
+import { AroundYouRow, RecommendedRow } from '@/components/xp/XpClient';
 import { CommunityTile, ROW_ITEM, XpCard, XpEmpty, XpRow, PRIMARY, type CommunityTileData, type XpRows } from '@/components/xp/XpUI';
 import { apiGet } from '@/lib/api';
 import { getCatalogue } from '@/lib/public';
@@ -67,7 +67,7 @@ export default async function HomePage() {
   return (
     <PublicShell footer={false}>
       <div className="bg-white text-[#222]">
-        <div className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
           <GlobeHero
             variant="card"
             hero={settings.homepage.hero}
@@ -92,6 +92,8 @@ export default async function HomePage() {
               </Link>
             ))}
           </nav>
+
+          <AroundYouRow />
 
           <XpRow title={today.length ? 'What’s happening today' : 'What’s happening'} icon="✨" href="/experiences/discover">
             {happening.length ? happening.map((c) => <li key={`${c.type}-${c.id}`} className={ROW_ITEM}><XpCard card={c} /></li>) : (

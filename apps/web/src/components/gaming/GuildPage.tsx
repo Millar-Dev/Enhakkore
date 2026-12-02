@@ -6,6 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { DarkEmpty, FIELD, GHOST_BTN, GOLD_BTN, GuildLogo, MatchCard, PANEL, type MatchCardData } from './HubUI';
+import { Select } from '@/components/ui/Select';
 
 interface Detail {
   group: {
@@ -333,7 +334,7 @@ function ChallengePanel({ slug, gameName, modes, matches, onSent }: { slug: stri
           <div className="grid gap-2">
             <p className="text-sm text-white">Challenge <strong>{target.name}</strong> <button type="button" onClick={() => setTarget(null)} className="ml-2 text-xs underline">change</button></p>
             <div className="grid gap-2 sm:grid-cols-3">
-              {modes.length > 0 && <select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD} aria-label="Mode">{modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select>}
+              {modes.length > 0 && <Select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD} aria-label="Mode">{modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select>}
               <input type="datetime-local" value={form.proposedAt} onChange={(e) => setForm({ ...form, proposedAt: e.target.value })} className={FIELD} aria-label="Proposed time" />
               <input value={form.message} maxLength={300} onChange={(e) => setForm({ ...form, message: e.target.value })} placeholder="Message (optional)" className={FIELD} aria-label="Message" />
             </div>
@@ -356,8 +357,8 @@ function SettingsPanel({ detail, onSaved }: { detail: Detail; onSaved: (msg: str
       <h2 className="font-bold text-white">{g.kind === 'GUILD' ? 'Guild settings' : 'Settings'}</h2>
       <label className="grid gap-1 text-sm font-semibold text-white">About<textarea rows={3} maxLength={1000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${FIELD} h-auto py-2`} /></label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="grid gap-1 text-sm font-semibold text-white">Who can join<select value={form.privacy} onChange={(e) => setForm({ ...form, privacy: e.target.value })} className={FIELD}><option value="PUBLIC">Anyone can join or apply</option><option value="INVITE">Invitation only</option></select></label>
-        <label className="grid gap-1 text-sm font-semibold text-white">When someone taps Join<select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">Accept automatically — straight to the chat</option><option value="APPROVAL">I (or an allowed Elder) approve each person</option></select></label>
+        <label className="grid gap-1 text-sm font-semibold text-white">Who can join<Select value={form.privacy} onChange={(e) => setForm({ ...form, privacy: e.target.value })} className={FIELD}><option value="PUBLIC">Anyone can join or apply</option><option value="INVITE">Invitation only</option></Select></label>
+        <label className="grid gap-1 text-sm font-semibold text-white">When someone taps Join<Select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">Accept automatically — straight to the chat</option><option value="APPROVAL">I (or an allowed Elder) approve each person</option></Select></label>
       </div>
       {g.verified && <label className="flex min-h-11 items-center gap-2 text-sm text-white"><input type="checkbox" checked={form.recruiting} onChange={(e) => setForm({ ...form, recruiting: e.target.checked })} className="h-5 w-5" /> Recruiting new members</label>}
       {g.gameModes.length > 0 && (

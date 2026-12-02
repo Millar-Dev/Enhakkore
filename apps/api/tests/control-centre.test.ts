@@ -412,7 +412,7 @@ describe('Connect', () => {
 describe('launch scope', () => {
   test('operator sign-ups are closed until the marketplace phase', async () => {
     const result = await api.request('POST', '/auth/register', {
-      body: { name: 'Op', email: `op-${Date.now()}@test.local`, password: 'TestPass-123', accountType: 'ORGANIZER', companyName: 'Op Co', acceptedTerms: true, dateOfBirth: '1990-01-01' },
+      body: { name: 'Op', email: `op-${Date.now()}@test.local`, password: 'TestPass-123', accountType: 'ORGANIZER', companyName: 'Op Co', acceptedTerms: true, country: 'Tanzania', dateOfBirth: '1990-01-01' },
     });
     assert.equal(result.status, 403);
   });

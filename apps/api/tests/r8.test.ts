@@ -24,7 +24,7 @@ async function member(prefix: string, dateOfBirth = '1995-05-10') {
   const email = `${prefix}-${stamp}-${counter}@test.local`;
   const username = `${prefix}_${stamp}${counter}`.toLowerCase().slice(0, 20);
   const result = await api.request('POST', '/auth/register', {
-    body: { name: `${prefix} Person`, email, password: 'TestPass-123', acceptedTerms: true, dateOfBirth, username },
+    body: { name: `${prefix} Person`, email, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth, username },
   });
   assert.equal(result.status, 201, JSON.stringify(result.body));
   return { token: result.body.token as string, id: result.body.user.id as string, email, username };
@@ -42,9 +42,9 @@ after(async () => {
 
 describe('1A accounts', () => {
   test('registration needs a date of birth; under-13s are refused; under-18s start hidden from discovery', async () => {
-    const missing = await api.request('POST', '/auth/register', { body: { name: 'No Dob', email: `nodob-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true } });
+    const missing = await api.request('POST', '/auth/register', { body: { name: 'No Dob', email: `nodob-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania' } });
     assert.equal(missing.status, 422);
-    const child = await api.request('POST', '/auth/register', { body: { name: 'Too Young', email: `young-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, dateOfBirth: `${new Date().getUTCFullYear() - 10}-01-01` } });
+    const child = await api.request('POST', '/auth/register', { body: { name: 'Too Young', email: `young-${stamp}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth: `${new Date().getUTCFullYear() - 10}-01-01` } });
     assert.equal(child.status, 422);
     const teen = await member('teen', `${new Date().getUTCFullYear() - 15}-01-01`);
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: teen.id } });

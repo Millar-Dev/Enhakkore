@@ -9,6 +9,7 @@ import { UpcomingGrid } from '@/components/public/UpcomingGrid';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
 import { getSite } from '@/lib/site';
+import { Select } from '@/components/ui/Select';
 
 export const metadata: Metadata = { title: 'Discover experiences', description: 'Every upcoming event, activity and tournament, with filters.' };
 export const revalidate = 60;
@@ -44,33 +45,33 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             {params.country && <input type="hidden" name="country" value={params.country} />}
             {params.city && <input type="hidden" name="city" value={params.city} />}
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Category
-              <select name="section" defaultValue={params.section ?? ''} className={selectClass}>
+              <Select name="section" defaultValue={params.section ?? ''} className={selectClass}>
                 <option value="">All categories</option>
                 {(data?.sections ?? []).map((section) => <option key={section.key} value={section.key}>{EXPERIENCE_SECTION_NAMES[section.key as keyof typeof EXPERIENCE_SECTION_NAMES] ?? section.label}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Subcategory
-              <select name="category" defaultValue={params.category ?? ''} className={selectClass} disabled={!data?.categories.length}>
+              <Select name="category" defaultValue={params.category ?? ''} className={selectClass} disabled={!data?.categories.length}>
                 <option value="">{params.section ? 'All' : 'Choose a category first'}</option>
                 {(data?.categories ?? []).map((category) => <option key={category.slug} value={category.slug}>{category.name}</option>)}
-              </select>
+              </Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">From<input type="date" name="from" defaultValue={params.from} className={selectClass} /></label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">To<input type="date" name="to" defaultValue={params.to} className={selectClass} /></label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Price
-              <select name="price" defaultValue={params.price ?? ''} className={selectClass}><option value="">Free or paid</option><option value="free">Free</option><option value="paid">Paid</option></select>
+              <Select name="price" defaultValue={params.price ?? ''} className={selectClass}><option value="">Free or paid</option><option value="free">Free</option><option value="paid">Paid</option></Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Format
-              <select name="mode" defaultValue={params.mode ?? ''} className={selectClass}><option value="">Online or in person</option><option value="in-person">In person</option><option value="online">Online</option></select>
+              <Select name="mode" defaultValue={params.mode ?? ''} className={selectClass}><option value="">Online or in person</option><option value="in-person">In person</option><option value="online">Online</option></Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Age
-              <select name="age" defaultValue={params.age ?? ''} className={selectClass}><option value="">Any</option><option value="all">No age limit stated</option><option value="adults">Adults only (18+)</option></select>
+              <Select name="age" defaultValue={params.age ?? ''} className={selectClass}><option value="">Any</option><option value="all">No age limit stated</option><option value="adults">Adults only (18+)</option></Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Availability
-              <select name="availability" defaultValue={params.availability ?? ''} className={selectClass}><option value="">Everything</option><option value="open">Places still open</option></select>
+              <Select name="availability" defaultValue={params.availability ?? ''} className={selectClass}><option value="">Everything</option><option value="open">Places still open</option></Select>
             </label>
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">Sort
-              <select name="sort" defaultValue={params.sort ?? 'soonest'} className={selectClass}><option value="soonest">Soonest first</option><option value="newest">Recently added</option><option value="popular">Popular</option></select>
+              <Select name="sort" defaultValue={params.sort ?? 'soonest'} className={selectClass}><option value="soonest">Soonest first</option><option value="newest">Recently added</option><option value="popular">Popular</option></Select>
             </label>
             <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
               <button className="h-12 rounded-full bg-acacia-600 px-6 font-bold text-white">Show results</button>

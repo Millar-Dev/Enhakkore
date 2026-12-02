@@ -971,6 +971,17 @@ They are created a few at a time in the background. To create them sooner, open 
 
 **The home page** now uses the Experiences look. It shows the globe in a card, four small shortcuts, what is happening today, recommendations, communities to explore, then Travel and Impact. It has no footer. The **Homepage sections** editor no longer changes the home page; the hero text, banners (placement HOME) and globe categories still do.
 
+## 68. Dropdowns, “Around you”, community requests and the new control-centre look
+
+- **Dropdowns.** Every drop-down on the website and in this control centre now opens as a small card under the field (with a search box for long lists). Phones no longer show the full-screen system list.
+- **Country at sign-up.** A country is required to create an account. It powers the **Around you in …** row on the home page: published activities and events in the member’s country, their city first. Visitors and members without a country see a prompt to add one in their profile. Nothing is shown when there is nothing real nearby.
+- **Requests for new communities.** Members use **Request a Community** (Experiences, Study Groups, Gaming communities). They can choose a country or **🌍 Worldwide**, and Gaming as a section. Requests arrive in **Experiences → Suggestions** and as a staff notification titled “Community request: …”. Accepting a worldwide request creates a worldwide community; a Gaming request is linked to the matching game.
+- **Names.** Communities are no longer called “Enhakkore …”; existing ones were renamed once (their links did not change). **GTA 6** is now a game, with its worldwide community created by the communities job.
+- **Gaming.** The Gaming Hub is no longer in the Account Centre. Game communities use the same listing style as other Experiences communities.
+- **Control centre look.** White sidebar and header with pink highlights, in the Experiences colours.
+- **Bethany and Ariel** (Assistant page, owner only) need `ANTHROPIC_API_KEY` set on the API service in Render. If the page says the assistant is not connected, add the key there (never paste it in a chat).
+- **Nia** steps aside while a page is scrolling and returns two seconds after scrolling stops. Hold her for one second to move her.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 /** The media library: every photo and video, organised in folders and reusable anywhere. */
 export default function MediaPage() {
@@ -51,8 +52,8 @@ export default function MediaPage() {
       {progress && <p className="mb-3 rounded-lg bg-acacia-50 p-3 text-sm text-acacia-700">{progress}</p>}
       <div className="mb-4 grid gap-2 sm:grid-cols-[1fr_14rem_10rem]">
         <input className="field" placeholder="Search titles and captions" value={q} onChange={(event) => setQ(event.target.value)} />
-        <select className="field" value={folder} onChange={(event) => setFolder(event.target.value)}><option value="">All folders</option>{(data?.folders ?? []).map((item) => <option key={item.name} value={item.name}>{item.name} ({item.count})</option>)}</select>
-        <select className="field" value={kind} onChange={(event) => setKind(event.target.value)}><option value="">Photos & videos</option><option value="IMAGE">Photos</option><option value="VIDEO">Videos</option></select>
+        <Select className="field" value={folder} onChange={(event) => setFolder(event.target.value)}><option value="">All folders</option>{(data?.folders ?? []).map((item) => <option key={item.name} value={item.name}>{item.name} ({item.count})</option>)}</Select>
+        <Select className="field" value={kind} onChange={(event) => setKind(event.target.value)}><option value="">Photos & videos</option><option value="IMAGE">Photos</option><option value="VIDEO">Videos</option></Select>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">

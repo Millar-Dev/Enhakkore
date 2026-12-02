@@ -6,6 +6,7 @@ import { BRACKET_FORMATS, GAMING_PLATFORMS, ORGANISER_TYPES, TOURNAMENT_CATEGORI
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
+import { Select } from '@/components/ui/Select';
 
 interface Card {
   slug: string;
@@ -174,11 +175,11 @@ export function CreateTournamentForm() {
           <legend className="px-1 text-sm font-bold">Tournament</legend>
           <label className={label}>Name<input required value={form.title} onChange={(e) => set('title', e.target.value)} className="field" maxLength={120} />{fields.title && <span className="text-xs text-danger">{fields.title}</span>}</label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className={label}>Tournament category<select value={form.category} onChange={(e) => set('category', e.target.value)} className="field">{TOURNAMENT_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</select></label>
-            <label className={label}>Game<select required value={form.gameId} onChange={(e) => set('gameId', e.target.value)} className="field"><option value="">Choose…</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>{fields.gameId && <span className="text-xs text-danger">{fields.gameId}</span>}</label>
-            <label className={label}>Platform<select value={form.platform} onChange={(e) => set('platform', e.target.value)} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</select></label>
-            <label className={label}>Format<select value={form.bracketFormat} onChange={(e) => set('bracketFormat', e.target.value)} className="field">{BRACKET_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
-            <label className={label}>Entries are<select value={form.format} onChange={(e) => set('format', e.target.value)} className="field"><option value="SOLO">Solo players</option><option value="DUO">Duos</option><option value="SQUAD">Squads</option><option value="TEAM">Teams</option></select></label>
+            <label className={label}>Tournament category<Select value={form.category} onChange={(e) => set('category', e.target.value)} className="field">{TOURNAMENT_CATEGORIES.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}</Select></label>
+            <label className={label}>Game<Select required value={form.gameId} onChange={(e) => set('gameId', e.target.value)} className="field"><option value="">Choose…</option>{games.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</Select>{fields.gameId && <span className="text-xs text-danger">{fields.gameId}</span>}</label>
+            <label className={label}>Platform<Select value={form.platform} onChange={(e) => set('platform', e.target.value)} className="field">{GAMING_PLATFORMS.map((p) => <option key={p}>{p}</option>)}</Select></label>
+            <label className={label}>Format<Select value={form.bracketFormat} onChange={(e) => set('bracketFormat', e.target.value)} className="field">{BRACKET_FORMATS.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}</Select></label>
+            <label className={label}>Entries are<Select value={form.format} onChange={(e) => set('format', e.target.value)} className="field"><option value="SOLO">Solo players</option><option value="DUO">Duos</option><option value="SQUAD">Squads</option><option value="TEAM">Teams</option></Select></label>
             {form.format !== 'SOLO' && <label className={label}>Players per team<input type="number" min={2} max={20} value={form.teamSize} onChange={(e) => set('teamSize', Number(e.target.value))} className="field" /></label>}
             <label className={label}>Places (players or teams)<input type="number" min={2} max={1024} value={form.slots} onChange={(e) => set('slots', Number(e.target.value))} className="field" /></label>
             <label className={label}>Minimum age (optional)<input type="number" min={0} max={99} value={form.minAge} onChange={(e) => set('minAge', e.target.value)} className="field" /></label>
@@ -204,7 +205,7 @@ export function CreateTournamentForm() {
         <fieldset className="grid gap-3 rounded-2xl border border-line p-4">
           <legend className="px-1 text-sm font-bold">Organiser</legend>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className={label}>Organiser type<select value={form.organiserType} onChange={(e) => set('organiserType', e.target.value)} className="field">{ORGANISER_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</select></label>
+            <label className={label}>Organiser type<Select value={form.organiserType} onChange={(e) => set('organiserType', e.target.value)} className="field">{ORGANISER_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}</Select></label>
             <label className={label}>Organiser name shown publicly<input required value={form.organiserName} onChange={(e) => set('organiserName', e.target.value)} className="field" maxLength={120} /></label>
             <label className={label}>Your full name (team only)<input required value={form.contactName} onChange={(e) => set('contactName', e.target.value)} className="field" maxLength={120} /></label>
             <label className={label}>Phone (team only)<input required type="tel" value={form.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} className="field" maxLength={40} />{fields.contactPhone && <span className="text-xs text-danger">{fields.contactPhone}</span>}</label>

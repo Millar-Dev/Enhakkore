@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { PRIMARY, SECONDARY } from './XpUI';
+import { Select } from '@/components/ui/Select';
 
 export const FIELD = 'h-12 w-full rounded-xl border border-[#d6d6d6] bg-white px-3 text-[0.9375rem] text-[#222] outline-none focus:border-[#222]';
 export const AREA = 'w-full rounded-xl border border-[#d6d6d6] bg-white p-3 text-[0.9375rem] text-[#222] outline-none focus:border-[#222]';
@@ -117,7 +118,7 @@ export function NewGroupForm({ community }: { community: { slug: string; name: s
         <input list="regions" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className={FIELD} placeholder="e.g. Arusha" />
         <datalist id="regions">{community.regions.map((r) => <option key={r} value={r} />)}</datalist>
       </L>
-      <L label="When someone taps Join"><select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">They join straight away</option><option value="APPROVAL">I approve each person</option></select></L>
+      <L label="When someone taps Join"><Select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">They join straight away</option><option value="APPROVAL">I approve each person</option></Select></L>
       <div><p className="mb-1 text-sm font-semibold">Cover photo (optional)</p><PhotoPicker value={photos} onChange={setPhotos} cover={0} onCover={() => undefined} max={1} /></div>
       {error && <p className="text-sm font-semibold text-[#c13515]">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} className={PRIMARY}>{busy ? 'Creating…' : 'Create group'}</button><Link href={`/experiences/communities/${community.slug}`} className={SECONDARY}>Cancel</Link></div>
@@ -178,10 +179,10 @@ export function NewActivityForm({ group }: { group: { slug: string; name: string
   );
 }
 
-/** Suggest a Community: goes to the Enhakkore team; it never creates a community by itself. */
-export function SuggestForm({ section, sections, countries }: { section?: string; sections: { key: string; label: string }[]; countries: { code: string; name: string }[] }) {
+/** Request a Community: goes to the Enhakkore team; it never creates a community by itself. */
+export function SuggestForm({ section, interest, worldwide, sections, countries }: { section?: string; interest?: string; worldwide?: boolean; sections: { key: string; label: string }[]; countries: { code: string; name: string }[] }) {
   const ok = useSignedIn('/experiences/suggest');
-  const [form, setForm] = useState({ section: section ?? 'SPORTS', interest: '', name: '', countryCode: 'TZ', reason: '', details: '' });
+  const [form, setForm] = useState({ section: section && sections.some((s) => s.key === section) ? section : 'SPORTS', interest: interest ?? '', name: '', countryCode: worldwide || section === 'GAMING' ? 'WORLD' : 'TZ', reason: '', details: '' });
   const [done, setDone] = useState('');
   const [error, setError] = useState<{ message: string; slug?: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -201,15 +202,15 @@ export function SuggestForm({ section, sections, countries }: { section?: string
         setBusy(false);
       }
     }}>
-      <L label="Category"><select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={FIELD}>{sections.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</select></L>
-      <L label="Sport or interest"><input required minLength={2} maxLength={80} value={form.interest} onChange={(e) => setForm({ ...form, interest: e.target.value })} className={FIELD} placeholder="e.g. Rugby, K-drama, Chess" /></L>
-      <L label="Suggested community name"><input required minLength={3} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder="e.g. Rugby Tanzania" /></L>
-      <L label="Country"><select value={form.countryCode} onChange={(e) => setForm({ ...form, countryCode: e.target.value })} className={FIELD}>{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</select></L>
+      <L label="Category"><Select value={form.section} onChange={(e) => setForm({ ...form, section: e.target.value })} className={FIELD}>{sections.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}</Select></L>
+      <L label={form.section === 'GAMING' ? 'Game' : 'Sport or interest'}><input required minLength={2} maxLength={80} value={form.interest} onChange={(e) => setForm({ ...form, interest: e.target.value })} className={FIELD} placeholder={form.section === 'GAMING' ? 'e.g. Rocket League' : 'e.g. Rugby, K-drama, Chess'} /></L>
+      <L label="Community name"><input required minLength={3} maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder={form.section === 'GAMING' ? 'e.g. Rocket League Community' : 'e.g. Rugby Tanzania'} /></L>
+      <L label="Where"><Select value={form.countryCode} onChange={(e) => setForm({ ...form, countryCode: e.target.value })} className={FIELD}><option value="WORLD">🌍 Worldwide</option>{countries.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</Select></L>
       <L label="Why should it exist?"><textarea required minLength={10} maxLength={1000} rows={3} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className={AREA} /></L>
       <L label="Anything else (optional)"><textarea maxLength={2000} rows={2} value={form.details} onChange={(e) => setForm({ ...form, details: e.target.value })} className={AREA} /></L>
       {error && <p className="text-sm font-semibold text-[#c13515]">{error.message} {error.slug && <Link href={`/experiences/communities?q=${encodeURIComponent(error.slug)}&country=${form.countryCode}`} className="underline">Find it</Link>}</p>}
-      <button disabled={busy} className={PRIMARY}>{busy ? 'Sending…' : 'Send suggestion'}</button>
-      <p className="text-xs text-[#717171]">The Enhakkore team reviews every suggestion and decides whether to create the community. You will get a notification either way.</p>
+      <button disabled={busy} className={PRIMARY}>{busy ? 'Sending…' : 'Send request'}</button>
+      <p className="text-xs text-[#717171]">The team reviews every request and decides whether to create the community. You will get a notification either way.</p>
     </form>
   );
 }

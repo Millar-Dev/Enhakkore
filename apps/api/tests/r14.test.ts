@@ -102,7 +102,7 @@ describe('demo events', () => {
     assert.ok(demos.length >= 8, `found ${demos.length}`);
     assert.ok(demos.every((e: { isDemo: boolean; title: string }) => e.isDemo && /\(demo\)/.test(e.title)));
     const m = await api.register('demoreg');
-    const r = await api.request('POST', `/community/events/${demos[0].slug}/register`, { token: m.token, body: { quantity: 1, acceptedTerms: true } });
+    const r = await api.request('POST', `/community/events/${demos[0].slug}/register`, { token: m.token, body: { quantity: 1, acceptedTerms: true, country: 'Tanzania' } });
     assert.notEqual(r.status, 201, 'nobody can register for a demo event');
   });
 });

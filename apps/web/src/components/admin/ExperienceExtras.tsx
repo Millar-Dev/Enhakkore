@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ENTRY_STATUSES, SESSION_STATUSES, formatInZone, utcToLocalInput } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { Panel, StatusPill, btn } from './AdminShell';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -50,7 +51,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
         <label className="grid gap-1 text-xs font-semibold text-ink-muted">Meeting point<input name="meetingPoint" className="field" placeholder="Leave empty to use the activity’s" /></label>
         <label className="grid gap-1 text-xs font-semibold text-ink-muted">Route<input name="route" className="field" /></label>
         <label className="grid gap-1 text-xs font-semibold text-ink-muted">Capacity<input name="capacity" type="number" min={1} className="field" /></label>
-        <label className="grid gap-1 text-xs font-semibold text-ink-muted">Repeat weekly for<select name="repeatWeeks" className="field" defaultValue="1">{[1, 2, 4, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? 'Just this one' : `${n} weeks`}</option>)}</select></label>
+        <label className="grid gap-1 text-xs font-semibold text-ink-muted">Repeat weekly for<Select name="repeatWeeks" className="field" defaultValue="1">{[1, 2, 4, 8, 12].map((n) => <option key={n} value={n}>{n === 1 ? 'Just this one' : `${n} weeks`}</option>)}</Select></label>
         <button className={`${btn.primary} self-end`}>Add session(s)</button>
       </form>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}

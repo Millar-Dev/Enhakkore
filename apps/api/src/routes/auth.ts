@@ -43,7 +43,7 @@ const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   password: z.string().min(8, 'Use at least 8 characters.').max(200),
   accountType: z.enum(['TRAVELER', 'ORGANIZER']).default('TRAVELER'),
-  country: z.string().trim().max(80).optional(),
+  country: z.string({ required_error: 'Choose your country.' }).trim().min(2, 'Choose your country.').max(80),
   city: z.string().trim().max(80).optional(),
   /** Public handle shown instead of a phone number or email. */
   username: z.string().trim().toLowerCase().max(20).optional(),

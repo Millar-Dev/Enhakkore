@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { Panel, StatusPill, btn } from './AdminShell';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -123,14 +124,14 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
 
       <div className="flex flex-col gap-2 sm:flex-row">
         <input value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder={`Search ${resource.plural.toLowerCase()}`} className="field" />
-        <select value={sort} onChange={(event) => setSort(event.target.value)} className="field sm:w-60">
+        <Select value={sort} onChange={(event) => setSort(event.target.value)} className="field sm:w-60">
           <option value="updatedAt:desc">Recently changed</option>
           <option value="createdAt:desc">Newest first</option>
           <option value="createdAt:asc">Oldest first</option>
           <option value={`${resource.titleField}:asc`}>A → Z</option>
           {resource.fields.some((field) => field.name === 'startsAt') && <option value="startsAt:asc">Date, soonest first</option>}
           {resource.fields.some((field) => field.name === 'startsAt') && <option value="startsAt:desc">Date, latest first</option>}
-        </select>
+        </Select>
       </div>
 
       {hasDemo && (

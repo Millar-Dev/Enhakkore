@@ -837,3 +837,52 @@ body:has(.zone) .site-footer {
 @keyframes welcome-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 .welcome-float { animation: welcome-float 6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .welcome-float { animation: none; } }
+
+/* ---------- Admin: the Experiences look (white, #222 type, pink accent) ----------
+   The control centre's screens use the brand tokens (acacia/clay); inside
+   .admin-theme those tokens take the Experiences palette, so every admin page
+   follows without being rewritten. */
+.admin-theme {
+  --color-acacia-50: #fff0f4;
+  --color-acacia-100: #ffd6e1;
+  --color-acacia-300: #f47aa0;
+  --color-acacia-500: #ff385c;
+  --color-acacia-600: #e31c5f;
+  --color-acacia-700: #222222;
+  --color-acacia-900: #111111;
+  --color-clay-50: #fff0f4;
+  --color-clay-100: #ffd6e1;
+  --color-clay-400: #e31c5f;
+  --color-clay-500: #c2134f;
+  --color-clay-600: #a50f43;
+  --color-clay-700: #7d0b33;
+  --color-ink: #222222;
+  --color-ink-soft: #484848;
+  --color-ink-muted: #717171;
+  --color-ink-faint: #9a9a9a;
+  --color-line: #ebebeb;
+  --color-line-strong: #dddddd;
+  --color-sand: #f7f7f7;
+  --color-sand-deep: #efefef;
+  --color-cream: #f7f7f7;
+  --color-cream-deep: #efefef;
+  font-family: var(--font-sans);
+}
+.admin-theme .font-display {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.admin-theme .field:focus {
+  outline-color: #222222;
+}
+
+/* R27: full-bleed hero bands (edge to edge like a banner, no box). The inner
+   content stays lined up with the page column. body clips sideways overflow. */
+.bleed {
+  margin-inline: calc(50% - 50vw);
+  padding-inline: calc(50vw - 50% + 1rem);
+  border-radius: 0;
+}
+@media (min-width: 640px) { .bleed { padding-inline: calc(50vw - 50% + 1.75rem); } }
+.bleed:first-child { margin-top: -1rem; }

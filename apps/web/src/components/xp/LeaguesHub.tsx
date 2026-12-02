@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Crest, Loading, NotConnected, StandingsTab, type Fixture, type League } from './LiveSports';
 import { MatchesByDay } from './LiveScores';
+import { Select } from '@/components/ui/Select';
 
 /**
  * Leagues & Competitions (Teams & Clubs): a hub, All Leagues, Competitions and
@@ -37,7 +38,7 @@ export function countryLabel(l: { country: string | null; level?: string; slug?:
 /** Dark stadium hero with the back and bell buttons, like a sports app. */
 export function Hero({ title, blurb, art = false, children }: { title: string; blurb?: string; art?: boolean; children?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden rounded-b-[1.75rem] bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+    <section className="relative overflow-hidden bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(255,255,255,0.35),transparent_25%),radial-gradient(circle_at_85%_5%,rgba(255,255,255,0.3),transparent_22%),radial-gradient(ellipse_at_50%_115%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12_0%,#0c3a1b_100%)]" />
       {art && <div aria-hidden className="pointer-events-none absolute -right-2 top-14 select-none text-[6.5rem] leading-none drop-shadow-[0_8px_24px_rgba(255,200,60,0.45)] sm:right-10 sm:text-[8rem]">🏆<span className="absolute -bottom-2 -right-1 text-[3.2rem] sm:text-[4rem]">⚽</span></div>}
       <div className="relative mx-auto max-w-3xl">
@@ -350,8 +351,8 @@ export function FixturesResults({ leagues }: { leagues: League[]; connected?: bo
           {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'text-white' : 'text-[#222]'}`} style={mode === m ? { background: GREEN } : undefined}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <label className="relative"><span className="sr-only">League</span><select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All Leagues</option>{leagues.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}{locals.length > 0 && <optgroup label="Local competitions">{locals.map((c) => <option key={c.slug} value={`local:${c.slug}`}>{c.name}</option>)}</optgroup>}</select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
-          <label className="relative"><span className="sr-only">When</span><select value={range} onChange={(e) => setRange(e.target.value as typeof range)} className={select}><option value="today">Today</option><option value="week">This Week</option>{mode === 'fixtures' ? <option value="next">Next Week</option> : <option value="last">Last Week</option>}</select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
+          <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All Leagues</option>{leagues.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}{locals.length > 0 && <optgroup label="Local competitions">{locals.map((c) => <option key={c.slug} value={`local:${c.slug}`}>{c.name}</option>)}</optgroup>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
+          <label className="relative"><span className="sr-only">When</span><Select value={range} onChange={(e) => setRange(e.target.value as typeof range)} className={select}><option value="today">Today</option><option value="week">This Week</option>{mode === 'fixtures' ? <option value="next">Next Week</option> : <option value="last">Last Week</option>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
         </div>
       </Hero>
       <div className="mx-auto max-w-3xl px-4">

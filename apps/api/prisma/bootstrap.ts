@@ -623,7 +623,7 @@ async function sections() {
 
 /** The games the gaming hub starts with. Editable under Categories → Games. */
 async function games() {
-  const list: { name: string; group: string }[] = [
+  const list: { name: string; group: string; sortOrder?: number }[] = [
     { name: 'Free Fire', group: 'Mobile' },
     { name: 'PUBG Mobile', group: 'Mobile' },
     { name: 'Call of Duty Mobile', group: 'Mobile' },
@@ -643,7 +643,7 @@ async function games() {
   for (const [index, game] of list.entries()) {
     const slug = slugify(game.name);
     if (await prisma.category.findUnique({ where: { kind_slug: { kind: 'GAME', slug } } })) continue;
-    await prisma.category.create({ data: { kind: 'GAME', name: game.name, slug, group: game.group, section: 'GAMING', icon: '🎮', sortOrder: index } });
+    await prisma.category.create({ data: { kind: 'GAME', name: game.name, slug, group: game.group, section: 'GAMING', icon: '🎮', sortOrder: game.sortOrder ?? index } });
   }
 }
 
@@ -1034,6 +1034,8 @@ async function main() {
   await once('sports-tiles.v20', sportsTiles);
   await once('roles.v21', rolesV2);
   await once('leagues.v22', leagues);
+  await once('community-names.v27', plainCommunityNames);
+  await once('gaming-games.v27', moreGames);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }
@@ -1116,6 +1118,17 @@ async function venueEnquiries() {
  * community: members join once and then see its sessions, announcements and
  * chat. Existing communities with the same slug are left as they are.
  */
+/** Community names never carry the brand: older "Enhakkore …" communities are renamed in place (slugs and links stay). */
+async function plainCommunityNames() {
+  // Community names never carry the brand: rename older "Enhakkore …" communities in place (slugs and links stay).
+  const branded = await prisma.community.findMany({ where: { name: { startsWith: 'Enhakkore ' } }, select: { id: true, name: true, slug: true } });
+  for (const c of branded) {
+    const plain = c.slug === 'enhakkore-gaming' ? 'Gaming Meetups' : c.name.replace(/^Enhakkore\s+/, '');
+    if (plain && plain !== c.name) await prisma.community.update({ where: { id: c.id }, data: { name: plain } });
+  }
+  console.log(`  communities renamed: ${branded.length}`);
+}
+
 async function starterCommunities() {
   const tz = await prisma.country.findUnique({ where: { code: 'TZ' } });
   const dar = tz ? await prisma.city.findUnique({ where: { countryId_slug: { countryId: tz.id, slug: 'dar-es-salaam' } } }) : null;
@@ -1124,7 +1137,7 @@ async function starterCommunities() {
   const starters: { slug: string; name: string; category: string; summary: string; rules: string; cover?: string; schedule?: string; meetingPoint?: string; meetingVerified?: boolean; mode?: string }[] = [
     {
       slug: 'enhakkore-jogging-running',
-      name: 'Enhakkore Jogging & Running',
+      name: 'Jogging & Running',
       category: 'Jogging and Running',
       summary: 'Run together every Saturday morning in Dar es Salaam. All paces welcome.',
       rules: 'Arrive on time and run at your own pace. Look out for each other and follow the leader’s route. Bring water. No one is left behind at the end.',
@@ -1132,15 +1145,15 @@ async function starterCommunities() {
       meetingPoint: 'Sayansi Bus Stop → proposed route towards Mbezi Beach',
       meetingVerified: false,
     },
-    { slug: 'enhakkore-football', name: 'Enhakkore Football', category: 'Football', summary: 'Friendly football for players of every level.', rules: 'Respect players and referees. No dangerous tackles. Fair play first.' },
-    { slug: 'enhakkore-basketball', name: 'Enhakkore Basketball', category: 'Basketball', summary: 'Pick-up games and practice sessions.', rules: 'Call your own fouls honestly. Rotate teams fairly. Respect the court.' },
-    { slug: 'enhakkore-tennis', name: 'Enhakkore Tennis', category: 'Tennis', summary: 'Find hitting partners and doubles games.', rules: 'Book courts in advance where needed. Share balls and courts fairly.' },
-    { slug: 'enhakkore-roller-skating', name: 'Enhakkore Roller Skating', category: 'Roller Skating', summary: 'Skate together — beginners welcome.', rules: 'Protective gear is strongly recommended. Skate only where it is safe and allowed.' },
-    { slug: 'enhakkore-gaming', name: 'Enhakkore Gaming', category: 'Gaming Meetups', summary: 'Online tournaments, console nights and squads.', rules: 'No cheating, no harassment, no hate speech. Keep personal details private.', cover: '/media/gaming/gaming-hero.jpg', mode: 'BOTH' },
-    { slug: 'enhakkore-photography', name: 'Enhakkore Photography', category: 'Photography', summary: 'Photo walks, critique and sharing.', rules: 'Ask before photographing people. Credit other members’ work.' },
-    { slug: 'enhakkore-art-creativity', name: 'Enhakkore Art & Creativity', category: 'Painting', summary: 'Painting, crafts and creative sessions.', rules: 'Be kind about each other’s work. Clean up shared spaces.', cover: '/packages/arusha/cultural-heritage-centre.webp' },
-    { slug: 'enhakkore-travel-lovers', name: 'Enhakkore Travel Lovers', category: 'Social Gatherings', summary: 'Share trips, tips and plans with people who love to travel.', rules: 'Share honest experiences. No unsolicited selling.', cover: '/packages/arusha/mount-meru.webp', mode: 'BOTH' },
-    { slug: 'enhakkore-study-groups', name: 'Enhakkore Study Groups', category: 'Study Groups', summary: 'A home for students: find or start a study group for your subject.', rules: 'Keep discussions on topic. No sharing of exam papers you are not allowed to share. Respect privacy.', mode: 'BOTH' },
+    { slug: 'enhakkore-football', name: 'Football', category: 'Football', summary: 'Friendly football for players of every level.', rules: 'Respect players and referees. No dangerous tackles. Fair play first.' },
+    { slug: 'enhakkore-basketball', name: 'Basketball', category: 'Basketball', summary: 'Pick-up games and practice sessions.', rules: 'Call your own fouls honestly. Rotate teams fairly. Respect the court.' },
+    { slug: 'enhakkore-tennis', name: 'Tennis', category: 'Tennis', summary: 'Find hitting partners and doubles games.', rules: 'Book courts in advance where needed. Share balls and courts fairly.' },
+    { slug: 'enhakkore-roller-skating', name: 'Roller Skating', category: 'Roller Skating', summary: 'Skate together — beginners welcome.', rules: 'Protective gear is strongly recommended. Skate only where it is safe and allowed.' },
+    { slug: 'enhakkore-gaming', name: 'Gaming Meetups', category: 'Gaming Meetups', summary: 'Online tournaments, console nights and squads.', rules: 'No cheating, no harassment, no hate speech. Keep personal details private.', cover: '/media/gaming/gaming-hero.jpg', mode: 'BOTH' },
+    { slug: 'enhakkore-photography', name: 'Photography', category: 'Photography', summary: 'Photo walks, critique and sharing.', rules: 'Ask before photographing people. Credit other members’ work.' },
+    { slug: 'enhakkore-art-creativity', name: 'Art & Creativity', category: 'Painting', summary: 'Painting, crafts and creative sessions.', rules: 'Be kind about each other’s work. Clean up shared spaces.', cover: '/packages/arusha/cultural-heritage-centre.webp' },
+    { slug: 'enhakkore-travel-lovers', name: 'Travel Lovers', category: 'Social Gatherings', summary: 'Share trips, tips and plans with people who love to travel.', rules: 'Share honest experiences. No unsolicited selling.', cover: '/packages/arusha/mount-meru.webp', mode: 'BOTH' },
+    { slug: 'enhakkore-study-groups', name: 'Study Groups', category: 'Study Groups', summary: 'A home for students: find or start a study group for your subject.', rules: 'Keep discussions on topic. No sharing of exam papers you are not allowed to share. Respect privacy.', mode: 'BOTH' },
   ];
   for (const item of starters) {
     if (await prisma.community.findUnique({ where: { slug: item.slug } })) continue;
@@ -1281,7 +1294,7 @@ async function demoEvents() {
 
 async function moreGames() {
   type Mode = { key: string; label: string };
-  const list: { name: string; group: string; guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[] }[] = [
+  const list: { name: string; group: string; guilds: boolean; modes: Mode[]; playerId: string; guildId?: string; stats: Mode[]; sortOrder?: number }[] = [
     { name: 'Honor of Kings', group: 'Mobile', guilds: true, modes: [{ key: 'RANKED', label: 'Ranked 5v5' }, { key: 'CLASSIC', label: 'Classic 5v5' }], playerId: 'Honor of Kings player ID', guildId: 'Guild ID', stats: [{ key: 'rank', label: 'Rank' }, { key: 'winRate', label: 'Win rate' }] },
     { name: 'Blood Strike', group: 'Mobile & PC', guilds: true, modes: [{ key: 'BR', label: 'Battle Royale' }, { key: 'SQUAD', label: 'Squad Fight' }], playerId: 'Blood Strike UID', guildId: 'Clan ID', stats: [{ key: 'kd', label: 'K/D' }, { key: 'rank', label: 'Rank' }] },
     { name: 'Clash of Clans', group: 'Mobile', guilds: true, modes: [{ key: 'WAR', label: 'Clan War' }, { key: 'CWL', label: 'Clan War League' }], playerId: 'Player tag (#…)', guildId: 'Clan tag (#…)', stats: [{ key: 'townHall', label: 'Town Hall' }, { key: 'trophies', label: 'Trophies' }] },
@@ -1293,12 +1306,13 @@ async function moreGames() {
     { name: 'Roblox', group: 'Mobile, PC & console', guilds: true, modes: [{ key: 'PLAY', label: 'Play together' }], playerId: 'Roblox username', guildId: 'Group ID', stats: [{ key: 'favourite', label: 'Favourite experience' }] },
     { name: 'Minecraft', group: 'Mobile, PC & console', guilds: false, modes: [{ key: 'SURVIVAL', label: 'Survival' }, { key: 'BEDWARS', label: 'Bed Wars' }], playerId: 'Minecraft username', stats: [{ key: 'edition', label: 'Edition' }] },
     { name: 'Genshin Impact', group: 'Mobile, PC & console', guilds: false, modes: [{ key: 'COOP', label: 'Co-op' }], playerId: 'Genshin UID', stats: [{ key: 'ar', label: 'Adventure Rank' }] },
+    { name: 'GTA 6', group: 'Console', guilds: true, sortOrder: 3, modes: [{ key: 'ONLINE', label: 'Online sessions' }, { key: 'STORY', label: 'Story mode' }], playerId: 'PSN ID or Xbox gamertag', guildId: 'Crew name', stats: [{ key: 'level', label: 'Level' }] },
   ];
   for (const [index, game] of list.entries()) {
     const slug = slugify(game.name);
     let category = await prisma.category.findFirst({ where: { kind: 'GAME', OR: [{ slug }, { name: game.name }] }, include: { gameConfig: true } });
     if (!category) {
-      category = { ...(await prisma.category.create({ data: { kind: 'GAME', name: game.name, slug, group: game.group, section: 'GAMING', icon: '🎮', sortOrder: 60 + index } })), gameConfig: null };
+      category = { ...(await prisma.category.create({ data: { kind: 'GAME', name: game.name, slug, group: game.group, section: 'GAMING', icon: '🎮', sortOrder: game.sortOrder ?? 60 + index } })), gameConfig: null };
     }
     if (category.gameConfig) continue;
     await prisma.gameConfig.create({

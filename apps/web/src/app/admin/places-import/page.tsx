@@ -7,6 +7,7 @@ import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { SearchSelect } from '@/components/ui/SearchSelect';
 import { AddPlaceForm } from '@/components/admin/AddPlaceForm';
 import { ApiError, api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
 
 interface Candidate { osmRef: string; name: string; latitude: number; longitude: number; category: string; address: string | null; area: string | null; phone: string | null; website: string | null; menuUrl: string | null; openingHours: { days: string; hours: string }[]; services: string[]; commonsFile: string | null; osmUrl: string; existing: string | null }
 interface Photo { file: string; thumb: string; credit: string; license: string; descriptionUrl: string }
@@ -390,7 +391,7 @@ function MissingInfo() {
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <input value={q} onChange={(e) => setQ(e.target.value)} className="field" placeholder="Search by name" aria-label="Search by name" />
         <input value={city} onChange={(e) => setCity(e.target.value)} className="field" placeholder="City" aria-label="City" />
-        <select value={field} onChange={(e) => setField(e.target.value)} className="field" aria-label="Missing"><option value="">Anything missing</option>{FIELDS.map((f) => <option key={f}>{f}</option>)}</select>
+        <Select value={field} onChange={(e) => setField(e.target.value)} className="field" aria-label="Missing"><option value="">Anything missing</option>{FIELDS.map((f) => <option key={f}>{f}</option>)}</Select>
       </div>
       {note && <p role="status" className="mt-2 text-sm text-ink-soft">{note}</p>}
       {items === null ? <p className="mt-3 text-sm text-ink-muted">Loading…</p> : items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing missing here.</p> : (

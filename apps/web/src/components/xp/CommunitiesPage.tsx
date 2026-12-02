@@ -3,6 +3,7 @@ import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { apiGet } from '@/lib/api';
 import { CATEGORY, CommunityTile, DiscoverMore, PRIMARY, ROW_ITEM, SubTiles, XpCard, XpEmpty, XpIntro, XpRow, XpSearch, type CommunityTileData, type XpRows } from './XpUI';
+import { Select } from '@/components/ui/Select';
 
 interface CommunityList { items: CommunityTileData[]; featured: CommunityTileData[]; recommended: CommunityTileData[]; popular: CommunityTileData[] }
 const qs = (o: Record<string, string | undefined>) => new URLSearchParams(Object.entries(o).filter(([, v]) => !!v) as [string, string][]).toString();
@@ -44,18 +45,18 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
                 <>
                   {!section && (
                     <label className="grid gap-1 text-sm font-semibold">Category
-                      <select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                      <Select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
                         <option value="">All</option>
                         {EXPERIENCE_CATEGORIES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
-                      </select>
+                      </Select>
                     </label>
                   )}
                   {subcategories.length > 0 && (
                     <label className="grid gap-1 text-sm font-semibold">{sectionKey === 'SPORTS' ? 'Sport' : 'Type'}
-                      <select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                      <Select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
                         <option value="">All</option>
                         {subcategories.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
-                      </select>
+                      </Select>
                     </label>
                   )}
                 </>
@@ -91,8 +92,8 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
             {data.items.length ? (
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
             ) : (
-              <XpEmpty title="No community here yet" body="Can’t find the community you’re looking for? Suggest a Community — the Enhakkore team reviews every suggestion.">
-                <Link href={`/experiences/suggest?${qs({ section: sectionKey })}`} className={PRIMARY}>Suggest a Community</Link>
+              <XpEmpty title="No community here yet" body="Can’t find the community you’re looking for? Request a Community — the Enhakkore team reviews every suggestion.">
+                <Link href={`/experiences/suggest?${qs({ section: sectionKey })}`} className={PRIMARY}>Request a Community</Link>
               </XpEmpty>
             )}
           </section>
@@ -114,7 +115,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
             items={[
               { href: '/experiences/discover?near=1', title: 'Nearby', body: 'Groups and activities near you', icon: '📍', tone: 'bg-[#fff0f4]' },
               { href: '/chats?tab=groups', title: 'My groups', body: 'Communities you joined are in Chats', icon: '💬', tone: 'bg-[#eef5ff]' },
-              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Suggest a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-[#ecfbf1]' },
+              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Request a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-[#ecfbf1]' },
             ]}
           />
         </div>

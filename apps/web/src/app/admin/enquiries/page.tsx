@@ -6,6 +6,7 @@ import { useQueryParam } from '@/lib/useApi';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -67,10 +68,10 @@ export default function EnquiriesPage() {
       </div>
       <div className="mb-3 flex flex-col gap-2 sm:flex-row">
         <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, phone, reference…" className="field" />
-        <select value={type} onChange={(event) => setType(event.target.value)} className="field sm:w-60" aria-label="Type of enquiry">
+        <Select value={type} onChange={(event) => setType(event.target.value)} className="field sm:w-60" aria-label="Type of enquiry">
           <option value="">All types</option>
           {ENQUIRY_TYPES.map((value) => <option key={value} value={value}>{ENQUIRY_TYPE_LABELS[value]}</option>)}
-        </select>
+        </Select>
       </div>
       <Panel className="!p-0">
         {!data ? <p className="p-5 text-sm text-ink-muted">Loading…</p> : data.items.length === 0 ? <p className="p-5 text-sm text-ink-muted">No enquiries here.</p> : (

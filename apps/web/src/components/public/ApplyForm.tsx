@@ -7,6 +7,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { tripDates } from './listings';
+import { Select } from '@/components/ui/Select';
 
 interface Departure {
   id: string;
@@ -77,25 +78,25 @@ export function ApplyForm({ slug, title, departures, currency, tiers, deposit }:
     >
       <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">
         Date
-        <select value={departureId} onChange={(event) => setDepartureId(event.target.value)} className="field">
+        <Select value={departureId} onChange={(event) => setDepartureId(event.target.value)} className="field">
           {open.map((item) => (
             <option key={item.id} value={item.id}>
               {tripDates(item.startDate, item.endDate)} · {item.seatsLeft} place{item.seatsLeft === 1 ? '' : 's'} left
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {tiers.length > 0 && (
         <label className="grid gap-1 text-[0.8125rem] font-semibold text-ink-soft">
           Price
-          <select value={tier} onChange={(event) => setTier(event.target.value)} className="field">
+          <Select value={tier} onChange={(event) => setTier(event.target.value)} className="field">
             <option value="">Standard — {formatMoney({ amount: departure?.price ?? 0, currency })}</option>
             {tiers.filter((item) => !(item.currency === currency && item.amount === departure?.price)).map((item) => (
               <option key={item.label} value={item.label}>
                 {item.label} — {formatMoney({ amount: item.amount, currency: item.currency })}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
       <div className="grid gap-2">

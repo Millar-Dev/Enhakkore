@@ -12,6 +12,7 @@ import { Panel, StatusPill, btn } from './AdminShell';
 import { Field, LookupProvider } from './Fields';
 import { ActivityParticipants, EventSales, TripDepartures } from './ResourceExtras';
 import { ActivitySessions, CommunityPanel, TournamentEntries } from './ExperienceExtras';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -196,9 +197,9 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
                 {canPublish && (
                   <label className="mt-4 grid gap-1 text-xs font-semibold text-ink-muted">
                     Set status
-                    <select className="field" value={status ?? ''} onChange={(event) => (id ? setStatus(event.target.value) : (setValues({ ...values, [statusFieldName]: event.target.value }), setDirty(true)))}>
+                    <Select className="field" value={status ?? ''} onChange={(event) => (id ? setStatus(event.target.value) : (setValues({ ...values, [statusFieldName]: event.target.value }), setDirty(true)))}>
                       {(resource.statuses ?? []).map((item) => <option key={item} value={item}>{STATUS_LABELS[item] ?? item}</option>)}
-                    </select>
+                    </Select>
                   </label>
                 )}
                 {!canPublish && <p className="mt-3 text-xs text-ink-muted">Your role can save drafts; someone with publish permission makes it live.</p>}

@@ -67,13 +67,13 @@ describe('Arusha Escape deposit and receipts', () => {
     assert.equal(mobile.status, 503);
     assert.equal(mobile.body.error.code, 'payments_not_configured');
 
-    const noEvidence = await api.request('POST', `/community/applications/${ref}/receipts`, { token: traveller.token, body: { amount: 5000, methodName: 'M-Pesa', acceptedTerms: true } });
+    const noEvidence = await api.request('POST', `/community/applications/${ref}/receipts`, { token: traveller.token, body: { amount: 5000, methodName: 'M-Pesa', acceptedTerms: true, country: 'Tanzania' } });
     assert.equal(noEvidence.status, 400);
     const stranger = await api.register('deposit-x');
-    const otherBooking = await api.request('POST', `/community/applications/${ref}/receipts`, { token: stranger.token, body: { amount: 5000, methodName: 'M-Pesa', transactionRef: 'X1', acceptedTerms: true } });
+    const otherBooking = await api.request('POST', `/community/applications/${ref}/receipts`, { token: stranger.token, body: { amount: 5000, methodName: 'M-Pesa', transactionRef: 'X1', acceptedTerms: true, country: 'Tanzania' } });
     assert.equal(otherBooking.status, 404);
 
-    const receipt = await api.request('POST', `/community/applications/${ref}/receipts`, { token: traveller.token, body: { amount: 5000, methodName: 'M-Pesa', transactionRef: 'QK12AB34', payerPhone: '0712345678', acceptedTerms: true } });
+    const receipt = await api.request('POST', `/community/applications/${ref}/receipts`, { token: traveller.token, body: { amount: 5000, methodName: 'M-Pesa', transactionRef: 'QK12AB34', payerPhone: '0712345678', acceptedTerms: true, country: 'Tanzania' } });
     assert.equal(receipt.status, 201, JSON.stringify(receipt.body));
     let booking = await prisma.booking.findUniqueOrThrow({ where: { reference: ref } });
     assert.equal(booking.paymentStatus, 'RECEIPT_SUBMITTED');

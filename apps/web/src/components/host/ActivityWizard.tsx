@@ -8,6 +8,7 @@ import { CropUpload } from '@/components/uploads/CropUpload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 interface Country { id: string; code: string; name: string; slug: string; timezone: string }
 interface Category { id: string; name: string; kind: string; group?: string | null }
@@ -183,16 +184,16 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
             <Field label="One-line summary (optional)"><input value={f.summary} onChange={(e) => set('summary', e.target.value)} maxLength={300} className="field" placeholder="A community jog for all fitness levels." /></Field>
             <Field label="Description *" error={errors.description}><textarea value={f.description} onChange={(e) => set('description', e.target.value)} maxLength={8000} rows={4} className="field" placeholder="What happens, who it is for, what to bring." /></Field>
             <Field label="Category *" error={errors.categoryId}>
-              <select value={f.categoryId} onChange={(e) => set('categoryId', e.target.value)} className="field">
+              <Select value={f.categoryId} onChange={(e) => set('categoryId', e.target.value)} className="field">
                 <option value="">Choose…</option>
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.group ? `${c.group} — ` : ''}{c.name}</option>)}
-              </select>
+              </Select>
             </Field>
             <Field label="Link to a community or group (optional)" hint="Linking shows it on that group’s page. It never signs anyone up: members still register themselves.">
-              <select value={f.communityId} onChange={(e) => set('communityId', e.target.value)} className="field">
+              <Select value={f.communityId} onChange={(e) => set('communityId', e.target.value)} className="field">
                 <option value="">None</option>
                 {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              </Select>
             </Field>
             <div className="flex gap-2">{(['IN_PERSON', 'ONLINE'] as const).map((m) => <button key={m} type="button" className={chip(f.mode === m)} onClick={() => set('mode', m)}>{m === 'ONLINE' ? 'Online' : 'In person'}</button>)}</div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -276,7 +277,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
           <>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Capacity (optional)" hint="Leave empty for no limit. Above 50, the team checks it before it goes live."><input type="number" min={1} max={100000} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className="field" placeholder="40" /></Field>
-              <Field label="Level"><select value={f.level} onChange={(e) => set('level', e.target.value)} className="field"><option value="ALL">All levels</option><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></select></Field>
+              <Field label="Level"><Select value={f.level} onChange={(e) => set('level', e.target.value)} className="field"><option value="ALL">All levels</option><option value="BEGINNER">Beginner</option><option value="INTERMEDIATE">Intermediate</option><option value="ADVANCED">Advanced</option></Select></Field>
               <Field label="Age restriction (optional)"><input value={f.ageRestriction} onChange={(e) => set('ageRestriction', e.target.value)} maxLength={60} className="field" placeholder="18+" /></Field>
               <Field label="What to bring (optional)"><input value={f.equipment} onChange={(e) => set('equipment', e.target.value)} maxLength={1000} className="field" placeholder="Water, running shoes" /></Field>
             </div>

@@ -5,6 +5,7 @@ import { SmartImage } from '@/components/public/SmartImage';
 import { ApiError, api } from '@/lib/api';
 import { formatBytes, uploadFile } from '@/lib/upload';
 import { btn } from './AdminShell';
+import { Select } from '@/components/ui/Select';
 
 export interface MediaAsset {
   id: string;
@@ -87,10 +88,10 @@ export function MediaPicker({
         </div>
         <div className="grid gap-2 border-b border-line p-4 sm:grid-cols-[1fr_auto_auto]">
           <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search the library" className="field" />
-          <select value={folder} onChange={(event) => setFolder(event.target.value)} className="field">
+          <Select value={folder} onChange={(event) => setFolder(event.target.value)} className="field">
             <option value="">All folders</option>
             {folders.map((item) => <option key={item.name} value={item.name}>{item.name} ({item.count})</option>)}
-          </select>
+          </Select>
           <button type="button" className={btn.gold} onClick={() => input.current?.click()}>Upload {kind === 'VIDEO' ? 'video' : 'photos'}</button>
           <input
             ref={input}

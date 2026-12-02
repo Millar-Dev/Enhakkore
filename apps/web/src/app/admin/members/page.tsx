@@ -9,6 +9,7 @@ import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
 import { downloadCsv } from '@/lib/download';
+import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -28,7 +29,7 @@ export default function MembersPage() {
     <AdminShell title="Customers & members" permission="members.view" actions={can(user, 'members.export') ? <button className={btn.secondary} onClick={() => downloadCsv('/cc/people/export/members.csv', 'enhakkore-members.csv')}>Export CSV</button> : undefined}>
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <input className="field" placeholder="Search name, email, phone, city" value={q} onChange={(event) => setQ(event.target.value)} />
-        <select className="field sm:w-48" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option></select>
+        <Select className="field sm:w-48" value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All statuses</option><option value="ACTIVE">Active</option><option value="SUSPENDED">Suspended</option></Select>
       </div>
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
         <Panel className="!p-0">

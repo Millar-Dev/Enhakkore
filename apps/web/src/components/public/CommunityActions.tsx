@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
 
 interface Detail {
   members: { id: string; name: string; username?: string | null; avatarUrl: string | null; city: string | null; role: string }[];
@@ -215,22 +216,22 @@ export function CommunityApplyForm({ categories, countries }: { categories: { id
       <input name="summary" required minLength={10} maxLength={400} className="field" placeholder="In one sentence: who is it for?" aria-label="Summary" />
       <textarea name="description" className="field" placeholder="What will members do together?" aria-label="Description" />
       <div className="grid gap-3 sm:grid-cols-2">
-        <select name="categoryId" className="field" defaultValue="" aria-label="Category">
+        <Select name="categoryId" className="field" defaultValue="" aria-label="Category">
           <option value="">Category (optional)</option>
           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
-        </select>
-        <select name="countryId" className="field" defaultValue="" aria-label="Country">
+        </Select>
+        <Select name="countryId" className="field" defaultValue="" aria-label="Country">
           <option value="">Country (optional)</option>
           {countries.map((country) => <option key={country.id} value={country.id}>{country.name}</option>)}
-        </select>
+        </Select>
       </div>
       <textarea name="rules" className="field" placeholder="Community rules (optional)" aria-label="Rules" />
       <label className="grid gap-1 text-sm font-semibold">
         When someone taps Join
-        <select name="joinMode" className="field" defaultValue="INSTANT">
+        <Select name="joinMode" className="field" defaultValue="INSTANT">
           <option value="INSTANT">Accept automatically — they go straight to the community chat</option>
           <option value="APPROVAL">I approve each person first</option>
-        </select>
+        </Select>
       </label>
       {error && <p className="text-sm text-danger">{error}</p>}
       <button className="h-12 rounded-full bg-acacia-600 font-bold text-white">Start this community</button>

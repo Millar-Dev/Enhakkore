@@ -163,7 +163,6 @@ export const TRAVELLER_NAV: NavItem[] = [
   { href: '/account/host', label: 'Host & organise' },
   { href: '/account/experiences', label: 'My experiences' },
   { href: '/account/study-groups', label: 'Study groups' },
-  { href: '/account/gaming', label: 'Gaming Hub' },
   { href: '/account/notifications', label: 'Notifications' },
   { href: '/account/saved', label: 'Wishlist' },
   { href: '/account/profile', label: 'Profile & privacy' },

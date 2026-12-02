@@ -14,6 +14,7 @@ import {
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { btn } from './AdminShell';
+import { Select } from '@/components/ui/Select';
 
 /** One line in the books: income, expense or refund, optionally tied to a trip date or an event. */
 export function TransactionForm({
@@ -77,12 +78,12 @@ export function TransactionForm({
       <label className="grid gap-1 text-xs font-semibold">Date<input name="date" type="date" required defaultValue={new Date().toISOString().slice(0, 10)} className="field" /></label>
       <div className="grid grid-cols-[1fr_7rem] gap-2">
         <label className="grid gap-1 text-xs font-semibold">Amount<input name="amount" type="number" step="any" min="0" required className="field" />{errors.amount && <span className="text-danger">{errors.amount}</span>}</label>
-        <label className="grid gap-1 text-xs font-semibold">Currency<select name="currency" defaultValue={defaults.currency ?? 'TZS'} className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</select></label>
+        <label className="grid gap-1 text-xs font-semibold">Currency<Select name="currency" defaultValue={defaults.currency ?? 'TZS'} className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</Select></label>
       </div>
-      <label className="grid gap-1 text-xs font-semibold">Category<select name="category" key={type} defaultValue={defaults.category} className="field">{categories.map((value) => <option key={value} value={value}>{FINANCE_CATEGORY_LABELS[value]}</option>)}</select>{errors.category && <span className="text-danger">{errors.category}</span>}</label>
-      <label className="grid gap-1 text-xs font-semibold">Business division<select name="division" defaultValue={defaults.division ?? 'TRAVEL'} className="field">{DIVISIONS.map((value) => <option key={value} value={value}>{DIVISION_LABELS[value]}</option>)}</select></label>
+      <label className="grid gap-1 text-xs font-semibold">Category<Select name="category" key={type} defaultValue={defaults.category} className="field">{categories.map((value) => <option key={value} value={value}>{FINANCE_CATEGORY_LABELS[value]}</option>)}</Select>{errors.category && <span className="text-danger">{errors.category}</span>}</label>
+      <label className="grid gap-1 text-xs font-semibold">Business division<Select name="division" defaultValue={defaults.division ?? 'TRAVEL'} className="field">{DIVISIONS.map((value) => <option key={value} value={value}>{DIVISION_LABELS[value]}</option>)}</Select></label>
       <label className="grid gap-1 text-xs font-semibold">{type === 'INCOME' ? 'Customer' : 'Supplier / paid to'}<input name="counterparty" className="field" /></label>
-      <label className="grid gap-1 text-xs font-semibold">Payment method<select name="paymentMethod" className="field"><option value="">—</option>{PAYMENT_RECORD_METHODS.map((value) => <option key={value} value={value}>{PAYMENT_RECORD_METHOD_LABELS[value]}</option>)}</select></label>
+      <label className="grid gap-1 text-xs font-semibold">Payment method<Select name="paymentMethod" className="field"><option value="">—</option>{PAYMENT_RECORD_METHODS.map((value) => <option key={value} value={value}>{PAYMENT_RECORD_METHOD_LABELS[value]}</option>)}</Select></label>
       <label className="grid gap-1 text-xs font-semibold">Transaction reference<input name="reference" className="field" /></label>
       <label className="grid gap-1 text-xs font-semibold">Receipt or document (private)
         <input
