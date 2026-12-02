@@ -219,6 +219,26 @@ describe('Teams & Clubs live data', () => {
     assert.equal((await req('GET', '/public/sports/leagues/not-a-league')).status, 404);
   });
 
+  test('after a restart, live scores need one request: no looking up every league first', async () => {
+    process.env.API_FOOTBALL_KEY = 'test-key';
+    const paths: string[] = [];
+    setSportsFetch(async (url) => {
+      const u = new URL(String(url));
+      paths.push(u.pathname + u.search);
+      if (u.pathname === '/fixtures' && u.searchParams.get('live') === 'all') return json({ response: [{ fixture: { id: 9, date: '2026-12-01T16:00:00+03:00', status: { short: '1H', long: 'First Half', elapsed: 20 } }, league: { id: 2, name: 'UEFA Champions League', logo: '' }, teams: { home: { id: 1, name: 'A', logo: '', winner: null }, away: { id: 2, name: 'B', logo: '', winner: null } }, goals: { home: 0, away: 0 } }] });
+      return json({ errors: { plan: 'Free plans do not have access to this.' }, response: [] });
+    });
+    const live = await req('GET', '/public/sports/live');
+    assert.equal(live.body.available, true);
+    assert.equal(live.body.items.length, 1);
+    assert.equal(live.body.items[0].league.slug, 'uefa-champions-league');
+    assert.equal(paths[0], '/fixtures?live=all', 'the scores are asked for first');
+    // A request the plan cannot answer does not stop the others.
+    await req('GET', '/public/sports/fixtures?date=2020-01-01');
+    setSportsFetch(async (url) => (String(url).includes('live=all') ? json({ response: [] }) : json({ errors: { plan: 'x' }, response: [] })));
+    assert.equal((await req('GET', '/public/sports/live')).body.available, true);
+  });
+
   test('when the provider refuses, the page says so instead of showing anything', async () => {
     process.env.API_FOOTBALL_KEY = 'test-key';
     setSportsFetch(async () => json({ errors: { token: 'Your subscription does not cover this.' }, response: [] }));

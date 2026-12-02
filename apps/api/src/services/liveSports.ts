@@ -23,6 +23,9 @@ export function setSportsFetch(next: Fetch | null) {
   quota.perMinute = null;
   quota.perDay = null;
   quota.remainingToday = null;
+  stored = null;
+  lastLeague.clear();
+  lastProblem = null;
 }
 export const sportsConnected = () => !!process.env.API_FOOTBALL_KEY;
 
@@ -40,6 +43,8 @@ export const quota = { perMinute: null as number | null, perDay: null as number 
 const recent: number[] = [];
 /** After the provider refuses (limit reached, account paused), stay quiet for a while instead of retrying. */
 let pausedUntil = 0;
+/** The provider's last refusal, for the status page and the logs (never the key). */
+export let lastProblem: string | null = null;
 let lastSent = 0;
 function headerNumber(r: Response, ...names: string[]) {
   for (const n of names) {
@@ -95,13 +100,35 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
   const body = (await response.json().catch(() => ({}))) as { response?: T; errors?: unknown };
   const errors = body.errors && (Array.isArray(body.errors) ? body.errors.length : Object.keys(body.errors as object).length);
   if (!response.ok || errors || body.response === undefined) {
-    if (process.env.NODE_ENV !== 'test') pausedUntil = Date.now() + 10 * 60_000;
+    // Only a refusal about the account or its limits pauses requests (for 2 minutes). A request the
+    // plan cannot answer (a date or season outside the plan) fails alone; the rest keep working.
+    const text = JSON.stringify(body.errors ?? '').toLowerCase();
+    const accountProblem = response.status === 429 || response.status === 401 || response.status === 403 || /ratelimit|too many|requests|token|key|account|suspend|subscription/.test(text);
+    if (process.env.NODE_ENV !== 'test' && accountProblem) pausedUntil = Date.now() + 2 * 60_000;
+    lastProblem = `${new Date().toISOString()} ${response.status} ${text.slice(0, 200)}`;
     if (hit) return hit.value as T;
     throw new SportsUnavailable(`The live sports service refused the request${errors ? `: ${JSON.stringify(body.errors).slice(0, 160)}` : ''}.`);
   }
   if (cache.size > 800) cache.clear();
   cache.set(key, { at: Date.now(), ttl: ttlSeconds, value: body.response });
   return body.response;
+}
+
+/**
+ * The provider account's state, read once at start (the /status call does not
+ * count against the plan): logged so a missing or paused key shows in the logs.
+ */
+export async function logSportsStatus() {
+  if (!sportsConnected()) { console.warn('[sports] API_FOOTBALL_KEY is not set: Teams & Clubs has no live data.'); return; }
+  try {
+    const r = await http(`${BASE}/status`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+    const b = (await r.json().catch(() => ({}))) as { response?: { subscription?: { plan?: string; active?: boolean; end?: string }; requests?: { current?: number; limit_day?: number } }; errors?: unknown };
+    const errs = b.errors && (Array.isArray(b.errors) ? b.errors.length : Object.keys(b.errors as object).length);
+    if (!r.ok || errs) { console.warn(`[sports] provider refused the key (${r.status}): ${JSON.stringify(b.errors).slice(0, 200)}`); return; }
+    const sub = b.response?.subscription; const req = b.response?.requests;
+    console.log(`[sports] connected: plan ${sub?.plan ?? '?'}, active ${sub?.active ?? '?'}, ends ${sub?.end ?? '?'}, requests today ${req?.current ?? '?'} of ${req?.limit_day ?? '?'}`);
+    if (req?.limit_day != null && req.current != null) quota.remainingToday = Math.max(0, req.limit_day - req.current);
+  } catch (error) { console.warn(`[sports] provider did not answer: ${(error as Error).message}`); }
 }
 
 /* --------------------------------- Leagues -------------------------------- */
@@ -132,19 +159,36 @@ async function providerIdFor(slug: string): Promise<number | null> {
   return id;
 }
 
-/** The last good answer for each league, so a busy minute never blanks the list. */
+/** The last good answer for each league, kept in memory and in the database (a restart costs no requests). */
 const lastLeague = new Map<string, LeagueInfo>();
+const INFO_KEY = 'sports.leagueInfo';
+let stored: Record<string, LeagueInfo & { at: number }> | null = null;
+async function storedInfo() {
+  if (!stored) stored = await readJsonSetting<Record<string, LeagueInfo & { at: number }>>(INFO_KEY, {}).catch(() => ({}));
+  return stored;
+}
 
 export async function leagueInfo(slug: string): Promise<LeagueInfo> {
   const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
   if (!l) throw new SportsUnavailable('Unknown league.');
-  const id = await providerIdFor(slug);
-  if (!id) return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null };
-  const [info] = await get<ProviderLeague[]>(`/leagues?id=${id}`, 86_400);
-  const season = info?.seasons.find((s) => s.current)?.year ?? info?.seasons.at(-1)?.year ?? null;
-  const out = { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id, season, logo: info?.league.logo ?? null };
-  lastLeague.set(slug, out);
-  return out;
+  const saved = (await storedInfo())[slug];
+  // Seasons change once a year: the saved answer is good for a day.
+  if (saved && saved.id && Date.now() - saved.at < 86_400_000) { lastLeague.set(slug, saved); return saved; }
+  try {
+    const id = await providerIdFor(slug);
+    if (!id) return { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null };
+    const [info] = await get<ProviderLeague[]>(`/leagues?id=${id}`, 86_400);
+    const season = info?.seasons.find((s) => s.current)?.year ?? info?.seasons.at(-1)?.year ?? null;
+    const out = { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id, season, logo: info?.league.logo ?? null };
+    lastLeague.set(slug, out);
+    const all = await storedInfo();
+    all[slug] = { ...out, at: Date.now() };
+    await writeJsonSetting(INFO_KEY, all).catch(() => undefined);
+    return out;
+  } catch (error) {
+    if (saved) return saved; // an older answer beats none
+    throw error;
+  }
 }
 
 /** One league after another, so the plan's per-minute limit is respected. */
@@ -178,9 +222,29 @@ function toFixture(f: ProviderFixture, slugOf: Map<number, string>): Fixture {
     score: { home: f.goals.home, away: f.goals.away }, venue: [f.fixture.venue?.name, f.fixture.venue?.city].filter(Boolean).join(', ') || null,
   };
 }
+/**
+ * Provider id → our league, with no request to the provider: the known ids,
+ * plus those looked up before (saved). Fetching 24 leagues on every restart
+ * used the free plan's whole minute and left every list empty.
+ */
 async function ourLeagueIds() {
-  const leagues = await allLeagues();
-  return new Map(leagues.filter((l) => l.id).map((l) => [l.id!, l.slug]));
+  const map = new Map<number, string>();
+  for (const [slug, id] of Object.entries(KNOWN)) map.set(id, slug);
+  const found = await readJsonSetting<Record<string, number | null>>(MAP_KEY, {}).catch(() => ({} as Record<string, number | null>));
+  for (const [slug, id] of Object.entries(found)) if (id) map.set(id, slug);
+  for (const [slug, info] of Object.entries(await storedInfo())) if (info.id) map.set(info.id, slug);
+  // Not yet looked up (Tanzania, Kenya…): look them up quietly in the background, a few a minute.
+  void lookUpMissing(map);
+  return map;
+}
+let lookingUp = false;
+async function lookUpMissing(have: Map<number, string>) {
+  if (lookingUp || !sportsConnected()) return;
+  const known = new Set(have.values());
+  const missing = FOOTBALL_LEAGUES.filter((l) => !known.has(l.slug));
+  if (!missing.length) return;
+  lookingUp = true;
+  try { for (const l of missing.slice(0, 3)) await leagueInfo(l.slug).catch(() => undefined); } finally { lookingUp = false; }
 }
 
 /** Live matches in the followed competitions (refreshed every minute). */

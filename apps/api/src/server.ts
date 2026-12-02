@@ -7,6 +7,7 @@ import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
 import { startJobs } from './services/jobs';
 import { startAutoImport } from './services/placesAutoImport';
+import { logSportsStatus } from './services/liveSports';
 import { startMatchReminders } from './services/matchReminders';
 import { startLiveFeed } from './services/liveFeed';
 import { startTopClubs } from './services/worldClubs';
@@ -45,6 +46,7 @@ function keepAwake() {
 
 server.listen(env.port, () => {
   if (env.nodeEnv === 'production') keepAwake();
+  if (env.nodeEnv === 'production') void logSportsStatus();
   const gateway = paymentGateway();
   console.log(`\n  ENHAKKORE API  ·  http://localhost:${env.port}/api`);
   console.log(`  environment    ·  ${env.nodeEnv}`);

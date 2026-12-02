@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
-import { allLeagues, fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
+import { allLeagues, fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
 import { liveSpacingMs } from '../services/liveFeed';
 
 /**
@@ -24,7 +24,7 @@ function guarded<T>(fn: (req: Parameters<Parameters<typeof route>[0]>[0]) => Pro
 }
 const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10));
 
-sportsPublic.get('/sports/status', route(async (_req, res) => res.json({ connected: sportsConnected(), provider: 'API-Football', plan: { requestsPerDay: quota.perDay, requestsLeftToday: quota.remainingToday, requestsPerMinute: quota.perMinute, liveRefreshSeconds: Math.round(liveSpacingMs(Number(process.env.LIVE_SCORES_INTERVAL_MS) || 15_000) / 1000) } })));
+sportsPublic.get('/sports/status', route(async (_req, res) => res.json({ connected: sportsConnected(), provider: 'API-Football', lastProblem, plan: { requestsPerDay: quota.perDay, requestsLeftToday: quota.remainingToday, requestsPerMinute: quota.perMinute, liveRefreshSeconds: Math.round(liveSpacingMs(Number(process.env.LIVE_SCORES_INTERVAL_MS) || 15_000) / 1000) } })));
 
 /** Followed leagues and competitions (names always; logos and seasons when connected). */
 sportsPublic.get(
