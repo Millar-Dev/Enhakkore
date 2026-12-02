@@ -1361,6 +1361,38 @@ xpMember.get(
   }),
 );
 
+/**
+ * The community's Media: every photo and video members have posted in its
+ * chat, newest first. Members only. Removed or filtered posts are left out.
+ * `chatId` lets the Media tab post a new photo straight into the chat, so the
+ * same safety checks apply.
+ */
+xpMember.get(
+  '/xp/communities/:slug/media',
+  route(async (req, res) => {
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
+    if (!c) throw ApiError.notFound();
+    const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
+    if (me?.status !== 'ACTIVE' && !isStaff(req.auth)) throw ApiError.forbidden('Join the community to see and share its photos.');
+    const chatId = me?.status === 'ACTIVE' ? await addToChat({ ...c, chatEnabled: true }, req.auth!.id) : (await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } }))?.id ?? null;
+    const before = typeof req.query.before === 'string' && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before) : undefined;
+    const rows = chatId
+      ? await prisma.message.findMany({
+          where: { conversationId: chatId, kind: { in: ['IMAGE', 'VIDEO'] }, deletedAt: null, moderatedAt: null, ...(before ? { createdAt: { lt: before } } : {}) },
+          select: { id: true, kind: true, body: true, attachments: true, createdAt: true, author: { select: { id: true, name: true, username: true, avatarUrl: true } } },
+          orderBy: { createdAt: 'desc' },
+          take: 60,
+        })
+      : [];
+    const items = rows.flatMap((m) => {
+      let urls: string[] = [];
+      try { const parsed: unknown = JSON.parse(m.attachments); if (Array.isArray(parsed)) urls = parsed.filter((u): u is string => typeof u === 'string'); } catch { /* skip */ }
+      return urls.map((url, i) => ({ id: `${m.id}:${i}`, messageId: m.id, kind: m.kind, url, caption: m.body, createdAt: m.createdAt, author: m.author }));
+    });
+    res.json({ chatId, canPost: me?.status === 'ACTIVE' && c.status !== 'SUSPENDED', items, next: rows.length === 60 ? rows[rows.length - 1].createdAt : null });
+  }),
+);
+
 /** Turn a community's notifications (announcements and chat in Chats) on or off for me. */
 xpMember.post(
   '/xp/communities/:slug/notifications',

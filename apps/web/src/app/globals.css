@@ -654,6 +654,15 @@ body:has(.zone) .site-footer {
   .enh-atmosphere-locate { background: radial-gradient(circle at 50% 24%, rgba(70, 150, 255, 0.34) 0%, rgba(40, 110, 230, 0.14) 24%, rgba(2, 10, 20, 0) 42%), #020a14; }
 }
 .enh-globe .maplibregl-canvas { outline: none; }
+/* The home card: the globe floats on the brand gradient with a soft blue halo. */
+.enh-atmosphere.enh-atmosphere-card { background: radial-gradient(circle at 66% 38%, rgba(94, 170, 255, 0.38) 0%, rgba(60, 120, 240, 0.16) 26%, rgba(27, 16, 54, 0) 46%); }
+@media (min-width: 1024px) { .enh-atmosphere.enh-atmosphere-card { background: radial-gradient(circle at 70% 50%, rgba(94, 170, 255, 0.36) 0%, rgba(60, 120, 240, 0.14) 24%, rgba(27, 16, 54, 0) 42%); } }
+/* A tidy hero: zoom buttons only once you open the globe; credits small and quiet. */
+.enh-globe[data-mode='hero'] .maplibregl-ctrl-top-right { display: none; }
+.enh-globe .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 20px; }
+.enh-globe .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { background: transparent; }
+.enh-globe .maplibregl-ctrl-attrib-button { width: 20px; height: 20px; background-size: 14px; background-color: transparent; filter: invert(1); opacity: 0.45; }
+.enh-globe[data-mode='hero'] .maplibregl-ctrl-bottom-right { opacity: 0.6; }
 .enh-globe .maplibregl-ctrl-group { background: rgba(6, 23, 43, 0.85); border: 1px solid rgba(212, 164, 59, 0.45); border-radius: 9999px; overflow: hidden; }
 .enh-globe .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1); }
 .enh-globe .maplibregl-ctrl-group button + button { border-top-color: rgba(255, 255, 255, 0.15); }

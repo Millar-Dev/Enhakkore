@@ -364,6 +364,8 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           style: {
             version: 8,
             projection: { type: 'globe' },
+            // A soft blue atmosphere around the planet, fading out as you zoom to streets.
+            sky: { 'sky-color': '#0b2a5c', 'horizon-color': '#3d7bd9', 'fog-color': '#0b2a5c', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
             sources: {
               earth: {
                 type: 'raster',
@@ -383,8 +385,8 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
               arcs: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
             },
             layers: [
-              { id: 'space', type: 'background', paint: { 'background-color': '#020a14' } },
-              { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.04, 'raster-contrast': 0.12, 'raster-saturation': 0.15 } },
+              { id: 'space', type: 'background', paint: { 'background-color': card ? 'rgba(0,0,0,0)' : '#020a14' } },
+              { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.09, 'raster-contrast': 0.18, 'raster-saturation': 0.3 } },
               { id: 'streets', type: 'raster', source: 'streets', minzoom: 4, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 0.95] } },
               { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#f5c76a', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.001] } },
               { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': '#f3d48a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.12, 5, 0.5], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2] } },
@@ -402,8 +404,8 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       (window as unknown as { __enhMap?: MapLibreMap }).__enhMap = map;
       map.on('error', (event) => console.error('[map]', event.error?.message ?? event));
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
-      // Credits stay available but folded, out of the way of the headline.
-      map.addControl(new maplibre.AttributionControl({ compact: true }), 'top-left');
+      // Credits stay available but folded and small, out of the way of the headline.
+      map.addControl(new maplibre.AttributionControl({ compact: true }), 'bottom-right');
       map.once('idle', () => {
         const attrib = element.querySelector<HTMLDetailsElement>('.maplibregl-ctrl-attrib');
         attrib?.classList.remove('maplibregl-compact-show');
@@ -423,18 +425,30 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         hovered = undefined;
       });
 
+      // Someone turning or zooming the globe pauses the spin for a few seconds.
+      // A finger scrolling the page over it does not.
       const pause = () => {
         interacting = true;
         if (idle) clearTimeout(idle);
-        idle = setTimeout(() => (interacting = false), 15000);
+        idle = setTimeout(() => (interacting = false), 5000);
       };
-      map.on('mousedown', pause);
-      map.on('touchstart', pause);
-      map.on('wheel', pause);
-      const turn = () => {
-        if (!disposed && map && !interacting && !reduceMotion && modeRef.current === 'hero' && map.getZoom() < 2.5 && !map.isMoving()) {
+      map.on('dragstart', pause);
+      map.on('zoomstart', (event) => { if ((event as { originalEvent?: Event }).originalEvent) pause(); });
+      // The planet keeps revolving west to east at a calm, steady speed whatever
+      // the screen's refresh rate (gentler with "reduce motion"). It stops drawing
+      // while off screen or in a background tab, to save battery.
+      const degreesPerSecond = reduceMotion ? 1.5 : 5;
+      let onScreen = true;
+      let last = 0;
+      const seen = new IntersectionObserver((entries) => { onScreen = entries.some((entry) => entry.isIntersecting); });
+      seen.observe(element);
+      map.on('remove', () => seen.disconnect());
+      const turn = (now: number) => {
+        const dt = last ? Math.min(now - last, 100) : 0;
+        last = now;
+        if (!disposed && map && onScreen && !document.hidden && !interacting && modeRef.current === 'hero' && map.getZoom() < 2.5 && !map.isMoving()) {
           const center = map.getCenter();
-          map.setCenter([center.lng + 0.05, center.lat]);
+          map.setCenter([center.lng + (degreesPerSecond * dt) / 1000, center.lat]);
         }
         spin = requestAnimationFrame(turn);
       };
@@ -465,7 +479,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       map?.remove();
       mapRef.current = null;
     };
-  }, [home.lat, home.lng]);
+  }, [home.lat, home.lng, card]);
 
   // Gestures and framing follow the mode.
   useEffect(() => {
@@ -665,7 +679,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(255,45,122,.45),transparent_65%),linear-gradient(135deg,#1b1036,#3b0f5e_55%,#7a1048)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
       : 'band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]'} aria-label="Enhakkore around the world">
       {/* Atmosphere glow behind the globe */}
-      <div aria-hidden className={`enh-atmosphere ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
+      <div aria-hidden className={`enh-atmosphere ${card ? 'enh-atmosphere-card' : ''} ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
       {fallback ? (
         <div className="absolute inset-0 flex items-start justify-end overflow-hidden lg:items-center">
           <div className="w-[min(110vw,40rem)] translate-x-[18%] lg:mr-[4%] lg:translate-x-0">
@@ -673,7 +687,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           </div>
         </div>
       ) : (
-        <div ref={container} className="enh-globe" style={{ position: 'absolute', inset: 0 }} role="region" aria-label="Interactive globe. Choose Locate to explore what is on around the world." />
+        <div ref={container} data-mode={mode} className="enh-globe" style={{ position: 'absolute', inset: 0 }} role="region" aria-label="Interactive globe. Choose Locate to explore what is on around the world." />
       )}
 
       {/* Shading so words stay readable; lighter in Locate mode. */}

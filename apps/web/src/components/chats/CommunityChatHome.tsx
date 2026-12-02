@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
+import { CommunityMedia } from './CommunityMedia';
 
 interface Card { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups?: number; region?: string | null; summary?: string | null; accessType?: string; mine?: boolean }
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; role: string }
@@ -31,7 +32,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
   const { status, user } = useSession();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'members' | 'news' | 'groups'>('news');
+  const [tab, setTab] = useState<'members' | 'news' | 'groups' | 'media'>('news');
   const [people, setPeople] = useState<Person[] | null>(null);
   const [peopleError, setPeopleError] = useState('');
   const [picked, setPicked] = useState<SheetMember | null>(null);
@@ -112,18 +113,19 @@ export function CommunityChatHome({ slug }: { slug: string }) {
         {c.description && <p className="mt-4 text-[0.9375rem] leading-relaxed text-[#333]">{c.description}</p>}
         {note && <p role="status" className="mt-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
 
-        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-2 gap-2 rounded-3xl bg-[#f6f5f7] p-2">
-          <TabButton on={tab === 'members'} onClick={() => { setTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
-          <TabButton on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
+        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-6 gap-2 rounded-3xl bg-[#f6f5f7] p-2">
+          <TabButton wide on={tab === 'members'} onClick={() => { setTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
+          <TabButton wide on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
           {member ? (
-            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#333] hover:bg-white">
+            <Link href={chatHref} role="tab" aria-selected={false} className="col-span-2 flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#333] hover:bg-white">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </Link>
           ) : (
-            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#999]">
+            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="col-span-2 flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#999]">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </button>
           )}
+          <TabButton on={tab === 'media'} onClick={() => setTab('media')} label="Media" icon="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM8.5 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM21 15l-5-5-11 9" />
           <TabButton on={tab === 'groups'} onClick={() => { setTab('groups'); setQ(''); }} label="Groups" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
         </div>
 
@@ -187,6 +189,7 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             {!d.activities.length && !d.announcements.length && !c.rules && <p className="py-8 text-center text-sm text-[#717171]">No announcements yet. Admins’ news and upcoming activities will show here.</p>}
           </ul>
         )}
+        {tab === 'media' && <CommunityMedia slug={c.slug} signedIn={status === 'authenticated'} member={member || !!d.viewer?.isStaff} kindLabel={kindLabel} />}
         {tab === 'groups' && (
           <div className="mt-3">
             {canCreateGroup && (
@@ -233,9 +236,9 @@ function GroupRow({ g, busy, onJoin }: { g: Card; busy: boolean; onJoin: () => v
 function Icon({ d }: { d: string }) {
   return <svg width="20" height="20" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 }
-function TabButton({ on, onClick, label, icon }: { on: boolean; onClick: () => void; label: string; icon: string }) {
+function TabButton({ on, onClick, label, icon, wide }: { on: boolean; onClick: () => void; label: string; icon: string; wide?: boolean }) {
   return (
-    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl px-2 text-[0.9375rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'bg-white text-[#333] hover:bg-[#fff6f9]'}`}>
+    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={`${wide ? 'col-span-3' : 'col-span-2'} flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl px-2 text-[0.9375rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'bg-white text-[#333] hover:bg-[#fff6f9]'}`}>
       <Icon d={icon} />{label}
     </button>
   );

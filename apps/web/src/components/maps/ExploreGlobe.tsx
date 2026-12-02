@@ -66,10 +66,14 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
     const wait = (ms: number) => new Promise<void>((resolve) => { timer = window.setTimeout(resolve, ms); });
     const settle = () => new Promise<void>((resolve) => { if (!map || !map.isMoving()) return resolve(); map.once('moveend', () => resolve()); });
 
-    const turn = () => {
-      if (!disposed && map && spinning && visible && !reduce && !navigating.current && !map.isMoving()) {
+    // Steady revolution whatever the screen's refresh rate; gentler with "reduce motion".
+    let last = 0;
+    const turn = (now: number) => {
+      const dt = last ? Math.min(now - last, 100) : 0;
+      last = now;
+      if (!disposed && map && spinning && visible && !document.hidden && !navigating.current && !map.isMoving()) {
         const c = map.getCenter();
-        map.setCenter([c.lng + 0.06, c.lat]);
+        map.setCenter([c.lng + ((reduce ? 1.5 : 5) * dt) / 1000, c.lat]);
       }
       frame = requestAnimationFrame(turn);
     };

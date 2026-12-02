@@ -28,7 +28,23 @@ if (env.nodeEnv !== 'test') {
   if (process.env.PLACES_AUTO_IMPORT !== 'off') startAutoImport();
 }
 
+/**
+ * Render's free plan puts the API to sleep after 15 minutes without incoming
+ * requests, and the next visitor then waits up to a minute. GitHub's scheduled
+ * keep-warm runs only a few times a day in practice, so the API also calls its
+ * own public address every 10 minutes. That request comes in through Render's
+ * front door, which counts as traffic. One always-on free service fits in
+ * Render's monthly free hours. Set KEEP_AWAKE=off to stop it.
+ */
+function keepAwake() {
+  const base = process.env.RENDER_EXTERNAL_URL;
+  if (!base || process.env.KEEP_AWAKE === 'off') return;
+  const ping = () => void fetch(`${base.replace(/\/+$/, '')}/api/health`, { headers: { 'user-agent': 'Enhakkore-keep-awake' }, signal: AbortSignal.timeout(30_000) }).catch(() => undefined);
+  setInterval(ping, 10 * 60_000).unref();
+}
+
 server.listen(env.port, () => {
+  if (env.nodeEnv === 'production') keepAwake();
   const gateway = paymentGateway();
   console.log(`\n  ENHAKKORE API  ·  http://localhost:${env.port}/api`);
   console.log(`  environment    ·  ${env.nodeEnv}`);

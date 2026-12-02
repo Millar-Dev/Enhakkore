@@ -8,6 +8,7 @@ export function globeStyle(origin: string): StyleSpecification {
   return {
     version: 8,
     projection: { type: 'globe' },
+    sky: { 'sky-color': '#0b2a5c', 'horizon-color': '#3d7bd9', 'fog-color': '#0b2a5c', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
     sources: {
       earth: { type: 'raster', tiles: [`${origin}/media/globe/earth/{z}/{x}/{y}.jpg`], tileSize: 256, maxzoom: 3, attribution: 'Earth imagery: NASA Blue Marble &amp; Black Marble' },
       streets: {
@@ -21,7 +22,7 @@ export function globeStyle(origin: string): StyleSpecification {
     },
     layers: [
       { id: 'space', type: 'background', paint: { 'background-color': '#020a14' } },
-      { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0 } },
+      { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.09, 'raster-contrast': 0.18, 'raster-saturation': 0.3 } },
       { id: 'streets', type: 'raster', source: 'streets', minzoom: 4, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 0.95] } },
       { id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffd27a', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } },
       { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f4c95d', 'line-width': 4 } },
