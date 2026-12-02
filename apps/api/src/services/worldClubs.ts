@@ -27,7 +27,6 @@ export function setClubsFetch(next: Fetch | null) {
 }
 
 const BASE = 'https://www.thesportsdb.com/api/v1/json';
-const key = () => process.env.THESPORTSDB_KEY || '3';
 const KEY = 'clubs.world';
 
 /** TheSportsDB sport → our Sports & Fitness category. Sports without teams (tennis, golf…) are skipped. */
@@ -58,10 +57,21 @@ export async function setWorldClubSports(sports: string[]) {
   await writeJsonSetting(KEY, { ...s, sports: sports.filter((x) => x in TEAM_SPORTS), queue: [], loaded: false });
 }
 
+/** The free key that worked last (TheSportsDB has changed its public test key before). */
+let freeKey = '';
 async function getJson<T>(path: string): Promise<T> {
-  const r = await http(`${BASE}/${key()}/${path}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
-  if (!r.ok) throw new Error(`TheSportsDB answered ${r.status}`);
-  return (await r.json()) as T;
+  const keys = process.env.THESPORTSDB_KEY ? [process.env.THESPORTSDB_KEY] : [...new Set([freeKey, '123', '3'].filter(Boolean))];
+  let status = 0;
+  for (const k of keys) {
+    const r = await http(`${BASE}/${k}/${path}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
+    if (r.ok) {
+      if (!process.env.THESPORTSDB_KEY) freeKey = k;
+      return (await r.json()) as T;
+    }
+    status = r.status;
+    if (r.status !== 401 && r.status !== 403) break;
+  }
+  throw new Error(`TheSportsDB answered ${status}`);
 }
 
 interface SdbTeam { idTeam: string; strTeam: string; strSport: string; strLeague?: string | null; strCountry?: string | null; strBadge?: string | null; strTeamBadge?: string | null; strLogo?: string | null; intFormedYear?: string | null; strStadium?: string | null; strWebsite?: string | null; strDescriptionEN?: string | null }
