@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { USERNAME_PATTERN } from '@enhakkore/shared';
-import { CountryCity } from '@/components/public/CountryCity';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AUTH_LINK, AUTH_PRIMARY, AUTH_SECONDARY, AuthField, AuthTitle } from './AuthUI';
@@ -16,7 +15,7 @@ export function JoinForm() {
   const router = useRouter();
   const params = useSearchParams();
   const { register } = useSession();
-  const [form, setForm] = useState({ name: '', email: '', password: '', country: '', city: '', username: '', dateOfBirth: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', username: '', dateOfBirth: '' });
   const [show, setShow] = useState(false);
   const [nameCheck, setNameCheck] = useState<{ username: string; ok: boolean; reason?: string } | null>(null);
   const [agreed, setAgreed] = useState(false);
@@ -47,8 +46,6 @@ export function JoinForm() {
     if (!form.email.trim()) missing.email = 'Enter your email.';
     if (form.password.length < 8) missing.password = 'Use at least 8 characters.';
     if (!form.dateOfBirth) missing.dateOfBirth = 'Enter your date of birth.';
-    if (!form.country) missing.country = 'Choose your country.';
-    if (!form.city) missing.city = 'Choose your city.';
     if (Object.keys(missing).length) {
       setFields(missing);
       setError('Please complete the highlighted fields.');
@@ -62,7 +59,7 @@ export function JoinForm() {
     setError(null);
     setFields({});
     try {
-      const user = await register({ name: form.name.trim(), email: form.email.trim(), password: form.password, accountType: 'TRAVELER', country: form.country, city: form.city, username: form.username.trim().toLowerCase(), acceptedTerms: true, dateOfBirth: form.dateOfBirth });
+      const user = await register({ name: form.name.trim(), email: form.email.trim(), password: form.password, accountType: 'TRAVELER', username: form.username.trim().toLowerCase(), acceptedTerms: true, dateOfBirth: form.dateOfBirth });
       void savePasswordInBrowser(form.email.trim(), form.password, user.name);
       const next = params.get('next');
       router.push(`/welcome${next ? `?next=${encodeURIComponent(next)}` : ''}`);
@@ -96,7 +93,6 @@ export function JoinForm() {
         <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required value={form.email} onChange={(e) => set('email', e.target.value)} error={fields.email} placeholder="you@example.com" />
         <AuthField label="Password" name="new-password" type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} error={fields.password} hint="At least 8 characters. Your browser can save it for you." trailing={<PasswordToggle shown={show} onToggle={() => setShow((v) => !v)} />} />
         <AuthField label="Date of birth" name="bday" type="date" autoComplete="bday" required max={new Date(Date.now() - 13 * 365.25 * 86_400_000).toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} error={fields.dateOfBirth} hint="Never shown to other members. You need to be 13 or older." />
-        <CountryCity required country={form.country} city={form.city} errors={{ country: fields.country, city: fields.city }} onChange={(next) => setForm((current) => ({ ...current, ...next }))} />
         <label className="flex min-h-11 cursor-pointer gap-3 py-1 text-[0.8125rem] leading-relaxed text-[#3c4043]">
           <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#06152a]" />
           <span>I accept the <Link href="/legal/terms" className="underline">platform terms</Link>, <Link href="/legal/member" className="underline">member account terms</Link>, <Link href="/legal/community" className="underline">community guidelines</Link> and the <Link href="/legal/privacy" className="underline">privacy policy</Link>.</span>

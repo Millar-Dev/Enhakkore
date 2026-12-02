@@ -629,7 +629,7 @@ name ("WhatsApp", "prices", "expenses").
 ## R27 — Modern dropdowns, Around you, community requests, admin look
 
 - `apps/web/src/components/ui/Select.tsx`: drop-in replacement for native `<select>` (options as children, hidden input for forms, portal popover, search, keyboard). Used everywhere; `form.tsx` imports it as `UiSelect`.
-- `POST /auth/register` requires `country`. `GET /public/xp/around-me` returns `{place, items, inCity}` from the viewer’s country/city; `AroundYouRow` on the home page.
+- Location is chosen on Get Started (`GetStarted.tsx`: geolocation → `/public/geo/nearest` → `PATCH /me` country/city; exact coordinates are not stored); `POST /auth/register` keeps `country` optional. `GET /public/xp/around-me` returns `{place, items, inCity}` from the viewer’s country/city; `AroundYouRow` on the home page.
 - Suggestions accept `section: GAMING` and `countryCode: WORLD`; accepting creates `scope: GLOBAL` communities, GAMING ones linked to the game category.
 - Bootstrap once-steps `community-names.v27` (drops the “Enhakkore ” prefix from names, slugs kept) and `gaming-games.v27` (adds GTA 6).
 - Gaming Hub removed from the Account Centre; `GameCommunityCard` uses the Experiences tile look.

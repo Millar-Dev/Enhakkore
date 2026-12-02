@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
-/** R27: country at sign-up, "around you" on the home page, community requests (gaming, worldwide), plain community names. */
+/** R27: location on Get Started, "around you" on the home page, community requests (gaming, worldwide), plain community names. */
 let api: Api;
 let admin: string;
 
@@ -13,10 +13,18 @@ before(async () => {
 after(async () => api.close());
 
 describe('R27 sign-up and around you', () => {
-  test('an account cannot be created without a country', async () => {
+  test('an account is created without a country; the country is chosen afterwards on Get Started', async () => {
     const r = await api.request('POST', '/auth/register', { body: { name: 'No Country', email: `nocountry-${Date.now()}@test.local`, password: 'TestPass-123', accountType: 'TRAVELER', acceptedTerms: true, dateOfBirth: '1995-05-10' } });
-    assert.equal(r.status, 422, JSON.stringify(r.body));
-    assert.match(JSON.stringify(r.body), /country/i);
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const none = await api.request('GET', '/public/xp/around-me', { token: r.body.token });
+    assert.equal(none.body.place, null);
+    const near = await api.request('GET', '/public/geo/nearest?lat=-3.3869&lng=36.6830');
+    assert.equal(near.status, 200);
+    assert.equal(near.body.country, 'TZ');
+    const saved = await api.request('PATCH', '/me', { token: r.body.token, body: { country: 'Tanzania', city: near.body.city.name } });
+    assert.equal(saved.status, 200, JSON.stringify(saved.body));
+    const around = await api.request('GET', '/public/xp/around-me', { token: r.body.token });
+    assert.equal(around.body.place.code, 'TZ');
   });
 
   test('visitors get no place; members get activities in their country, their city first', async () => {

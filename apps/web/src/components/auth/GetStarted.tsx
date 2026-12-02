@@ -7,6 +7,8 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
 import { SmartImage } from '@/components/public/SmartImage';
+import { CountryCity } from '@/components/public/CountryCity';
+import { COUNTRIES } from '@enhakkore/shared';
 
 export const WELCOME_BG = 'bg-[radial-gradient(90%_60%_at_80%_0%,rgba(255,43,214,.22),transparent_60%),radial-gradient(80%_60%_at_0%_100%,rgba(47,123,255,.25),transparent_60%),linear-gradient(180deg,#0b1026,#170b33)]';
 interface Tile { label: string; note: string; emoji: string; tone: string; cover?: string | null; tall?: boolean }
@@ -20,7 +22,38 @@ interface NextEvent { title: string; image: string | null; startsAt: string | nu
 export function GetStarted() {
   const router = useRouter();
   const params = useSearchParams();
-  const { status, user } = useSession();
+  const { status, user, refresh } = useSession();
+  // Where the member is: chosen here (or found from the phone's location), used for "Around you".
+  const [place, setPlace] = useState({ country: '', city: '' });
+  const [locating, setLocating] = useState<'idle' | 'busy' | 'denied' | 'failed' | 'found'>('idle');
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { if (user && (user.country || user.city)) setPlace((p) => (p.country ? p : { country: user.country ?? '', city: user.city ?? '' })); }, [user]);
+  const useCurrentLocation = () => {
+    if (!('geolocation' in navigator)) return setLocating('failed');
+    setLocating('busy');
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          // Only the nearest town is kept, never the exact position.
+          const found = await api.get<{ country: string; city: { name: string } }>(`/public/geo/nearest?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`);
+          setPlace({ country: COUNTRIES.find((c) => c.code === found.country)?.name ?? found.country, city: found.city.name });
+          setLocating('found');
+        } catch { setLocating('failed'); }
+      },
+      (err) => setLocating(err.code === err.PERMISSION_DENIED ? 'denied' : 'failed'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 600000 },
+    );
+  };
+  const getStarted = async () => {
+    setSaving(true);
+    try {
+      if (place.country && (place.country !== user?.country || place.city !== user?.city)) {
+        await api.patch('/me', { country: place.country, city: place.city });
+        await refresh().catch(() => undefined);
+      }
+    } catch { /* the location can be set later in the profile */ }
+    router.push(`/welcome/interests${next ? `?next=${encodeURIComponent(next)}` : ''}`);
+  };
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [event, setEvent] = useState<NextEvent | null>(null);
   const next = params.get('next');
@@ -94,10 +127,27 @@ export function GetStarted() {
         <div className="mt-auto pt-6">
           <h1 className="text-[clamp(1.7rem,7.5vw,2.2rem)] font-extrabold leading-[1.05] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff5ccf] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
           <p className="mt-2 text-sm text-white/75">{user?.name ? `Welcome, ${user.name.split(' ')[0]}. ` : ''}Join communities, play with gamers, watch together, study with your course mates and plan things with friends.</p>
+          <section aria-labelledby="where-title" className="mt-5 rounded-[1.4rem] bg-white/[0.07] p-4 ring-1 ring-white/10 backdrop-blur">
+            <h2 id="where-title" className="text-base font-extrabold">Where are you?</h2>
+            <p className="mt-0.5 text-[0.8rem] text-white/70">We show activities, events and communities around you first.</p>
+            <button type="button" onClick={useCurrentLocation} disabled={locating === 'busy'} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2f7bff] to-[#ff2bd6] px-4 text-sm font-bold text-white disabled:opacity-70">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
+              {locating === 'busy' ? 'Finding you…' : 'Use my current location'}
+            </button>
+            <p role="status" className="mt-2 min-h-[1rem] text-center text-[0.75rem] text-white/75">
+              {locating === 'found' && `📍 Found you: ${[place.city, place.country].filter(Boolean).join(', ')}`}
+              {locating === 'denied' && 'Location is turned off for this site. Turn it on in your phone or browser settings, or choose below.'}
+              {locating === 'failed' && 'Your location could not be found. Choose your country below.'}
+            </p>
+            <div className="mt-1 flex items-center gap-3 text-[0.7rem] font-semibold uppercase tracking-wider text-white/45"><span className="h-px flex-1 bg-white/15" />or choose<span className="h-px flex-1 bg-white/15" /></div>
+            <div className="mt-2">
+              <CountryCity tone="dark" country={place.country} city={place.city} onChange={(nextPlace) => { setPlace(nextPlace); setLocating('idle'); }} />
+            </div>
+          </section>
           <div className="mt-4 flex items-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-6 rounded-full bg-white" /><span className="h-1.5 w-1.5 rounded-full bg-white/35" /></div>
           <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => { markWelcomeSkipped(); router.push(safeNext); }} className="min-h-12 rounded-full border border-white/25 px-6 text-sm font-semibold text-white/90">Skip</button>
-            <Link href={`/welcome/interests${next ? `?next=${encodeURIComponent(next)}` : ''}`} className="inline-flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#14142b]">Next →</Link>
+            <button type="button" onClick={getStarted} disabled={saving} className="inline-flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#14142b] disabled:opacity-70">{saving ? 'Saving…' : 'Get started →'}</button>
           </div>
         </div>
       </div>
