@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { GroupLookEditor } from './XpForms';
 import { CommunityTile, PRIMARY, SECONDARY, SUB_ICON, XpEmpty, when, type CommunityTileData } from './XpUI';
 
 export interface CommunityData {
@@ -115,8 +116,22 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
   ];
 
   const GroupRow = ({ g }: { g: CommunityTileData & { mine: boolean } }) => (
-    <li className="flex items-center gap-3 rounded-2xl border border-[#ebebeb] bg-white p-3">
-      <Link href={g.href} prefetch={false} className="min-w-0 flex-1">
+    <li className="overflow-hidden rounded-2xl border border-[#ebebeb] bg-white">
+      <Link href={g.href} prefetch={false} aria-hidden tabIndex={-1} className="relative block h-24 bg-gradient-to-br from-[#0f3d2a] via-[#16a34a] to-[#0ea5e9] sm:h-28">
+        {g.image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={g.image} alt="" loading="lazy" className="h-full w-full object-cover" />
+        )}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
+      </Link>
+      <div className="flex items-center gap-3 p-3 pt-0">
+      <span className="-mt-7 relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white ring-4 ring-white shadow">
+        {g.logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={g.logo} alt="" loading="lazy" className="h-full w-full object-cover" />
+        ) : <span aria-hidden className="flex h-full items-center justify-center bg-[#f3f4f6] text-2xl">{SUB_ICON[g.category ?? ''] ?? '👥'}</span>}
+      </span>
+      <Link href={g.href} prefetch={false} className="min-w-0 flex-1 pt-2">
         <span className="flex items-center gap-1 font-bold text-[#222]"><span className="truncate">{g.name}</span>{g.official && <span aria-label="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[0.6rem] text-white">✓</span>}</span>
         {g.summary && <span className="block truncate text-[0.8125rem] text-[#717171]">{g.summary}</span>}
         {g.institution && <span className="block truncate text-[0.78rem] font-semibold text-[#0b6b3a]">🎓 {g.institution}</span>}
@@ -127,6 +142,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
       ) : (
         <button type="button" disabled={joining === g.slug} onClick={() => void joinGroup(g)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#222] px-4 text-sm font-bold text-white">{joining === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join Group'}</button>
       )}
+      </div>
     </li>
   );
 
@@ -142,6 +158,10 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
       </div>
 
       <div className="relative -mt-6 rounded-t-3xl bg-white px-4 pt-5 sm:px-6">
+        {c.logo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={c.logo} alt="" className="-mt-14 mb-2 h-20 w-20 rounded-2xl bg-white object-cover shadow-md ring-4 ring-white" />
+        )}
         {data.parent && <Link href={data.parent.href} className="text-sm font-semibold text-[#717171]">Part of {data.parent.name} ›</Link>}
         <h1 className="mt-1 flex flex-wrap items-center gap-2 text-[1.6rem] font-extrabold leading-tight">
           {c.name}
@@ -186,6 +206,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
               <div className="rounded-2xl bg-[#f7f7f7] p-4 text-sm">
                 {c.chatEnabled ? <p>💬 The {isGroup ? 'group' : 'community'} chat is open to members.</p> : <><p className="font-bold">🔒 Community chat is currently closed.</p><p className="mt-1 text-[#484848]">Only admins can send messages. Use your group chat for discussions and activity coordination.</p></>}
                 {v?.canManage && <ChatToggle slug={c.slug} enabled={c.chatEnabled} onChange={refresh} />}
+                {isGroup && (v?.canManage || v?.isStaff) && <GroupLookEditor slug={c.slug} cover={c.image} logo={c.logo ?? null} onSaved={refresh} />}
               </div>
               {c.rules && <div><h2 className="font-bold">Rules</h2><p className="mt-1 whitespace-pre-line text-sm text-[#484848]">{c.rules}</p></div>}
               {isGroup && v?.isMember && <Link href={`/experiences/communities/${c.slug}/activity/new`} className={PRIMARY}>➕ Create Activity</Link>}

@@ -52,10 +52,10 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
   };
 
   const nav = (
-    <nav className="space-y-6" aria-label="Control centre">
+    <nav className="space-y-5" aria-label="Control centre">
       {menu.map((group) => (
         <div key={group.title}>
-          <p className="px-3 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#717171]">{group.title}</p>
+          <p className="flex items-center gap-2 rounded-lg bg-[#f3f4f6] px-3 py-2 text-[0.72rem] font-extrabold uppercase tracking-[0.12em] text-[#0b1d3a] ring-1 ring-black/[0.04]"><span aria-hidden className="h-2 w-2 rounded-full bg-[#c9a14a]" />{group.title}</p>
           <ul className="mt-2 space-y-0.5">
             {group.items.map((item) => (
               <li key={item.href}>
@@ -79,10 +79,10 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
   return (
     <div className="admin-theme min-h-screen bg-[#f7f7f7] text-[#222]">
       <aside className="no-scrollbar fixed inset-y-0 left-0 hidden w-64 overflow-y-auto border-r border-[#ebebeb] bg-white px-3 py-5 lg:block">
-        <Link href="/admin" className="mb-6 flex items-center gap-3 rounded-2xl bg-gradient-to-br from-[#ff385c] via-[#e31c5f] to-[#bd1e59] p-3 text-white shadow-[0_10px_24px_-14px_rgba(227,28,95,.9)]">
+        <Link href="/admin" className="mb-6 flex items-center gap-3 rounded-2xl border border-[#ebebeb] bg-white p-2.5 text-[#0b1d3a] shadow-sm">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/refined/enhakkore-emblem-on-dark-96.png" alt="Enhakkore" width={50} height={35} className="h-9 w-auto" />
-          <span className="text-[0.875rem] font-extrabold leading-tight">Control centre<span className="block text-[0.6875rem] font-medium text-white/80">Enhakkore</span></span>
+          <img src="/brand/refined/enhakkore-icon-192.png" alt="Enhakkore" width={44} height={44} className="h-11 w-11 rounded-xl" />
+          <span className="text-[0.875rem] font-extrabold leading-tight">Control centre<span className="block text-[0.6875rem] font-semibold text-[#a07c2c]">Enhakkore</span></span>
         </Link>
         {nav}
       </aside>
@@ -92,9 +92,10 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
           <button className="absolute inset-0 bg-black/40" aria-label="Close menu" onClick={() => setOpen(false)} />
           <aside className="enh-drawer absolute inset-y-0 left-0 w-[82%] max-w-xs overflow-y-auto bg-white px-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-[calc(1.25rem+env(safe-area-inset-top))]">
             <div className="mb-5 flex items-center justify-between px-1">
-              <span className="flex items-center gap-2 rounded-2xl bg-gradient-to-br from-[#ff385c] to-[#bd1e59] p-2">
+              <span className="flex items-center gap-2.5 text-[#0b1d3a]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/brand/refined/enhakkore-emblem-on-dark-96.png" alt="Enhakkore" width={50} height={35} className="h-8 w-auto" />
+                <img src="/brand/refined/enhakkore-icon-192.png" alt="Enhakkore" width={44} height={44} className="h-11 w-11 rounded-xl ring-1 ring-black/5" />
+                <span className="text-[0.875rem] font-extrabold leading-tight">Control centre<span className="block text-[0.6875rem] font-semibold text-[#a07c2c]">Enhakkore</span></span>
               </span>
               <button onClick={() => setOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#222] hover:bg-[#f7f7f7]" aria-label="Close menu">✕</button>
             </div>
@@ -185,6 +186,9 @@ export function StatusPill({ status }: { status: string }) {
 }
 
 export const btn = {
+  /** Small buttons for actions inside a card or list row. */
+  small: 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] disabled:opacity-50',
+  smallDanger: 'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-white px-3 text-xs font-semibold text-danger hover:bg-danger-soft disabled:opacity-50',
   primary: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#E31C5F] px-4 text-sm font-bold text-white shadow-[0_8px_18px_-10px_rgba(227,28,95,0.9)] hover:bg-[#c2134f] disabled:opacity-50',
   gold: 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#222] px-4 text-sm font-bold text-white hover:bg-black disabled:opacity-50',
   secondary: 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[#ddd] bg-white px-4 text-sm font-semibold text-[#222] hover:border-[#222] disabled:opacity-50',

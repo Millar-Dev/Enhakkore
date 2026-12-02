@@ -212,7 +212,7 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
             <span className="text-sm text-ink-muted">None chosen</span>
           )}
           <button type="button" className="chip" onClick={() => setPicker(true)}>{value ? 'Change' : 'Choose or upload'}</button>
-          {value && <button type="button" className="text-xs font-semibold text-ink-muted underline" onClick={() => onChange('')}>Remove</button>}
+          {value && <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => onChange('')}>Remove</button>}
           {picker && <MediaPicker kind={field.type === 'video' ? 'VIDEO' : 'IMAGE'} onClose={() => setPicker(false)} onPick={(urls) => { onChange(urls[0] ?? ''); setPicker(false); }} />}
         </div>
       );
@@ -373,7 +373,7 @@ function UserPicker({ value, onChange }: { value: string; onChange: (value: stri
       {value && current ? (
         <div className="flex items-center justify-between rounded-lg bg-sand px-3 py-2 text-sm">
           <span><strong>{current.name}</strong> · {current.email}</span>
-          <button type="button" className="text-xs font-semibold text-ink-muted underline" onClick={() => onChange('')}>Remove</button>
+          <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => onChange('')}>Remove</button>
         </div>
       ) : null}
       <input className="field" value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search by name or email" />

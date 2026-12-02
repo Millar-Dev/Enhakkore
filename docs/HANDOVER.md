@@ -84,6 +84,14 @@ Cloudinary uploads, and real devices — this was done in a development copy.
 
 ---
 
+## R28 — Sample owner retired, group logo & cover, new home sections, admin tidy-up
+
+- `src/lib/sampleOwner.ts` `retireSampleOwner()` runs at the end of `prisma/bootstrap.ts`: when a non-demo ADMIN exists, every `isDemo` ADMIN (the seed's `admin@enhakkore.com`) becomes a suspended TRAVELER with a random password, no admin roles and revoked sessions.
+- `Community.logoUrl` (migration `20261202113521_r28_community_logo`). Group creation requires `coverImage` and `logoUrl`; cards return `logo`. `POST /community/xp/communities/:slug/look` lets group admins/owners (or staff) change them.
+- Home (`apps/web/src/app/page.tsx`): More in Entertainment, Gaming Hub band, Group trips & weekends away, Charity & volunteering (`SectionHead`, `PictureCard`).
+- Admin: highlighted menu headings, navy/gold logo, `btn.small` / `btn.smallDanger` replacing underlined text actions.
+- Tests: `tests/r28.test.ts`; full API suite 277/277 on PostgreSQL.
+
 ## Design (latest)
 
 The whole site follows the navy-and-gold references (no purple anywhere: DEMO labels

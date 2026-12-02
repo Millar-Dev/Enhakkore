@@ -1888,6 +1888,8 @@ model Community {
   countryId          String?
   cityId             String?
   coverImage         String?
+  /// A square picture chosen by whoever created the group (or community), shown beside its name.
+  logoUrl            String?
   rules              String?
   /// PENDING_REVIEW | DRAFT | PUBLISHED | REJECTED | ARCHIVED
   status             String  @default("DRAFT")

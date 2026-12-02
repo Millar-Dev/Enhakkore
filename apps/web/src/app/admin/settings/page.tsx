@@ -176,7 +176,7 @@ function SettingField({ name, value, defaults, onChange }: { name: string; value
         <div className="flex items-center gap-3">
           {value && <div className="relative h-16 w-20 overflow-hidden rounded-lg border border-line bg-white"><SmartImage src={value} alt="" fill sizes="80px" className="object-contain" /></div>}
           <button className="chip" onClick={() => setPicker(true)}>Change</button>
-          {defaults && value !== defaults && <button className="text-xs underline" onClick={() => onChange(defaults)}>Use original</button>}
+          {defaults && value !== defaults && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => onChange(defaults)}>Use original</button>}
         </div>
         {picker && <MediaPicker onClose={() => setPicker(false)} onPick={(urls) => { onChange(urls[0]); setPicker(false); }} />}
       </div>

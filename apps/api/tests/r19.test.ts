@@ -67,7 +67,7 @@ describe('groups, activities and roles', () => {
   test('any member creates a group inside a community and becomes its admin; it inherits sport and country', async () => {
     member = await api.register(`grp${stamp}`);
     other = await api.register(`grq${stamp}`);
-    const r = await req('POST', '/community/xp/communities/football-tanzania/groups', member.token, { name: `Mbezi Sunday Football ${stamp}`, summary: 'Friendly Sunday games for everyone in Mbezi.', city: 'Dar es Salaam' });
+    const r = await req('POST', '/community/xp/communities/football-tanzania/groups', member.token, { name: `Mbezi Sunday Football ${stamp}`, summary: 'Friendly Sunday games for everyone in Mbezi.', city: 'Dar es Salaam', coverImage: '/media/gaming/gaming-hero.jpg', logoUrl: '/brand/refined/enhakkore-icon-192.png' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     const g = await prisma.community.findUniqueOrThrow({ where: { slug: r.body.slug }, include: { parent: true, members: true } });
     assert.equal(g.kind, 'GROUP');
@@ -75,9 +75,9 @@ describe('groups, activities and roles', () => {
     assert.equal(g.categoryId, g.parent?.categoryId);
     assert.equal(g.countryId, g.parent?.countryId);
     assert.equal(g.members.find((m) => m.userId === member.id)?.role, 'ADMIN');
-    const dup = await req('POST', '/community/xp/communities/football-tanzania/groups', other.token, { name: `Mbezi Sunday Football ${stamp}`, summary: 'Same name, different person.' });
+    const dup = await req('POST', '/community/xp/communities/football-tanzania/groups', other.token, { name: `Mbezi Sunday Football ${stamp}`, summary: 'Same name, different person.', coverImage: '/media/gaming/gaming-hero.jpg', logoUrl: '/brand/refined/enhakkore-icon-192.png' });
     assert.equal(dup.status, 409);
-    const notMain = await req('POST', `/community/xp/communities/${r.body.slug}/groups`, other.token, { name: 'Nested group', summary: 'Groups cannot have groups.' });
+    const notMain = await req('POST', `/community/xp/communities/${r.body.slug}/groups`, other.token, { name: 'Nested group', summary: 'Groups cannot have groups.', coverImage: '/media/gaming/gaming-hero.jpg', logoUrl: '/brand/refined/enhakkore-icon-192.png' });
     assert.equal(notMain.status, 404);
   });
 

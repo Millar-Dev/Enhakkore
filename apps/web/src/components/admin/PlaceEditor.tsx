@@ -182,7 +182,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
         {cat && !pickType ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-acacia-600 px-4 text-sm font-semibold text-white">{cat.icon ? <span aria-hidden>{cat.icon}</span> : null}{cat.name}</span>
-            <button type="button" className="text-sm font-semibold text-acacia-700 underline" onClick={() => setPickType(true)}>Change</button>
+            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setPickType(true)}>Change</button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -256,7 +256,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
           <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-semibold text-safari-700">📍 Pin: {Number(v.latitude).toFixed(5)}, {Number(v.longitude).toFixed(5)}</span>
             <a className="font-semibold text-acacia-700 underline" href={`https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=17/${v.latitude}/${v.longitude}`} target="_blank" rel="noreferrer">Check on the map ↗</a>
-            <button type="button" className="text-ink-muted underline" onClick={() => set({ latitude: null, longitude: null })}>Remove pin</button>
+            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => set({ latitude: null, longitude: null })}>Remove pin</button>
           </p>
         )}
       </Panel>
@@ -535,7 +535,7 @@ export function PhotoUploader({ photos, onChange, compact = false }: { photos: s
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {p.preview && <img src={p.preview} alt="" className="h-full w-full object-cover opacity-60" />}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-xs font-semibold">
-              {p.error ? <><span className="text-danger">{p.error}</span><button type="button" className="underline" onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></> : <><span>Uploading…</span><span className="h-1.5 w-3/4 overflow-hidden rounded-full bg-white"><span className="block h-full bg-acacia-600 transition-all" style={{ width: `${Math.round(p.progress * 100)}%` }} /></span></>}
+              {p.error ? <><span className="text-danger">{p.error}</span><button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></> : <><span>Uploading…</span><span className="h-1.5 w-3/4 overflow-hidden rounded-full bg-white"><span className="block h-full bg-acacia-600 transition-all" style={{ width: `${Math.round(p.progress * 100)}%` }} /></span></>}
             </div>
           </div>
         ))}

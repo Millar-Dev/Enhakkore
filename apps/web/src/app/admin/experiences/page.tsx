@@ -84,7 +84,7 @@ function Communities() {
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td className="py-2 font-semibold"><Link href={`/experiences/communities/${c.slug}`} className="underline">{c.name}</Link>{c.official ? ' ✓' : ''}</td>
-                  <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="underline" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
+                  <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
                   <td className="flex flex-wrap gap-1 py-2">
                     <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
                     <button type="button" onClick={async () => { const summary = window.prompt(`Short description of ${c.name} (shown on cards):`, c.summary ?? ''); if (summary === null) return; const description = window.prompt('Full description (About):', c.description ?? ''); if (description === null) return; try { await api.post(`/cc/xp/communities/${c.slug}/details`, { summary, description }); setMsg('Description saved.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Description</button>

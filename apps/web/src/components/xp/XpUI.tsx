@@ -26,7 +26,7 @@ export interface XpCardData {
   host?: string | null;
 }
 export interface XpRows { featured: XpCardData[]; recommended: XpCardData[]; upcoming: XpCardData[]; popular: XpCardData[]; total: number }
-export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; accessType?: string; chatEnabled?: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string; institution?: string | null; course?: string | null }
+export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; logo?: string | null; official: boolean; accessType?: string; chatEnabled?: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string; institution?: string | null; course?: string | null }
 
 export const CATEGORY = Object.fromEntries(EXPERIENCE_CATEGORIES.map((c) => [c.key, c])) as Record<string, (typeof EXPERIENCE_CATEGORIES)[number]>;
 export const SECTION_PATH: Record<string, string> = { SPORTS: 'sports', ENTERTAINMENT: 'entertainment', ARTS: 'arts', LEARNING: 'learning', EVENTS: 'events', NIGHTLIFE: 'nightlife' };
@@ -172,7 +172,10 @@ export function CommunityTile({ c, action }: { c: CommunityTileData; action?: Re
     <div className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5">
       <Link href={c.href} prefetch={false} className="flex min-w-0 flex-1 items-center gap-3">
         <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#16a34a] to-[#0b6b3a]">
-          {c.image ? (
+          {c.logo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={c.logo} alt="" loading="lazy" className="h-full w-full object-cover" />
+          ) : c.image ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={c.image} alt="" loading="lazy" className="h-full w-full object-cover" />
           ) : (

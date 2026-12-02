@@ -982,6 +982,13 @@ They are created a few at a time in the background. To create them sooner, open 
 - **Bethany and Ariel** (Assistant page, owner only) need `ANTHROPIC_API_KEY` set on the API service in Render. If the page says the assistant is not connected, add the key there (never paste it in a chat).
 - **Nia** steps aside while a page is scrolling and returns two seconds after scrolling stops. Hold her for one second to move her.
 
+## 69. Sample owner retired, group pictures, home sections and tidier control centre
+
+- **The sample owner account.** The database setup created a sample owner, **Amani Mushi** (`admin@enhakkore.com`), with a known setup password. Once a real owner account exists (Jessie Nia), that sample account loses its owner role and staff roles, is suspended, its password is replaced with a random one and all its sign-ins are ended. This runs on every API start, so it cannot come back. Only real staff remain on **Staff**.
+- **Group pictures.** Creating a group now needs a **Group logo** and a **Cover photo**. The cover shows across the top of the group card and the logo sits beside the name. The group's admins (and staff) can change both with **🖼️ Cover & logo** on the group page.
+- **Home page sections.** Below the existing rows: **More in Entertainment** (upcoming activities and communities), **Gaming Hub** (game communities with **Open the Hub**), **Group trips & weekends away** (published trips with date and price) and **Charity & volunteering** (Impact projects plus **Volunteer with us**). A section with nothing published shows one card linking to its page; nothing is invented.
+- **Control centre look.** Menu headings are grey bars with a gold dot, the sidebar shows the navy-and-gold Enhakkore emblem (no pink), and small actions such as **Edit permissions** and **Delete** are small outlined buttons (red outline for delete).
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

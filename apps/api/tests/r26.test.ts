@@ -67,7 +67,7 @@ describe('R26 worldwide and course communities', () => {
     const course = await prisma.community.findUniqueOrThrow({ where: { defaultKey: courseKey('Nursing & Midwifery') } });
     const student = await api.register('r26student');
     const groupName = `UDSM Nursing ${Date.now()}`;
-    const made = await api.request('POST', `/community/xp/communities/${course.slug}/groups`, { token: student.token, body: { name: groupName, summary: 'First-year nursing students at UDSM.', institution: 'University of Dar es Salaam' } });
+    const made = await api.request('POST', `/community/xp/communities/${course.slug}/groups`, { token: student.token, body: { name: groupName, summary: 'First-year nursing students at UDSM.', institution: 'University of Dar es Salaam', coverImage: '/media/gaming/gaming-hero.jpg', logoUrl: '/brand/refined/enhakkore-icon-192.png' } });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     const group = await prisma.community.findFirstOrThrow({ where: { parentId: course.id, name: groupName } });
     assert.equal(group.institution, 'University of Dar es Salaam');

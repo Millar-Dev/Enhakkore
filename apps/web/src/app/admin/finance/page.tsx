@@ -134,13 +134,13 @@ export default function FinancePage() {
                       <p className="font-semibold">{FINANCE_CATEGORY_LABELS[row.category] ?? row.category}{row.relatedLabel ? ` · ${row.relatedLabel}` : ''}</p>
                       <p className="text-xs text-ink-muted">{row.date.slice(0, 10)} · {DIVISION_LABELS[row.division] ?? row.division}{row.counterparty ? ` · ${row.counterparty}` : ''}{row.reference ? ` · ${row.reference}` : ''}</p>
                       {row.notes && <p className="text-xs text-ink-soft">{row.notes}</p>}
-                      {row.receiptUrl && <button className="text-xs font-semibold text-acacia-600 underline" onClick={async () => { const { url } = await api.get<{ url: string }>(`/cc/finance/receipt?ref=${encodeURIComponent(row.receiptUrl)}`); window.open(url, '_blank'); }}>Open receipt</button>}
+                      {row.receiptUrl && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={async () => { const { url } = await api.get<{ url: string }>(`/cc/finance/receipt?ref=${encodeURIComponent(row.receiptUrl)}`); window.open(url, '_blank'); }}>Open receipt</button>}
                     </div>
                     <div className="text-right">
                       <p className={`font-bold ${row.type === 'INCOME' ? 'text-safari-700' : 'text-danger'}`}>{row.type === 'INCOME' ? '+' : '−'} {formatMoney({ amount: row.amount, currency: row.currency })}</p>
                       <StatusPill status={row.status} />
-                      {row.status !== 'CANCELLED' && can(user, 'finance.edit') && row.status === 'PENDING' && <button className="ml-2 text-xs font-semibold text-acacia-600 underline" onClick={async () => { await api.patch(`/cc/finance/transactions/${row.id}`, { status: 'VERIFIED' }); await Promise.all([list.reload(), reports.reload()]); }}>Verify</button>}
-                      {row.status !== 'CANCELLED' && can(user, 'finance.delete') && !row.bookingId && !row.registrationId && <button className="ml-2 text-xs font-semibold text-danger underline" onClick={() => cancel(row.id)}>Cancel</button>}
+                      {row.status !== 'CANCELLED' && can(user, 'finance.edit') && row.status === 'PENDING' && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] ml-2" onClick={async () => { await api.patch(`/cc/finance/transactions/${row.id}`, { status: 'VERIFIED' }); await Promise.all([list.reload(), reports.reload()]); }}>Verify</button>}
+                      {row.status !== 'CANCELLED' && can(user, 'finance.delete') && !row.bookingId && !row.registrationId && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-white px-3 text-xs font-semibold text-danger hover:bg-danger-soft ml-2" onClick={() => cancel(row.id)}>Cancel</button>}
                       <p className="sr-only">{toMajor(row.amount, row.currency)}</p>
                     </div>
                   </li>

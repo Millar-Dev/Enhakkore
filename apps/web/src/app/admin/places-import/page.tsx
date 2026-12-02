@@ -176,7 +176,7 @@ function PhotosAndPins() {
       )}
       {place && (
         <div className="mt-4 grid gap-4">
-          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/explore/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="underline" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
+          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/explore/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
           <div>
             <p className="text-sm font-semibold">Photos from Wikimedia Commons</p>
             <div className="mt-1 flex gap-2"><input value={photoQuery} onChange={(e) => setPhotoQuery(e.target.value)} className="field" /><button type="button" className={btn.secondary} onClick={() => run(async () => setPhotos((await api.post<{ items: Photo[] }>(`/cc/places/${place.id}/photo-search`, { q: photoQuery })).items), 'Choose a photo that really shows this place.')}>Search</button></div>

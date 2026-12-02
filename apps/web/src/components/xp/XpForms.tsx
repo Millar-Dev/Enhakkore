@@ -29,7 +29,7 @@ export function PhotoPicker({ value, onChange, cover, onCover, max = 3 }: { valu
   const [error, setError] = useState('');
   return (
     <div>
-      <ul className="grid grid-cols-3 gap-2">
+      <ul className={`grid gap-2 ${max === 1 ? 'grid-cols-1' : 'grid-cols-3'}`}>
         {value.map((url, i) => (
           <li key={url} className="relative">
             <button type="button" onClick={() => onCover(i)} aria-pressed={cover === i} aria-label={cover === i ? 'Cover photo' : 'Use as cover photo'} className={`block aspect-square w-full overflow-hidden rounded-xl ring-offset-2 ${cover === i ? 'ring-4 ring-[#E31C5F]' : 'ring-1 ring-black/10'}`}>
@@ -84,6 +84,7 @@ export function NewGroupForm({ community }: { community: { slug: string; name: s
   const router = useRouter();
   const [form, setForm] = useState({ name: '', summary: '', region: '', joinMode: 'INSTANT', institution: '' });
   const [photos, setPhotos] = useState<string[]>([]);
+  const [logo, setLogo] = useState<string[]>([]);
   const course = community.course ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -91,10 +92,12 @@ export function NewGroupForm({ community }: { community: { slug: string; name: s
   return (
     <form className="space-y-4" onSubmit={async (e) => {
       e.preventDefault();
+      if (!photos[0]) return setError('Add a cover photo for the group.');
+      if (!logo[0]) return setError('Add a logo for the group.');
       setBusy(true);
       setError('');
       try {
-        const r = await api.post<{ href: string }>(`/community/xp/communities/${community.slug}/groups`, { ...form, city: form.region, coverImage: photos[0] ?? '' });
+        const r = await api.post<{ href: string }>(`/community/xp/communities/${community.slug}/groups`, { ...form, city: form.region, coverImage: photos[0], logoUrl: logo[0] });
         router.push(r.href);
       } catch (err) {
         setError(err instanceof ApiError ? err.message : 'Could not create the group.');
@@ -119,7 +122,10 @@ export function NewGroupForm({ community }: { community: { slug: string; name: s
         <datalist id="regions">{community.regions.map((r) => <option key={r} value={r} />)}</datalist>
       </L>
       <L label="When someone taps Join"><Select value={form.joinMode} onChange={(e) => setForm({ ...form, joinMode: e.target.value })} className={FIELD}><option value="INSTANT">They join straight away</option><option value="APPROVAL">I approve each person</option></Select></L>
-      <div><p className="mb-1 text-sm font-semibold">Cover photo (optional)</p><PhotoPicker value={photos} onChange={setPhotos} cover={0} onCover={() => undefined} max={1} /></div>
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="mb-1 text-sm font-semibold">Group logo</p><PhotoPicker value={logo} onChange={setLogo} cover={-1} onCover={() => undefined} max={1} /><p className="text-xs text-[#717171]">A square picture or badge.</p></div>
+        <div><p className="mb-1 text-sm font-semibold">Cover photo</p><PhotoPicker value={photos} onChange={setPhotos} cover={-1} onCover={() => undefined} max={1} /><p className="text-xs text-[#717171]">Shown at the top of the group.</p></div>
+      </div>
       {error && <p className="text-sm font-semibold text-[#c13515]">{error}</p>}
       <div className="flex gap-2"><button disabled={busy} className={PRIMARY}>{busy ? 'Creating…' : 'Create group'}</button><Link href={`/experiences/communities/${community.slug}`} className={SECONDARY}>Cancel</Link></div>
     </form>
@@ -260,6 +266,34 @@ export function CreateChooser({ type }: { type?: string }) {
           </div>
         )}
       </section>
+    </div>
+  );
+}
+
+/** For a group's admins: change its cover photo and logo. */
+export function GroupLookEditor({ slug, cover, logo, onSaved }: { slug: string; cover: string | null; logo: string | null; onSaved: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [c, setC] = useState<string[]>(cover ? [cover] : []);
+  const [l, setL] = useState<string[]>(logo ? [logo] : []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className={SECONDARY}>🖼️ Cover & logo</button>;
+  return (
+    <div className="w-full rounded-2xl border border-[#ebebeb] bg-white p-3">
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="mb-1 text-sm font-semibold">Logo</p><PhotoPicker value={l} onChange={setL} cover={-1} onCover={() => undefined} max={1} /></div>
+        <div><p className="mb-1 text-sm font-semibold">Cover photo</p><PhotoPicker value={c} onChange={setC} cover={-1} onCover={() => undefined} max={1} /></div>
+      </div>
+      {error && <p className="mt-2 text-sm font-semibold text-[#c13515]">{error}</p>}
+      <div className="mt-3 flex gap-2">
+        <button type="button" disabled={busy} className={PRIMARY} onClick={async () => {
+          setBusy(true); setError('');
+          try { await api.post(`/community/xp/communities/${slug}/look`, { ...(c[0] && c[0] !== cover ? { coverImage: c[0] } : {}), ...(l[0] && l[0] !== logo ? { logoUrl: l[0] } : {}) }); setOpen(false); onSaved(); }
+          catch (err) { setError(err instanceof ApiError ? err.message : 'Could not save the pictures.'); }
+          finally { setBusy(false); }
+        }}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={() => setOpen(false)} className={SECONDARY}>Cancel</button>
+      </div>
     </div>
   );
 }

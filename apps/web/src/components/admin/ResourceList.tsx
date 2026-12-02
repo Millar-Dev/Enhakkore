@@ -150,7 +150,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
           {resource.unpublishStatus && <button className="chip" onClick={() => bulk('unpublish')}>Unpublish</button>}
           {resource.archiveStatus && <button className="chip" onClick={() => bulk('archive')}>Archive</button>}
           {!resource.protectDelete && <button className="chip text-danger" onClick={() => bulk('delete')}>Delete</button>}
-          <button className="ml-auto text-ink-muted underline" onClick={() => setSelected(new Set())}>Clear</button>
+          <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] ml-auto" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}
       {notice && <p className="rounded-lg bg-white p-3 text-sm">{notice}</p>}

@@ -160,11 +160,11 @@ export async function discover(o: DiscoverOptions) {
 /* Communities                                                         */
 /* ------------------------------------------------------------------ */
 
-const COMMUNITY_SELECT = { id: true, slug: true, name: true, summary: true, coverImage: true, kind: true, scope: true, region: true, official: true, featured: true, chatEnabled: true, accessType: true, parentId: true, defaultKey: true, clubId: true, status: true, institution: true, course: true, category: { select: { name: true, slug: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } }, groups: { where: { status: 'PUBLISHED' } } } } } as const;
+const COMMUNITY_SELECT = { id: true, slug: true, name: true, summary: true, coverImage: true, logoUrl: true, kind: true, scope: true, region: true, official: true, featured: true, chatEnabled: true, accessType: true, parentId: true, defaultKey: true, clubId: true, status: true, institution: true, course: true, category: { select: { name: true, slug: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } }, groups: { where: { status: 'PUBLISHED' } } } } } as const;
 type CommunityRow = Awaited<ReturnType<typeof prisma.community.findFirst<{ select: typeof COMMUNITY_SELECT }>>>;
 function communityCard(c: NonNullable<CommunityRow>, parentCover?: string | null) {
   return {
-    id: c.id, slug: c.slug, name: c.name, summary: c.summary, image: c.coverImage ?? parentCover ?? null, kind: c.kind, scope: c.scope, region: c.region, official: c.official, featured: c.featured, chatEnabled: c.chatEnabled,
+    id: c.id, slug: c.slug, name: c.name, summary: c.summary, image: c.coverImage ?? parentCover ?? null, logo: c.logoUrl ?? null, kind: c.kind, scope: c.scope, region: c.region, official: c.official, featured: c.featured, chatEnabled: c.chatEnabled,
     category: c.category?.name ?? null, categorySlug: c.category?.slug ?? null, section: c.category?.experienceSection ?? null,
     country: c.country?.name ?? null, countryCode: c.country?.code ?? null, city: c.city?.name ?? null,
     members: c._count.members, groups: c._count.groups, href: `/experiences/communities/${c.slug}`, accessType: c.accessType, institution: c.institution, course: c.course,
@@ -353,7 +353,9 @@ const groupSchema = z.object({
   description: z.string().trim().max(3000).optional(),
   region: z.string().trim().max(80).optional(),
   city: z.string().trim().max(80).optional(),
-  coverImage: PHOTO_URL.optional().or(z.literal('')),
+  /** Every new group has a cover photo and a logo, so it never shows as a blank card. */
+  coverImage: z.string({ required_error: 'Add a cover photo for the group.' }).trim().min(1, 'Add a cover photo for the group.').pipe(PHOTO_URL),
+  logoUrl: z.string({ required_error: 'Add a logo for the group.' }).trim().min(1, 'Add a logo for the group.').pipe(PHOTO_URL),
   joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
   /** Course communities: the student's college (from the list, or typed). */
   institution: z.string().trim().max(120).optional(),
@@ -383,7 +385,7 @@ xpMember.post(
       data: {
         slug, name: input.name, summary: input.summary, description: input.description ?? null, kind: 'GROUP', parentId: parent.id,
         categoryId: parent.categoryId, countryId: parent.countryId, cityId: city?.id ?? null, region: input.region || input.city || null,
-        coverImage: input.coverImage || null, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true, scope: parent.scope,
+        coverImage: input.coverImage, logoUrl: input.logoUrl, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true, scope: parent.scope,
         institution: input.institution || null, course: parent.course, subject: parent.subject,
         accessType: input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE', createdById: uid,
         members: { create: { userId: uid, role: 'ADMIN', status: 'ACTIVE' } },
@@ -394,6 +396,22 @@ xpMember.post(
     await addToChat(group, uid);
     await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `New group in ${parent.name}: ${group.name}`, body: 'Created by a member. It is live; moderate it if needed.', link: `/experiences/communities/${group.slug}` });
     res.status(201).json({ slug: group.slug, href: `/experiences/communities/${group.slug}` });
+  }),
+);
+
+/** A group's admins (and staff) change its cover photo and logo. Empty keeps the current one. */
+xpMember.post(
+  '/xp/communities/:slug/look',
+  route(async (req, res) => {
+    const input = z.object({ coverImage: PHOTO_URL.optional(), logoUrl: PHOTO_URL.optional() }).parse(req.body);
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
+    if (!c) throw ApiError.notFound();
+    const mine = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
+    const allowed = isStaff(req.auth) || (c.kind === 'GROUP' && mine?.status === 'ACTIVE' && (mine.role === 'ADMIN' || mine.role === 'OWNER'));
+    if (!allowed) throw ApiError.forbidden('Only the group’s admins can change its pictures.');
+    if (!input.coverImage && !input.logoUrl) throw ApiError.badRequest('Choose a cover photo or a logo.');
+    await prisma.community.update({ where: { id: c.id }, data: { ...(input.coverImage ? { coverImage: input.coverImage } : {}), ...(input.logoUrl ? { logoUrl: input.logoUrl } : {}) } });
+    res.json({ ok: true });
   }),
 );
 
