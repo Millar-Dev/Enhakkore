@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { COUNTRIES } from '@enhakkore/shared';
+import { COUNTRIES, EXPERIENCE_CATEGORIES, slugify } from '@enhakkore/shared';
 import { WishHeart, WishlistHost } from '@/components/explore/BnbClient';
 import { API_URL, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -141,7 +141,28 @@ const chip = (on: boolean) => `inline-flex h-10 shrink-0 items-center whitespace
 /* Communities directory                                               */
 /* ------------------------------------------------------------------ */
 
-interface CommunityItem { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; members: number; groups: number; category: string | null; country: string | null; href: string }
+interface CommunityItem { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; members: number; groups: number; category: string | null; country: string | null; href: string; region?: string | null; parent?: string | null }
+/** One community or group in a two-column grid: square photo, members, name, line of text. */
+function CommunityGridItem({ c }: { c: CommunityItem }) {
+  return (
+    <li>
+      <Link href={c.href} className="group block" prefetch={false}>
+        <div className="relative aspect-square overflow-hidden rounded-2xl bg-gradient-to-br from-[#ff2d7a] to-[#5b1a63]">
+          {c.image ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={c.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
+          ) : <span aria-hidden className="flex h-full items-center justify-center text-5xl">{SUB_ICON[c.category ?? ''] ?? '👥'}</span>}
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[0.72rem] font-bold text-white backdrop-blur">👥 {c.members.toLocaleString()}</span>
+          <span className="absolute right-1 top-1"><WishHeart itemType="COMMUNITY" itemId={c.id} image={c.image} size={24} /></span>
+        </div>
+        <p className="mt-2 flex items-center gap-1 text-[0.95rem] font-bold leading-tight text-[#222]"><span className="truncate">{c.name}</span>{c.official && <span aria-label="Verified by Enhakkore" title="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[0.6rem] text-white">✓</span>}</p>
+        {(c.parent || c.region || c.country) && <p className="mt-0.5 truncate text-[0.75rem] font-semibold text-[#E31C5F]">{[c.parent, c.region ?? c.country].filter(Boolean).join(' · ')}</p>}
+        {c.summary && <p className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug text-[#717171]">{c.summary}</p>}
+      </Link>
+    </li>
+  );
+}
+
 
 /** All communities in one continuous two-column grid, with compact dropdown filters. */
 export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string; name: string }[]; clubs: { slug: string; name: string; logoUrl: string | null }[] }) {
@@ -153,7 +174,11 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
   const section = p.get('section') || (sport || !club ? 'SPORTS' : '');
   const build = useCallback((page: number) => `/public/xp/communities?${new URLSearchParams(Object.entries({ page: String(page), pageSize: '24', section: club ? '' : section, category: sport, club, country, q }).filter(([, v]) => !!v) as [string, string][])}`, [section, sport, club, country, q]);
   const { items, busy, more, sentinel } = useInfinite<CommunityItem>(build, p.key);
-  const sportOptions: Option[] = sports.map((s) => ({ value: s.slug, label: s.name, icon: <span>{SUB_ICON[s.name] ?? '🏅'}</span> }));
+  // Sports (the default) filters by sport and club; Entertainment, Arts and Learning by their own categories.
+  const own = section && section !== 'SPORTS' ? EXPERIENCE_CATEGORIES.find((c) => c.key === section) : undefined;
+  const sportOptions: Option[] = own
+    ? own.subcategories.map((name) => ({ value: slugify(name), label: name, icon: <span>{SUB_ICON[name] ?? '✨'}</span> }))
+    : sports.map((s) => ({ value: s.slug, label: s.name, icon: <span>{SUB_ICON[s.name] ?? '🏅'}</span> }));
   const [clubList, setClubList] = useState(clubs);
   const searchClubs = useCallback((term: string) => {
     void api.get<{ items: typeof clubs }>(`/public/xp/clubs${term ? `?q=${encodeURIComponent(term)}` : ''}`).then((r) => setClubList(r.items)).catch(() => undefined);
@@ -165,8 +190,8 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
       <SearchBox value={q} onSubmit={(v) => p.set({ q: v })} placeholder="Search communities..." />
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         <button type="button" onClick={() => p.set({ sport: '', club: '', country: '', q: '' })} aria-pressed={!anyFilter} className={chip(!anyFilter)}>All</button>
-        <FilterDropdown label="Sports & Fitness" value={sport} options={sportOptions} onChange={(v) => p.set({ sport: v, club: '' })} placeholder="Search sports" />
-        <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No club found" onQuery={searchClubs} chosenLabel={club === 'all' ? 'Big clubs worldwide' : club ? clubs.find((c) => c.slug === club)?.name ?? club.replace(/-/g, ' ') : undefined} />
+        <FilterDropdown label={own ? own.label : 'Sports & Fitness'} value={sport} options={sportOptions} onChange={(v) => p.set({ sport: v, club: '' })} placeholder={own ? `Search ${own.short.toLowerCase()}` : 'Search sports'} />
+        {!own && <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No club found" onQuery={searchClubs} chosenLabel={club === 'all' ? 'Big clubs worldwide' : club ? clubs.find((c) => c.slug === club)?.name ?? club.replace(/-/g, ' ') : undefined} />}
         <FilterDropdown label="Country" value={country} options={COUNTRY_OPTIONS} onChange={(v) => p.set({ country: v })} placeholder="Search countries" />
       </div>
       {items === null ? <SkeletonGrid /> : items.length === 0 ? (
@@ -175,27 +200,12 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
           <p className="mt-1 text-sm text-[#717171]">{club ? 'No community is linked to this club yet.' : 'Try another sport or country, or clear the filters.'}</p>
           <div className="mt-4 flex flex-wrap justify-center gap-2">
             {anyFilter && <button type="button" onClick={() => p.set({ sport: '', club: '', country: '', q: '' })} className="inline-flex min-h-11 items-center rounded-full border border-[#222] px-5 text-sm font-bold">Clear filters</button>}
-            <Link href="/experiences/suggest?section=SPORTS" className="inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Request a Community</Link>
+            <Link href={`/experiences/suggest?section=${section || 'SPORTS'}`} className="inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Request a Community</Link>
           </div>
         </div>
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
-          {items.map((c) => (
-            <li key={c.id}>
-              <Link href={c.href} className="group block" prefetch={false}>
-                <div className="relative aspect-square overflow-hidden rounded-2xl bg-gradient-to-br from-[#0f9d58] to-[#0b6b3a]">
-                  {c.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
-                  ) : <span aria-hidden className="flex h-full items-center justify-center text-5xl">{SUB_ICON[c.category ?? ''] ?? '👥'}</span>}
-                  <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[0.72rem] font-bold text-white backdrop-blur">👥 {c.members.toLocaleString()}</span>
-                  <span className="absolute right-1 top-1"><WishHeart itemType="COMMUNITY" itemId={c.id} image={c.image} size={24} /></span>
-                </div>
-                <p className="mt-2 flex items-center gap-1 text-[0.95rem] font-bold leading-tight text-[#222]"><span className="truncate">{c.name}</span>{c.official && <span aria-label="Verified by Enhakkore" title="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[0.6rem] text-white">✓</span>}</p>
-                {c.summary && <p className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug text-[#717171]">{c.summary}</p>}
-              </Link>
-            </li>
-          ))}
+          {items.map((c) => <CommunityGridItem key={c.id} c={c} />)}
         </ul>
       )}
       <div ref={sentinel} aria-hidden className="h-4" />
@@ -319,3 +329,89 @@ function SkeletonGrid() {
 
 /* API base for server components that link here. */
 export const XP_API = API_URL;
+
+/* ------------------------------------------------------------------ */
+/* One category (Movies & Cinema, Anime & Manga…)                       */
+/* ------------------------------------------------------------------ */
+
+interface BrowseExtra {
+  topics?: { label: string; slug: string; count: number }[];
+  near?: { city: string | null; country: string | null } | null;
+  total?: number;
+  activities?: { id: string; type: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null }[];
+  redirect?: string;
+}
+
+/**
+ * A category's own page: a search bar, its subcategories as chips (nothing
+ * else), and only its own communities and groups in a two-column grid — near
+ * the member's home (the country and city on their account) first.
+ */
+export function CategoryBrowse({ slug, name, section }: { slug: string; name: string; section: string }) {
+  const p = useParamState();
+  const router = useRouter();
+  const topic = p.get('topic');
+  const q = p.get('q');
+  const build = useCallback((page: number) => `/public/xp/categories/${slug}/browse?${new URLSearchParams(Object.entries({ page: String(page), pageSize: '24', topic, q }).filter(([, v]) => !!v) as [string, string][])}`, [slug, topic, q]);
+  const { items, busy, more, sentinel, extra } = useInfinite<CommunityItem>(build, `${slug}|${p.key}`);
+  const x = extra as BrowseExtra;
+  useEffect(() => { if (x.redirect) router.replace(x.redirect); }, [x.redirect, router]);
+  const topics = x.topics ?? [];
+  const chosen = topics.find((t) => t.slug === topic);
+  const nearLabel = x.near ? (x.near.city || x.near.country) : null;
+  const title = (s: string | null) => (s ? s.replace(/\b\w/g, (ch) => ch.toUpperCase()) : '');
+  return (
+    <div className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6">
+      <SearchBox value={q} onSubmit={(v) => p.set({ q: v })} placeholder={`Search ${name}...`} />
+      {topics.length > 0 && (
+        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="tablist" aria-label={`${name} subcategories`}>
+          <button type="button" role="tab" aria-selected={!topic} onClick={() => p.set({ topic: '' })} className={chip(!topic)}>All</button>
+          {topics.map((t) => (
+            <button key={t.slug} type="button" role="tab" aria-selected={topic === t.slug} onClick={() => p.set({ topic: topic === t.slug ? '' : t.slug })} className={chip(topic === t.slug)}>
+              {t.label}{t.count > 0 && <span className={`ml-1.5 text-xs ${topic === t.slug ? 'text-white/70' : 'text-[#999]'}`}>{t.count}</span>}
+            </button>
+          ))}
+        </div>
+      )}
+      {nearLabel && items && items.length > 0 && <p className="mt-3 text-[0.8125rem] text-[#717171]">📍 Near {title(nearLabel)} first</p>}
+
+      {x.activities && x.activities.length > 0 && (
+        <section className="mt-5">
+          <h2 className="mb-2 text-[1.05rem] font-extrabold">Upcoming</h2>
+          <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+            {x.activities.map((a) => (
+              <li key={`${a.type}-${a.id}`} className="w-[62vw] max-w-[15rem] shrink-0 snap-start">
+                <Link href={a.href} className="block">
+                  <div className="aspect-[4/3] overflow-hidden rounded-2xl bg-gradient-to-br from-[#ff2d7a] to-[#5b1a63]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {a.image ? <img src={a.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span aria-hidden className="flex h-full items-center justify-center text-4xl">{SUB_ICON[name] ?? '📅'}</span>}
+                  </div>
+                  <p className="mt-1.5 truncate text-[0.9rem] font-bold">{a.title}</p>
+                  <p className="truncate text-[0.75rem] text-[#717171]">{[when(a.startsAt), a.where].filter(Boolean).join(' · ')}</p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {items === null ? <SkeletonGrid /> : items.length === 0 ? (
+        <div className="mt-8 rounded-2xl border border-dashed border-[#d6d6d6] p-8 text-center">
+          <p className="font-bold">{q ? `Nothing matches “${q}”` : chosen ? `No ${chosen.label} groups yet` : `No ${name} communities yet`}</p>
+          <p className="mt-1 text-sm text-[#717171]">{chosen ? `Start a ${chosen.label} group inside one of the ${name} communities, or ask us for a new community.` : 'Can’t find what you’re looking for? Tell us and the team will look at it.'}</p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {(q || topic) && <button type="button" onClick={() => p.set({ topic: '', q: '' })} className="inline-flex min-h-11 items-center rounded-full border border-[#222] px-5 text-sm font-bold">Show all</button>}
+            <Link href={`/experiences/suggest?section=${section}`} className="inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Request a Community</Link>
+          </div>
+        </div>
+      ) : (
+        <ul className="mt-4 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 lg:grid-cols-4">
+          {items.map((c) => <CommunityGridItem key={c.id} c={c} />)}
+        </ul>
+      )}
+      <div ref={sentinel} aria-hidden className="h-4" />
+      {busy && items !== null && <p className="py-4 text-center text-sm text-[#717171]">Loading more…</p>}
+      <WishlistHost />
+    </div>
+  );
+}

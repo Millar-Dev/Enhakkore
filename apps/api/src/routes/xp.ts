@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, slugify } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -67,6 +68,7 @@ export interface Card {
   capacity: number | null;
   featured: boolean;
   host?: string | null;
+  country?: string | null;
 }
 
 type Cat = { name: string; slug: string; experienceSection: string | null } | null;
@@ -113,12 +115,12 @@ async function upcomingRecords(o: DiscoverOptions) {
   ]);
   const cats = new Map((await prisma.category.findMany({ where: { id: { in: gatherings.map((g) => g.categoryId).filter((x): x is string => !!x) } }, select: { id: true, name: true, slug: true, experienceSection: true } })).map((c) => [c.id, c]));
   const cards: Card[] = [
-    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName, city: a.city?.name ?? null })),
-    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName, city: e.city?.name ?? null })),
+    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName, city: a.city?.name ?? null, country: a.country?.name ?? null })),
+    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName, city: e.city?.name ?? null, country: e.country?.name ?? null })),
     ...gatherings.map((g) => {
       const c = g.categoryId ? cats.get(g.categoryId) : null;
       const list = photos(g.photos);
-      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0], city: g.city?.name ?? null };
+      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0], city: g.city?.name ?? null, country: g.country?.name ?? null };
     }),
   ];
   cards.sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9'));
@@ -133,6 +135,31 @@ async function tasteOf(viewer?: AuthUser) {
   const words = [...list(me?.interests), ...list(me?.activityPrefs)].map((w) => w.toLowerCase()).filter((w) => w.length > 2);
   return { words, city: me?.city?.toLowerCase() ?? '', country: me?.country?.toLowerCase() ?? '' };
 }
+/**
+ * How close something is to where a member said they live (the country and city
+ * on their account): 3 = their city or region, 2 = their country, 1 = open to
+ * everyone worldwide, 0 = elsewhere. Used across Experiences to list what is
+ * near a member first. It only orders; nothing is hidden or invented.
+ */
+export function nearScore(item: { city?: string | null; region?: string | null; country?: string | null; where?: string | null; scope?: string | null }, place: { city: string; country: string } | null | undefined) {
+  if (!place || (!place.city && !place.country)) return 0;
+  const low = (v?: string | null) => (v ?? '').toLowerCase();
+  if (place.city && (low(item.city) === place.city || low(item.region) === place.city || low(item.where).includes(place.city))) return 3;
+  if (place.country && (low(item.country) === place.country || low(item.where).includes(place.country))) return 2;
+  if (item.scope === 'GLOBAL') return 1;
+  return 0;
+}
+/** Where to centre lists: the member's account, or for visitors the country they picked. */
+export async function listPlace(viewer: AuthUser | undefined, countryCode?: string) {
+  const taste = await tasteOf(viewer);
+  if (taste && (taste.city || taste.country)) return { city: taste.city, country: taste.country };
+  if (countryCode) {
+    const c = await prisma.country.findUnique({ where: { code: countryCode.toUpperCase() }, select: { name: true } });
+    if (c) return { city: '', country: c.name.toLowerCase() };
+  }
+  return null;
+}
+
 function matches(card: Card, taste: NonNullable<Awaited<ReturnType<typeof tasteOf>>>) {
   const text = `${card.title} ${card.category ?? ''} ${card.section ?? ''}`.toLowerCase();
   const interest = taste.words.some((w) => text.includes(w) || (card.category ?? '#').toLowerCase().includes(w));
@@ -149,8 +176,8 @@ export async function discover(o: DiscoverOptions) {
   return {
     featured: cards.filter((c) => c.featured).slice(0, limit),
     recommended,
-    // Upcoming: the soonest first, with what matches the member's interests moved ahead.
-    upcoming: taste ? [...cards].map((c, i) => ({ c, i, s: matches(c, taste) > 1 ? 1 : 0 })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c).slice(0, limit) : cards.slice(0, limit),
+    // Upcoming: near the member first (their city, then their country), then what matches their interests, then the soonest.
+    upcoming: taste ? [...cards].map((c, i) => ({ c, i, n: nearScore(c, taste), s: matches(c, taste) > 1 ? 1 : 0 })).sort((a, b) => b.n - a.n || b.s - a.s || a.i - b.i).map((x) => x.c).slice(0, limit) : cards.slice(0, limit),
     // Popular: real participation only (nothing with zero shows up as "popular").
     popular: cards.filter((c) => c.count > 0).sort((a, b) => b.count - a.count).slice(0, limit),
     total: cards.length,
@@ -179,8 +206,7 @@ xpPublic.get(
     const section = str(req.query.section);
     const category = str(req.query.category);
     const q = str(req.query.q);
-    const rows = await prisma.community.findMany({
-      where: {
+    const where = {
         kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, isDemo: false,
         // Entertainment lists games only when a game is chosen: the Gaming Hub has its own communities.
         ...(section || category ? { category: { ...(section ? { experienceSection: section } : {}), ...(category ? { slug: category } : section === 'ENTERTAINMENT' ? { kind: { not: 'GAME' } } : {}) } } : {}),
@@ -190,13 +216,22 @@ xpPublic.get(
         ...(q ? { name: textContains(q) } : {}),
         // club=all: the one worldwide community of every club (no country communities).
         ...(str(req.query.club) === 'all' ? { clubId: { not: null }, scope: 'GLOBAL' } : str(req.query.club) ? { club: { OR: [{ id: str(req.query.club) }, { slug: str(req.query.club) }] } } : {}),
-      },
-      select: COMMUNITY_SELECT,
-      orderBy: str(req.query.club) === 'all' ? [{ club: { topRank: { sort: 'asc', nulls: 'last' } } }, { name: 'asc' }] : [{ featured: 'desc' }, { clubId: { sort: 'asc', nulls: 'first' } }, { official: 'desc' }, { name: 'asc' }],
-      // Paged for the continuous directory (?page=); the older callers get the first 120.
-      skip: str(req.query.page) ? (Math.max(1, Number(req.query.page)) - 1) * Math.min(60, Number(req.query.pageSize) || 24) : 0,
-      take: str(req.query.page) ? Math.min(60, Number(req.query.pageSize) || 24) + 1 : 120,
-    });
+      } satisfies Prisma.CommunityWhereInput;
+    const orderBy: Prisma.CommunityOrderByWithRelationInput[] = str(req.query.club) === 'all' ? [{ club: { topRank: { sort: 'asc', nulls: 'last' } } }, { name: 'asc' }] : [{ featured: 'desc' }, { clubId: { sort: 'asc', nulls: 'first' } }, { official: 'desc' }, { name: 'asc' }];
+    const skip = str(req.query.page) ? (Math.max(1, Number(req.query.page)) - 1) * Math.min(60, Number(req.query.pageSize) || 24) : 0;
+    // Paged for the continuous directory (?page=); the older callers get the first 120.
+    const take = str(req.query.page) ? Math.min(60, Number(req.query.pageSize) || 24) + 1 : 120;
+    // Near the member first: their city or region, then their country, then worldwide communities.
+    const place = str(req.query.club) === 'all' ? null : await listPlace(req.auth, str(req.query.country));
+    let rows;
+    if (place) {
+      const light = await prisma.community.findMany({ where, orderBy, select: { id: true, scope: true, region: true, country: { select: { name: true } }, city: { select: { name: true } } }, take: 3000 });
+      const ids = light.map((r, i) => ({ id: r.id, i, n: nearScore({ scope: r.scope, region: r.region, country: r.country?.name, city: r.city?.name }, place) })).sort((a, b) => b.n - a.n || a.i - b.i).slice(skip, skip + take).map((r) => r.id);
+      const full = await prisma.community.findMany({ where: { id: { in: ids } }, select: COMMUNITY_SELECT });
+      rows = ids.map((id) => full.find((r) => r.id === id)!).filter(Boolean);
+    } else {
+      rows = await prisma.community.findMany({ where, select: COMMUNITY_SELECT, orderBy, skip, take });
+    }
     const paged = !!str(req.query.page);
     const pageSize = Math.min(60, Number(req.query.pageSize) || 24);
     const hasMore = paged && rows.length > pageSize;
@@ -210,6 +245,52 @@ xpPublic.get(
       featured: items.filter((c) => c.featured).slice(0, 12),
       recommended,
       popular: [...items].filter((c) => c.members > 0).sort((a, b) => b.members - a.members).slice(0, 12),
+    });
+  }),
+);
+
+/**
+ * One category's own page (Movies & Cinema, Anime & Manga…): its subcategories
+ * as chips, and only its own communities and groups, near the member first.
+ * A chip lists the groups and communities whose name or description matches it.
+ */
+xpPublic.get(
+  '/xp/categories/:slug/browse',
+  route(async (req, res) => {
+    const cat = await prisma.category.findFirst({ where: { slug: req.params.slug, experienceSection: { not: null }, status: 'PUBLISHED' }, select: { id: true, name: true, slug: true, kind: true, experienceSection: true } });
+    if (!cat) throw ApiError.notFound('That category does not exist.');
+    // Esports and games live in the Gaming Hub.
+    if (cat.kind === 'GAME' || /esport/i.test(cat.name)) return void res.json({ redirect: '/experiences/gaming' });
+    const topics = CATEGORY_TOPICS[cat.name] ?? [];
+    const topic = topics.find((t) => slugify(t.label) === str(req.query.topic));
+    const q = str(req.query.q)?.toLowerCase();
+    const live = { status: { in: ['PUBLISHED', 'RESTRICTED'] }, isDemo: false };
+    const select = { ...COMMUNITY_SELECT, parent: { select: { name: true, coverImage: true, country: { select: { name: true } } } } } as const;
+    const top = await prisma.community.findMany({ where: { ...live, kind: 'COMMUNITY', parentId: null, categoryId: cat.id }, select, orderBy: [{ featured: 'desc' }, { official: 'desc' }, { name: 'asc' }], take: 2000 });
+    const groups = top.length ? await prisma.community.findMany({ where: { ...live, kind: 'GROUP', parentId: { in: top.map((t) => t.id) } }, select, take: 4000 }) : [];
+    const text = (c: (typeof top)[number]) => `${c.name} ${c.summary ?? ''}`.toLowerCase();
+    const hits = (c: (typeof top)[number], words: string[]) => words.some((w) => text(c).includes(w));
+    const all = [...top, ...groups];
+    let chosen = topic ? all.filter((c) => hits(c, topic.match)) : q ? all : top;
+    if (q) chosen = chosen.filter((c) => `${text(c)} ${c.region ?? ''} ${c.parent?.name ?? ''}`.toLowerCase().includes(q));
+    const place = await listPlace(req.auth, str(req.query.country));
+    const card = (c: (typeof top)[number]) => ({ ...communityCard(c, c.parent?.coverImage), parent: c.parent?.name ?? null, country: c.country?.name ?? c.parent?.country?.name ?? null });
+    const sorted = chosen.map((c, i) => ({ c: card(c), i })).map((x) => ({ ...x, n: nearScore(x.c, place) })).sort((a, b) => b.n - a.n || b.c.members - a.c.members || a.i - b.i).map((x) => x.c);
+    const pageSize = Math.min(60, Number(req.query.pageSize) || 24);
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const items = sorted.slice((page - 1) * pageSize, page * pageSize);
+    // Upcoming activities and events of this category, near the member first.
+    const rows = page === 1 ? await discover({ categorySlug: cat.slug, q: str(req.query.q), viewer: req.auth, limit: 60 }) : null;
+    const activities = rows ? rows.upcoming.filter((a) => !topic || topic.match.some((w) => a.title.toLowerCase().includes(w))).slice(0, 12) : [];
+    res.json({
+      category: { name: cat.name, slug: cat.slug, section: cat.experienceSection },
+      topics: topics.map((t) => ({ label: t.label, slug: slugify(t.label), count: all.filter((c) => hits(c, t.match)).length })),
+      topic: topic ? slugify(topic.label) : null,
+      near: place ? { city: place.city || null, country: place.country || null } : null,
+      items,
+      hasMore: sorted.length > page * pageSize,
+      total: sorted.length,
+      activities,
     });
   }),
 );

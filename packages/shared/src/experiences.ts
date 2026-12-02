@@ -17,10 +17,10 @@ export const EXPERIENCE_CATEGORIES = [
     key: 'ENTERTAINMENT',
     label: 'Entertainment',
     short: 'Entertainment',
-    blurb: 'Movies, anime, music, comedy, esports and live shows.',
+    blurb: 'Movies, anime, music, comedy and live shows.',
     accent: '#e11d74',
     gradient: 'from-[#ff2d7a] to-[#c2185b]',
-    subcategories: ['Movies & Cinema', 'Anime & Manga', 'Animation & Cartoons', 'Music & Live Shows', 'Comedy & Theatre', 'Esports & Spectator Entertainment', 'Live Performance & Shows', 'TV & Digital Entertainment'],
+    subcategories: ['Movies & Cinema', 'Anime & Manga', 'Animation & Cartoons', 'Music & Live Shows', 'Comedy & Theatre', 'Live Performance & Shows', 'TV & Digital Entertainment'],
   },
   {
     key: 'ARTS',
@@ -152,3 +152,107 @@ export const DEFAULT_TOPIC_GROUPS: Record<string, { name: string; summary: strin
   ],
 };
 export const TOPIC_KIND: Record<string, string> = { football: 'team', basketball: 'team', volleyball: 'team', tennis: 'team', running: 'endurance', cycling: 'endurance', swimming: 'endurance', gym: 'gym', movies: 'movies' };
+
+/**
+ * The subcategories inside each category (Movies & Cinema → Action & Thrillers,
+ * Comedy, Horror…). A category's page shows these as chips. A chip lists the
+ * groups and communities whose name or description matches one of its words,
+ * so it only ever shows what really exists.
+ */
+export interface CategoryTopic { label: string; match: string[] }
+export const CATEGORY_TOPICS: Record<string, CategoryTopic[]> = {
+  'Movies & Cinema': [
+    { label: 'New Releases', match: ['new release', 'trailer'] },
+    { label: 'Reviews', match: ['review', 'recommendation'] },
+    { label: 'Action & Thrillers', match: ['action', 'thriller'] },
+    { label: 'Comedy', match: ['comedy', 'vichekesho'] },
+    { label: 'Horror', match: ['horror'] },
+    { label: 'Sci-Fi & Fantasy', match: ['sci-fi', 'science fiction', 'fantasy'] },
+    { label: 'Documentaries', match: ['documentar'] },
+    { label: 'Bongo Movies', match: ['bongo movie', 'filamu', 'swahili'] },
+    { label: 'Hollywood', match: ['hollywood'] },
+    { label: 'Bollywood', match: ['bollywood'] },
+    { label: 'Nollywood', match: ['nollywood'] },
+    { label: 'Watch Parties', match: ['watch together', 'watch part', 'screening'] },
+  ],
+  'Anime & Manga': [
+    { label: 'Shōnen', match: ['shōnen', 'shonen'] },
+    { label: 'Seinen', match: ['seinen'] },
+    { label: 'Isekai & Fantasy', match: ['isekai', 'fantasy'] },
+    { label: 'Romance & Slice of Life', match: ['romance', 'slice of life'] },
+    { label: 'Manga', match: ['manga reader', 'chapter'] },
+    { label: 'Cosplay & Fan Art', match: ['cosplay', 'fan art'] },
+    { label: 'New Seasons', match: ['new release', 'season'] },
+    { label: 'Reviews', match: ['review', 'recommendation'] },
+  ],
+  'Animation & Cartoons': [
+    { label: 'Animated Films', match: ['animated film'] },
+    { label: 'Cartoons & Kids Shows', match: ['cartoon', 'kids'] },
+    { label: 'Animators & Creators', match: ['animator', 'creator'] },
+    { label: 'Reviews', match: ['review', 'recommendation'] },
+  ],
+  'Music & Live Shows': [
+    { label: 'New Music', match: ['new music', 'new song'] },
+    { label: 'Afrobeats & Amapiano', match: ['afrobeat', 'amapiano'] },
+    { label: 'Bongo Flava', match: ['bongo flava', 'singeli', 'taarab'] },
+    { label: 'Hip Hop & R&B', match: ['hip hop', 'r&b', 'rap'] },
+    { label: 'Gospel', match: ['gospel', 'worship'] },
+    { label: 'Concerts', match: ['concert', 'live show'] },
+    { label: 'Playlists', match: ['playlist'] },
+  ],
+  'Comedy & Theatre': [
+    { label: 'Stand-up', match: ['stand-up', 'stand up', 'open mic'] },
+    { label: 'Theatre & Plays', match: ['theatre', 'play', 'musical'] },
+    { label: 'Shows & Tickets', match: ['show', 'ticket'] },
+  ],
+  'Live Performance & Shows': [
+    { label: 'Concerts', match: ['concert'] },
+    { label: 'Festivals', match: ['festival'] },
+    { label: 'Dance Shows', match: ['dance'] },
+    { label: 'Magic & Circus', match: ['magic', 'circus', 'acrobat'] },
+  ],
+  'TV & Digital Entertainment': [
+    { label: 'Drama Series', match: ['drama'] },
+    { label: 'K-Drama & Asian Series', match: ['k-drama', 'asian', 'korean'] },
+    { label: 'Telenovelas', match: ['telenovela', 'soap'] },
+    { label: 'Reality TV', match: ['reality'] },
+    { label: 'YouTube & Streaming', match: ['youtube', 'stream', 'podcast'] },
+    { label: 'Reviews', match: ['review', 'recommendation'] },
+  ],
+  'Painting & Drawing': [
+    { label: 'Painting', match: ['paint'] }, { label: 'Drawing & Sketching', match: ['draw', 'sketch'] }, { label: 'Digital Art', match: ['digital'] }, { label: 'Beginners', match: ['beginner'] },
+  ],
+  Photography: [
+    { label: 'Portraits', match: ['portrait'] }, { label: 'Street', match: ['street'] }, { label: 'Wildlife & Nature', match: ['wildlife', 'nature', 'landscape'] }, { label: 'Phone Photography', match: ['phone', 'mobile'] }, { label: 'Photo Walks', match: ['photo walk', 'walk'] },
+  ],
+  'Music Making': [
+    { label: 'Producers & Beats', match: ['producer', 'beat'] }, { label: 'Singers', match: ['sing', 'vocal'] }, { label: 'Instruments', match: ['guitar', 'piano', 'drum', 'instrument'] }, { label: 'Songwriting', match: ['songwrit', 'lyric'] },
+  ],
+  Dance: [
+    { label: 'Afro Dance', match: ['afro'] }, { label: 'Hip Hop', match: ['hip hop'] }, { label: 'Salsa & Latin', match: ['salsa', 'latin', 'bachata'] }, { label: 'Traditional', match: ['traditional', 'ngoma'] },
+  ],
+  'Crafts & Design': [
+    { label: 'Fashion & Tailoring', match: ['fashion', 'tailor', 'sew'] }, { label: 'Beadwork & Jewellery', match: ['bead', 'jewel'] }, { label: 'Graphic Design', match: ['graphic'] }, { label: 'Woodwork', match: ['wood'] },
+  ],
+  'Writing & Poetry': [
+    { label: 'Poetry & Spoken Word', match: ['poet', 'spoken word'] }, { label: 'Fiction', match: ['fiction', 'story', 'novel'] }, { label: 'Blogging', match: ['blog'] },
+  ],
+  'Theatre & Acting': [
+    { label: 'Acting', match: ['acting', 'actor'] }, { label: 'Auditions', match: ['audition', 'casting'] }, { label: 'Plays', match: ['play'] },
+  ],
+  Exhibitions: [
+    { label: 'Galleries', match: ['galler'] }, { label: 'Art Fairs', match: ['fair', 'market'] },
+  ],
+  Languages: [
+    { label: 'English', match: ['english'] }, { label: 'Kiswahili', match: ['swahili'] }, { label: 'French', match: ['french', 'français'] }, { label: 'Chinese', match: ['chinese', 'mandarin'] }, { label: 'Arabic', match: ['arabic'] }, { label: 'Conversation Practice', match: ['conversation', 'practice'] },
+  ],
+  'Tech & Coding': [
+    { label: 'Web Development', match: ['web'] }, { label: 'Mobile Apps', match: ['mobile', 'android', 'ios'] }, { label: 'Data & AI', match: ['data', ' ai', 'machine learning'] }, { label: 'Cyber Security', match: ['cyber', 'security'] }, { label: 'Beginners', match: ['beginner'] },
+  ],
+  'Business & Careers': [
+    { label: 'Entrepreneurs', match: ['entrepreneur', 'startup', 'business'] }, { label: 'Jobs & Internships', match: ['job', 'internship', 'career'] }, { label: 'Personal Finance', match: ['finance', 'invest', 'saving'] }, { label: 'Marketing', match: ['marketing'] },
+  ],
+  'Book Clubs': [
+    { label: 'Fiction', match: ['fiction', 'novel'] }, { label: 'Non-fiction', match: ['non-fiction', 'self-help'] }, { label: 'African Writers', match: ['african'] },
+  ],
+};

@@ -1,16 +1,13 @@
 import type { Metadata } from 'next';
-import { SectionPage } from '@/components/xp/SectionPage';
-import { pick } from '@/lib/public';
-
-export const revalidate = 10;
+import { CategoryScreen, categoryName } from '@/components/xp/CategoryScreen';
 
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params;
-  return { title: category.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ') };
+  return { title: categoryName('ARTS', category) };
 }
 
-/** One category's own page, e.g. Anime & Manga: its communities, activities and groups. */
-export default async function CategoryPage({ params, searchParams }: { params: Promise<{ category: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+/** One category's own page, e.g. Movies & Cinema: its subcategories, communities and groups, near you first. */
+export default async function CategoryPage({ params }: { params: Promise<{ category: string }> }) {
   const { category } = await params;
-  return <SectionPage section="ARTS" categoryPage params={{ ...pick(await searchParams, ['country', 'q']), category }} />;
+  return <CategoryScreen section="ARTS" slug={category} />;
 }

@@ -15,7 +15,7 @@ const qs = (o: Record<string, string | undefined>) => new URLSearchParams(Object
 
 const TITLES: Record<string, { title: string; blurb: string; search: string }> = {
   SPORTS: { title: 'Sports & Fitness', blurb: 'Stay active, compete and connect with a strong sports community.', search: 'Search sports, activities, communities…' },
-  ENTERTAINMENT: { title: 'Entertainment', blurb: 'Movies, anime, music, comedy, esports and live shows — find your people.', search: 'Search movies, music, anime, shows…' },
+  ENTERTAINMENT: { title: 'Entertainment', blurb: 'Movies, anime, music, comedy and live shows — find your people.', search: 'Search movies, music, anime, shows…' },
   ARTS: { title: 'Arts & Creativity', blurb: 'Paint, shoot, dance, write and make things together.', search: 'Search art, photography, dance…' },
   LEARNING: { title: 'Learning & Skills', blurb: 'Study groups, languages, tech, careers and workshops.', search: 'Search study groups, languages, tech…' },
   EVENTS: { title: 'Events', blurb: 'Exclusive events, major occasions, festivals, conferences and more across Tanzania and beyond.', search: 'Search events (concert, award, AICC, tourism…)' },
