@@ -59,7 +59,7 @@ export function MiniRow({ title, href, children }: { title: string; href?: strin
     <section className="mt-7">
       <div className="mb-2.5 flex items-center justify-between">
         <h2 className="text-[1.15rem] font-extrabold tracking-tight text-[#222]">{title}</h2>
-        {href && <Link href={href} className="inline-flex min-h-10 items-center text-sm font-bold text-[#E31C5F]">See all</Link>}
+        {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">See all</Link>}
       </div>
       <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:scroll-px-6">{children}</div>
     </section>

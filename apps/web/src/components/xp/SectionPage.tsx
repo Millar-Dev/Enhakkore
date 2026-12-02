@@ -58,7 +58,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           <XpIntro section={section} kicker={categoryPage ? meta.title : 'Experiences'} title={categoryPage && chosen ? chosen.name : meta.title} blurb={categoryPage && chosen ? `Communities, groups, activities and meetups for ${chosen.name.toLowerCase()} fans — join in or start your own.` : meta.blurb}>
             <XpSearch
               action={categoryPage && chosen ? `${path}/${chosen.slug}` : path}
-              placeholder={meta.search}
+              placeholder={categoryPage && chosen ? `Search ${chosen.name}…` : meta.search}
               q={params.q}
               country={params.country}
               hidden={categoryPage ? {} : { category: params.category }}
@@ -87,9 +87,9 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
                 { href: '/experiences/sports/clubs', title: 'Teams & Clubs', body: 'Verified clubs and supporters', icon: '🛡️' },
               ].map((e) => (
                 <li key={e.href}>
-                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#0f3d2a] to-[#0b6b3a] p-3 text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)] sm:p-4">
+                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#0f3d2a] to-[#0b6b3a] p-2.5 text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)] min-[380px]:p-3 sm:p-4">
                     <span aria-hidden className="text-2xl">{e.icon}</span>
-                    <span><span className="block text-[0.98rem] font-extrabold leading-tight">{e.title}</span><span className="mt-0.5 block text-[0.72rem] leading-snug text-white/80">{e.body}</span></span>
+                    <span><span className="block text-[0.875rem] font-extrabold leading-tight min-[380px]:text-[0.98rem]">{e.title}</span><span className="mt-0.5 block text-[0.72rem] leading-snug text-white/80">{e.body}</span></span>
                   </Link>
                 </li>
               ))}
@@ -114,9 +114,9 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
 
           {section === 'ENTERTAINMENT' && communities && communities.items.length > 0 && !params.q && (
             <section className="mt-7">
-              <div className="mb-3 flex items-end justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Popular communities'}</h2>
-                <a href="#communities" className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">See all</a>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <h2 className="flex min-w-0 items-center gap-2 text-[1.15rem] font-extrabold leading-tight tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Popular communities'}</h2>
+                <a href="#communities" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">See all</a>
               </div>
               <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">{communities.items.slice(0, 6).map((x) => <li key={x.id} className="w-[78vw] max-w-[20rem] shrink-0 snap-start sm:w-auto sm:max-w-none"><CommunityTile c={x} /></li>)}</ul>
             </section>
@@ -125,7 +125,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           <section className="mt-7">
             <div className="mb-3 flex items-end justify-between gap-2">
               <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">{categoryPage ? 'More categories' : section === 'SPORTS' ? 'Browse Sports' : section === 'EVENTS' ? 'Event Categories' : section === 'NIGHTLIFE' ? 'Explore Categories' : 'Browse Categories'}</h2>
-              {chosen && <Link href={`${path}${params.country ? `?${qs({ country: params.country })}` : ''}`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">Show all</Link>}
+              {chosen && <Link href={`${path}${params.country ? `?${qs({ country: params.country })}` : ''}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">Show all</Link>}
             </div>
             {subs.length ? <SubTiles items={shownSubs} hrefFor={hrefFor} active={params.category} more={section === 'NIGHTLIFE' && subs.length > shownSubs.length ? { href: `${path}/more`, label: 'More' } : undefined} /> : <p className="text-sm text-[#717171]">Categories are loading. Pull to refresh.</p>}
           </section>
@@ -171,7 +171,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
             <section id="communities" className="mt-8">
               <div className="mb-3 flex items-end justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Communities'}</h2>
-                <Link href={`/experiences/communities?${qs({ section, country: params.country })}`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">View all →</Link>
+                <Link href={`/experiences/communities?${qs({ section, country: params.country })}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">View all →</Link>
               </div>
               {communities.items.length ? (
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{communities.items.slice(0, 9).map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>

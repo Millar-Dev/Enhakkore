@@ -112,15 +112,15 @@ export function CommunityChatHome({ slug }: { slug: string }) {
         {c.description && <p className="mt-4 text-[0.9375rem] leading-relaxed text-[#333]">{c.description}</p>}
         {note && <p role="status" className="mt-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
 
-        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-4 gap-1.5 rounded-3xl bg-[#f6f5f7] p-1.5">
+        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-2 gap-2 rounded-3xl bg-[#f6f5f7] p-2">
           <TabButton on={tab === 'members'} onClick={() => { setTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
           <TabButton on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
           {member ? (
-            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.6875rem] font-semibold tracking-tight text-[#333] hover:bg-white">
+            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#333] hover:bg-white">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </Link>
           ) : (
-            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.6875rem] font-semibold tracking-tight text-[#999]">
+            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-white px-2 text-[0.9375rem] font-bold whitespace-nowrap text-[#999]">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </button>
           )}
@@ -192,11 +192,11 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             {canCreateGroup && (
               <Link href={createHref} className="mb-3 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border-2 border-dashed border-[#f4b6cb] bg-[#fff6f9] px-3 py-2">
                 <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E31C5F] text-2xl font-bold text-white">＋</span>
-                <span className="min-w-0 flex-1"><span className="block font-bold text-[#E31C5F]">Create new group</span><span className="block truncate text-[0.8125rem] text-[#666]">For your area, school or team — you become its admin</span></span>
+                <span className="min-w-0 flex-1"><span className="block font-bold text-[#E31C5F]">Create new group</span><span className="block text-[0.8125rem] leading-snug text-[#666]">For your area, school or team. You become its admin.</span></span>
               </Link>
             )}
             {d.groups.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="mb-2 h-11 w-full rounded-full bg-[#f6f5f7] px-4 text-sm outline-none" />}
-            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">This community has no groups yet. Be the first to create one.</p> : (
+            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">No groups yet. Be the first to create one.</p> : (
               <>
                 <h2 className="px-1 pb-1 pt-3 text-[0.9375rem] font-extrabold">My groups <span className="font-semibold text-[#999]">({myGroups.length})</span></h2>
                 {myGroups.length ? <ul>{myGroups.map((g) => <GroupRow key={g.id} g={g} busy={busy === g.slug} onJoin={() => void join(g)} />)}</ul> : <p className="px-1 pb-3 text-sm text-[#717171]">You have not joined a group here yet.</p>}
@@ -231,11 +231,11 @@ function GroupRow({ g, busy, onJoin }: { g: Card; busy: boolean; onJoin: () => v
 }
 
 function Icon({ d }: { d: string }) {
-  return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+  return <svg width="20" height="20" className="shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 }
 function TabButton({ on, onClick, label, icon }: { on: boolean; onClick: () => void; label: string; icon: string }) {
   return (
-    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.8125rem] font-semibold transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'text-[#333] hover:bg-white'}`}>
+    <button type="button" role="tab" aria-selected={on} onClick={onClick} className={`flex min-h-[3.25rem] items-center justify-center gap-2 rounded-2xl px-2 text-[0.9375rem] font-bold whitespace-nowrap transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.8)]' : 'bg-white text-[#333] hover:bg-[#fff6f9]'}`}>
       <Icon d={icon} />{label}
     </button>
   );

@@ -199,12 +199,12 @@ export function CommunityTile({ c, action }: { c: CommunityTileData; action?: Re
 /** Subcategory tiles ("Browse Sports", "Explore Categories"). */
 export function SubTiles({ items, hrefFor, active, more }: { items: { name: string; slug: string }[]; hrefFor: (slug: string) => string; active?: string; more?: { href: string; label: string } }) {
   return (
-    <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
+    <ul className="grid grid-cols-3 gap-2 min-[400px]:grid-cols-4 sm:grid-cols-6 lg:grid-cols-8">
       {items.map((s) => (
         <li key={s.slug}>
-          <Link href={hrefFor(s.slug)} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.72rem] font-semibold leading-tight ${active === s.slug ? 'bg-[#222] text-white' : 'bg-[#f7f7f7] text-[#222] hover:bg-[#efefef]'}`}>
+          <Link href={hrefFor(s.slug)} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-full min-h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1.5 py-2 text-center text-[0.75rem] font-semibold leading-tight ${active === s.slug ? 'bg-[#222] text-white' : 'bg-[#f7f7f7] text-[#222] hover:bg-[#efefef]'}`}>
             <span aria-hidden className="text-[1.6rem] leading-none">{SUB_ICON[s.name] ?? '✨'}</span>
-            <span className="line-clamp-2">{s.name}</span>
+            <span className="[overflow-wrap:break-word]">{s.name}</span>
           </Link>
         </li>
       ))}

@@ -88,7 +88,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
 
   return (
     <nav className={cx('fixed inset-x-0 bottom-0 z-40 border-t border-[#ebebeb] bg-white/[0.98] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(0,0,0,0.25)] backdrop-blur', !everywhere && 'md:hidden')} aria-label="Main">
-      <ul className="mx-auto grid max-w-2xl grid-cols-6 px-1">
+      <ul className="mx-auto grid max-w-2xl grid-cols-6 px-0.5">
         {TABS.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
           const TabIcon = tab.icon;
@@ -105,9 +105,9 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
           }
           return (
             <li key={tab.href}>
-              <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] max-[359px]:tracking-tighter sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
+              <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
                 {TabIcon && <TabIcon size={22} />}
-                <span className="block max-w-full truncate px-0.5">{tab.label}</span>
+                <span className="block max-w-full truncate">{tab.label}</span>
               </Link>
             </li>
           );

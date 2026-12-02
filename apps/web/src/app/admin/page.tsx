@@ -148,7 +148,7 @@ function OwnerPresence() {
       <div className="flex flex-wrap items-center gap-4">
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{state.visible ? 'Visible — members see you as the Owner' : 'Invisible — members see only the admins'}</p>
-          <p className="mt-1 text-sm text-ink-muted">You own all {state.communities.toLocaleString()} communities. {state.visible ? 'You appear in member lists and your messages show your name.' : 'You are hidden from member and admin lists, and your messages in community chats show as “Enhakkore”.'} Your powers are the same either way.</p>
+          <p className="mt-1 text-sm text-ink-muted">{state.communities ? `You own all ${state.communities.toLocaleString()} communities. ` : 'You become the owner of every community at the next deploy. '}{state.visible ? 'You appear in member lists and your messages show your name.' : 'You are hidden from member and admin lists, and your messages in community chats show as “Enhakkore”.'} Your powers are the same either way.</p>
         </div>
         <button type="button" role="switch" aria-checked={state.visible} aria-label="Visible in communities" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-14 shrink-0 rounded-full transition ${state.visible ? 'bg-[#E31C5F]' : 'bg-[#cfcfcf]'}`}>
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${state.visible ? 'left-7' : 'left-1'}`} />

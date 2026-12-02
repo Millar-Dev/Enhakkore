@@ -81,7 +81,7 @@ function SectionHead({ icon, title, href }: { icon: string; title: string; href?
   return (
     <div className="mb-2.5 mt-6 flex items-center justify-between">
       <h2 className="flex items-center gap-2 text-[1.15rem] font-extrabold tracking-tight text-[#111]"><span aria-hidden style={{ color: GREEN }}>{icon}</span>{title}</h2>
-      {href && <Link href={href} className="inline-flex min-h-10 items-center gap-1 text-sm font-bold" style={{ color: GREEN }}>See all →</Link>}
+      {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold" style={{ color: GREEN }}>See all →</Link>}
     </div>
   );
 }
