@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { NOTIFICATION_TOPICS } from '@enhakkore/shared';
@@ -90,7 +91,7 @@ export default function NotificationsPage() {
     void load();
   }
   async function remove(ids: string[] | undefined) {
-    if (!window.confirm(ids ? 'Delete this notification for good?' : 'Delete all archived notifications for good?')) return;
+    if (!(await askConfirm(ids ? 'Delete this notification for good?' : 'Delete all archived notifications for good?'))) return;
     await api.post('/me/notifications/delete', ids ? { ids } : { allArchived: true }).catch(() => undefined);
     void load();
   }

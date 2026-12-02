@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
@@ -24,7 +25,7 @@ export default function AdminMessagesPage() {
   }, [settings.data]);
 
   async function open(id: string) {
-    const reason = window.prompt('Why do you need to open this report? (recorded in the audit log)');
+    const reason = (await askText('Why do you need to open this report? (recorded in the audit log)'));
     if (!reason) return;
     try {
       setOpened({ id, data: await api.post<Opened>(`/cc/messages/reports/${id}/open`, { reason }) });
@@ -36,7 +37,7 @@ export default function AdminMessagesPage() {
   }
   async function resolve(status: 'RESOLVED' | 'DISMISSED', options: { removeMessage?: boolean; suspendUserId?: string } = {}) {
     if (!opened) return;
-    const resolution = window.prompt('What did you decide? (recorded)');
+    const resolution = (await askText('What did you decide? (recorded)'));
     if (!resolution) return;
     try {
       await api.post(`/cc/messages/reports/${opened.id}/resolve`, { status, resolution, ...options });
@@ -81,7 +82,7 @@ export default function AdminMessagesPage() {
             </ol>
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               <button type="button" onClick={() => resolve('RESOLVED', { removeMessage: true })} className="h-10 rounded-full bg-acacia-600 px-3 font-bold text-white">Remove message & close</button>
-              {reported && <button type="button" onClick={() => window.confirm('Suspend the author’s account? They are signed out everywhere.') && resolve('RESOLVED', { removeMessage: true, suspendUserId: reported.authorId })} className="h-10 rounded-full border border-danger/30 px-3 font-semibold text-danger">Remove & suspend author</button>}
+              {reported && <button type="button" onClick={async () => (await askConfirm('Suspend the author’s account? They are signed out everywhere.')) && resolve('RESOLVED', { removeMessage: true, suspendUserId: reported.authorId })} className="h-10 rounded-full border border-danger/30 px-3 font-semibold text-danger">Remove & suspend author</button>}
               <button type="button" onClick={() => resolve('DISMISSED')} className="h-10 rounded-full border border-line px-3 font-semibold">Dismiss</button>
             </div>
           </Panel>

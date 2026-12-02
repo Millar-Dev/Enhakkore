@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { DONATION_STATUSES, SUPPORTED_CURRENCIES, formatMoney } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
@@ -99,7 +100,7 @@ export default function DonationsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill status={row.status} />
-                  {can(user, 'donations.publish') && row.status !== 'SUCCEEDED' && row.method !== 'CHECKOUT' && <button className={btn.green} onClick={async () => { if (window.confirm('Mark as verified? Only do this after checking the account statement.')) { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'SUCCEEDED' }); await reload(); } }}>Verify</button>}
+                  {can(user, 'donations.publish') && row.status !== 'SUCCEEDED' && row.method !== 'CHECKOUT' && <button className={btn.green} onClick={async () => { if ((await askConfirm('Mark as verified? Only do this after checking the account statement.'))) { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'SUCCEEDED' }); await reload(); } }}>Verify</button>}
                   {can(user, 'donations.edit') && row.status === 'PENDING' && <button className={btn.secondary} onClick={async () => { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'FAILED' }); await reload(); }}>Not received</button>}
                 </div>
               </li>

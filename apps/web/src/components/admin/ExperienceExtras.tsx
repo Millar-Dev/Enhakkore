@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
 import { ENTRY_STATUSES, SESSION_STATUSES, formatInZone, utcToLocalInput } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
@@ -74,7 +75,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {SESSION_STATUSES.map((value) => <button key={value} type="button" className={`chip ${session.status === value ? 'chip-active' : ''}`} onClick={() => void run(() => api.patch(`/cc/sessions/${session.id}`, { status: value }))}>{value.toLowerCase()}</button>)}
-                    <button type="button" className="chip text-danger" onClick={() => window.confirm('Delete this session?') && void run(() => api.delete(`/cc/sessions/${session.id}`))}>Delete</button>
+                    <button type="button" className="chip text-danger" onClick={async () => (await askConfirm('Delete this session?')) && void run(() => api.delete(`/cc/sessions/${session.id}`))}>Delete</button>
                   </div>
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Registration list & attendance</p>
@@ -181,7 +182,7 @@ export function CommunityPanel({ communityId }: { communityId: string }) {
                   </>
                 )}
                 <button className="font-semibold text-acacia-600" onClick={async () => { await api.post(`/cc/communities/${communityId}/members/${member.user.id}/role`, { role: member.role === 'MODERATOR' ? 'MEMBER' : 'MODERATOR' }); await load(); }}>{member.role === 'MODERATOR' ? 'Make member' : 'Make moderator'}</button>
-                <button className="font-semibold text-danger" onClick={async () => { if (window.confirm('Remove from the community?')) { await api.post(`/cc/communities/${communityId}/members/${member.user.id}/role`, { role: 'REMOVE' }); await load(); } }}>Remove</button>
+                <button className="font-semibold text-danger" onClick={async () => { if ((await askConfirm('Remove from the community?'))) { await api.post(`/cc/communities/${communityId}/members/${member.user.id}/role`, { role: 'REMOVE' }); await load(); } }}>Remove</button>
               </span>
             </li>
           ))}

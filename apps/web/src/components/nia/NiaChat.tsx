@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -137,13 +138,13 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
     setShowHistory(false);
   }
   async function rename(id: string) {
-    const title = window.prompt('Name this conversation');
+    const title = (await askText('Name this conversation'));
     if (!title) return;
     await api.patch(`/nia/conversations/${id}`, { title }).catch(() => undefined);
     void loadConversations();
   }
   async function remove(id: string) {
-    if (!window.confirm('Delete this conversation?')) return;
+    if (!(await askConfirm('Delete this conversation?'))) return;
     await api.delete(`/nia/conversations/${id}`).catch(() => undefined);
     if (current === id) {
       setCurrent(null);
@@ -152,7 +153,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
     void loadConversations();
   }
   async function clearAll() {
-    if (!window.confirm('Delete all your Nia history?')) return;
+    if (!(await askConfirm('Delete all your Nia history?'))) return;
     await api.delete('/nia/conversations').catch(() => undefined);
     setCurrent(null);
     setTurns([]);
@@ -161,7 +162,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
   async function toggleHistory() {
     if (!config) return;
     const enabling = !config.history;
-    const deleteExisting = !enabling && conversations.length > 0 && window.confirm('History will stop being saved. Also delete what is saved now?');
+    const deleteExisting = !enabling && conversations.length > 0 && (await askConfirm('History will stop being saved. Also delete what is saved now?'));
     await api.put('/nia/history', { enabled: enabling, deleteExisting }).catch(() => undefined);
     void loadConfig();
     void loadConversations();
@@ -174,7 +175,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
       setError('Sign in to save or join — your choices are kept in your account.');
       return;
     }
-    if (!window.confirm(`${action.label}: ${result.title}?`)) return;
+    if (!(await askConfirm(`${action.label}: ${result.title}?`))) return;
     try {
       if (action.kind === 'SAVE') await api.post('/community/saved', { itemType: action.itemType, itemId: action.itemId });
       if (action.kind === 'JOIN_GROUP') {

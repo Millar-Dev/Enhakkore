@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -174,12 +175,12 @@ export default function TripGroupPage() {
   async function moderate(message: MessageDto, action: 'report' | 'remove' | 'pin') {
     try {
       if (action === 'report') {
-        const reason = window.prompt('Why are you reporting this message?');
+        const reason = (await askText('Why are you reporting this message?'));
         if (!reason) return;
         await api.post(`/conversations/${params.id}/messages/${message.id}/report`, { reason: reason.slice(0, 200) });
         setNotice('Reported. The Enhakkore team will review it.');
       } else if (action === 'remove') {
-        if (!window.confirm('Remove this message for everyone?')) return;
+        if (!(await askConfirm('Remove this message for everyone?'))) return;
         await api.delete(`/conversations/${params.id}/messages/${message.id}`);
         setMessages((current) => current.filter((item) => item.id !== message.id));
       } else {
@@ -472,7 +473,7 @@ export default function TripGroupPage() {
                     type="button"
                     onClick={async () => {
                       const archive = !conversation.archivedAt;
-                      if (!window.confirm(archive ? 'Archive this group? It becomes read-only; history is kept.' : 'Reopen this group?')) return;
+                      if (!(await askConfirm(archive ? 'Archive this group? It becomes read-only; history is kept.' : 'Reopen this group?'))) return;
                       await api.post(`/conversations/${params.id}/archive`, { archive });
                       await reloadDetail();
                     }}
@@ -576,7 +577,7 @@ export default function TripGroupPage() {
                     <button
                       type="button"
                       onClick={async () => {
-                        const reason = window.prompt(`Remove ${member.name} from this group? Give the reason (kept in the audit log).`);
+                        const reason = (await askText(`Remove ${member.name} from this group? Give the reason (kept in the audit log).`));
                         if (!reason) return;
                         try {
                           await api.post(`/conversations/${params.id}/members/${member.id}/remove`, { reason });

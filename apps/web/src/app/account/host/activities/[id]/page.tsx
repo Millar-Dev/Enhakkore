@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
@@ -48,8 +49,8 @@ export default function ManageActivityPage() {
     }
   };
   const status = async (action: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
-    const reason = action === 'cancel' || action === 'pause' ? window.prompt('Message for participants (optional):', '') ?? undefined : undefined;
+    if (confirmText && !(await askConfirm(confirmText))) return;
+    const reason = action === 'cancel' || action === 'pause' ? (await askText('Message for participants (optional):', '')) ?? undefined : undefined;
     await run(() => api.post(`/host/activities/${id}/status`, { action, reason: reason || undefined }), `Done: ${action}.`);
   };
   const exportCsv = async () => {
@@ -166,7 +167,7 @@ export default function ManageActivityPage() {
                 </div>
                 {s.notice && <p className="mt-1 text-xs text-ink-muted">{s.notice}</p>}
                 {s.status !== 'CANCELLED' && new Date(s.startsAt).getTime() > Date.now() && (
-                  <button type="button" className="mt-2 min-h-10 text-sm font-semibold text-danger" onClick={() => { const note = window.prompt('Cancel only this date. Message for the people registered (optional):', ''); if (note === null) return; void run(() => api.patch(`/host/activities/${id}/sessions/${s.id}`, { cancel: true, notice: note || undefined }), 'That date is cancelled. The other dates go ahead, and the people registered were told.'); }}>Cancel this date only</button>
+                  <button type="button" className="mt-2 min-h-10 text-sm font-semibold text-danger" onClick={async () => { const note = (await askText('Cancel only this date. Message for the people registered (optional):', '')); if (note === null) return; void run(() => api.patch(`/host/activities/${id}/sessions/${s.id}`, { cancel: true, notice: note || undefined }), 'That date is cancelled. The other dates go ahead, and the people registered were told.'); }}>Cancel this date only</button>
                 )}
               </li>
             ))}

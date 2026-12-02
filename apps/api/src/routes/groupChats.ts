@@ -9,7 +9,8 @@ import { notifyMany } from '../services/notifications';
 import { broadcastMessage } from '../realtime/socket';
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
-import { sexualImages, sexualText, strike } from '../services/safety';
+import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
+import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
 
 /**
  * Group chats for events, activities and communities.
@@ -21,7 +22,7 @@ import { sexualImages, sexualText, strike } from '../services/safety';
  * chat on or off; switched off, history stays but nobody can post.
  */
 export const groupChatsRouter = Router();
-groupChatsRouter.use(requireAuth);
+groupChatsRouter.use(requireAuth, warmOwnerPresence);
 
 const SUBJECTS = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'TOURNAMENT', 'GAMING_GROUP', 'GAME_INVITE', 'GAME_MATCH', 'GAMING_SESSION', 'GATHERING'] as const;
 type Subject = (typeof SUBJECTS)[number];
@@ -288,6 +289,8 @@ groupChatsRouter.post(
 
 /** Public view of a member in the chat: username and first name only. */
 function author(user: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }) {
+  // The website owner, while invisible, speaks as Enhakkore.
+  if (isHiddenOwner(user.id)) return { id: user.id, name: OWNER_ALIAS.name, avatarUrl: OWNER_ALIAS.avatarUrl, role: 'STAFF', official: true };
   return { id: user.id, name: user.username ? `@${user.username}` : user.name.split(' ')[0], avatarUrl: user.avatarUrl, role: user.role };
 }
 
@@ -301,7 +304,9 @@ groupChatsRouter.get(
     ]);
     // Communities and groups: their picture, which kind they are and who runs them, for the chat header and "(Admin)" labels.
     const place = subjectType === 'COMMUNITY' ? await prisma.community.findUnique({ where: { id: conversation.subjectId! }, select: { kind: true, logoUrl: true, coverImage: true, slug: true } }) : null;
-    const adminIds = place ? (await prisma.communityMember.findMany({ where: { communityId: conversation.subjectId!, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN'] } }, select: { userId: true } })).map((m) => m.userId) : info.organiserUserId ? [info.organiserUserId] : [];
+    const leaders = place ? (await prisma.communityMember.findMany({ where: { communityId: conversation.subjectId!, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, select: { userId: true, role: true } })).filter((m) => !isHiddenOwner(m.userId) || m.userId === req.auth!.id) : [];
+    const adminIds = place ? leaders.filter((m) => m.role !== 'MODERATOR').map((m) => m.userId) : info.organiserUserId ? [info.organiserUserId] : [];
+    const viewerRole = place ? (await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: conversation.subjectId!, userId: req.auth!.id } }, select: { role: true, status: true } })) : null;
     res.json({
       id: conversation.id,
       subjectType,
@@ -309,6 +314,10 @@ groupChatsRouter.get(
       kindLabel: place ? ({ COMMUNITY: 'Community', GROUP: 'Group', STUDY_GROUP: 'Study group' } as Record<string, string>)[place.kind] ?? 'Group' : ({ ACTIVITY: 'Activity', EVENT: 'Event', INVITE: 'Invitation' } as Record<string, string>)[String(info.category)] ?? 'Group',
       communitySlug: place?.slug ?? null,
       adminIds,
+      // Owner, admins and moderators of the community or group (what a member sheet offers depends on them).
+      roles: Object.fromEntries(leaders.map((m) => [m.userId, m.role])),
+      viewerRole: viewerRole?.status === 'ACTIVE' ? viewerRole.role : null,
+      isStaff: info.isStaff,
       subjectId: conversation.subjectId,
       title: info.title,
       href: info.href,
@@ -320,7 +329,7 @@ groupChatsRouter.get(
       canModerate,
       muted: !!info.muted,
       viewerIsOrganiser: info.isOrganiser,
-      members: members.map((member) => ({ ...author(member.user), groupRole: member.role })),
+      members: members.filter((member) => !isHiddenOwner(member.user.id) || member.user.id === req.auth!.id).map((member) => ({ ...author(member.user), groupRole: member.role })),
       // For a community or group: everyone who belongs to it, not only those who opened the chat.
       memberCount: subjectType === 'COMMUNITY' ? await prisma.communityMember.count({ where: { communityId: conversation.subjectId!, status: 'ACTIVE' } }) : members.length,
       pinned: pinned.map((message) => ({ ...toMessage(message, info.organiserUserId), author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } })),
@@ -401,6 +410,11 @@ groupChatsRouter.post(
     if (['IMAGE', 'VIDEO', 'VOICE', 'DOCUMENT'].includes(input.kind) && input.attachments.length === 0) throw ApiError.badRequest('Attach the file first.');
     if (conversation.subjectType === 'GAME_INVITE' && looksLikeExactLocation(input.body)) {
       throw ApiError.badRequest('For everyone’s safety, exact locations and map pins are not allowed in temporary gaming chats. Agree on a public place by name.');
+    }
+    if (input.attachments.some((url) => !uploadedFile(url, req.get('host')))) throw ApiError.badRequest('Send photos and files from your device. Pictures from other websites are not allowed in chats.');
+    // Communities and groups: no outside links (scams, malware, adult sites). Enhakkore's team can still share them.
+    if (conversation.subjectType === 'COMMUNITY' && !info.isStaff && ['TEXT', 'ANNOUNCEMENT'].includes(input.kind) && outsideLink(input.body)) {
+      throw new ApiError(422, 'Links to other websites are not allowed in communities and groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
     }
     if (input.replyToId && !(await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, select: { id: true } }))) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.

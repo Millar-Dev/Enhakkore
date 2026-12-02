@@ -1,5 +1,6 @@
 'use client';
 
+import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { api } from '@/lib/api';
@@ -22,7 +23,7 @@ export default function ModerationPage() {
                   {row.details && <p className="text-ink-soft">{row.details}</p>}
                   {row.targetUser && <p className="text-xs">About: <Link className="underline" href={`/admin/members?id=${row.targetUser.id}`}>{row.targetUser.name}</Link> ({row.targetUser.status})</p>}
                   <div className="flex flex-wrap gap-2">
-                    {['REVIEWING', 'RESOLVED', 'DISMISSED'].map((status) => <button key={status} className={btn.secondary} onClick={async () => { const resolution = status === 'REVIEWING' ? undefined : window.prompt('What was done? (kept for the record)') ?? undefined; await api.post(`/cc/reports/${row.id}`, { status, resolution }); await reports.reload(); }}>{status.toLowerCase()}</button>)}
+                    {['REVIEWING', 'RESOLVED', 'DISMISSED'].map((status) => <button key={status} className={btn.secondary} onClick={async () => { const resolution = status === 'REVIEWING' ? undefined : (await askText('What was done? (kept for the record)')) ?? undefined; await api.post(`/cc/reports/${row.id}`, { status, resolution }); await reports.reload(); }}>{status.toLowerCase()}</button>)}
                   </div>
                 </li>
               ))}

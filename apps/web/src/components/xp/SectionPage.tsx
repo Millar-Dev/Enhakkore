@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { NIGHTLIFE_MAIN } from '@enhakkore/shared';
 import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
@@ -28,7 +29,7 @@ const TITLES: Record<string, { title: string; blurb: string; search: string }> =
  * Teams & Clubs; Events has its event categories and Host an Event; Social &
  * Nightlife has its party types and Create Experience.
  */
-export async function SectionPage({ section, params }: { section: string; params: Record<string, string | undefined> }) {
+export async function SectionPage({ section, params, categoryPage = false }: { section: string; params: Record<string, string | undefined>; categoryPage?: boolean }) {
   const meta = TITLES[section]!;
   const c = CATEGORY[section]!;
   const path = `/experiences/${SECTION_PATH[section]}`;
@@ -41,23 +42,26 @@ export async function SectionPage({ section, params }: { section: string; params
   const subs = rows.subcategories;
   const shownSubs = section === 'NIGHTLIFE' ? subs.filter((s) => (NIGHTLIFE_MAIN as readonly string[]).includes(s.name)) : subs;
   const chosen = subs.find((s) => s.slug === params.category);
-  const hrefFor = (slug: string) => `${path}?${qs({ category: params.category === slug ? undefined : slug, country: params.country })}`;
+  // Each category has its own page (Anime & Manga → /experiences/entertainment/anime-manga). Social & Nightlife filters in place: its page addresses are invitations.
+  const ownPages = section !== 'NIGHTLIFE';
+  const hrefFor = (slug: string) => (ownPages ? `${path}/${slug}${params.country ? `?${qs({ country: params.country })}` : ''}` : `${path}?${qs({ category: params.category === slug ? undefined : slug, country: params.country })}`);
+  if (categoryPage && !chosen && data) notFound();
   const featuredTitle = section === 'NIGHTLIFE' ? 'Featured Tonight' : section === 'SPORTS' ? 'Featured Activities' : section === 'EVENTS' ? 'Featured Events' : 'Featured';
   const createHref = section === 'NIGHTLIFE' ? '/experiences/nightlife/new' : section === 'EVENTS' ? '/account/host/new/activity?kind=event' : '/experiences/create';
   const createLabel = section === 'NIGHTLIFE' ? 'Create Experience' : section === 'EVENTS' ? 'Host an Event' : section === 'SPORTS' ? 'Create Activity' : 'Create Experience';
 
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences" />
+      <AppBar back={categoryPage ? path : '/experiences'} />
       <div className="min-h-[70svh] bg-white text-[#222]">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
-          <XpIntro section={section} kicker="Experiences" title={meta.title} blurb={meta.blurb}>
+          <XpIntro section={section} kicker={categoryPage ? meta.title : 'Experiences'} title={categoryPage && chosen ? chosen.name : meta.title} blurb={categoryPage && chosen ? `Communities, groups, activities and meetups for ${chosen.name.toLowerCase()} fans — join in or start your own.` : meta.blurb}>
             <XpSearch
-              action={path}
+              action={categoryPage && chosen ? `${path}/${chosen.slug}` : path}
               placeholder={meta.search}
               q={params.q}
               country={params.country}
-              hidden={{ category: params.category }}
+              hidden={categoryPage ? {} : { category: params.category }}
               filters={
                 <label className="grid gap-1 text-sm font-semibold">{section === 'EVENTS' ? 'Event category' : 'Category'}
                   <Select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
@@ -120,8 +124,8 @@ export async function SectionPage({ section, params }: { section: string; params
 
           <section className="mt-7">
             <div className="mb-3 flex items-end justify-between gap-2">
-              <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">{section === 'SPORTS' ? 'Browse Sports' : section === 'EVENTS' ? 'Event Categories' : section === 'NIGHTLIFE' ? 'Explore Categories' : 'Browse Categories'}</h2>
-              {chosen && <Link href={`${path}?${qs({ country: params.country })}`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">Show all</Link>}
+              <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">{categoryPage ? 'More categories' : section === 'SPORTS' ? 'Browse Sports' : section === 'EVENTS' ? 'Event Categories' : section === 'NIGHTLIFE' ? 'Explore Categories' : 'Browse Categories'}</h2>
+              {chosen && <Link href={`${path}${params.country ? `?${qs({ country: params.country })}` : ''}`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">Show all</Link>}
             </div>
             {subs.length ? <SubTiles items={shownSubs} hrefFor={hrefFor} active={params.category} more={section === 'NIGHTLIFE' && subs.length > shownSubs.length ? { href: `${path}/more`, label: 'More' } : undefined} /> : <p className="text-sm text-[#717171]">Categories are loading. Pull to refresh.</p>}
           </section>
@@ -166,7 +170,7 @@ export async function SectionPage({ section, params }: { section: string; params
           {communities && (
             <section id="communities" className="mt-8">
               <div className="mb-3 flex items-end justify-between gap-2">
-                <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{section === 'ENTERTAINMENT' && chosen ? `${chosen.name} communities` : 'Communities'}</h2>
+                <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Communities'}</h2>
                 <Link href={`/experiences/communities?${qs({ section, country: params.country })}`} className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">View all →</Link>
               </div>
               {communities.items.length ? (

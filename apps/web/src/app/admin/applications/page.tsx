@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, formatMoney } from '@enhakkore/shared';
@@ -28,10 +29,10 @@ export default function ApplicationsAdmin() {
   const decide = async (id: string, action: string, ask?: string) => {
     let reason: string | undefined;
     if (ask) {
-      const answer = window.prompt(ask);
+      const answer = (await askText(ask));
       if (answer === null) return;
       reason = answer || undefined;
-    } else if (!window.confirm(`${action[0]!.toUpperCase()}${action.slice(1)} this application?`)) return;
+    } else if (!(await askConfirm(`${action[0]!.toUpperCase()}${action.slice(1)} this application?`))) return;
     setError(null);
     try {
       await api.post(`/cc/applications/${id}/decision`, { action, reason });
@@ -96,10 +97,10 @@ export default function ApplicationsAdmin() {
                       <button
                         className="w-fit text-xs font-semibold text-danger underline"
                         onClick={async () => {
-                          const amount = window.prompt(`Refund how much (${item.currency})? Paid so far: ${formatMoney({ amount: item.amountPaid, currency: item.currency })}`);
+                          const amount = (await askText(`Refund how much (${item.currency})? Paid so far: ${formatMoney({ amount: item.amountPaid, currency: item.currency })}`));
                           if (!amount) return;
                           try {
-                            await api.post(`/cc/applications/${item.id}/refund`, { amount: Number(amount), reason: window.prompt('Reason (optional)') ?? undefined, cancel: window.confirm('Also cancel the booking and release the seats?') });
+                            await api.post(`/cc/applications/${item.id}/refund`, { amount: Number(amount), reason: (await askText('Reason (optional)')) ?? undefined, cancel: (await askConfirm('Also cancel the booking and release the seats?')) });
                             await reload();
                           } catch (caught) {
                             setError(caught instanceof ApiError ? caught.message : 'Could not refund.');

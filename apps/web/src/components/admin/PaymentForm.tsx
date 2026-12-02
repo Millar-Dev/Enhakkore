@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
@@ -18,7 +19,7 @@ export function PaymentForm({ endpoint, currency, onDone, label = 'Record a veri
       onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        if (!window.confirm(`Record ${form.get('amount')} ${currency} as received and verified?`)) return;
+        if (!(await askConfirm(`Record ${form.get('amount')} ${currency} as received and verified?`))) return;
         setBusy(true);
         setError(null);
         try {

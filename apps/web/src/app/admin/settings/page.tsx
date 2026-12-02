@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { HOMEPAGE_SECTION_LABELS, SETTINGS_PERMISSION, type SettingsGroup } from '@enhakkore/shared';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
@@ -52,7 +53,7 @@ export default function SettingsPage() {
   const info = GROUPS.find((item) => item.key === group)!;
 
   const save = async (value = draft) => {
-    if (sensitive && !window.confirm(`Change ${info.label.toLowerCase()}? This is shown across the website and is recorded in the audit log.`)) return;
+    if (sensitive && !(await askConfirm(`Change ${info.label.toLowerCase()}? This is shown across the website and is recorded in the audit log.`))) return;
     try {
       await api.put(`/cc/settings/${group}`, { value, confirm: true });
       await Promise.all([settings.reload(), history.reload()]);
@@ -88,7 +89,7 @@ export default function SettingsPage() {
                     <div><p className="font-semibold">{entry.summary}</p><p className="text-xs text-ink-muted">{entry.actorName} · {new Date(entry.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
                     {editable && entry.before && (
                       <button className={btn.secondary} onClick={async () => {
-                        if (!window.confirm('Put back the value from before this change?')) return;
+                        if (!(await askConfirm('Put back the value from before this change?'))) return;
                         await api.post(`/cc/settings/${group}/restore/${entry.id}`, { confirm: true });
                         await Promise.all([settings.reload(), history.reload()]);
                         setMessage({ tone: 'ok', text: 'Restored.' });
@@ -106,7 +107,7 @@ export default function SettingsPage() {
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
             <span className={`text-sm font-semibold ${message?.tone === 'error' ? 'text-danger' : 'text-safari-700'}`}>{message?.text}</span>
             <div className="flex gap-2">
-              <button className={btn.secondary} onClick={() => { if (window.confirm('Reset this section to the original defaults? You can restore from the history afterwards.')) void save(settings.data!.defaults[group]); }}>Reset to defaults</button>
+              <button className={btn.secondary} onClick={async () => { if ((await askConfirm('Reset this section to the original defaults? You can restore from the history afterwards.'))) void save(settings.data!.defaults[group]); }}>Reset to defaults</button>
               <button className={btn.primary} onClick={() => save()}>Save {info.label.toLowerCase()}</button>
             </div>
           </div>

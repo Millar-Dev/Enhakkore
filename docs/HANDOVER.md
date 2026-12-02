@@ -92,6 +92,25 @@ Cloudinary uploads, and real devices — this was done in a development copy.
 - Admin: highlighted menu headings, navy/gold logo, `btn.small` / `btn.smallDanger` replacing underlined text actions.
 - Tests: `tests/r28.test.ts`; full API suite 277/277 on PostgreSQL.
 
+## R31 — Owner everywhere (invisible), community tabs, chat sheets, safer chats
+
+- `services/ownerPresence.ts`:
+  - `ensureOwnerEverywhere()`, run by the bootstrap, makes real ADMIN accounts the OWNER of every `kind: COMMUNITY`. Any other OWNER becomes an ADMIN.
+  - The `owner.visibleInCommunities` PlatformSetting is off by default.
+  - While it is off, the owner is filtered from `team`, `/people`, `/members` (except for staff) and chat `adminIds`/`members`, and chat `author()` returns "Enhakkore".
+  - Admin API: `GET`/`POST /cc/xp/owner-presence`, owner only.
+- `services/safety.ts`: `outsideLink()` and `uploadedFile()`. Group chat posts:
+  - refuse attachments not uploaded through Enhakkore (400);
+  - refuse outside links in COMMUNITY chats with 422 `link_blocked` (staff are exempt).
+- Chat detail adds `roles`, `viewerRole` and `isStaff`, which the member sheet uses.
+- Web:
+  - `components/chat/Sheets.tsx`: Sheet, ReportSheet, ConfirmSheet, MemberSheet, ForwardSheet, EmojiTray.
+  - `components/ui/AskSheet.tsx`: `askConfirm`, `askText` and `tell`, mounted in the root layout. These replace every `window.confirm`, `window.prompt` and `window.alert`.
+- Community home in Chats: Members, Announcements, Chat and Groups tabs (My groups / More groups / Create new group).
+- Chats: communities use `CommunityTile`, and people search uses `/social/players`.
+- Category pages: `/experiences/{section}/[category]` for all sections except Nightlife.
+- Tests: `tests/r31.test.ts`.
+
 ## Design (latest)
 
 The whole site follows the navy-and-gold references (no purple anywhere: DEMO labels

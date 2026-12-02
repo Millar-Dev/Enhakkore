@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { PrismaClient } from '@prisma/client';
 import { retireSampleOwner } from '../src/lib/sampleOwner';
+import { ensureOwnerEverywhere } from '../src/services/ownerPresence';
 import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_CATEGORIES, EXPERIENCE_SUBCATEGORIES, EXPLORE_SECTIONS, FOOTBALL_LEAGUES, slugify } from '@enhakkore/shared';
 
 const prisma = new PrismaClient();
@@ -1040,6 +1041,8 @@ async function main() {
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
   await retireSampleOwner(prisma);
+  // The website owner owns every community (shown or hidden from members as they choose in the admin dashboard).
+  console.log(`[bootstrap] owner memberships checked: ${await ensureOwnerEverywhere(prisma)}`);
 }
 
 main()

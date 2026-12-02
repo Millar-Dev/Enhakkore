@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { useRef, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { uploadToLibrary, type MediaAsset } from '@/components/admin/MediaPicker';
@@ -37,7 +38,7 @@ export default function MediaPage() {
         onChange={async (event) => {
           const files = Array.from(event.target.files ?? []);
           event.target.value = '';
-          const target = window.prompt('Folder for these files?', folder || 'General') || 'General';
+          const target = (await askText('Folder for these files?', folder || 'General')) || 'General';
           for (const [index, file] of files.entries()) {
             try {
               await uploadToLibrary(file, target, (fraction) => setProgress(`Uploading ${index + 1} of ${files.length}: ${Math.round(fraction * 100)}%`));
@@ -86,7 +87,7 @@ export default function MediaPage() {
               <label className="grid gap-1 text-xs font-semibold">Folder<input name="folder" defaultValue={selected.folder} className="field" /></label>
               {can(user, 'media.edit') && <button className={btn.primary}>Save details</button>}
               {can(user, 'media.delete') && !selected.isSystem && (
-                <button type="button" className={btn.danger} onClick={async () => { if (window.confirm('Remove this file from the library? Pages already using it keep working.')) { await api.delete(`/cc/media/${selected.id}?confirm=yes`); setSelected(null); await reload(); } }}>Remove from library</button>
+                <button type="button" className={btn.danger} onClick={async () => { if ((await askConfirm('Remove this file from the library? Pages already using it keep working.'))) { await api.delete(`/cc/media/${selected.id}?confirm=yes`); setSelected(null); await reload(); } }}>Remove from library</button>
               )}
               {selected.isSystem && <p className="text-xs text-ink-muted">This is one of the website’s original files (logo or authentic photograph). It is protected from deletion.</p>}
             </form>

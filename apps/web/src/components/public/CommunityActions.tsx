@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -168,7 +169,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
         </ul>
         <p className="mt-3 text-xs text-ink-muted">Only names and photos members chose to share. No phone numbers or emails.</p>
         {isMember && detail?.viewer?.role !== 'ADMIN' && (
-          <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-danger" onClick={async () => { if (!window.confirm('Leave this group? You will leave its chat too.')) return; await api.post(`/community/communities/${slug}/leave`, {}).catch(() => undefined); await load(); }}>Leave group</button>
+          <button type="button" className="mt-3 min-h-10 text-sm font-semibold text-danger" onClick={async () => { if (!(await askConfirm('Leave this group? You will leave its chat too.'))) return; await api.post(`/community/communities/${slug}/leave`, {}).catch(() => undefined); await load(); }}>Leave group</button>
         )}
       </div>
     </div>

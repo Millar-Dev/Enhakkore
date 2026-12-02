@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { STATUS_LABELS, formatMoney, type ResourceDef } from '@enhakkore/shared';
@@ -76,7 +77,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
 
   const bulk = async (action: 'publish' | 'unpublish' | 'archive' | 'delete', allDemo = false) => {
     const count = allDemo ? 'every DEMO record' : `${selected.size} selected`;
-    if (!window.confirm(`${action[0]!.toUpperCase()}${action.slice(1)} ${count}?${action === 'delete' ? ' This cannot be undone.' : ''}`)) return;
+    if (!(await askConfirm(`${action[0]!.toUpperCase()}${action.slice(1)} ${count}?${action === 'delete' ? ' This cannot be undone.' : ''}`))) return;
     try {
       const result = await api.post<{ done: number; skipped: { title: string; reason: string }[] }>(
         `/cc/r/${resource.key}/bulk${action === 'delete' ? '?confirm=yes' : ''}`,

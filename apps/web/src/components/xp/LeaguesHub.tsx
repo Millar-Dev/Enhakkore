@@ -1,5 +1,6 @@
 'use client';
 
+import { tell } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -99,7 +100,7 @@ export function useReminders() {
     try {
       if (on.has(key)) { await api.delete(`/community/sports/reminders/${source}/${id}`); setOn((s) => { const n = new Set(s); n.delete(key); return n; }); }
       else { await api.post('/community/sports/reminders', { source, matchId: id, title: `${f.home.name} vs ${f.away.name}`, kickoffAt: f.date, link: f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/fixtures` }); setOn((s) => new Set(s).add(key)); }
-    } catch (e) { window.alert(e instanceof ApiError ? e.message : 'Could not set the reminder.'); }
+    } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not set the reminder.'); }
   }, [on, status, router]);
   return { isOn: (f: Fixture) => on.has(`${f.source === 'LOCAL' ? 'LOCAL' : 'PROVIDER'}:${String(f.matchId ?? f.id)}`), toggle };
 }

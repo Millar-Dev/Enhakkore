@@ -9,10 +9,11 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
+import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, MemberSheet, ReportSheet, Sheet, SheetButton, type SheetMember } from '@/components/chat/Sheets';
 
-interface Message { id: string; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
+interface Message { id: string; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
-interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string }[]; pinned: Message[] }
+interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string; groupRole?: string }[]; pinned: Message[]; viewerRole?: string | null; isStaff?: boolean; roles?: Record<string, string> }
 
 /**
  * A group chat for an event, activity or community. `open` resolves a listing
@@ -152,15 +153,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     }
   }
 
-  async function act(message: Message, action: 'report' | 'remove' | 'pin') {
+  async function act(message: Message, action: 'remove' | 'pin') {
     try {
-      if (action === 'report') {
-        const reason = window.prompt('What is wrong with this message?');
-        if (!reason) return;
-        await api.post(`/experience-chats/${id}/messages/${message.id}/report`, { reason });
-        setError('Reported. The team will review it.');
-      } else if (action === 'remove') {
-        if (!window.confirm('Remove this message?')) return;
+      if (action === 'remove') {
         await api.delete(`/experience-chats/${id}/messages/${message.id}`);
         setMessages((list) => list.filter((item) => item.id !== message.id));
       } else {
@@ -184,13 +179,23 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     void load();
   }
 
-  async function block(userId: string) {
-    if (!window.confirm('Block this member? You will no longer see their messages.')) return;
-    await api.post('/community/blocks', { userId }).catch(() => undefined);
-    void load();
-  }
-
   const [openActions, setOpenActions] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<Message | null>(null);
+  const [deleting, setDeleting] = useState<Message | null>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [person, setPerson] = useState<SheetMember | null>(null);
+  const [emoji, setEmoji] = useState(false);
+  const selected = messages.find((m) => m.id === openActions) ?? null;
+  const roleOf = (userId: string) => chat?.roles?.[userId] ?? (chat?.adminIds?.includes(userId) ? 'ADMIN' : 'MEMBER');
+  function copy(message: Message) {
+    const text = message.attachments?.[0] ?? message.body;
+    void navigator.clipboard?.writeText(text).then(() => setError('Copied.'), () => setError('Could not copy on this device.'));
+  }
+  function share(message: Message) {
+    const text = message.attachments?.length ? `${message.body}\n${message.attachments[0]}` : message.body;
+    if (navigator.share) void navigator.share({ text }).catch(() => undefined);
+    else copy(message);
+  }
   const memberCount = chat ? (chat as Chat & { memberCount?: number }).memberCount ?? chat.members.length : 0;
 
   const fileButton = (
@@ -251,9 +256,10 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               placeholder={recording ? 'Recording… tap ■ to send' : 'Type a message...'}
               onMic={toggleVoice}
               recording={!!recording}
-              leading={fileButton}
+              leading={<>{fileButton}<EmojiButton open={emoji} onToggle={() => setEmoji((v) => !v)} /></>}
               above={
                 <>
+                  <EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />
                   {reply && (
                     <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
                       <span className="truncate">Replying to <strong>{reply.author.name}</strong>: {reply.body}</span>
@@ -311,7 +317,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                     author={<>{message.author.name}{(chat?.adminIds?.includes(message.author.id) || message.author.isOrganizer) && <span className="ml-1 font-medium text-[#555]">({chat?.subjectType === 'COMMUNITY' ? 'Admin' : 'Organiser'})</span>}</>}
                     time={clock(message.createdAt)}
                     tone={message.kind === 'ANNOUNCEMENT' ? 'announcement' : undefined}
-                    onTap={() => setOpenActions(openActions === message.id ? null : message.id)}
+                    onTap={() => setOpenActions(message.id)}
+                    selected={openActions === message.id}
+                    onAuthorTap={mine ? undefined : () => setPerson({ id: message.author.id, name: message.author.name, avatarUrl: message.author.avatarUrl, username: message.author.name.startsWith('@') ? message.author.name.slice(1) : null, role: roleOf(message.author.id), official: message.author.official })}
                     footer={
                       !!message.reactions?.length && (
                         <span className={`absolute -bottom-3 ${mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs shadow`}>
@@ -326,16 +334,6 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                     <ActivityCard body={message.body} />
                   </Bubble>
                   {message.reactions?.length ? <div className="h-2" /> : null}
-                  {openActions === message.id && (
-                    <div className={`mb-2 flex flex-wrap gap-1 ${mine ? 'justify-end' : ''}`}>
-                      {REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => { void react(message.id, emoji); setOpenActions(null); }} className="h-10 w-10 rounded-full bg-white text-lg shadow-sm" aria-label={`React ${emoji}`}>{emoji}</button>)}
-                      {chat?.canPost && <button type="button" onClick={() => { setReply(message); setOpenActions(null); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Reply</button>}
-                      {!mine && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'report'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Report</button>}
-                      {!mine && <button type="button" onClick={() => { setOpenActions(null); void block(message.author.id); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Block</button>}
-                      {chat?.canModerate && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'pin'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">{message.pinned ? 'Unpin' : 'Pin'}</button>}
-                      {(chat?.canModerate || mine) && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'remove'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-danger shadow-sm">Delete</button>}
-                    </div>
-                  )}
                   </>)}
                 </div>
               );
@@ -344,6 +342,33 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           </div>
         )}
       </ChatFrame>
+      <Sheet open={!!selected} onClose={() => setOpenActions(null)} label="Message options">
+        {selected && (() => {
+          const mine = selected.author.id === user?.id;
+          return (
+            <>
+              <div className="mb-2 flex justify-center gap-1.5">
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-[#f6f5f7] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+              </div>
+              <p className="mb-2 line-clamp-2 rounded-xl bg-[#faf7f9] px-3 py-2 text-sm text-[#555]">{selected.body}</p>
+              <div className="grid gap-0.5">
+                {chat?.canPost && <SheetButton icon={ICONS.reply} onClick={() => { setReply(selected); setOpenActions(null); }}>Reply</SheetButton>}
+                <SheetButton icon={ICONS.copy} onClick={() => { copy(selected); setOpenActions(null); }}>Copy</SheetButton>
+                <SheetButton icon={ICONS.forward} onClick={() => { setForwarding(selected); setOpenActions(null); }}>Forward</SheetButton>
+                <SheetButton icon={ICONS.share} onClick={() => { share(selected); setOpenActions(null); }}>Share</SheetButton>
+                {chat?.canModerate && <SheetButton icon={ICONS.pin} onClick={() => { void act(selected, 'pin'); setOpenActions(null); }}>{selected.pinned ? 'Unpin' : 'Pin'}</SheetButton>}
+                {!mine && !selected.author.official && <SheetButton icon={ICONS.person} onClick={() => { setOpenActions(null); setPerson({ id: selected.author.id, name: selected.author.name, avatarUrl: selected.author.avatarUrl, username: selected.author.name.startsWith('@') ? selected.author.name.slice(1) : null, role: roleOf(selected.author.id) }); }}>About {selected.author.name}</SheetButton>}
+                {!mine && <SheetButton icon={ICONS.flag} onClick={() => { setReporting(selected); setOpenActions(null); }}>Report</SheetButton>}
+                {(mine || chat?.canModerate) && <SheetButton tone="danger" icon={ICONS.trash} onClick={() => { setDeleting(selected); setOpenActions(null); }}>Delete{mine ? '' : ' for everyone'}</SheetButton>}
+              </div>
+            </>
+          );
+        })()}
+      </Sheet>
+      <ReportSheet open={!!reporting} onClose={() => setReporting(null)} onSubmit={async (reason) => { await api.post(`/experience-chats/${id}/messages/${reporting!.id}/report`, { reason }); setError('Reported. The safety team will review it.'); }} />
+      <ConfirmSheet open={!!deleting} onClose={() => setDeleting(null)} title="Delete this message?" body={deleting && deleting.author.id === user?.id ? 'It will be removed for everyone in this chat.' : 'You are removing another member’s message as a moderator.'} confirm="Delete" danger onConfirm={async () => { if (deleting) await act(deleting, 'remove'); }} />
+      <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} />
+      <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} community={chat?.subjectType === 'COMMUNITY' && chat.communitySlug ? { slug: chat.communitySlug, name: chat.title, myRole: chat.viewerRole ?? null, isStaff: chat.isStaff } : null} onChanged={() => void load()} />
     </DashboardShell>
   );
 }

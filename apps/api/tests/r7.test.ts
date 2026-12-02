@@ -147,7 +147,9 @@ describe('official communities and study groups', () => {
     assert.equal(chat.status, 200, JSON.stringify(chat.body));
     const noFile = await api.request('POST', `/experience-chats/${chat.body.id}/messages`, { token: learner.token, body: { body: 'Voice message', kind: 'VOICE' } });
     assert.equal(noFile.status, 400);
-    const voice = await api.request('POST', `/experience-chats/${chat.body.id}/messages`, { token: learner.token, body: { body: 'Voice message', kind: 'VOICE', attachments: ['https://example.org/voice.webm'] } });
+    const voice = await api.request('POST', `/experience-chats/${chat.body.id}/messages`, { token: learner.token, body: { body: 'Voice message', kind: 'VOICE', attachments: ['https://res.cloudinary.com/demo/video/upload/voice.webm'] } });
+    const outside = await api.request('POST', `/experience-chats/${chat.body.id}/messages`, { token: learner.token, body: { body: 'Look', kind: 'IMAGE', attachments: ['https://example.org/pic.jpg'] } });
+    assert.equal(outside.status, 400);
     assert.equal(voice.status, 201);
     const resources = await api.request('GET', `/experience-chats/${chat.body.id}/resources`, { token: learner.token });
     assert.equal(resources.body.items.length, 1);

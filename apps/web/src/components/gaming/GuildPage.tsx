@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -97,7 +98,7 @@ function RecruitPanel({ slug, name, isGuild, code, invited, recruiting, isLeader
                 <button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => setNote('Link copied.')).catch(() => setNote(url))} className={GOLD_BTN}>Copy link</button>
                 <button type="button" onClick={() => void share()} className={GHOST_BTN}>Share…</button>
                 <a href={`https://wa.me/?text=${encodeURIComponent(`Join ${name} on Enhakkore: ${url}`)}`} target="_blank" rel="noreferrer" className={GHOST_BTN}>WhatsApp</a>
-                <button type="button" disabled={busy} onClick={() => window.confirm('Make a new link? The current link stops working.') && act(() => api.post(`/gaming/groups/${slug}/invite-link`, { action: 'reset' }), 'New link ready.')} className="min-h-11 px-2 text-sm font-semibold text-white/70 underline">New link</button>
+                <button type="button" disabled={busy} onClick={async () => (await askConfirm('Make a new link? The current link stops working.')) && act(() => api.post(`/gaming/groups/${slug}/invite-link`, { action: 'reset' }), 'New link ready.')} className="min-h-11 px-2 text-sm font-semibold text-white/70 underline">New link</button>
                 <button type="button" disabled={busy} onClick={() => act(() => api.post(`/gaming/groups/${slug}/invite-link`, { action: 'off' }), 'Invite link turned off.')} className="min-h-11 px-2 text-sm font-semibold text-white/70 underline">Turn off</button>
               </div>
             </>
@@ -187,7 +188,7 @@ export function GuildPage({ slug }: { slug: string }) {
       await load();
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'transfer_needed') {
-        if (window.confirm(`${caught.message} Continue?`)) return join(true);
+        if ((await askConfirm(`${caught.message} Continue?`))) return join(true);
       } else setNotice(caught instanceof ApiError ? caught.message : 'That did not work.');
     } finally {
       setBusy(false);
@@ -229,7 +230,7 @@ export function GuildPage({ slug }: { slug: string }) {
             <>
               {v.conversationId ? <Link href={`/account/chats/${v.conversationId}`} className={GOLD_BTN}>💬 Open {isGuild ? 'guild' : 'team'} chat</Link> : <Link href="/chats?tab=groups" className={GOLD_BTN}>💬 Chats</Link>}
               <span className="inline-flex min-h-11 items-center rounded-full bg-white/10 px-4 text-sm text-white">You: {v.roleLabel}</span>
-              {v.role !== 'OWNER' && <button type="button" disabled={busy} onClick={() => window.confirm(`Leave ${g.name}? You keep your gaming card and history.`) && run(() => api.post(`/gaming/groups/${slug}/leave`), 'You left.')} className={GHOST_BTN}>Leave</button>}
+              {v.role !== 'OWNER' && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Leave ${g.name}? You keep your gaming card and history.`)) && run(() => api.post(`/gaming/groups/${slug}/leave`), 'You left.')} className={GHOST_BTN}>Leave</button>}
             </>
           ) : v?.status === 'INVITED' || invite ? (
             <button type="button" disabled={busy} onClick={() => void join()} className={GOLD_BTN}>{v?.status === 'INVITED' ? 'Accept invitation' : `Join with invite link`}</button>
@@ -272,8 +273,8 @@ export function GuildPage({ slug }: { slug: string }) {
                   {m.role !== 'OWNER' && (v?.isLeader || v?.canMembers) && (
                     <span className="flex flex-wrap gap-2 text-xs">
                       {v?.isLeader && <button type="button" disabled={busy} onClick={() => run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: m.role === 'CAPTAIN' ? 'member' : 'captain' }))} className="min-h-10 underline">{m.role === 'CAPTAIN' ? `Make ${label.member.toLowerCase()}` : `Make ${label.elder}`}</button>}
-                      {v?.isLeader && <button type="button" disabled={busy} onClick={() => window.confirm(`Hand the leadership of ${g.name} to ${m.name}? You become an ${label.elder}.`) && run(() => api.post(`/gaming/groups/${slug}/leader`, { userId: m.userId }), 'Leadership handed over.')} className="min-h-10 underline">Hand over leadership</button>}
-                      {(v?.isLeader || (v?.canMembers && m.role === 'MEMBER')) && <button type="button" disabled={busy} onClick={() => window.confirm(`Remove ${m.name}? They keep their gaming card and history, but leave the chat.`) && run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: 'remove' }), `${m.name} was removed.`)} className="min-h-10 text-[#ff9b9b] underline">Remove</button>}
+                      {v?.isLeader && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Hand the leadership of ${g.name} to ${m.name}? You become an ${label.elder}.`)) && run(() => api.post(`/gaming/groups/${slug}/leader`, { userId: m.userId }), 'Leadership handed over.')} className="min-h-10 underline">Hand over leadership</button>}
+                      {(v?.isLeader || (v?.canMembers && m.role === 'MEMBER')) && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Remove ${m.name}? They keep their gaming card and history, but leave the chat.`)) && run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: 'remove' }), `${m.name} was removed.`)} className="min-h-10 text-[#ff9b9b] underline">Remove</button>}
                     </span>
                   )}
                 </div>

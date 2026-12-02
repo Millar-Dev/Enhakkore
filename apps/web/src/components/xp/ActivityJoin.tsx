@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -40,7 +41,7 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
     }
   };
   const leave = async () => {
-    if (!window.confirm('Leave this activity?')) return;
+    if (!(await askConfirm('Leave this activity?'))) return;
     setBusy(true);
     try { await api.post(`/community/activities/${slug}/leave`, {}); setNote('You left the activity.'); await load(); } finally { setBusy(false); }
   };

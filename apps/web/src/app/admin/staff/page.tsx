@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
@@ -94,7 +95,7 @@ export default function StaffPage() {
                       </div>
                     </details>
                     <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ link: string }>(`/cc/people/people/${person.id}/password-link`); setShare({ name: person.name, email: person.email, link: result.link, hours: 24 }); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
-                    <button className={btn.danger} onClick={async () => { if (window.confirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`)) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
+                    <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`))) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
                   </>
                 )}
               </div>
@@ -112,7 +113,7 @@ export default function StaffPage() {
               {owner && (
                 <div className="mt-2 flex gap-2">
                   <button className={btn.small} onClick={() => setEditing({ ...role })}>Edit permissions</button>
-                  {role._count.users === 0 && <button className={btn.smallDanger} onClick={async () => { if (window.confirm(`Delete the role “${role.name}”?`)) { await api.delete(`/cc/people/roles/${role.id}?confirm=yes`); await roles.reload(); } }}>Delete</button>}
+                  {role._count.users === 0 && <button className={btn.smallDanger} onClick={async () => { if ((await askConfirm(`Delete the role “${role.name}”?`))) { await api.delete(`/cc/people/roles/${role.id}?confirm=yes`); await roles.reload(); } }}>Delete</button>}
                 </div>
               )}
             </li>
@@ -147,7 +148,7 @@ export default function StaffPage() {
                 </tbody>
               </table>
             </div>
-            <div className="mt-4 flex gap-2"><button className={btn.primary} onClick={() => { if (window.confirm('Save these permissions? Changes apply to everyone with this role on their next action.')) void saveRole(); }}>Save role</button><button className={btn.secondary} onClick={() => setEditing(null)}>Cancel</button></div>
+            <div className="mt-4 flex gap-2"><button className={btn.primary} onClick={async () => { if ((await askConfirm('Save these permissions? Changes apply to everyone with this role on their next action.'))) void saveRole(); }}>Save role</button><button className={btn.secondary} onClick={() => setEditing(null)}>Cancel</button></div>
           </div>
         </div>
       )}

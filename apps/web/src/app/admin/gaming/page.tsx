@@ -1,5 +1,6 @@
 'use client';
 
+import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { BRACKET_FORMATS, ESPORTS_STATUS_LABELS, ORGANISER_TYPES, TOURNAMENT_CATEGORIES } from '@enhakkore/shared';
@@ -134,7 +135,7 @@ function TournamentDetail({ id, onChange }: { id: string; onChange: () => void }
   const [body, setBody] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   async function act(action: string, needs?: string) {
-    const text = needs ? window.prompt(needs, body) : body;
+    const text = needs ? (await askText(needs, body)) : body;
     if (needs && !text) return;
     try {
       await api.post(`/cc/gaming/tournaments/${id}/action`, { action, body: text || undefined });
@@ -148,7 +149,7 @@ function TournamentDetail({ id, onChange }: { id: string; onChange: () => void }
   }
   async function banOrganiser() {
     if (!data?.organiser) return;
-    const reason = window.prompt(`Suspend ${data.organiser.name}'s account? Give the reason (it is recorded).`);
+    const reason = (await askText(`Suspend ${data.organiser.name}'s account? Give the reason (it is recorded).`));
     if (!reason) return;
     try {
       await api.post(`/cc/people/members/${data.organiser.id}/status`, { status: 'SUSPENDED', reason });
@@ -210,7 +211,7 @@ function Esports({ initialId }: { initialId: string | null }) {
   const [message, setMessage] = useState<string | null>(null);
   async function decide(id: string, next: string) {
     const needsNote = ['MORE_INFO', 'REJECTED', 'SUSPENDED'].includes(next);
-    const note = window.prompt(needsNote ? 'Note for the applicant (required):' : 'Note (optional):') ?? '';
+    const note = (await askText(needsNote ? 'Note for the applicant (required):' : 'Note (optional):')) ?? '';
     if (needsNote && !note) return;
     try {
       await api.post(`/cc/gaming/esports/${id}/decision`, { status: next, note: note || undefined });
@@ -265,7 +266,7 @@ function Esports({ initialId }: { initialId: string | null }) {
 function Sessions() {
   const { data, reload } = useApi<{ items: { id: string; slug: string; title: string; game: string; platform: string; mode: string; startsAt: string; capacity: number; players: number; status: string; location: string | null; organiser: { name: string; username: string | null } | null }[] }>('/cc/gaming/sessions');
   async function set(id: string, status: string) {
-    const reason = status === 'OPEN' ? undefined : window.prompt('Reason (the organiser will see it):') ?? undefined;
+    const reason = status === 'OPEN' ? undefined : (await askText('Reason (the organiser will see it):')) ?? undefined;
     if (status !== 'OPEN' && !reason) return;
     await api.post(`/cc/gaming/sessions/${id}/status`, { status, reason }).catch(() => undefined);
     reload();
@@ -287,7 +288,7 @@ function Sessions() {
 function Groups() {
   const { data, reload } = useApi<{ items: { id: string; slug: string; name: string; kind: string; game: string | null; status: string; guild: string | null; members: number; squads: number; owner: { name: string; username: string | null } | null }[] }>('/cc/gaming/groups');
   async function set(id: string, status: string) {
-    const reason = status === 'SUSPENDED' ? window.prompt('Reason (the owner will see it):') : undefined;
+    const reason = status === 'SUSPENDED' ? (await askText('Reason (the owner will see it):')) : undefined;
     if (status === 'SUSPENDED' && !reason) return;
     await api.post(`/cc/gaming/groups/${id}/status`, { status, reason }).catch(() => undefined);
     reload();
@@ -309,7 +310,7 @@ function Groups() {
 function Disputes() {
   const { data, reload } = useApi<{ items: { id: string; status: string; reason: string | null; createdAt: string; resolution: string | null; match: { round: number; stage: string; homeScore: number | null; awayScore: number | null; tournament: { title: string; slug: string; id: string } } | null }[] }>('/cc/gaming/disputes');
   async function resolve(id: string, status: 'RESOLVED' | 'DISMISSED') {
-    const resolution = window.prompt('Resolution note:');
+    const resolution = (await askText('Resolution note:'));
     if (!resolution) return;
     await api.post(`/cc/reports/${id}`, { status, resolution }).catch(() => undefined);
     reload();

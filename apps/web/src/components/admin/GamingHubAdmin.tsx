@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Panel } from '@/components/admin/AdminShell';
@@ -109,7 +110,7 @@ export function GuildApplicationsAdmin({ initialId }: { initialId?: string | nul
   const [openId, setOpenId] = useState<string | null>(initialId ?? null);
   const [msg, setMsg] = useState<string | null>(null);
   async function decide(id: string, decision: 'APPROVE' | 'REJECT' | 'MORE_INFO') {
-    const note = window.prompt(decision === 'APPROVE' ? 'Note (optional):' : 'Reason for the applicant (required):') ?? '';
+    const note = (await askText(decision === 'APPROVE' ? 'Note (optional):' : 'Reason for the applicant (required):')) ?? '';
     if (decision !== 'APPROVE' && !note) return;
     try {
       await api.post(`/cc/gaming/guild-applications/${id}/decision`, { decision, note: note || undefined });
@@ -167,7 +168,7 @@ export function VerifiedGuildsAdmin() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   async function act(id: string, action: 'suspend' | 'restore' | 'set-leader', userId?: string) {
-    const note = action === 'suspend' ? window.prompt('Reason (shown to the guild’s leaders):') ?? '' : undefined;
+    const note = action === 'suspend' ? (await askText('Reason (shown to the guild’s leaders):')) ?? '' : undefined;
     if (action === 'suspend' && !note) return;
     try { await api.post(`/cc/gaming/guilds/${id}/action`, { action, userId, note }); setMsg('Done.'); reload(); } catch (caught) { setMsg(errText(caught)); }
   }
@@ -182,7 +183,7 @@ export function VerifiedGuildsAdmin() {
             <button type="button" onClick={() => setOpenId(openId === g.id ? null : g.id)} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 text-left"><span><strong>{g.name}</strong> · {g.game} · ID {g.gameGuildId}</span><span className="font-bold">{g.status === 'SUSPENDED' ? 'Suspended' : `${g.members.filter((m) => m.status === 'ACTIVE').length} active`}</span></button>
             {openId === g.id && (
               <div className="mt-3 grid gap-2">
-                <ul className="grid gap-1">{g.members.map((m) => <li key={m.userId} className="flex flex-wrap justify-between gap-2 rounded-lg bg-sand px-2 py-1"><span>{m.name} — {m.status === 'ACTIVE' ? ROLE[m.role] : `${m.status.toLowerCase()}${m.leftAt ? ` ${new Date(m.leftAt).toLocaleDateString('en-GB')}` : ''}`}</span>{m.status === 'ACTIVE' && m.role !== 'OWNER' && <button type="button" onClick={() => window.confirm(`Record ${m.name} as the Guild Leader?`) && act(g.id, 'set-leader', m.userId)} className="text-xs underline">Set as Leader</button>}</li>)}</ul>
+                <ul className="grid gap-1">{g.members.map((m) => <li key={m.userId} className="flex flex-wrap justify-between gap-2 rounded-lg bg-sand px-2 py-1"><span>{m.name} — {m.status === 'ACTIVE' ? ROLE[m.role] : `${m.status.toLowerCase()}${m.leftAt ? ` ${new Date(m.leftAt).toLocaleDateString('en-GB')}` : ''}`}</span>{m.status === 'ACTIVE' && m.role !== 'OWNER' && <button type="button" onClick={async () => (await askConfirm(`Record ${m.name} as the Guild Leader?`)) && act(g.id, 'set-leader', m.userId)} className="text-xs underline">Set as Leader</button>}</li>)}</ul>
                 <div className="flex flex-wrap gap-2"><Link href={`/experiences/gaming/groups/${g.slug}`} className={`${btn} border border-line`}>Open page</Link>{g.status === 'SUSPENDED' ? <button type="button" onClick={() => act(g.id, 'restore')} className={`${btn} bg-acacia-600 text-white`}>Restore</button> : <button type="button" onClick={() => act(g.id, 'suspend')} className={`${btn} border border-line text-danger`}>Suspend</button>}</div>
               </div>
             )}
@@ -205,13 +206,13 @@ export function MatchesAdmin({ initialId }: { initialId?: string | null }) {
     let homeScore: number | undefined;
     let awayScore: number | undefined;
     if (decision === 'VERIFY') {
-      const s = window.prompt('Verified score, home–away (e.g. 2-1):') ?? '';
+      const s = (await askText('Verified score, home–away (e.g. 2-1):')) ?? '';
       const m = s.match(/^(\d+)\D+(\d+)$/);
       if (!m) return;
       homeScore = Number(m[1]);
       awayScore = Number(m[2]);
     }
-    const note = window.prompt('Decision note (sent to both sides):') ?? '';
+    const note = (await askText('Decision note (sent to both sides):')) ?? '';
     if (note.length < 3) return;
     try { await api.post(`/cc/gaming/matches/${id}/verify`, { decision, homeScore, awayScore, note }); setMsg('Decision recorded.'); reload(); } catch (caught) { setMsg(errText(caught)); }
   }

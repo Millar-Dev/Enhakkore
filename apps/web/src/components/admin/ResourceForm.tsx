@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -67,11 +68,11 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
     return order;
   }, [resource]);
 
-  const confirmSensitive = () => !resource.sensitive || window.confirm('Payment details are shown to customers and donors. Save this change? It will be recorded in the audit log.');
+  const confirmSensitive = async () => !resource.sensitive || (await askConfirm('Payment details are shown to customers and donors. Save this change? It will be recorded in the audit log.'));
 
   const save = async (override?: Record<string, any>) => {
     if (!values) return;
-    if (!confirmSensitive()) return;
+    if (!(await confirmSensitive())) return;
     setBusy(true);
     setErrors({});
     setMessage(null);
@@ -99,8 +100,8 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
 
   const setStatus = async (status: string, question?: string) => {
     if (!id) return save({ [resource.statusField!]: status });
-    if (question && !window.confirm(question)) return;
-    if (dirty && !window.confirm('You have unsaved changes. Save them first?')) return;
+    if (question && !(await askConfirm(question))) return;
+    if (dirty && !(await askConfirm('You have unsaved changes. Save them first?'))) return;
     if (dirty) await save();
     setBusy(true);
     try {
@@ -116,7 +117,7 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
 
   const remove = async () => {
     const title = String(values?.[resource.titleField] ?? '');
-    const typed = window.prompt(`Deleting cannot be undone. Type the name to confirm:\n\n${title}`);
+    const typed = (await askText(`Deleting cannot be undone. Type the name to confirm:\n\n${title}`));
     if (typed === null) return;
     if (typed.trim() !== title.trim()) return setMessage({ tone: 'error', text: 'The name did not match, so nothing was deleted.' });
     setBusy(true);

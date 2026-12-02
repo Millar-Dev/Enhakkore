@@ -996,6 +996,41 @@ They are created a few at a time in the background. To create them sooner, open 
 - **Emails to members and staff.** Until a sending domain is verified in Resend, Resend only delivers to the account owner's own address, so password-reset and invitation emails to anyone else are refused. To fix it: in Resend → **Domains**, add `theenhakkore.com`, copy the DNS records it shows into Hostinger DNS, wait until Resend shows **Verified**, then in Render (API service) → **Environment** set `EMAIL_FROM` = `Enhakkore <no-reply@theenhakkore.com>` and save.
 - **Live sports.** Live scores, fixtures and tables use API-Football: in Render → **Environment** add `API_FOOTBALL_KEY` with the key from your API-Football dashboard. Club badges use TheSportsDB; a paid TheSportsDB key goes in `THESPORTSDB_KEY`.
 
+## 71. You own every community; members, groups and safer chats
+
+**You are the owner of every community.** Each time the website is deployed it makes your owner account the Owner of every main community. Anyone else who was marked Owner becomes an Admin there. Groups that members create keep their own admins; as the owner of the community above them, you can still manage them.
+
+**Invisible or visible.** On the admin home page, the switch **Your presence in communities** chooses how members see you:
+
+- **Invisible** (the default): you do not appear in member lists or the admin team, and your messages in community chats show as **Enhakkore** with the Enhakkore logo. Members see only the admins.
+- **Visible:** you appear as **Owner** in member lists and your messages show your name.
+
+Your powers are the same either way. Only the owner account sees or changes this switch.
+
+**A community in Chats** now has four tabs:
+
+- **Members.** Tap someone to see Add friend (or Message, once you are friends), Report and Block. Community owners and admins also see **Remove**, **Make moderator**, and (owner or Enhakkore's team only) **Make admin** / **Dismiss as admin**.
+- **Announcements.**
+- **Chat.**
+- **Groups.** "My groups" are the groups you are in, and "More groups" are the ones you have not joined. **Create new group** starts a group inside the community, and its creator becomes the group's admin.
+
+**Find people.** The search box at the top of Chats also finds anyone on Enhakkore by name or @username, worldwide. People who hid their profile are not listed. Tap a person to add them as a friend; once they accept, the chat appears in Personal Chats.
+
+**Messages.**
+
+- **Message options.** Tap or hold a message for: React, Reply, Copy, Forward (to any of your chats), Share, Pin (moderators), Report and Delete.
+- **Deleting.** Members delete their own messages. Moderators and admins can delete anyone's.
+- **Emoji.** The 😊 button in the typing bar opens emoji.
+- **No browser pop-ups.** Reports, confirmations and reasons now open in Enhakkore's own sheet, with a box to type the reason, instead of the browser's black pop-up showing the website address. This applies across the whole site and the admin pages.
+
+**Safety in communities and groups.**
+
+- **Links.** Links to other websites are refused, with a friendly message. Links to Enhakkore itself and its pages are fine. Enhakkore's team can still post links.
+- **Photos and files.** They must be uploaded from the member's device. Pictures linked from other websites are refused, and uploads are re-encoded on the way in.
+- **Sexual content.** Sexual words, adult sites and sexual photos are removed automatically, with a ⚠️ notice in the chat. After 3 warnings the sender is removed. The photo check needs `ANTHROPIC_API_KEY` in Render.
+
+**Category pages.** In Sports, Entertainment, Arts, Learning and Events, every category (for example Anime & Manga) now opens its own page with its communities, groups and activities.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

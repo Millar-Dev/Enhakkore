@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -69,8 +70,8 @@ export function ProfileActions({ username }: { username: string }) {
       </div>
       {!rel.canMessage && !rel.conversation && <p className="mt-2 text-xs text-ink-muted">You can message friends, or members who follow you back.</p>}
       <div className="mt-3 flex gap-3 text-xs">
-        <button type="button" onClick={() => window.confirm('Block this member? They will not be able to message or invite you.') && run(api.post('/community/blocks', { userId: id }), 'Blocked.')} className="text-danger underline">Block</button>
-        <button type="button" onClick={() => { const reason = window.prompt('What is wrong with this profile?'); if (reason) void run(api.post('/community/reports', { targetType: 'USER', targetId: id, reason }), 'Reported. Thank you.'); }} className="text-danger underline">Report</button>
+        <button type="button" onClick={async () => (await askConfirm('Block this member? They will not be able to message or invite you.')) && run(api.post('/community/blocks', { userId: id }), 'Blocked.')} className="text-danger underline">Block</button>
+        <button type="button" onClick={async () => { const reason = (await askText('What is wrong with this profile?')); if (reason) void run(api.post('/community/reports', { targetType: 'USER', targetId: id, reason }), 'Reported. Thank you.'); }} className="text-danger underline">Report</button>
       </div>
     </div>
   );

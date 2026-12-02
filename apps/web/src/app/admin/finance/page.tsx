@@ -1,5 +1,6 @@
 'use client';
 
+import { askText, tell } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { DIVISION_LABELS, FINANCE_CATEGORY_LABELS, formatMoney, toMajor } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
@@ -33,13 +34,13 @@ export default function FinancePage() {
   const r = reports.data;
 
   const cancel = async (id: string) => {
-    const reason = window.prompt('Why cancel this line? (It stays in the history.)');
+    const reason = (await askText('Why cancel this line? (It stays in the history.)'));
     if (!reason) return;
     try {
       await api.post(`/cc/finance/transactions/${id}/cancel`, { reason });
       await Promise.all([list.reload(), reports.reload()]);
     } catch (caught) {
-      window.alert(caught instanceof ApiError ? caught.message : 'Could not cancel.');
+      void tell(caught instanceof ApiError ? caught.message : 'Could not cancel.');
     }
   };
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { use, useCallback, useEffect, useState } from 'react';
 import { APPLICATION_STATUS_LABELS, formatMoney } from '@enhakkore/shared';
@@ -82,7 +83,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
                 <button
                   className="text-xs font-semibold text-ink-muted underline"
                   onClick={async () => {
-                    if (!window.confirm('Withdraw this application? Your places will be released.')) return;
+                    if (!(await askConfirm('Withdraw this application? Your places will be released.'))) return;
                     try {
                       await api.post(`/community/applications/${data.reference}/withdraw`);
                       await load();

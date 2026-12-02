@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -644,7 +645,7 @@ export function MatchDetail({ id }: { id: string }) {
                   {m.resultStatus === 'REPORTED' && x.reportedSide !== mySide && (
                     <div className="grid gap-2 rounded-xl bg-zone-cyan/10 p-2 text-sm text-white">
                       <p>{sideName(x.reportedSide)} reported <strong>{x.reportedHomeScore}–{x.reportedAwayScore}</strong> ({m.home?.name} first).</p>
-                      <div className="flex gap-2"><button disabled={busy} onClick={() => act('confirm', { agree: true }, 'Confirmed. The result counts.')} className={GOLD_BTN}>Confirm</button><button disabled={busy} onClick={() => { const note = window.prompt('Why is the score wrong? The gaming team will review it.') ?? ''; if (note) void act('confirm', { agree: false, note }, 'Disputed. The gaming team will review.'); }} className={GHOST_BTN}>Dispute</button></div>
+                      <div className="flex gap-2"><button disabled={busy} onClick={() => act('confirm', { agree: true }, 'Confirmed. The result counts.')} className={GOLD_BTN}>Confirm</button><button disabled={busy} onClick={async () => { const note = (await askText('Why is the score wrong? The gaming team will review it.')) ?? ''; if (note) void act('confirm', { agree: false, note }, 'Disputed. The gaming team will review.'); }} className={GHOST_BTN}>Dispute</button></div>
                     </div>
                   )}
                   {m.resultStatus === 'REPORTED' && x.reportedSide === mySide && <p className="text-xs text-white/60">You reported {x.reportedHomeScore}–{x.reportedAwayScore}. Waiting for the other side to confirm.</p>}
@@ -663,7 +664,7 @@ export function MatchDetail({ id }: { id: string }) {
                   )}
                 </div>
               )}
-              <button disabled={busy} onClick={() => window.confirm('Cancel this match?') && act('cancel', {}, 'Cancelled.')} className="justify-self-start text-sm text-white/60 underline">Cancel the match</button>
+              <button disabled={busy} onClick={async () => (await askConfirm('Cancel this match?')) && act('cancel', {}, 'Cancelled.')} className="justify-self-start text-sm text-white/60 underline">Cancel the match</button>
             </>
           )}
         </div>

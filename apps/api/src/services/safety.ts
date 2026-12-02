@@ -82,3 +82,40 @@ export async function strike(input: { userId: string; conversationId: string; re
   }
   return recent;
 }
+
+/* ------------------------------------------------------------------ */
+/* Links and files in communities and groups                           */
+/* ------------------------------------------------------------------ */
+
+const OWN_SITES = /^(?:www\.)?(?:theenhakkore\.com|enhakkore-one\.vercel\.app|enhakkore\.com)$/i;
+const TLDS = 'com|net|org|io|co|me|ly|gg|xyz|app|dev|info|biz|tv|link|site|online|club|shop|store|live|top|pro|ru|cn|uk|us|in|tz|ke|ug|rw|ng|za|be|to|cc|ws|vip|bit|cam|chat|click|fun|life|tk|ml|ga|cf|gq';
+const URL_LIKE = new RegExp(`(?:https?:\\/\\/|www\\.)[^\\s]+|\\b[a-z0-9][a-z0-9-]{0,62}(?:\\.[a-z0-9-]{1,63})*\\.(?:${TLDS})\\b(?:\\/[^\\s]*)?`, 'gi');
+
+/**
+ * Outside web links in a message (communities and groups do not allow them:
+ * they are how scams, malware and adult sites get in). Links to Enhakkore
+ * itself and in-app paths such as /activities/... are fine.
+ */
+export function outsideLink(text: string): string | null {
+  for (const match of text.match(URL_LIKE) ?? []) {
+    const host = match.replace(/^https?:\/\//i, '').split(/[/?#:]/)[0]!.toLowerCase();
+    if (!OWN_SITES.test(host)) return match;
+  }
+  return null;
+}
+
+/**
+ * Files in chats must be ones uploaded through Enhakkore (re-encoded and
+ * checked on the way in), never pictures hot-linked from other sites.
+ */
+export function uploadedFile(url: string, ownHost?: string): boolean {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+    if (u.hostname === 'res.cloudinary.com') return true;
+    const ours = u.host === ownHost || OWN_SITES.test(u.hostname) || /\.onrender\.com$/i.test(u.hostname);
+    return ours && (u.pathname.startsWith('/uploads/') || u.pathname.startsWith('/api/uploads/'));
+  } catch {
+    return false;
+  }
+}

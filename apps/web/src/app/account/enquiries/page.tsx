@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, enquiryStatusLabel } from '@enhakkore/shared';
@@ -33,7 +34,7 @@ export default function MyEnquiries() {
   const reservations = (rows ?? []).filter((row) => (RESERVATION_TYPES as readonly string[]).includes(row.type));
   const others = (rows ?? []).filter((row) => !(RESERVATION_TYPES as readonly string[]).includes(row.type));
   const cancel = async (row: Row) => {
-    if (!window.confirm(`Cancel request ${row.reference}?`)) return;
+    if (!(await askConfirm(`Cancel request ${row.reference}?`))) return;
     try {
       await api.post(`/community/enquiries/${row.reference}/cancel`);
       setMessage(`Request ${row.reference} cancelled. The team has been told.`);

@@ -8,6 +8,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { Avatar } from '@/components/ui';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
+import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, ReportSheet, Sheet, SheetButton } from '@/components/chat/Sheets';
 
 interface Message {
   id: string;
@@ -167,12 +168,20 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     if (!accept) window.location.href = '/account/messages';
   }
 
-  async function report(messageId?: string) {
-    const reason = window.prompt('What is wrong? (spam, harassment, scam, something else)');
-    if (!reason) return;
-    const block = window.confirm('Also block this member? They will not be able to message you.');
-    await act(`/messages/${id}/report`, { messageId, reason, block });
-    setError('Thank you. The safety team will review it.');
+  const [reporting, setReporting] = useState<{ messageId?: string } | null>(null);
+  const [alsoBlock, setAlsoBlock] = useState(false);
+  const [ask, setAsk] = useState<null | { title: string; body: string; label: string; run: () => Promise<void> }>(null);
+  const [forwarding, setForwarding] = useState<Message | null>(null);
+  const [emoji, setEmoji] = useState(false);
+  const report = (messageId?: string) => { setAlsoBlock(false); setReporting({ messageId }); };
+  function copy(message: Message) {
+    void navigator.clipboard?.writeText(message.attachments[0] ?? message.body).then(() => setError('Copied.'), () => setError('Could not copy on this device.'));
+    setMenu(null);
+  }
+  function share(message: Message) {
+    const text = message.attachments.length ? `${message.body}\n${message.attachments[0]}` : message.body;
+    if (navigator.share) void navigator.share({ text }).catch(() => undefined); else copy(message);
+    setMenu(null);
   }
 
   const other = thread?.member;
@@ -196,8 +205,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           } },
           { label: thread.muted ? 'Unmute' : 'Mute notifications', onClick: () => void act(`/messages/${id}/settings`, { muted: !thread.muted }) },
           { label: thread.archived ? 'Move back to inbox' : 'Archive', onClick: () => void act(`/messages/${id}/settings`, { archived: !thread.archived }) },
-          { label: 'Delete chat for me', onClick: () => { if (window.confirm('Delete this chat for you? The other person keeps their copy.')) void act(`/messages/${id}/settings`, { clear: true }); } },
-          { label: 'Block', danger: true, onClick: () => { if (window.confirm('Block this member? They will not be able to message you.')) void act('/community/blocks', { userId: thread.member.id }); } },
+          { label: 'Delete chat for me', onClick: () => setAsk({ title: 'Delete this chat for you?', body: 'The other person keeps their copy.', label: 'Delete', run: () => act(`/messages/${id}/settings`, { clear: true }) }) },
+          { label: 'Block', danger: true, onClick: () => setAsk({ title: 'Block this member?', body: 'They will not be able to message you.', label: 'Block', run: () => act('/community/blocks', { userId: thread.member.id }) }) },
           { label: 'Report conversation', danger: true, onClick: () => void report() },
         ] : undefined}
         banner={
@@ -225,19 +234,20 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
               onChange={setText}
               onSend={() => void send()}
               disabled={busy}
-              above={reply && (
+              above={<><EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />{reply && (
                 <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
                   <span className="truncate">Replying to: {reply.body || '[media]'}</span>
                   <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                 </p>
-              )}
+              )}</>}
               placeholder="Type a message..."
-              leading={
+              leading={<>
                 <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-[#333]" title="Send a photo, video or document" aria-label="Send a photo, video or document">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
                   <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void sendFile(file); }} />
                 </label>
-              }
+                <EmojiButton open={emoji} onToggle={() => setEmoji((v) => !v)} />
+              </>}
             />
           ) : null
         }
@@ -275,7 +285,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                   <Bubble
                     mine={message.mine}
                     time={`${clock(message.createdAt)}${message.mine && isLast ? (seen ? ' ✓✓' : ' ✓') : ''}`}
-                    onTap={message.removed ? undefined : () => setMenu(menu === message.id ? null : message.id)}
+                    onTap={message.removed ? undefined : () => setMenu(message.id)}
+                    selected={menu === message.id}
                     footer={message.reactions.length > 0 && (
                       <span className={`absolute -bottom-3 ${message.mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs text-ink shadow`}>{message.reactions.map((r) => <span key={r.emoji}>{r.emoji}{r.count > 1 ? r.count : ''}</span>)}</span>
                     )}
@@ -286,15 +297,6 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                     ) : <Linkified text={message.body} />}
                   </Bubble>
                   {message.reactions.length > 0 && <div className="h-2" />}
-                  {menu === message.id && (
-                    <div className={`mb-2 flex flex-wrap gap-1 ${message.mine ? 'justify-end' : ''}`}>
-                      {REACTIONS.map((emoji) => <button key={emoji} type="button" onClick={() => act(`/messages/${id}/messages/${message.id}/react`, { emoji })} className="h-10 w-10 rounded-full bg-white text-lg shadow-sm" aria-label={`React ${emoji}`}>{emoji}</button>)}
-                      {thread.canSend && <button type="button" onClick={() => { setReply(message); setMenu(null); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Reply</button>}
-                      {canUnsend && <button type="button" onClick={() => window.confirm('Unsend this message for everyone?') && act(`/messages/${id}/messages/${message.id}?for=everyone`, null, 'delete')} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Unsend</button>}
-                      <button type="button" onClick={() => act(`/messages/${id}/messages/${message.id}?for=me`, null, 'delete')} className="h-10 rounded-full bg-white px-3 text-xs font-semibold shadow-sm">Delete for me</button>
-                      {!message.mine && <button type="button" onClick={() => report(message.id)} className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-danger shadow-sm">Report</button>}
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -302,6 +304,39 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           </div>
         )}
       </ChatFrame>
+      <Sheet open={!!thread && !!menu} onClose={() => setMenu(null)} label="Message options">
+        {(() => {
+          const message = thread?.items.find((m) => m.id === menu);
+          if (!message || !thread) return null;
+          const canUnsend = message.mine && !message.removed && Date.now() - new Date(message.createdAt).getTime() < thread.unsendMinutes * 60_000;
+          return (
+            <>
+              <div className="mb-2 flex justify-center gap-1.5">
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => void act(`/messages/${id}/messages/${message.id}/react`, { emoji: e })} className="h-12 w-12 rounded-full bg-[#f6f5f7] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+              </div>
+              {message.body && <p className="mb-2 line-clamp-2 rounded-xl bg-[#faf7f9] px-3 py-2 text-sm text-[#555]">{message.body}</p>}
+              <div className="grid gap-0.5">
+                {thread.canSend && <SheetButton icon={ICONS.reply} onClick={() => { setReply(message); setMenu(null); }}>Reply</SheetButton>}
+                <SheetButton icon={ICONS.copy} onClick={() => copy(message)}>Copy</SheetButton>
+                <SheetButton icon={ICONS.forward} onClick={() => { setForwarding(message); setMenu(null); }}>Forward</SheetButton>
+                <SheetButton icon={ICONS.share} onClick={() => share(message)}>Share</SheetButton>
+                {!message.mine && <SheetButton icon={ICONS.flag} onClick={() => { setMenu(null); report(message.id); }}>Report</SheetButton>}
+                {canUnsend && <SheetButton tone="danger" icon={ICONS.trash} onClick={() => { setMenu(null); setAsk({ title: 'Delete for everyone?', body: 'The message is removed from both sides of the chat.', label: 'Delete', run: () => act(`/messages/${id}/messages/${message.id}?for=everyone`, null, 'delete') }); }}>Delete for everyone</SheetButton>}
+                <SheetButton tone="danger" icon={ICONS.trash} onClick={() => void act(`/messages/${id}/messages/${message.id}?for=me`, null, 'delete')}>Delete for me</SheetButton>
+              </div>
+            </>
+          );
+        })()}
+      </Sheet>
+      <ReportSheet
+        open={!!reporting}
+        onClose={() => setReporting(null)}
+        what={reporting?.messageId ? 'message' : 'conversation'}
+        extra={<label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} className="h-5 w-5 accent-[#E31C5F]" /> Also block this member</label>}
+        onSubmit={async (reason) => { await api.post(`/messages/${id}/report`, { messageId: reporting?.messageId, reason, block: alsoBlock }); setError('Thank you. The safety team will review it.'); await load(); }}
+      />
+      <ConfirmSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} body={ask?.body} confirm={ask?.label ?? 'OK'} danger onConfirm={async () => { await ask?.run(); }} />
+      <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} />
     </DashboardShell>
   );
 }

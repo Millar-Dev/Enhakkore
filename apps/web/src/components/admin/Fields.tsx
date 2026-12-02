@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { currencyDef, type FieldDef } from '@enhakkore/shared';
 import { RESOURCES } from '@enhakkore/shared';
@@ -434,7 +435,7 @@ function Repeater({ field, value, onChange, parent, errors, path }: { field: Fie
             <span className="flex gap-3 text-xs font-semibold text-ink-muted">
               <button type="button" onClick={() => move(index, -1)} disabled={index === 0}>↑</button>
               <button type="button" onClick={() => move(index, 1)} disabled={index === value.length - 1}>↓</button>
-              <button type="button" className="text-danger" onClick={() => { if (window.confirm('Remove this row?')) onChange(value.filter((_, i) => i !== index)); }}>Remove</button>
+              <button type="button" className="text-danger" onClick={async () => { if ((await askConfirm('Remove this row?'))) onChange(value.filter((_, i) => i !== index)); }}>Remove</button>
             </span>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

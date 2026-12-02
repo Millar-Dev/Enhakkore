@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
@@ -58,7 +59,7 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
         <button
           type="button"
           onClick={async () => {
-            if (!window.confirm('Withdraw from this tournament?')) return;
+            if (!(await askConfirm('Withdraw from this tournament?'))) return;
             await api.post(`/community/tournaments/${slug}/withdraw`, {});
             load();
           }}

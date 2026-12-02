@@ -19,6 +19,7 @@ import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
+import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 
 /**
@@ -277,13 +278,14 @@ xpPublic.get(
     const parentMembership = req.auth && parent ? await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: req.auth.id } } }) : null;
     const myGroups = req.auth && row.kind === 'COMMUNITY' ? new Set((await prisma.communityMember.findMany({ where: { userId: req.auth.id, status: 'ACTIVE', communityId: { in: groups.map((g) => g.id) } }, select: { communityId: true } })).map((m) => m.communityId)) : new Set<string>();
     const staff = isStaff(req.auth);
+    const hiddenOwners = await hiddenOwnerIds();
     res.json({
       community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules },
       parent: parent ? communityCard(parent) : null,
       club,
       groups: groups.map((g) => ({ ...communityCard(g, row.coverImage), mine: myGroups.has(g.id) })),
       announcements: announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, createdAt: a.createdAt })),
-      team: admins.map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
+      team: admins.filter((m) => !hiddenOwners.has(m.user.id)).map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
       activities: activities.map((a) => ({ id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, where: a.meetingPoint ?? placeOf(a), host: a.community?.name ?? null, joined: a._count.participants, capacity: a.capacity })),
       viewer: req.auth
         ? {
@@ -495,7 +497,9 @@ xpMember.get(
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
     if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
     const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
-    res.json({ items: rows.map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
+    // Community admins do not see the invisible owner; Enhakkore's team does.
+    const hiddenOwners = isStaff(req.auth) ? new Set<string>() : await hiddenOwnerIds();
+    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
   }),
 );
 
@@ -1352,7 +1356,8 @@ xpMember.get(
       if (me?.status !== 'ACTIVE' && !isStaff(req.auth)) throw ApiError.forbidden('Members only.');
     }
     const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
-    res.json({ items: rows.map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.city, role: r.role })) });
+    const hiddenOwners = await hiddenOwnerIds();
+    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) || r.user.id === req.auth!.id).map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.city, role: r.role })) });
   }),
 );
 
@@ -1428,5 +1433,31 @@ xpAdmin.post(
     await prisma.community.update({ where: { id: c.id }, data: { ...(input.summary !== undefined ? { summary: input.summary || null } : {}), ...(input.description !== undefined ? { description: input.description || null } : {}) } });
     await audit(req, { action: 'COMMUNITY_DETAILS', entityType: 'Community', entityId: c.id, summary: `Edited the description of ${c.name}` });
     res.json({ ok: true });
+  }),
+);
+
+/**
+ * The website owner's presence in communities: invisible (members see only
+ * the admins, and the owner's messages show as "Enhakkore") or visible. The
+ * owner alone can change it; the owner's powers are the same either way.
+ */
+xpAdmin.get(
+  '/xp/owner-presence',
+  route(async (req, res) => {
+    if (req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the website owner can see this.');
+    const communities = await prisma.communityMember.count({ where: { userId: req.auth!.id, role: 'OWNER', status: 'ACTIVE', community: { kind: 'COMMUNITY' } } });
+    res.json({ visible: await ownerVisible(), communities });
+  }),
+);
+
+xpAdmin.post(
+  '/xp/owner-presence',
+  route(async (req, res) => {
+    if (req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the website owner can change this.');
+    const { visible } = z.object({ visible: z.boolean() }).parse(req.body);
+    await setOwnerVisible(visible);
+    await ensureOwnerEverywhere();
+    await audit(req, { action: 'OWNER_PRESENCE', entityType: 'PlatformSetting', entityId: 'owner.visibleInCommunities', summary: visible ? 'Owner is now visible in communities' : 'Owner is now invisible in communities', before: { visible: !visible }, after: { visible } });
+    res.json({ visible });
   }),
 );

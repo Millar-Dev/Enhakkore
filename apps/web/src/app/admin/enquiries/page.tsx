@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS, enquiryStatusLabel, enquiryStatusesFor } from '@enhakkore/shared';
 import { useQueryParam } from '@/lib/useApi';
@@ -40,16 +41,16 @@ export default function EnquiriesPage() {
 
   const decide = async (item: { id: string; type: string }, action: 'accept' | 'decline') => {
     let reason: string | undefined;
-    if (action === 'accept' && ['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) && !window.confirm('Accept only after the hotel, restaurant or venue has confirmed it to you. The member will be told it is confirmed. Continue?')) return;
+    if (action === 'accept' && ['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) && !(await askConfirm('Accept only after the hotel, restaurant or venue has confirmed it to you. The member will be told it is confirmed. Continue?'))) return;
     if (action === 'decline') {
-      const answer = window.prompt('Reason for declining (shown to the member, optional):', '');
+      const answer = (await askText('Reason for declining (shown to the member, optional):', ''));
       if (answer === null) return;
       reason = answer.trim() || undefined;
     }
     try {
       await api.post(`/cc/enquiries/${item.id}/decision`, { action, reason });
     } catch (caught) {
-      window.alert(caught instanceof Error ? caught.message : 'Could not save the decision.');
+      void tell(caught instanceof Error ? caught.message : 'Could not save the decision.');
     }
     await reload();
   };
@@ -124,8 +125,8 @@ export default function EnquiriesPage() {
                         <button
                           key={value}
                           className={`chip ${item.status === value ? 'chip-active' : ''}`}
-                          onClick={() => {
-                            if (value === 'CONFIRMED' && ['ROOM', 'TABLE', 'VENUE'].includes(item.type) && !window.confirm('Mark as Confirmed only after the hotel, restaurant or venue has confirmed it to you. The customer will be told it is confirmed and receive a pass. Continue?')) return;
+                          onClick={async () => {
+                            if (value === 'CONFIRMED' && ['ROOM', 'TABLE', 'VENUE'].includes(item.type) && !(await askConfirm('Mark as Confirmed only after the hotel, restaurant or venue has confirmed it to you. The customer will be told it is confirmed and receive a pass. Continue?'))) return;
                             void update(item.id, { status: value });
                           }}
                         >

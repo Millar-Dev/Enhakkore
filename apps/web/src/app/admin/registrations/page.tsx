@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
@@ -61,8 +62,8 @@ export default function RegistrationsAdmin() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {row.status === 'PENDING_PAYMENT' && <PaymentForm endpoint={`/cc/registrations/${row.id}/payments`} currency={row.currency} onDone={reload} label="Record payment" />}
-                  {row.status === 'PENDING_PAYMENT' && <button className={btn.secondary} onClick={async () => { if (window.confirm('Confirm without a recorded payment (e.g. a complimentary ticket)?')) { await api.post(`/cc/registrations/${row.id}/status`, { status: 'CONFIRMED' }); await reload(); } }}>Confirm</button>}
-                  {row.status !== 'CANCELLED' && <button className={btn.danger} onClick={async () => { if (window.confirm('Cancel this registration and release its tickets?')) { await api.post(`/cc/registrations/${row.id}/status`, { status: 'CANCELLED' }); await reload(); } }}>Cancel</button>}
+                  {row.status === 'PENDING_PAYMENT' && <button className={btn.secondary} onClick={async () => { if ((await askConfirm('Confirm without a recorded payment (e.g. a complimentary ticket)?'))) { await api.post(`/cc/registrations/${row.id}/status`, { status: 'CONFIRMED' }); await reload(); } }}>Confirm</button>}
+                  {row.status !== 'CANCELLED' && <button className={btn.danger} onClick={async () => { if ((await askConfirm('Cancel this registration and release its tickets?'))) { await api.post(`/cc/registrations/${row.id}/status`, { status: 'CANCELLED' }); await reload(); } }}>Cancel</button>}
                   <a className={btn.secondary} target="_blank" rel="noreferrer" href={`https://wa.me/${row.phone.replace(/\D/g, '')}`}>WhatsApp</a>
                 </div>
               </li>

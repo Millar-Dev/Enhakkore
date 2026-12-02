@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
@@ -68,12 +69,12 @@ export default function WishlistPage() {
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto text-lg font-bold">{current.name}</h2>
           <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold ring-1 ring-line" onClick={async () => {
-            const name = window.prompt('Rename this wishlist', current.name)?.trim();
+            const name = (await askText('Rename this wishlist', current.name))?.trim();
             if (!name) return;
             await api.patch(`/community/wishlists/${current.id}`, { name }).then(load).catch((e: Error) => setNote(e.message));
           }}>Rename</button>
           <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold text-[#c0392b] ring-1 ring-line" onClick={async () => {
-            if (!window.confirm(`Delete “${current.name}” and the ${current.count} saved in it?`)) return;
+            if (!(await askConfirm(`Delete “${current.name}” and the ${current.count} saved in it?`))) return;
             await api.delete(`/community/wishlists/${current.id}`).then(() => { setOpen(null); load(); }).catch((e: Error) => setNote(e.message));
           }}>Delete</button>
         </div>

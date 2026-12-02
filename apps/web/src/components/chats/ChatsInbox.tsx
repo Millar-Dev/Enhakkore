@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
+import { CommunityTile, type CommunityTileData } from '@/components/xp/XpUI';
 
 /**
  * One inbox for every conversation: personal messages, communities and their
@@ -11,6 +13,8 @@ import { useSession } from '@/lib/session';
  * It only lists and links: each chat opens in the existing chat screen, so
  * there is still one messaging system underneath.
  */
+
+interface Found { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null }
 
 interface Row {
   key: string;
@@ -72,6 +76,18 @@ export function ChatsInbox() {
   const [section, setSection] = useState('');
   const [gamingKind, setGamingKind] = useState('');
   const [q, setQ] = useState('');
+  const [found, setFound] = useState<Found[] | null>(null);
+  const [person, setPerson] = useState<SheetMember | null>(null);
+  // Find anyone on Enhakkore by name or @username, worldwide (people who hide their profile are not listed).
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setFound(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      api.get<{ items: Found[] }>(`/social/players?q=${encodeURIComponent(term)}`).then((r) => live && setFound(r.items)).catch(() => live && setFound([]));
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [q]);
   const [unreadNotes, setUnreadNotes] = useState(0);
 
   useEffect(() => {
@@ -184,10 +200,11 @@ export function ChatsInbox() {
           </div>
           <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl bg-white px-4 shadow-sm">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search messages..." aria-label="Search messages" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#777]" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats or find people…" aria-label="Search chats or find people by name or username" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#777]" />
           </label>
         </header>
 
+        <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
         <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24">
           <div role="tablist" aria-label="Chats" className="flex gap-2 rounded-t-[1.75rem] bg-[#f6f5f7] px-3 py-3 sm:px-5">
             {TABS.map((t) => {
@@ -207,9 +224,31 @@ export function ChatsInbox() {
             <ul className="space-y-4 px-4 pt-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <li key={i} className="flex items-center gap-3"><span className="h-14 w-14 animate-pulse rounded-full bg-[#f2f2f2]" /><span className="h-10 flex-1 animate-pulse rounded-lg bg-[#f2f2f2]" /></li>)}</ul>
           ) : tab === 'personal' ? (
             <section className="px-4 pt-4 sm:px-6">
+              {found !== null && (
+                <div className="mb-4">
+                  <Head title="People on Enhakkore" />
+                  {found.length ? (
+                    <ul>
+                      {found.map((p) => (
+                        <li key={p.id}>
+                          <button type="button" onClick={() => setPerson({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl })} className="flex min-h-[4.25rem] w-full items-center gap-3 border-b border-[#f3f3f3] py-2.5 text-left">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-lg font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-bold">{p.name}</span>
+                              <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
+                            </span>
+                            <span className="shrink-0 rounded-full bg-[#fde7ef] px-3 py-1.5 text-xs font-bold text-[#E31C5F]">View</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="py-4 text-center text-sm text-[#717171]">No one found with that name or username.</p>}
+                </div>
+              )}
               <Head title="Personal Chats" href="/account/messages" link="New message" />
               {personalRows.length ? <ul>{personalRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : (
-                <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Message someone you met in a community, group or activity. Their chat appears here." href="/account/messages" cta="New message" />
+                <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Find people by name or @username in the search box above, add them as friends, and your chats appear here." href="/account/messages" cta="New message" />
               )}
             </section>
           ) : tab === 'requests' ? (
@@ -228,23 +267,18 @@ export function ChatsInbox() {
                 <>
                   <Head title={`My Communities (${communities?.length ?? 0})`} href="/experiences/communities" link="Find more" />
                   {communities === null ? <p className="py-4 text-sm text-[#717171]">Loading…</p> : communityRows.length ? (
-                    <ul>
+                    <ul className="grid gap-2.5">
                       {communityRows.map((c) => {
                         const chat = announcementsOf.get(c.id);
                         return (
-                          <li key={c.id} className="border-b border-[#f1f1f1] last:border-0">
-                            <Link href={`/chats/c/${c.slug}`} className="flex min-h-[4.75rem] items-center gap-3 py-3">
-                              <Thumb image={c.logo ?? c.image} initials={initialsOf(c.name)} square />
-                              <span className="min-w-0 flex-1">
-                                <span className="block truncate text-[1rem] font-bold">{c.name}</span>
-                                <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-[#5f5f5f]">
-                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" /></svg>
-                                  Announcements
-                                  {chat?.unread ? <><span aria-hidden>·</span><b className="font-bold text-[#222]">{chat.unread} new</b><span aria-hidden className="h-2 w-2 rounded-full bg-[#E31C5F]" /></> : <><span aria-hidden>·</span><span className="truncate">{c.groups} groups · {c.members.toLocaleString()} members</span></>}
-                                </span>
-                              </span>
-                              <Chevron />
-                            </Link>
+                          <li key={c.id}>
+                            {/* The same card as the Communities pages; opens the community's home inside Chats. */}
+                            <CommunityTile
+                              c={{ ...(c as unknown as CommunityTileData), href: `/chats/c/${c.slug}` }}
+                              action={chat?.unread ? (
+                                <Link href={`/chats/c/${c.slug}`} aria-label={`${chat.unread} new announcements`} className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] px-2 text-xs font-bold text-white">{chat.unread > 99 ? '99+' : chat.unread}</Link>
+                              ) : <Chevron />}
+                            />
                           </li>
                         );
                       })}

@@ -1,5 +1,6 @@
 'use client';
 
+import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
 import { AdminShell, Panel } from '@/components/admin/AdminShell';
@@ -22,7 +23,7 @@ export default function AdminGroupsPage() {
   const [contact, setContact] = useState<{ id: string; name: string | null; phone: string | null; creator: { name: string; email: string; username: string | null } | null; hasPassword: boolean } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   async function moderate(row: Row, action: 'restrict' | 'suspend' | 'restore') {
-    const reason = action === 'restore' ? undefined : window.prompt(`Why ${action} “${row.name}”? The group admins will see this.`);
+    const reason = action === 'restore' ? undefined : (await askText(`Why ${action} “${row.name}”? The group admins will see this.`));
     if (action !== 'restore' && !reason) return;
     try {
       await api.post(`/cc/groups/${row.id}/moderate`, { action, reason });

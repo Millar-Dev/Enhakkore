@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
@@ -59,13 +60,13 @@ function Communities() {
   const load = useCallback(() => api.get<{ items: C[] }>(`/cc/xp/communities?${new URLSearchParams({ ...(q ? { q } : {}), ...(parent ? { parent: parent.id } : {}) })}`).then((r) => setRows(r.items)).catch(() => setRows([])), [q, parent]);
   useEffect(() => { void load(); }, [load]);
   const status = async (c: C, s: string) => {
-    const reason = s === 'PUBLISHED' ? undefined : window.prompt(`Reason for ${s.toLowerCase()} (shown in the audit log):`) ?? undefined;
+    const reason = s === 'PUBLISHED' ? undefined : (await askText(`Reason for ${s.toLowerCase()} (shown in the audit log):`)) ?? undefined;
     try { await api.post(`/cc/xp/communities/${c.slug}/status`, { status: s, reason }); setMsg(`${c.name}: ${s.toLowerCase()}.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   const appoint = async (c: C) => {
-    const username = window.prompt(`Username of the member to appoint in ${c.name}:`);
+    const username = (await askText(`Username of the member to appoint in ${c.name}:`));
     if (!username) return;
-    const role = window.confirm('OK = Admin, Cancel = Moderator') ? 'ADMIN' : 'MODERATOR';
+    const role = (await askConfirm('OK = Admin, Cancel = Moderator')) ? 'ADMIN' : 'MODERATOR';
     try { await api.post(`/cc/xp/communities/${c.slug}/appoint`, { username, role }); setMsg(`@${username.replace(/^@/, '')} is now ${role.toLowerCase()} of ${c.name}.`); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   return (
@@ -87,10 +88,10 @@ function Communities() {
                   <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
                   <td className="flex flex-wrap gap-1 py-2">
                     <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
-                    <button type="button" onClick={async () => { const summary = window.prompt(`Short description of ${c.name} (shown on cards):`, c.summary ?? ''); if (summary === null) return; const description = window.prompt('Full description (About):', c.description ?? ''); if (description === null) return; try { await api.post(`/cc/xp/communities/${c.slug}/details`, { summary, description }); setMsg('Description saved.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Description</button>
-                    <button type="button" onClick={async () => { const url = window.prompt('Cover photo address (an uploaded photo, or a freely licensed one). Leave empty to let Enhakkore pick one automatically.', ''); if (url === null) return; const credit = url ? window.prompt('Photo credit (photographer and licence), if any:', '') ?? undefined : undefined; try { await api.post(`/cc/xp/communities/${c.slug}/cover`, { url, credit }); setMsg('Cover updated.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Cover photo</button>
+                    <button type="button" onClick={async () => { const summary = (await askText(`Short description of ${c.name} (shown on cards):`, c.summary ?? '')); if (summary === null) return; const description = (await askText('Full description (About):', c.description ?? '')); if (description === null) return; try { await api.post(`/cc/xp/communities/${c.slug}/details`, { summary, description }); setMsg('Description saved.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Description</button>
+                    <button type="button" onClick={async () => { const url = (await askText('Cover photo address (an uploaded photo, or a freely licensed one). Leave empty to let Enhakkore pick one automatically.', '')); if (url === null) return; const credit = url ? (await askText('Photo credit (photographer and licence), if any:', '')) ?? undefined : undefined; try { await api.post(`/cc/xp/communities/${c.slug}/cover`, { url, credit }); setMsg('Cover updated.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Cover photo</button>
                     {c.status === 'PUBLISHED' ? <button type="button" onClick={() => void status(c, 'SUSPENDED')} className="chip">Suspend</button> : <button type="button" onClick={() => void status(c, 'PUBLISHED')} className="chip">Restore</button>}
-                    <button type="button" onClick={() => { if (window.confirm(`Archive ${c.name}? It disappears from the site; nothing is deleted.`)) void status(c, 'ARCHIVED'); }} className="chip">Archive</button>
+                    <button type="button" onClick={async () => { if ((await askConfirm(`Archive ${c.name}? It disappears from the site; nothing is deleted.`))) void status(c, 'ARCHIVED'); }} className="chip">Archive</button>
                   </td>
                 </tr>
               ))}
@@ -111,8 +112,8 @@ function Suggestions() {
   const load = useCallback(() => api.get<{ items: S[] }>(`/cc/xp/suggestions${filter ? `?status=${filter}` : ''}`).then((r) => setRows(r.items)).catch(() => setRows([])), [filter]);
   useEffect(() => { void load(); }, [load]);
   const decide = async (s: S, decision: 'ACCEPT' | 'REJECT' | 'DUPLICATE') => {
-    const note = decision === 'ACCEPT' ? undefined : window.prompt('Note for the member (optional):') ?? undefined;
-    const name = decision === 'ACCEPT' ? window.prompt('Community name', s.name) ?? undefined : undefined;
+    const note = decision === 'ACCEPT' ? undefined : (await askText('Note for the member (optional):')) ?? undefined;
+    const name = decision === 'ACCEPT' ? (await askText('Community name', s.name)) ?? undefined : undefined;
     try { await api.post(`/cc/xp/suggestions/${s.id}`, { decision, note, name }); setMsg(decision === 'ACCEPT' ? `Created “${name ?? s.name}”.` : 'Done.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   return (
@@ -154,7 +155,7 @@ function Clubs() {
     try { if (edit.id) await api.patch(`/cc/xp/clubs/${edit.id}`, body); else await api.post('/cc/xp/clubs', body); setEdit(null); setMsg('Saved.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   const supporters = async (c: Club) => {
-    const list = window.prompt('Country groups to create (two-letter codes, comma separated), e.g. TZ, KE, NG, GB', 'TZ, KE, UG, NG');
+    const list = (await askText('Country groups to create (two-letter codes, comma separated), e.g. TZ, KE, NG, GB', 'TZ, KE, UG, NG'));
     if (list === null) return;
     try { const r = await api.post<{ slug: string; created: number }>(`/cc/xp/clubs/${c.id}/supporters`, { countries: list.split(/[,\s]+/).filter(Boolean) }); setMsg(`Supporter community ready (+${r.created} country groups).`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
@@ -200,7 +201,7 @@ function Nightlife() {
   const load = useCallback(() => api.get<{ items: G[] }>('/cc/xp/gatherings').then((r) => setRows(r.items)).catch(() => setRows([])), []);
   useEffect(() => { void load(); }, [load]);
   const moderate = async (g: G, status: string) => {
-    const note = status === 'PUBLISHED' ? undefined : window.prompt('Reason (sent to the host):') ?? undefined;
+    const note = status === 'PUBLISHED' ? undefined : (await askText('Reason (sent to the host):')) ?? undefined;
     try { await api.post(`/cc/xp/gatherings/${g.slug}/moderate`, { status, note }); setMsg('Done.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
   };
   return (

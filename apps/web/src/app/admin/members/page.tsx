@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
@@ -60,7 +61,7 @@ export default function MembersPage() {
                       className={detail.data.user.status === 'ACTIVE' ? btn.danger : btn.green}
                       onClick={async () => {
                         const next = detail.data.user.status === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-                        const reason = window.prompt(next === 'SUSPENDED' ? 'Reason for suspending (kept on record; they are signed out everywhere):' : 'Reason for reactivating:');
+                        const reason = (await askText(next === 'SUSPENDED' ? 'Reason for suspending (kept on record; they are signed out everywhere):' : 'Reason for reactivating:'));
                         if (!reason) return;
                         try {
                           await api.post(`/cc/people/members/${openId}/status`, { status: next, reason });
@@ -75,7 +76,7 @@ export default function MembersPage() {
                     <button
                       className={btn.secondary}
                       onClick={async () => {
-                        if (!window.confirm('Create a one-time password link for this member? Use it when they cannot receive the reset email. Send it only to them, privately. This is recorded.')) return;
+                        if (!(await askConfirm('Create a one-time password link for this member? Use it when they cannot receive the reset email. Send it only to them, privately. This is recorded.'))) return;
                         try {
                           const result = await api.post<{ link: string; expiresAt: string }>(`/cc/people/people/${openId}/password-link`);
                           setError(`One-time link (expires ${new Date(result.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}): ${result.link}`);

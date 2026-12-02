@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { ESPORTS_STATUS_LABELS, GAMING_PLATFORMS, PLAY_STYLES } from '@enhakkore/shared';
@@ -244,9 +245,9 @@ function GameFriends({ initialView }: { initialView: string | null }) {
               <span className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => messageFriend(row.member.id)} className="h-10 rounded-full bg-acacia-600 px-4 text-sm font-bold text-white">Message</button>
                 {row.member.username && <Link href={`/u/${row.member.username}`} className="inline-flex h-10 items-center rounded-full border border-line px-3 text-sm font-semibold">Profile</Link>}
-                <button type="button" onClick={() => window.confirm(`Remove ${name(row.member)} from your friends?`) && act(() => api.delete(`/social/friends/${row.id}`), 'Removed.')} className="h-10 rounded-full px-2 text-sm text-ink-muted underline">Remove</button>
-                <button type="button" onClick={() => window.confirm('Block this member?') && act(() => api.post('/community/blocks', { userId: row.member.id }), 'Blocked.')} className="h-10 rounded-full px-2 text-sm text-danger underline">Block</button>
-                <button type="button" onClick={() => { const reason = window.prompt('What is wrong?'); if (reason) void act(() => api.post('/community/reports', { targetType: 'USER', targetId: row.member.id, reason }), 'Reported. Thank you.'); }} className="h-10 rounded-full px-2 text-sm text-danger underline">Report</button>
+                <button type="button" onClick={async () => (await askConfirm(`Remove ${name(row.member)} from your friends?`)) && act(() => api.delete(`/social/friends/${row.id}`), 'Removed.')} className="h-10 rounded-full px-2 text-sm text-ink-muted underline">Remove</button>
+                <button type="button" onClick={async () => (await askConfirm('Block this member?')) && act(() => api.post('/community/blocks', { userId: row.member.id }), 'Blocked.')} className="h-10 rounded-full px-2 text-sm text-danger underline">Block</button>
+                <button type="button" onClick={async () => { const reason = (await askText('What is wrong?')); if (reason) void act(() => api.post('/community/reports', { targetType: 'USER', targetId: row.member.id, reason }), 'Reported. Thank you.'); }} className="h-10 rounded-full px-2 text-sm text-danger underline">Report</button>
               </span>
             </li>
           ))}

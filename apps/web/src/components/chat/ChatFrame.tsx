@@ -183,18 +183,22 @@ export function nameColour(name: string) {
 }
 
 /** One message bubble: mine on the right in soft pink with ticks, others on the left in white with a coloured name and their picture. */
-export function Bubble({ mine, author, authorName, avatar, time, children, onTap, tone, footer }: { mine: boolean; author?: ReactNode; authorName?: string; avatar?: ReactNode; time: string; children: ReactNode; onTap?: () => void; tone?: 'announcement'; footer?: ReactNode }) {
+export function Bubble({ mine, author, authorName, avatar, time, children, onTap, onAuthorTap, selected, tone, footer }: { mine: boolean; author?: ReactNode; authorName?: string; avatar?: ReactNode; time: string; children: ReactNode; onTap?: () => void; onAuthorTap?: () => void; selected?: boolean; tone?: 'announcement'; footer?: ReactNode }) {
   return (
     <div className={`mb-2 flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
-      {!mine && avatar !== undefined && <span className="mb-0.5 shrink-0">{avatar}</span>}
+      {!mine && avatar !== undefined && (onAuthorTap ? <button type="button" onClick={onAuthorTap} aria-label={`About ${authorName ?? 'this member'}`} className="mb-0.5 shrink-0 rounded-full">{avatar}</button> : <span className="mb-0.5 shrink-0">{avatar}</span>)}
       <div
         role={onTap ? 'button' : undefined}
         tabIndex={onTap ? 0 : undefined}
         onClick={onTap}
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
-        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${tone === 'announcement' ? 'bg-[#fff1c9] text-[#222]' : mine ? 'rounded-br-md bg-[#fcd9e6] text-[#1d1d1f]' : 'rounded-bl-md bg-white text-[#1d1d1f]'}`}
+        // Press and hold (or right-click) opens the message's options too.
+        onContextMenu={onTap ? (event) => { event.preventDefault(); onTap(); } : undefined}
+        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${selected ? 'ring-2 ring-[#E31C5F] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#fff1c9] text-[#222]' : mine ? 'rounded-br-md bg-[#fcd9e6] text-[#1d1d1f]' : 'rounded-bl-md bg-white text-[#1d1d1f]'}`}
       >
-        {author && !mine && <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</p>}
+        {author && !mine && (onAuthorTap ? (
+          <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</button>
+        ) : <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</p>)}
         <div className="whitespace-pre-line [overflow-wrap:anywhere]">{children}</div>
         <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#c2185b]' : 'text-[#8a8a8a]'}`}>
           {time}

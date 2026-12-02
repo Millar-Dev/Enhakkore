@@ -44,6 +44,7 @@ export default function AdminOverview() {
       {exploreOnly && <ExploreDesk />}
 
       {!exploreOnly && <>
+      {user?.role === 'ADMIN' && <OwnerPresence />}
       <Panel title="Quick actions" className="mb-5">
         <div className="flex flex-wrap gap-2">
           {can(user, 'activities.create') && <Link className={btn.gold} href="/admin/r/activities/new">+ Activity</Link>}
@@ -125,5 +126,34 @@ export default function AdminOverview() {
         </Panel>
       )}
     </AdminShell>
+  );
+}
+
+/**
+ * The owner is an owner of every community. Invisible: members see only the
+ * admins, and the owner's chat messages show as "Enhakkore". Visible: the
+ * owner shows as "Owner" in member lists and chats. Powers are the same.
+ */
+function OwnerPresence() {
+  const [state, setState] = useState<{ visible: boolean; communities: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.get<{ visible: boolean; communities: number }>('/cc/xp/owner-presence').then(setState).catch(() => undefined); }, []);
+  if (!state) return null;
+  async function toggle() {
+    setBusy(true);
+    try { const r = await api.post<{ visible: boolean }>('/cc/xp/owner-presence', { visible: !state!.visible }); setState((s) => s && { ...s, visible: r.visible }); } finally { setBusy(false); }
+  }
+  return (
+    <Panel title="Your presence in communities" className="mb-5">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{state.visible ? 'Visible — members see you as the Owner' : 'Invisible — members see only the admins'}</p>
+          <p className="mt-1 text-sm text-ink-muted">You own all {state.communities.toLocaleString()} communities. {state.visible ? 'You appear in member lists and your messages show your name.' : 'You are hidden from member and admin lists, and your messages in community chats show as “Enhakkore”.'} Your powers are the same either way.</p>
+        </div>
+        <button type="button" role="switch" aria-checked={state.visible} aria-label="Visible in communities" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-14 shrink-0 rounded-full transition ${state.visible ? 'bg-[#E31C5F]' : 'bg-[#cfcfcf]'}`}>
+          <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${state.visible ? 'left-7' : 'left-1'}`} />
+        </button>
+      </div>
+    </Panel>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
@@ -53,12 +54,12 @@ export default function PaymentsPage() {
   async function act(row: Row, action: 'verify' | 'approve' | 'reject') {
     let body: Record<string, unknown> = { action };
     if (action === 'approve') {
-      const amount = window.prompt(`Amount that actually arrived (${row.currency}). Approve only after checking your statement.`, String(row.amount));
+      const amount = (await askText(`Amount that actually arrived (${row.currency}). Approve only after checking your statement.`, String(row.amount)));
       if (!amount) return;
       body = { ...body, amount: Number(amount), method: /bank/i.test(row.methodName) ? 'BANK_TRANSFER' : 'MOBILE_MONEY' };
     }
     if (action === 'reject') {
-      const note = window.prompt('Reason (the traveller sees this):');
+      const note = (await askText('Reason (the traveller sees this):'));
       if (!note) return;
       body = { ...body, note };
     }

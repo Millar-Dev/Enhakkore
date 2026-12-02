@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { BRACKET_FORMATS, GAMING_PLATFORMS, ORGANISER_TYPES, TOURNAMENT_CATEGORIES } from '@enhakkore/shared';
@@ -263,7 +264,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
   }
   async function generate() {
     const confirmAgain = data?.matches.some((m) => m.status === 'COMPLETED');
-    if (confirmAgain && !window.confirm('Results exist already. Make the fixtures again and delete them?')) return;
+    if (confirmAgain && !(await askConfirm('Results exist already. Make the fixtures again and delete them?'))) return;
     await run(api.post(`/gaming/tournaments/${slug}/fixtures${confirmAgain ? '?confirm=yes' : ''}`), 'Fixtures made. Players were notified.');
   }
 
@@ -279,7 +280,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
           <button type="button" onClick={generate} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">{data.matches.length ? 'Make fixtures again' : 'Make the fixtures'}</button>
           <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_CLOSED' }), 'Registration closed.')} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Close registration</button>
           <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_OPEN' }), 'Registration open.')} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Reopen registration</button>
-          <button type="button" onClick={() => window.confirm(`Cancel ${title}? Players are told.`) && run(api.patch(`/gaming/tournaments/${slug}`, { status: 'CANCELLED' }), 'Cancelled.')} className="h-10 rounded-full border border-danger/30 bg-white px-4 font-semibold text-danger">Cancel tournament</button>
+          <button type="button" onClick={async () => (await askConfirm(`Cancel ${title}? Players are told.`)) && run(api.patch(`/gaming/tournaments/${slug}`, { status: 'CANCELLED' }), 'Cancelled.')} className="h-10 rounded-full border border-danger/30 bg-white px-4 font-semibold text-danger">Cancel tournament</button>
         </div>
       )}
       {data.matches.length === 0 ? <p className="mt-3 text-sm text-ink-muted">The fixtures appear here once the organiser makes them.</p> : (
@@ -327,7 +328,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
                               </form>
                             )}
                             {mine && m.status === 'COMPLETED' && !data.canManage && (
-                              <button type="button" onClick={() => { const reason = window.prompt('What is wrong with this result?'); if (reason) void run(api.post(`/gaming/matches/${m.id}/dispute`, { reason }), 'Dispute sent to the organiser.'); }} className="mt-1 text-xs text-danger underline">Dispute result</button>
+                              <button type="button" onClick={async () => { const reason = (await askText('What is wrong with this result?')); if (reason) void run(api.post(`/gaming/matches/${m.id}/dispute`, { reason }), 'Dispute sent to the organiser.'); }} className="mt-1 text-xs text-danger underline">Dispute result</button>
                             )}
                           </div>
                         );

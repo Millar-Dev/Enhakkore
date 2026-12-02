@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -100,7 +101,7 @@ function Organiser({ data, onChange }: { data: Data; onChange: () => Promise<voi
           <ul className="mt-2 divide-y divide-[#f0f0f0]">{data.fixtures.map((f) => <ResultEntry key={f.matchId} f={f} onSave={(h, a) => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { homeScore: h, awayScore: a, status: 'FINISHED' }), 'Result saved.')} onLive={() => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { status: 'LIVE' }), 'Marked live.')} onGoal={(side, delta) => run(() => api.post(`/community/sports/competitions/${slug}/matches/${f.matchId}/score`, { side, delta }), delta > 0 ? 'Goal added — viewers see it now.' : 'Score corrected.')} />)}</ul>
         </div>
       )}
-      <button type="button" className="text-sm font-semibold text-[#717171] underline" onClick={() => { if (window.confirm('Mark the competition as completed?')) void run(() => api.patch(`/community/sports/competitions/${slug}`, { status: 'COMPLETED' }), 'Marked completed.'); }}>Mark competition completed</button>
+      <button type="button" className="text-sm font-semibold text-[#717171] underline" onClick={async () => { if ((await askConfirm('Mark the competition as completed?'))) void run(() => api.patch(`/community/sports/competitions/${slug}`, { status: 'COMPLETED' }), 'Marked completed.'); }}>Mark competition completed</button>
     </section>
   );
 }

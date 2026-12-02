@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -69,7 +70,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
     }
   };
   const leave = async () => {
-    if (!window.confirm(isGroup ? 'Leave this group?' : 'Leave this community and its groups?')) return;
+    if (!(await askConfirm(isGroup ? 'Leave this group?' : 'Leave this community and its groups?'))) return;
     setBusy(true);
     try { await api.post(`/community/xp/communities/${c.slug}/leave`, {}); await refresh(); } finally { setBusy(false); }
   };
@@ -395,7 +396,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
                   {canMakeAdmin && sheet.role === 'ADMIN' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer an admin.`)} className="w-full px-5 py-3.5 text-left">Dismiss as admin</button></li>}
                   {sheet.role === 'MEMBER' && <li><button type="button" onClick={() => void act(sheet.id, 'MODERATOR', `${sheet.name} is now a moderator.`)} className="w-full px-5 py-3.5 text-left">Make moderator</button></li>}
                   {sheet.role === 'MODERATOR' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer a moderator.`)} className="w-full px-5 py-3.5 text-left">Dismiss as moderator</button></li>}
-                  <li><button type="button" onClick={() => { if (window.confirm(`Remove ${sheet.name} from ${data.community.name}?`)) void act(sheet.id, 'REMOVE', `${sheet.name} was removed.`); }} className="w-full px-5 py-3.5 text-left font-semibold text-[#c13515]">Remove {sheet.name.split(' ')[0]}</button></li>
+                  <li><button type="button" onClick={async () => { if ((await askConfirm(`Remove ${sheet.name} from ${data.community.name}?`))) void act(sheet.id, 'REMOVE', `${sheet.name} was removed.`); }} className="w-full px-5 py-3.5 text-left font-semibold text-[#c13515]">Remove {sheet.name.split(' ')[0]}</button></li>
                 </>
               )}
               <li><button type="button" onClick={() => setSheet(null)} className="w-full px-5 py-3.5 text-left text-[#717171]">Cancel</button></li>

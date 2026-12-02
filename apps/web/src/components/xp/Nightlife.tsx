@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -304,7 +305,7 @@ function NotifyToggle({ slug, code, initial }: { slug: string; code?: string; in
 function ReportLinks({ slug }: { slug: string }) {
   const [sent, setSent] = useState('');
   const report = async (about: 'LISTING' | 'HOST') => {
-    const reason = window.prompt(about === 'HOST' ? 'Why are you reporting the host?' : 'What is wrong with this listing?');
+    const reason = (await askText(about === 'HOST' ? 'Why are you reporting the host?' : 'What is wrong with this listing?'));
     if (!reason || reason.trim().length < 3) return;
     await api.post(`/community/xp/gatherings/${slug}/report`, { about, reason: reason.trim().slice(0, 120) }).then(() => setSent('Thank you. Moderators will review it.')).catch(() => setSent('Could not send the report.'));
   };
@@ -365,7 +366,7 @@ function HostTools({ data, onChange }: { data: Gathering; onChange: () => Promis
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => void patch({ chatEnabled: !g.chatEnabled })} className={SECONDARY}>{g.chatEnabled ? 'Turn chat off' : 'Turn chat on'}</button>
-        {g.status === 'PUBLISHED' && <button type="button" onClick={() => { if (window.confirm('Cancel this experience? Guests will be told.')) void patch({ status: 'CANCELLED' }); }} className="inline-flex min-h-11 items-center rounded-full border border-[#c13515] px-5 text-sm font-bold text-[#c13515]">Cancel experience</button>}
+        {g.status === 'PUBLISHED' && <button type="button" onClick={async () => { if ((await askConfirm('Cancel this experience? Guests will be told.'))) void patch({ status: 'CANCELLED' }); }} className="inline-flex min-h-11 items-center rounded-full border border-[#c13515] px-5 text-sm font-bold text-[#c13515]">Cancel experience</button>}
         {g.status === 'CANCELLED' && <button type="button" onClick={() => void patch({ status: 'PUBLISHED' })} className={SECONDARY}>Restore</button>}
       </div>
     </section>

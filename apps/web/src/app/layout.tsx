@@ -7,6 +7,7 @@ import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
+import { AskSheetHost } from '@/components/ui/AskSheet';
 import './globals.css';
 
 const jakarta = Plus_Jakarta_Sans({
@@ -77,6 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <OnboardingGate />
           {children}
         </SessionProvider>
+        <AskSheetHost />
       </body>
     </html>
   );

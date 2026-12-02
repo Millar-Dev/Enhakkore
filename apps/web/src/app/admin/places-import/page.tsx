@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
@@ -68,7 +69,7 @@ function Importer() {
   const importChosen = async () => {
     const refs = [...chosen].slice(0, 200);
     if (!refs.length) return;
-    if (!window.confirm(`Import ${refs.length} places as drafts? Nothing is public until your team checks each one with the business.`)) return;
+    if (!(await askConfirm(`Import ${refs.length} places as drafts? Nothing is public until your team checks each one with the business.`))) return;
     setBusy(true);
     try {
       const result = await api.post<{ created: { name: string; photo: boolean }[]; skipped: { name: string }[] }>('/cc/places-import/import', { country: form.country, city: form.city, refs, withPhotos });

@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -20,7 +21,7 @@ export function StudyGroupManage({ slug }: { slug: string }) {
   if (!data) return null;
   const isAdmin = data.viewerRole === 'ADMIN' || data.viewerRole === 'STAFF';
   const act = async (member: Member, action: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+    if (confirmText && !(await askConfirm(confirmText))) return;
     try {
       await api.post(`/community/study-groups/${slug}/members/${member.userId}`, { action });
       load();

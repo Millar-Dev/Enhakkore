@@ -5,29 +5,36 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
 
 interface Card { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups?: number; region?: string | null; summary?: string | null; accessType?: string; mine?: boolean }
+interface Person { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; role: string }
 interface Detail {
   community: Card & { description: string | null; rules: string | null; kind?: string };
   groups: Card[];
   announcements: { id: string; title: string; body: string; createdAt: string }[];
   activities: { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null; host: string | null }[];
-  viewer: { isMember: boolean; status: string | null; canManage: boolean } | null;
+  viewer: { isMember: boolean; status: string | null; role: string | null; canManage: boolean; isStaff?: boolean } | null;
+  team?: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[];
 }
 
 const date = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', '');
 
 /**
- * One community inside Chats: cover, logo and name, then three tabs —
- * Announcements (news, upcoming activities, guidelines), Chat (the community's
- * conversation) and Groups (join or open the local groups).
+ * One community inside Chats: cover, logo and name, then four tabs —
+ * Members (tap someone for Add friend, and admin options), Announcements
+ * (news, upcoming activities, guidelines), Chat (the community's
+ * conversation) and Groups (my groups, more groups, create a new group).
  */
 export function CommunityChatHome({ slug }: { slug: string }) {
   const router = useRouter();
-  const { status } = useSession();
+  const { status, user } = useSession();
   const [d, setD] = useState<Detail | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'news' | 'groups'>('news');
+  const [tab, setTab] = useState<'members' | 'news' | 'groups'>('news');
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [peopleError, setPeopleError] = useState('');
+  const [picked, setPicked] = useState<SheetMember | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -37,6 +44,11 @@ export function CommunityChatHome({ slug }: { slug: string }) {
     try { setD(await api.get<Detail>(`/public/xp/communities/${slug}`)); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not load this community.'); }
   }, [slug]);
   useEffect(() => { if (status !== 'loading') void load(); }, [load, status]);
+  const loadPeople = useCallback(async () => {
+    setPeopleError('');
+    try { setPeople((await api.get<{ items: Person[] }>(`/community/xp/communities/${slug}/people`)).items); } catch (e) { setPeople([]); setPeopleError(e instanceof ApiError ? e.message : 'Could not load the members.'); }
+  }, [slug]);
+  useEffect(() => { if (tab === 'members' && people === null && status === 'authenticated') void loadPeople(); }, [tab, people, status, loadPeople]);
 
   async function join(target: Card, self = false) {
     if (status !== 'authenticated') return router.push(`/signin?next=/chats/c/${slug}`);
@@ -56,7 +68,13 @@ export function CommunityChatHome({ slug }: { slug: string }) {
   const member = !!d.viewer?.isMember;
   const kindLabel = c.kind === 'GROUP' ? 'Group' : 'Community';
   const needle = q.trim().toLowerCase();
-  const groups = d.groups.filter((g) => !needle || `${g.name} ${g.region ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => Number(!!b.mine) - Number(!!a.mine) || a.name.localeCompare(b.name));
+  const groups = d.groups.filter((g) => !needle || `${g.name} ${g.region ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => a.name.localeCompare(b.name));
+  const myGroups = groups.filter((g) => g.mine);
+  const moreGroups = groups.filter((g) => !g.mine);
+  const canCreateGroup = c.kind !== 'GROUP';
+  const createHref = status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`;
+  const ROLE_ORDER: Record<string, number> = { OWNER: 0, ADMIN: 1, MODERATOR: 2, MEMBER: 3 };
+  const memberList = (people ?? []).filter((p) => !needle || `${p.name} ${p.username ?? ''} ${p.city ?? ''}`.toLowerCase().includes(needle)).sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || a.name.localeCompare(b.name));
   const chatHref = `/account/chats/open?type=COMMUNITY&id=${c.id}`;
 
   return (
@@ -94,21 +112,51 @@ export function CommunityChatHome({ slug }: { slug: string }) {
         {c.description && <p className="mt-4 text-[0.9375rem] leading-relaxed text-[#333]">{c.description}</p>}
         {note && <p role="status" className="mt-3 rounded-xl bg-[#ecfbf1] px-3 py-2 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
 
-        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-3 gap-2 rounded-3xl bg-[#f6f5f7] p-1.5">
+        <div role="tablist" aria-label="Community" className="mt-5 grid grid-cols-4 gap-1.5 rounded-3xl bg-[#f6f5f7] p-1.5">
+          <TabButton on={tab === 'members'} onClick={() => { setTab('members'); setQ(''); }} label="Members" icon="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM2 21a7 7 0 0 1 14 0M16 3.5a4 4 0 0 1 0 7.5M22 21a7 7 0 0 0-4-6.3" />
           <TabButton on={tab === 'news'} onClick={() => setTab('news')} label="Announcements" icon="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1ZM15 9a3 3 0 0 1 0 6M18 6a7 7 0 0 1 0 12" />
           {member ? (
-            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.8125rem] font-semibold text-[#333] hover:bg-white">
+            <Link href={chatHref} role="tab" aria-selected={false} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.6875rem] font-semibold tracking-tight text-[#333] hover:bg-white">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </Link>
           ) : (
-            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.8125rem] font-semibold text-[#999]">
+            <button type="button" role="tab" aria-selected={false} onClick={() => setNote('Join the community to chat with its members.')} className="flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-[1.25rem] text-[0.6875rem] font-semibold tracking-tight text-[#999]">
               <Icon d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12ZM8.5 12h.01M12 12h.01M15.5 12h.01" />Chat
             </button>
           )}
-          <TabButton on={tab === 'groups'} onClick={() => setTab('groups')} label="Groups" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
+          <TabButton on={tab === 'groups'} onClick={() => { setTab('groups'); setQ(''); }} label="Groups" icon="m12 3 9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5" />
         </div>
 
-        {tab === 'news' ? (
+        {tab === 'members' && (
+          <div className="mt-3">
+            {status !== 'authenticated' ? (
+              <p className="py-8 text-center text-sm text-[#717171]"><Link href={`/signin?next=/chats/c/${slug}`} className="font-bold text-[#E31C5F] underline">Sign in</Link> to see who is in this {kindLabel.toLowerCase()}.</p>
+            ) : people === null ? <p className="py-8 text-center text-sm text-[#717171]">Loading members…</p> : peopleError ? <p className="py-8 text-center text-sm text-[#717171]">{peopleError}</p> : (
+              <>
+                {people.length > 8 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members by name or @username" aria-label="Search members" className="mb-2 h-11 w-full rounded-full bg-[#f6f5f7] px-4 text-sm outline-none" />}
+                <p className="px-1 pb-1 pt-2 text-[0.8125rem] font-semibold text-[#717171]">{c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'}{people.length < c.members ? ' · some keep their profile private' : ''}</p>
+                {!memberList.length ? <p className="py-8 text-center text-sm text-[#717171]">No members to show.</p> : (
+                  <ul>
+                    {memberList.map((p) => (
+                      <li key={p.id}>
+                        <button type="button" onClick={() => setPicked({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl, role: p.role })} className="flex min-h-[4rem] w-full items-center gap-3 border-b border-[#f1f1f1] py-2.5 text-left last:border-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-bold">{p.name}{p.id === user?.id ? ' (you)' : ''}</span>
+                            <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, p.city].filter(Boolean).join(' · ') || 'Member'}</span>
+                          </span>
+                          {p.role !== 'MEMBER' && <span className="shrink-0 rounded-full bg-[#fde7ef] px-2.5 py-0.5 text-[0.6875rem] font-bold text-[#E31C5F]">{p.role === 'OWNER' ? 'Owner' : p.role === 'ADMIN' ? 'Admin' : 'Moderator'}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        )}
+        {tab === 'news' && (
           <ul className="mt-2">
             {d.activities.map((a) => (
               <Row key={a.id} href={a.href} icon="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4" title={a.title} meta={[a.startsAt ? date(a.startsAt) : 'Ongoing', a.where].filter(Boolean).join(' · ')} />
@@ -138,32 +186,47 @@ export function CommunityChatHome({ slug }: { slug: string }) {
             {member && <Row href={chatHref} icon="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" title="Open the community chat" meta="Messages from members and admins" />}
             {!d.activities.length && !d.announcements.length && !c.rules && <p className="py-8 text-center text-sm text-[#717171]">No announcements yet. Admins’ news and upcoming activities will show here.</p>}
           </ul>
-        ) : (
+        )}
+        {tab === 'groups' && (
           <div className="mt-3">
+            {canCreateGroup && (
+              <Link href={createHref} className="mb-3 flex min-h-[3.75rem] items-center gap-3 rounded-2xl border-2 border-dashed border-[#f4b6cb] bg-[#fff6f9] px-3 py-2">
+                <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E31C5F] text-2xl font-bold text-white">＋</span>
+                <span className="min-w-0 flex-1"><span className="block font-bold text-[#E31C5F]">Create new group</span><span className="block truncate text-[0.8125rem] text-[#666]">For your area, school or team — you become its admin</span></span>
+              </Link>
+            )}
             {d.groups.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="mb-2 h-11 w-full rounded-full bg-[#f6f5f7] px-4 text-sm outline-none" />}
-            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">This community has no groups yet.</p> : (
-              <ul>
-                {groups.map((g) => (
-                  <li key={g.id} className="flex min-h-[4.5rem] items-center gap-3 border-b border-[#f1f1f1] py-3 last:border-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {g.logo ?? g.image ? <img src={(g.logo ?? g.image)!} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f3e8f5] text-lg">👥</span>}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-bold">{g.name}</p>
-                      <p className="truncate text-[0.8125rem] text-[#666]">{[g.region, `${g.members.toLocaleString()} ${g.members === 1 ? 'member' : 'members'}`].filter(Boolean).join(' · ')}</p>
-                    </div>
-                    {g.mine ? (
-                      <Link href={`/account/chats/open?type=COMMUNITY&id=${g.id}`} className="inline-flex h-9 items-center rounded-full bg-[#fde7ef] px-4 text-xs font-bold text-[#E31C5F]">Open chat</Link>
-                    ) : (
-                      <button type="button" disabled={busy === g.slug} onClick={() => void join(g)} className="inline-flex h-9 items-center rounded-full bg-[#E31C5F] px-4 text-xs font-bold text-white">{busy === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join'}</button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+            {!d.groups.length ? <p className="py-8 text-center text-sm text-[#717171]">This community has no groups yet. Be the first to create one.</p> : (
+              <>
+                <h2 className="px-1 pb-1 pt-3 text-[0.9375rem] font-extrabold">My groups <span className="font-semibold text-[#999]">({myGroups.length})</span></h2>
+                {myGroups.length ? <ul>{myGroups.map((g) => <GroupRow key={g.id} g={g} busy={busy === g.slug} onJoin={() => void join(g)} />)}</ul> : <p className="px-1 pb-3 text-sm text-[#717171]">You have not joined a group here yet.</p>}
+                <h2 className="px-1 pb-1 pt-4 text-[0.9375rem] font-extrabold">More groups <span className="font-semibold text-[#999]">({moreGroups.length})</span></h2>
+                {moreGroups.length ? <ul>{moreGroups.map((g) => <GroupRow key={g.id} g={g} busy={busy === g.slug} onJoin={() => void join(g)} />)}</ul> : <p className="px-1 pb-3 text-sm text-[#717171]">{needle ? 'No other groups match.' : 'You are in every group here.'}</p>}
+              </>
             )}
           </div>
         )}
+        <MemberSheet member={picked} onClose={() => setPicked(null)} meId={user?.id} community={{ slug: c.slug, name: c.name, myRole: d.viewer?.isMember ? d.viewer.role : null, isStaff: d.viewer?.isStaff }} onChanged={() => { void loadPeople(); void load(); }} />
       </div>
     </div>
+  );
+}
+
+function GroupRow({ g, busy, onJoin }: { g: Card; busy: boolean; onJoin: () => void }) {
+  return (
+    <li className="flex min-h-[4.5rem] items-center gap-3 border-b border-[#f1f1f1] py-3 last:border-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {g.logo ?? g.image ? <img src={(g.logo ?? g.image)!} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#f3e8f5] text-lg">👥</span>}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-bold">{g.name}</p>
+        <p className="truncate text-[0.8125rem] text-[#666]">{[g.region, `${g.members.toLocaleString()} ${g.members === 1 ? 'member' : 'members'}`].filter(Boolean).join(' · ')}</p>
+      </div>
+      {g.mine ? (
+        <Link href={`/account/chats/open?type=COMMUNITY&id=${g.id}`} className="inline-flex h-9 items-center rounded-full bg-[#fde7ef] px-4 text-xs font-bold text-[#E31C5F]">Open chat</Link>
+      ) : (
+        <button type="button" disabled={busy} onClick={onJoin} className="inline-flex h-9 items-center rounded-full bg-[#E31C5F] px-4 text-xs font-bold text-white">{busy ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join'}</button>
+      )}
+    </li>
   );
 }
 

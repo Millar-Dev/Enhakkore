@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
@@ -33,7 +34,7 @@ export default function AnnouncementsPage() {
   }, [form.kind, form.value]);
 
   const send = async () => {
-    if (!window.confirm(`Send “${form.title}” to ${reach ?? 'this audience'}? Members get it in their notifications straight away.`)) return;
+    if (!(await askConfirm(`Send “${form.title}” to ${reach ?? 'this audience'}? Members get it in their notifications straight away.`))) return;
     setBusy(true);
     try {
       const result = await api.post<{ recipients: number }>('/cc/announcements', { title: form.title, body: form.body, link: form.link, type: form.type, audience });
@@ -47,7 +48,7 @@ export default function AnnouncementsPage() {
     }
   };
   const saveTemplate = async () => {
-    const name = window.prompt('Template name');
+    const name = (await askText('Template name'));
     if (!name || !data) return;
     await api.put('/cc/announcements/templates', [...data.templates.filter((t) => t.name !== name), { name, title: form.title, body: form.body, type: form.type }]).then(() => setMessage('Template saved.')).catch((e) => setMessage(e instanceof ApiError ? e.message : 'Could not save.'));
     await reload();
@@ -89,7 +90,7 @@ export default function AnnouncementsPage() {
                   <span className="font-semibold">{row.title}</span>{row.status === 'WITHDRAWN' && <span className="ml-2 rounded-full bg-danger-soft px-2 text-xs text-danger">Withdrawn</span>}
                   <span className="block text-xs text-ink-muted">{row.audienceLabel} · {new Date(row.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {row.inApp} in inboxes · {row.opened} opened</span>
                 </span>
-                {row.status !== 'WITHDRAWN' && <button type="button" className={btn.secondary} onClick={async () => { if (!window.confirm('Withdraw it from every inbox? A push already shown on a phone cannot be recalled.')) return; await api.post(`/cc/announcements/${row.id}/withdraw`).catch(() => undefined); await reload(); }}>Withdraw</button>}
+                {row.status !== 'WITHDRAWN' && <button type="button" className={btn.secondary} onClick={async () => { if (!(await askConfirm('Withdraw it from every inbox? A push already shown on a phone cannot be recalled.'))) return; await api.post(`/cc/announcements/${row.id}/withdraw`).catch(() => undefined); await reload(); }}>Withdraw</button>}
               </li>
             ))}
           </ul>

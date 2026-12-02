@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { api } from '@/lib/api';
@@ -53,7 +54,7 @@ export default function SecurityPage() {
                 {can(user, 'security.edit') && !row.current && (
                   <div className="flex gap-2">
                     <button className={btn.secondary} onClick={async () => { await api.post(`/cc/people/security/sessions/${row.id}/revoke`); await sessions.reload(); }}>Sign out</button>
-                    <button className={btn.danger} onClick={async () => { if (window.confirm(`Sign ${row.user.name} out on every device?`)) { await api.post(`/cc/people/security/users/${row.user.id}/revoke-all`); await sessions.reload(); } }}>Everywhere</button>
+                    <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Sign ${row.user.name} out on every device?`))) { await api.post(`/cc/people/security/users/${row.user.id}/revoke-all`); await sessions.reload(); } }}>Everywhere</button>
                   </div>
                 )}
               </li>

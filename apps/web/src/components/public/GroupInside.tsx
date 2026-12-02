@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -87,7 +88,7 @@ function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; 
                 <button key={value} type="button" onClick={() => api.post(`/community/groups/${slug}/sessions/${s.id}/rsvp`, { status: value }).then(load)} className={`chip ${s.myRsvp === value ? 'chip-active' : ''}`}>{value === 'GOING' ? 'Going' : value === 'MAYBE' ? 'Maybe' : 'Can’t go'}</button>
               ))}
               <span className="text-xs text-ink-muted">{s.going} going · {s.maybe} maybe · reminder an hour before</span>
-              {manager && <button type="button" onClick={() => window.confirm('Cancel this session? Members who replied are told.') && api.delete(`/community/groups/${slug}/sessions/${s.id}`).then(load)} className="text-xs text-danger underline">Cancel</button>}
+              {manager && <button type="button" onClick={async () => (await askConfirm('Cancel this session? Members who replied are told.')) && api.delete(`/community/groups/${slug}/sessions/${s.id}`).then(load)} className="text-xs text-danger underline">Cancel</button>}
             </div>
           </li>
         ))}
@@ -146,7 +147,7 @@ function Resources({ slug, manager }: { slug: string; manager: boolean }) {
           <li key={r.id} className="rounded-xl border border-line bg-white p-4 text-sm">
             <p className="flex items-start justify-between gap-2">
               <span className="font-semibold">{r.kind === 'NOTE' ? '📝' : r.kind === 'LINK' ? '🔗' : '📄'} {r.url ? <a href={r.url} target="_blank" rel="noreferrer noopener" className="underline">{r.title}</a> : r.title}</span>
-              {(r.mine || manager) && <button type="button" onClick={() => window.confirm('Remove this?') && api.delete(`/community/groups/${slug}/resources/${r.id}`).then(load)} className="shrink-0 text-xs text-danger underline">Remove</button>}
+              {(r.mine || manager) && <button type="button" onClick={async () => (await askConfirm('Remove this?')) && api.delete(`/community/groups/${slug}/resources/${r.id}`).then(load)} className="shrink-0 text-xs text-danger underline">Remove</button>}
             </p>
             {r.body && <details className="mt-1"><summary className="cursor-pointer text-acacia-700">Read note</summary><p className="mt-1 whitespace-pre-line text-ink-soft">{r.body}</p></details>}
             <p className="mt-1 text-xs text-ink-muted">{r.author} · {new Date(r.createdAt).toLocaleDateString('en-GB')}</p>

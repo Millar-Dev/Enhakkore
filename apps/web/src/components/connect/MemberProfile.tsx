@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from '@/components/ui';
@@ -85,7 +86,7 @@ export function MemberProfile({ id }: { id: string }) {
         <div className="mt-8 flex flex-wrap gap-3 border-t border-line pt-5 text-sm">
           <button
             onClick={async () => {
-              if (!window.confirm(`Block ${member.name}? You will no longer see each other on Enhakkore.`)) return;
+              if (!(await askConfirm(`Block ${member.name}? You will no longer see each other on Enhakkore.`))) return;
               await api.post('/community/blocks', { userId: member.id });
               setNotice('Blocked. You will no longer see each other.');
               setMember(null);
@@ -96,7 +97,7 @@ export function MemberProfile({ id }: { id: string }) {
           </button>
           <button
             onClick={async () => {
-              const reason = window.prompt('Why are you reporting this member?');
+              const reason = (await askText('Why are you reporting this member?'));
               if (!reason) return;
               try {
                 await api.post('/community/reports', { targetType: 'USER', targetId: member.id, reason: reason.slice(0, 120) });

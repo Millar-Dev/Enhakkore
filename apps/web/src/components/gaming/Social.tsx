@@ -1,5 +1,6 @@
 'use client';
 
+import { askConfirm } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { GAMING_PLATFORMS, GAMING_SESSION_TYPES } from '@enhakkore/shared';
@@ -130,7 +131,7 @@ export function SessionDetail({ slug }: { slug: string }) {
       {message && <p className="mt-4 rounded-xl bg-sand p-3 text-sm">{message}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
         {status !== 'authenticated' ? <SignInPrompt next={`/experiences/gaming/sessions/${slug}`} text="Sign in to join this session." /> : s.mine ? (
-          s.status !== 'CANCELLED' && <button type="button" onClick={() => window.confirm('Cancel this session? Players are told.') && run(`/gaming/sessions/${slug}/cancel`)} className="h-11 rounded-full border border-danger/30 px-5 text-sm font-semibold text-danger">Cancel session</button>
+          s.status !== 'CANCELLED' && <button type="button" onClick={async () => (await askConfirm('Cancel this session? Players are told.')) && run(`/gaming/sessions/${slug}/cancel`)} className="h-11 rounded-full border border-danger/30 px-5 text-sm font-semibold text-danger">Cancel session</button>
         ) : s.joinedByMe ? (
           <button type="button" onClick={() => run(`/gaming/sessions/${slug}/leave`)} className="h-11 rounded-full border border-line px-5 text-sm font-semibold">Leave</button>
         ) : s.status === 'OPEN' ? (
@@ -350,7 +351,7 @@ export function InvitePage({ id }: { id: string }) {
       <InviteCard invite={invite} busy={busy} onAccept={() => respond(true)} onDecline={() => respond(false)} />
       {invite.isRequester && (
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
-          {invite.status === 'OPEN' && <button type="button" onClick={() => window.confirm('Cancel this invitation?') && api.post(`/gaming/invites/${id}/cancel`).then(load)} className="h-10 rounded-full border border-line px-4 font-semibold">Cancel invitation</button>}
+          {invite.status === 'OPEN' && <button type="button" onClick={async () => (await askConfirm('Cancel this invitation?')) && api.post(`/gaming/invites/${id}/cancel`).then(load)} className="h-10 rounded-full border border-line px-4 font-semibold">Cancel invitation</button>}
           {invite.kind === 'EXTERNAL' && invite.linkActive && <button type="button" onClick={() => api.post(`/gaming/invites/${id}/revoke-link`).then(() => { setMessage('The link no longer works.'); void load(); })} className="h-10 rounded-full border border-line px-4 font-semibold">Stop the link working</button>}
         </div>
       )}
