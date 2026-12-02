@@ -22,6 +22,17 @@ export function attachRealtime(server: HttpServer) {
     path: '/realtime',
   });
 
+  // Live scores: public (no sign-in). Clients watch rooms such as "live:football",
+  // "match:football:123" or "local:arusha-cup"; the server pushes changes.
+  io.of('/sports').on('connection', (socket) => {
+    socket.on('watch', (name: unknown) => {
+      if (typeof name === 'string' && /^(live:[a-z-]+|match:[a-z-]+:\d{1,12}|local:[a-z0-9-]{1,120})$/.test(name) && socket.rooms.size < 12) socket.join(name);
+    });
+    socket.on('unwatch', (name: unknown) => {
+      if (typeof name === 'string') socket.leave(name);
+    });
+  });
+
   io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token as string | undefined;
     if (!token) return next(new Error('unauthorized'));
@@ -86,4 +97,14 @@ export async function removeFromConversation(conversationId: string, userId: str
 
 function room(conversationId: string): string {
   return `conversation:${conversationId}`;
+}
+
+/** Rooms someone is watching on the live-scores channel. */
+export function watchedSportsRooms(): string[] {
+  if (!io) return [];
+  return [...io.of('/sports').adapter.rooms.entries()].filter(([name, members]) => !members.has(name) && members.size > 0).map(([name]) => name);
+}
+
+export function emitSports(roomName: string, event: string, payload: unknown) {
+  io?.of('/sports').to(roomName).emit(event, payload);
 }

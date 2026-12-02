@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
-import { allLeagues, fixturesOn, leagueOverview, liveFixtures, searchTeams, sportsConnected, SportsUnavailable, standings, team } from '../services/liveSports';
+import { allLeagues, fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
 
 /**
  * Teams & Clubs — live sporting information (scores, fixtures, results,
@@ -54,3 +54,27 @@ sportsPublic.get(
   }),
 );
 sportsPublic.get('/sports/search', guarded(async (req) => ({ teams: await searchTeams(String(req.query.q ?? '')) })));
+
+/** One football match in detail: score, minute, events, lineups, statistics (also pushed live over the socket). */
+sportsPublic.get(
+  '/sports/match/:id',
+  guarded(async (req) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw ApiError.notFound();
+    const d = await matchDetail(id);
+    if (!d) throw ApiError.notFound('That match was not found.');
+    return d;
+  }),
+);
+
+/** Sports covered besides football. */
+sportsPublic.get('/sports/sports', route(async (_req, res) => res.json({ connected: sportsConnected(), items: [{ key: 'football', label: 'Football' }, ...Object.entries(OTHER_SPORTS).map(([key, v]) => ({ key, label: v.label }))] })));
+
+const sportOf = (s: string | undefined) => {
+  if (!s || !sportKnown(s)) throw ApiError.notFound('That sport is not covered.');
+  return s;
+};
+sportsPublic.get('/sports/s/:sport/live', guarded(async (req) => ({ items: await sportLive(sportOf(req.params.sport)) })));
+sportsPublic.get('/sports/s/:sport/games', guarded(async (req) => ({ date: day(req.query.date), items: await sportGamesOn(sportOf(req.params.sport), day(req.query.date), { all: req.query.all === '1', league: typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined }) })));
+sportsPublic.get('/sports/s/:sport/leagues', guarded(async (req) => ({ items: await sportLeagues(sportOf(req.params.sport)) })));
+sportsPublic.get('/sports/s/:sport/standings/:slug', guarded(async (req) => sportStandings(sportOf(req.params.sport), req.params.slug!)));

@@ -9,6 +9,7 @@ import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notifyStaff } from '../services/notifications';
 import { allLeagues, fixturesOn, sportsConnected, type Fixture } from '../services/liveSports';
+import { emitSports } from '../realtime/socket';
 
 /**
  * Leagues & Competitions: local competitions run on Enhakkore (club cups,
@@ -235,8 +236,31 @@ localSportsMember.patch(
     const m = await prisma.sportsCompetitionMatch.findFirst({ where: { id: req.params.matchId, competitionId: c.id } });
     if (!m) throw ApiError.notFound();
     if (input.status === 'FINISHED' && ((input.homeScore ?? m.homeScore) === null || (input.awayScore ?? m.awayScore) === null)) throw ApiError.badRequest('Enter both scores to finish the match.');
-    await prisma.sportsCompetitionMatch.update({ where: { id: m.id }, data: { ...(input.homeScore !== undefined ? { homeScore: input.homeScore } : {}), ...(input.awayScore !== undefined ? { awayScore: input.awayScore } : {}), ...(input.status ? { status: input.status } : {}), ...(input.kickoffAt ? { kickoffAt: new Date(input.kickoffAt) } : {}), ...(input.venue !== undefined ? { venue: input.venue || null } : {}) } });
+    const updated = await prisma.sportsCompetitionMatch.update({ where: { id: m.id }, data: { ...(input.homeScore !== undefined ? { homeScore: input.homeScore } : {}), ...(input.awayScore !== undefined ? { awayScore: input.awayScore } : {}), ...(input.status ? { status: input.status } : {}), ...(input.kickoffAt ? { kickoffAt: new Date(input.kickoffAt) } : {}), ...(input.venue !== undefined ? { venue: input.venue || null } : {}) }, include: MATCH_INCLUDE });
+    // Everyone watching the competition sees the new score at once.
+    const fx = { ...localFixture(updated), matchId: updated.id };
+    const goal = (updated.homeScore ?? 0) > (m.homeScore ?? 0) || (updated.awayScore ?? 0) > (m.awayScore ?? 0);
+    emitSports(`local:${c.slug}`, 'local', { match: fx, goal });
+    emitSports('live:local', 'scores', { sport: 'local', items: [fx], changed: [fx.id], goals: goal ? [{ id: fx.id, home: fx.home.name, away: fx.away.name, score: fx.score }] : [], ended: [], at: new Date().toISOString() });
     res.json({ ok: true });
+  }),
+);
+
+/** Live scoring: one tap adds a goal (or point) for a side; viewers see it at once. */
+localSportsMember.post(
+  '/sports/competitions/:slug/matches/:matchId/score',
+  route(async (req, res) => {
+    const c = await mine(req);
+    const { side, delta } = z.object({ side: z.enum(['home', 'away']), delta: z.number().int().min(-1).max(6).default(1) }).parse(req.body);
+    const m = await prisma.sportsCompetitionMatch.findFirst({ where: { id: req.params.matchId, competitionId: c.id } });
+    if (!m) throw ApiError.notFound();
+    const field = side === 'home' ? 'homeScore' : 'awayScore';
+    const next = Math.max(0, (m[field] ?? 0) + delta);
+    const updated = await prisma.sportsCompetitionMatch.update({ where: { id: m.id }, data: { [field]: next, homeScore: side === 'home' ? next : m.homeScore ?? 0, awayScore: side === 'away' ? next : m.awayScore ?? 0, status: m.status === 'SCHEDULED' ? 'LIVE' : m.status }, include: MATCH_INCLUDE });
+    const fx = { ...localFixture(updated), matchId: updated.id };
+    emitSports(`local:${c.slug}`, 'local', { match: fx, goal: delta > 0 });
+    emitSports('live:local', 'scores', { sport: 'local', items: [fx], changed: [fx.id], goals: delta > 0 ? [{ id: fx.id, home: fx.home.name, away: fx.away.name, score: fx.score }] : [], ended: [], at: new Date().toISOString() });
+    res.json({ homeScore: updated.homeScore, awayScore: updated.awayScore, status: updated.status });
   }),
 );
 

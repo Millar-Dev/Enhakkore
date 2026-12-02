@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { BASE, Chips, FixtureCard, Hero, ResultCard, flag, useReminders } from './LeaguesHub';
 import { Loading, type Fixture } from './LiveSports';
+import { sportsSocket } from './LiveScores';
 
 interface Data {
   competition: { slug: string; name: string; kindLabel: string; kind: string; countryCode: string | null; region: string | null; summary: string | null; description: string | null; logo: string | null; status: string; teams: number | null };
@@ -25,6 +26,18 @@ export function LocalCompetition({ slug }: { slug: string }) {
   const reminders = useReminders();
   const load = useCallback(() => api.get<Data>(`/public/sports/local/${slug}`).then(setD).catch(() => setD('missing')), [slug]);
   useEffect(() => { void load(); }, [load]);
+  // Live: the organiser's score changes reach every viewer instantly.
+  useEffect(() => {
+    const s = sportsSocket();
+    const room = `local:${slug}`;
+    const join = () => s.emit('watch', room);
+    const onLocal = () => void load();
+    s.on('connect', join);
+    s.on('local', onLocal);
+    if (s.connected) join();
+    const poll = setInterval(() => { if (!s.connected) void load(); }, 30_000);
+    return () => { clearInterval(poll); s.emit('unwatch', room); s.off('connect', join); s.off('local', onLocal); };
+  }, [slug, load]);
   if (d === null) return <div className="px-4 pt-24"><Loading /></div>;
   if (d === 'missing') return <div className="px-4 pt-24 text-center text-[#717171]">This competition is not available.</div>;
   const c = d.competition;
@@ -83,7 +96,7 @@ function Organiser({ data, onChange }: { data: Data; onChange: () => Promise<voi
       {data.fixtures.length > 0 && (
         <div>
           <p className="text-sm font-bold">Enter results</p>
-          <ul className="mt-2 divide-y divide-[#f0f0f0]">{data.fixtures.map((f) => <ResultEntry key={f.matchId} f={f} onSave={(h, a) => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { homeScore: h, awayScore: a, status: 'FINISHED' }), 'Result saved.')} onLive={() => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { status: 'LIVE' }), 'Marked live.')} />)}</ul>
+          <ul className="mt-2 divide-y divide-[#f0f0f0]">{data.fixtures.map((f) => <ResultEntry key={f.matchId} f={f} onSave={(h, a) => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { homeScore: h, awayScore: a, status: 'FINISHED' }), 'Result saved.')} onLive={() => run(() => api.patch(`/community/sports/competitions/${slug}/matches/${f.matchId}`, { status: 'LIVE' }), 'Marked live.')} onGoal={(side, delta) => run(() => api.post(`/community/sports/competitions/${slug}/matches/${f.matchId}/score`, { side, delta }), delta > 0 ? 'Goal added — viewers see it now.' : 'Score corrected.')} />)}</ul>
         </div>
       )}
       <button type="button" className="text-sm font-semibold text-[#717171] underline" onClick={() => { if (window.confirm('Mark the competition as completed?')) void run(() => api.patch(`/community/sports/competitions/${slug}`, { status: 'COMPLETED' }), 'Marked completed.'); }}>Mark competition completed</button>
@@ -91,7 +104,7 @@ function Organiser({ data, onChange }: { data: Data; onChange: () => Promise<voi
   );
 }
 
-function ResultEntry({ f, onSave, onLive }: { f: Fixture; onSave: (h: number, a: number) => Promise<void>; onLive: () => Promise<void> }) {
+function ResultEntry({ f, onSave, onLive, onGoal }: { f: Fixture; onSave: (h: number, a: number) => Promise<void>; onLive: () => Promise<void>; onGoal: (side: 'home' | 'away', delta: number) => Promise<void> }) {
   const [h, setH] = useState('');
   const [a, setA] = useState('');
   return (
@@ -102,6 +115,15 @@ function ResultEntry({ f, onSave, onLive }: { f: Fixture; onSave: (h: number, a:
       <input inputMode="numeric" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, ''))} aria-label={`${f.away.name} score`} className="h-10 w-12 rounded-lg border border-[#ddd] text-center" />
       <button type="button" disabled={h === '' || a === ''} onClick={() => void onSave(Number(h), Number(a))} className="h-10 rounded-full bg-[#16a34a] px-3 text-xs font-bold text-white disabled:opacity-40">Save result</button>
       {!f.live && <button type="button" onClick={() => void onLive()} className="h-10 rounded-full border px-3 text-xs font-semibold">Live</button>}
+      <span className="flex w-full flex-wrap items-center gap-1.5 text-xs">
+        <span className="font-bold text-[#E31C5F]">{f.live ? `LIVE ${f.score.home ?? 0}-${f.score.away ?? 0}` : 'Live score:'}</span>
+        {(['home', 'away'] as const).map((side) => (
+          <span key={side} className="inline-flex items-center gap-1">
+            <button type="button" onClick={() => void onGoal(side, 1)} className="h-9 rounded-full bg-[#E31C5F] px-3 font-bold text-white">+ {side === 'home' ? f.home.name : f.away.name}</button>
+            <button type="button" aria-label={`Remove a goal from ${side === 'home' ? f.home.name : f.away.name}`} onClick={() => void onGoal(side, -1)} className="h-9 w-9 rounded-full border font-bold">−</button>
+          </span>
+        ))}
+      </span>
     </li>
   );
 }

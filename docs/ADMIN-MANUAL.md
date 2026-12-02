@@ -923,6 +923,15 @@ Sports & Fitness → Teams & Clubs opens **Leagues & Competitions**: search, fou
 - **Remind**: members tap the bell on a match and get a notification about 30 minutes before kick-off.
 - **Moderation**: Admin → Experiences → Live sports → Local competitions — feature (shown first under Popular Competitions), hide or restore.
 
+## 65. Live scores (real time)
+
+Teams & Clubs now works like a live-score app. While someone has a live page open, the server checks the live data service about every 15 seconds — once for everybody, never once per viewer — and pushes only what changed (score, minute, status) to the open pages. A goal flashes the row and shows a short **⚽ Goal!** banner. When nobody is watching, nothing is fetched.
+- **Live Now** (`/experiences/sports/clubs/live`): sport chips — Football, Basketball, Volleyball, Rugby, Ice Hockey, Handball, Baseball, American Football and Local competitions. Live matches are grouped by competition. A green dot means updates are arriving; amber means the page is reconnecting and refreshes every 20 seconds instead.
+- **Match page** (tap any match): score and minute, Summary (goals, cards, substitutions, VAR), Statistics bars and Lineups (published about an hour before kick-off). It updates by itself.
+- **Other sports** (`/experiences/sports/clubs/sport/<sport>`): live games, games by day (yesterday to four days ahead) and tables for the followed leagues (e.g. NBA, EuroLeague, Basketball Africa League).
+- **Local competitions are live straight away**: the organiser opens the competition, and under *Enter results* taps **+ Team** for each goal (or **−** to correct it). The first goal marks the match LIVE. Every viewer sees the new score instantly; **Save result** finishes the match.
+- **What the owner must set (Render → Environment)**: `API_FOOTBALL_KEY` (api-sports.io). Real-time updates need a **paid plan** — the free plan's 100 requests a day runs out within an hour of live polling — and each sport (football, basketball, …) is a separate api-sports product that must be included in the plan. Without the key, pages say live data is not connected; nothing is made up. Optional `LIVE_SCORES_INTERVAL_MS` (default 15000) changes how often the server checks.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

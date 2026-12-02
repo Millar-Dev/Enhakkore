@@ -626,6 +626,15 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R23 — Real-time live scores (every sport) and live local scores
+
+- **Provider** `services/liveSports.ts`: `get(path, ttl, base)` per-sport base URLs; live TTL 12 s, today 20 s; `matchDetail(id)` (fixture, events, lineups, statistics); `OTHER_SPORTS` (basketball, volleyball, rugby, hockey, handball, baseball, american-football) with league ids resolved by search and kept in setting `sports.ids.<sport>` (only found ids are stored); `sportGamesOn/sportLive/sportLeagues/sportStandings` (points are left empty when the provider has none).
+- **Push** `realtime/socket.ts`: public namespace `/sports` (no sign-in) — clients `watch`/`unwatch` `live:<sport>`, `match:<sport>:<id>`, `local:<slug>` (≤12 rooms). `services/liveFeed.ts`: `liveTick()` polls only watched rooms, `pushLive()` diffs and emits `scores` `{sport, items, changed, goals, ended, at}`; match rooms get `match`; errors `unavailable`. Started by `startLiveFeed()` (`LIVE_SCORES_INTERVAL_MS`, default 15000).
+- **API**: `GET /public/sports/match/:id`, `/public/sports/sports`, `/public/sports/s/:sport/{live,games,leagues,standings/:slug}`; organiser `POST /community/sports/competitions/:slug/matches/:matchId/score {side, delta}` (sets LIVE, never below 0); match PATCH and /score emit `local` and `scores` (`live:local`). Live public paths send `Cache-Control: no-cache` (other public GETs stay cached 30 s).
+- **Web** `components/xp/LiveScores.tsx`: `sportsSocket`, `useLiveRoom` (socket + 20 s polling fallback), `GoalBanner`, `LiveRow`, `LiveBoard`, `LiveNow`, `SportPage`, `MatchCentre`. Routes `/experiences/sports/clubs/live`, `/match/[id]`, `/sport/[sport]`. Hub sport chips; fixture/result cards and match rows open the match page; live cards show the score; the local competition page subscribes to `local:<slug>`; organiser +/− goal buttons.
+- **Tests**: `tests/r23.test.ts` (4: push diff + goal, match centre REST + push, other sports, organiser live score); suite 257/257 on SQLite and PostgreSQL; e2e r23 7/7, r20 18/18, r19 24/24.
+- **Needs from the owner**: `API_FOOTBALL_KEY` on a paid api-sports.io plan that includes each sport wanted.
+
 ## R22 — Leagues & Competitions redesign (Teams & Clubs)
 
 - **Shared**: FOOTBALL_LEAGUES adds TFF Championship, six national cups (level `CUP`) and three international tournaments (`INTERNATIONAL`); `LEAGUE_LEVEL_LABEL`. Bootstrap `leagues.v22`.

@@ -24,13 +24,17 @@ export const sportsConnected = () => !!process.env.API_FOOTBALL_KEY;
 export class SportsUnavailable extends Error {}
 
 const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
-async function get<T>(path: string, ttlSeconds: number): Promise<T> {
+export async function providerGet<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
+  return get<T>(path, ttlSeconds, base);
+}
+async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
   if (!sportsConnected()) throw new SportsUnavailable('Live sports data is not connected yet.');
-  const hit = cache.get(path);
+  const key = `${base}${path}`;
+  const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
   let response: Response;
   try {
-    response = await http(`${BASE}${path}`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+    response = await http(`${base}${path}`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
   } catch (error) {
     if (hit) return hit.value as T; // the provider is unreachable: last good answer
     throw new SportsUnavailable(`The live sports service did not answer (${(error as Error).message}).`);
@@ -42,7 +46,7 @@ async function get<T>(path: string, ttlSeconds: number): Promise<T> {
     throw new SportsUnavailable(`The live sports service refused the request${errors ? `: ${JSON.stringify(body.errors).slice(0, 160)}` : ''}.`);
   }
   if (cache.size > 800) cache.clear();
-  cache.set(path, { at: Date.now(), ttl: ttlSeconds, value: body.response });
+  cache.set(key, { at: Date.now(), ttl: ttlSeconds, value: body.response });
   return body.response;
 }
 
@@ -117,7 +121,7 @@ async function ourLeagueIds() {
 /** Live matches in the followed competitions (refreshed every minute). */
 export async function liveFixtures() {
   const ours = await ourLeagueIds();
-  const rows = await get<ProviderFixture[]>('/fixtures?live=all', 60);
+  const rows = await get<ProviderFixture[]>('/fixtures?live=all', 12);
   return rows.filter((f) => ours.has(f.league.id)).map((f) => toFixture(f, ours));
 }
 
@@ -125,7 +129,7 @@ export async function liveFixtures() {
 export async function fixturesOn(date: string, leagueSlug?: string) {
   const ours = await ourLeagueIds();
   const today = new Date().toISOString().slice(0, 10);
-  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 60 : date < today ? 3600 : 600);
+  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 20 : date < today ? 3600 : 600);
   const wanted = leagueSlug ? [...ours.entries()].find(([, s]) => s === leagueSlug)?.[0] : undefined;
   return rows.filter((f) => ours.has(f.league.id) && (!wanted || f.league.id === wanted)).map((f) => toFixture(f, ours)).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -191,4 +195,120 @@ export async function searchTeams(q: string) {
   if (q.trim().length < 3) return [];
   const rows = await get<{ team: { id: number; name: string; logo: string; country: string } }[]>(`/teams?search=${encodeURIComponent(q.trim())}`, 86_400);
   return rows.slice(0, 20).map((r) => ({ id: r.team.id, name: r.team.name, logo: r.team.logo, country: r.team.country }));
+}
+
+/* ------------------------------- Match detail ------------------------------- */
+
+interface ProviderDetail extends ProviderFixture {
+  events?: { time: { elapsed: number; extra: number | null }; team: { id: number; name: string; logo: string }; player: { name: string | null }; assist: { name: string | null }; type: string; detail: string }[];
+  lineups?: { team: { id: number; name: string; logo: string }; formation: string | null; coach: { name: string | null }; startXI: { player: { name: string; number: number | null; pos: string | null } }[]; substitutes: { player: { name: string; number: number | null; pos: string | null } }[] }[];
+  statistics?: { team: { id: number; name: string }; statistics: { type: string; value: number | string | null }[] }[];
+}
+
+/** One football match as it happens: score, minute, goals, cards and substitutions, lineups and statistics. */
+export async function matchDetail(id: number) {
+  const ours = await ourLeagueIds();
+  const rows = await get<ProviderDetail[]>(`/fixtures?id=${id}&timezone=Africa/Dar_es_Salaam`, 15);
+  const f = rows[0];
+  if (!f) return null;
+  return {
+    fixture: toFixture(f, ours),
+    events: (f.events ?? []).map((e) => ({ minute: e.time.elapsed, extra: e.time.extra, teamId: e.team.id, team: e.team.name, player: e.player.name, assist: e.assist.name, type: e.type, detail: e.detail })),
+    lineups: (f.lineups ?? []).map((l) => ({ teamId: l.team.id, team: l.team.name, logo: l.team.logo, formation: l.formation, coach: l.coach.name, startXI: l.startXI.map((p) => p.player), substitutes: l.substitutes.map((p) => p.player) })),
+    statistics: (f.statistics ?? []).map((s) => ({ teamId: s.team.id, team: s.team.name, items: s.statistics })),
+  };
+}
+
+/* ------------------------------- Other sports ------------------------------- */
+
+/**
+ * The same provider covers other sports with the same key (each sport is its
+ * own product on api-sports.io and must be included in the plan). Games are
+ * read by day and normalised to the football fixture shape.
+ */
+export const OTHER_SPORTS: Record<string, { label: string; base: string; leagues: { slug: string; search: string; country?: string }[] }> = {
+  basketball: { label: 'Basketball', base: 'https://v1.basketball.api-sports.io', leagues: [{ slug: 'nba', search: 'NBA', country: 'USA' }, { slug: 'euroleague', search: 'Euroleague' }, { slug: 'bal', search: 'Basketball Africa League' }] },
+  volleyball: { label: 'Volleyball', base: 'https://v1.volleyball.api-sports.io', leagues: [{ slug: 'volleyball-nations-league', search: 'Nations League' }, { slug: 'superlega', search: 'SuperLega', country: 'Italy' }] },
+  rugby: { label: 'Rugby', base: 'https://v1.rugby.api-sports.io', leagues: [{ slug: 'six-nations', search: 'Six Nations' }, { slug: 'rugby-championship', search: 'Rugby Championship' }, { slug: 'premiership-rugby', search: 'Premiership Rugby' }, { slug: 'urc', search: 'United Rugby Championship' }] },
+  hockey: { label: 'Ice Hockey', base: 'https://v1.hockey.api-sports.io', leagues: [{ slug: 'nhl', search: 'NHL', country: 'USA' }, { slug: 'khl', search: 'KHL' }] },
+  handball: { label: 'Handball', base: 'https://v1.handball.api-sports.io', leagues: [{ slug: 'ehf-champions-league', search: 'EHF Champions League' }] },
+  baseball: { label: 'Baseball', base: 'https://v1.baseball.api-sports.io', leagues: [{ slug: 'mlb', search: 'MLB', country: 'USA' }] },
+  'american-football': { label: 'American Football', base: 'https://v1.american-football.api-sports.io', leagues: [{ slug: 'nfl', search: 'NFL', country: 'USA' }] },
+};
+
+interface ProviderGame { id: number; date: string; timer?: string | null; status: { short: string; long: string; timer?: string | null }; league: { id: number; name: string; logo: string; season?: number | string }; teams: { home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string } }; scores: { home: number | { total: number | null } | null; away: number | { total: number | null } | null } }
+const GAME_LIVE = /^(Q[1-4]|OT|BT|HT|P[1-3]|S[1-5]|1H|2H|IN\d*|LIVE|IP|BRK|ET)$/;
+const GAME_DONE = /^(FT|AOT|AP|AW|AET|POST|CANC|ABD|AWD|WO)$/;
+const total = (s: ProviderGame['scores']['home']) => (s === null || s === undefined ? null : typeof s === 'number' ? s : s.total ?? null);
+
+export function sportKnown(sport: string) {
+  return sport in OTHER_SPORTS;
+}
+
+async function sportLeagueIds(sport: string) {
+  const conf = OTHER_SPORTS[sport]!;
+  const key = `sports.ids.${sport}`;
+  const map = await readJsonSetting<Record<string, number | null>>(key, {});
+  let changed = false;
+  for (const l of conf.leagues) {
+    if (l.slug in map) continue;
+    const found = await get<{ id: number; name: string; country?: { name: string } }[]>(`/leagues?search=${encodeURIComponent(l.search)}`, 86_400, conf.base).catch(() => []);
+    const pick = found.find((x) => (!l.country || x.country?.name === l.country) && x.name.toLowerCase().includes(l.search.toLowerCase())) ?? found[0];
+    if (!pick) continue; // not stored: looked up again later (e.g. once the plan covers this sport)
+    map[l.slug] = pick.id;
+    changed = true;
+  }
+  if (changed) await writeJsonSetting(key, map);
+  return new Map(Object.entries(map).filter(([, id]) => id).map(([slug, id]) => [id as number, slug]));
+}
+
+function gameOut(g: ProviderGame, sport: string, slugOf: Map<number, string>): Fixture & { sport: string } {
+  const short = g.status.short;
+  return {
+    sport, id: g.id, date: g.date, status: short, statusText: g.status.long, minute: Number(g.status.timer ?? g.timer) || null,
+    live: GAME_LIVE.test(short), finished: GAME_DONE.test(short),
+    league: { id: g.league.id, name: g.league.name, logo: g.league.logo, slug: slugOf.get(g.league.id) ?? null, round: null },
+    home: g.teams.home, away: g.teams.away, score: { home: total(g.scores.home), away: total(g.scores.away) }, venue: null,
+  };
+}
+
+/** A day of games in another sport (followed leagues first; all games when `all`). */
+export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
+  const conf = OTHER_SPORTS[sport];
+  if (!conf) throw new SportsUnavailable('Unknown sport.');
+  const ours = await sportLeagueIds(sport);
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = await get<ProviderGame[]>(`/games?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 15 : date < today ? 3600 : 600, conf.base);
+  const wanted = opts.league ? [...ours.entries()].find(([, s]) => s === opts.league)?.[0] : undefined;
+  return rows.filter((g) => (wanted ? g.league.id === wanted : opts.all || ours.has(g.league.id))).map((g) => gameOut(g, sport, ours)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function sportLive(sport: string) {
+  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+  return (await sportGamesOn(sport, today, { all: true })).filter((g) => g.live);
+}
+
+export async function sportLeagues(sport: string) {
+  const conf = OTHER_SPORTS[sport]!;
+  const ours = await sportLeagueIds(sport).catch(() => new Map<number, string>());
+  return conf.leagues.map((l) => ({ slug: l.slug, name: l.search, id: [...ours.entries()].find(([, s]) => s === l.slug)?.[0] ?? null }));
+}
+
+/** Standings for another sport's followed league (current season). */
+export async function sportStandings(sport: string, slug: string) {
+  const conf = OTHER_SPORTS[sport]!;
+  const ours = await sportLeagueIds(sport);
+  const id = [...ours.entries()].find(([, s]) => s === slug)?.[0];
+  if (!id) return { groups: [] };
+  const [info] = await get<{ seasons: { season: number | string; current: boolean }[] }[]>(`/leagues?id=${id}`, 86_400, conf.base);
+  const season = info?.seasons?.find((s) => s.current)?.season ?? info?.seasons?.at(-1)?.season;
+  if (season === undefined) return { groups: [] };
+  const data = await get<{ position: number; team: { id: number; name: string; logo: string }; group?: { name: string }; games?: { played: number; win: { total: number }; draw?: { total: number }; lose: { total: number } }; points: number | { for: number; against: number }; goals?: { for: number; against: number } }[][] | { position: number }[]>(`/standings?league=${id}&season=${season}`, 900, conf.base);
+  const tables = (Array.isArray(data[0]) ? data : [data]) as unknown as { position: number; team: { id: number; name: string; logo: string }; group?: { name: string }; games?: { played: number; win: { total: number }; draw?: { total: number }; lose: { total: number } }; points: number | { for: number; against: number } }[][];
+  return {
+    groups: tables.map((rows) => ({
+      name: rows[0]?.group?.name ?? slug,
+      rows: rows.map((r) => ({ rank: r.position, team: r.team, played: r.games?.played ?? 0, won: r.games?.win.total ?? 0, drawn: r.games?.draw?.total ?? 0, lost: r.games?.lose.total ?? 0, goalDifference: typeof r.points === 'object' ? r.points.for - r.points.against : 0, points: typeof r.points === 'number' ? r.points : null, form: null })),
+    })),
+  };
 }

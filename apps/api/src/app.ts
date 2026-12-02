@@ -12,6 +12,8 @@ import { errorHandler, notFoundHandler } from './middleware/error';
 import { optionalAuth } from './middleware/auth';
 import { apiRouter } from './routes';
 
+const LIVE_PATH = /^\/sports\/(live|match\/|local\/|s\/[a-z-]+\/(live|games)|schedule|fixtures)/;
+
 export function createApp() {
   const app = express();
 
@@ -79,7 +81,9 @@ export function createApp() {
   // Public, signed-out reads can be reused by the browser for a short while.
   // Anything personal (a signed-in request) is never cached.
   app.use('/api/public', (req, res, next) => {
-    if (req.method === 'GET' && !req.headers.authorization) res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
+    // Live scores must never be served stale: the browser re-checks every time (ETag keeps it cheap).
+    if (req.method === 'GET' && LIVE_PATH.test(req.path)) res.setHeader('Cache-Control', 'no-cache');
+    else if (req.method === 'GET' && !req.headers.authorization) res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=300');
     else res.setHeader('Cache-Control', 'private, no-store');
     next();
   });

@@ -102,6 +102,8 @@ export function useReminders() {
   return { isOn: (f: Fixture) => on.has(`${f.source === 'LOCAL' ? 'LOCAL' : 'PROVIDER'}:${String(f.matchId ?? f.id)}`), toggle };
 }
 
+const LIVE_SPORTS: [string, string][] = [['football', 'Live scores'], ['basketball', '🏀 Basketball'], ['volleyball', '🏐 Volleyball'], ['rugby', '🏉 Rugby'], ['hockey', '🏒 Ice Hockey'], ['handball', '🤾 Handball'], ['baseball', '⚾ Baseball'], ['american-football', '🏈 American Football'], ['local', '🏆 Local live']];
+
 const dayTime = (iso: string) => {
   const d = new Date(iso);
   return { day: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' }), time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) };
@@ -117,7 +119,7 @@ export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminde
   const on = reminders.isOn(f);
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5" suppressHydrationWarning>
-      <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : f.league.slug ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="min-w-0 flex-1">
+      <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/match/${f.id}`} className="min-w-0 flex-1">
         <Pill local={f.source === 'LOCAL'}>{f.league.name}</Pill>
         <span className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
           <TeamCol name={f.home.name} logo={f.home.logo} />
@@ -125,7 +127,7 @@ export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminde
           <TeamCol name={f.away.name} logo={f.away.logo} />
         </span>
       </Link>
-      <span className="shrink-0 text-right text-[0.8rem] text-[#484848]" suppressHydrationWarning>{f.live ? <span className="font-bold text-[#E31C5F]">LIVE {f.minute ? `${f.minute}′` : ''}</span> : <>{t.day}<span className="block text-[0.95rem] font-bold text-[#111]">{t.time}</span></>}</span>
+      <span className="shrink-0 text-right text-[0.8rem] text-[#484848]" suppressHydrationWarning>{f.live ? <span className="font-bold text-[#E31C5F]"><span className="flex items-center justify-end gap-1"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E31C5F]" />LIVE {f.minute ? `${f.minute}′` : ''}</span><span className="block text-[1.1rem] tabular-nums text-[#111]">{f.score.home ?? 0} - {f.score.away ?? 0}</span></span> : <>{t.day}<span className="block text-[0.95rem] font-bold text-[#111]">{t.time}</span></>}</span>
       {!f.live && !f.finished && (
         <button type="button" onClick={() => void reminders.toggle(f)} aria-pressed={on} aria-label={on ? 'Reminder on — tap to cancel' : 'Remind me'} className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-[0.62rem] font-bold ${on ? 'text-white' : 'bg-[#ecfbf1]'}`} style={on ? { background: GREEN } : { color: GREEN }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
@@ -152,7 +154,8 @@ export function Initials({ name, size = 30 }: { name: string; size?: number }) {
 
 export function ResultCard({ f }: { f: Fixture }) {
   return (
-    <li className="rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5">
+    <li className="relative rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5">
+      <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/match/${f.id}`} aria-label={`${f.home.name} vs ${f.away.name}: match details`} className="absolute inset-0 rounded-2xl" />
       <Pill local={f.source === 'LOCAL'}>{f.league.name}</Pill>
       <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-[0.9rem] font-bold">
         <span className="flex min-w-0 items-center gap-2">{f.home.logo ? <Crest src={f.home.logo} size={28} /> : <Initials name={f.home.name} size={28} />}<span className="line-clamp-2 leading-tight">{f.home.name}</span></span>
@@ -233,7 +236,8 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
               {tiles.map((t) => <li key={t.href}><Link href={t.href} className={`flex h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.75rem] font-bold leading-tight shadow-sm ring-1 ring-black/5 ${t.bg} ${t.fg}`}><span aria-hidden className="text-[1.6rem] leading-none">{t.icon}</span>{t.label}</Link></li>)}
             </ul>
 
-            {live.length > 0 && (<><SectionHead icon="🔴" title="Live now" href={`${BASE}/fixtures`} /><ul className="grid gap-2.5">{live.slice(0, 3).map((f) => <FixtureCard key={String(f.id)} f={f} reminders={reminders} />)}</ul></>)}
+            <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">{LIVE_SPORTS.map(([k, label]) => <Link key={k} href={k === 'football' || k === 'local' ? `${BASE}/live?sport=${k}` : `${BASE}/sport/${k}`} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[0.82rem] font-semibold shadow-sm ring-1 ring-black/5">{k === 'football' && <span className="h-2 w-2 animate-pulse rounded-full bg-[#E31C5F]" />}{label}</Link>)}</div>
+            {live.length > 0 && (<><SectionHead icon="🔴" title="Live now" href={`${BASE}/live`} /><ul className="grid gap-2.5">{live.slice(0, 3).map((f) => <FixtureCard key={String(f.id)} f={f} reminders={reminders} />)}</ul></>)}
 
             <SectionHead icon="☆" title="Featured Leagues" href={`${BASE}/leagues`} />
             <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">{featured.map((l) => <LeagueTile key={l.slug} l={l} />)}</div>

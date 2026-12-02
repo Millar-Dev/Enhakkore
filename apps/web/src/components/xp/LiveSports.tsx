@@ -46,7 +46,7 @@ export function MatchRow({ f }: { f: Fixture }) {
         <Link href={f.home.id ? `/experiences/sports/clubs/team/${f.home.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.home ?? 0) > (f.score.away ?? 0) ? 'font-bold' : ''}`}><Crest src={f.home.logo} /><span className="truncate">{f.home.name}</span></Link>
         <Link href={f.away.id ? `/experiences/sports/clubs/team/${f.away.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.away ?? 0) > (f.score.home ?? 0) ? 'font-bold' : ''}`}><Crest src={f.away.logo} /><span className="truncate">{f.away.name}</span></Link>
       </span>
-      <span className={`w-6 shrink-0 space-y-1 text-right text-[0.95rem] font-bold ${f.live ? 'text-[#E31C5F]' : ''}`}><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? ''}</span></span>
+      <Link href={f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : `/experiences/sports/clubs/match/${f.id}`} aria-label={`${f.home.name} vs ${f.away.name}: match details`} className={`flex min-h-10 w-8 shrink-0 flex-col justify-center space-y-1 text-right text-[0.95rem] font-bold ${f.live ? 'text-[#E31C5F]' : ''}`}><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? '›'}</span></Link>
     </li>
   );
 }
