@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Plus_Jakarta_Sans, Rajdhani } from 'next/font/googl
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
+import { MessageBuzz } from '@/components/layout/MessageBuzz';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
 import { Suspense } from 'react';
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
           <OnboardingGate />
+          <MessageBuzz />
           {children}
         </SessionProvider>
         <AskSheetHost />

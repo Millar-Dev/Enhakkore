@@ -132,8 +132,11 @@ messagesRouter.get(
       WHERE cm."userId" = ${uid} AND m."userId" <> ${uid} AND cm."leftAt" IS NULL AND cm."muted" = false AND m."deletedAt" IS NULL
         AND (cm."lastReadAt" IS NULL OR m."createdAt" > cm."lastReadAt")
         AND (cm."clearedAt" IS NULL OR m."createdAt" > cm."clearedAt")`;
-    const requests = await prisma.conversation.count({ where: { kind: 'DIRECT', requestStatus: 'PENDING', requestedById: { not: uid }, members: { some: { userId: uid } } } });
-    res.json({ unread: Number(row?.n ?? 0), requests });
+    const [requests, friendRequests] = await Promise.all([
+      prisma.conversation.count({ where: { kind: 'DIRECT', requestStatus: 'PENDING', requestedById: { not: uid }, members: { some: { userId: uid } } } }),
+      prisma.connection.count({ where: { addresseeId: uid, status: 'PENDING' } }),
+    ]);
+    res.json({ unread: Number(row?.n ?? 0), requests, friendRequests });
   }),
 );
 

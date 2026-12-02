@@ -115,8 +115,8 @@ socialRouter.post(
     if (reverse?.status === 'PENDING') {
       // They already asked: sending one back accepts it.
       const accepted = await prisma.connection.update({ where: { id: reverse.id }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
-      await afterAccepted(req.auth!.id, req.auth!.name, target.id, target.name);
-      return res.json({ id: accepted.id, status: accepted.status });
+      const conversationId = await afterAccepted(req.auth!.id, req.auth!.name, target.id, target.name);
+      return res.json({ id: accepted.id, status: accepted.status, conversationId });
     }
     const existing = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: req.auth!.id, addresseeId: target.id } } });
     const connection = existing
@@ -130,7 +130,7 @@ socialRouter.post(
         type: 'FRIEND_REQUEST',
         title: 'New friend request',
         body: `${req.auth!.name} sent you a friend request${input.context ? ` after ${input.context}` : ''}.`,
-        link: '/account/messages?box=friends',
+        link: '/chats?tab=requests',
         dedupeKey: `friend-request:${connection.id}:${connection.createdAt.getTime()}`,
       });
     }
@@ -148,18 +148,20 @@ async function openFriendConversation(a: string, b: string) {
   const existing = await prisma.conversation.findUnique({ where: { directKey } });
   if (existing) {
     if (existing.requestStatus !== 'ACCEPTED') await prisma.conversation.update({ where: { id: existing.id }, data: { requestStatus: 'ACCEPTED' } });
-    return;
+    return existing.id;
   }
-  await prisma.conversation
+  const made = await prisma.conversation
     .create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey, requestStatus: 'ACCEPTED', requestedById: a, members: { create: [{ userId: a }, { userId: b }] } } })
-    .catch((error: { code?: string }) => { if (error.code !== 'P2002') throw error; });
+    .catch((error: { code?: string }) => { if (error.code !== 'P2002') throw error; return null; });
+  return made?.id ?? (await prisma.conversation.findUnique({ where: { directKey }, select: { id: true } }))?.id ?? null;
 }
 
 async function afterAccepted(meId: string, meName: string, otherId: string, otherName: string) {
-  await openFriendConversation(meId, otherId);
+  const conversationId = await openFriendConversation(meId, otherId);
   await notify({ userId: otherId, type: 'FRIEND_ACCEPTED', title: 'Friend request accepted', body: `${meName} accepted your friend request. You can now message each other.`, link: '/account/messages', dedupeKey: `friend-accepted:${[meId, otherId].sort().join(':')}` });
   await recordActivity({ userId: meId, action: 'FRIEND_ADDED', title: `Became friends with ${otherName}`, link: '/account/gaming?tab=friends', subjectType: 'USER', subjectId: otherId });
   await recordActivity({ userId: otherId, action: 'FRIEND_ADDED', title: `Became friends with ${meName}`, link: '/account/gaming?tab=friends', subjectType: 'USER', subjectId: meId });
+  return conversationId;
 }
 
 socialRouter.post(
@@ -169,8 +171,8 @@ socialRouter.post(
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id }, include: { requester: { select: { name: true } } } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound('That request is no longer open.');
     await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
-    if (accept) await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name);
-    res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED' });
+    const conversationId = accept ? await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name) : null;
+    res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED', conversationId });
   }),
 );
 

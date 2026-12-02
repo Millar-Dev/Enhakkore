@@ -323,9 +323,6 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     if (!element) return;
     let disposed = false;
     let map: MapLibreMap | null = null;
-    let spin = 0;
-    let idle: ReturnType<typeof setTimeout> | null = null;
-    let interacting = false;
 
     const start = async () => {
       let maplibre: typeof import('maplibre-gl');
@@ -346,7 +343,6 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         feature.id = index;
         if (feature.geometry && feature.properties?.name !== 'Antarctica') unwrapAntimeridian(feature.geometry);
       });
-      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const touch = window.matchMedia('(pointer: coarse)').matches;
       const box = wrapper.current!;
       const frame = framing(box.clientWidth, box.clientHeight, 'hero', false);
@@ -425,34 +421,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         hovered = undefined;
       });
 
-      // Someone turning or zooming the globe pauses the spin for a few seconds.
-      // A finger scrolling the page over it does not.
-      const pause = () => {
-        interacting = true;
-        if (idle) clearTimeout(idle);
-        idle = setTimeout(() => (interacting = false), 5000);
-      };
-      map.on('dragstart', pause);
-      map.on('zoomstart', (event) => { if ((event as { originalEvent?: Event }).originalEvent) pause(); });
-      // The planet keeps revolving west to east at a calm, steady speed whatever
-      // the screen's refresh rate (gentler with "reduce motion"). It stops drawing
-      // while off screen or in a background tab, to save battery.
-      const degreesPerSecond = reduceMotion ? 1.5 : 5;
-      let onScreen = true;
-      let last = 0;
-      const seen = new IntersectionObserver((entries) => { onScreen = entries.some((entry) => entry.isIntersecting); });
-      seen.observe(element);
-      map.on('remove', () => seen.disconnect());
-      const turn = (now: number) => {
-        const dt = last ? Math.min(now - last, 100) : 0;
-        last = now;
-        if (!disposed && map && onScreen && !document.hidden && !interacting && modeRef.current === 'hero' && map.getZoom() < 2.5 && !map.isMoving()) {
-          const center = map.getCenter();
-          map.setCenter([center.lng + (degreesPerSecond * dt) / 1000, center.lat]);
-        }
-        spin = requestAnimationFrame(turn);
-      };
-      spin = requestAnimationFrame(turn);
+      // The globe stays still (no automatic turning): smoother on phones.
 
       const onResize = () => {
         if (!map || !wrapper.current) return;
@@ -473,8 +442,6 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     return () => {
       disposed = true;
       observer.disconnect();
-      cancelAnimationFrame(spin);
-      if (idle) clearTimeout(idle);
       markersRef.current.forEach((marker) => marker.remove());
       map?.remove();
       mapRef.current = null;

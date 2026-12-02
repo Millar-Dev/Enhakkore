@@ -56,8 +56,6 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
     let map: MapLibreMap | null = null;
     let disposed = false;
     let visible = true;
-    let spinning = true;
-    let frame = 0;
     let timer: number | undefined;
     let marker: Marker | null = null;
     let spots: Spot[] = [];
@@ -66,28 +64,16 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
     const wait = (ms: number) => new Promise<void>((resolve) => { timer = window.setTimeout(resolve, ms); });
     const settle = () => new Promise<void>((resolve) => { if (!map || !map.isMoving()) return resolve(); map.once('moveend', () => resolve()); });
 
-    // Steady revolution whatever the screen's refresh rate; gentler with "reduce motion".
-    let last = 0;
-    const turn = (now: number) => {
-      const dt = last ? Math.min(now - last, 100) : 0;
-      last = now;
-      if (!disposed && map && spinning && visible && !document.hidden && !navigating.current && !map.isMoving()) {
-        const c = map.getCenter();
-        map.setCenter([c.lng + ((reduce ? 1.5 : 5) * dt) / 1000, c.lat]);
-      }
-      frame = requestAnimationFrame(turn);
-    };
 
     async function trending() {
       while (!disposed) {
         await wait(SPIN_MS);
         if (disposed || !map || !spots.length || !visible || navigating.current) continue;
         const next = spots[index++ % spots.length]!;
-        spinning = false;
         const maplibre = await import('maplibre-gl');
         map.flyTo({ center: [next.longitude, next.latitude], zoom: 14.5, pitch: 40, speed: 0.75, curve: 1.7, essential: true });
         await settle();
-        if (disposed || navigating.current) { spinning = true; continue; }
+        if (disposed || navigating.current) continue;
         marker?.remove();
         marker = new maplibre.Marker({ element: pinElement(), anchor: 'bottom' }).setLngLat([next.longitude, next.latitude]).addTo(map);
         setSpot(next);
@@ -95,10 +81,9 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
         await wait(CARD_MS);
         setCardOn(false);
         marker?.remove();
-        if (disposed || !map || navigating.current) { spinning = true; continue; }
+        if (disposed || !map || navigating.current) continue;
         map.flyTo({ center: [next.longitude, next.latitude - 8], zoom: 1.6, pitch: 0, speed: 0.8, curve: 1.5, essential: true });
         await settle();
-        spinning = true;
       }
     }
 
@@ -117,7 +102,6 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
       map.on('dragstart', () => setFollow(false));
       mapRef.current = map;
       (window as unknown as { __enhExploreMap?: MapLibreMap }).__enhExploreMap = map;
-      frame = requestAnimationFrame(turn);
       if (tour && !reduce) void trending();
     };
     const observer = new IntersectionObserver((entries) => {
@@ -128,7 +112,6 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
     return () => {
       disposed = true;
       observer.disconnect();
-      cancelAnimationFrame(frame);
       if (timer) window.clearTimeout(timer);
       map?.remove();
       mapRef.current = null;

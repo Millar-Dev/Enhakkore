@@ -140,18 +140,38 @@ describe('R26 friends from member lists', () => {
     const sent = await api.request('POST', '/social/friends', { token: a.token, body: { userId: b.id, context: 'meeting in Movies' } });
     assert.equal(sent.status, 201);
     const note = await prisma.notification.findFirst({ where: { userId: b.id, type: 'FRIEND_REQUEST' }, orderBy: { createdAt: 'desc' } });
-    assert.equal(note?.link, '/account/messages?box=friends');
+    assert.equal(note?.link, '/chats?tab=requests');
+    const summary = await api.request('GET', '/messages/summary', { token: b.token });
+    assert.equal(summary.body.friendRequests, 1);
     const incoming = await api.request('GET', '/social/friends', { token: b.token });
     const req = incoming.body.incoming.find((x: { member: { id: string } }) => x.member.id === a.id);
     assert.ok(req);
     const ok = await api.request('POST', `/social/friends/${req.id}/respond`, { token: b.token, body: { accept: true } });
     assert.equal(ok.status, 200);
+    assert.ok(ok.body.conversationId, 'accepting opens the friends’ chat');
+    const chat = await prisma.conversation.findUniqueOrThrow({ where: { id: ok.body.conversationId }, include: { members: true } });
+    assert.deepEqual(chat.members.map((m) => m.userId).sort(), [a.id, b.id].sort());
+    assert.equal((await api.request('GET', '/messages/summary', { token: b.token })).body.friendRequests, 0);
     for (const who of [a, b]) {
       const inbox = await api.request('GET', '/messages?box=all', { token: who.token });
       assert.equal(inbox.status, 200);
       const other = who === a ? b.id : a.id;
       assert.ok(inbox.body.items.some((i: { member: { id: string } }) => i.member.id === other), 'friend appears in Messages');
     }
+  });
+});
+
+describe('Friend request declined', () => {
+  test('✗ removes the request from Requests and opens no chat', async () => {
+    const a = await api.register('r33declA');
+    const b = await api.register('r33declB');
+    const sent = await api.request('POST', '/social/friends', { token: a.token, body: { userId: b.id } });
+    const no = await api.request('POST', `/social/friends/${sent.body.id}/respond`, { token: b.token, body: { accept: false } });
+    assert.equal(no.status, 200);
+    assert.equal(no.body.conversationId, null);
+    const incoming = await api.request('GET', '/social/friends', { token: b.token });
+    assert.ok(!incoming.body.incoming.some((x: { member: { id: string } }) => x.member.id === a.id));
+    assert.equal((await api.request('GET', '/messages/summary', { token: b.token })).body.friendRequests, 0);
   });
 });
 

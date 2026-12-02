@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -14,6 +15,7 @@ import { CommunityTile, type CommunityTileData } from '@/components/xp/XpUI';
  * there is still one messaging system underneath.
  */
 
+interface FriendRequest { id: string; member: { id: string; name: string; username: string | null; avatarUrl: string | null } }
 interface Found { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null }
 
 interface Row {
@@ -71,6 +73,10 @@ export function ChatsInbox() {
   const { status, user } = useSession();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [requests, setRequests] = useState<Row[]>([]);
+  const [friendReqs, setFriendReqs] = useState<FriendRequest[]>([]);
+  const [answering, setAnswering] = useState<string | null>(null);
+  const [reqNote, setReqNote] = useState('');
+  const router = useRouter();
   const [communities, setCommunities] = useState<MyCommunity[] | null>(null);
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('personal');
   const [section, setSection] = useState('');
@@ -107,11 +113,12 @@ export function ChatsInbox() {
     void api.get<{ unread: number }>('/me/notifications?tab=unread').then((r) => live && setUnreadNotes(r.unread ?? 0)).catch(() => undefined);
     void api.get<{ items: MyCommunity[] }>('/community/xp/my-communities').then((r) => live && setCommunities(r.items)).catch(() => live && setCommunities([]));
     const load = async () => {
-      const [direct, pending, groups, trips] = await Promise.all([
+      const [direct, pending, groups, trips, friends] = await Promise.all([
         api.get<{ items: Direct[] }>('/messages?box=all').catch(() => ({ items: [] as Direct[] })),
         api.get<{ items: Direct[] }>('/messages?box=requests').catch(() => ({ items: [] as Direct[] })),
         api.get<{ items: GroupChat[] }>('/experience-chats').catch(() => ({ items: [] as GroupChat[] })),
         api.get<{ items: TripGroup[] }>('/conversations').catch(() => ({ items: [] as TripGroup[] })),
+        api.get<{ incoming: FriendRequest[] }>('/social/friends').catch(() => null),
       ]);
       const personal = (d: Direct, request = false): Row => ({ key: `d-${d.id}`, kind: 'PERSONAL', title: d.member.name, href: `/account/messages/${d.id}`, image: d.member.avatarUrl, initials: initialsOf(d.member.name), preview: d.lastMessage ? `${d.lastMessage.mine ? 'You: ' : ''}${d.lastMessage.preview}` : request ? 'Wants to message you' : 'Say hello', at: d.lastMessage?.createdAt ?? d.updatedAt, unread: d.unread, section: null, tag: 'Personal', request });
       const all: Row[] = [
@@ -141,14 +148,32 @@ export function ChatsInbox() {
       if (!live) return;
       setRows(all);
       setRequests(pending.items.map((d) => personal(d, true)));
+      if (friends) setFriendReqs(friends.incoming);
     };
     void load();
-    const timer = setInterval(() => void load(), 30_000);
+    const timer = setInterval(() => void load(), 20_000);
     return () => {
       live = false;
       clearInterval(timer);
     };
   }, [status]);
+
+  // ✓ accepts: you become friends and your chat opens. ✗ declines: the request disappears (they are not told).
+  async function answer(r: FriendRequest, accept: boolean) {
+    setAnswering(r.id);
+    setReqNote('');
+    try {
+      const res = await api.post<{ conversationId: string | null }>(`/social/friends/${r.id}/respond`, { accept });
+      setFriendReqs((list) => list.filter((x) => x.id !== r.id));
+      if (accept) {
+        if (res.conversationId) router.push(`/account/messages/${res.conversationId}`);
+        else setReqNote(`You and ${r.member.name} are friends. Find your chat under Personal.`);
+      }
+    } catch {
+      setFriendReqs((list) => list.filter((x) => x.id !== r.id));
+      setReqNote('That request is no longer open.');
+    } finally { setAnswering(null); }
+  }
 
   const needle = q.trim().toLowerCase();
   const match = (text: string) => !needle || text.toLowerCase().includes(needle);
@@ -209,12 +234,12 @@ export function ChatsInbox() {
           <div role="tablist" aria-label="Chats" className="flex gap-2 rounded-t-[1.75rem] bg-[#f6f5f7] px-3 py-3 sm:px-5">
             {TABS.map((t) => {
               const on = tab === t.key;
-              const dot = t.key === 'requests' ? requests.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : !on && groupUnread > 0;
+              const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : !on && groupUnread > 0;
               return (
                 <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 flex-1 whitespace-nowrap rounded-2xl px-1.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_6px_16px_-6px_rgba(227,28,95,0.7)]' : 'bg-white text-[#222] ring-1 ring-black/[0.04] hover:bg-[#fafafa]'}`}>
                   {t.label}
                   {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#E31C5F] ring-2 ring-white" />}
-                  {t.key === 'requests' && requests.length > 0 && <span className="sr-only"> ({requests.length})</span>}
+                  {t.key === 'requests' && requests.length + friendReqs.length > 0 && <span className="sr-only"> ({requests.length + friendReqs.length})</span>}
                 </button>
               );
             })}
@@ -253,6 +278,27 @@ export function ChatsInbox() {
             </section>
           ) : tab === 'requests' ? (
             <section className="px-4 pt-4 sm:px-6">
+              <Head title="Friend requests" />
+              {reqNote && <p role="status" className="mb-2 rounded-xl bg-[#faf8fa] px-3 py-2 text-sm text-[#555]">{reqNote}</p>}
+              {friendReqs.length ? (
+                <ul className="mb-5">
+                  {friendReqs.filter((r) => match(`${r.member.name} ${r.member.username ?? ''}`)).map((r) => (
+                    <li key={r.id} className="flex min-h-[4.75rem] items-center gap-3 border-b border-[#f1f1f1] py-3 last:border-0">
+                      <Thumb image={r.member.avatarUrl} initials={initialsOf(r.member.name)} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[1rem] font-bold">{r.member.name}</span>
+                        <span className="block truncate text-[0.875rem] text-[#6a6a6a]">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
+                      </span>
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white disabled:opacity-60">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                      </button>
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, false)} aria-label={`Decline ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f1eff2] text-[#333] disabled:opacity-60">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mb-5 text-sm text-[#717171]">No friend requests right now.</p>}
               <Head title="Message requests" />
               {requestRows.length ? <ul>{requestRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
             </section>

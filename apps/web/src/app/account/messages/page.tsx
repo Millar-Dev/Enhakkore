@@ -224,7 +224,8 @@ function FriendRequests({ onAccepted }: { onAccepted: () => void }) {
   if (!rows?.length && !note) return null;
   const respond = async (id: string, accept: boolean, name: string) => {
     try {
-      await api.post(`/social/friends/${id}/respond`, { accept });
+      const res = await api.post<{ conversationId?: string | null }>(`/social/friends/${id}/respond`, { accept });
+      if (accept && res.conversationId) { window.location.href = `/account/messages/${res.conversationId}`; return; }
       setNote(accept ? `You and ${name} are friends — your conversation is below.` : 'Request declined.');
       await load();
       if (accept) onAccepted();

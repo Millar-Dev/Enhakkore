@@ -16,6 +16,8 @@ self.addEventListener('push', (event) => {
       icon: '/brand/refined/enhakkore-icon-192.png',
       badge: '/brand/refined/favicon-32.png',
       tag: data.tag || undefined,
+      vibrate: [200, 100, 200],
+      renotify: !!data.tag,
       data: { url: data.url || '/account/notifications' },
     }),
   );

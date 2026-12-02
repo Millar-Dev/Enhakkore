@@ -42,24 +42,18 @@ function useTabBarVisible(): boolean {
 
 /**
  * Whether anything new is waiting in Chats: unread messages in any chat, or a
- * message request. Checked on load, every 45 seconds and when the tab regains focus.
+ * message or friend request. Kept up to date by MessageBuzz.
  */
 function useChatsDot() {
   const { status } = useSession();
   const [dot, setDot] = useState(false);
+  // MessageBuzz (in the root layout) checks Messages and tells us the total.
   useEffect(() => {
     if (status !== 'authenticated') return setDot(false);
-    let live = true;
-    const check = () => api.get<{ unread: number; requests: number }>('/messages/summary').then((r) => live && setDot(r.unread + r.requests > 0)).catch(() => undefined);
-    void check();
-    const timer = setInterval(check, 45_000);
-    const onFocus = () => document.visibilityState === 'visible' && void check();
-    document.addEventListener('visibilitychange', onFocus);
-    return () => {
-      live = false;
-      clearInterval(timer);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
+    const on = (e: Event) => setDot(((e as CustomEvent<number>).detail ?? 0) > 0);
+    window.addEventListener('enh:chats-summary', on);
+    void api.get<{ unread: number; requests: number; friendRequests?: number }>('/messages/summary').then((r) => setDot(r.unread + r.requests + (r.friendRequests ?? 0) > 0)).catch(() => undefined);
+    return () => window.removeEventListener('enh:chats-summary', on);
   }, [status]);
   return dot;
 }
