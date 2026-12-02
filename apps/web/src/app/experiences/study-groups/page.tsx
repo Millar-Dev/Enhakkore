@@ -15,6 +15,38 @@ export const revalidate = 30;
 
 interface SearchHit { id: string; slug: string; name: string; summary: string | null; subject: string | null; topic: string | null; course: string | null; institution: string | null; mode: string; private: boolean; official: boolean; isDemo: boolean; memberCount: number; matchedIn: string[] }
 
+interface Courses { sectors: { label: string; icon: string; items: { slug: string; name: string; members: number; groups: number; href: string; course: string | null }[] }[] }
+
+/** College students in Tanzania: one community per course, by sector, each with a group per college. */
+function CourseCommunities({ data, q }: { data: Courses | null; q?: string }) {
+  if (!data?.sectors.length) return null;
+  return (
+    <section className="mb-10">
+      <h2 className="text-xl font-bold text-ink">{q ? `Course communities for “${q}”` : 'Course communities — Tanzania'}</h2>
+      <p className="mt-1 text-sm text-ink-muted">For university and college students: one community per course for every college. Join yours, then join or create the group for your college and year.</p>
+      <div className="mt-4 grid gap-2">
+        {data.sectors.map((s, i) => (
+          <details key={s.label} open={!!q || i === 0} className="group rounded-2xl border border-line bg-white">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-4 font-bold text-ink">
+              <span aria-hidden>{s.icon}</span><span className="flex-1">{s.label}</span><span className="text-xs font-semibold text-ink-muted">{s.items.length} course{s.items.length === 1 ? '' : 's'}</span><span aria-hidden className="text-ink-muted transition group-open:rotate-90">›</span>
+            </summary>
+            <ul className="grid gap-2 px-3 pb-3 sm:grid-cols-2 lg:grid-cols-3">
+              {s.items.map((c) => (
+                <li key={c.slug}>
+                  <Link href={c.href} className="flex min-h-12 items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 hover:border-acacia-600">
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold text-ink">{c.course ?? c.name}</span><span className="block text-xs text-ink-muted">{c.members.toLocaleString()} member{c.members === 1 ? '' : 's'} · {c.groups} group{c.groups === 1 ? '' : 's'}</span></span>
+                    <span aria-hidden className="text-ink-muted">›</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** Experiences → Workshops & Learning → Study groups. Any member can start one. */
 export default async function StudyGroupsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = pick(await searchParams, ['q', 'country', 'city']);
@@ -24,6 +56,7 @@ export default async function StudyGroupsPage({ searchParams }: { searchParams: 
     // Meaning-aware search: “human heart” also finds cardiology, cardiovascular and anatomy groups.
     params.q ? apiGet<{ items: SearchHit[]; expanded: string[] }>(`/public/groups/search${query({ q: params.q, kind: 'STUDY_GROUP' })}`, false) : Promise.resolve(null),
   ]);
+  const courses = await apiGet<Courses>(`/public/xp/courses${query({ q: params.q })}`, 120);
   return (
     <PublicShell>
       <AppHero
@@ -42,6 +75,7 @@ export default async function StudyGroupsPage({ searchParams }: { searchParams: 
             </div>
             <Link href="/experiences/study-groups/new" className="inline-flex h-12 shrink-0 items-center justify-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">＋ Create a study group</Link>
           </div>
+          <CourseCommunities data={courses} q={params.q} />
           {params.q ? (
             <div>
               <h2 className="text-xl font-bold text-ink">Study groups for “{params.q}”</h2>

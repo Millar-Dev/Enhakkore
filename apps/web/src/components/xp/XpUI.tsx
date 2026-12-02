@@ -26,7 +26,7 @@ export interface XpCardData {
   host?: string | null;
 }
 export interface XpRows { featured: XpCardData[]; recommended: XpCardData[]; upcoming: XpCardData[]; popular: XpCardData[]; total: number }
-export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; accessType?: string; chatEnabled?: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string }
+export interface CommunityTileData { id: string; slug: string; name: string; summary: string | null; image: string | null; official: boolean; accessType?: string; chatEnabled?: boolean; featured: boolean; category: string | null; section: string | null; country: string | null; countryCode?: string | null; region?: string | null; members: number; groups: number; href: string; mine?: boolean; kind?: string; institution?: string | null; course?: string | null }
 
 export const CATEGORY = Object.fromEntries(EXPERIENCE_CATEGORIES.map((c) => [c.key, c])) as Record<string, (typeof EXPERIENCE_CATEGORIES)[number]>;
 export const SECTION_PATH: Record<string, string> = { SPORTS: 'sports', ENTERTAINMENT: 'entertainment', ARTS: 'arts', LEARNING: 'learning', EVENTS: 'events', NIGHTLIFE: 'nightlife' };

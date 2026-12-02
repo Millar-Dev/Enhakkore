@@ -626,6 +626,16 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R26 — Worldwide & course communities, communities-first Gaming Hub, Get Started, new home
+
+- **Data** (no migration): `packages/shared/src/globalCommunities.ts` — `GLOBAL_ENTERTAINMENT` (incl. `swahili`), `GAME_COMMUNITY_GROUPS`, `COURSE_COMMUNITY_GROUPS`, `TZ_COURSE_SECTORS`, `TZ_INSTITUTIONS`, `globalKey()`/`courseKey()`, `ONBOARDING_INTERESTS`. `services/globalCommunities.ts` `runGlobalCommunitiesOnce(batch)` creates one GLOBAL community per enabled game, the entertainment ones and the TZ course communities (scope COUNTRY, category Study Groups) with topic groups, idempotent via `defaultKey`; state in setting `experiences.global`. Called from `placesAutoImport` and `/cc/xp/defaults/run` (returns `global`).
+- **Gaming unlock**: setting `gaming.competitionsUnlockMembers` (default 10000; 0 opens). `services/gamingUnlock.ts` counts distinct active members of GAME communities, excluding the owner account (5 min cache). `/gaming/hub` and `/gaming/communities` return `unlock`; POST `/gaming/tournaments` is 403 for non-staff while locked (checked before validation). Hub/communities lists show main communities only, official first, then members, then game `sortOrder`; `genre` filter is exact. Web: `LockedTile`, `UnlockGate` (tournaments, new tournament, leaderboards), Game communities section.
+- **Courses**: `GET /public/xp/courses?q=`; group create accepts `institution` and inherits `course`/`subject`/`scope`. Web: Study Groups “Course communities”, college picker in `NewGroupForm`.
+- **Friends**: `social.ts` `openFriendConversation()` opens/accepts the DIRECT conversation on accept; request notifications link to `/account/messages?box=friends`. Web: `FriendButton` in community member lists; `FriendRequests` panel in Messages.
+- **Onboarding**: `/welcome` (`GetStarted.tsx`) → `/welcome/interests` (`InterestsPicker.tsx`, covers from `GET /public/xp/interest-covers`) → home. `OnboardingGate` sends new members to `/welcome` unless skipped (`lib/welcome.ts`). Upcoming rows put interest matches first.
+- **Home** (`app/page.tsx`): Experiences look, `GlobeHero variant="card"`, no footer; no longer reads the Homepage sections setting. `MobileTabBar`: Chats is pink only when active.
+- **Tests**: `tests/r26.test.ts` (8). Suite 271/271 on SQLite and PostgreSQL. Browser e2e: R26 9/9, R25 5/5, R23 9/9, R20 18/18, R19 24/24.
+
 ## R25 — Big clubs (one worldwide community each), Explore desk, one listing form
 
 - **Big clubs**: `packages/shared/src/topClubs.ts` (`TOP_CLUBS`, ~120 clubs across football, basketball, NFL, MLB, NHL, rugby, IPL; `TOP_CLUB_SOURCE_SPORT`). `Club.topRank` (migration `20261202050900_r25_top_clubs`). `services/worldClubs.ts`: `ensureTopClubs()` (find by name+sport or create, set `topRank`, then `ensureClubCommunity` — exactly one `scope: GLOBAL` community per club, idempotent), `fillTopClubLogos()` (TheSportsDB `searchteams.php` → `storeLogo`, sets community cover), `startTopClubs()` (20 s after boot, then every 3 min until every big club has a badge); the league import queue now puts big leagues first. Started in `server.ts`.

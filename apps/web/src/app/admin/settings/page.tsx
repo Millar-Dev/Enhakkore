@@ -25,6 +25,7 @@ const GROUPS: { key: SettingsGroup; label: string; help: string }[] = [
   { key: 'catering', label: 'Catering', help: 'The catering page introduction.' },
   { key: 'launch', label: 'Launch city', help: 'The city Weekend Radar and the homepage focus on.' },
   { key: 'globe', label: 'Homepage globe', help: 'The categories in the globe’s Locate mode: rename them, hide them, or change their order.' },
+  { key: 'gaming', label: 'Gaming Hub', help: 'The hub picture and wording, and how many gaming community members open tournaments and leaderboards (0 opens them now).' },
   { key: 'pages', label: 'Page pictures', help: 'The pictures at the top of Explore, Experiences, Travel and Impact. Use your own photos from the Media library.' },
 ];
 
@@ -161,6 +162,9 @@ function SettingField({ name, value, defaults, onChange }: { name: string; value
   const current = value ?? defaults;
   if (typeof current === 'boolean') {
     return <label className="flex items-center gap-2 rounded-xl border border-line p-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" className="h-5 w-5" checked={!!value} onChange={(event) => onChange(event.target.checked)} /> {humanise(name)}</label>;
+  }
+  if (typeof current === 'number') {
+    return <label className="grid gap-1.5 text-[0.8125rem] font-semibold text-ink-soft">{humanise(name)}<input type="number" min={0} className="field" value={value ?? ''} onChange={(event) => onChange(event.target.value === '' ? 0 : Math.max(0, Number(event.target.value)))} /></label>;
   }
   if (Array.isArray(current) || (current && typeof current === 'object')) {
     return <div className="sm:col-span-2"><p className="mb-2 text-[0.8125rem] font-semibold text-ink-soft">{humanise(name)}</p><ValueEditor value={value ?? defaults} defaults={defaults} onChange={onChange} /></div>;

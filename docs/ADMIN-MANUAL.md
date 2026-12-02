@@ -954,6 +954,23 @@ To stop their access: Staff & roles → the person → Revoke.
 - **Drop-down lists** open as a small white list right under the box, with a search box for long lists — never a dark full-screen picker.
 - **Photos**: any format — JPG, PNG, WebP, iPhone HEIC, AVIF, GIF (animation kept), TIFF, BMP, ICO and SVG. Everything is resized and converted to WebP automatically.
 
+## 67. Worldwide communities, course communities, Get Started and the new home
+
+**Worldwide communities (created automatically).** Enhakkore now owns one worldwide community per area. Nobody needs to create them, and running the job again never duplicates them.
+- **Games:** one community for each enabled game in the Gaming Hub, for example "eFootball Community". Each has the groups General Chat, Find Teammates, Tips & Strategies, Clips & Highlights and Updates & News.
+- **Entertainment:** Movies, TV Series, Anime & Manga, Animation & Cartoons, Music, Comedy & Theatre, and **Bongo Movies & Swahili Entertainment**. Each has General Chat, Reviews & Recommendations, New Releases & Updates, Discussions and Watch Together, plus groups for the main genres (for example Shonen and Slice of Life in Anime).
+- **Tanzanian course communities:** one community per course (for example "Nursing & Midwifery Students Tanzania") in 12 sectors: Health, Engineering, ICT, Business, Law, Education, Agriculture, Social sciences, Media, Science, Tourism and Transport. They are listed on **Experiences → Study Groups → Course communities**. Students create groups inside them for their own college; the form offers the list of Tanzanian universities and colleges, and each group shows its college with 🎓.
+
+They are created a few at a time in the background. To create them sooner, open **Experiences → National communities → Create the next ones now**; each press also creates the next worldwide ones and reports how many are left. Member counts are real; the Enhakkore account is the owner and is not counted as a gamer.
+
+**Gaming Hub: communities first.** Tournaments and the leaderboard stay closed to members until the gaming communities have **10,000 members** in total. Until then the hub shows Communities, and the Tournaments and Leaderboard tiles show "Opens at 10,000 members" with the real count. Staff can still create tournaments. To change the number, open **Settings → Gaming Hub → Members needed before tournaments open**. Set it to 0 to open them now.
+
+**Friends from member lists.** In any community or group, the Members tab shows **Add friend** next to other members. When the request is accepted, both people appear in each other's **Messages**. Pending requests appear at the top of Messages with Accept and Decline.
+
+**Get Started and interests.** After sign-up, members see the Get Started collage. The centre card is a real upcoming event, never an invented one. They can tap **Next** to choose interests (picture tiles, like Pinterest) or **Skip**. **Done** saves their interests, which order the "Recommended" and "Coming up" rows.
+
+**The home page** now uses the Experiences look. It shows the globe in a card, four small shortcuts, what is happening today, recommendations, communities to explore, then Travel and Impact. It has no footer. The **Homepage sections** editor no longer changes the home page; the hero text, banners (placement HOME) and globe categories still do.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

@@ -109,6 +109,12 @@ export interface SiteSettings {
     heroImage: string;
     heroTitle: string;
     heroSubtitle: string;
+    /**
+     * Tournaments and leaderboards open once the gaming communities together
+     * have this many members (the hub is communities-first until then).
+     * 0 opens them now.
+     */
+    competitionsUnlockMembers: number;
   };
   /** The homepage globe's Locate mode: which categories appear, their names and order. */
   globe: {
@@ -345,6 +351,7 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     heroImage: '/media/gaming/gaming-hero.jpg',
     heroTitle: 'Game. Compete. Connect.',
     heroSubtitle: 'Tournaments, gaming sessions and gaming communities — every tournament free to enter at launch.',
+    competitionsUnlockMembers: 10000,
   },
   catering: {
     intro:

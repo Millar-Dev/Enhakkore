@@ -208,3 +208,35 @@ export function GamingCardView({ card, footer }: { card: GamingCardData; footer?
     </article>
   );
 }
+
+export interface GameCommunityData { slug: string; name: string; summary: string | null; coverImage: string | null; members: number; groups?: number; official?: boolean; joinMode?: string; game: { name: string; slug: string; group?: string | null } | null }
+
+/** A game's community: its art, name, genre and real member count. */
+export function GameCommunityCard({ c }: { c: GameCommunityData }) {
+  return (
+    <Link href={`/experiences/communities/${c.slug}`} className="zone-card group flex items-center gap-3 p-2.5 hover:-translate-y-0.5 focus-visible:border-zone-cyan">
+      <GameArt name={c.game?.name ?? c.name} slug={c.game?.slug ?? c.slug} coverImage={c.coverImage} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5"><span className="truncate font-bold text-white">{c.name}</span>{c.official && <span title="Run by Enhakkore" className="shrink-0 text-xs text-zone-cyan">✔</span>}</span>
+        <span className="block text-[0.72rem] text-white/60">{[c.game?.group, `${c.members.toLocaleString()} member${c.members === 1 ? '' : 's'}`, typeof c.groups === 'number' && c.groups ? `${c.groups} groups` : null].filter(Boolean).join(' · ')}</span>
+        {c.summary && <span className="mt-0.5 line-clamp-1 block text-[0.72rem] text-white/50">{c.summary}</span>}
+      </span>
+      <span aria-hidden className="shrink-0 text-lg text-white/40 group-hover:text-zone-cyan">›</span>
+    </Link>
+  );
+}
+
+/** A Gaming Hub area that opens later: shows the real count and what unlocks it. */
+export function LockedTile({ icon, title, members, threshold }: { icon: string; title: string; members: number; threshold: number }) {
+  const pct = Math.min(100, Math.round((members / Math.max(1, threshold)) * 100));
+  return (
+    <div className="flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-zone-panel/60 p-3 text-white/70" aria-label={`${title} — opens at ${threshold.toLocaleString()} members`}>
+      <span className="flex items-center justify-between text-2xl"><span aria-hidden>{icon}</span><span aria-hidden className="text-base">🔒</span></span>
+      <span>
+        <span className="block text-sm font-bold leading-tight text-white">{title}</span>
+        <span className="block text-[0.6875rem]">Opens at {threshold.toLocaleString()} members</span>
+        <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-white/10"><span className="block h-full bg-zone-cyan" style={{ width: `${pct}%` }} /></span>
+      </span>
+    </div>
+  );
+}

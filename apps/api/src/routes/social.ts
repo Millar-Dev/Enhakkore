@@ -130,7 +130,7 @@ socialRouter.post(
         type: 'FRIEND_REQUEST',
         title: 'New friend request',
         body: `${req.auth!.name} sent you a friend request${input.context ? ` after ${input.context}` : ''}.`,
-        link: '/account/gaming?tab=friends&view=requests',
+        link: '/account/messages?box=friends',
         dedupeKey: `friend-request:${connection.id}:${connection.createdAt.getTime()}`,
       });
     }
@@ -139,8 +139,25 @@ socialRouter.post(
   }),
 );
 
+/**
+ * Friends appear in each other's Messages straight away: an accepted, empty
+ * one-to-one conversation is opened for them (or a pending one accepted).
+ */
+async function openFriendConversation(a: string, b: string) {
+  const directKey = [a, b].sort().join(':');
+  const existing = await prisma.conversation.findUnique({ where: { directKey } });
+  if (existing) {
+    if (existing.requestStatus !== 'ACCEPTED') await prisma.conversation.update({ where: { id: existing.id }, data: { requestStatus: 'ACCEPTED' } });
+    return;
+  }
+  await prisma.conversation
+    .create({ data: { kind: 'DIRECT', title: 'Private conversation', directKey, requestStatus: 'ACCEPTED', requestedById: a, members: { create: [{ userId: a }, { userId: b }] } } })
+    .catch((error: { code?: string }) => { if (error.code !== 'P2002') throw error; });
+}
+
 async function afterAccepted(meId: string, meName: string, otherId: string, otherName: string) {
-  await notify({ userId: otherId, type: 'FRIEND_ACCEPTED', title: 'Friend request accepted', body: `${meName} accepted your friend request. You can now message each other.`, link: '/account/gaming?tab=friends', dedupeKey: `friend-accepted:${[meId, otherId].sort().join(':')}` });
+  await openFriendConversation(meId, otherId);
+  await notify({ userId: otherId, type: 'FRIEND_ACCEPTED', title: 'Friend request accepted', body: `${meName} accepted your friend request. You can now message each other.`, link: '/account/messages', dedupeKey: `friend-accepted:${[meId, otherId].sort().join(':')}` });
   await recordActivity({ userId: meId, action: 'FRIEND_ADDED', title: `Became friends with ${otherName}`, link: '/account/gaming?tab=friends', subjectType: 'USER', subjectId: otherId });
   await recordActivity({ userId: otherId, action: 'FRIEND_ADDED', title: `Became friends with ${meName}`, link: '/account/gaming?tab=friends', subjectType: 'USER', subjectId: meId });
 }

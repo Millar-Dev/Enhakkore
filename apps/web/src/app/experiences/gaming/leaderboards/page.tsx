@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PublicShell } from '@/components/layout/PublicShell';
+import { UnlockGate } from '@/components/gaming/UnlockGate';
 import { DarkEmpty, FIELD, GuildLogo, HUB_BG } from '@/components/gaming/HubUI';
 import { apiGet, query } from '@/lib/api';
 import { pick } from '@/lib/public';
@@ -21,6 +22,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
   const games = (hub?.games ?? []).filter((g) => g.supportsGuilds);
   return (
     <PublicShell>
+      <UnlockGate title="Leaderboards">
       <div className={`${HUB_BG} min-h-[70vh] text-white`}>
         <div className="shell max-w-4xl py-6 md:py-10">
           <Link href="/experiences/gaming" className="text-xs font-semibold text-white/70 hover:text-white">← Gaming Hub</Link>
@@ -60,6 +62,7 @@ export default async function LeaderboardsPage({ searchParams }: { searchParams:
           )}
         </div>
       </div>
+      </UnlockGate>
     </PublicShell>
   );
 }

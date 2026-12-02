@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, slugify } from '@enhakkore/shared';
+import { EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -17,6 +17,7 @@ import { TEAM_SPORTS, runWorldClubsOnce, setWorldClubSports, worldClubsState } f
 import { ownerAccount } from '../services/owner';
 import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
+import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 
@@ -147,7 +148,8 @@ export async function discover(o: DiscoverOptions) {
   return {
     featured: cards.filter((c) => c.featured).slice(0, limit),
     recommended,
-    upcoming: cards.slice(0, limit),
+    // Upcoming: the soonest first, with what matches the member's interests moved ahead.
+    upcoming: taste ? [...cards].map((c, i) => ({ c, i, s: matches(c, taste) > 1 ? 1 : 0 })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.c).slice(0, limit) : cards.slice(0, limit),
     // Popular: real participation only (nothing with zero shows up as "popular").
     popular: cards.filter((c) => c.count > 0).sort((a, b) => b.count - a.count).slice(0, limit),
     total: cards.length,
@@ -158,14 +160,14 @@ export async function discover(o: DiscoverOptions) {
 /* Communities                                                         */
 /* ------------------------------------------------------------------ */
 
-const COMMUNITY_SELECT = { id: true, slug: true, name: true, summary: true, coverImage: true, kind: true, scope: true, region: true, official: true, featured: true, chatEnabled: true, accessType: true, parentId: true, defaultKey: true, clubId: true, status: true, category: { select: { name: true, slug: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } }, groups: { where: { status: 'PUBLISHED' } } } } } as const;
+const COMMUNITY_SELECT = { id: true, slug: true, name: true, summary: true, coverImage: true, kind: true, scope: true, region: true, official: true, featured: true, chatEnabled: true, accessType: true, parentId: true, defaultKey: true, clubId: true, status: true, institution: true, course: true, category: { select: { name: true, slug: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } }, groups: { where: { status: 'PUBLISHED' } } } } } as const;
 type CommunityRow = Awaited<ReturnType<typeof prisma.community.findFirst<{ select: typeof COMMUNITY_SELECT }>>>;
 function communityCard(c: NonNullable<CommunityRow>, parentCover?: string | null) {
   return {
     id: c.id, slug: c.slug, name: c.name, summary: c.summary, image: c.coverImage ?? parentCover ?? null, kind: c.kind, scope: c.scope, region: c.region, official: c.official, featured: c.featured, chatEnabled: c.chatEnabled,
     category: c.category?.name ?? null, categorySlug: c.category?.slug ?? null, section: c.category?.experienceSection ?? null,
     country: c.country?.name ?? null, countryCode: c.country?.code ?? null, city: c.city?.name ?? null,
-    members: c._count.members, groups: c._count.groups, href: `/experiences/communities/${c.slug}`, accessType: c.accessType,
+    members: c._count.members, groups: c._count.groups, href: `/experiences/communities/${c.slug}`, accessType: c.accessType, institution: c.institution, course: c.course,
   };
 }
 
@@ -179,7 +181,8 @@ xpPublic.get(
     const rows = await prisma.community.findMany({
       where: {
         kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, isDemo: false,
-        ...(section || category ? { category: { ...(section ? { experienceSection: section } : {}), ...(category ? { slug: category } : {}) } } : {}),
+        // Entertainment lists games only when a game is chosen: the Gaming Hub has its own communities.
+        ...(section || category ? { category: { ...(section ? { experienceSection: section } : {}), ...(category ? { slug: category } : section === 'ENTERTAINMENT' ? { kind: { not: 'GAME' } } : {}) } } : {}),
         // A country shows its own communities, worldwide topic communities, and the
         // worldwide fan communities of that country's clubs (not every club in the world).
         ...(str(req.query.country) && str(req.query.club) !== 'all' ? { OR: [{ country: { code: str(req.query.country)!.toUpperCase() } }, { scope: 'GLOBAL', clubId: null }, { scope: 'GLOBAL', club: { country: { code: str(req.query.country)!.toUpperCase() } } }] } : {}),
@@ -207,6 +210,52 @@ xpPublic.get(
       recommended,
       popular: [...items].filter((c) => c.members > 0).sort((a, b) => b.members - a.members).slice(0, 12),
     });
+  }),
+);
+
+/**
+ * Tanzanian course communities for college students, by sector, with the
+ * list of colleges students choose from when they create their group.
+ */
+xpPublic.get(
+  '/xp/courses',
+  route(async (req, res) => {
+    const q = str(req.query.q);
+    const rows = await prisma.community.findMany({
+      where: { kind: 'COMMUNITY', parentId: null, defaultKey: { startsWith: 'COURSE:' }, status: { in: ['PUBLISHED', 'RESTRICTED'] }, ...(q ? { OR: [{ name: textContains(q) }, { course: textContains(q) }, { subject: textContains(q) }] } : {}) },
+      select: { ...COMMUNITY_SELECT, subject: true },
+      orderBy: [{ name: 'asc' }],
+      take: 300,
+    });
+    const bySector = new Map<string, ReturnType<typeof communityCard>[]>();
+    for (const r of rows) bySector.set(r.subject ?? 'Other', [...(bySector.get(r.subject ?? 'Other') ?? []), communityCard(r)]);
+    const order = TZ_COURSE_SECTORS.map((s) => s.label);
+    res.json({
+      sectors: [...bySector.entries()].sort((a, b) => (order.indexOf(a[0]) + 1 || 99) - (order.indexOf(b[0]) + 1 || 99)).map(([label, items]) => ({ label, icon: TZ_COURSE_SECTORS.find((s) => s.label === label)?.icon ?? '🎓', items })),
+      institutions: TZ_INSTITUTIONS,
+    });
+  }),
+);
+
+/**
+ * A real photo for each onboarding interest: the cover of a community about
+ * it (freely licensed, credited on the community). Interests without one
+ * show their colour and emoji.
+ */
+let interestCovers: { at: number; covers: Record<string, string> } | null = null;
+xpPublic.get(
+  '/xp/interest-covers',
+  route(async (_req, res) => {
+    if (!interestCovers || Date.now() - interestCovers.at > 10 * 60_000) {
+      const rows = await prisma.community.findMany({ where: { kind: 'COMMUNITY', parentId: null, status: 'PUBLISHED', coverImage: { not: null }, isDemo: false }, select: { name: true, coverImage: true, official: true, category: { select: { name: true } } }, orderBy: [{ official: 'desc' }, { name: 'asc' }], take: 800 });
+      const covers: Record<string, string> = {};
+      for (const item of ONBOARDING_INTERESTS.flatMap((g) => g.items)) {
+        const hit = rows.find((r) => item.match.some((m) => `${r.name} ${r.category?.name ?? ''}`.toLowerCase().includes(m)));
+        if (hit?.coverImage) covers[item.name] = hit.coverImage;
+      }
+      interestCovers = { at: Date.now(), covers };
+    }
+    res.set('Cache-Control', 'public, max-age=300').json({ covers: interestCovers.covers });
   }),
 );
 
@@ -306,6 +355,8 @@ const groupSchema = z.object({
   city: z.string().trim().max(80).optional(),
   coverImage: PHOTO_URL.optional().or(z.literal('')),
   joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
+  /** Course communities: the student's college (from the list, or typed). */
+  institution: z.string().trim().max(120).optional(),
 });
 
 /**
@@ -332,7 +383,8 @@ xpMember.post(
       data: {
         slug, name: input.name, summary: input.summary, description: input.description ?? null, kind: 'GROUP', parentId: parent.id,
         categoryId: parent.categoryId, countryId: parent.countryId, cityId: city?.id ?? null, region: input.region || input.city || null,
-        coverImage: input.coverImage || null, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true,
+        coverImage: input.coverImage || null, status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: true, scope: parent.scope,
+        institution: input.institution || null, course: parent.course, subject: parent.subject,
         accessType: input.joinMode === 'APPROVAL' ? 'APPROVAL' : 'FREE', createdById: uid,
         members: { create: { userId: uid, role: 'ADMIN', status: 'ACTIVE' } },
       },
@@ -1162,7 +1214,7 @@ xpAdmin.post(
   '/xp/defaults/run',
   route(async (req, res) => {
     needStaff(req.auth!);
-    res.json({ result: await runDefaultCommunitiesOnce(6) });
+    res.json({ result: await runDefaultCommunitiesOnce(6), global: await runGlobalCommunitiesOnce(12) });
   }),
 );
 

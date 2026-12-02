@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { getSettings, saveSettingsGroup } from '../src/services/settings';
 import { pushTestOutbox } from '../src/services/push';
 import { expandQuery, scoreText } from '../src/services/semantic';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
@@ -30,6 +31,8 @@ async function member(prefix: string, dateOfBirth = '1995-05-10') {
 }
 
 before(async () => {
+  // Tournaments are open in these tests (R26 gates them behind community size).
+  await saveSettingsGroup('gaming', { ...(await getSettings()).gaming, competitionsUnlockMembers: 0 });
   api = await startApi();
   owner = await api.login(ACCOUNTS.admin);
 });

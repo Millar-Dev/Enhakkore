@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { getSettings, saveSettingsGroup } from '../src/services/settings';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
 /**
@@ -32,6 +33,8 @@ async function guild(leader: { token: string; id: string }, name: string, invite
 }
 
 before(async () => {
+  // Tournaments are open in these tests (R26 gates them behind community size).
+  await saveSettingsGroup('gaming', { ...(await getSettings()).gaming, competitionsUnlockMembers: 0 });
   api = await startApi();
   admin = await api.login(ACCOUNTS.admin);
   ff = await prisma.category.findFirstOrThrow({ where: { kind: 'GAME', slug: 'free-fire' } });

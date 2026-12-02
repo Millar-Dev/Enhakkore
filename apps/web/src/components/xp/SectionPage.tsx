@@ -99,6 +99,24 @@ export async function SectionPage({ section, params }: { section: string; params
             </Link>
           )}
 
+          {section === 'LEARNING' && (
+            <Link href="/experiences/study-groups" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#0b2a4a] via-[#1d4ed8] to-[#0ea5e9] p-4 text-white shadow-[0_12px_28px_-16px_rgba(10,40,90,0.9)]">
+              <span aria-hidden className="text-3xl">🎓</span>
+              <span className="min-w-0 flex-1"><span className="block font-extrabold">Study Groups & Course Communities</span><span className="block text-sm text-white/85">A community for every college course in Tanzania, with a group for your college</span></span>
+              <span aria-hidden className="text-xl">›</span>
+            </Link>
+          )}
+
+          {section === 'ENTERTAINMENT' && communities && communities.items.length > 0 && !params.q && (
+            <section className="mt-7">
+              <div className="mb-3 flex items-end justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Popular communities'}</h2>
+                <a href="#communities" className="inline-flex min-h-11 items-center text-sm font-bold text-[#E31C5F]">See all</a>
+              </div>
+              <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">{communities.items.slice(0, 6).map((x) => <li key={x.id} className="w-[78vw] max-w-[20rem] shrink-0 snap-start sm:w-auto sm:max-w-none"><CommunityTile c={x} /></li>)}</ul>
+            </section>
+          )}
+
           <section className="mt-7">
             <div className="mb-3 flex items-end justify-between gap-2">
               <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">{section === 'SPORTS' ? 'Browse Sports' : section === 'EVENTS' ? 'Event Categories' : section === 'NIGHTLIFE' ? 'Explore Categories' : 'Browse Categories'}</h2>

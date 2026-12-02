@@ -119,6 +119,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
       <Link href={g.href} prefetch={false} className="min-w-0 flex-1">
         <span className="flex items-center gap-1 font-bold text-[#222]"><span className="truncate">{g.name}</span>{g.official && <span aria-label="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[0.6rem] text-white">✓</span>}</span>
         {g.summary && <span className="block truncate text-[0.8125rem] text-[#717171]">{g.summary}</span>}
+        {g.institution && <span className="block truncate text-[0.78rem] font-semibold text-[#0b6b3a]">🎓 {g.institution}</span>}
         <span className="block text-[0.78rem] text-[#484848]">👥 {g.members.toLocaleString()} member{g.members === 1 ? '' : 's'} · {g.accessType === 'APPROVAL' ? 'Approval needed' : g.accessType === 'PRIVATE' ? 'Private' : 'Open'}</span>
       </Link>
       {g.mine ? (
@@ -272,8 +273,40 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
 type Person = { id: string; name: string; username: string | null; avatarUrl: string | null; role: string; status?: string; city?: string | null };
 const ROLE_LABEL: Record<string, string> = { OWNER: 'Owner', ADMIN: 'Admin', MODERATOR: 'Moderator' };
 
+/** Friendship with each person, from the viewer's friends list. */
+type Tie = { state: 'FRIEND' | 'SENT' | 'INCOMING'; id: string };
+function useTies(enabled: boolean) {
+  const [ties, setTies] = useState<Map<string, Tie>>(new Map());
+  const load = useCallback(async () => {
+    if (!enabled) return;
+    const r = await api.get<{ friends: { id: string; member: { id: string } }[]; incoming: { id: string; member: { id: string } }[]; outgoing: { id: string; member: { id: string } }[] }>('/social/friends').catch(() => null);
+    if (!r) return;
+    const m = new Map<string, Tie>();
+    for (const x of r.outgoing) m.set(x.member.id, { state: 'SENT', id: x.id });
+    for (const x of r.incoming) m.set(x.member.id, { state: 'INCOMING', id: x.id });
+    for (const x of r.friends) m.set(x.member.id, { state: 'FRIEND', id: x.id });
+    setTies(m);
+  }, [enabled]);
+  useEffect(() => { void load(); }, [load]);
+  return { ties, reload: load };
+}
+
+/** Add friend from a member list; accepted friends appear in Messages. */
+function FriendButton({ person, tie, onDone, context }: { person: { id: string; name: string }; tie: Tie | undefined; onDone: (note: string) => Promise<void>; context: string }) {
+  const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>, note: string) => {
+    setBusy(true);
+    try { await fn(); await onDone(note); } catch (e) { await onDone(e instanceof ApiError ? e.message : 'Could not send the request.'); } finally { setBusy(false); }
+  };
+  if (tie?.state === 'FRIEND') return <Link href="/account/messages" className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#ecfbf1] px-3 text-xs font-bold text-[#0b6b3a]">Friends ✓</Link>;
+  if (tie?.state === 'SENT') return <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#f2f2f2] px-3 text-xs font-semibold text-[#717171]">Requested</span>;
+  if (tie?.state === 'INCOMING') return <button type="button" disabled={busy} onClick={() => void run(() => api.post(`/social/friends/${tie.id}/respond`, { accept: true }), `You and ${person.name} are now friends — find them in Messages.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#E31C5F] px-3 text-xs font-bold text-white">Accept</button>;
+  return <button type="button" disabled={busy} aria-label={`Add ${person.name} as a friend`} onClick={() => void run(() => api.post('/social/friends', { userId: person.id, context }), `Friend request sent to ${person.name}.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-[#222] px-3 text-xs font-bold text-[#222]">＋ Add friend</button>;
+}
+
 function Members({ slug, data, onChange }: { slug: string; data: CommunityData; onChange: () => Promise<void> }) {
-  const { status } = useSession();
+  const { status, user } = useSession();
+  const { ties, reload: reloadTies } = useTies(status === 'authenticated');
   const v = data.viewer;
   const manager = !!v?.canModerate;
   const canMakeAdmin = !!v && (v.isStaff || v.role === 'OWNER' || (data.community.kind === 'GROUP' && v.canManage));
@@ -313,8 +346,8 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
           <li><button type="button" onClick={() => setAdding(true)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 text-left font-semibold"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white" aria-hidden>＋</span>Add members</button></li>
         )}
         {people === null ? <li className="p-4 text-sm">Loading…</li> : shown.map((p) => (
-          <li key={p.id}>
-            <button type="button" onClick={() => (manager ? setSheet(p) : p.username ? (window.location.href = `/u/${p.username}`) : undefined)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 py-2 text-left">
+          <li key={p.id} className="flex items-center gap-2 pr-3">
+            <button type="button" onClick={() => (manager ? setSheet(p) : p.username ? (window.location.href = `/u/${p.username}`) : undefined)} className="flex min-h-[3.5rem] min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left">
               {p.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
@@ -322,6 +355,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
               <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#717171]">{p.username ? `@${p.username}` : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
               {ROLE_LABEL[p.role] && <span className="shrink-0 rounded-md bg-[#e7fce3] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#008069]">{data.community.kind === 'GROUP' && p.role === 'ADMIN' ? 'Group admin' : ROLE_LABEL[p.role]}</span>}
             </button>
+            {user && p.id !== user.id && !(p.role === 'OWNER' && data.community.official) && <FriendButton person={p} tie={ties.get(p.id)} context={`meeting in ${data.community.name}`} onDone={async (n) => { setNote(n); await reloadTies(); }} />}
           </li>
         ))}
         {people && !shown.length && <li className="p-4 text-sm text-[#717171]">{q ? 'No one matches.' : 'No members yet.'}</li>}

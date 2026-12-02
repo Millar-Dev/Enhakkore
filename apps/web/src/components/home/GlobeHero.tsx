@@ -81,6 +81,8 @@ interface Props {
   home: { lat: number; lng: number };
   categories: { key: GlobeCategoryKey; label: string; enabled: boolean }[];
   launch: { name: string; slug: string; flag: string; facts: string } | null;
+  /** "card": the home's rounded hero card in the Experiences colours, with small buttons. */
+  variant?: 'full' | 'card';
 }
 
 /** Line icons and pin colours per category. */
@@ -180,7 +182,8 @@ const WHEN = [
   { key: 'quarter', label: 'Next 3 months' },
 ] as const;
 
-export function GlobeHero({ hero, home, launch }: Props) {
+export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
+  const card = variant === 'card';
   const wrapper = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -657,7 +660,9 @@ export function GlobeHero({ hero, home, launch }: Props) {
   );
 
   return (
-    <section ref={wrapper} className="band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]" aria-label="Enhakkore around the world">
+    <section ref={wrapper} className={card
+      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(255,45,122,.45),transparent_65%),linear-gradient(135deg,#1b1036,#3b0f5e_55%,#7a1048)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))] rounded-none' : 'min-h-[25rem] rounded-[1.75rem] md:min-h-[28rem]'}`
+      : 'band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]'} aria-label="Enhakkore around the world">
       {/* Atmosphere glow behind the globe */}
       <div aria-hidden className={`enh-atmosphere ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
       {fallback ? (
@@ -671,10 +676,29 @@ export function GlobeHero({ hero, home, launch }: Props) {
       )}
 
       {/* Shading so words stay readable; lighter in Locate mode. */}
-      <div aria-hidden className={`pointer-events-none absolute inset-0 z-[1] transition-opacity duration-500 ${mode === 'locate' ? 'opacity-0' : 'opacity-100'} bg-[linear-gradient(180deg,rgba(2,10,20,0.35)_0%,rgba(2,10,20,0)_30%,rgba(2,10,20,0.6)_62%,rgba(2,10,20,0.96)_100%)] lg:bg-[linear-gradient(90deg,rgba(2,10,20,0.92)_0%,rgba(2,10,20,0.6)_34%,rgba(2,10,20,0)_58%)]`} />
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-20 bg-gradient-to-t from-[#06172b] to-transparent" />
+      <div aria-hidden className={`pointer-events-none absolute inset-0 z-[1] transition-opacity duration-500 ${mode === 'locate' ? 'opacity-0' : 'opacity-100'} ${card ? 'bg-[linear-gradient(180deg,rgba(27,16,54,0)_35%,rgba(27,16,54,0.85)_100%)] lg:bg-[linear-gradient(90deg,rgba(27,16,54,0.9)_0%,rgba(27,16,54,0.4)_40%,rgba(27,16,54,0)_60%)]' : 'bg-[linear-gradient(180deg,rgba(2,10,20,0.35)_0%,rgba(2,10,20,0)_30%,rgba(2,10,20,0.6)_62%,rgba(2,10,20,0.96)_100%)] lg:bg-[linear-gradient(90deg,rgba(2,10,20,0.92)_0%,rgba(2,10,20,0.6)_34%,rgba(2,10,20,0)_58%)]'}`} />
+      {!card && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-20 bg-gradient-to-t from-[#06172b] to-transparent" />}
 
       {/* Normal hero: words and actions. */}
+      {card ? (
+      <div className={`pointer-events-none relative z-[3] flex w-full flex-col justify-end p-5 transition-all duration-500 sm:p-7 lg:justify-center ${mode === 'locate' ? 'translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={mode === 'locate'}>
+        <div className="max-w-md [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
+          <p className="text-[0.6875rem] font-bold uppercase tracking-[0.25em] text-white/80">Enhakkore</p>
+          <h1 className="mt-1 text-[clamp(1.9rem,8vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff8fd8] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
+          <p className="mt-2 text-[0.9375rem] leading-snug text-white/85">Communities, games, events and trips — find your people and do what you love.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-[#3b0f5e]">
+              <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={14} /> Explore the globe
+            </button>
+            {launch && (
+              <Link href={`/destinations/${launch.slug}`} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/35 bg-white/10 px-3 text-xs font-semibold backdrop-blur hover:bg-white/20">
+                <span aria-hidden>{launch.flag || '📍'}</span>{launch.name}
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+      ) : (
       <div className={`shell pointer-events-none relative z-[3] flex w-full flex-col justify-end py-7 transition-all duration-500 md:py-10 lg:justify-center ${mode === 'locate' ? 'translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={mode === 'locate'}>
         <div className="max-w-xl [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           <p className="text-[0.625rem] font-bold uppercase tracking-[0.22em] text-white/80 md:text-xs">{hero.eyebrow}</p>
@@ -702,6 +726,8 @@ export function GlobeHero({ hero, home, launch }: Props) {
           )}
         </div>
       </div>
+
+      )}
 
       {/* Locate mode */}
       {mode === 'locate' && (

@@ -8,6 +8,7 @@ import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
 import { runWorldClubsOnce } from './worldClubs';
 import { ensureTopicGroups, fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
+import { runGlobalCommunitiesOnce } from './globalCommunities';
 
 /**
  * Automatic Explore import: city by city, largest first, for the countries the
@@ -208,6 +209,7 @@ async function communitiesWhileUnfinished() {
   try {
     const r = await runDefaultCommunitiesOnce(6);
     await ensureTopicGroups(12);
+    await runGlobalCommunitiesOnce(8);
     if (r.remaining === 0) {
       if (!coversRechecked) { coversRechecked = true; await recheckCovers(); }
       await fillMissingCovers(6);

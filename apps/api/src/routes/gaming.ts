@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { gamingUnlock } from '../services/gamingUnlock';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { addToSubjectChat } from '../services/subjectChat';
@@ -109,6 +110,11 @@ gamingMember.post(
   requireAuth,
   createLimiter,
   route(async (req, res) => {
+    // Communities first: members create tournaments once the gaming communities are big enough.
+    if (!req.auth!.permissions?.length) {
+      const unlock = await gamingUnlock();
+      if (!unlock.unlocked) throw ApiError.forbidden(`Tournaments open when the gaming communities reach ${unlock.threshold.toLocaleString('en')} members. Join your game’s community meanwhile.`);
+    }
     const input = tournamentSchema.parse(req.body);
     if (input.startsAt.getTime() < Date.now()) throw ApiError.badRequest('Choose a start time in the future.');
     if (input.kind === 'CONSOLE' && !input.venue) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { venue: 'Where does it take place?' });

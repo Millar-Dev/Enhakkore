@@ -832,3 +832,8 @@ body:has(.zone) .site-footer {
 @media (prefers-reduced-motion: reduce) {
   .enh-page-enter, .enh-page-leave, .enh-shimmer { animation: none; }
 }
+
+/* Get Started collage: cards drift gently (off for reduced motion). */
+@keyframes welcome-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.welcome-float { animation: welcome-float 6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .welcome-float { animation: none; } }

@@ -8,7 +8,7 @@ import { pick } from '@/lib/public';
 import { getSite } from '@/lib/site';
 import { SmartImage } from '@/components/public/SmartImage';
 import { LocationSelector } from '@/components/public/LocationSelector';
-import { DarkEmpty, GameTile, GuildCard, HUB_BG, MatchCard, SectionHead, type GameTileData, type GuildCardData, type MatchCardData } from '@/components/gaming/HubUI';
+import { DarkEmpty, GameCommunityCard, GameTile, GuildCard, HUB_BG, LockedTile, MatchCard, SectionHead, type GameCommunityData, type GameTileData, type GuildCardData, type MatchCardData } from '@/components/gaming/HubUI';
 
 export const metadata: Metadata = {
   title: 'Gaming Hub',
@@ -74,23 +74,22 @@ interface Hub {
   stats: { players: number; verifiedGuilds: number };
   games: (GameTileData & { featured: boolean; enabled: boolean })[];
   guilds: GuildCardData[];
-  communities: { slug: string; name: string; summary: string | null; coverImage: string | null; game: { name: string; slug: string } | null; members: number; joinMode: string }[];
+  communities: GameCommunityData[];
+  unlock?: { members: number; threshold: number; unlocked: boolean };
   guildMatches: MatchCardData[];
   sessions: { slug: string; title: string; game: string; platform: string; startsAt: string; capacity: number; players: number; mode: string }[];
   leaderboard: { position: number; points: number; wins: number; draws: number; losses: number; guild: { name: string; slug: string; logoUrl: string | null; game: { name: string } | null } }[];
 }
 
-const AREAS = [
-  { href: '/experiences/gaming/tournaments', label: 'Tournaments', note: 'Compete for real', icon: '🏆', tone: 'from-zone-lime/25' },
-  { href: '/experiences/gaming/guilds', label: 'Guilds', note: 'Verified in-game guilds', icon: '🛡️', tone: 'from-zone-pink/30' },
-  { href: '/experiences/gaming/communities', label: 'Gaming Communities', note: 'Players near you', icon: '👥', tone: 'from-[#2f7bff]/30' },
-  { href: '/experiences/gaming/match-finder', label: 'Match Finder', note: 'Find and challenge players', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
-  { href: '/experiences/gaming/sessions', label: 'Gaming Sessions', note: 'Play together', icon: '🎮', tone: 'from-[#22c55e]/25' },
-  { href: '/experiences/gaming/leaderboards', label: 'Leaderboards', note: 'Verified results only', icon: '📊', tone: 'from-zone-pink/25' },
-  { href: '/experiences/gaming/games', label: 'Games', note: 'Every game and its hub', icon: '🕹️', tone: 'from-zone-cyan/25' },
-  { href: '/experiences/gaming/competitions', label: 'Guild Competitions', note: 'Guild vs guild', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
-  { href: '/experiences/gaming/nearby', label: 'Nearby Finder', note: 'Players and guilds around you', icon: '📍', tone: 'from-zone-lime/25' },
-  { href: '/account/gaming', label: 'My Gaming Profile', note: 'Cards, guilds, matches', icon: '🪪', tone: 'from-[#2f7bff]/25' },
+/** Everything else in the hub, as small links (the three main tiles come first). */
+const MORE = [
+  { href: '/experiences/gaming/guilds', label: '🛡️ Guilds' },
+  { href: '/experiences/gaming/match-finder', label: '⚔️ Match Finder' },
+  { href: '/experiences/gaming/sessions', label: '🎮 Sessions' },
+  { href: '/experiences/gaming/games', label: '🕹️ All games' },
+  { href: '/experiences/gaming/nearby', label: '📍 Nearby' },
+  { href: '/experiences/gaming/groups', label: 'Squads & teams' },
+  { href: '/account/gaming', label: '🪪 My gaming profile' },
 ];
 
 export default async function GamingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -107,6 +106,11 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
   const consoleSessions = items.filter((item) => item.kind === 'CONSOLE');
   const href = (changes: Record<string, string | undefined>) => `/experiences/gaming${query({ ...params, ...changes })}`;
   const hubGames = hub?.games ?? [];
+  const unlock = hub?.unlock;
+  const locked = !!unlock && !unlock.unlocked;
+  const covers = new Map(hubGames.map((g) => [g.slug, g.coverImage]));
+  const groupOf = new Map(hubGames.map((g) => [g.slug, g.group ?? null]));
+  const genres = [...new Set(hubGames.map((g) => g.group).filter((g): g is string => !!g))];
   const popular = [...hubGames].sort((a, b) => Number(b.featured) - Number(a.featured) || (b.players ?? 0) - (a.players ?? 0));
 
   return (
@@ -121,7 +125,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-zone-cyan to-zone-pink bg-clip-text text-transparent">Hub</span></h1>
             <p className="mt-3 max-w-lg text-base text-white/85 md:text-lg">Compete. Connect. Build. Play together.</p>
             <div className="mt-5 grid max-w-md gap-2.5 sm:grid-cols-2">
-              <Link href="#games" className="inline-flex h-12 items-center justify-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Explore games →</Link>
+              <Link href="#communities" className="inline-flex h-12 items-center justify-center rounded-full bg-zone-cyan px-5 text-sm font-bold text-zone-bg">Find your game’s community →</Link>
               <Link href="/account/gaming?tab=cards&new=1" className="inline-flex h-12 items-center justify-center rounded-full border border-white/40 px-5 text-sm font-semibold hover:bg-white/10">Create game profile</Link>
             </div>
             {hub && (hub.stats.players > 0 || hub.stats.verifiedGuilds > 0) && (
@@ -130,28 +134,48 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           </div>
         </section>
 
-        {/* The six main areas. */}
-        <nav aria-label="Gaming Hub" className="shell -mt-2 pb-6">
-          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-            {AREAS.map((a) => (
+        {/* Communities first; tournaments and leaderboards open when the communities are big enough. */}
+        <nav aria-label="Gaming Hub" className="shell -mt-2 pb-4">
+          <ul className="grid grid-cols-3 gap-2.5">
+            <li>
+              <Link href="/experiences/gaming/communities" className="flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br from-[#2f7bff]/35 to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60">
+                <span className="text-2xl" aria-hidden>👥</span>
+                <span><span className="block text-sm font-bold leading-tight">Communities</span><span className="block text-[0.6875rem] text-white/60">One per game, worldwide</span></span>
+              </Link>
+            </li>
+            {[
+              { href: '/experiences/gaming/tournaments', icon: '🏆', title: 'Tournaments', note: 'Compete for real', tone: 'from-zone-lime/25' },
+              { href: '/experiences/gaming/leaderboards', icon: '📊', title: 'Leaderboard', note: 'Verified results only', tone: 'from-zone-pink/25' },
+            ].map((a) => (
               <li key={a.href}>
-                <Link href={a.href} className={`flex h-full min-h-[5.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60`}>
-                  <span className="text-2xl" aria-hidden>{a.icon}</span>
-                  <span className="min-w-0"><span className="block text-sm font-bold leading-tight [overflow-wrap:anywhere]">{a.label}</span><span className="block text-[0.6875rem] text-white/60">{a.note}</span></span>
-                </Link>
+                {locked ? <LockedTile icon={a.icon} title={a.title} members={unlock!.members} threshold={unlock!.threshold} /> : (
+                  <Link href={a.href} className={`flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br ${a.tone} to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60`}>
+                    <span className="text-2xl" aria-hidden>{a.icon}</span>
+                    <span><span className="block text-sm font-bold leading-tight">{a.title}</span><span className="block text-[0.6875rem] text-white/60">{a.note}</span></span>
+                  </Link>
+                )}
               </li>
             ))}
           </ul>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
-            {[
-              { href: '/experiences/gaming/guilds/register', label: '🛡️ Register an existing guild' },
-              { href: '/experiences/gaming/tournaments/new', label: '➕ Create a tournament' },
-              { href: '/experiences/gaming/groups', label: 'Squads & teams' },
-              { href: '/account/gaming', label: 'My Gaming Hub' },
-              { href: '/experiences/gaming/organisers/apply', label: '✓ Esports organisers' },
-            ].map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-10 items-center rounded-full border border-white/15 px-3 font-semibold text-white/85 hover:border-zone-cyan">{l.label}</Link>)}
+          {locked && <p className="mt-2 text-xs text-white/60">Tournaments and leaderboards open when the gaming communities reach {unlock!.threshold.toLocaleString()} members — {unlock!.members.toLocaleString()} so far. Join your game’s community and bring your squad.</p>}
+          <div className="no-scrollbar -mx-5 mt-3 flex gap-2 overflow-x-auto px-5 text-xs md:mx-0 md:flex-wrap md:px-0">
+            {[...MORE, ...(locked ? [] : [{ href: '/experiences/gaming/tournaments/new', label: '➕ Create a tournament' }, { href: '/experiences/gaming/organisers/apply', label: '✓ Esports organisers' }]), { href: '/experiences/gaming/guilds/register', label: 'Register a guild' }].map((l) => <Link key={l.href} href={l.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-white/15 px-3 font-semibold text-white/85 hover:border-zone-cyan">{l.label}</Link>)}
           </div>
         </nav>
+
+        {/* One community per game, worldwide. */}
+        <section id="communities" className="shell scroll-mt-20 py-4">
+          <SectionHead kicker="Find your people" title="Game communities" href="/experiences/gaming/communities" />
+          {genres.length > 1 && (
+            <div className="no-scrollbar -mx-5 mb-3 flex gap-2 overflow-x-auto px-5 md:mx-0 md:flex-wrap md:px-0">
+              <Link href="/experiences/gaming/communities" className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-zone-cyan px-3 text-xs font-bold text-zone-bg">All</Link>
+              {genres.map((g) => <Link key={g} href={`/experiences/gaming/communities?genre=${encodeURIComponent(g)}`} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-white/20 px-3 text-xs font-semibold text-white/85 hover:border-zone-cyan">{g}</Link>)}
+            </div>
+          )}
+          {hub?.communities.length ? (
+            <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">{hub.communities.map((c) => <li key={c.slug}><GameCommunityCard c={{ ...c, coverImage: c.coverImage ?? covers.get(c.game?.slug ?? '') ?? null, game: c.game ? { ...c.game, group: groupOf.get(c.game.slug) ?? null } : null }} /></li>)}</ul>
+          ) : <DarkEmpty title="Game communities are being set up" body="Each game gets one worldwide community. Refresh in a moment." />}
+        </section>
 
         {/* Popular games: each opens its own game hub. */}
         <section id="games" className="shell scroll-mt-20 py-6">
@@ -165,6 +189,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
           )}
         </section>
 
+        {!locked && (<>
         {/* Upcoming competitions. */}
         <section id="tournaments" className="shell scroll-mt-20 py-6">
           <SectionHead kicker="Compete" title="Upcoming competitions" href="/experiences/gaming/tournaments" />
@@ -176,6 +201,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <DarkEmpty title="No tournaments are open right now" body="New tournaments appear here as soon as they are published." action={<Link href="/experiences/gaming/tournaments/new" className="text-sm font-semibold text-zone-cyan underline">Create a tournament</Link>} />
           )}
         </section>
+        </>)}
 
         <div className="shell grid gap-8 py-6 lg:grid-cols-2">
           <section>
@@ -186,17 +212,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <SectionHead kicker="Guild vs guild" title="Upcoming guild challenges" href="/experiences/gaming/competitions" />
             {hub?.guildMatches.length ? <div className="grid gap-2.5 sm:grid-cols-2">{hub.guildMatches.map((m) => <MatchCard key={m.id} match={m} />)}</div> : <DarkEmpty title="No public guild challenges scheduled" body="A challenge shows here once both guilds agree to publish it." />}
           </section>
-          <section>
-            <SectionHead kicker="Together" title="Popular gaming communities" href="/experiences/communities?type=gaming" />
-            {hub?.communities.length ? (
-              <ul className="grid gap-2.5">
-                {hub.communities.map((c) => (
-                  <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#2f7bff]/70"><span className="min-w-0"><span className="block truncate font-bold">{c.name}</span><span className="block text-xs text-white/60">{c.game?.name} · {c.members} member{c.members === 1 ? '' : 's'}</span></span><span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">{c.joinMode === 'APPROVAL' ? 'Ask to join' : 'Join'}</span></Link></li>
-                ))}
-              </ul>
-            ) : <DarkEmpty title="No gaming communities yet" body="Start one for your game and city — no guild needed." action={<Link href="/experiences/communities/new?kind=group" className="text-sm font-semibold text-zone-cyan underline">Start a gaming community</Link>} />}
-          </section>
-          <section>
+          {!locked && <section>
             <SectionHead kicker="Rankings" title="Guild leaderboard" href="/experiences/gaming/leaderboards" />
             {hub?.leaderboard.length ? (
               <ol className="grid gap-2">
@@ -205,7 +221,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
                 ))}
               </ol>
             ) : <DarkEmpty title="No ranked results yet" body="Rankings use only guild-match results both sides confirmed, or the team verified." />}
-          </section>
+          </section>}
         </div>
 
         {hub?.sessions.length ? (
@@ -220,6 +236,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         ) : null}
 
         {/* All tournaments, with filters. */}
+        {!locked && (
         <section className="shell py-8 md:py-12">
           <SectionHead kicker="Browse" title="All tournaments" />
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -268,6 +285,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             Want to run a tournament with Enhakkore? <Link href="/partner" className="font-semibold text-zone-cyan underline">Talk to us about gaming partnerships</Link>. Rules and disputes: <Link href="/legal/gaming" className="font-semibold text-zone-cyan underline">gaming rules</Link>.
           </p>
         </section>
+        )}
       </div>
     </PublicShell>
   );

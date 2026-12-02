@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
+import { TZ_INSTITUTIONS } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
@@ -77,11 +78,12 @@ function useSignedIn(next: string) {
 }
 
 /** Create a group inside a community. Any member with an Enhakkore account; they become its admin. */
-export function NewGroupForm({ community }: { community: { slug: string; name: string; regions: string[] } }) {
+export function NewGroupForm({ community }: { community: { slug: string; name: string; regions: string[]; course?: string | null } }) {
   const ok = useSignedIn(`/experiences/communities/${community.slug}/group/new`);
   const router = useRouter();
-  const [form, setForm] = useState({ name: '', summary: '', region: '', joinMode: 'INSTANT' });
+  const [form, setForm] = useState({ name: '', summary: '', region: '', joinMode: 'INSTANT', institution: '' });
   const [photos, setPhotos] = useState<string[]>([]);
+  const course = community.course ?? null;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (!ok) return <p className="p-6 text-center text-sm text-[#717171]">Checking your account…</p>;
@@ -99,7 +101,17 @@ export function NewGroupForm({ community }: { community: { slug: string; name: s
       }
     }}>
       <p className="rounded-2xl bg-[#f7f7f7] p-3 text-sm">Inside <strong>{community.name}</strong>. You will be the group’s admin; Enhakkore keeps final say over every group.</p>
-      <L label="Group name"><input required minLength={3} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder="e.g. Mbezi Sunday Football" /></L>
+      {course && (
+        <L label="Your college" hint="Choose it from the list, or type its name if it is not there.">
+          <input list="colleges" value={form.institution} onChange={(e) => {
+            const institution = e.target.value;
+            const hit = TZ_INSTITUTIONS.find((i) => i.name === institution);
+            setForm((f) => ({ ...f, institution, name: !f.name && hit ? `${hit.short} ${course}` : f.name }));
+          }} className={FIELD} placeholder="e.g. University of Dar es Salaam" />
+          <datalist id="colleges">{TZ_INSTITUTIONS.map((i) => <option key={i.short} value={i.name}>{i.short}</option>)}</datalist>
+        </L>
+      )}
+      <L label="Group name"><input required minLength={3} maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={FIELD} placeholder={course ? `e.g. UDSM ${course} Year 2` : 'e.g. Mbezi Sunday Football'} /></L>
       <L label="What is it for?"><textarea required minLength={10} maxLength={300} rows={3} value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} className={AREA} placeholder="Friendly games every Sunday for all levels." /></L>
       <L label="Area" hint="The state, region or city the group is for.">
         <input list="regions" value={form.region} onChange={(e) => setForm({ ...form, region: e.target.value })} className={FIELD} placeholder="e.g. Arusha" />

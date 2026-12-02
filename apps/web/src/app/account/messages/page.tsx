@@ -135,6 +135,8 @@ export default function MessagesPage() {
 
         {error && <p role="status" className="mt-4 rounded-xl bg-sand p-3 text-sm text-ink-soft">{error}</p>}
 
+        <FriendRequests onAccepted={() => void load()} />
+
         {search && (
           <section className="mt-4 rounded-2xl border border-line bg-white p-4">
             <h2 className="text-sm font-bold">Messages matching “{q}”</h2>
@@ -158,7 +160,7 @@ export default function MessagesPage() {
               <EmptyState
                 className="border-0 bg-transparent py-10"
                 title={box === 'requests' ? 'No message requests' : box === 'archived' ? 'Nothing archived' : 'No conversations yet'}
-                description={box === 'all' ? 'You can message your friends, and members who follow you back. Find people in Gaming Hub → Game Friends or on their profile.' : undefined}
+                description={box === 'all' ? 'You can message your friends, and members who follow you back. Add friends from any community or group’s Members list — once they accept, they appear here.' : undefined}
               />
             </li>
           ) : (
@@ -210,5 +212,38 @@ export default function MessagesPage() {
         </div>
       )}
     </DashboardShell>
+  );
+}
+
+/** Friend requests sent from community and group member lists: accept and they join your Messages. */
+function FriendRequests({ onAccepted }: { onAccepted: () => void }) {
+  const [rows, setRows] = useState<{ id: string; member: Person }[] | null>(null);
+  const [note, setNote] = useState('');
+  const load = useCallback(() => api.get<{ incoming: { id: string; member: Person }[] }>('/social/friends').then((r) => setRows(r.incoming)).catch(() => setRows([])), []);
+  useEffect(() => { void load(); }, [load]);
+  if (!rows?.length && !note) return null;
+  const respond = async (id: string, accept: boolean, name: string) => {
+    try {
+      await api.post(`/social/friends/${id}/respond`, { accept });
+      setNote(accept ? `You and ${name} are friends — your conversation is below.` : 'Request declined.');
+      await load();
+      if (accept) onAccepted();
+    } catch (e) { setNote(e instanceof ApiError ? e.message : 'Could not answer the request.'); }
+  };
+  return (
+    <section aria-label="Friend requests" className="mt-4 rounded-2xl border border-line bg-white p-3">
+      <h2 className="px-1 text-sm font-bold">Friend requests{rows?.length ? ` (${rows.length})` : ''}</h2>
+      {note && <p role="status" className="px-1 pt-1 text-sm text-acacia-700">{note}</p>}
+      <ul className="mt-1 divide-y divide-line">
+        {(rows ?? []).map((r) => (
+          <li key={r.id} className="flex items-center gap-3 py-2">
+            <Avatar name={r.member.name} src={r.member.avatarUrl} size="md" />
+            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{r.member.name}</span>{r.member.username && <span className="block truncate text-xs text-ink-muted">@{r.member.username}</span>}</span>
+            <button type="button" onClick={() => void respond(r.id, true, r.member.name)} className="inline-flex min-h-9 items-center rounded-full bg-acacia-700 px-3 text-xs font-bold text-white">Accept</button>
+            <button type="button" onClick={() => void respond(r.id, false, r.member.name)} className="inline-flex min-h-9 items-center rounded-full border border-line px-3 text-xs font-semibold">Decline</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -75,8 +75,8 @@ function ChatsIcon({ size = 24 }: { size?: number }) {
 
 /**
  * The six-button bottom bar: Home, Explore, Experiences, Travel, Chats, Impact.
- * Chats is the highlighted pink button, with a pink dot when something new is
- * waiting. My Account stays at the top right, never here. Phones always;
+ * Chats looks like the other buttons and turns pink only when it is open,
+ * with a pink dot when something new is waiting. My Account stays at the top right, never here. Phones always;
  * larger screens where the page asks for it (`everywhere`).
  */
 export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
@@ -95,10 +95,10 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
           if (tab.chats) {
             return (
               <li key={tab.href} className="flex items-center justify-center">
-                <Link href={tab.href} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative my-1.5 flex h-[3.25rem] w-full max-w-[5rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.625rem] font-semibold text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'bg-[#c8164f]' : 'bg-gradient-to-b from-[#FF385C] to-[#E31C5F]')}>
-                  <ChatsIcon size={22} />
+                <Link href={tab.href} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative flex h-[3.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
+                  <span className={cx('relative inline-flex items-center justify-center rounded-full transition', active && 'bg-[#E31C5F] px-2.5 py-0.5 text-white shadow-[0_6px_14px_-6px_rgba(227,28,95,0.9)]')}><ChatsIcon size={22} /></span>
                   <span>Chats</span>
-                  {dot && <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-white ring-2 ring-[#FF385C]" aria-hidden><span className="absolute inset-0.5 rounded-full bg-[#FF385C]" /></span>}
+                  {dot && <span className="absolute right-[calc(50%-1.1rem)] top-2 h-2.5 w-2.5 rounded-full bg-[#FF385C] ring-2 ring-white" aria-hidden />}
                 </Link>
               </li>
             );
