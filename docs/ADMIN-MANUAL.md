@@ -913,6 +913,16 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Page changes.** Tapping a link slides in a light sketch of the next page with a pink progress line until it is ready.
 
+## 64. Leagues & Competitions (Teams & Clubs)
+
+Sports & Fitness → Teams & Clubs opens **Leagues & Competitions**: search, four shortcuts (All Leagues, Competitions, Fixtures & Results, Standings), Featured Leagues, Upcoming Matches with a **Remind** bell, Popular Competitions and Discover More (Browse All Leagues, Create Competition).
+- **All Leagues**: International (World Cup, AFCON, Club World Cup), Continental (UEFA and CAF competitions) and National leagues (England, Spain, Italy, Germany, France, Tanzania incl. the TFF Championship, Kenya, Uganda, Nigeria, South Africa). Logos, tables and fixtures come from the live data service once `API_FOOTBALL_KEY` is set.
+- **Competitions**: Cups (FA Cup, Copa del Rey, Coppa Italia, DFB-Pokal, Coupe de France, Tanzania FA Cup) and **local competitions** that members run on Enhakkore — Knockout Cup, Club Tournament, School/College, Community Tournament, Open Competition, Friendly Challenge.
+- **Create Competition**: any signed-in member. The organiser adds teams, fixtures (date, round, venue) and results on the competition’s page; the table is worked out from the results. Results are shown as entered by the organiser.
+- **Fixtures & Results**: one list of professional fixtures (when connected) and local ones, by league or local competition, Today / This Week / Next or Last Week.
+- **Remind**: members tap the bell on a match and get a notification about 30 minutes before kick-off.
+- **Moderation**: Admin → Experiences → Live sports → Local competitions — feature (shown first under Popular Competitions), hide or restore.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

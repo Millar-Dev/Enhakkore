@@ -626,6 +626,15 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R22 — Leagues & Competitions redesign (Teams & Clubs)
+
+- **Shared**: FOOTBALL_LEAGUES adds TFF Championship, six national cups (level `CUP`) and three international tournaments (`INTERNATIONAL`); `LEAGUE_LEVEL_LABEL`. Bootstrap `leagues.v22`.
+- **Live data**: known provider ids for the cups and international tournaments; Tanzanian competitions resolved by country, type and name (`LOOKUP`).
+- **Schema** (`r22_sports_competitions`): `SportsCompetition`, `SportsCompetitionTeam`, `SportsCompetitionMatch`, `MatchReminder`.
+- **API** `routes/sportsLocal.ts`: `GET /public/sports/competitions?type=all|cups|tournaments|challenges`, `GET /public/sports/local/:slug` (teams, fixtures, results, table), `GET /public/sports/schedule?mode&range&league` (provider + local), member `POST/PATCH /community/sports/competitions…` (organiser only: teams, matches, results), reminders `GET/POST/DELETE /community/sports/reminders`, admin `GET /cc/sports/competitions`, `POST …/:slug/moderate`. `services/matchReminders.ts` sends reminders every minute (~30 min before kick-off).
+- **Web** `components/xp/LeaguesHub.tsx` (hero, tiles, featured leagues, fixture/result cards with Remind, All Leagues, Competitions, Fixtures & Results, Standings) and `LocalCompetition.tsx` (competition page with organiser tools; Create Competition). Routes under `/experiences/sports/clubs`: `/`, `/leagues`, `/competitions`, `/competitions/new`, `/fixtures`, `/standings`, `/c/[slug]`; league and team pages unchanged.
+- **Tests**: `tests/r22.test.ts` (4); suite 253/253 on SQLite and PostgreSQL; e2e r19 24/24, r20 18/18.
+
 ## R21 — Durable uploads, listing form, Explore Editor, world clubs, member management, safety filter, Gaming Hub gaps
 
 - **Schema** (`r21_storage_rooms_moderation`): `StoredFile` (bytes in the DB), `ModerationStrike`, `Place.details` (JSON), `Message.moderatedAt/moderationReason`, `Club.externalId/leagueName`.

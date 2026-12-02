@@ -105,7 +105,20 @@ export const FOOTBALL_LEAGUES = [
   { slug: 'caf-confederation-cup', name: 'CAF Confederation Cup', shortName: 'CAF CC', country: null, level: 'CONTINENTAL' },
   { slug: 'uefa-champions-league', name: 'UEFA Champions League', shortName: 'UCL', country: null, level: 'CONTINENTAL' },
   { slug: 'uefa-europa-league', name: 'UEFA Europa League', shortName: 'UEL', country: null, level: 'CONTINENTAL' },
+  { slug: 'tff-championship', name: 'TFF Championship', shortName: 'Championship', country: 'TZ', level: 'DOMESTIC' },
+  { slug: 'fa-cup', name: 'FA Cup', shortName: 'FA Cup', country: 'GB', level: 'CUP' },
+  { slug: 'copa-del-rey', name: 'Copa del Rey', shortName: 'Copa del Rey', country: 'ES', level: 'CUP' },
+  { slug: 'coppa-italia', name: 'Coppa Italia', shortName: 'Coppa Italia', country: 'IT', level: 'CUP' },
+  { slug: 'dfb-pokal', name: 'DFB-Pokal', shortName: 'DFB-Pokal', country: 'DE', level: 'CUP' },
+  { slug: 'coupe-de-france', name: 'Coupe de France', shortName: 'Coupe de France', country: 'FR', level: 'CUP' },
+  { slug: 'tanzania-fa-cup', name: 'Tanzania FA Cup', shortName: 'Federation Cup', country: 'TZ', level: 'CUP' },
+  { slug: 'fifa-world-cup', name: 'FIFA World Cup', shortName: 'World Cup', country: null, level: 'INTERNATIONAL' },
+  { slug: 'africa-cup-of-nations', name: 'Africa Cup of Nations', shortName: 'AFCON', country: null, level: 'INTERNATIONAL' },
+  { slug: 'fifa-club-world-cup', name: 'FIFA Club World Cup', shortName: 'Club World Cup', country: null, level: 'INTERNATIONAL' },
 ] as const;
+
+/** All Leagues filter: International, Continental, National (domestic leagues). Cups are under Competitions. */
+export const LEAGUE_LEVEL_LABEL: Record<string, string> = { INTERNATIONAL: 'International', CONTINENTAL: 'Continental', DOMESTIC: 'National', CUP: 'Cup' };
 
 /**
  * Topic groups made inside each national community, besides the regional

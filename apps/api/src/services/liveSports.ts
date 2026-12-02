@@ -49,7 +49,9 @@ async function get<T>(path: string, ttlSeconds: number): Promise<T> {
 /* --------------------------------- Leagues -------------------------------- */
 
 /** Provider ids for the big competitions; the others are looked up by country once and remembered. */
-const KNOWN: Record<string, number> = { 'premier-league': 39, 'la-liga': 140, 'serie-a': 135, bundesliga: 78, 'ligue-1': 61, 'uefa-champions-league': 2, 'uefa-europa-league': 3, 'caf-champions-league': 12, 'caf-confederation-cup': 20 };
+const KNOWN: Record<string, number> = { 'premier-league': 39, 'la-liga': 140, 'serie-a': 135, bundesliga: 78, 'ligue-1': 61, 'uefa-champions-league': 2, 'uefa-europa-league': 3, 'caf-champions-league': 12, 'caf-confederation-cup': 20, 'fa-cup': 45, 'copa-del-rey': 143, 'coppa-italia': 137, 'dfb-pokal': 81, 'coupe-de-france': 66, 'fifa-world-cup': 1, 'africa-cup-of-nations': 6, 'fifa-club-world-cup': 15 };
+/** Competitions found by country: the provider's type and a name pattern. */
+const LOOKUP: Record<string, { type: 'league' | 'cup'; re: RegExp }> = { 'tff-championship': { type: 'league', re: /championship|first league|ligi daraja/i }, 'tanzania-fa-cup': { type: 'cup', re: /fa cup|federation|asfc|cup/i } };
 const COUNTRY_NAME: Record<string, string> = { TZ: 'Tanzania', KE: 'Kenya', UG: 'Uganda', NG: 'Nigeria', ZA: 'South-Africa', GB: 'England', DE: 'Germany', ES: 'Spain', IT: 'Italy', FR: 'France' };
 const MAP_KEY = 'sports.leagueIds';
 
@@ -63,9 +65,10 @@ async function providerIdFor(slug: string): Promise<number | null> {
   if (slug in map) return map[slug] ?? null;
   const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
   if (!l?.country) return null;
-  const list = await get<ProviderLeague[]>(`/leagues?country=${encodeURIComponent(COUNTRY_NAME[l.country] ?? l.country)}&type=league`, 86_400);
+  const hint = LOOKUP[slug];
+  const list = await get<ProviderLeague[]>(`/leagues?country=${encodeURIComponent(COUNTRY_NAME[l.country] ?? l.country)}&type=${hint?.type ?? 'league'}`, 86_400);
   // The top division: the current league whose name looks like the premier one, else the first.
-  const top = list.find((x) => /premier|ligi kuu|super|npfl|professional/i.test(x.league.name)) ?? list[0];
+  const top = hint ? list.find((x) => hint.re.test(x.league.name)) : list.find((x) => /premier|ligi kuu|super|npfl|professional/i.test(x.league.name)) ?? list[0];
   const id = top?.league.id ?? null;
   await writeJsonSetting(MAP_KEY, { ...map, [slug]: id });
   return id;

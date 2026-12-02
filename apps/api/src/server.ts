@@ -7,6 +7,7 @@ import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
 import { startJobs } from './services/jobs';
 import { startAutoImport } from './services/placesAutoImport';
+import { startMatchReminders } from './services/matchReminders';
 
 // Prefer IPv4 for outgoing requests: many hosts cannot route IPv6, which makes fetch() fail outright.
 dns.setDefaultResultOrder('ipv4first');
@@ -17,6 +18,7 @@ const server = http.createServer(app);
 attachRealtime(server);
 if (env.nodeEnv !== 'test') {
   startJobs();
+  startMatchReminders();
   // Explore: one city of restaurants, stays, bars and cafés from OpenStreetMap every few minutes.
   if (process.env.PLACES_AUTO_IMPORT !== 'off') startAutoImport();
 }

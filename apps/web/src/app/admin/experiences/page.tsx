@@ -40,7 +40,7 @@ export default function ExperiencesAdmin() {
       {tab === 'suggestions' && <Suggestions />}
       {tab === 'activities' && <Activities />}
       {tab === 'clubs' && <><WorldClubs /><Clubs /></>}
-      {tab === 'live' && <LiveSportsStatus />}
+      {tab === 'live' && <><LiveSportsStatus /><LocalCompetitionsAdmin /></>}
       {tab === 'nightlife' && <Nightlife />}
       {tab === 'safety' && <Safety />}
       {tab === 'defaults' && <Defaults />}
@@ -324,6 +324,32 @@ function Safety() {
       {d && <p className={`mt-2 text-sm font-semibold ${d.imageCheck ? 'text-success' : 'text-danger'}`}>Photo checking: {d.imageCheck ? 'on (AI image check)' : 'off — needs ANTHROPIC_API_KEY on the API service; until then photos rely on member reports'}</p>}
       {d === null ? <p className="mt-3 text-sm">Loading…</p> : d.items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing removed yet.</p> : (
         <ul className="mt-3 divide-y divide-line text-sm">{d.items.map((r) => <li key={r.id} className="py-2"><strong>{r.member}</strong> <span className="text-ink-muted">· {label[r.reason] ?? r.reason} · {r.chat ?? 'chat'} · {new Date(r.at).toLocaleString()}</span></li>)}</ul>
+      )}
+    </Panel>
+  );
+}
+
+/** Local competitions created by members: feature, hide or restore them. */
+function LocalCompetitionsAdmin() {
+  const [rows, setRows] = useState<{ slug: string; name: string; kindLabel: string; status: string; featured: boolean; teams: number | null; matches: number; organiser: string | null; href: string }[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get<{ items: NonNullable<typeof rows> }>('/cc/sports/competitions').then((r) => setRows(r.items)).catch(() => setRows([])), []);
+  useEffect(() => { void load(); }, [load]);
+  const act = async (slug: string, body: Record<string, unknown>) => { try { await api.post(`/cc/sports/competitions/${slug}/moderate`, body); setMsg('Done.'); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } };
+  return (
+    <Panel title="Local competitions">
+      <p className="text-sm text-ink-soft">Club cups, school and college tournaments, community cups and challenges created by members. They go live at once; feature the good ones (shown first under Popular Competitions) and hide any that break the rules.</p>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+      {rows === null ? <p className="mt-3 text-sm">Loading…</p> : rows.length === 0 ? <p className="mt-3 text-sm text-ink-muted">None yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">{rows.map((c) => (
+          <li key={c.slug} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span><Link href={c.href} className="font-semibold underline">{c.name}</Link> <span className="text-ink-muted">· {c.kindLabel} · {c.teams ?? 0} teams · {c.matches} matches · by {c.organiser ?? '—'} · {c.status.toLowerCase()}{c.featured ? ' · featured' : ''}</span></span>
+            <span className="flex gap-1">
+              <button type="button" className="chip" onClick={() => void act(c.slug, { featured: !c.featured })}>{c.featured ? 'Unfeature' : 'Feature'}</button>
+              {c.status === 'HIDDEN' || c.status === 'ARCHIVED' ? <button type="button" className="chip" onClick={() => void act(c.slug, { status: 'PUBLISHED' })}>Restore</button> : <button type="button" className="chip" onClick={() => void act(c.slug, { status: 'HIDDEN' })}>Hide</button>}
+            </span>
+          </li>
+        ))}</ul>
       )}
     </Panel>
   );

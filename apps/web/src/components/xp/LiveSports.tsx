@@ -13,7 +13,7 @@ import { FilterDropdown, type Option } from './Directory';
  */
 
 export interface League { slug: string; name: string; shortName: string | null; level: string; country: string | null; logo: string | null }
-export interface Fixture { id: number; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
+export interface Fixture { source?: 'PROVIDER' | 'LOCAL'; localSlug?: string; matchId?: string; id: number | string; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
 export interface StandingRow { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalDifference: number; points: number; form: string | null }
 type Unavailable = { available: false; reason?: string; connected?: boolean };
 
@@ -31,7 +31,7 @@ export function NotConnected({ reason }: { reason?: string }) {
   );
 }
 
-function Crest({ src, size = 22 }: { src: string | null | undefined; size?: number }) {
+export function Crest({ src, size = 22 }: { src: string | null | undefined; size?: number }) {
   // eslint-disable-next-line @next/next/no-img-element
   return src ? <img src={src} alt="" width={size} height={size} className="shrink-0 object-contain" style={{ width: size, height: size }} /> : <span className="inline-block shrink-0 rounded-full bg-[#eee]" style={{ width: size, height: size }} />;
 }
@@ -43,8 +43,8 @@ export function MatchRow({ f }: { f: Fixture }) {
     <li className="flex items-center gap-3 px-3 py-2.5">
       <span className="w-12 shrink-0 text-center text-[0.78rem]">{state}</span>
       <span className="min-w-0 flex-1 space-y-1 text-[0.9rem]">
-        <Link href={`/experiences/sports/clubs/team/${f.home.id}`} className={`flex items-center gap-2 ${f.finished && (f.score.home ?? 0) > (f.score.away ?? 0) ? 'font-bold' : ''}`}><Crest src={f.home.logo} /><span className="truncate">{f.home.name}</span></Link>
-        <Link href={`/experiences/sports/clubs/team/${f.away.id}`} className={`flex items-center gap-2 ${f.finished && (f.score.away ?? 0) > (f.score.home ?? 0) ? 'font-bold' : ''}`}><Crest src={f.away.logo} /><span className="truncate">{f.away.name}</span></Link>
+        <Link href={f.home.id ? `/experiences/sports/clubs/team/${f.home.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.home ?? 0) > (f.score.away ?? 0) ? 'font-bold' : ''}`}><Crest src={f.home.logo} /><span className="truncate">{f.home.name}</span></Link>
+        <Link href={f.away.id ? `/experiences/sports/clubs/team/${f.away.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.away ?? 0) > (f.score.home ?? 0) ? 'font-bold' : ''}`}><Crest src={f.away.logo} /><span className="truncate">{f.away.name}</span></Link>
       </span>
       <span className={`w-6 shrink-0 space-y-1 text-right text-[0.95rem] font-bold ${f.live ? 'text-[#E31C5F]' : ''}`}><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? ''}</span></span>
     </li>
@@ -177,7 +177,7 @@ function LeagueList({ title, items }: { title: string; items: League[] }) {
   );
 }
 
-function useSports<T>(path: string | null, refreshSeconds = 0) {
+export function useSports<T>(path: string | null, refreshSeconds = 0) {
   const [data, setData] = useState<(T & { available: true }) | Unavailable | null>(null);
   const load = useCallback(() => { if (path) void api.get<(T & { available: true }) | Unavailable>(path).then(setData).catch(() => setData({ available: false, reason: 'The live sports service did not answer.' })); }, [path]);
   useEffect(() => {
@@ -214,7 +214,7 @@ function FixturesTab({ leagues }: { leagues: League[] }) {
   );
 }
 
-function StandingsTab({ leagues }: { leagues: League[] }) {
+export function StandingsTab({ leagues }: { leagues: League[] }) {
   const [slug, setSlug] = useState(leagues.find((l) => l.slug === 'tanzania-premier-league')?.slug ?? leagues[0]?.slug ?? '');
   const d = useSports<{ groups: { name: string; rows: StandingRow[] }[] }>(slug ? `/public/sports/standings/${slug}` : null);
   return (
@@ -247,7 +247,7 @@ export function TeamGrid({ teams }: { teams: { id: number; name: string; logo: s
   );
 }
 
-function Loading() {
+export function Loading() {
   return <div className="space-y-2" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded-2xl bg-[#f2f2f2]" />)}</div>;
 }
 

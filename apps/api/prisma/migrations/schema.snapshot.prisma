@@ -3095,3 +3095,91 @@ model ModerationStrike {
 
   @@index([userId, createdAt])
 }
+
+/**
+ * A local sports competition run on Enhakkore (a club cup, school or college
+ * tournament, community cup, open competition or friendly challenge). The
+ * organiser adds the teams, fixtures and results; big professional
+ * competitions come from the live data provider instead.
+ */
+model SportsCompetition {
+  id          String    @id @default(cuid())
+  slug        String    @unique
+  name        String
+  /// KNOCKOUT_CUP | CLUB_TOURNAMENT | OPEN | SCHOOL | COMMUNITY | CHALLENGE
+  kind        String
+  sport       String    @default("Football")
+  /// Two-letter country code, or empty for regional/online competitions.
+  countryCode String?
+  region      String?
+  summary     String?
+  description String?
+  coverImage  String?
+  startsAt    DateTime?
+  endsAt      DateTime?
+  /// PUBLISHED | COMPLETED | HIDDEN | ARCHIVED
+  status      String    @default("PUBLISHED")
+  featured    Boolean   @default(false)
+  createdById String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  teams   SportsCompetitionTeam[]
+  matches SportsCompetitionMatch[]
+
+  @@index([status, kind])
+}
+
+model SportsCompetitionTeam {
+  id            String   @id @default(cuid())
+  competitionId String
+  name          String
+  logoUrl       String?
+  createdAt     DateTime @default(now())
+
+  competition SportsCompetition       @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  homeMatches SportsCompetitionMatch[] @relation("HomeTeam")
+  awayMatches SportsCompetitionMatch[] @relation("AwayTeam")
+
+  @@unique([competitionId, name])
+}
+
+model SportsCompetitionMatch {
+  id            String    @id @default(cuid())
+  competitionId String
+  homeTeamId    String
+  awayTeamId    String
+  round         String?
+  kickoffAt     DateTime
+  venue         String?
+  homeScore     Int?
+  awayScore     Int?
+  /// SCHEDULED | LIVE | FINISHED | POSTPONED | CANCELLED
+  status        String    @default("SCHEDULED")
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  competition SportsCompetition     @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  homeTeam    SportsCompetitionTeam @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeam    SportsCompetitionTeam @relation("AwayTeam", fields: [awayTeamId], references: [id], onDelete: Cascade)
+
+  @@index([competitionId, kickoffAt])
+  @@index([kickoffAt])
+}
+
+/** "Remind me" on a match: a notification shortly before kick-off. */
+model MatchReminder {
+  id        String    @id @default(cuid())
+  userId    String
+  /// PROVIDER (live data fixture id) | LOCAL (SportsCompetitionMatch id)
+  source    String
+  matchId   String
+  title     String
+  kickoffAt DateTime
+  link      String
+  sentAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, source, matchId])
+  @@index([sentAt, kickoffAt])
+}
