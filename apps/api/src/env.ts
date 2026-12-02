@@ -20,10 +20,17 @@ if (isProduction && jwtSecret === 'dev-only-change-me') {
   throw new Error('JWT_SECRET is still the development placeholder. Set a real secret.');
 }
 
-const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
-  .split(',')
-  .map((origin) => origin.trim().replace(/\/+$/, ''))
-  .filter(Boolean);
+/** Enhakkore's own web addresses are always allowed, besides whatever CORS_ORIGIN lists. */
+const OWN_ORIGINS = ['https://theenhakkore.com', 'https://www.theenhakkore.com', 'https://enhakkore-one.vercel.app'];
+const corsOrigins = [
+  ...new Set(
+    (process.env.CORS_ORIGIN ?? 'http://localhost:3000')
+      .split(',')
+      .map((origin) => origin.trim().replace(/\/+$/, ''))
+      .filter(Boolean)
+      .concat(process.env.NODE_ENV === 'production' ? OWN_ORIGINS : []),
+  ),
+];
 
 const resendApiKey = process.env.RESEND_API_KEY?.trim() || null;
 
