@@ -13,7 +13,9 @@ import { audit } from '../services/audit';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
+import { TEAM_SPORTS, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
+import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
 import { writeJsonSetting } from '../lib/json';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
@@ -363,15 +365,51 @@ xpMember.post(
     if (target.role === 'OWNER') throw ApiError.forbidden('The owner account cannot be changed.');
     const myRole = mine?.status === 'ACTIVE' ? mine.role : null;
     const overGroup = c.kind === 'GROUP' && (parentRole === 'OWNER' || parentRole === 'ADMIN');
-    let allowed = staff || overGroup;
+    // The owner of a community or group manages everyone in it, like a WhatsApp group creator.
+    let allowed = staff || overGroup || myRole === 'OWNER';
     if (!allowed && c.kind === 'GROUP' && myRole === 'ADMIN') allowed = input.role !== 'ADMIN' && target.role !== 'ADMIN';
+    // Community admins appoint moderators and remove members; only Enhakkore (or the owner) makes admins.
+    if (!allowed && c.kind === 'COMMUNITY' && myRole === 'ADMIN') allowed = input.role !== 'ADMIN' && target.role !== 'ADMIN';
     if (!allowed && myRole === 'MODERATOR') allowed = input.role === 'REMOVE' && target.role === 'MEMBER';
     if (!allowed) throw ApiError.forbidden(c.kind === 'GROUP' ? 'Only the group admin, the community admins or Enhakkore can do that.' : 'Only Enhakkore can appoint or remove community admins.');
-    if (input.role === 'REMOVE') await prisma.communityMember.delete({ where: { id: target.id } });
+    if (input.role === 'REMOVE') {
+      await prisma.communityMember.delete({ where: { id: target.id } });
+      // Removed from the community or group's chat too (history stays).
+      const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
+      if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: input.userId, leftAt: null }, data: { leftAt: new Date() } });
+      await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: `You were removed from ${c.name}`, body: '', link: `/experiences/communities/${c.slug}` });
+    }
     else await prisma.communityMember.update({ where: { id: target.id }, data: { role: input.role } });
     await audit(req, { action: 'COMMUNITY_ROLE', entityType: 'Community', entityId: c.id, summary: `${input.role === 'REMOVE' ? 'Removed' : `Set ${input.role} for`} member ${input.userId} in ${c.name}`, before: { role: target.role }, after: { role: input.role } });
     if (input.role !== 'REMOVE') await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: `You are now ${input.role === 'MEMBER' ? 'a member' : `a ${input.role.toLowerCase()}`} of ${c.name}`, body: '', link: `/experiences/communities/${c.slug}` });
     res.json({ ok: true });
+  }),
+);
+
+/**
+ * Add someone by username (like "Add participant" on WhatsApp): owners,
+ * admins and moderators of the community or group, and Enhakkore staff. The
+ * person is told and can leave at any time.
+ */
+xpMember.post(
+  '/xp/communities/:slug/add',
+  route(async (req, res) => {
+    const { username } = z.object({ username: z.string().trim().min(2).max(60) }).parse(req.body);
+    const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
+    if (!c) throw ApiError.notFound();
+    const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
+    if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
+    const person = await prisma.user.findFirst({ where: { username: username.replace(/^@/, '').toLowerCase(), status: 'ACTIVE' }, select: { id: true, name: true } });
+    if (!person) throw ApiError.notFound('No member has that username.');
+    const blocked = await prisma.block.findFirst({ where: { OR: [{ blockerId: person.id, blockedId: req.auth!.id }, { blockerId: req.auth!.id, blockedId: person.id }] } }).catch(() => null);
+    if (blocked) throw ApiError.forbidden('You cannot add this member.');
+    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: person.id } }, create: { communityId: c.id, userId: person.id, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
+    // In a group, they are also in its community.
+    if (c.parentId) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.parentId, userId: person.id } }, create: { communityId: c.parentId, userId: person.id, status: 'ACTIVE' }, update: {} });
+    if (c.chatEnabled || c.kind === 'GROUP') await addToChat(c, person.id);
+    await notify({ userId: person.id, type: 'ANNOUNCEMENT', title: `You were added to ${c.name}`, body: 'You can leave at any time.', link: `/experiences/communities/${c.slug}` });
+    await audit(req, { action: 'COMMUNITY_ADD', entityType: 'Community', entityId: c.id, summary: `Added ${person.name} to ${c.name}` });
+    res.status(201).json({ userId: person.id, name: person.name });
   }),
 );
 
@@ -536,7 +574,7 @@ xpPublic.get(
     const sport = str(req.query.sport);
     const q = str(req.query.q);
     const rows = await prisma.club.findMany({
-      where: { status: 'PUBLISHED', verified: true, ...countryWhere(str(req.query.country)), ...(league ? { leagues: { some: { league: { slug: league } } } } : {}), ...(sport ? { sportId: sport } : {}), ...(q ? { name: textContains(q) } : {}) },
+      where: { status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }], ...countryWhere(str(req.query.country)), ...(league ? { leagues: { some: { league: { slug: league } } } } : {}), ...(sport ? { sportId: sport } : {}), ...(q ? { name: textContains(q) } : {}) },
       include: { country: { select: { name: true, code: true } }, leagues: { include: { league: { select: { slug: true, name: true, shortName: true } } } }, _count: { select: { communities: true } } },
       orderBy: { name: 'asc' },
       take: 200,
@@ -548,7 +586,7 @@ xpPublic.get(
 xpPublic.get(
   '/xp/clubs/:slug',
   route(async (req, res) => {
-    const c = await prisma.club.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED', verified: true }, include: { country: { select: { name: true, code: true } }, leagues: { include: { league: true } } } });
+    const c = await prisma.club.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }] }, include: { country: { select: { name: true, code: true } }, leagues: { include: { league: true } } } });
     if (!c) throw ApiError.notFound('That club is not listed.');
     const sport = c.sportId ? await prisma.category.findUnique({ where: { id: c.sportId }, select: { name: true } }) : null;
     const supporters = await prisma.community.findMany({ where: { clubId: c.id, status: 'PUBLISHED', parentId: null }, select: COMMUNITY_SELECT });
@@ -947,6 +985,46 @@ xpAdmin.get(
     needStaff(req.auth!);
     const rows = await prisma.club.findMany({ include: { country: { select: { name: true, code: true } }, leagues: { include: { league: { select: { slug: true, shortName: true, name: true } } } }, _count: { select: { communities: true } } }, orderBy: { name: 'asc' } });
     res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, name: c.name, country: c.country?.name ?? null, countryCode: c.country?.code ?? null, verified: c.verified, status: c.status, logoUrl: c.logoUrl, sportId: c.sportId, description: c.description, website: c.website, founded: c.founded, stadium: c.stadium, leagues: c.leagues.map((l) => l.league.slug), supporterCommunities: c._count.communities })) });
+  }),
+);
+
+/** The safety filter's removals (sexual content in communities and groups). */
+xpAdmin.get(
+  '/xp/safety',
+  route(async (req, res) => {
+    needStaff(req.auth!);
+    const rows = await prisma.moderationStrike.findMany({ orderBy: { createdAt: 'desc' }, take: 200, include: { user: { select: { name: true, username: true } } } });
+    const convs = await prisma.conversation.findMany({ where: { id: { in: rows.map((r) => r.conversationId).filter((x): x is string => !!x) } }, select: { id: true, title: true } });
+    res.json({ imageCheck: imageCheckAvailable(), items: rows.map((r) => ({ id: r.id, at: r.createdAt, reason: r.reason, member: r.user.username ? `@${r.user.username}` : r.user.name, chat: convs.find((c) => c.id === r.conversationId)?.title ?? null })) });
+  }),
+);
+
+/** Worldwide club communities, imported from the sports database a few leagues at a time. */
+xpAdmin.get(
+  '/xp/world-clubs',
+  route(async (req, res) => {
+    needStaff(req.auth!);
+    const s = await worldClubsState();
+    const [clubs, communities] = await Promise.all([prisma.club.count({ where: { externalId: { not: null } } }), prisma.community.count({ where: { clubId: { not: null }, scope: 'GLOBAL', kind: 'COMMUNITY' } })]);
+    res.json({ sports: s.sports, allSports: Object.keys(TEAM_SPORTS), leaguesDone: s.done, leaguesLeft: s.queue.length, loaded: s.loaded, clubs, communities, logos: s.logos, lastRunAt: s.lastRunAt ?? null, lastError: s.lastError ?? null, paidKey: !!process.env.THESPORTSDB_KEY });
+  }),
+);
+xpAdmin.put(
+  '/xp/world-clubs',
+  route(async (req, res) => {
+    needStaff(req.auth!, 'communities');
+    const { sports } = z.object({ sports: z.array(z.string()).max(30) }).parse(req.body);
+    await setWorldClubSports(sports);
+    await audit(req, { action: 'WORLD_CLUBS_SPORTS', entityType: 'Setting', entityId: 'clubs.world', summary: `World club sports: ${sports.join(', ')}` });
+    res.json({ ok: true });
+  }),
+);
+xpAdmin.post(
+  '/xp/world-clubs/run',
+  route(async (req, res) => {
+    needStaff(req.auth!, 'communities');
+    const s = await runWorldClubsOnce(2);
+    res.json({ leaguesDone: s.done, leaguesLeft: s.queue.length, clubs: s.clubs, communities: s.communities, lastError: s.lastError ?? null });
   }),
 );
 

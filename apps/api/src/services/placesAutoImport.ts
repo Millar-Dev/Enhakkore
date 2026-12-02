@@ -6,6 +6,7 @@ import { OSM_KINDS, searchPlaces, type CityArea, type OsmKind } from './osm';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, findFreePhotos } from './placeImport';
 import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
+import { runWorldClubsOnce } from './worldClubs';
 import { ensureTopicGroups, fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
 
 /**
@@ -226,6 +227,7 @@ export function startAutoImport(intervalMs = 4 * 60 * 1000) {
     void runFreePhotosOnce().catch((e) => console.error('[photos]', e));
     void seedWhileUnfinished();
     void communitiesWhileUnfinished();
+    if (process.env.WORLD_CLUBS !== 'off') void runWorldClubsOnce(3).catch((e) => console.error('[clubs]', e));
   }, intervalMs);
   setTimeout(() => void communitiesWhileUnfinished(), 45_000);
   setTimeout(() => void seedWhileUnfinished(), 30_000);

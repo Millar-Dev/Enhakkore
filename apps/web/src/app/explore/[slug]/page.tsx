@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DemoNotice } from '@/components/public/DemoNotice';
 import { notFound } from 'next/navigation';
-import { INFO_SOURCE_LABELS } from '@enhakkore/shared';
+import { INFO_SOURCE_LABELS, ROOM_KINDS, detailsOf, listingKindOf, reserveMessage, roomsOf, whatsappLink } from '@enhakkore/shared';
 import { PlaceLocation } from '@/components/maps/PlaceLocation';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { EnquiryForm, ReportButton, SaveButton } from '@/components/public/Actions';
@@ -54,8 +54,16 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
   const socials = (place.socials as { label: string; url: string }[]) ?? [];
   const source = String(place.infoSource);
   const enquiryType = place.enquiryKind === 'ROOM' ? 'ROOM' : place.enquiryKind === 'TABLE' ? 'TABLE' : place.enquiryKind === 'VENUE' ? 'VENUE' : 'PLACE';
-  const verifiedWhatsapp = !!place.whatsapp && source === 'VERIFIED';
-  const roomTypes = ((place.roomTypes as string[] | undefined) ?? []).filter(Boolean);
+  const kind = listingKindOf(place.category as { name?: string; slug?: string; section?: string } | null);
+  const rooms = roomsOf(place.roomTypes);
+  const details = detailsOf(place.details);
+  const roomTypes = rooms.map((r) => r.name || ROOM_KINDS.find((k) => k.value === r.kind)?.label || '').filter(Boolean);
+  // Reservations go straight to the place's own WhatsApp, with a message saying they found it on Enhakkore.
+  const placeWa = place.whatsapp && place.bookingMode !== 'NONE' ? String(place.whatsapp) : null;
+  const reserveHref = (room?: string) => (placeWa ? whatsappLink(placeWa, reserveMessage(String(place.name), kind, { room })) : null);
+  const money = (n: number, c = 'TZS') => `${c} ${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const list = (x: unknown) => (Array.isArray(x) ? (x as string[]).filter(Boolean) : []);
+  const hasRules = ['checkInFrom', 'checkInUntil', 'checkOutFrom', 'checkOutUntil', 'children', 'pets', 'smoking', 'parties', 'cancellation'].some((k) => details[k]) || list(details.payments).length > 0;
   const photos = data.photos?.length ? data.photos : [place.coverImage, ...((place.gallery as string[] | undefined) ?? [])].filter((p): p is string => !!p);
 
   return (
@@ -129,6 +137,76 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
               </>
             )}
           </div>
+          {rooms.length > 0 && (
+            <div id="rooms" className="scroll-mt-20 border-t border-[#ebebeb] pt-8">
+              <h2 className="text-[1.35rem] font-semibold">Rooms</h2>
+              <ul className="mt-4 grid gap-4">
+                {rooms.map((r, i) => (
+                  <li key={i} className="overflow-hidden rounded-2xl border border-[#dddddd]">
+                    {(r.photos?.length ?? 0) > 0 && (
+                      <div className="no-scrollbar flex snap-x gap-1 overflow-x-auto">
+                        {r.photos!.map((ph) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={ph} src={ph} alt="" loading="lazy" className="aspect-[4/3] w-[85%] shrink-0 snap-start object-cover sm:w-1/2" />
+                        ))}
+                      </div>
+                    )}
+                    <div className="p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div>
+                          <p className="text-[1.05rem] font-semibold">{r.name || ROOM_KINDS.find((k) => k.value === r.kind)?.label || 'Room'}</p>
+                          <p className="mt-0.5 text-sm text-[#717171]">{[r.beds, r.guests ? `${r.guests} guest${r.guests === 1 ? '' : 's'}` : null, r.sizeM2 ? `${r.sizeM2} m²` : null].filter(Boolean).join(' · ')}</p>
+                        </div>
+                        {r.price ? <p className="text-right"><span className="text-[1.05rem] font-semibold">{money(Number(r.price), r.currency)}</span><span className="block text-xs text-[#717171]">{r.priceNote || 'per night'}</span></p> : null}
+                      </div>
+                      {(r.amenities?.length ?? 0) > 0 && <p className="mt-2 text-sm text-[#484848]">{r.amenities!.join(' · ')}</p>}
+                      {reserveHref(r.name) && !place.isDemo && (
+                        <a href={reserveHref(r.name || undefined)!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white"><SocialIcon platform="whatsapp" size={18} /> Reserve this room</a>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {(details.cuisines || details.meals || details.dressCode || details.entryFee || details.ageLimit || details.music || details.capacity || details.capacitySeated || details.capacityStanding || details.eventTypes || details.duration || details.bestTime || details.whatToBring || details.stars || details.languages) ? (
+            <Facts
+              items={[
+                { label: 'Rating', value: details.stars ? '★'.repeat(Number(details.stars)) : '' },
+                { label: 'Cuisine', value: list(details.cuisines).join(', ') },
+                { label: 'Meals', value: list(details.meals).join(', ') },
+                { label: 'Music', value: String(details.music ?? '') },
+                { label: 'Entry', value: String(details.entryFee ?? '') },
+                { label: 'Age limit', value: String(details.ageLimit ?? '') },
+                { label: 'Dress code', value: String(details.dressCode ?? '') },
+                { label: 'Capacity', value: details.capacitySeated || details.capacityStanding ? [details.capacitySeated ? `${details.capacitySeated} seated` : '', details.capacityStanding ? `${details.capacityStanding} standing` : ''].filter(Boolean).join(' · ') : String(details.capacity ?? '') },
+                { label: 'Events', value: list(details.eventTypes).join(', ') },
+                { label: 'Typical visit', value: String(details.duration ?? '') },
+                { label: 'Best time', value: String(details.bestTime ?? '') },
+                { label: 'Bring', value: String(details.whatToBring ?? '') },
+                { label: 'Languages', value: list(details.languages).join(', ') },
+              ].filter((x) => x.value)}
+            />
+          ) : null}
+          {hasRules && (
+            <div className="border-t border-[#ebebeb] pt-8">
+              <h2 className="text-[1.35rem] font-semibold">House rules</h2>
+              <dl className="mt-4 divide-y divide-[#ebebeb] rounded-2xl border border-[#dddddd] text-sm">
+                {[
+                  ['Check-in', [details.checkInFrom, details.checkInUntil].filter(Boolean).join(' – ')],
+                  ['Check-out', [details.checkOutFrom, details.checkOutUntil].filter(Boolean).join(' – ')],
+                  ['Children', details.children],
+                  ['Pets', details.pets],
+                  ['Smoking', details.smoking],
+                  ['Parties', details.parties],
+                  ['Cancellation', details.cancellation],
+                  ['Payment', list(details.payments).join(', ')],
+                ].filter(([, val]) => val).map(([k, val]) => (
+                  <div key={String(k)} className="flex justify-between gap-4 px-4 py-3"><dt className="text-[#717171]">{String(k)}</dt><dd className="text-right font-semibold">{String(val)}</dd></div>
+                ))}
+              </dl>
+            </div>
+          )}
           <Facts
             items={[
               { label: 'Price range', value: place.priceRange as string },
@@ -212,42 +290,40 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
 
         <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-clay-600">How to book</p>
-            <ul className="mt-2 grid gap-1.5 text-sm">
-              <li className={place.bookingMode === 'ENQUIRY' ? 'text-ink' : 'text-ink-muted line-through'}>① Send a request through Enhakkore (free account)</li>
-              <li className={verifiedWhatsapp ? 'text-ink' : 'text-ink-muted line-through'}>② Contact the business on its verified WhatsApp</li>
-              <li className={place.bookingUrl ? 'text-ink' : 'text-ink-muted line-through'}>③ Use its own reservation link</li>
-            </ul>
-            <div id="book" className="mt-4 scroll-mt-20">
-              {place.bookingMode === 'ENQUIRY' && enquiryType === 'ROOM' && (
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-clay-600">{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve' : 'Book or ask'}</p>
+            {placeWa && !place.isDemo ? (
+              <>
+                <a href={reserveHref()!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1f9d55] text-[0.9375rem] font-bold text-white"><SocialIcon platform="whatsapp" size={20} /> Reserve on WhatsApp</a>
+                <p className="mt-2 text-xs leading-relaxed text-ink-muted">Your message goes straight to {String(place.name)}, saying you found them on Enhakkore Travel &amp; Impact. They confirm availability and price with you.</p>
+              </>
+            ) : null}
+            <div id="book" className={placeWa ? 'hidden' : 'mt-4 scroll-mt-20'}>
+              {(place.bookingMode === 'ENQUIRY' || place.bookingMode === 'WHATSAPP') && enquiryType === 'ROOM' && (
                 <HotelEnquiryForm placeId={place.id} placeName={String(place.name)} roomTypes={roomTypes} whatsappHref={waHref(settings, 'place', String(place.name))} />
               )}
-              {place.bookingMode === 'ENQUIRY' && enquiryType === 'TABLE' && (
+              {(place.bookingMode === 'ENQUIRY' || place.bookingMode === 'WHATSAPP') && enquiryType === 'TABLE' && (
                 <RestaurantReservationForm placeId={place.id} placeName={String(place.name)} whatsappHref={waHref(settings, 'place', String(place.name))} />
               )}
-              {place.bookingMode === 'ENQUIRY' && enquiryType === 'VENUE' && (
+              {(place.bookingMode === 'ENQUIRY' || place.bookingMode === 'WHATSAPP') && enquiryType === 'VENUE' && (
                 <VenueEnquiryForm placeId={place.id} placeName={String(place.name)} whatsappHref={waHref(settings, 'place', String(place.name))} />
               )}
-              {place.bookingMode === 'ENQUIRY' && enquiryType === 'PLACE' && (
+              {(place.bookingMode === 'ENQUIRY' || place.bookingMode === 'WHATSAPP') && enquiryType === 'PLACE' && (
                 <EnquiryForm type="PLACE" subjectType="PLACE" subjectId={place.id} subjectTitle={String(place.name)} heading="Ask about this place" whatsappHref={waHref(settings, 'place', String(place.name))} />
               )}
             </div>
-            {enquiryType === 'ROOM' && place.bookingMode === 'ENQUIRY' && (
+            {enquiryType === 'ROOM' && !placeWa && place.bookingMode !== 'NONE' && place.bookingMode !== 'EXTERNAL' && (
               <p className="mt-3 text-xs leading-relaxed text-ink-muted">Live room availability is not connected. Availability and prices are confirmed with the property.</p>
-            )}
-            {verifiedWhatsapp && (
-              <a href={`https://wa.me/${String(place.whatsapp).replace(/\D/g, '')}`} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#1f9d55] text-sm font-bold text-[#1f9d55]">
-                <SocialIcon platform="whatsapp" size={18} /> WhatsApp the business (verified)
-              </a>
             )}
             {place.bookingUrl ? (
               <a href={String(place.bookingUrl)} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-full bg-acacia-600 text-sm font-bold text-white">
                 Reserve on their website ↗
               </a>
             ) : null}
-            <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
-              <SocialIcon platform="whatsapp" size={18} /> Ask Enhakkore on WhatsApp
-            </a>
+            {!placeWa && (
+              <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+                <SocialIcon platform="whatsapp" size={18} /> Ask Enhakkore on WhatsApp
+              </a>
+            )}
           </div>
           <div className="rounded-[1.2rem] border border-line bg-white p-5 text-sm">
             <p className="font-bold text-acacia-700">Contact the place</p>
@@ -285,11 +361,13 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             <span aria-hidden className="text-lg leading-none">📞</span>Call
           </a>
         ) : null}
-        <a href={verifiedWhatsapp ? `https://wa.me/${String(place.whatsapp).replace(/\D/g, '')}` : waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="flex h-12 w-16 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-[#1f9d55]">
-          <SocialIcon platform="whatsapp" size={20} />WhatsApp
-        </a>
-        <a href={place.bookingMode === 'ENQUIRY' ? '#book' : place.bookingUrl ? String(place.bookingUrl) : '#book'} className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#E31C5F] text-[0.9375rem] font-semibold text-white">
-          {enquiryType === 'ROOM' ? 'Enquire / book' : enquiryType === 'TABLE' ? 'Reserve a table' : 'Enquire'}
+        {!placeWa && (
+          <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="flex h-12 w-16 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-[#1f9d55]">
+            <SocialIcon platform="whatsapp" size={20} />WhatsApp
+          </a>
+        )}
+        <a href={placeWa ? reserveHref()! : place.bookingMode === 'EXTERNAL' && place.bookingUrl ? String(place.bookingUrl) : rooms.length ? '#rooms' : '#book'} target={placeWa || place.bookingMode === 'EXTERNAL' ? '_blank' : undefined} rel="noreferrer noopener" className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold text-white ${placeWa ? 'bg-[#1f9d55]' : 'bg-[#E31C5F]'}`}>
+          {placeWa ? <SocialIcon platform="whatsapp" size={20} /> : null}{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve a table' : placeWa ? 'Reserve on WhatsApp' : 'Enquire'}
         </a>
       </div>
       )}

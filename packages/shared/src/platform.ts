@@ -549,6 +549,11 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
     permissions: [all('places'), all('enquiries'), all('partnerships'), all('media'), 'catalogue.view'],
   },
   {
+    name: 'Explore Editor',
+    description: 'Only the Explore page: adds, edits and publishes hotels, lodges, restaurants, bars, venues and attractions, with their photos and rooms. Nothing else in the dashboard.',
+    permissions: [all('places'), 'media.view', 'media.create'],
+  },
+  {
     name: 'Experiences Manager',
     description: 'Experiences, events, activities, sessions and communities.',
     permissions: [all('experiences'), all('events'), all('activities'), all('communities'), all('media'), 'enquiries.view', 'enquiries.edit', 'catalogue.view'],

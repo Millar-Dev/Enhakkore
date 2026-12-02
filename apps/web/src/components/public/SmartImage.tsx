@@ -12,7 +12,9 @@ export function SmartImage(props: ImageProps) {
   let optimise = true;
   if (/^https?:\/\//.test(src)) {
     try {
-      optimise = OPTIMISED_HOSTS.includes(new URL(src).hostname);
+      const u = new URL(src);
+      // Local development: only the API's own port (4000) is allowed by the image optimiser.
+      optimise = OPTIMISED_HOSTS.includes(u.hostname) && (!['localhost', '127.0.0.1'].includes(u.hostname) || u.port === '4000');
     } catch {
       optimise = false;
     }

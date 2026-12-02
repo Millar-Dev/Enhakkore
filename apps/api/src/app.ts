@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import compression from 'compression';
 import cors from 'cors';
+import { contentTypeOf } from './services/storage/db';
+import { readStored } from './services/storage/local';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
@@ -56,6 +58,20 @@ export function createApp() {
     fs.mkdirSync(publicDir, { recursive: true });
     app.use('/uploads', express.static(publicDir, { maxAge: '1y', index: false, dotfiles: 'deny' }));
   }
+  // Files kept in the database (uploads after a redeploy, downloaded club logos).
+  // After a redeploy the disk is empty: serve the database copy instead.
+  app.get('/uploads/*', async (req, res, next) => {
+    try {
+      const rel = decodeURIComponent(req.path.replace(/^\/uploads\//, ''));
+      const stored = await readStored(`public/${rel}`);
+      if (!stored) return next();
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.type(stored.contentType || contentTypeOf(rel.split('.').pop() ?? ''));
+      res.send(stored.bytes);
+    } catch (error) {
+      next(error);
+    }
+  });
 
   // Public, signed-out reads can be reused by the browser for a short while.
   // Anything personal (a signed-in request) is never cached.

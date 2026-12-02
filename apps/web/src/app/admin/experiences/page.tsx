@@ -13,7 +13,7 @@ import { ApiError, api } from '@/lib/api';
  * moderation, and the countries that get Enhakkore's national communities.
  * Every action is checked and audited on the server.
  */
-type Tab = 'communities' | 'activities' | 'suggestions' | 'clubs' | 'live' | 'nightlife' | 'defaults';
+type Tab = 'communities' | 'activities' | 'suggestions' | 'clubs' | 'live' | 'nightlife' | 'safety' | 'defaults';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'communities', label: 'Communities & groups' },
   { key: 'activities', label: 'Activities' },
@@ -21,6 +21,7 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'clubs', label: 'Club records' },
   { key: 'live', label: 'Live sports' },
   { key: 'nightlife', label: 'Social & Nightlife' },
+  { key: 'safety', label: 'Safety filter' },
   { key: 'defaults', label: 'National communities' },
 ];
 
@@ -38,9 +39,10 @@ export default function ExperiencesAdmin() {
       {tab === 'communities' && <Communities />}
       {tab === 'suggestions' && <Suggestions />}
       {tab === 'activities' && <Activities />}
-      {tab === 'clubs' && <Clubs />}
+      {tab === 'clubs' && <><WorldClubs /><Clubs /></>}
       {tab === 'live' && <LiveSportsStatus />}
       {tab === 'nightlife' && <Nightlife />}
+      {tab === 'safety' && <Safety />}
       {tab === 'defaults' && <Defaults />}
     </AdminShell>
   );
@@ -283,6 +285,46 @@ function LiveSportsStatus() {
       {s && !s.connected && <p className="mt-2 text-sm">To connect: create an account at api-sports.io, choose a plan that covers the competitions you follow, then add the key as <code>API_FOOTBALL_KEY</code> in the API service’s environment settings on Render and redeploy. Never paste the key in chat or email.</p>}
       <div className="mt-3"><button type="button" onClick={() => void test()} className={btn.secondary}>Test the connection</button></div>
       {probe && <p role="status" className="mt-2 text-sm">{probe}</p>}
+    </Panel>
+  );
+}
+
+/** Worldwide club communities: one per club in every team sport, with logos kept by Enhakkore. */
+function WorldClubs() {
+  const [s, setS] = useState<{ sports: string[]; allSports: string[]; leaguesDone: number; leaguesLeft: number; loaded: boolean; clubs: number; communities: number; logos: number; lastRunAt: string | null; lastError: string | null; paidKey: boolean } | null>(null);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api.get<NonNullable<typeof s>>('/cc/xp/world-clubs').then(setS).catch(() => undefined), []);
+  useEffect(() => { void load(); }, [load]);
+  if (!s) return null;
+  const toggle = async (sport: string) => {
+    const sports = s.sports.includes(sport) ? s.sports.filter((x) => x !== sport) : [...s.sports, sport];
+    try { await api.put('/cc/xp/world-clubs', { sports }); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); }
+  };
+  return (
+    <Panel title="Worldwide club communities">
+      <p className="text-sm text-ink-soft">Enhakkore creates one worldwide fan community for every club in the sports you choose, with the club’s badge saved on our own servers. You own them all; add admins from each community’s Members tab. Clubs come from TheSportsDB, a few leagues every few minutes while the site is running.</p>
+      <p className="mt-2 text-sm"><strong>{s.clubs.toLocaleString()}</strong> clubs · <strong>{s.communities.toLocaleString()}</strong> communities · {s.leaguesDone} leagues done{s.loaded ? `, ${s.leaguesLeft} to go` : ''}{s.lastRunAt ? ` · last run ${new Date(s.lastRunAt).toLocaleString()}` : ''}{s.lastError ? <span className="text-danger"> · {s.lastError}</span> : null}</p>
+      {!s.paidKey && <p className="mt-1 text-xs text-ink-muted">Using the free TheSportsDB key, which returns only part of each league’s teams. For every team, add a paid key as THESPORTSDB_KEY on the API service (Render).</p>}
+      <div className="mt-3 flex flex-wrap gap-2">{s.allSports.map((sport) => <button key={sport} type="button" onClick={() => void toggle(sport)} className={`chip ${s.sports.includes(sport) ? 'chip-active' : ''}`}>{sport === 'Soccer' ? 'Football' : sport}</button>)}</div>
+      <div className="mt-3"><button type="button" disabled={busy} onClick={async () => { setBusy(true); try { const r = await api.post<{ leaguesDone: number; leaguesLeft: number; lastError: string | null }>('/cc/xp/world-clubs/run'); setMsg(r.lastError ? `Stopped: ${r.lastError}` : `Done ${r.leaguesDone} leagues; ${r.leaguesLeft} to go.`); await load(); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } finally { setBusy(false); } }} className={btn.secondary}>{busy ? 'Working…' : 'Import the next leagues now'}</button></div>
+      {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
+    </Panel>
+  );
+}
+
+/** What the sexual-content filter removed in community and group chats. */
+function Safety() {
+  const [d, setD] = useState<{ imageCheck: boolean; items: { id: string; at: string; reason: string; member: string; chat: string | null }[] } | null>(null);
+  useEffect(() => { void api.get<NonNullable<typeof d>>('/cc/xp/safety').then(setD).catch(() => undefined); }, []);
+  const label: Record<string, string> = { SEXUAL_IMAGE: 'Sexual photo', SEXUAL_TEXT: 'Explicit words', SEXUAL_LINK: 'Adult website link' };
+  return (
+    <Panel title="Safety filter">
+      <p className="text-sm text-ink-soft">Sexual content is removed automatically from community and group chats before anyone sees it. The chat shows a ⚠️ notice, the sender is warned, and three warnings in 30 days remove them from that chat. Explicit words and adult-site links are always checked.</p>
+      {d && <p className={`mt-2 text-sm font-semibold ${d.imageCheck ? 'text-success' : 'text-danger'}`}>Photo checking: {d.imageCheck ? 'on (AI image check)' : 'off — needs ANTHROPIC_API_KEY on the API service; until then photos rely on member reports'}</p>}
+      {d === null ? <p className="mt-3 text-sm">Loading…</p> : d.items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing removed yet.</p> : (
+        <ul className="mt-3 divide-y divide-line text-sm">{d.items.map((r) => <li key={r.id} className="py-2"><strong>{r.member}</strong> <span className="text-ink-muted">· {label[r.reason] ?? r.reason} · {r.chat ?? 'chat'} · {new Date(r.at).toLocaleString()}</span></li>)}</ul>
+      )}
     </Panel>
   );
 }

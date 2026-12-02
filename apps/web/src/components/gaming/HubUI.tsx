@@ -111,7 +111,7 @@ export function GuildCard({ guild }: { guild: GuildCardData }) {
   );
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Time to be agreed');
+const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Time to be agreed');
 
 export function MatchCard({ match }: { match: MatchCardData }) {
   const side = (s: MatchCardData['home']) => (

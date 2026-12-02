@@ -223,7 +223,9 @@ export function resetFileStorage(): void {
 /** Rejects a file the rules do not allow, before any of it is accepted. */
 export function assertAllowed(kind: UploadKind, contentType: string, bytes: number): void {
   const rule = UPLOAD_RULES[kind];
-  if (!rule.accept.includes(contentType)) {
+  // Any picture format is accepted where pictures are: it is converted to WebP on arrival.
+  const anyImage = rule.accept.some((t) => t.startsWith('image/')) && /^image\/[a-z0-9.+-]+$/i.test(contentType);
+  if (!rule.accept.includes(contentType) && !anyImage) {
     throw ApiError.unprocessable(
       `That file type is not accepted here. Allowed: ${rule.accept
         .map((type) => type.replace(/^.*\//, '').toUpperCase())

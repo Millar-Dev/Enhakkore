@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
+import { deleteStoredFiles, getStoredFile, hasStoredFile, processImage, putStoredFile } from './db';
 import { UPLOAD_RULES, type FileStorage, type UploadClaim, type UploadKind, type UploadTicket } from './index';
 
 /**
@@ -51,13 +52,18 @@ function openToken(value: string): Record<string, string | number> {
  * the id is scrubbed so it can never climb out of its folder.
  */
 function diskPath(kind: UploadKind, assetId: string, format: string): string {
+  return path.join(env.storage.localDir, storedKey(kind, assetId, format));
+}
+
+/** The file's key in the database copy: "<visibility>/<asset id>.<format>". */
+export function storedKey(kind: UploadKind, assetId: string, format: string): string {
   const safe = assetId
     .split('/')
     .map((segment) => segment.replace(/[^a-zA-Z0-9_-]/g, ''))
     .filter(Boolean)
     .join('/');
   const safeFormat = format.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'bin';
-  return path.join(env.storage.localDir, UPLOAD_RULES[kind].visibility, `${safe}.${safeFormat}`);
+  return `${UPLOAD_RULES[kind].visibility}/${safe}.${safeFormat}`;
 }
 
 function signContents(assetId: string, version: string): string {
@@ -65,35 +71,50 @@ function signContents(assetId: string, version: string): string {
 }
 
 /** Accepts a file that a signed ticket allows. Called by the upload route. */
-export function acceptLocalUpload(
+export async function acceptLocalUpload(
   ticketToken: string,
   file: { bytes: Buffer; contentType: string },
-): { assetId: string; version: string; signature: string; format: string; bytes: number } {
+): Promise<{ assetId: string; version: string; signature: string; format: string; bytes: number }> {
   const payload = openToken(ticketToken);
   const kind = payload.kind as UploadKind;
   const assetId = String(payload.assetId);
   if (!UPLOAD_RULES[kind]) throw ApiError.unprocessable('That upload link is not valid.', 'upload_token');
 
-  const format = file.contentType.split('/')[1]?.replace('jpeg', 'jpg') ?? 'bin';
+  // Photos are sized and converted (HEIC, TIFF… → WebP) so every image shows in every browser.
+  const processed = await processImage(file.bytes, file.contentType);
+  const format = processed.format;
   const target = diskPath(kind, assetId, format);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.writeFileSync(target, file.bytes);
+  fs.writeFileSync(target, processed.bytes);
+  // The database copy survives redeploys, which wipe the disk.
+  await putStoredFile(storedKey(kind, assetId, format), processed.bytes, processed.contentType);
 
   const version = String(Math.floor(Date.now() / 1000));
-  return { assetId, version, signature: signContents(assetId, version), format, bytes: file.bytes.length };
+  return { assetId, version, signature: signContents(assetId, version), format, bytes: processed.bytes.length };
+}
+
+/** The bytes of a stored file: the disk copy when present, else the database copy. */
+export async function readStored(relKey: string): Promise<{ bytes: Buffer; contentType: string } | null> {
+  const clean = relKey.split('/').map((s) => s.replace(/[^a-zA-Z0-9_.-]/g, '')).filter((s) => s && s !== '..').join('/');
+  const onDisk = path.join(env.storage.localDir, clean);
+  if (fs.existsSync(onDisk)) return { bytes: fs.readFileSync(onDisk), contentType: '' };
+  const row = await getStoredFile(clean);
+  return row ? { bytes: Buffer.from(row.data), contentType: row.contentType } : null;
 }
 
 /** Resolves a private-file link back to a path on disk, or throws. */
-export function openLocalPrivateToken(value: string): { file: string; format: string } {
+export function openLocalPrivateToken(value: string): { file: string; key: string; format: string } {
   const payload = openToken(value);
   const format = String(payload.format);
-  return { file: diskPath(payload.kind as UploadKind, String(payload.assetId), format), format };
+  const kind = payload.kind as UploadKind;
+  return { file: diskPath(kind, String(payload.assetId), format), key: storedKey(kind, String(payload.assetId), format), format };
 }
 
 export function localStorage(): FileStorage {
   return {
     name: 'local',
-    isDurable: false,
+    // Every file also has a database copy, which redeploys do not wipe.
+    isDurable: true,
 
     ticket(kind: UploadKind, assetId: string, baseUrl: string): UploadTicket {
       const rule = UPLOAD_RULES[kind];
@@ -118,7 +139,8 @@ export function localStorage(): FileStorage {
 
       const format = (claim.format ?? 'bin').replace(/[^a-z0-9]/gi, '').toLowerCase();
       const file = diskPath(kind, claim.assetId, format);
-      if (!fs.existsSync(file)) {
+      const inDb = !fs.existsSync(file) && (await hasStoredFile(storedKey(kind, claim.assetId, format)));
+      if (!fs.existsSync(file) && !inDb) {
         throw ApiError.unprocessable('That upload could not be found.', 'upload_missing');
       }
 
@@ -127,12 +149,14 @@ export function localStorage(): FileStorage {
         assetId: claim.assetId,
         url: rule.visibility === 'public' ? `${baseUrl}${PUBLIC_MOUNT}/${claim.assetId}.${format}` : null,
         format,
-        bytes: fs.statSync(file).size,
+        bytes: inDb ? (claim.bytes ?? 0) : fs.statSync(file).size,
       };
     },
 
     async privateUrl(assetId: string, format: string, baseUrl: string) {
-      const value = token({ kind: 'VERIFICATION_DOCUMENT', assetId, format }, 600);
+      // The folder in the asset id says which kind it is; private kinds share the same visibility directory.
+      const kind = (Object.keys(UPLOAD_RULES) as UploadKind[]).find((k) => assetId.startsWith(`${UPLOAD_RULES[k].folder}/`)) ?? 'VERIFICATION_DOCUMENT';
+      const value = token({ kind, assetId, format }, 600);
       return `${baseUrl}/api/uploads/file/${value}`;
     },
 
@@ -140,6 +164,7 @@ export function localStorage(): FileStorage {
       for (const format of ['jpg', 'png', 'webp', 'avif', 'pdf', 'bin']) {
         fs.rmSync(diskPath(kind, assetId, format), { force: true });
       }
+      await deleteStoredFiles(storedKey(kind, assetId, 'x').replace(/\.x$/, '.'));
     },
   };
 }

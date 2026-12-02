@@ -127,6 +127,8 @@ function coerceField(field: FieldDef, raw: unknown, env: CoerceEnv): unknown {
       case 'gallery':
       case 'repeater':
         return [];
+      case 'json':
+        return {};
       default:
         return null;
     }
@@ -149,7 +151,9 @@ function coerceField(field: FieldDef, raw: unknown, env: CoerceEnv): unknown {
     case 'url':
     case 'image':
     case 'video': {
-      const value = String(raw).trim();
+      let value = String(raw).trim();
+      // "example.com" or "www.example.com" is taken as https://…, so nobody has to type the scheme.
+      if (!URLISH.test(value) && /^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(value)) value = `https://${value}`;
       if (!URLISH.test(value)) return fail('Enter a full link starting with https://, or choose a file from the media library.');
       if (value.length > 2000) return fail('That link is too long.');
       return value;
@@ -231,6 +235,19 @@ function coerceField(field: FieldDef, raw: unknown, env: CoerceEnv): unknown {
         return out;
       });
     }
+    case 'json': {
+      let value: unknown = raw;
+      if (typeof raw === 'string') {
+        try {
+          value = JSON.parse(raw);
+        } catch {
+          return fail(`${field.label} could not be read.`);
+        }
+      }
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return fail(`${field.label} could not be read.`);
+      if (JSON.stringify(value).length > 40_000) return fail(`${field.label} is too long.`);
+      return value;
+    }
     case 'country':
     case 'city':
     case 'category':
@@ -245,7 +262,7 @@ function coerceField(field: FieldDef, raw: unknown, env: CoerceEnv): unknown {
 
 /** JSON-encoded on SQLite, which has no array or JSON columns. */
 function isJsonColumn(field: FieldDef): boolean {
-  return ['list', 'tags', 'gallery', 'multiselect', 'repeater'].includes(field.type);
+  return ['list', 'tags', 'gallery', 'multiselect', 'repeater', 'json'].includes(field.type);
 }
 
 /** Checks that referenced rows exist — a category of the right kind, a city in the chosen country. */
@@ -327,6 +344,11 @@ export async function buildData(
       if (column?.required) {
         // The slug is made from the title just before saving.
         if (column.hasDefault || existing || field.name === resource.slugField) continue;
+        // Nothing is compulsory to save a draft: an unnamed listing is saved as "Untitled …".
+        if (field.name === resource.titleField && resource.key === 'places') {
+          data[field.name] = `Untitled ${resource.label.toLowerCase()}`;
+          continue;
+        }
         errors[field.name] = `${field.label} is required.`;
         continue;
       }
@@ -374,9 +396,11 @@ function parseJson(value: unknown, fallback: unknown): unknown {
 
 function toFormValue(field: FieldDef, value: unknown, row: Row, parent: Row | null, zone: string): unknown {
   if (value === null || value === undefined) {
-    return isJsonColumn(field) ? [] : field.type === 'boolean' ? false : '';
+    return field.type === 'json' ? {} : isJsonColumn(field) ? [] : field.type === 'boolean' ? false : '';
   }
   switch (field.type) {
+    case 'json':
+      return parseJson(value, {});
     case 'money': {
       const key = field.currencyField ?? 'currency';
       const currency = (key.startsWith('../') ? parent?.[key.slice(3)] : row[key]) ?? 'TZS';
@@ -389,7 +413,8 @@ function toFormValue(field: FieldDef, value: unknown, row: Row, parent: Row | nu
       return utcToLocalInput(value as string | Date, tz);
     }
     case 'repeater': {
-      const rows = (parseJson(value, []) as Row[]) ?? [];
+      // Older rows may hold plain strings (e.g. room names): they become { name }.
+      const rows = ((parseJson(value, []) as unknown[]) ?? []).map((item) => (typeof item === 'string' ? { name: item } : item) as Row);
       return rows.map((item) => {
         const out: Row = { ...item };
         for (const sub of field.fields ?? []) out[sub.name] = toFormValue(sub, item?.[sub.name], item ?? {}, row, zone);
@@ -435,7 +460,7 @@ export function toPublic(resource: ResourceDef, row: Row, options: { includePriv
   for (const field of storedFields(resource)) {
     if (field.private && !options.includePrivate) continue;
     const value = row[field.name];
-    out[field.name] = isJsonColumn(field) ? parseJson(value, []) : value instanceof Date ? value.toISOString() : (value ?? null);
+    out[field.name] = isJsonColumn(field) ? parseJson(value, field.type === 'json' ? {} : []) : value instanceof Date ? value.toISOString() : (value ?? null);
   }
   if (row.publishedAt !== undefined) out.publishedAt = row.publishedAt;
   if (row.country) out.country = { id: row.country.id, name: row.country.name, slug: row.country.slug, code: row.country.code };

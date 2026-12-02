@@ -25,6 +25,8 @@ interface Row {
   section: string | null;
   tag: string;
   request?: boolean;
+  /** Gaming chats: GUILD | TOURNAMENT | COMPETITION | MATCH | COMMUNITY | SESSION. */
+  gamingKind?: string;
 }
 
 interface Direct { id: string; member: { name: string; avatarUrl: string | null }; incomingRequest: boolean; unread: number; lastMessage: { mine: boolean; preview: string; createdAt: string } | null; updatedAt: string }
@@ -73,11 +75,16 @@ export function ChatsInbox() {
   const [requests, setRequests] = useState<Row[]>([]);
   const [tab, setTab] = useState<(typeof TABS)[number]['key']>('all');
   const [chip, setChip] = useState('');
+  const [gamingKind, setGamingKind] = useState('');
   const [q, setQ] = useState('');
 
   useEffect(() => {
     const t = new URLSearchParams(window.location.search).get('tab');
     if (t && TABS.some((x) => x.key === t)) setTab(t as typeof tab);
+    // /chats?section=GAMING&kind=GUILD — the Gaming Hub's "Gaming Chats" opens here.
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('section')) setChip(sp.get('section')!.toUpperCase());
+    if (sp.get('kind')) setGamingKind(sp.get('kind')!.toUpperCase());
   }, []);
 
   useEffect(() => {
@@ -107,6 +114,7 @@ export function ChatsInbox() {
             unread: g.unreadCount,
             section,
             tag: [g.game, KIND[g.category] ?? 'Group'].filter(Boolean).join(' · '),
+            gamingKind: g.gaming ? ({ GAMING_GROUP: g.category === 'TEAM' ? 'COMMUNITY' : 'GUILD', TOURNAMENT: 'TOURNAMENT', GAME_MATCH: g.category === 'COMPETITION' ? 'COMPETITION' : 'MATCH', COMMUNITY: 'COMMUNITY', GAMING_SESSION: 'SESSION', GAME_INVITE: 'SESSION' } as Record<string, string>)[g.subjectType] : undefined,
           };
         }),
         ...trips.items.map((t) => ({ key: `t-${t.id}`, kind: 'GROUP' as const, title: t.title, href: `/account/groups/${t.id}`, image: t.heroImage, initials: initialsOf(t.title), preview: t.lastMessage ? `${t.lastMessage.author.name}: ${t.lastMessage.body}` : 'Trip group', at: t.lastMessage?.createdAt ?? null, unread: t.unreadCount, section: 'TRAVEL', tag: 'Trip group' })),
@@ -127,8 +135,8 @@ export function ChatsInbox() {
   const shown = useMemo(() => {
     const base = tab === 'requests' ? requests : (rows ?? []).filter((r) => (tab === 'personal' ? r.kind === 'PERSONAL' : tab === 'groups' ? r.kind === 'GROUP' : true));
     const needle = q.trim().toLowerCase();
-    return base.filter((r) => (!chip || r.section === chip) && (!needle || `${r.title} ${r.preview}`.toLowerCase().includes(needle)));
-  }, [rows, requests, tab, chip, q]);
+    return base.filter((r) => (!chip || r.section === chip) && (chip !== 'GAMING' || !gamingKind || r.gamingKind === gamingKind) && (!needle || `${r.title} ${r.preview}`.toLowerCase().includes(needle)));
+  }, [rows, requests, tab, chip, gamingKind, q]);
 
   if (status === 'loading') return <div className="min-h-[60svh]" />;
   if (status !== 'authenticated') {
@@ -184,6 +192,13 @@ export function ChatsInbox() {
                 </button>
               );
             })}
+          </nav>
+        )}
+        {chip === 'GAMING' && tab !== 'personal' && tab !== 'requests' && (
+          <nav aria-label="Gaming chats" className="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto px-1">
+            {[['', 'All gaming'], ['GUILD', 'Guilds'], ['TOURNAMENT', 'Tournaments'], ['COMPETITION', 'Guild competitions'], ['MATCH', 'Matches'], ['COMMUNITY', 'Communities'], ['SESSION', 'Sessions']].map(([k, label]) => (
+              <button key={k || 'all'} type="button" aria-pressed={gamingKind === k} onClick={() => setGamingKind(k!)} className={`inline-flex h-9 shrink-0 items-center rounded-full px-3 text-xs font-semibold ${gamingKind === k ? 'bg-[#222] text-white' : 'bg-[#f2f2f2] text-[#222]'}`}>{label}</button>
+            ))}
           </nav>
         )}
 

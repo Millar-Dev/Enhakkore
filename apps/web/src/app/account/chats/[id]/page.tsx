@@ -100,6 +100,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The file could not be sent.');
+      if (caught instanceof ApiError && caught.code === 'sexual_content') void load();
     } finally {
       setSendingFile(false);
     }
@@ -146,6 +147,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       setError(null);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Not sent.');
+      // Removed by the safety filter: clear it and show the warning in the chat.
+      if (caught instanceof ApiError && caught.code === 'sexual_content') { setText(''); void load(); }
     }
   }
 
@@ -291,6 +294,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               return (
                 <div key={message.id}>
                   {divider && <DayDivider iso={message.createdAt} />}
+                  {message.kind === 'SYSTEM' ? (
+                    <p className="my-2 text-center"><span className="inline-block max-w-[90%] rounded-xl bg-[#fff3cd] px-3 py-1.5 text-[0.8rem] text-[#664d03] shadow-sm">{message.body}</span></p>
+                  ) : (<>
                   <Bubble
                     mine={mine}
                     author={<>{message.author.name}{message.author.isOrganizer && <span className="ml-1 rounded bg-[#d4a64a]/25 px-1 text-[0.625rem] uppercase text-[#7a5a12]">Organiser</span>}</>}
@@ -320,6 +326,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                       {(chat?.canModerate || mine) && <button type="button" onClick={() => { setOpenActions(null); void act(message, 'remove'); }} className="h-10 rounded-full bg-white px-3 text-xs font-semibold text-danger shadow-sm">Delete</button>}
                     </div>
                   )}
+                  </>)}
                 </div>
               );
             })}

@@ -9,6 +9,7 @@ import { notifyMany } from '../services/notifications';
 import { broadcastMessage } from '../realtime/socket';
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
+import { sexualImages, sexualText, strike } from '../services/safety';
 
 /**
  * Group chats for events, activities and communities.
@@ -395,6 +396,18 @@ groupChatsRouter.post(
       throw ApiError.badRequest('For everyone’s safety, exact locations and map pins are not allowed in temporary gaming chats. Agree on a public place by name.');
     }
     if (input.replyToId && !(await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, select: { id: true } }))) throw ApiError.badRequest('That message is not in this chat.');
+    // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
+    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
+    if (caught) {
+      const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { name: true, username: true } });
+      const notice = await prisma.message.create({
+        data: { conversationId: conversation.id, userId: req.auth!.id, kind: 'SYSTEM', body: `⚠️ A message from ${sender?.username ? `@${sender.username}` : sender?.name.split(' ')[0] ?? 'a member'} was removed automatically: sexual content is not allowed in Enhakkore communities and groups.`, moderatedAt: new Date(), moderationReason: caught },
+        include: { author: true },
+      });
+      broadcastMessage(conversation.id, { ...toMessage(notice, info.organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1]);
+      const count = await strike({ userId: req.auth!.id, conversationId: conversation.id, reason: caught, title: info.title, link: `/account/chats/${conversation.id}` });
+      throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this chat.' : '.'}`, 'sexual_content');
+    }
     const message = await prisma.message.create({
       data: { conversationId: conversation.id, userId: req.auth!.id, body: input.body, kind: input.kind, attachments: JSON.stringify(input.attachments), replyToId: input.replyToId ?? null },
       include: { author: true },

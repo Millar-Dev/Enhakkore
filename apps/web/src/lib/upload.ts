@@ -80,6 +80,12 @@ export async function uploadFile(
   file: File,
   onProgress?: (fraction: number) => void,
 ): Promise<UploadedFile> {
+  // Some phones report no type for HEIC photos; name it from the extension so it is accepted and converted.
+  if (!file.type) {
+    const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
+    const guess = ({ heic: 'image/heic', heif: 'image/heif', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', tif: 'image/tiff', tiff: 'image/tiff', bmp: 'image/bmp' } as Record<string, string>)[ext];
+    if (guess) file = new File([file], file.name, { type: guess });
+  }
   const ticket = await api.post<Ticket>('/uploads/ticket', {
     kind,
     contentType: file.type,

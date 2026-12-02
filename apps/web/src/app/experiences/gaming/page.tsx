@@ -87,6 +87,10 @@ const AREAS = [
   { href: '/experiences/gaming/match-finder', label: 'Match Finder', note: 'Find and challenge players', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
   { href: '/experiences/gaming/sessions', label: 'Gaming Sessions', note: 'Play together', icon: '🎮', tone: 'from-[#22c55e]/25' },
   { href: '/experiences/gaming/leaderboards', label: 'Leaderboards', note: 'Verified results only', icon: '📊', tone: 'from-zone-pink/25' },
+  { href: '/experiences/gaming/games', label: 'Games', note: 'Every game and its hub', icon: '🕹️', tone: 'from-zone-cyan/25' },
+  { href: '/experiences/gaming/competitions', label: 'Guild Competitions', note: 'Guild vs guild', icon: '⚔️', tone: 'from-[#ff7a1a]/25' },
+  { href: '/experiences/gaming/nearby', label: 'Nearby Finder', note: 'Players and guilds around you', icon: '📍', tone: 'from-zone-lime/25' },
+  { href: '/account/gaming', label: 'My Gaming Profile', note: 'Cards, guilds, matches', icon: '🪪', tone: 'from-[#2f7bff]/25' },
 ];
 
 export default async function GamingPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -151,7 +155,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
 
         {/* Popular games: each opens its own game hub. */}
         <section id="games" className="shell scroll-mt-20 py-6">
-          <SectionHead kicker="Choose your game" title="Popular games" />
+          <SectionHead kicker="Choose your game" title="Popular games" href="/experiences/gaming/games" />
           {popular.length ? (
             <ul className="no-scrollbar -mx-5 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 lg:grid-cols-6">
               {popular.map((g) => <li key={g.slug} className="w-[38vw] max-w-[11rem] shrink-0 snap-start md:w-auto md:max-w-none"><GameTile game={g} /></li>)}
@@ -179,7 +183,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             {hub?.guilds.length ? <div className="grid gap-2.5">{hub.guilds.map((g) => <GuildCard key={g.slug} guild={g} />)}</div> : <DarkEmpty title="No verified guilds yet" body="Lead a guild in Free Fire, PUBG Mobile or another guild game? Register it — the gaming team checks it before it is listed." action={<Link href="/experiences/gaming/guilds/register" className="text-sm font-semibold text-zone-cyan underline">Register an existing guild</Link>} />}
           </section>
           <section>
-            <SectionHead kicker="Guild vs guild" title="Upcoming guild challenges" href="/experiences/gaming/guilds" more="Guilds" />
+            <SectionHead kicker="Guild vs guild" title="Upcoming guild challenges" href="/experiences/gaming/competitions" />
             {hub?.guildMatches.length ? <div className="grid gap-2.5 sm:grid-cols-2">{hub.guildMatches.map((m) => <MatchCard key={m.id} match={m} />)}</div> : <DarkEmpty title="No public guild challenges scheduled" body="A challenge shows here once both guilds agree to publish it." />}
           </section>
           <section>

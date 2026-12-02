@@ -13,7 +13,7 @@ import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 
 interface Country { id: string; name: string; code: string; timezone: string; status: string; featured: boolean }
 interface City { id: string; name: string; countryId: string; timezone: string | null }
-interface Category { id: string; name: string; kind: string; group: string | null; icon: string | null; status: string }
+interface Category { id: string; name: string; kind: string; group: string | null; section?: string | null; icon: string | null; status: string }
 
 interface Lookups {
   countries: Country[];
@@ -49,7 +49,7 @@ export function LookupProvider({ children }: { children: React.ReactNode }) {
   return <LookupContext.Provider value={value}>{children}</LookupContext.Provider>;
 }
 
-const useLookups = () => useContext(LookupContext)!;
+export const useLookups = () => useContext(LookupContext)!;
 
 const COMMON_ZONES = [
   'Africa/Dar_es_Salaam', 'Africa/Nairobi', 'Africa/Kampala', 'Africa/Kigali', 'Africa/Lagos', 'Africa/Accra', 'Africa/Johannesburg', 'Africa/Cairo',

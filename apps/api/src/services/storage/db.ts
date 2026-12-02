@@ -1,0 +1,64 @@
+import sharp from 'sharp';
+import { prisma } from '../../lib/prisma';
+
+/**
+ * Files kept in the database.
+ *
+ * Hosting wipes the API's disk on every deploy, so while no image service
+ * (Cloudinary) is connected every upload — and every club logo downloaded by
+ * the server — is also written here and served from here when the disk copy is
+ * gone. Images are shrunk first (longest side 2000px, WebP), so a 6MB phone
+ * photo becomes a few hundred kilobytes.
+ */
+
+const IMAGE_MAX = 2000;
+
+/** Formats a browser can't show (HEIC from iPhones, TIFF, BMP…) and large photos become sized WebP; GIFs and SVGs stay as they are. */
+export async function processImage(bytes: Buffer, contentType: string, max = IMAGE_MAX): Promise<{ bytes: Buffer; format: string; contentType: string }> {
+  const type = contentType.toLowerCase();
+  if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') return { bytes, format: formatOf(type), contentType: type };
+  let input = bytes;
+  if (/heic|heif/.test(type)) {
+    try {
+      // HEVC-encoded HEIC is not decodable by the bundled image library; convert it first.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const convert = require('heic-convert') as (o: { buffer: Buffer; format: 'JPEG'; quality: number }) => Promise<ArrayBuffer>;
+      input = Buffer.from(await convert({ buffer: bytes, format: 'JPEG', quality: 0.92 }));
+    } catch {
+      input = bytes; // maybe AVIF-in-HEIF, which sharp reads directly
+    }
+  }
+  try {
+    const out = await sharp(input, { failOn: 'none' }).rotate().resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    return { bytes: out, format: 'webp', contentType: 'image/webp' };
+  } catch {
+    return { bytes, format: formatOf(type), contentType: type };
+  }
+}
+
+export function formatOf(contentType: string) {
+  const sub = contentType.split('/')[1]?.split(';')[0]?.toLowerCase() ?? 'bin';
+  return ({ jpeg: 'jpg', 'svg+xml': 'svg', quicktime: 'mov', mpeg: 'mp3', 'x-ms-bmp': 'bmp' } as Record<string, string>)[sub] ?? sub.replace(/[^a-z0-9]/g, '') ?? 'bin';
+}
+
+export function contentTypeOf(format: string) {
+  const f = format.toLowerCase();
+  return ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', svg: 'image/svg+xml', pdf: 'application/pdf', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', ogg: 'audio/ogg', aac: 'audio/aac', m4a: 'audio/mp4' } as Record<string, string>)[f] ?? 'application/octet-stream';
+}
+
+export async function putStoredFile(key: string, input: Buffer, contentType: string) {
+  const bytes = new Uint8Array(input);
+  await prisma.storedFile.upsert({ where: { key }, create: { key, data: bytes, size: bytes.length, contentType }, update: { data: bytes, size: bytes.length, contentType } });
+}
+
+export async function getStoredFile(key: string) {
+  return prisma.storedFile.findUnique({ where: { key } });
+}
+
+export async function hasStoredFile(key: string) {
+  return !!(await prisma.storedFile.findUnique({ where: { key }, select: { id: true } }));
+}
+
+export async function deleteStoredFiles(prefix: string) {
+  await prisma.storedFile.deleteMany({ where: { key: { startsWith: prefix } } });
+}

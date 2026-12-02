@@ -133,6 +133,7 @@ model User {
   gatheringsHosted    Gathering[]              @relation("GatheringHost")
   gatheringRsvps      GatheringRsvp[]
   communitySuggestions CommunitySuggestion[]
+  moderationStrikes ModerationStrike[]
 }
 
 /// A pending "forgot password" link.
@@ -654,6 +655,9 @@ model Message {
   deletedAt      DateTime?
   /// Body is encrypted at rest (AES-256-GCM, server key). Private messages only.
   encrypted      Boolean   @default(false)
+  /// Removed automatically by the safety filter (e.g. sexual content). The body and attachments are wiped.
+  moderatedAt      DateTime?
+  moderationReason String?
 
   createdAt DateTime @default(now())
 
@@ -1109,8 +1113,11 @@ model Place {
   openingHours     String  @default("[]")
   priceRange       String?
   offers           String?
-  /// JSON string array — only room types the property has confirmed.
+  /// JSON array of rooms: { name, kind (SINGLE | DOUBLE | TWIN | TRIPLE | FAMILY | SUITE | DORM | OTHER), beds, guests, sizeM2, price, currency, count, amenities[], photos[] }.
+  /// Older rows may hold plain strings; readers accept both.
   roomTypes        String  @default("[]")
+  /// JSON object of category-specific details (check-in/out, stars, cuisine, dress code, policies…).
+  details          String  @default("{}")
   menu             String?
   menuUrl          String?
   /// Only when verified with the business, e.g. "Rooms available for December — confirmed 3 Nov".
@@ -2931,6 +2938,10 @@ model Club {
   sportId     String?
   countryId   String?
   logoUrl     String?
+  /// Where the club record and logo came from (e.g. "thesportsdb:133604"). Prevents importing a club twice.
+  externalId  String?  @unique
+  /// The club's main league, as named by the source.
+  leagueName  String?
   description String?
   website     String?
   founded     Int?
@@ -3055,4 +3066,32 @@ model GatheringUpdate {
   gathering Gathering @relation(fields: [gatheringId], references: [id], onDelete: Cascade)
 
   @@index([gatheringId, createdAt])
+}
+
+/// A file kept in the database, so uploads and downloaded logos survive redeploys
+/// when no image service (Cloudinary) is connected.
+model StoredFile {
+  id          String   @id @default(cuid())
+  /// "public/<folder>/<name>.<ext>" or "private/<folder>/<name>.<ext>".
+  key         String   @unique
+  contentType String
+  size        Int
+  data        Bytes
+  createdAt   DateTime @default(now())
+}
+
+/// A safety-filter removal: who sent what kind of content where. Admins see them; repeat offenders can be removed.
+model ModerationStrike {
+  id             String   @id @default(cuid())
+  userId         String
+  conversationId String?
+  messageId      String?
+  /// SEXUAL_IMAGE | SEXUAL_TEXT | SEXUAL_LINK
+  reason         String
+  detail         String?
+  createdAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }

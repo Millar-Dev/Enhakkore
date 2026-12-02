@@ -881,3 +881,73 @@ export async function sendMatchReminders() {
 }
 
 export type { AuthUser };
+
+/* ------------------------- Guild competitions & Nearby ------------------------ */
+
+/** Published guild-vs-guild matches: upcoming, live and completed. Rosters are never public. */
+hubPublic.get(
+  '/gaming/competitions',
+  route(async (req, res) => {
+    const state = typeof req.query.status === 'string' ? req.query.status : 'upcoming';
+    const game = typeof req.query.game === 'string' && req.query.game ? await prisma.category.findFirst({ where: { kind: 'GAME', slug: req.query.game } }) : null;
+    const now = new Date();
+    const where = {
+      kind: 'GUILD', published: true, ...(game ? { gameId: game.id } : {}),
+      ...(state === 'completed' ? { status: 'COMPLETED' } : state === 'live' ? { status: 'ACCEPTED', scheduledAt: { lte: now, gte: new Date(now.getTime() - 3 * 3600_000) } } : { status: 'ACCEPTED', scheduledAt: { gte: now } }),
+    };
+    const rows = await prisma.gameMatch.findMany({ where, orderBy: { scheduledAt: state === 'completed' ? 'desc' : 'asc' }, take: 60 });
+    res.json({ items: await matchCards(rows) });
+  }),
+);
+
+/**
+ * Nearby Finder. Opt-in only: players appear only if they switched on
+ * "nearby gaming", are adults and shared an approximate position in the last
+ * two hours; others see a distance band and their city, never a position.
+ * Guilds, sessions and events are matched by the viewer's own city.
+ */
+hubMember.get(
+  '/nearby',
+  route(async (req, res) => {
+    const tab = typeof req.query.tab === 'string' ? req.query.tab : 'players';
+    const gameSlug = typeof req.query.game === 'string' ? req.query.game : '';
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, city: true, country: true, dateOfBirth: true, nearbyGaming: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
+    const game = gameSlug ? await prisma.category.findFirst({ where: { kind: 'GAME', slug: gameSlug } }) : null;
+    if (tab === 'players') {
+      const adult = (() => { const a = ageFrom(me.dateOfBirth ?? null); return a !== null && a >= ADULT_AGE; })();
+      if (!adult) return res.json({ items: [], needs: me.dateOfBirth ? 'adult' : 'birthday' });
+      if (!me.nearbyGaming) return res.json({ items: [], needs: 'opt_in' });
+      const fresh = me.approxLocatedAt && Date.now() - me.approxLocatedAt.getTime() < 2 * 3600_000 && me.approxLat !== null && me.approxLng !== null;
+      if (!fresh) return res.json({ items: [], needs: 'location' });
+      const radius = Math.min(50, Math.max(1, Number(req.query.km) || 10));
+      const box = radius / 111 + 0.01;
+      const blocked = await blockedSet(me.id);
+      const rows = await prisma.user.findMany({
+        where: { id: { not: me.id }, status: 'ACTIVE', nearbyGaming: true, profileVisibility: { not: 'HIDDEN' }, approxLocatedAt: { gt: new Date(Date.now() - 2 * 3600_000) }, approxLat: { gte: me.approxLat! - box, lte: me.approxLat! + box }, approxLng: { gte: me.approxLng! - box * 1.5, lte: me.approxLng! + box * 1.5 }, ...(game ? { gamingProfiles: { some: { gameId: game.id } } } : {}) },
+        select: { id: true, name: true, username: true, avatarUrl: true, city: true, dateOfBirth: true, approxLat: true, approxLng: true, gamingProfiles: { select: { gameUsername: true, game: { select: { name: true, slug: true } } }, take: 4 } },
+        take: 300,
+      });
+      const { distanceKm, distanceBand } = await import('../services/social');
+      const items = rows
+        .filter((u) => !blocked.has(u.id) && (() => { const a = ageFrom(u.dateOfBirth ?? null); return a !== null && a >= ADULT_AGE; })())
+        .map((u) => ({ u, km: distanceKm(me.approxLat!, me.approxLng!, u.approxLat!, u.approxLng!) }))
+        .filter((x) => x.km <= radius)
+        .sort((a, b) => a.km - b.km)
+        .slice(0, 60)
+        .map(({ u, km }) => ({ id: u.id, name: u.name.split(' ')[0], username: u.username, avatarUrl: u.avatarUrl, city: u.city, distance: distanceBand(km), games: u.gamingProfiles.map((p) => ({ name: p.game.name, slug: p.game.slug, gameUsername: p.gameUsername })) }));
+      return res.json({ items });
+    }
+    if (!me.city && !me.country) return res.json({ items: [], needs: 'city' });
+    const place = me.city ? textContains(me.city) : undefined;
+    if (tab === 'guilds') {
+      const rows = await prisma.gamingGroup.findMany({ where: { verification: 'VERIFIED', status: 'ACTIVE', ...(game ? { gameId: game.id } : {}), ...(place ? { city: place } : {}) }, include: { gameRef: { select: { name: true, slug: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } }, take: 60 });
+      return res.json({ items: rows.map((g) => guildCard(g)) });
+    }
+    if (tab === 'sessions') {
+      const rows = await prisma.gamingSession.findMany({ where: { status: { in: ['OPEN', 'FULL'] }, startsAt: { gte: new Date() }, mode: 'PHYSICAL', ...(game ? { game: textContains(game.name) } : {}), ...(place ? { location: place } : {}) }, orderBy: { startsAt: 'asc' }, take: 60 });
+      return res.json({ items: rows.map((s) => ({ slug: s.slug, title: s.title, game: s.game, startsAt: s.startsAt, location: s.location, capacity: s.capacity, status: s.status, href: `/experiences/gaming/sessions/${s.slug}` })) });
+    }
+    const rows = await prisma.event.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: new Date() }, ...(me.city ? { city: { name: place } } : {}), OR: [{ category: { kind: 'GAME' } }, { title: textContains('gaming') }, { title: textContains('esports') }, { title: textContains('tournament') }] }, orderBy: { startsAt: 'asc' }, take: 40, select: { slug: true, title: true, startsAt: true, venue: true } });
+    return res.json({ items: rows.map((e) => ({ slug: e.slug, title: e.title, startsAt: e.startsAt, location: e.venue, href: `/events/${e.slug}` })) });
+  }),
+);

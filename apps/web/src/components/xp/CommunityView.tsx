@@ -264,34 +264,135 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
   );
 }
 
-/** Members (signed-in viewers; hidden profiles are left out). Managers also get role controls. */
+/**
+ * Members, WhatsApp style: a searchable list with admin labels. Owners,
+ * admins and moderators tap someone for actions (make admin, dismiss as
+ * admin, make moderator, remove) and can add people by username.
+ */
+type Person = { id: string; name: string; username: string | null; avatarUrl: string | null; role: string; status?: string; city?: string | null };
+const ROLE_LABEL: Record<string, string> = { OWNER: 'Owner', ADMIN: 'Admin', MODERATOR: 'Moderator' };
+
 function Members({ slug, data, onChange }: { slug: string; data: CommunityData; onChange: () => Promise<void> }) {
   const { status } = useSession();
-  const [people, setPeople] = useState<{ id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; role: string }[] | null>(null);
-  useEffect(() => {
+  const v = data.viewer;
+  const manager = !!v?.canModerate;
+  const canMakeAdmin = !!v && (v.isStaff || v.role === 'OWNER' || (data.community.kind === 'GROUP' && v.canManage));
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [q, setQ] = useState('');
+  const [sheet, setSheet] = useState<Person | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [note, setNote] = useState('');
+  const load = useCallback(async () => {
     if (status !== 'authenticated') return;
-    void api.get<{ items: NonNullable<typeof people> }>(`/community/xp/communities/${slug}/people`).then((r) => setPeople(r.items)).catch(() => setPeople([]));
-  }, [status, slug]);
+    if (manager) {
+      const r = await api.get<{ items: { userId: string; name: string; username: string | null; avatarUrl: string | null; role: string; status: string }[] }>(`/community/xp/communities/${slug}/members`);
+      setPeople(r.items.map((m) => ({ id: m.userId, name: m.name, username: m.username, avatarUrl: m.avatarUrl, role: m.role, status: m.status })));
+    } else {
+      const r = await api.get<{ items: Person[] }>(`/community/xp/communities/${slug}/people`);
+      setPeople(r.items);
+    }
+  }, [status, manager, slug]);
+  useEffect(() => { void load().catch(() => setPeople([])); }, [load]);
   if (status !== 'authenticated') return <p className="text-sm text-[#484848]"><Link href={`/signin?next=/experiences/communities/${slug}`} className="font-semibold underline">Sign in</Link> to see members.</p>;
+  const act = async (userId: string, role: string, done: string) => {
+    setNote('');
+    try { await api.post(`/community/xp/communities/${slug}/roles`, { userId, role }); setNote(done); setSheet(null); await Promise.all([load(), onChange()]); }
+    catch (e) { setNote(e instanceof ApiError ? e.message : 'Not allowed.'); }
+  };
+  const order = (r: string) => ({ OWNER: 0, ADMIN: 1, MODERATOR: 2 } as Record<string, number>)[r] ?? 3;
+  const shown = (people ?? []).filter((p) => !q || `${p.name} ${p.username ?? ''}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => order(a.role) - order(b.role) || a.name.localeCompare(b.name));
   return (
-    <section aria-label="Members" className="space-y-4">
-      {people === null ? <p className="text-sm">Loading…</p> : people.length ? (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {people.map((p) => (
-            <li key={p.id}>
-              <Link href={p.username ? `/u/${p.username}` : '#'} className="flex items-center gap-2 rounded-xl bg-[#f7f7f7] p-2 text-sm">
-                {p.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
-                ) : <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#222] text-xs font-bold text-white">{p.name.slice(0, 1)}</span>}
-                <span className="min-w-0"><span className="block truncate font-semibold">{p.username ? `@${p.username}` : p.name.split(' ')[0]}</span><span className="block truncate text-xs text-[#717171]">{p.role !== 'MEMBER' ? p.role.toLowerCase() : p.city ?? ''}</span></span>
-              </Link>
-            </li>
+    <section aria-label="Members" className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-[#484848]">{people ? `${people.length.toLocaleString()} member${people.length === 1 ? '' : 's'}` : 'Members'}</p>
+      </div>
+      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" aria-label="Search members" className="h-11 w-full rounded-full border border-[#ddd] px-4 text-sm" />
+      {note && <p role="status" className="text-sm font-semibold text-[#0b6b3a]">{note}</p>}
+      <ul className="divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl ring-1 ring-black/5">
+        {manager && (
+          <li><button type="button" onClick={() => setAdding(true)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 text-left font-semibold"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white" aria-hidden>＋</span>Add members</button></li>
+        )}
+        {people === null ? <li className="p-4 text-sm">Loading…</li> : shown.map((p) => (
+          <li key={p.id}>
+            <button type="button" onClick={() => (manager ? setSheet(p) : p.username ? (window.location.href = `/u/${p.username}`) : undefined)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 py-2 text-left">
+              {p.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+              ) : <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#dfe5e7] text-sm font-bold text-[#54656f]">{p.name.slice(0, 1)}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#717171]">{p.username ? `@${p.username}` : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
+              {ROLE_LABEL[p.role] && <span className="shrink-0 rounded-md bg-[#e7fce3] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#008069]">{data.community.kind === 'GROUP' && p.role === 'ADMIN' ? 'Group admin' : ROLE_LABEL[p.role]}</span>}
+            </button>
+          </li>
+        ))}
+        {people && !shown.length && <li className="p-4 text-sm text-[#717171]">{q ? 'No one matches.' : 'No members yet.'}</li>}
+      </ul>
+
+      {sheet && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSheet(null)} role="dialog" aria-label={`Actions for ${sheet.name}`}>
+          <div className="w-full max-w-md rounded-t-3xl bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#ddd]" aria-hidden />
+            <p className="px-5 py-2 text-center text-sm font-semibold text-[#717171]">{sheet.name}{sheet.username ? ` · @${sheet.username}` : ''}</p>
+            <ul className="divide-y divide-[#f0f0f0] text-[0.95rem]">
+              {sheet.username && <li><Link href={`/u/${sheet.username}`} className="block px-5 py-3.5">View profile</Link></li>}
+              {sheet.role !== 'OWNER' && (
+                <>
+                  {canMakeAdmin && sheet.role !== 'ADMIN' && <li><button type="button" onClick={() => void act(sheet.id, 'ADMIN', `${sheet.name} is now an admin.`)} className="w-full px-5 py-3.5 text-left">Make {data.community.kind === 'GROUP' ? 'group ' : ''}admin</button></li>}
+                  {canMakeAdmin && sheet.role === 'ADMIN' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer an admin.`)} className="w-full px-5 py-3.5 text-left">Dismiss as admin</button></li>}
+                  {sheet.role === 'MEMBER' && <li><button type="button" onClick={() => void act(sheet.id, 'MODERATOR', `${sheet.name} is now a moderator.`)} className="w-full px-5 py-3.5 text-left">Make moderator</button></li>}
+                  {sheet.role === 'MODERATOR' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer a moderator.`)} className="w-full px-5 py-3.5 text-left">Dismiss as moderator</button></li>}
+                  <li><button type="button" onClick={() => { if (window.confirm(`Remove ${sheet.name} from ${data.community.name}?`)) void act(sheet.id, 'REMOVE', `${sheet.name} was removed.`); }} className="w-full px-5 py-3.5 text-left font-semibold text-[#c13515]">Remove {sheet.name.split(' ')[0]}</button></li>
+                </>
+              )}
+              <li><button type="button" onClick={() => setSheet(null)} className="w-full px-5 py-3.5 text-left text-[#717171]">Cancel</button></li>
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {adding && <AddMembers slug={slug} onClose={() => setAdding(false)} onAdded={async (name) => { setNote(`${name} was added.`); await Promise.all([load(), onChange()]); }} />}
+    </section>
+  );
+}
+
+/** "Add participant": find members by username and add them; each is told and can leave. */
+function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => void; onAdded: (name: string) => Promise<void> }) {
+  const [q, setQ] = useState('');
+  const [found, setFound] = useState<{ id: string; name: string; username: string | null; avatarUrl: string | null }[]>([]);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const term = q.trim().replace(/^@/, '');
+    if (term.length < 2) return setFound([]);
+    const t = setTimeout(() => { void api.get<{ items: { username: string; firstName: string; avatarUrl: string | null }[] }>(`/community/usernames?q=${encodeURIComponent(term)}`).then((r) => setFound((r.items ?? []).map((x) => ({ id: x.username, name: x.firstName, username: x.username, avatarUrl: x.avatarUrl })))).catch(() => setFound([])); }, 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const add = async (username: string) => {
+    setError('');
+    try { const r = await api.post<{ name: string }>(`/community/xp/communities/${slug}/add`, { username }); await onAdded(r.name); onClose(); }
+    catch (e) { setError(e instanceof ApiError ? e.message : 'Could not add.'); }
+  };
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={onClose} role="dialog" aria-label="Add members">
+      <div className="max-h-[80svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <p className="text-center font-bold">Add members</p>
+        <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) void add(q.trim()); }} className="mt-3 flex gap-2">
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
+          <button className="h-11 rounded-full bg-[#25d366] px-4 text-sm font-bold text-white">Add</button>
+        </form>
+        {error && <p className="mt-2 text-sm text-[#c13515]">{error}</p>}
+        <ul className="mt-2 divide-y divide-[#f0f0f0]">
+          {found.filter((p) => p.username).map((p) => (
+            <li key={p.id}><button type="button" onClick={() => void add(p.username!)} className="flex min-h-[3.25rem] w-full items-center gap-3 text-left">
+              {p.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={p.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+              ) : <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe5e7] text-sm font-bold">{p.name.slice(0, 1)}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-[#717171]">@{p.username}</span></span>
+              <span className="text-sm font-bold text-[#008069]">Add</span>
+            </button></li>
           ))}
         </ul>
-      ) : <XpEmpty title="No members yet" body="Be the first to join." />}
-      {data.viewer?.canModerate && <Team data={data} onChange={onChange} />}
-    </section>
+      </div>
+    </div>
   );
 }
 

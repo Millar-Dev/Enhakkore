@@ -32,6 +32,7 @@ Required: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `NODE_ENV=production`.
 Optional as above: `SETUP_TOKEN`, `OWNER_EMAIL`/`OWNER_PASSWORD`/`OWNER_NAME` (alternative
 founder setup), `WHATSAPP_*`, `RESEND_API_KEY`, `EMAIL_FROM`, `CLOUDINARY_*`,
 `PAYMENT_PROVIDER`, `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `ASSISTANT_EFFORT`, `SEED_DEMO_DATA`, `APP_URL`/`SITE_URL`, `API_PUBLIC_URL`,
+`THESPORTSDB_KEY` (optional: every team for the worldwide club communities; the free key lists part of each league), `SAFETY_MODEL` (optional: model for the chat photo check; needs `ANTHROPIC_API_KEY`),
 `API_FOOTBALL_KEY` (Teams & Clubs live scores, fixtures and standings from api-sports.io; without it those screens say live data is unavailable).
 
 ## Environment variables (website)

@@ -16,7 +16,8 @@ import {
   fileStorage,
   type UploadKind,
 } from '../services/storage';
-import { acceptLocalUpload, openLocalPrivateToken } from '../services/storage/local';
+import { acceptLocalUpload, openLocalPrivateToken, readStored } from '../services/storage/local';
+import { contentTypeOf } from '../services/storage/db';
 
 export const uploadsRouter = Router();
 
@@ -58,7 +59,8 @@ uploadsRouter.post(
       throw ApiError.forbidden('Only a tour operator account can upload verification documents.');
     }
     // Library media and receipts are for the team, by permission.
-    if ((kind === 'MEDIA_IMAGE' || kind === 'MEDIA_VIDEO') && !can(req, 'media.create')) {
+    // Explore editors upload listing photos without full media-library rights.
+    if ((kind === 'MEDIA_IMAGE' || kind === 'MEDIA_VIDEO') && !can(req, 'media.create') && !(kind === 'MEDIA_IMAGE' && (can(req, 'places.create') || can(req, 'places.edit')))) {
       throw ApiError.forbidden('You do not have permission to add to the media library.');
     }
     if (kind === 'RECEIPT' && !can(req, 'finance.create') && !can(req, 'donations.create') && !can(req, 'bookings.edit')) {
@@ -127,7 +129,7 @@ uploadsRouter.post(
       throw ApiError.unprocessable('A file and an upload ticket are both required.', 'upload_incomplete');
     }
 
-    const stored = acceptLocalUpload(ticket, { bytes: file.buffer, contentType: file.mimetype });
+    const stored = await acceptLocalUpload(ticket, { bytes: file.buffer, contentType: file.mimetype });
     // Deliberately the same field names Cloudinary replies with, so the
     // website's upload code does not branch on which adapter is in use.
     res.status(201).json({
@@ -151,13 +153,13 @@ uploadsRouter.get(
     if (env.storage.provider !== 'local') {
       throw ApiError.notFound();
     }
-    const { file, format } = openLocalPrivateToken(req.params.token!);
-    if (!fs.existsSync(file)) {
-      throw ApiError.notFound('That file is no longer available.');
-    }
-    res.type(format === 'pdf' ? 'application/pdf' : `image/${format}`);
+    const { file, key, format } = openLocalPrivateToken(req.params.token!);
+    res.type(contentTypeOf(format));
     // Never let a browser or proxy keep a copy of someone's business papers.
     res.setHeader('Cache-Control', 'no-store, private');
-    fs.createReadStream(file).pipe(res);
+    if (fs.existsSync(file)) return void fs.createReadStream(file).pipe(res);
+    const stored = await readStored(key);
+    if (!stored) throw ApiError.notFound('That file is no longer available.');
+    res.send(stored.bytes);
   }),
 );

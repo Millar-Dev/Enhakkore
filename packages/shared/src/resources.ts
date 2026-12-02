@@ -83,7 +83,8 @@ export type FieldType =
   | 'place'
   | 'user'
   | 'ref'
-  | 'color';
+  | 'color'
+  | 'json';
 
 export interface Option {
   value: string;
@@ -301,13 +302,13 @@ export const PLACE_RESOURCE: ResourceDef = {
   filters: ['status', 'countryId', 'cityId', 'categoryId', 'infoSource', 'isDemo'],
   defaultSort: { field: 'updatedAt', dir: 'desc' },
   fields: [
-    { name: 'name', label: 'Name', type: 'text', required: true, max: 160, section: 'Basics' },
+    { name: 'name', label: 'Name', type: 'text', max: 160, section: 'Basics' },
     f.slug(),
-    { name: 'categoryId', label: 'Category', type: 'category', categoryKind: 'PLACE', required: true, section: 'Basics' },
+    { name: 'categoryId', label: 'Category', type: 'category', categoryKind: 'PLACE', section: 'Basics' },
     f.summary(),
     f.description(),
     { name: 'hiddenGem', label: 'Hidden gem', type: 'boolean', section: 'Basics' },
-    f.country(),
+    f.country(false),
     f.city(),
     { name: 'area', label: 'Area / neighbourhood', type: 'text', max: 120, section: 'Location' },
     { name: 'address', label: 'Address', type: 'text', max: 300, section: 'Location' },
@@ -328,7 +329,27 @@ export const PLACE_RESOURCE: ResourceDef = {
     },
     { name: 'priceRange', label: 'Price range', type: 'text', max: 60, section: 'Details', placeholder: 'e.g. From TZS 15,000 per person', help: 'Only a range you have confirmed.' },
     { name: 'offers', label: 'Current offers', type: 'textarea', max: 1000, section: 'Details' },
-    { name: 'roomTypes', label: 'Room types', type: 'tags', section: 'Details', help: 'For stays. Only room types the property has confirmed. Shown in the hotel enquiry form.' },
+    {
+      name: 'roomTypes',
+      label: 'Rooms',
+      type: 'repeater',
+      section: 'Details',
+      help: 'For hotels, lodges and other stays: each room type, its beds, guests and price.',
+      fields: [
+        { name: 'name', label: 'Room name', type: 'text', max: 120 },
+        { name: 'kind', label: 'Type', type: 'text', max: 20 },
+        { name: 'beds', label: 'Beds', type: 'text', max: 120 },
+        { name: 'guests', label: 'Guests', type: 'number', min: 0, max: 100 },
+        { name: 'sizeM2', label: 'Size (m²)', type: 'number', min: 0, max: 10000 },
+        { name: 'price', label: 'Price', type: 'number', min: 0 },
+        { name: 'currency', label: 'Currency', type: 'text', max: 8 },
+        { name: 'priceNote', label: 'Price note', type: 'text', max: 80 },
+        { name: 'count', label: 'Number of rooms', type: 'number', min: 0, max: 10000 },
+        { name: 'amenities', label: 'Room amenities', type: 'tags' },
+        { name: 'photos', label: 'Room photos', type: 'gallery' },
+      ],
+    },
+    { name: 'details', label: 'Details for this kind of place', type: 'json', section: 'Details' },
     { name: 'menu', label: 'Menu', type: 'textarea', max: 8000, section: 'Details', help: 'For restaurants. Only a menu the restaurant supplied.' },
     { name: 'menuUrl', label: 'Menu link or PDF', type: 'url', section: 'Details' },
     { name: 'availabilityNote', label: 'Availability (verified only)', type: 'text', max: 200, section: 'Details', help: 'Leave empty unless confirmed with the business — e.g. “Rooms available for December, confirmed 3 Nov”.' },
@@ -346,7 +367,7 @@ export const PLACE_RESOURCE: ResourceDef = {
         { name: 'url', label: 'Link', type: 'url' },
       ],
     },
-    { name: 'bookingMode', label: 'Bookings', type: 'select', options: opts(['ENQUIRY', 'EXTERNAL', 'NONE'], { ENQUIRY: 'Enquiries through Enhakkore', EXTERNAL: 'Book on their own website', NONE: 'No bookings' }), default: 'ENQUIRY', section: 'Bookings' },
+    { name: 'bookingMode', label: 'Bookings', type: 'select', options: opts(['WHATSAPP', 'ENQUIRY', 'EXTERNAL', 'NONE'], { WHATSAPP: 'Reserve on the place’s own WhatsApp', ENQUIRY: 'Enquiries through Enhakkore', EXTERNAL: 'Book on their own website', NONE: 'No bookings' }), default: 'WHATSAPP', section: 'Bookings' },
     { name: 'bookingUrl', label: 'Their booking link', type: 'url', section: 'Bookings', showIf: { field: 'bookingMode', values: ['EXTERNAL'] } },
     { name: 'enquiryKind', label: 'Enquiry type', type: 'select', options: opts(['PLACE', 'ROOM', 'TABLE', 'VENUE'], { PLACE: 'General', ROOM: 'Room / stay reservation', TABLE: 'Table reservation', VENUE: 'Venue / event enquiry' }), default: 'PLACE', section: 'Bookings', showIf: { field: 'bookingMode', values: ['ENQUIRY'] } },
     f.cover(),

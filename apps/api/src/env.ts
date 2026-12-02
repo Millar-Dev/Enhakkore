@@ -102,6 +102,6 @@ export const env = {
 
 if (env.isProduction && env.storage.provider === 'local') {
   console.warn(
-    '[storage] No Cloudinary credentials set. Uploads will be written to disk and LOST on the next deploy.',
+    '[storage] No Cloudinary credentials set. Uploads are kept in the database (sized WebP) and served by the API; connect Cloudinary for a CDN.',
   );
 }

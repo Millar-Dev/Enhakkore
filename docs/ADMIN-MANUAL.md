@@ -890,6 +890,29 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Teams & Clubs (live).** Live scores, fixtures by date and competition, results, standings (Pos, Team, P, W, D, L, GD, Pts), leagues, competitions, team pages with upcoming matches, recent results, competitions and squad. All of it comes from the live sports data service (API-Football). **No communities here** — fan communities are in Communities (old club pages now open the Communities list filtered by that club). Until the service is connected every screen says "Live scores aren’t available right now"; nothing is ever entered by hand or invented. Check the connection under Admin → Experiences → **Live sports** (Test the connection). To connect, a developer adds the provider key as `API_FOOTBALL_KEY` on the API service (Render) — never in chat or email.
 
+## 63. Listings form, Explore Editor, club communities, members, safety filter, Gaming Hub
+
+**Adding a hotel, lodge, restaurant, bar, venue or attraction** (Admin → Places → New). One form: first choose what the place is, and the form shows only what matters for it.
+- *Stays* (hotel, lodge, guest house, resort, apartment, camp): star rating, facilities, **Rooms** (single, double, twin, triple, family, suite, dormitory, tent… with beds, guests, size, price and currency, what the price covers, number of rooms, room amenities and room photos), and **House rules** (check-in/out times, children, pets, smoking, parties, cancellation, payment accepted, languages).
+- *Restaurants and cafés*: cuisine, meals, features, price range, seats, dress code, menu and opening hours. *Bars and lounges*: also entry fee, age limit and music. *Venues*: seated/standing capacity, events hosted, facilities. *Attractions*: entry fee, typical visit, best time, what to bring.
+- Nothing is compulsory. Save a draft at any time and finish later (an unnamed draft is saved as “Untitled place”). A website can be typed without https://.
+- **Photos**: tap “Add photos” or drop them in. Only this listing’s photos appear there. Any format works (iPhone HEIC too); photos are resized and converted automatically. The first photo is the cover; use ‹ › to reorder.
+- **Reservations**: enter the place’s own WhatsApp number. With “Open the place’s own WhatsApp” chosen (the default), Reserve — and “Reserve this room” on each room — opens a WhatsApp chat with the place itself, with the message “Hello …, I saw you on Enhakkore Travel & Impact and would like to book a room…”. Without a number, guests get Enhakkore’s request form instead.
+
+**Explore Editor (a team member who only manages Explore).** Admin → Staff & roles → “Give someone access” → role **Explore Editor**. They can add, edit and publish Explore listings and upload their photos — nothing else in the dashboard. They receive a one-time link to choose their own password (no password is ever shown to you).
+
+**Uploads are kept.** Photos and files are now also stored in the database, so they survive redeploys even without the image service. Connecting Cloudinary is still recommended for speed.
+
+**Worldwide club communities** (Admin → Experiences → Club records → Worldwide club communities). Enhakkore creates one worldwide fan community per club (“<Club> Fans Worldwide”) for the sports you tick, with the club’s badge downloaded and kept on our servers. You own every one of them. Clubs come from TheSportsDB a few leagues at a time; the free key lists only part of each league’s teams — add a paid key as THESPORTSDB_KEY on the API service for every team. They appear in Communities → Teams & Clubs filter.
+
+**Members, WhatsApp style.** On any community or group → Members: search members; owners, admins and moderators tap a person for *Make admin / Dismiss as admin / Make moderator / Remove*, and use **Add members** to add people by username (they are told and can leave). The owner manages everyone; community admins appoint moderators and remove members; only Enhakkore (or the owner) makes admins. Removed members also leave the chat.
+
+**Safety filter** (Admin → Experiences → Safety filter). Sexual content is removed automatically from community and group chats before anyone sees it: explicit words and adult-site links always; photos by an AI image check when ANTHROPIC_API_KEY is set on the API service. The chat shows a ⚠️ notice, the sender is warned, and three warnings in 30 days remove them from that chat and alert the team. Videos and voice notes are not scanned; members can report them.
+
+**Gaming Hub additions.** Games directory, Guild Competitions (upcoming / live / completed), Nearby Finder (opt-in; distance band and city only), and the blueprint’s addresses (/experiences/gaming/tournaments/…, /guilds/…, /matches) now open the right pages. In the account: My Gaming Sessions and a “Chats, alerts & history” tab; gaming chats are in Chats → Gaming with Guild, Tournament, Competition, Match, Community and Session filters.
+
+**Page changes.** Tapping a link slides in a light sketch of the next page with a pink progress line until it is ready.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

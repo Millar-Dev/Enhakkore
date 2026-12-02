@@ -29,14 +29,16 @@ function name(member: { name: string; username: string | null }) {
  * friends. The public Gaming Hub under Experiences is for discovery; both use
  * the same records.
  */
-type Tab = 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'friends';
+type Tab = 'cards' | 'guilds' | 'tournaments' | 'matches' | 'competitions' | 'sessions' | 'friends' | 'more';
 const TABS: { key: Tab; label: string }[] = [
   { key: 'cards', label: '🪪 My Gaming Cards' },
   { key: 'guilds', label: '🛡️ My Guilds' },
   { key: 'tournaments', label: '🏆 My Tournaments' },
   { key: 'matches', label: '⚔️ My Matches' },
   { key: 'competitions', label: '🏟️ Guild Competitions' },
+  { key: 'sessions', label: '🎮 My Gaming Sessions' },
   { key: 'friends', label: '👥 Game Friends' },
+  { key: 'more', label: '💬 Chats, alerts & history' },
 ];
 
 export default function GamingHubPage() {
@@ -81,6 +83,8 @@ export default function GamingHubPage() {
           {tab === 'competitions' && <MyMatches kind="GUILD" />}
           {tab === 'tournaments' && <MyTournaments view={viewParam} />}
           {tab === 'friends' && <GameFriends initialView={viewParam} />}
+          {tab === 'sessions' && <MySessions />}
+          {tab === 'more' && <GamingLinks />}
         </div>
       </div>
     </DashboardShell>
@@ -561,5 +565,33 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
         <button type="button" onClick={saveProfile} className="mt-3 h-11 rounded-full border border-line px-5 text-sm font-semibold">Save gaming profile</button>
       </div>
     </div>
+  );
+}
+
+/** Sessions the member organises or joined. */
+function MySessions() {
+  const [rows, setRows] = useState<{ slug: string; title: string; game: string; startsAt: string; status: string; players?: number; capacity?: number }[] | null>(null);
+  useEffect(() => { void api.get<{ items: NonNullable<typeof rows> }>('/gaming/sessions/mine').then((r) => setRows(r.items)).catch(() => setRows([])); }, []);
+  if (rows === null) return <p className="text-sm text-white/70">Loading…</p>;
+  if (!rows.length) return <p className="text-sm text-white/70">No gaming sessions yet. <Link href="/experiences/gaming/sessions" className="font-semibold text-zone-cyan underline">Find or create one</Link>.</p>;
+  return (
+    <ul className="grid gap-2">{rows.map((s) => <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-white/5 p-3"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/70">{s.game} · {new Date(s.startsAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {s.status.toLowerCase()}</span></Link></li>)}</ul>
+  );
+}
+
+/** Gaming chats, notifications and history live in the shared Chats and Notifications screens, filtered to gaming. */
+function GamingLinks() {
+  const links = [
+    { href: '/chats?section=GAMING', label: 'All gaming chats', note: 'Guild, tournament, competition, match, community and session chats' },
+    { href: '/chats?section=GAMING&kind=GUILD', label: 'Guild chats', note: '' },
+    { href: '/chats?section=GAMING&kind=TOURNAMENT', label: 'Tournament chats', note: '' },
+    { href: '/chats?section=GAMING&kind=COMPETITION', label: 'Guild competition chats', note: '' },
+    { href: '/chats?section=GAMING&kind=MATCH', label: 'Match chats', note: '' },
+    { href: '/account/notifications?tab=gaming', label: 'Gaming notifications', note: 'Applications, challenges, matches, results' },
+    { href: '/account/notifications?section=activity', label: 'Gaming history', note: 'Everything you did, newest first' },
+    { href: '/experiences/gaming/communities', label: 'My gaming communities', note: 'Communities and their chats' },
+  ];
+  return (
+    <ul className="grid gap-2 sm:grid-cols-2">{links.map((l) => <li key={l.href}><Link href={l.href} className="block rounded-2xl border border-white/10 bg-white/5 p-3 hover:border-zone-cyan/60"><span className="block font-bold">{l.label} →</span>{l.note && <span className="block text-xs text-white/70">{l.note}</span>}</Link></li>)}</ul>
   );
 }

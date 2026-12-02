@@ -1032,6 +1032,7 @@ async function main() {
   await once('no-demos.v19', noDemos);
   await once('experiences-taxonomy.v20', experiencesTaxonomy);
   await once('sports-tiles.v20', sportsTiles);
+  await once('roles.v21', rolesV2);
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
 }

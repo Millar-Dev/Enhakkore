@@ -4,6 +4,8 @@ import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
+import { PageTransition } from '@/components/site/PageTransition';
+import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import './globals.css';
 
@@ -70,6 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href={new URL(API_URL).origin} crossOrigin="anonymous" />
         <link rel="dns-prefetch" href={new URL(API_URL).origin} />
         <ApiWarmup />
+        <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
           <OnboardingGate />
           {children}

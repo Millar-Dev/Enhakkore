@@ -48,6 +48,10 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/packages/:slug', destination: '/travel/:slug', permanent: true },
+      // Common guesses for the sign-up and sign-in pages.
+      { source: '/signup', destination: '/join', permanent: true },
+      { source: '/register', destination: '/join', permanent: true },
+      { source: '/login', destination: '/signin', permanent: true },
       { source: '/impact/dashboard', destination: '/impact', permanent: true },
       // Discover became Explore in the rebuild.
       { source: '/discover', destination: '/explore', permanent: true },

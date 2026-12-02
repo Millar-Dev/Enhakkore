@@ -19,9 +19,11 @@ export interface Option { value: string; label: string; icon?: ReactNode; hint?:
  * A filter chip that opens a small floating panel under it: a search box
  * and a scrollable list. One choice; choosing closes the panel.
  */
-export function FilterDropdown({ label, value, options, onChange, placeholder, wide = false, empty = 'Nothing found' }: { label: string; value: string; options: Option[]; onChange: (v: string) => void; placeholder: string; wide?: boolean; empty?: string }) {
+export function FilterDropdown({ label, value, options, onChange, placeholder, wide = false, empty = 'Nothing found', onQuery, chosenLabel }: { label: string; value: string; options: Option[]; onChange: (v: string) => void; placeholder: string; wide?: boolean; empty?: string; onQuery?: (q: string) => void; chosenLabel?: string }) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
+  // Long lists (thousands of clubs) are searched on the server as you type.
+  useEffect(() => { if (!onQuery) return; const t = setTimeout(() => onQuery(q.trim()), 250); return () => clearTimeout(t); }, [q, onQuery]);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -32,8 +34,8 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, w
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); document.removeEventListener('keydown', esc); };
   }, [open]);
-  const chosen = options.find((o) => o.value === value);
-  const list = useMemo(() => { const n = q.trim().toLowerCase(); return n ? options.filter((o) => o.label.toLowerCase().includes(n)) : options; }, [q, options]);
+  const chosen = options.find((o) => o.value === value) ?? (value && chosenLabel ? { value, label: chosenLabel } : undefined);
+  const list = useMemo(() => { const n = q.trim().toLowerCase(); return n && !onQuery ? options.filter((o) => o.label.toLowerCase().includes(n)) : options; }, [q, options, onQuery]);
   return (
     <div ref={box} className="relative shrink-0">
       <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setOpen((v) => !v); setQ(''); }} className={`inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition ${chosen ? 'border-[#222] bg-[#222] text-white' : 'border-[#dddddd] bg-white text-[#222]'}`}>
@@ -152,7 +154,11 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
   const build = useCallback((page: number) => `/public/xp/communities?${new URLSearchParams(Object.entries({ page: String(page), pageSize: '24', section: club ? '' : section, category: sport, club, country, q }).filter(([, v]) => !!v) as [string, string][])}`, [section, sport, club, country, q]);
   const { items, busy, more, sentinel } = useInfinite<CommunityItem>(build, p.key);
   const sportOptions: Option[] = sports.map((s) => ({ value: s.slug, label: s.name, icon: <span>{SUB_ICON[s.name] ?? '🏅'}</span> }));
-  const clubOptions: Option[] = clubs.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡️</span> })); // eslint-disable-line @next/next/no-img-element
+  const [clubList, setClubList] = useState(clubs);
+  const searchClubs = useCallback((term: string) => {
+    void api.get<{ items: typeof clubs }>(`/public/xp/clubs${term ? `?q=${encodeURIComponent(term)}` : ''}`).then((r) => setClubList(r.items)).catch(() => undefined);
+  }, []);
+  const clubOptions: Option[] = clubList.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡️</span> })); // eslint-disable-line @next/next/no-img-element
   const anyFilter = !!(sport || club || country || q);
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6">
@@ -160,7 +166,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         <button type="button" onClick={() => p.set({ sport: '', club: '', country: '', q: '' })} aria-pressed={!anyFilter} className={chip(!anyFilter)}>All</button>
         <FilterDropdown label="Sports & Fitness" value={sport} options={sportOptions} onChange={(v) => p.set({ sport: v, club: '' })} placeholder="Search sports" />
-        <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No verified clubs with communities yet" />
+        <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No club found" onQuery={searchClubs} chosenLabel={club ? clubs.find((c) => c.slug === club)?.name ?? club.replace(/-/g, ' ') : undefined} />
         <FilterDropdown label="Country" value={country} options={COUNTRY_OPTIONS} onChange={(v) => p.set({ country: v })} placeholder="Search countries" />
       </div>
       {items === null ? <SkeletonGrid /> : items.length === 0 ? (

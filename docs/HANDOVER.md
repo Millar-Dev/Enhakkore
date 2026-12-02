@@ -626,6 +626,20 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R21 — Durable uploads, listing form, Explore Editor, world clubs, member management, safety filter, Gaming Hub gaps
+
+- **Schema** (`r21_storage_rooms_moderation`): `StoredFile` (bytes in the DB), `ModerationStrike`, `Place.details` (JSON), `Message.moderatedAt/moderationReason`, `Club.externalId/leagueName`.
+- **Storage**: `services/storage/db.ts` (`processImage`: any image incl. HEIC via `heic-convert` → WebP ≤2000px; `put/getStoredFile`). The local adapter writes disk + DB and is now durable; `/uploads/*` falls back to the DB (always mounted); private links fall back too. Image kinds accept any `image/*`.
+- **Listings**: shared `listing.ts` (`listingKindOf`, room kinds, facility lists, `reserveMessage`, `roomsOf/detailsOf`); engine gains a `json` field type, lenient URLs, untitled drafts; place `roomTypes` is a repeater, `details` json, `bookingMode` adds `WHATSAPP` (default). Web `components/admin/PlaceEditor.tsx` (used for places in `/admin/r/places/*`) with `PhotoUploader`; the public place page shows Rooms, facts and House rules, and Reserve opens the place’s WhatsApp.
+- **Roles**: `Explore Editor` (places.*, media.view/create) via `roles.v21`; MEDIA_IMAGE uploads allowed with places permissions.
+- **World clubs**: `services/worldClubs.ts` (TheSportsDB, `THESPORTSDB_KEY`, `WORLD_CLUBS=off` to disable; logos stored via `storeLogo`), run from the import timer; admin `GET/PUT /cc/xp/world-clubs`, `POST …/run`. Public club lists include imported clubs; the Communities club filter searches the server.
+- **Members**: `POST /community/xp/communities/:slug/add`; roles: OWNER manages all, community ADMIN appoints moderators/removes; REMOVE also ends chat membership. `CommunityView` Members tab rewritten (WhatsApp-style sheet + Add members).
+- **Safety**: `services/safety.ts` (`sexualText`, `sexualImages` via Claude `SAFETY_MODEL` default claude-haiku-5-5, `strike`); wired into `groupChats` POST; SYSTEM ⚠️ notices rendered in the chat screen; admin `GET /cc/xp/safety`.
+- **Gaming**: `GET /public/gaming/competitions`, `GET /gaming/nearby`; pages `/experiences/gaming/{games,competitions,nearby,matches}`, aliases `tournaments/[slug]`, `guilds/[slug]`, `/account/gaming/chats`, `/account/gaming/guilds/[id]/members`; account tabs Sessions and “Chats, alerts & history”; Chats gaming sub-filters (`?section=GAMING&kind=…`).
+- **Web**: `PageTransition` (slide-in sketch + progress line, reduced-motion aware); redirects `/signup`, `/register` → `/join`, `/login` → `/signin`; dates in gaming cards fixed to East Africa time (hydration).
+- **Tests**: `tests/r21.test.ts` (8); suite 249/249 on SQLite and PostgreSQL.
+- **Needs from the owner**: `ANTHROPIC_API_KEY` on Render for photo checks; optional `THESPORTSDB_KEY` for every club; Cloudinary still recommended for a CDN.
+
 ## R20 — App screens, Sports & Fitness, Communities & Activities directories, live Teams & Clubs
 
 - **App shell**: `PublicShell app` hides banners, Header, Footer and the WhatsApp button and always shows the bottom bar; `components/layout/AppBar.tsx` (back, title, bell with unread dot, account). Used across Experiences (landing, sections, sports, communities, activities, forms, nightlife), `/activities/[slug]` and `/chats`. Gaming keeps its own zone design.

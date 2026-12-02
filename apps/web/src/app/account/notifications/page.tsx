@@ -57,6 +57,9 @@ export default function NotificationsPage() {
 
   useEffect(() => {
     if (sectionParam === 'activity' || sectionParam === 'settings') setSection(sectionParam);
+    // Deep links such as ?tab=gaming open that filter directly.
+    const t = new URLSearchParams(window.location.search).get('tab');
+    if (t) setTab(t);
   }, [sectionParam]);
 
   const load = useCallback(async (before?: string) => {

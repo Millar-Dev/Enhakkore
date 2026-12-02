@@ -75,7 +75,7 @@ export default function SecurityPage() {
           <div className="space-y-3 text-sm leading-relaxed text-ink-soft">
             <p><strong>Database.</strong> The live database runs on Neon (PostgreSQL), which keeps a point-in-time restore history. How far back depends on your Neon plan — check it under Neon → your project → Settings → Storage / History retention. To restore, use Neon’s “Restore” (branch from a point in time).</p>
             <p><strong>Your own copies.</strong> Export finance, donations, members and this audit log as CSV regularly (monthly is sensible) and keep them somewhere safe. The full steps are in the handover document (docs/HANDOVER.md).</p>
-            <p><strong>Photos and videos</strong> uploaded here are stored by the image service (Cloudinary) once it is connected; until then, uploads are not durable — see the alert on the overview page.</p>
+            <p><strong>Photos and videos</strong> uploaded here are kept in the database (sized and converted to WebP) so they survive redeploys; connecting the image service (Cloudinary) adds a fast CDN.</p>
             <p><strong>If an account is compromised:</strong> sign that person out everywhere (Active sessions), suspend the account (Customers & members) or revoke staff access (Staff & roles), then have them reset their password from the sign-in page.</p>
             <p><strong>Two-factor sign-in</strong> is not available yet. Use a long, unique password for the owner account.</p>
           </div>
