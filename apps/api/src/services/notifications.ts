@@ -11,6 +11,8 @@ interface NotifyInput {
   link?: string | null;
   /** The same key for the same person never creates a second notification. */
   dedupeKey?: string | null;
+  /** How the phone shows it, like a messaging app: the sender's name and profile picture. */
+  push?: { title?: string; icon?: string | null };
 }
 
 interface Prefs {
@@ -63,7 +65,7 @@ async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<Notif
   const pushOn = recipient.prefs.channels?.push !== false;
   const essential = !optionalKey(input.type);
   if (pushOn && (essential || !inQuietHours(recipient.prefs))) {
-    await sendPush(recipient.id, { title: input.title, body: input.body, link: input.link, tag: notificationId }).catch(() => undefined);
+    await sendPush(recipient.id, { title: input.push?.title ?? input.title, body: input.body, link: input.link, tag: notificationId, icon: input.push?.icon ?? null }).catch(() => undefined);
   }
 }
 

@@ -442,7 +442,7 @@ groupChatsRouter.post(
       await notifyMany(recipients, { type: 'ANNOUNCEMENT', title: `Announcement · ${info.title}`, body: input.body.slice(0, 160), link });
     } else {
       const already = new Set((await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((r) => r.userId));
-      await notifyMany(recipients.filter((id) => !already.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link });
+      await notifyMany(recipients.filter((id) => !already.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
     }
     res.status(201).json(dto);
   }),

@@ -125,6 +125,7 @@ socialRouter.post(
         : existing
       : await prisma.connection.create({ data: { requesterId: req.auth!.id, addresseeId: target.id } });
     if (connection.status === 'PENDING') {
+      const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { username: true, avatarUrl: true } });
       await notify({
         userId: target.id,
         type: 'FRIEND_REQUEST',
@@ -132,6 +133,7 @@ socialRouter.post(
         body: `${req.auth!.name} sent you a friend request${input.context ? ` after ${input.context}` : ''}.`,
         link: '/chats?tab=requests',
         dedupeKey: `friend-request:${connection.id}:${connection.createdAt.getTime()}`,
+        push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },
       });
     }
     // A declined request stays declined for 30 days; the sender is not told it was declined.

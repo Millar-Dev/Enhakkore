@@ -372,6 +372,7 @@ messagesRouter.post(
     // One notification per unread stretch: nothing more until they read the conversation.
     if (!other.muted) {
       const pending = conversation.requestStatus === 'PENDING';
+      const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { username: true, avatarUrl: true } });
       await notify({
         userId: other.userId,
         type: pending ? 'MESSAGE_REQUEST' : 'DIRECT_MESSAGE',
@@ -379,6 +380,7 @@ messagesRouter.post(
         body: pending ? `${req.auth!.name} would like to message you.` : input.kind === 'TEXT' ? input.body.slice(0, 120) : `Sent ${input.kind.toLowerCase()}`,
         link: pending ? '/account/messages?box=requests' : `/account/messages/${conversation.id}`,
         dedupeKey: `dm:${conversation.id}:${other.lastReadAt?.getTime() ?? 0}`,
+        push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },
       });
     }
     res.status(201).json(dto);

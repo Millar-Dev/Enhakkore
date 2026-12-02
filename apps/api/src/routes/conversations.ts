@@ -284,7 +284,7 @@ conversationsRouter.post(
       );
       await notifyMany(
         recipients.filter((userId) => !alreadyNotified.has(userId)),
-        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: `${message.author.name.split(' ')[0]}: ${input.body.slice(0, 120)}`, link },
+        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: `${message.author.name.split(' ')[0]}: ${input.body.slice(0, 120)}`, link, push: { title: conversation.title ?? undefined, icon: message.author.avatarUrl ?? null } },
       );
     }
 

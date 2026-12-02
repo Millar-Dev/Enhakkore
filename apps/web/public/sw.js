@@ -13,9 +13,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body: data.body || '',
-      icon: '/brand/refined/enhakkore-icon-192.png',
+      // The sender's profile picture when there is one (like a messaging app), otherwise our icon.
+      icon: data.icon || '/brand/refined/enhakkore-icon-192.png',
       badge: '/brand/refined/favicon-32.png',
       tag: data.tag || undefined,
+      timestamp: Date.now(),
       vibrate: [200, 100, 200],
       renotify: !!data.tag,
       data: { url: data.url || '/account/notifications' },

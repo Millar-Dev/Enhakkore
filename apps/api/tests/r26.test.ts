@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { GLOBAL_COURSES, GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey, slugify } from '@enhakkore/shared';
+import { pushTestOutbox } from '../src/services/push';
 import { resetGamingMembersCache } from '../src/services/gamingUnlock';
 import { mergeEntertainment, runGlobalCommunitiesOnce } from '../src/services/globalCommunities';
 import { getSettings, saveSettingsGroup } from '../src/services/settings';
@@ -159,8 +160,13 @@ describe('R26 friends from member lists', () => {
   test('a friend request from a community, once accepted, puts both in each other’s Messages', async () => {
     const a = await api.register('r26friendA');
     const b = await api.register('r26friendB');
+    const sender = await prisma.user.update({ where: { id: a.id }, data: { avatarUrl: 'https://example.org/a.jpg' } });
     const sent = await api.request('POST', '/social/friends', { token: a.token, body: { userId: b.id, context: 'meeting in Movies' } });
     assert.equal(sent.status, 201);
+    await new Promise((r) => setTimeout(r, 200));
+    const push = pushTestOutbox.find((p) => p.userId === b.id);
+    assert.ok(push?.title.startsWith(sender.name), 'the phone shows who sent it');
+    assert.equal(push?.icon, 'https://example.org/a.jpg', 'with their profile picture');
     const note = await prisma.notification.findFirst({ where: { userId: b.id, type: 'FRIEND_REQUEST' }, orderBy: { createdAt: 'desc' } });
     assert.equal(note?.link, '/chats?tab=requests');
     const summary = await api.request('GET', '/messages/summary', { token: b.token });

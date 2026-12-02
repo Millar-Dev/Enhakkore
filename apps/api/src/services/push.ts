@@ -14,7 +14,7 @@ import { env } from '../env';
 
 let keys: { publicKey: string; privateKey: string } | null = null;
 
-export const pushTestOutbox: { userId: string; title: string; body: string; link?: string | null }[] = [];
+export const pushTestOutbox: { userId: string; title: string; body: string; link?: string | null; icon?: string | null }[] = [];
 
 async function vapidKeys() {
   if (keys) return keys;
@@ -44,7 +44,7 @@ export async function publicVapidKey() {
   return (await vapidKeys()).publicKey;
 }
 
-export async function sendPush(userId: string, payload: { title: string; body: string; link?: string | null; tag?: string }) {
+export async function sendPush(userId: string, payload: { title: string; body: string; link?: string | null; tag?: string; icon?: string | null }) {
   if (env.nodeEnv === 'test') {
     pushTestOutbox.push({ userId, ...payload });
     return { accepted: 0 };
@@ -59,7 +59,7 @@ export async function sendPush(userId: string, payload: { title: string; body: s
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-          JSON.stringify({ title: payload.title, body: payload.body, url: payload.link ?? '/account/notifications', tag: payload.tag }),
+          JSON.stringify({ title: payload.title, body: payload.body, url: payload.link ?? '/account/notifications', tag: payload.tag, icon: payload.icon || undefined }),
           { TTL: 60 * 60, vapidDetails: { subject, publicKey, privateKey }, timeout: 8000 },
         );
         accepted += 1;
