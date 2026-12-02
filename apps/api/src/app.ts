@@ -42,6 +42,9 @@ export function createApp() {
       standardHeaders: true,
       legacyHeaders: false,
       message: { error: { code: 'rate_limited', message: 'Slow down a moment and try again.' } },
+      // Public read-only pages are fetched by the website's own servers (a few shared addresses
+      // for every visitor), so they are not counted here; sign-in, uploads and writes keep their limits.
+      skip: (req) => req.method === 'GET' && req.path.startsWith('/api/public/'),
     }),
   );
 
