@@ -299,9 +299,16 @@ groupChatsRouter.get(
       prisma.conversationMember.findMany({ where: { conversationId: conversation.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true } } }, orderBy: { joinedAt: 'asc' } }),
       prisma.message.findMany({ where: { conversationId: conversation.id, pinned: true }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
     ]);
+    // Communities and groups: their picture, which kind they are and who runs them, for the chat header and "(Admin)" labels.
+    const place = subjectType === 'COMMUNITY' ? await prisma.community.findUnique({ where: { id: conversation.subjectId! }, select: { kind: true, logoUrl: true, coverImage: true, slug: true } }) : null;
+    const adminIds = place ? (await prisma.communityMember.findMany({ where: { communityId: conversation.subjectId!, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN'] } }, select: { userId: true } })).map((m) => m.userId) : info.organiserUserId ? [info.organiserUserId] : [];
     res.json({
       id: conversation.id,
       subjectType,
+      image: place?.logoUrl ?? place?.coverImage ?? info.image ?? null,
+      kindLabel: place ? ({ COMMUNITY: 'Community', GROUP: 'Group', STUDY_GROUP: 'Study group' } as Record<string, string>)[place.kind] ?? 'Group' : ({ ACTIVITY: 'Activity', EVENT: 'Event', INVITE: 'Invitation' } as Record<string, string>)[String(info.category)] ?? 'Group',
+      communitySlug: place?.slug ?? null,
+      adminIds,
       subjectId: conversation.subjectId,
       title: info.title,
       href: info.href,

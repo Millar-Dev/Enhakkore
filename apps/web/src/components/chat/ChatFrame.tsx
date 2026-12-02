@@ -53,19 +53,19 @@ export function ChatFrame({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#efeae2] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
-      <header className="flex shrink-0 items-center gap-2 bg-[#06152a] px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-white md:pt-2">
-        <Link href={backHref} aria-label="Back" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10">
+    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#f8f1f6] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
+      <header className="flex shrink-0 items-center gap-2 border-b border-[#f0e6ee] bg-white px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-[#1d1d1f] md:pt-2">
+        <Link href={backHref} aria-label="Back" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </Link>
         {avatar}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-base font-bold leading-tight">{title}</h1>
-          {subtitle && <p className="truncate text-xs text-white/70">{subtitle}</p>}
+          <h1 className="truncate text-[1.05rem] font-extrabold leading-tight tracking-tight">{title}</h1>
+          {subtitle && <p className="truncate text-[0.8125rem] text-[#666]">{subtitle}</p>}
         </div>
         {menu && menu.length > 0 && (
           <div className="relative">
-            <button type="button" aria-label="Chat options" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-xl hover:bg-white/10">⋮</button>
+            <button type="button" aria-label="Chat options" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold leading-none hover:bg-black/5">⋯</button>
             {open && (
               <>
                 <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
@@ -92,12 +92,12 @@ export function ChatFrame({
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(rgba(6,21,42,0.05)_1px,transparent_1px)] [background-size:18px_18px]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(rgba(227,28,95,0.07)_1.2px,transparent_1.2px)] [background-size:20px_20px]"
         aria-live="polite"
       >
         {children}
       </div>
-      {composer && <div className="shrink-0 bg-[#f0f2f5] px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
+      {composer && <div className="shrink-0 border-t border-[#f0e6ee] bg-white px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
     </div>
   );
 }
@@ -111,6 +111,9 @@ export function Composer({
   placeholder = 'Message',
   extras,
   above,
+  leading,
+  onMic,
+  recording,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -119,6 +122,11 @@ export function Composer({
   placeholder?: string;
   extras?: ReactNode;
   above?: ReactNode;
+  /** Left of the typing box, e.g. the "+" attach button. */
+  leading?: ReactNode;
+  /** With an empty box the round button records a voice note instead of sending. */
+  onMic?: () => void;
+  recording?: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -131,7 +139,8 @@ export function Composer({
     <form onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSend(); }} className="mx-auto max-w-3xl">
       {above}
       <div className="flex items-end gap-2">
-        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-white px-1.5 shadow-sm">
+        {leading}
+        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-[#f4f2f5] px-1.5 ring-1 ring-black/[0.04]">
           {extras}
           <textarea
             ref={area}
@@ -151,28 +160,46 @@ export function Composer({
             }}
           />
         </div>
-        <button disabled={disabled || !value.trim()} aria-label="Send" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#06152a] text-[#f4d78f] shadow disabled:opacity-40">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
-        </button>
+        {onMic && (!value.trim() || recording) ? (
+          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] ${recording ? 'animate-pulse bg-[#b0124a]' : 'bg-[#E31C5F]'}`}>
+            {recording ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
+          </button>
+        ) : (
+          <button disabled={disabled || !value.trim()} aria-label="Send" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] disabled:opacity-40">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
+          </button>
+        )}
       </div>
     </form>
   );
 }
 
-/** One message bubble: mine on the right in navy, others on the left in white, with name, time and ticks. */
-export function Bubble({ mine, author, time, children, onTap, tone, footer }: { mine: boolean; author?: ReactNode; time: string; children: ReactNode; onTap?: () => void; tone?: 'announcement'; footer?: ReactNode }) {
+/** A steady colour per name, so each person in a group is easy to follow. */
+const NAME_COLOURS = ['#E31C5F', '#2563eb', '#0f8a5f', '#b45309', '#7c3aed', '#0e7490', '#c2410c', '#be185d'];
+export function nameColour(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return NAME_COLOURS[h % NAME_COLOURS.length]!;
+}
+
+/** One message bubble: mine on the right in soft pink with ticks, others on the left in white with a coloured name and their picture. */
+export function Bubble({ mine, author, authorName, avatar, time, children, onTap, tone, footer }: { mine: boolean; author?: ReactNode; authorName?: string; avatar?: ReactNode; time: string; children: ReactNode; onTap?: () => void; tone?: 'announcement'; footer?: ReactNode }) {
   return (
-    <div className={`mb-1.5 flex ${mine ? 'justify-end' : 'justify-start'}`}>
+    <div className={`mb-2 flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+      {!mine && avatar !== undefined && <span className="mb-0.5 shrink-0">{avatar}</span>}
       <div
         role={onTap ? 'button' : undefined}
         tabIndex={onTap ? 0 : undefined}
         onClick={onTap}
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
-        className={`relative max-w-[82%] rounded-2xl px-3 pb-1.5 pt-2 text-[0.9375rem] shadow-sm md:max-w-[65%] ${tone === 'announcement' ? 'bg-[#fff1c9] text-ink' : mine ? 'rounded-br-md bg-[#06152a] text-white' : 'rounded-bl-md bg-white text-ink'}`}
+        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${tone === 'announcement' ? 'bg-[#fff1c9] text-[#222]' : mine ? 'rounded-br-md bg-[#fcd9e6] text-[#1d1d1f]' : 'rounded-bl-md bg-white text-[#1d1d1f]'}`}
       >
-        {author && !mine && <p className="mb-0.5 text-xs font-bold text-[#b8862b]">{author}</p>}
+        {author && !mine && <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</p>}
         <div className="whitespace-pre-line [overflow-wrap:anywhere]">{children}</div>
-        <p className={`mt-0.5 text-right text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-white/60' : 'text-ink-faint'}`}>{time}</p>
+        <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#c2185b]' : 'text-[#8a8a8a]'}`}>
+          {time}
+          {mine && <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent"><path d="m1 6 3 3 6-7M6 8l1 1 6-7" /></svg>}
+        </p>
         {footer}
       </div>
     </div>
@@ -189,5 +216,5 @@ export function dayLabel(iso: string) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 export function DayDivider({ iso }: { iso: string }) {
-  return <p className="my-3 text-center"><span className="rounded-lg bg-white/80 px-3 py-1 text-xs font-semibold text-ink-muted shadow-sm">{dayLabel(iso)}</span></p>;
+  return <p className="my-3 text-center"><span className="rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#333] shadow-sm">{dayLabel(iso)}</span></p>;
 }

@@ -185,8 +185,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={name}
-        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : live ? <span className="text-[#7ee2a8]">online</span> : 'tap ⋮ for options'}
-        backHref="/account/messages"
+        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : live ? 'Personal chat' : <span className="text-[#b0124a]">connecting…</span>}
+        backHref="/chats"
         avatar={other ? <Avatar name={other.name} src={other.avatarUrl} size="sm" /> : undefined}
         scrollKey={`${thread?.items.length ?? 0}-${tab}`}
         menu={thread ? [
@@ -209,7 +209,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                 <p className="font-semibold">{other?.name} wants to message you.</p>
                 <p className="text-xs text-ink-soft">Accept to reply. If you decline, they are not told.</p>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => respond(true)} className="h-10 rounded-full bg-[#06152a] px-5 text-sm font-bold text-white">Accept</button>
+                  <button type="button" onClick={() => respond(true)} className="h-10 rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Accept</button>
                   <button type="button" onClick={() => respond(false)} className="h-10 rounded-full border border-line bg-white px-5 text-sm font-semibold">Decline</button>
                   <button type="button" onClick={() => report()} className="h-10 rounded-full px-3 text-sm font-semibold text-danger">Report</button>
                 </div>
@@ -226,14 +226,15 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
               onSend={() => void send()}
               disabled={busy}
               above={reply && (
-                <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4a64a] bg-white px-3 py-2 text-xs text-ink-muted">
+                <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
                   <span className="truncate">Replying to: {reply.body || '[media]'}</span>
                   <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                 </p>
               )}
-              extras={
-                <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-xl text-ink-muted" title="Send a photo, video or document" aria-label="Send a photo, video or document">
-                  📎
+              placeholder="Type a message..."
+              leading={
+                <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-[#333]" title="Send a photo, video or document" aria-label="Send a photo, video or document">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
                   <input type="file" className="hidden" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime,application/pdf" onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void sendFile(file); }} />
                 </label>
               }
@@ -279,7 +280,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                       <span className={`absolute -bottom-3 ${message.mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs text-ink shadow`}>{message.reactions.map((r) => <span key={r.emoji}>{r.emoji}{r.count > 1 ? r.count : ''}</span>)}</span>
                     )}
                   >
-                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4a64a] px-2 py-1 text-xs ${message.mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.body || '[media]'}</span>}
+                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#E31C5F] px-2 py-1 text-xs ${message.mine ? 'bg-white/50 text-[#444]' : 'bg-sand text-ink-muted'}`}>{message.replyTo.body || '[media]'}</span>}
                     {message.removed ? <em className="opacity-70">Message unsent</em> : message.attachments.length ? (
                       <span className="grid gap-1"><Media message={message} />{message.body && message.kind !== 'DOCUMENT' && <Linkified text={message.body} />}</span>
                     ) : <Linkified text={message.body} />}

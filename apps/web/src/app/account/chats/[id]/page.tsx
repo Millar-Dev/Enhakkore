@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, clock } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, clock, nameColour } from '@/components/chat/ChatFrame';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
@@ -12,7 +12,7 @@ import { useSession } from '@/lib/session';
 
 interface Message { id: string; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
-interface Chat { id: string; subjectType: string; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string }[]; pinned: Message[] }
+interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string }[]; pinned: Message[] }
 
 /**
  * A group chat for an event, activity or community. `open` resolves a listing
@@ -194,8 +194,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const memberCount = chat ? (chat as Chat & { memberCount?: number }).memberCount ?? chat.members.length : 0;
 
   const fileButton = (
-    <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-xl text-ink-muted" title="Send a photo, video or file" aria-label="Send a photo, video or file">
-      📎
+    <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-[#333]" title="Send a photo, video or file" aria-label="Send a photo, video or file">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       <input
         type="file"
         className="hidden"
@@ -217,12 +217,15 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
-        subtitle={chat ? <>{memberCount} {memberCount === 1 ? 'member' : 'members'} · <span className={live ? 'text-[#7ee2a8]' : ''}>{live ? 'online' : 'connecting…'}</span></> : error ? 'Unavailable' : 'Loading…'}
-        backHref="/account/chats"
-        avatar={<span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#d4a64a] text-lg font-bold text-[#06152a]" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
+        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}</> : error ? 'Unavailable' : 'Loading…'}
+        backHref={chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats'}
+        avatar={chat?.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
+        ) : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-lg font-bold text-white" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
         scrollKey={`${messages.length}-${tab}`}
         menu={chat ? [
-          { label: 'Group details', href: chat.href },
+          { label: 'Group details', href: chat.communitySlug ? `/chats/c/${chat.communitySlug}` : chat.href },
           { label: tab === 'chat' ? 'Shared files' : 'Back to chat', onClick: () => {
             if (tab === 'chat') {
               setTab('resources');
@@ -245,11 +248,14 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               value={text}
               onChange={setText}
               onSend={() => void send()}
-              placeholder={recording ? 'Recording… tap ⏹ to send' : 'Message'}
+              placeholder={recording ? 'Recording… tap ■ to send' : 'Type a message...'}
+              onMic={toggleVoice}
+              recording={!!recording}
+              leading={fileButton}
               above={
                 <>
                   {reply && (
-                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4a64a] bg-white px-3 py-2 text-xs text-ink-muted">
+                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
                       <span className="truncate">Replying to <strong>{reply.author.name}</strong>: {reply.body}</span>
                       <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                     </p>
@@ -259,8 +265,6 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               }
               extras={
                 <>
-                  {fileButton}
-                  <button type="button" onClick={toggleVoice} className={`inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl ${recording ? 'text-danger' : 'text-ink-muted'}`} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'}>{recording ? '⏹' : '🎙️'}</button>
                   {chat.viewerIsOrganiser && <button type="button" onClick={() => send('ANNOUNCEMENT')} disabled={!text.trim()} className="inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl text-ink-muted disabled:opacity-40" aria-label="Send as an announcement" title="Send as an announcement">📣</button>}
                 </>
               }
@@ -299,7 +303,12 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                   ) : (<>
                   <Bubble
                     mine={mine}
-                    author={<>{message.author.name}{message.author.isOrganizer && <span className="ml-1 rounded bg-[#d4a64a]/25 px-1 text-[0.625rem] uppercase text-[#7a5a12]">Organiser</span>}</>}
+                    authorName={message.author.name}
+                    avatar={message.author.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={message.author.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
+                    ) : <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: nameColour(message.author.name) }}>{message.author.name.slice(0, 1).toUpperCase()}</span>}
+                    author={<>{message.author.name}{(chat?.adminIds?.includes(message.author.id) || message.author.isOrganizer) && <span className="ml-1 font-medium text-[#555]">({chat?.subjectType === 'COMMUNITY' ? 'Admin' : 'Organiser'})</span>}</>}
                     time={clock(message.createdAt)}
                     tone={message.kind === 'ANNOUNCEMENT' ? 'announcement' : undefined}
                     onTap={() => setOpenActions(openActions === message.id ? null : message.id)}
@@ -314,6 +323,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                     {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4a64a] px-2 py-1 text-xs ${mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
                     {message.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
                     {message.attachments?.length ? <Attachment message={message} /> : message.body}
+                    <ActivityCard body={message.body} />
                   </Bubble>
                   {message.reactions?.length ? <div className="h-2" /> : null}
                   {openActions === message.id && (
@@ -349,4 +359,38 @@ function Attachment({ message }: { message: Message }) {
   if (message.kind === 'VIDEO') return <video src={url} controls preload="metadata" className="mt-1 max-h-72 max-w-full rounded-xl" />;
   if (message.kind === 'VOICE') return <audio src={url} controls preload="metadata" className="mt-1 max-w-full" aria-label="Voice message" />;
   return <a href={url} target="_blank" rel="noreferrer noopener" className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-acacia-700">📄 {message.body}</a>;
+}
+
+/** A shared activity link becomes a card with its picture, date, place and "View Activity". */
+const activityCache = new Map<string, Promise<{ title: string; image: string | null; when: string | null; where: string | null } | null>>();
+function ActivityCard({ body }: { body: string }) {
+  const slug = /\/activities\/([a-z0-9-]+)/i.exec(body)?.[1];
+  const [a, setA] = useState<{ title: string; image: string | null; when: string | null; where: string | null } | null>(null);
+  useEffect(() => {
+    if (!slug) return;
+    if (!activityCache.has(slug)) {
+      activityCache.set(slug, api.get<{ activity: Record<string, unknown> }>(`/public/activities/${slug}`).then(({ activity: x }) => ({
+        title: String(x.title),
+        image: (x.coverImage as string | null) ?? null,
+        when: x.startsAt ? new Date(String(x.startsAt)).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : null,
+        where: [x.meetingPoint, (x.city as { name?: string } | null)?.name].filter(Boolean).join(', ') || null,
+      })).catch(() => null));
+    }
+    let live = true;
+    void activityCache.get(slug)!.then((v) => live && setA(v));
+    return () => { live = false; };
+  }, [slug]);
+  if (!slug || !a) return null;
+  return (
+    <span className="mt-2 block overflow-hidden rounded-2xl bg-[#16101c] text-white">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {a.image && <img src={a.image} alt="" className="h-28 w-full object-cover" />}
+      <span className="block space-y-1 p-3">
+        <span className="flex items-center gap-2 font-bold">📅 {a.title}</span>
+        {a.when && <span className="block text-sm text-white/85">🗓️ {a.when}</span>}
+        {a.where && <span className="block text-sm text-white/85">📍 {a.where}</span>}
+        <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-[#E31C5F] text-sm font-bold">View Activity →</Link>
+      </span>
+    </span>
+  );
 }
