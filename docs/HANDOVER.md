@@ -626,6 +626,12 @@ name ("WhatsApp", "prices", "expenses").
   - Browser (e2e): navigation 12/12, R14 12/12, R13 14/14, R9 29/29.
   - Responsive audit of the changed pages: 105 runs, 0 issues.
 
+## R24 — Read-only Teams & Clubs (live-score style)
+
+- Members can no longer create competitions, add teams or enter scores: `localSportsMember` `/sports/competitions*` requires staff (`staff()`), and `isOrganiser` is staff only. `/competitions/new` redirects to Competitions; Create buttons removed; wording says results are entered by the Enhakkore team.
+- Hub opens on `MatchesByDay` (`LiveScores.tsx`): 15-day strip, grouped by league, live first, All/Live/Finished/Scheduled filters, today's list subscribed to `live:football`. "Local" chips removed from Live Now and the hub. Live pages show a loading state before deciding the service is not connected.
+- Tests: r22/r23 updated (members get 403); suite 257/257; e2e r23 9/9, r20 18/18, r19 24/24.
+
 ## R23 — Real-time live scores (every sport) and live local scores
 
 - **Provider** `services/liveSports.ts`: `get(path, ttl, base)` per-sport base URLs; live TTL 12 s, today 20 s; `matchDetail(id)` (fixture, events, lineups, statistics); `OTHER_SPORTS` (basketball, volleyball, rugby, hockey, handball, baseball, american-football) with league ids resolved by search and kept in setting `sports.ids.<sport>` (only found ids are stored); `sportGamesOn/sportLive/sportLeagues/sportStandings` (points are left empty when the provider has none).

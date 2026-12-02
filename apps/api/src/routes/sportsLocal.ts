@@ -23,6 +23,10 @@ export const localSportsMember = Router();
 export const localSportsAdmin = Router();
 localSportsMember.use(requireAuth);
 localSportsAdmin.use(requireAuth);
+// Scores and teams are not entered by members: fixtures, results and tables
+// come from the live data service. Only the Enhakkore team may manage the
+// few competitions kept on the platform.
+localSportsMember.use('/sports/competitions', (req, _res, next) => (staff(req.auth) ? next() : next(ApiError.forbidden('Matches and results come from the live data service and cannot be added by members.'))));
 
 export const LOCAL_KINDS = ['KNOCKOUT_CUP', 'CLUB_TOURNAMENT', 'OPEN', 'SCHOOL', 'COMMUNITY', 'CHALLENGE'] as const;
 const KIND_LABEL: Record<string, string> = { KNOCKOUT_CUP: 'Knockout Cup', CLUB_TOURNAMENT: 'Club Tournament', OPEN: 'Open Competition', SCHOOL: 'School/College', COMMUNITY: 'Community Tournament', CHALLENGE: 'Friendly Challenge' };
@@ -92,7 +96,7 @@ localSportsPublic.get(
       if (m.homeScore > m.awayScore) { h.won++; a.lost++; h.points += 3; } else if (m.homeScore < m.awayScore) { a.won++; h.lost++; a.points += 3; } else { h.drawn++; a.drawn++; h.points++; a.points++; }
     }
     const standings = [...table.values()].map((r) => ({ ...r, goalDifference: r.goalsFor - r.goalsAgainst })).sort((x, y) => y.points - x.points || y.goalDifference - x.goalDifference || y.goalsFor - x.goalsFor || x.team.name.localeCompare(y.team.name)).map((r, i) => ({ rank: i + 1, ...r }));
-    const isOrganiser = !!req.auth && (req.auth.id === comp.createdById || staff(req.auth));
+    const isOrganiser = staff(req.auth);
     res.json({
       competition: { ...compCard(comp), description: comp.description }, teams: comp.teams.map((t) => ({ id: t.id, name: t.name, logo: t.logoUrl })),
       fixtures: matches.filter((m) => m.status !== 'FINISHED').map((m) => ({ ...localFixture(m), matchId: m.id, homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId })),

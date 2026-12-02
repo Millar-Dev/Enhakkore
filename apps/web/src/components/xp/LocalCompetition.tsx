@@ -61,7 +61,7 @@ export function LocalCompetition({ slug }: { slug: string }) {
         </div>
         {c.description && <p className="mt-5 whitespace-pre-line rounded-2xl bg-white p-4 text-sm text-[#484848] ring-1 ring-black/5">{c.description}</p>}
         {d.isOrganiser && <Organiser data={d} onChange={load} />}
-        <p className="mt-5 text-xs text-[#717171]">Fixtures and results are entered by the competition’s organiser.</p>
+        <p className="mt-5 text-xs text-[#717171]">Fixtures and results are entered by the Enhakkore team.</p>
       </div>
     </div>
   );

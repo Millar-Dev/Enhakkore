@@ -123,8 +123,8 @@ describe('real-time scores', () => {
     assert.equal((await req('GET', '/public/sports/s/curling/live')).status, 404);
   });
 
-  test('organiser live score: +1 makes the match live and reaches viewers instantly; only the organiser may', async () => {
-    const org = await api.register(`lv${stamp}`);
+  test('organiser live score: +1 makes the match live and reaches viewers instantly; members may not', async () => {
+    const org = { token: await api.login(ACCOUNTS.admin) };
     const made = await req('POST', '/community/sports/competitions', org.token, { name: `Moshi Live Cup ${stamp}`, kind: 'COMMUNITY', countryCode: 'TZ', teams: ['Pasua FC', 'Rau Stars'] });
     const slug = made.body.slug as string;
     const d = await req('GET', `/public/sports/local/${slug}`);
@@ -151,4 +151,3 @@ describe('real-time scores', () => {
     assert.equal(again.body.fixtures.find((f: { matchId: string }) => f.matchId === m.body.id).score.away, 0, 'never below zero');
   });
 });
-void ACCOUNTS;

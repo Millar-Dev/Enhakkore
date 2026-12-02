@@ -7,12 +7,13 @@ import { COUNTRIES } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Crest, Loading, NotConnected, StandingsTab, type Fixture, type League } from './LiveSports';
+import { MatchesByDay } from './LiveScores';
 
 /**
  * Leagues & Competitions (Teams & Clubs): a hub, All Leagues, Competitions and
  * Fixtures & Results. Professional competitions come from the live data
  * provider; local competitions (club cups, school and college tournaments,
- * community cups, challenges) are run by their organisers on Enhakkore.
+ * community cups, challenges) are managed by the Enhakkore team.
  */
 
 const GREEN = '#16a34a';
@@ -102,7 +103,7 @@ export function useReminders() {
   return { isOn: (f: Fixture) => on.has(`${f.source === 'LOCAL' ? 'LOCAL' : 'PROVIDER'}:${String(f.matchId ?? f.id)}`), toggle };
 }
 
-const LIVE_SPORTS: [string, string][] = [['football', 'Live scores'], ['basketball', '🏀 Basketball'], ['volleyball', '🏐 Volleyball'], ['rugby', '🏉 Rugby'], ['hockey', '🏒 Ice Hockey'], ['handball', '🤾 Handball'], ['baseball', '⚾ Baseball'], ['american-football', '🏈 American Football'], ['local', '🏆 Local live']];
+const LIVE_SPORTS: [string, string][] = [['football', 'Live scores'], ['basketball', '🏀 Basketball'], ['volleyball', '🏐 Volleyball'], ['rugby', '🏉 Rugby'], ['hockey', '🏒 Ice Hockey'], ['handball', '🤾 Handball'], ['baseball', '⚾ Baseball'], ['american-football', '🏈 American Football']];
 
 const dayTime = (iso: string) => {
   const d = new Date(iso);
@@ -162,7 +163,7 @@ export function ResultCard({ f }: { f: Fixture }) {
         <span className="text-[1.05rem] tabular-nums">{f.score.home ?? '-'} - {f.score.away ?? '-'}</span>
         <span className="flex min-w-0 items-center justify-end gap-2"><span className="line-clamp-2 text-right leading-tight">{f.away.name}</span>{f.away.logo ? <Crest src={f.away.logo} size={28} /> : <Initials name={f.away.name} size={28} />}</span>
       </div>
-      <p className="mt-1 text-center text-[0.7rem] text-[#717171]" suppressHydrationWarning>{dayTime(f.date).day}{f.source === 'LOCAL' ? ' · result entered by the organiser' : ''}</p>
+      <p className="mt-1 text-center text-[0.7rem] text-[#717171]" suppressHydrationWarning>{dayTime(f.date).day}{f.source === 'LOCAL' ? ' · result entered by the Enhakkore team' : ''}</p>
     </li>
   );
 }
@@ -193,13 +194,11 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
   const [q, setQ] = useState('');
   const reminders = useReminders();
   const [upcoming, setUpcoming] = useState<{ items: Fixture[]; unavailable: string | null } | null>(null);
-  const [live, setLive] = useState<Fixture[]>([]);
   const [comps, setComps] = useState<Comp[] | null>(null);
   const [teams, setTeams] = useState<{ id: number; name: string; logo: string; country: string }[]>([]);
   useEffect(() => {
     void api.get<{ items: Fixture[]; unavailable: string | null }>('/public/sports/schedule?mode=fixtures&range=week').then(setUpcoming).catch(() => setUpcoming({ items: [], unavailable: 'The fixtures service did not answer.' }));
     void api.get<{ provider: Comp[]; local: Comp[] }>('/public/sports/competitions?type=all').then((r) => setComps([...r.local.filter((c) => (c as unknown as { featured?: boolean }).featured), ...r.provider, ...r.local.filter((c) => !(c as unknown as { featured?: boolean }).featured)])).catch(() => setComps([]));
-    if (connected) void api.get<{ available: boolean; items?: Fixture[] }>('/public/sports/live').then((r) => setLive(r.items ?? [])).catch(() => undefined);
   }, [connected]);
   useEffect(() => {
     const term = q.trim();
@@ -236,8 +235,9 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
               {tiles.map((t) => <li key={t.href}><Link href={t.href} className={`flex h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.75rem] font-bold leading-tight shadow-sm ring-1 ring-black/5 ${t.bg} ${t.fg}`}><span aria-hidden className="text-[1.6rem] leading-none">{t.icon}</span>{t.label}</Link></li>)}
             </ul>
 
-            <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">{LIVE_SPORTS.map(([k, label]) => <Link key={k} href={k === 'football' || k === 'local' ? `${BASE}/live?sport=${k}` : `${BASE}/sport/${k}`} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[0.82rem] font-semibold shadow-sm ring-1 ring-black/5">{k === 'football' && <span className="h-2 w-2 animate-pulse rounded-full bg-[#E31C5F]" />}{label}</Link>)}</div>
-            {live.length > 0 && (<><SectionHead icon="🔴" title="Live now" href={`${BASE}/live`} /><ul className="grid gap-2.5">{live.slice(0, 3).map((f) => <FixtureCard key={String(f.id)} f={f} reminders={reminders} />)}</ul></>)}
+            <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">{LIVE_SPORTS.map(([k, label]) => <Link key={k} href={k === 'football' ? `${BASE}/live` : `${BASE}/sport/${k}`} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[0.82rem] font-semibold shadow-sm ring-1 ring-black/5">{k === 'football' && <span className="h-2 w-2 animate-pulse rounded-full bg-[#E31C5F]" />}{label}</Link>)}</div>
+            <SectionHead icon="⚽" title="Matches" href={`${BASE}/live`} />
+            <MatchesByDay />
 
             <SectionHead icon="☆" title="Featured Leagues" href={`${BASE}/leagues`} />
             <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">{featured.map((l) => <LeagueTile key={l.slug} l={l} />)}</div>
@@ -253,7 +253,7 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
             <SectionHead icon="🧭" title="Discover More" />
             <div className="grid grid-cols-2 gap-2.5">
               <Link href={`${BASE}/leagues`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#e9f9ee] px-3 font-bold text-[#14532d]"><span aria-hidden className="text-2xl">🏆</span>Browse All Leagues</Link>
-              <Link href={`${BASE}/competitions/new`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#fdecef] px-3 font-bold text-[#9f1239]"><span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-[#E31C5F] text-xl text-white">+</span>Create Competition</Link>
+              <Link href={`${BASE}/standings`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#e8f1fe] px-3 font-bold text-[#1d4ed8]"><span aria-hidden className="text-2xl">📊</span>All Standings</Link>
             </div>
             {!connected && <div className="mt-5"><NotConnected reason="Live scores, fixtures and tables for professional leagues are not connected yet." /></div>}
           </>
@@ -312,7 +312,6 @@ export function Competitions() {
       <Hero title="Competitions"><SearchPill value={q} onChange={setQ} placeholder="Search competitions…" /></Hero>
       <div className="mx-auto max-w-3xl px-4">
         <div className="pt-3"><Chips options={[['all', 'All'], ['cups', 'Cups'], ['tournaments', 'Tournaments'], ['challenges', 'Challenges']]} value={type} onChange={setType} /></div>
-        <div className="mt-3 flex justify-end"><Link href={`${BASE}/competitions/new`} className="inline-flex h-10 items-center gap-1 rounded-full bg-[#E31C5F] px-4 text-sm font-bold text-white">+ Create Competition</Link></div>
         {!items ? <div className="mt-3"><Loading /></div> : items.length ? (
           <ul className="mt-3 grid gap-2.5">
             {items.map((c) => (
@@ -323,7 +322,7 @@ export function Competitions() {
               </Link></li>
             ))}
           </ul>
-        ) : <p className="mt-4 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">No competitions here yet. Create one for your club, school or community.</p>}
+        ) : <p className="mt-4 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">No competitions here yet.</p>}
       </div>
     </div>
   );

@@ -19,8 +19,11 @@ after(async () => api.close());
 describe('local competitions', () => {
   let org: { token: string; id: string };
   let slug = '';
-  test('a member creates a competition with teams; it is listed under its type, with no invented results', async () => {
-    org = await api.register(`org${stamp}`);
+  test('members cannot create competitions; the team can, and it is listed under its type with teams; it is listed under its type, with no invented results', async () => {
+    const member = await api.register(`org${stamp}`);
+    const refused = await req('POST', '/community/sports/competitions', member.token, { name: `Member Cup ${stamp}`, kind: 'KNOCKOUT_CUP', teams: ['A', 'B'] });
+    assert.equal(refused.status, 403, 'members cannot create competitions or add teams');
+    org = { token: admin, id: '' };
     const made = await req('POST', '/community/sports/competitions', org.token, { name: `Arusha Community Cup ${stamp}`, kind: 'KNOCKOUT_CUP', countryCode: 'TZ', region: 'Arusha', teams: ['Njiro FC', 'Kijenge Stars', 'Sakina United', 'Njiro FC'] });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     slug = made.body.slug;
