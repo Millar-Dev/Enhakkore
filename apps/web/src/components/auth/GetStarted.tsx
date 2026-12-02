@@ -114,26 +114,27 @@ export function GetStarted() {
         <div className="pt-1 text-center">
           <h1 className="sr-only">Get Started</h1>
           <section aria-labelledby="where-title" className={`mt-3 rounded-[1.25rem] p-3 text-left ${GLASS}`}>
-            <h2 id="where-title" className="text-[0.9rem] font-bold">Where are you? <span className="font-normal text-white/55">We show what’s around you first.</span></h2>
+            <h2 id="where-title" className="text-[0.9rem] font-bold">Where are you? <span className="font-normal text-white/55">Optional. If you choose, we show what’s around you first.</span></h2>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={useCurrentLocation} disabled={locating === 'busy'} className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full bg-white/[0.12] px-3 text-[0.8125rem] font-semibold text-white ring-1 ring-white/15 hover:bg-white/[0.18] disabled:opacity-70">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden className="shrink-0"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
                 <span className="truncate">{locating === 'busy' ? 'Finding you…' : 'Use my location'}</span>
               </button>
               <Select aria-label="Country" value={place.country} onChange={(e) => { setPlace({ country: e.target.value, city: '' }); setLocating('idle'); }} className="h-11 w-full rounded-full bg-white/[0.06] px-4 text-[0.8125rem] font-semibold text-white ring-1 ring-white/15">
-                <option value="">Choose country</option>
+                <option value="">Choose country (optional)</option>
                 {COUNTRIES.map((c) => <option key={c.code} value={c.name}>{c.name}</option>)}
               </Select>
             </div>
             <p role="status" className="mt-1.5 min-h-[1rem] text-center text-[0.72rem] leading-tight text-white/70">
               {locating === 'found' && `📍 Found you: ${[place.city, place.country].filter(Boolean).join(', ')}`}
-              {locating === 'denied' && 'Location is off. Turn it on in your settings, or choose your country.'}
-              {locating === 'failed' && 'Your location could not be found. Choose your country.'}
+              {locating === 'denied' && 'Location is off. Choose your country, or skip this.'}
+              {locating === 'failed' && 'Your location could not be found. Choose your country, or skip this.'}
+              {locating === 'idle' && !place.country && 'You can skip this and choose later in your profile.'}
             </p>
           </section>
           <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-1.5 rounded-full bg-white" /><span className="h-1.5 w-1.5 rounded-full bg-white/30" /></div>
           <button type="button" onClick={getStarted} disabled={saving} className={CONTINUE}>
-            <span>{saving ? 'Saving…' : 'Continue'}</span>
+            <span>{saving ? 'Saving…' : place.country ? 'Continue' : 'Skip and continue'}</span>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="absolute right-5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           </button>
         </div>

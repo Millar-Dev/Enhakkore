@@ -175,7 +175,7 @@ export const TZ_INSTITUTIONS: { name: string; short: string }[] = [
 ];
 
 /** Stable keys: worldwide communities and Tanzanian course communities. */
-export const globalKey = (kind: 'GAME' | 'ENT', key: string) => `GLOBAL:${kind}:${key}`;
+export const globalKey = (kind: 'GAME' | 'ENT' | 'COURSE', key: string) => `GLOBAL:${kind}:${key}`;
 export const courseKey = (course: string) => `COURSE:TZ:${course.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
 
 /**
@@ -226,4 +226,23 @@ export const ONBOARDING_INTERESTS: { title: string; items: { name: string; emoji
     { name: 'Tech & coding', emoji: '💻', tone: '#0f172a', match: ['computer', 'tech', 'coding'] },
     { name: 'Volunteering', emoji: '🤝', tone: '#15803d', match: ['volunteer', 'impact'] },
   ] },
+];
+
+/**
+ * Learning & Skills → Health Courses and Business Courses: one worldwide
+ * community per course, for students and graduates everywhere. They start
+ * with no groups; members create the groups they need (a college, a year,
+ * an exam).
+ */
+export const GLOBAL_COURSES: { category: 'Health Courses' | 'Business Courses'; photo: string; courses: string[] }[] = [
+  {
+    category: 'Health Courses',
+    photo: 'medical students',
+    courses: ['Medicine', 'Nursing & Midwifery', 'Pharmacy', 'Clinical Medicine', 'Medical Laboratory Sciences', 'Dentistry', 'Public Health', 'Radiography & Medical Imaging', 'Physiotherapy', 'Environmental Health', 'Nutrition & Dietetics', 'Optometry', 'Anaesthesia', 'Health Records & Information'],
+  },
+  {
+    category: 'Business Courses',
+    photo: 'business students lecture',
+    courses: ['Accounting', 'Banking & Finance', 'Business Administration', 'Procurement & Supply Chain', 'Marketing', 'Digital Marketing', 'Human Resource Management', 'Economics', 'Tax Management', 'Insurance & Risk Management', 'Entrepreneurship', 'Project Management', 'Actuarial Science', 'Office Management & Secretarial'],
+  },
 ];

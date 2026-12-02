@@ -1,4 +1,4 @@
-import { COURSE_COMMUNITY_GROUPS, GAME_COMMUNITY_GROUPS, GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey, slugify, type GlobalGroupSpec } from '@enhakkore/shared';
+import { COURSE_COMMUNITY_GROUPS, GAME_COMMUNITY_GROUPS, GLOBAL_COURSES, GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey, slugify, type GlobalGroupSpec } from '@enhakkore/shared';
 import { shortCode } from '../lib/ids';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -65,6 +65,21 @@ async function plan(): Promise<Planned[]> {
       categoryId: (await category(spec.category))?.id ?? null, countryId: null, scope: 'GLOBAL', coverImage: null, coverCredit: null,
       photo: spec.photo, tags: spec.tags, groups: spec.groups,
     });
+  }
+  // Learning & Skills: Health Courses and Business Courses, one worldwide community per course, no groups.
+  for (const field of GLOBAL_COURSES) {
+    const categoryId = (await category(field.category))?.id ?? null;
+    if (!categoryId) continue; // made by the bootstrap; picked up on a later run
+    for (const course of field.courses) {
+      out.push({
+        key: globalKey('COURSE', slugify(course)),
+        name: course,
+        summary: `${course} students, graduates and professionals worldwide: ask questions, share notes and opportunities.`,
+        description: `${course} is a worldwide community run by Enhakkore under ${field.category}. Join, then create a group for your college, your year or your exam.`,
+        categoryId, countryId: null, scope: 'GLOBAL', coverImage: null, coverCredit: null,
+        photo: `${course} ${field.photo}`, tags: ['course', 'study', field.category.toLowerCase(), course.toLowerCase()], groups: [],
+      });
+    }
   }
   const tz = await prisma.country.findFirst({ where: { code: 'TZ' }, select: { id: true } });
   const study = await category('Study Groups');

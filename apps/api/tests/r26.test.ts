@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey } from '@enhakkore/shared';
+import { GLOBAL_COURSES, GLOBAL_ENTERTAINMENT, TZ_COURSE_SECTORS, courseKey, globalKey, slugify } from '@enhakkore/shared';
 import { resetGamingMembersCache } from '../src/services/gamingUnlock';
 import { runGlobalCommunitiesOnce } from '../src/services/globalCommunities';
 import { getSettings, saveSettingsGroup } from '../src/services/settings';
@@ -34,6 +34,21 @@ describe('R26 worldwide and course communities', () => {
     const again = await runGlobalCommunitiesOnce(40);
     assert.equal(again.created, 0);
     assert.equal(again.groups, 0);
+  });
+
+  test('Learning & Skills has Health Courses and Business Courses, one worldwide community per course and no groups', async () => {
+    for (const field of GLOBAL_COURSES) {
+      const cat = await prisma.category.findFirst({ where: { slug: slugify(field.category) } });
+      assert.ok(cat, field.category);
+      for (const course of field.courses) {
+        const c = await prisma.community.findUnique({ where: { defaultKey: globalKey('COURSE', slugify(course)) }, include: { _count: { select: { groups: true, members: true } } } });
+        assert.ok(c, course);
+        assert.equal(c!.categoryId, cat!.id);
+        assert.equal(c!.scope, 'GLOBAL');
+        assert.equal(c!._count.groups, 0);
+        assert.ok(c!._count.members <= 1);
+      }
+    }
   });
 
   test('entertainment has one worldwide community per main category, including Swahili entertainment, with no invented members', async () => {

@@ -38,7 +38,7 @@ export const EXPERIENCE_CATEGORIES = [
     blurb: 'Study groups, languages, tech, careers and workshops.',
     accent: '#0284c7',
     gradient: 'from-[#0ea5e9] to-[#1d4ed8]',
-    subcategories: ['Study Groups', 'Languages', 'Tech & Coding', 'Business & Careers', 'Workshops', 'Book Clubs', 'Talks & Seminars'],
+    subcategories: ['Study Groups', 'Health Courses', 'Business Courses', 'Languages', 'Tech & Coding', 'Business & Careers', 'Workshops', 'Book Clubs', 'Talks & Seminars'],
   },
   {
     key: 'EVENTS',
