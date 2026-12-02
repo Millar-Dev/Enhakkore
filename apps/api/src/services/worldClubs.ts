@@ -1,4 +1,4 @@
-import { slugify } from '@enhakkore/shared';
+import { TOP_CLUBS, TOP_CLUB_SOURCE_SPORT, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { shortCode } from '../lib/ids';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
@@ -115,7 +115,12 @@ export async function importTeam(t: SdbTeam, owner: string, s: State) {
       : await prisma.club.create({ data: { ...data, slug, name: t.strTeam, logoUrl, createdById: owner } });
     s.clubs += 1;
   }
-  if (await prisma.community.findFirst({ where: { clubId: club.id, kind: 'COMMUNITY', scope: 'GLOBAL' }, select: { id: true } })) return;
+  if (await ensureClubCommunity(club, owner, sportId)) s.communities += 1;
+}
+
+/** The single worldwide fan community of a club (created once). Returns true when it was created now. */
+async function ensureClubCommunity(club: { id: string; name: string; leagueName: string | null; logoUrl: string | null }, owner: string, sportId: string) {
+  if (await prisma.community.findFirst({ where: { clubId: club.id, kind: 'COMMUNITY', scope: 'GLOBAL' }, select: { id: true } })) return false;
   const name = `${club.name} Fans Worldwide`;
   let slug = slugify(name);
   if (await prisma.community.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
@@ -127,8 +132,63 @@ export async function importTeam(t: SdbTeam, owner: string, s: State) {
       members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } },
     },
   });
-  s.communities += 1;
+  return true;
 }
+
+/**
+ * The world's big clubs (shared TOP_CLUBS) — each gets its club record and
+ * exactly one worldwide community straight away, without waiting for the
+ * league-by-league import. Badges are filled in afterwards by fillTopClubLogos.
+ */
+export async function ensureTopClubs() {
+  const owner = await ownerAccount().catch(() => null);
+  if (!owner) return { clubs: 0, communities: 0 };
+  let made = 0;
+  for (const [i, t] of TOP_CLUBS.entries()) {
+    const sportId = await sportCategory(TOP_CLUB_SOURCE_SPORT[t.sport]);
+    let club = await prisma.club.findFirst({ where: { name: t.name, OR: [{ sportId }, { sportId: null }] } }) ?? (t.search ? await prisma.club.findFirst({ where: { name: t.search, sportId } }) : null);
+    if (club) {
+      club = await prisma.club.update({ where: { id: club.id }, data: { topRank: i + 1, status: 'PUBLISHED', sportId: club.sportId ?? sportId, leagueName: club.leagueName ?? t.league, countryId: club.countryId ?? (await countryId(t.country)) } });
+    } else {
+      let slug = slugify(t.name);
+      if (await prisma.club.findUnique({ where: { slug } })) slug = `${slug}-${slugify(t.sport)}`;
+      if (await prisma.club.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
+      club = await prisma.club.create({ data: { slug, name: t.name, sportId, countryId: await countryId(t.country), leagueName: t.league, topRank: i + 1, status: 'PUBLISHED', createdById: owner } });
+    }
+    if (await ensureClubCommunity(club, owner, sportId)) made += 1;
+  }
+  return { clubs: TOP_CLUBS.length, communities: made };
+}
+
+/** Fetches badges for big clubs that have none yet (a few per run), stores them with us, and uses them as community covers. */
+export async function fillTopClubLogos(limit = 8) {
+  const rows = await prisma.club.findMany({ where: { topRank: { not: null }, logoUrl: null }, orderBy: { topRank: 'asc' }, take: limit });
+  let filled = 0;
+  for (const c of rows) {
+    const t = TOP_CLUBS[c.topRank! - 1];
+    if (!t || t.name !== c.name) continue;
+    try {
+      const r = await getJson<{ teams?: SdbTeam[] | null }>(`searchteams.php?t=${encodeURIComponent(t.search ?? t.name)}`);
+      const want = TOP_CLUB_SOURCE_SPORT[t.sport];
+      const hit = (r.teams ?? []).find((x) => x.strSport === want);
+      const badge = hit && (hit.strBadge || hit.strTeamBadge || hit.strLogo);
+      if (!hit || !badge) continue;
+      const logoUrl = await storeLogo(badge, c.slug);
+      if (!logoUrl) continue;
+      const externalId = `thesportsdb:${hit.idTeam}`;
+      const taken = await prisma.club.findUnique({ where: { externalId }, select: { id: true } });
+      await prisma.club.update({ where: { id: c.id }, data: { logoUrl, ...(taken ? {} : { externalId }), founded: c.founded ?? (Number(hit.intFormedYear) || null), stadium: c.stadium ?? (hit.strStadium || null) } });
+      await prisma.community.updateMany({ where: { clubId: c.id, scope: 'GLOBAL', coverImage: null }, data: { coverImage: logoUrl } });
+      filled += 1;
+    } catch (e) {
+      console.warn(`[clubs] badge for ${c.name}: ${(e as Error).message}`);
+    }
+  }
+  return filled;
+}
+
+/** Leagues of the big clubs go first in the worldwide import. */
+const PRIORITY = /English Premier League|Spanish La Liga|Italian Serie A|German Bundesliga|French Ligue 1|NBA|Dutch Eredivisie|Portuguese Primeira|Scottish Premier|Turkish Super|Egyptian Premier|South African Premier|Tanzanian|Kenyan Premier|Brazilian Serie A|Argentin|Mexican|American Major League Soccer|Saudi|NFL|MLB|NHL|EuroLeague|Indian Premier League/i;
 
 /** Imports the teams of a few leagues. Safe to run any time: every club has a stable source id. */
 export async function runWorldClubsOnce(leagues = 3) {
@@ -139,6 +199,7 @@ export async function runWorldClubsOnce(leagues = 3) {
     if (!s.loaded) {
       const all = await getJson<{ leagues?: { idLeague: string; strLeague: string; strSport: string }[] }>('all_leagues.php');
       s.queue = (all.leagues ?? []).filter((l) => s.sports.includes(l.strSport) && !/^_/.test(l.strLeague)).map((l) => ({ id: l.idLeague, name: l.strLeague, sport: l.strSport }));
+      s.queue.sort((a, b) => Number(PRIORITY.test(b.name)) - Number(PRIORITY.test(a.name)));
       s.loaded = true;
     }
     for (let i = 0; i < leagues && s.queue.length; i++) {
@@ -156,4 +217,12 @@ export async function runWorldClubsOnce(leagues = 3) {
   await writeJsonSetting(KEY, s);
   if (s.lastError) console.warn(`[clubs] ${s.lastError}`);
   return s;
+}
+
+let topTimer: NodeJS.Timeout | null = null;
+/** Creates the big clubs' communities shortly after start, then keeps filling their badges until all have one. */
+export function startTopClubs() {
+  if (topTimer) return;
+  setTimeout(() => void ensureTopClubs().then(() => fillTopClubLogos()).catch((e) => console.error('[clubs]', e)), 20_000);
+  topTimer = setInterval(() => void fillTopClubLogos().then((n) => { if (n === 0 && topTimer) { void prisma.club.count({ where: { topRank: { not: null }, logoUrl: null } }).then((left) => { if (!left && topTimer) { clearInterval(topTimer); topTimer = null; } }); } }).catch((e) => console.error('[clubs]', e)), 3 * 60_000);
 }

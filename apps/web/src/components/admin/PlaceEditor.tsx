@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ATTRACTION_FEATURES, CUISINES, FOOD_FEATURES, LANGUAGES, LISTING_KIND_LABEL, MEALS, NIGHTLIFE_FEATURES, PLACE_PAYMENT_METHODS, ROOM_AMENITIES, ROOM_KINDS,
+  ATTRACTION_FEATURES, CUISINES, EXPLORE_SECTIONS, FOOD_FEATURES, LANGUAGES, LISTING_KIND_LABEL, MEALS, NIGHTLIFE_FEATURES, PLACE_PAYMENT_METHODS, ROOM_AMENITIES, ROOM_KINDS,
   STAY_FACILITIES, VENUE_EVENTS, VENUE_FEATURES, listingKindOf, reserveMessage, roomsOf, whatsappLink, type ListingKind, type ResourceDef, type Room,
 } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
@@ -13,6 +13,7 @@ import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Field, LookupProvider, useLookups } from './Fields';
+import { Picker } from './Picker';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -30,7 +31,10 @@ export function PlaceEditor({ resource, id }: { resource: ResourceDef; id?: stri
   );
 }
 
-const CURRENCIES = ['TZS', 'USD', 'KES', 'UGX', 'RWF', 'NGN', 'ZAR', 'EUR', 'GBP'];
+const CURRENCIES = ['TZS', 'USD', 'KES', 'UGX', 'RWF', 'NGN', 'ZAR', 'EUR', 'GBP', 'AED', 'INR', 'CNY', 'JPY', 'CAD', 'AUD', 'EGP', 'MAD', 'GHS', 'ETB', 'ZMW', 'MWK', 'MZN', 'BWP', 'NAD', 'XOF', 'XAF', 'SAR', 'QAR', 'TRY', 'BRL', 'MXN', 'CHF'];
+/** Booking and rental sites: their pages are never read or copied, the link is only kept as where guests book. */
+const BOOKING_SITES = /(^|\.)(booking\.com|airbnb\.[a-z.]+|expedia\.[a-z.]+|hotels\.com|agoda\.com|vrbo\.com|tripadvisor\.[a-z.]+)$/i;
+interface LinkInfo { kind: string; name: string | null; description: string | null; phone: string | null; email: string | null; website: string | null; address: string | null; latitude: number | null; longitude: number | null; openingHours: { days: string; hours: string }[]; menuUrl: string | null; socials: { label: string; url: string }[]; notes: string[]; city: string | null; area: string | null; countryCode: string | null }
 const label = 'grid gap-1.5 text-[0.8125rem] font-semibold text-ink-soft';
 const input = 'field';
 
@@ -39,6 +43,18 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
   const { user } = useSession();
   const { categories } = useLookups();
   const [v, setV] = useState<Record<string, any> | null>(id ? null : { bookingMode: 'WHATSAPP', facilities: [], amenities: [], roomTypes: [], gallery: [], socials: [], openingHours: [], details: {}, status: 'DRAFT', infoSource: 'BUSINESS_SUBMITTED' });
+  // “Add a place → Hotels” on the Explore desk opens the form with that type chosen.
+  useEffect(() => {
+    if (id) return;
+    const start = new URLSearchParams(window.location.search).get('category');
+    if (start) setV((cur) => (cur && !cur.categoryId ? { ...cur, categoryId: start } : cur));
+  }, [id]);
+  const { countries } = useLookups();
+  const [where, setWhere] = useState<'link' | 'coords' | 'manual'>('link');
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkMsg, setLinkMsgRaw] = useState<{ ok: boolean; text: string; notes?: string[]; at: 'top' | 'loc' } | null>(null);
+  const msgAt = useRef<'top' | 'loc'>('top');
+  const setLinkMsg = (m: { ok: boolean; text: string; notes?: string[] } | null) => setLinkMsgRaw(m ? { ...m, at: msgAt.current } : null);
   const [row, setRow] = useState<Record<string, any> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -61,8 +77,64 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
 
   const set = (patch: Record<string, any>) => { setV((cur) => ({ ...cur!, ...patch })); setDirty(true); };
   const setD = (patch: Record<string, any>) => setV((cur) => { setDirty(true); return { ...cur!, details: { ...(cur!.details ?? {}), ...patch } }; });
+
+  /** Reads a pasted link (or a pin) and fills only the empty parts of the form. Nothing is saved until you save. */
+  const fillFrom = async (raw: string, opts: { pinOnly?: boolean } = {}) => {
+    const text = raw.trim();
+    if (!text) return;
+    msgAt.current = opts.pinOnly ? 'loc' : 'top';
+    setLinkMsg(null);
+    const pin = /^(-?\d{1,2}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)$/.exec(text);
+    let url: URL | null = null;
+    try { url = new URL(pin ? `https://www.google.com/maps?q=${pin[1]},${pin[2]}` : /^https?:\/\//i.test(text) ? text : `https://${text}`); } catch { setLinkMsg({ ok: false, text: 'That is not a link or a “latitude, longitude” pin.' }); return; }
+    if (BOOKING_SITES.test(url.hostname)) {
+      set({ bookingUrl: url.href.split('?')[0], bookingMode: 'EXTERNAL' });
+      setLinkMsg({ ok: true, text: 'Saved as the place’s booking link: guests who tap Reserve go there.', notes: ['Booking and rental sites are not read or copied — their listings, prices and photos belong to them. Type the rooms and prices the place gives you, and add your own photos.'] });
+      return;
+    }
+    setLinkBusy(true);
+    try {
+      const r = await api.post<LinkInfo>('/cc/places-import/read-link', { url: url.href });
+      const cur = v ?? {};
+      const patch: Record<string, any> = {};
+      const fill = (key: string, val: unknown) => { if (val != null && val !== '' && (cur[key] == null || cur[key] === '' || (Array.isArray(cur[key]) && cur[key].length === 0))) patch[key] = val; };
+      if (r.latitude != null && r.longitude != null) { patch.latitude = r.latitude; patch.longitude = r.longitude; }
+      fill('address', r.address); fill('area', r.area);
+      if (!opts.pinOnly) {
+        fill('name', r.name); fill('summary', r.description?.slice(0, 200)); fill('description', r.description);
+        fill('phone', r.phone); fill('email', r.email); fill('website', r.website); fill('menuUrl', r.menuUrl);
+        fill('openingHours', r.openingHours.length ? r.openingHours : null);
+        if (r.socials.length) patch.socials = [...(cur.socials ?? []), ...r.socials.filter((s) => !(cur.socials ?? []).some((x: { url: string }) => x.url === s.url))];
+      }
+      const filled: string[] = [];
+      if (r.countryCode) {
+        const country = countries.find((c) => c.code?.toUpperCase() === r.countryCode!.toUpperCase());
+        if (country && !cur.countryId) { patch.countryId = country.id; filled.push(country.name); }
+        const cid = patch.countryId ?? cur.countryId;
+        if (cid && r.city && !cur.cityId) {
+          const cities = await api.get<{ id: string; name: string }[]>(`/cc/lookup/cities?countryId=${cid}`).catch(() => []);
+          const hit = cities.find((c) => c.name.toLowerCase() === r.city!.toLowerCase());
+          if (hit) { patch.cityId = hit.id; filled.push(hit.name); } else filled.push(`${r.city} (choose it in City below)`);
+        }
+      }
+      set(patch);
+      const what = Object.keys(patch).filter((k) => !['latitude', 'longitude', 'countryId', 'cityId'].includes(k));
+      setLinkMsg({ ok: true, text: [patch.latitude != null ? `Pin set at ${Number(patch.latitude).toFixed(5)}, ${Number(patch.longitude).toFixed(5)}` : null, filled.length ? filled.join(', ') : null, what.length ? `Filled: ${what.join(', ')}` : null].filter(Boolean).join(' · ') || 'Nothing new to fill — the form already has these details.', notes: r.notes });
+    } catch (e) {
+      setLinkMsg({ ok: false, text: e instanceof ApiError ? e.message : 'That link could not be read.' });
+    } finally { setLinkBusy(false); }
+  };
   const placeCats = useMemo(() => categories.filter((c) => c.kind === 'PLACE' && c.status !== 'ARCHIVED'), [categories]);
   const cat = placeCats.find((c) => c.id === v?.categoryId);
+  const [pickType, setPickType] = useState(false);
+  const catGroups = useMemo(() => {
+    const out = new Map<string, typeof placeCats>();
+    for (const c of placeCats) {
+      const label = EXPLORE_SECTIONS.find((x) => x.key === (c.section ?? c.group))?.label ?? c.group ?? 'Other';
+      out.set(label, [...(out.get(label) ?? []), c]);
+    }
+    return [...out.entries()];
+  }, [placeCats]);
   const kind: ListingKind = cat ? listingKindOf({ name: cat.name, section: cat.section ?? cat.group }) : 'OTHER';
   const fieldDef = (name: string) => resource.fields.find((f) => f.name === name)!;
   const F = (name: string) => <Field key={name} field={{ ...fieldDef(name), required: false }} value={v?.[name]} onChange={(next) => set({ [name]: next })} siblings={v ?? {}} errors={errors} path={name} />;
@@ -107,14 +179,34 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
   return (
     <div className="mx-auto max-w-3xl space-y-5 pb-32">
       <Panel title="What are you listing?">
-        <div className="flex flex-wrap gap-2">
-          {placeCats.map((c) => (
-            <button key={c.id} type="button" onClick={() => set({ categoryId: c.id })} aria-pressed={v.categoryId === c.id} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${v.categoryId === c.id ? 'border-acacia-600 bg-acacia-600 text-white' : 'border-line bg-white text-ink hover:border-acacia-600'}`}>
-              {c.icon ? <span aria-hidden>{c.icon}</span> : null}{c.name}
-            </button>
-          ))}
-        </div>
+        {cat && !pickType ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-acacia-600 px-4 text-sm font-semibold text-white">{cat.icon ? <span aria-hidden>{cat.icon}</span> : null}{cat.name}</span>
+            <button type="button" className="text-sm font-semibold text-acacia-700 underline" onClick={() => setPickType(true)}>Change</button>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {catGroups.map(([section, list]) => (
+              <div key={section}>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">{section}</p>
+                <div className="flex flex-wrap gap-2">
+                  {list.map((c) => (
+                    <button key={c.id} type="button" onClick={() => { set({ categoryId: c.id }); setPickType(false); }} aria-pressed={v.categoryId === c.id} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${v.categoryId === c.id ? 'border-acacia-600 bg-acacia-600 text-white' : 'border-line bg-white text-ink hover:border-acacia-600'}`}>
+                      {c.icon ? <span aria-hidden>{c.icon}</span> : null}{c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {cat && <p className="mt-3 text-sm text-ink-muted">The form below shows what matters for a <strong>{LISTING_KIND_LABEL[kind].toLowerCase()}</strong>.</p>}
+      </Panel>
+
+      <Panel title="Fill from a link (optional)">
+        <LinkBox busy={linkBusy} onRead={(t) => fillFrom(t)} placeholder="Google Maps, the place’s website, Instagram, Booking.com or Airbnb link" />
+        <p className="mt-2 text-xs text-ink-muted">Google Maps gives the pin, name and address. The place’s own website can give phone, email, hours and description. Booking.com and Airbnb links are kept as the booking link only. Only empty boxes are filled; check everything before saving.</p>
+        {linkMsg?.at === 'top' && <LinkResult msg={linkMsg} />}
       </Panel>
 
       <Panel title="Basics">
@@ -130,23 +222,53 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
       </Panel>
 
       <Panel title="Location">
+        <div role="tablist" aria-label="How to give the location" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-[#f1f4f7] p-1 text-sm font-semibold">
+          {([['link', '🔗 Map link'], ['coords', '📍 Coordinates'], ['manual', '✍️ Type it']] as const).map(([k, l]) => (
+            <button key={k} type="button" role="tab" aria-selected={where === k} onClick={() => setWhere(k)} className={`min-h-10 rounded-xl px-2 ${where === k ? 'bg-white text-acacia-700 shadow-sm' : 'text-ink-muted'}`}>{l}</button>
+          ))}
+        </div>
+        {where === 'link' && (
+          <div className="mb-4">
+            <LinkBox busy={linkBusy} onRead={(t) => fillFrom(t, { pinOnly: true })} placeholder="Paste a Google Maps link (short links from the phone work too)" />
+            <p className="mt-2 text-xs text-ink-muted">In Google Maps tap the place → Share → Copy link, then paste it here. The pin, address, city and country are filled for you.</p>
+          </div>
+        )}
+        {where === 'coords' && (
+          <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+            <label className={label}>Latitude<input className={input} inputMode="decimal" value={v.latitude ?? ''} placeholder="-3.3869" onChange={(e) => set({ latitude: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) })} /></label>
+            <label className={label}>Longitude<input className={input} inputMode="decimal" value={v.longitude ?? ''} placeholder="36.6830" onChange={(e) => set({ longitude: e.target.value === '' ? null : Number(e.target.value.replace(',', '.')) })} /></label>
+            <div className="flex gap-2">
+              <button type="button" className={btn.secondary} disabled={linkBusy} onClick={() => navigator.geolocation?.getCurrentPosition((p) => { set({ latitude: Number(p.coords.latitude.toFixed(6)), longitude: Number(p.coords.longitude.toFixed(6)) }); void fillFrom(`${p.coords.latitude},${p.coords.longitude}`, { pinOnly: true }); }, () => { msgAt.current = 'loc'; setLinkMsg({ ok: false, text: 'Your location could not be read. Allow location for this site, or type the numbers.' }); }, { enableHighAccuracy: true, timeout: 15000 })}>Use where I am</button>
+              <button type="button" className={btn.secondary} disabled={linkBusy || v.latitude == null || v.longitude == null} onClick={() => fillFrom(`${v.latitude},${v.longitude}`, { pinOnly: true })}>{linkBusy ? 'Finding…' : 'Find address'}</button>
+            </div>
+            <p className="text-xs text-ink-muted sm:col-span-3">You can also paste both at once, like “-3.3869, 36.6830”, into the Map link tab.</p>
+          </div>
+        )}
+        {where !== 'manual' && linkMsg?.at === 'loc' && <div className="mb-4"><LinkResult msg={linkMsg} /></div>}
         <div className="grid gap-4 sm:grid-cols-2">
           {F("countryId")}
           {F("cityId")}
-          <label className={label}>Area / neighbourhood<input className={input} value={v.area ?? ''} onChange={(e) => set({ area: e.target.value })} /></label>
-          <label className={label}>Address<input className={input} value={v.address ?? ''} onChange={(e) => set({ address: e.target.value })} /></label>
-          <label className={`${label} sm:col-span-2`}>Map pin (paste a Google Maps link or “latitude, longitude”)
-            <input className={input} placeholder="-3.3869, 36.6830" defaultValue={v.latitude && v.longitude ? `${v.latitude}, ${v.longitude}` : ''} onBlur={(e) => { const m = e.target.value.match(/(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/); if (m) set({ latitude: Number(m[1]), longitude: Number(m[2]) }); }} />
-          </label>
+          <label className={label}>Area / neighbourhood<input className={input} value={v.area ?? ''} onChange={(e) => set({ area: e.target.value })} placeholder="e.g. Njiro" /></label>
+          <label className={label}>Street address<input className={input} value={v.address ?? ''} onChange={(e) => set({ address: e.target.value })} placeholder="Street, building, landmark" /></label>
+          {where === 'manual' && <label className={`${label} sm:col-span-2`}>Directions or landmark<input className={input} value={d.directions ?? ''} onChange={(e) => setD({ directions: e.target.value })} placeholder="e.g. Opposite the Clock Tower, 2nd floor" /></label>}
         </div>
+        {v.latitude != null && v.longitude != null && !Number.isNaN(v.latitude) && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+            <span className="font-semibold text-safari-700">📍 Pin: {Number(v.latitude).toFixed(5)}, {Number(v.longitude).toFixed(5)}</span>
+            <a className="font-semibold text-acacia-700 underline" href={`https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=17/${v.latitude}/${v.longitude}`} target="_blank" rel="noreferrer">Check on the map ↗</a>
+            <button type="button" className="text-ink-muted underline" onClick={() => set({ latitude: null, longitude: null })}>Remove pin</button>
+          </p>
+        )}
       </Panel>
 
       {kind === 'STAY' && (
         <>
           <Panel title="Property">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className={label}>Star rating<select className={input} value={d.stars ?? ''} onChange={(e) => setD({ stars: e.target.value })}><option value="">Not rated</option>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{'★'.repeat(n)}</option>)}</select></label>
+              <label className={label}>Star rating<Picker ariaLabel="Star rating" value={d.stars ? String(d.stars) : ''} emptyLabel="Not rated" placeholder="Not rated" options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: `${'★'.repeat(n)}  ${n} star${n > 1 ? 's' : ''}` }))} onChange={(stars) => setD({ stars })} /></label>
               <label className={label}>Price range<input className={input} value={v.priceRange ?? ''} onChange={(e) => set({ priceRange: e.target.value })} placeholder="e.g. From TZS 80,000 per night" /></label>
+              <label className={label}>Total number of rooms<input className={input} inputMode="numeric" value={d.totalRooms ?? ''} onChange={(e) => setD({ totalRooms: e.target.value.replace(/\D/g, '') })} placeholder="e.g. 24" /></label>
+              <label className={label}>Floors / buildings<input className={input} value={d.floors ?? ''} onChange={(e) => setD({ floors: e.target.value })} placeholder="e.g. 3 floors, 6 cottages" /></label>
             </div>
             <p className="mt-4 text-sm font-semibold text-ink-soft">Facilities</p>
             <Chips options={STAY_FACILITIES} value={v.facilities ?? []} onChange={(facilities) => set({ facilities })} />
@@ -226,14 +348,14 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className={`${label} sm:col-span-2`}>The place’s WhatsApp number (reservations go here)<input className={input} inputMode="tel" value={v.whatsapp ?? ''} onChange={(e) => set({ whatsapp: e.target.value })} placeholder="+255 7xx xxx xxx" /></label>
           <label className={`${label} sm:col-span-2`}>When a guest taps Reserve
-            <select className={input} value={v.bookingMode ?? 'WHATSAPP'} onChange={(e) => set({ bookingMode: e.target.value })}>
-              <option value="WHATSAPP">Open the place’s own WhatsApp</option>
-              <option value="EXTERNAL">Open their booking website</option>
-              <option value="ENQUIRY">Send a request through Enhakkore</option>
-              <option value="NONE">No reservations</option>
-            </select>
+            <Picker ariaLabel="When a guest taps Reserve" value={v.bookingMode ?? 'WHATSAPP'} onChange={(bookingMode) => set({ bookingMode })} options={[
+              { value: 'WHATSAPP', label: 'Open the place’s own WhatsApp', icon: '💬' },
+              { value: 'EXTERNAL', label: 'Open their booking website (Booking.com, Airbnb, own site)', icon: '🔗' },
+              { value: 'ENQUIRY', label: 'Send a request through Enhakkore', icon: '📨' },
+              { value: 'NONE', label: 'No reservations', icon: '⛔' },
+            ]} />
           </label>
-          {v.bookingMode === 'EXTERNAL' && <label className={`${label} sm:col-span-2`}>Their booking link<input className={input} value={v.bookingUrl ?? ''} onChange={(e) => set({ bookingUrl: e.target.value })} /></label>}
+          {v.bookingMode === 'EXTERNAL' && <label className={`${label} sm:col-span-2`}>Their booking link<input className={input} value={v.bookingUrl ?? ''} onChange={(e) => set({ bookingUrl: e.target.value })} placeholder="https://www.booking.com/hotel/… or https://www.airbnb.com/rooms/…" /></label>}
           <label className={label}>Phone<input className={input} inputMode="tel" value={v.phone ?? ''} onChange={(e) => set({ phone: e.target.value })} /></label>
           <label className={label}>Email<input className={input} type="email" value={v.email ?? ''} onChange={(e) => set({ email: e.target.value })} /></label>
           <label className={`${label} sm:col-span-2`}>Website<input className={input} value={v.website ?? ''} onChange={(e) => set({ website: e.target.value })} placeholder="example.com" /></label>
@@ -277,6 +399,25 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
   );
 }
 
+function LinkBox({ busy, onRead, placeholder }: { busy: boolean; onRead: (text: string) => void; placeholder: string }) {
+  const [text, setText] = useState('');
+  return (
+    <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); onRead(text); }}>
+      <input className={`${input} min-w-0 flex-1`} value={text} onChange={(e) => setText(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData('text'); if (t) { e.preventDefault(); setText(t); onRead(t); } }} placeholder={placeholder} inputMode="url" aria-label={placeholder} />
+      <button type="submit" className={btn.primary} disabled={busy || !text.trim()}>{busy ? 'Reading…' : 'Fill'}</button>
+    </form>
+  );
+}
+
+function LinkResult({ msg }: { msg: { ok: boolean; text: string; notes?: string[] } }) {
+  return (
+    <div className={`mt-3 rounded-xl p-3 text-sm ${msg.ok ? 'bg-[#e9f9ef] text-[#1f5136]' : 'bg-[#fdeeee] text-danger'}`} role="status">
+      <p className="font-semibold">{msg.ok ? '✓ ' : ''}{msg.text}</p>
+      {msg.notes?.map((n) => <p key={n} className="mt-1 text-xs opacity-80">{n}</p>)}
+    </div>
+  );
+}
+
 function Chips({ options, value, onChange }: { options: string[]; value: string[]; onChange: (next: string[]) => void }) {
   const [other, setOther] = useState('');
   const all = [...options, ...value.filter((x) => !options.includes(x))];
@@ -292,7 +433,7 @@ function Chips({ options, value, onChange }: { options: string[]; value: string[
 }
 
 function Choice({ label: l, value, options, onChange }: { label: string; value?: string; options: string[]; onChange: (v: string) => void }) {
-  return <label className={label}>{l}<select className={input} value={value ?? ''} onChange={(e) => onChange(e.target.value)}><option value="">—</option>{options.map((o) => <option key={o}>{o}</option>)}</select></label>;
+  return <label className={label}>{l}<Picker ariaLabel={l} value={value ?? ''} emptyLabel="Not set" placeholder="Not set" options={options.map((o) => ({ value: o, label: o }))} onChange={onChange} /></label>;
 }
 
 function Hours({ value, onChange }: { value: { days: string; hours: string }[]; onChange: (v: { days: string; hours: string }[]) => void }) {
@@ -326,12 +467,12 @@ function RoomsEditor({ rooms, onChange }: { rooms: Room[]; onChange: (r: Room[])
             <button type="button" className="text-sm font-semibold text-danger" onClick={() => onChange(rooms.filter((_, j) => j !== i))}>Remove</button>
           </div>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className={label}>Room type<select className={input} value={r.kind ?? ''} onChange={(e) => upd(i, { kind: e.target.value, name: r.name || ROOM_KINDS.find((k) => k.value === e.target.value)?.label })}><option value="">Choose</option>{ROOM_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></label>
+            <label className={label}>Room type<Picker ariaLabel="Room type" value={r.kind ?? ''} placeholder="Choose" options={ROOM_KINDS.map((k) => ({ value: k.value, label: k.label }))} onChange={(kind) => upd(i, { kind, name: r.name || ROOM_KINDS.find((k) => k.value === kind)?.label })} /></label>
             <label className={label}>Room name<input className={input} value={r.name ?? ''} onChange={(e) => upd(i, { name: e.target.value })} placeholder="Deluxe Double with Garden View" /></label>
             <label className={label}>Beds<input className={input} value={r.beds ?? ''} onChange={(e) => upd(i, { beds: e.target.value })} placeholder="1 large double bed" /></label>
             <label className={label}>Guests<input className={input} inputMode="numeric" value={r.guests ?? ''} onChange={(e) => upd(i, { guests: num(e.target.value) })} /></label>
             <label className={label}>Price<input className={input} inputMode="decimal" value={r.price ?? ''} onChange={(e) => upd(i, { price: num(e.target.value) })} /></label>
-            <label className={label}>Currency<select className={input} value={r.currency ?? 'TZS'} onChange={(e) => upd(i, { currency: e.target.value })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className={label}>Currency<Picker ariaLabel="Currency" value={r.currency ?? 'TZS'} options={CURRENCIES.map((c) => ({ value: c, label: c }))} onChange={(currency) => upd(i, { currency })} /></label>
             <label className={label}>Price is<input className={input} value={r.priceNote ?? ''} onChange={(e) => upd(i, { priceNote: e.target.value })} placeholder="per night, breakfast included" /></label>
             <label className={label}>Size (m²)<input className={input} inputMode="numeric" value={r.sizeM2 ?? ''} onChange={(e) => upd(i, { sizeM2: num(e.target.value) })} /></label>
             <label className={label}>Number of these rooms<input className={input} inputMode="numeric" value={r.count ?? ''} onChange={(e) => upd(i, { count: num(e.target.value) })} /></label>
@@ -402,8 +543,8 @@ export function PhotoUploader({ photos, onChange, compact = false }: { photos: s
           <span className="text-2xl" aria-hidden>＋</span>{photos.length ? 'Add photos' : 'Add photos or drop them here'}
         </button>
       </div>
-      <input ref={ref} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => { if (e.target.files) void add(e.target.files); e.target.value = ''; }} />
-      {!compact && <p className="mt-2 text-xs text-ink-muted">Any photo format works (iPhone HEIC too). Photos are resized and sharpened automatically. The first photo is the cover.</p>}
+      <input ref={ref} type="file" accept="image/*,.heic,.heif,.bmp,.ico,.tif,.tiff,.svg,.avif,.jxl" multiple hidden onChange={(e) => { if (e.target.files) void add(e.target.files); e.target.value = ''; }} />
+      {!compact && <p className="mt-2 text-xs text-ink-muted">Any photo format works — JPG, PNG, WebP, iPhone HEIC, AVIF, GIF, TIFF, BMP, ICO and SVG. Photos are resized and sharpened automatically. The first photo is the cover.</p>}
     </div>
   );
 }

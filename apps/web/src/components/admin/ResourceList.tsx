@@ -57,6 +57,8 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
     const search = new URLSearchParams(window.location.search);
     const wanted = search.get('status');
     if (wanted && resource.statuses?.includes(wanted)) setStatus(wanted);
+    const term = search.get('q');
+    if (term) setQ(term);
     const extra: Record<string, string> = {};
     for (const name of resource.filters ?? []) {
       const value = search.get(name);

@@ -180,12 +180,15 @@ xpPublic.get(
       where: {
         kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, isDemo: false,
         ...(section || category ? { category: { ...(section ? { experienceSection: section } : {}), ...(category ? { slug: category } : {}) } } : {}),
-        ...(str(req.query.country) ? { OR: [{ country: { code: str(req.query.country)!.toUpperCase() } }, { scope: 'GLOBAL' }] } : {}),
+        // A country shows its own communities, worldwide topic communities, and the
+        // worldwide fan communities of that country's clubs (not every club in the world).
+        ...(str(req.query.country) && str(req.query.club) !== 'all' ? { OR: [{ country: { code: str(req.query.country)!.toUpperCase() } }, { scope: 'GLOBAL', clubId: null }, { scope: 'GLOBAL', club: { country: { code: str(req.query.country)!.toUpperCase() } } }] } : {}),
         ...(q ? { name: textContains(q) } : {}),
-        ...(str(req.query.club) ? { club: { OR: [{ id: str(req.query.club) }, { slug: str(req.query.club) }] } } : {}),
+        // club=all: the one worldwide community of every club (no country communities).
+        ...(str(req.query.club) === 'all' ? { clubId: { not: null }, scope: 'GLOBAL' } : str(req.query.club) ? { club: { OR: [{ id: str(req.query.club) }, { slug: str(req.query.club) }] } } : {}),
       },
       select: COMMUNITY_SELECT,
-      orderBy: [{ featured: 'desc' }, { official: 'desc' }, { name: 'asc' }],
+      orderBy: str(req.query.club) === 'all' ? [{ club: { topRank: { sort: 'asc', nulls: 'last' } } }, { name: 'asc' }] : [{ featured: 'desc' }, { clubId: { sort: 'asc', nulls: 'first' } }, { official: 'desc' }, { name: 'asc' }],
       // Paged for the continuous directory (?page=); the older callers get the first 120.
       skip: str(req.query.page) ? (Math.max(1, Number(req.query.page)) - 1) * Math.min(60, Number(req.query.pageSize) || 24) : 0,
       take: str(req.query.page) ? Math.min(60, Number(req.query.pageSize) || 24) + 1 : 120,
@@ -566,7 +569,7 @@ xpPublic.get(
   }),
 );
 
-/** Verified clubs only, filtered by country, sport and league. */
+/** Listed clubs (verified, imported or among the world's big clubs), filtered by country, sport and league. */
 xpPublic.get(
   '/xp/clubs',
   route(async (req, res) => {
@@ -574,9 +577,10 @@ xpPublic.get(
     const sport = str(req.query.sport);
     const q = str(req.query.q);
     const rows = await prisma.club.findMany({
-      where: { status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }], ...countryWhere(str(req.query.country)), ...(league ? { leagues: { some: { league: { slug: league } } } } : {}), ...(sport ? { sportId: sport } : {}), ...(q ? { name: textContains(q) } : {}) },
+      where: { status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }, { topRank: { not: null } }], ...countryWhere(str(req.query.country)), ...(league ? { leagues: { some: { league: { slug: league } } } } : {}), ...(sport ? { sportId: sport } : {}), ...(q ? { name: textContains(q) } : {}) },
       include: { country: { select: { name: true, code: true } }, leagues: { include: { league: { select: { slug: true, name: true, shortName: true } } } }, _count: { select: { communities: true } } },
-      orderBy: { name: 'asc' },
+      // The world's big clubs first, then the rest by name.
+      orderBy: [{ topRank: { sort: 'asc', nulls: 'last' } }, { name: 'asc' }],
       take: 200,
     });
     res.json({ items: rows.map((c) => ({ slug: c.slug, name: c.name, logoUrl: c.logoUrl, country: c.country?.name ?? null, countryCode: c.country?.code ?? null, leagues: c.leagues.map((l) => l.league), supporterCommunities: c._count.communities, href: `/experiences/clubs/${c.slug}` })) });
@@ -586,7 +590,7 @@ xpPublic.get(
 xpPublic.get(
   '/xp/clubs/:slug',
   route(async (req, res) => {
-    const c = await prisma.club.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }] }, include: { country: { select: { name: true, code: true } }, leagues: { include: { league: true } } } });
+    const c = await prisma.club.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED', OR: [{ verified: true }, { externalId: { not: null } }, { topRank: { not: null } }] }, include: { country: { select: { name: true, code: true } }, leagues: { include: { league: true } } } });
     if (!c) throw ApiError.notFound('That club is not listed.');
     const sport = c.sportId ? await prisma.category.findUnique({ where: { id: c.sportId }, select: { name: true } }) : null;
     const supporters = await prisma.community.findMany({ where: { clubId: c.id, status: 'PUBLISHED', parentId: null }, select: COMMUNITY_SELECT });

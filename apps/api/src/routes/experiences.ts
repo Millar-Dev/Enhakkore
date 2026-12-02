@@ -343,7 +343,8 @@ experiencesPublic.get(
         const text = `${row.name} ${row.summary ?? ''} ${row.category?.name ?? ''} ${row.subject ?? ''}`.toLowerCase();
         const interestHit = interests.some((interest) => text.includes(interest) || interest.includes((row.category?.name ?? '#').toLowerCase()));
         const cityHit = !!city && row.city?.name.toLowerCase() === city;
-        const score = (interestHit ? 2 : 0) + (cityHit ? 1 : 0) + (row.official ? 0.25 : 0);
+        // A topic's general community comes before the fan community of one club.
+        const score = (interestHit ? 2 : 0) + (cityHit ? 1 : 0) + (row.official ? 0.25 : 0) + (row.clubId ? 0 : 0.1);
         return { ...item, recommended: interestHit || cityHit, score };
       });
       items.sort((a, b) => b.score - a.score);

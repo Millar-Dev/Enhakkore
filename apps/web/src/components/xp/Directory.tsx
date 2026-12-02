@@ -158,7 +158,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
   const searchClubs = useCallback((term: string) => {
     void api.get<{ items: typeof clubs }>(`/public/xp/clubs${term ? `?q=${encodeURIComponent(term)}` : ''}`).then((r) => setClubList(r.items)).catch(() => undefined);
   }, []);
-  const clubOptions: Option[] = clubList.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡️</span> })); // eslint-disable-line @next/next/no-img-element
+  const clubOptions: Option[] = [{ value: 'all', label: 'Big clubs worldwide', icon: <span>🌍</span> }, ...clubList.map((c) => ({ value: c.slug, label: c.name, icon: c.logoUrl ? <img src={c.logoUrl} alt="" className="h-6 w-6 object-contain" /> : <span>🛡️</span> }))]; // eslint-disable-line @next/next/no-img-element
   const anyFilter = !!(sport || club || country || q);
   return (
     <div className="mx-auto max-w-6xl px-4 pb-10 pt-3 sm:px-6">
@@ -166,7 +166,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
       <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         <button type="button" onClick={() => p.set({ sport: '', club: '', country: '', q: '' })} aria-pressed={!anyFilter} className={chip(!anyFilter)}>All</button>
         <FilterDropdown label="Sports & Fitness" value={sport} options={sportOptions} onChange={(v) => p.set({ sport: v, club: '' })} placeholder="Search sports" />
-        <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No club found" onQuery={searchClubs} chosenLabel={club ? clubs.find((c) => c.slug === club)?.name ?? club.replace(/-/g, ' ') : undefined} />
+        <FilterDropdown label="Teams & Clubs" value={club} options={clubOptions} onChange={(v) => p.set({ club: v, sport: '' })} placeholder="Search teams or clubs" empty="No club found" onQuery={searchClubs} chosenLabel={club === 'all' ? 'Big clubs worldwide' : club ? clubs.find((c) => c.slug === club)?.name ?? club.replace(/-/g, ' ') : undefined} />
         <FilterDropdown label="Country" value={country} options={COUNTRY_OPTIONS} onChange={(v) => p.set({ country: v })} placeholder="Search countries" />
       </div>
       {items === null ? <SkeletonGrid /> : items.length === 0 ? (

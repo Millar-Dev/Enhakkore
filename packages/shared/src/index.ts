@@ -9,3 +9,4 @@ export * from './countries';
 export * from './legal';
 export * from './experiences';
 export * from './listing';
+export * from './topClubs';

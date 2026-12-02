@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
+import { ExploreDesk } from '@/components/admin/ExploreDesk';
 import { sums } from '@/components/admin/ResourceExtras';
 import { api } from '@/lib/api';
 import { can } from '@/lib/admin';
@@ -27,6 +28,8 @@ export default function AdminOverview() {
     ) : null;
 
   const c = data?.counts ?? {};
+  // Someone whose only job is Explore (the Explore Editor role).
+  const exploreOnly = !!user && can(user, 'places.create') && !['enquiries.view', 'activities.view', 'events.view', 'trips.view', 'members.view', 'settings.view', 'communities.view', 'gaming.view', 'finance.view'].some((p) => can(user, p));
   return (
     <AdminShell title={`Welcome${user ? `, ${user.name.split(' ')[0]}` : ''}`}>
       {data?.alerts?.length > 0 && (
@@ -37,6 +40,10 @@ export default function AdminOverview() {
         </div>
       )}
 
+      {/* Explore editors see only their desk: search places, add one by type, recent work. */}
+      {exploreOnly && <ExploreDesk />}
+
+      {!exploreOnly && <>
       <Panel title="Quick actions" className="mb-5">
         <div className="flex flex-wrap gap-2">
           {can(user, 'activities.create') && <Link className={btn.gold} href="/admin/r/activities/new">+ Activity</Link>}
@@ -98,6 +105,11 @@ export default function AdminOverview() {
           </div>
           <p className="mt-2 text-xs text-ink-muted">Each currency is shown on its own; amounts in different currencies are never added together.</p>
         </>
+      )}
+
+      </>}
+      {can(user, 'places.create') && !exploreOnly && (
+        <div className="mt-7"><h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-muted">Explore</h2><ExploreDesk /></div>
       )}
 
       {data?.recent?.length > 0 && (

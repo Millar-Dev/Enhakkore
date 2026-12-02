@@ -2948,6 +2948,8 @@ model Club {
   stadium     String?
   /// Verified by the team: official name and identity checked.
   verified    Boolean  @default(false)
+  /// Position among the world's big clubs (1 = biggest); null for others. Orders club lists.
+  topRank     Int?
   /// DRAFT | PUBLISHED | ARCHIVED
   status      String   @default("DRAFT")
   createdById String?
@@ -2959,6 +2961,7 @@ model Club {
   communities Community[]
 
   @@index([status])
+  @@index([topRank])
 }
 
 /// A league or competition (EPL, Bundesliga, CAF Champions League…), for club filters.

@@ -5,6 +5,7 @@ import { currencyDef, type FieldDef } from '@enhakkore/shared';
 import { RESOURCES } from '@enhakkore/shared';
 import { SmartImage } from '@/components/public/SmartImage';
 import { cx } from '@/components/ui';
+import { Picker } from './Picker';
 import { api } from '@/lib/api';
 import { MediaPicker } from './MediaPicker';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
@@ -124,10 +125,7 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
     case 'select':
     case 'currency':
       return (
-        <select className="field" value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-          {!field.required && <option value="">—</option>}
-          {(field.options ?? []).map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        <Picker ariaLabel={field.label} value={value ?? ''} disabled={disabled} emptyLabel={field.required ? undefined : '—'} placeholder={field.placeholder ?? 'Choose'} options={(field.options ?? []).map((option) => ({ value: option.value, label: option.label }))} onChange={onChange} />
       );
     case 'multiselect': {
       const list: string[] = Array.isArray(value) ? value : [];
@@ -189,14 +187,15 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
       const options = lookups.categories.filter((category) => !field.categoryKind || category.kind === field.categoryKind);
       const groups = Array.from(new Set(options.map((category) => category.group ?? 'Other')));
       return (
-        <select className="field" value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
-          <option value="">Choose a category</option>
-          {groups.map((group) => (
-            <optgroup key={group} label={group}>
-              {options.filter((category) => (category.group ?? 'Other') === group).map((category) => <option key={category.id} value={category.id}>{category.icon ? `${category.icon} ` : ''}{category.name}{category.status !== 'PUBLISHED' ? ' (hidden)' : ''}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <Picker
+          ariaLabel={field.label}
+          value={value ?? ''}
+          placeholder="Choose a category"
+          emptyLabel="No category"
+          searchAt={1}
+          options={groups.flatMap((group) => options.filter((category) => (category.group ?? 'Other') === group).map((category) => ({ value: category.id, label: category.name, icon: category.icon ?? undefined, hint: category.status !== 'PUBLISHED' ? 'hidden' : undefined, group })))}
+          onChange={onChange}
+        />
       );
     }
     case 'image':
@@ -395,10 +394,7 @@ function PlacePicker({ value, onChange }: { value: string; onChange: (value: str
     api.get<typeof places>('/cc/lookup/places').then(setPlaces).catch(() => undefined);
   }, []);
   return (
-    <select className="field" value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
-      <option value="">Not linked to a place</option>
-      {places.map((place) => <option key={place.id} value={place.id}>{place.name}</option>)}
-    </select>
+    <Picker ariaLabel="Place" value={value ?? ''} emptyLabel="Not linked to a place" placeholder="Not linked to a place" searchAt={1} options={places.map((place) => ({ value: place.id, label: place.name }))} onChange={onChange} />
   );
 }
 
@@ -414,10 +410,7 @@ function RefPicker({ resource, value, onChange }: { resource: string; value: str
       .catch(() => undefined);
   }, [resource]);
   return (
-    <select className="field" value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
-      <option value="">None</option>
-      {rows.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
-    </select>
+    <Picker ariaLabel={resource} value={value ?? ''} emptyLabel="None" placeholder="None" searchAt={1} options={rows.map((row) => ({ value: row.id, label: row.label }))} onChange={onChange} />
   );
 }
 

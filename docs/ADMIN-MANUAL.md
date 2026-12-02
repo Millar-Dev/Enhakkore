@@ -932,6 +932,28 @@ Teams & Clubs now works like a live-score app. The hub opens on **Matches**: a d
 - **Competitions kept by the Enhakkore team are live straight away**: a staff member opens the competition, and under *Enter results* taps **+ Team** for each goal (or **−** to correct it). The first goal marks the match LIVE. Every viewer sees the new score instantly; **Save result** finishes the match.
 - **What the owner must set (Render → Environment)**: `API_FOOTBALL_KEY` (api-sports.io). Real-time updates need a **paid plan** — the free plan's 100 requests a day runs out within an hour of live polling — and each sport (football, basketball, …) is a separate api-sports product that must be included in the plan. Without the key, pages say live data is not connected; nothing is made up. Optional `LIVE_SCORES_INTERVAL_MS` (default 15000) changes how often the server checks.
 
+## 66. Big clubs, the Explore desk and the one listing form
+
+**Big clubs: one worldwide community each.** The world's big clubs (about 120: Real Madrid, Barcelona, Manchester United, Liverpool, Bayern, PSG, Juventus… Simba SC, Young Africans, Azam FC, Al Ahly, Kaizer Chiefs… Boca Juniors, Flamengo… the Lakers, Celtics… Dallas Cowboys, Yankees, Mumbai Indians…) each have exactly **one** community for fans everywhere: “<Club> Fans Worldwide”. There are no per-country copies. They are created by themselves when the API starts, owned by your account, with no made-up members. Badges are fetched in the background from TheSportsDB and kept on our servers; a club without a badge yet shows a sport icon until it arrives.
+- Members find them in **Communities → Teams & Clubs → Big clubs worldwide** (biggest clubs first), or by picking one club in that list.
+- With a country filter on, members see that country's own communities first, then the fan communities of that country's clubs (e.g. Tanzania → Football shows Enhakkore Football, Football Tanzania, then Simba SC, Young Africans SC, Azam FC) — not every club in the world.
+- To add a club to the list, ask a developer to add it to `packages/shared/src/topClubs.ts`.
+
+**A team member who only adds places (Explore Editor).** You never need to share a password:
+1. Admin → **Staff & roles** → **Give someone access** → enter their name and email → role **Explore Editor** → Send.
+2. They get an email with a one-time link and choose their own password (and can turn on two-factor sign-in).
+3. When they sign in at `/admin`, they see only the **Explore desk**: a search bar for places, **Add a place to Explore** with every type (Hotels, Lodges, Restaurants, Bars & lounges, Venues, Attractions…), and their recent work. They cannot open members, money, communities or anything else.
+To stop their access: Staff & roles → the person → Revoke.
+
+**The one listing form.** Choose the type on the desk (or on the form) and the form shows only what matters:
+- *Hotels, lodges and other stays*: star rating, price range, **total number of rooms**, floors/buildings, facilities, each **room type** (beds, guests, size, price and currency, what the price covers, how many of that room, amenities, photos) and house rules.
+- *Restaurants, cafés, bars*: cuisine, meals, features, price range, seats, menu, opening hours (bars also entry fee, age limit, music). *Venues*: capacity and events hosted. *Attractions*: entry fee, typical visit, best time.
+- **Fill from a link** (top of the form): paste a Google Maps link, the place's own website or Instagram, or a Booking.com/Airbnb link, and tap **Fill**. Google Maps gives the pin, name, address, city and country. The place's own website can give phone, email, opening hours and a description. Only empty boxes are filled; check before saving.
+- **Booking.com and Airbnb** links are saved as the place's booking link (Reserve opens it). Their pages, prices, reviews and photos are **not** copied — they belong to those sites. Type the room prices the place gives you and add your own photos.
+- **Location**, three ways: **Map link** (in Google Maps: tap the place → Share → Copy link → paste; short phone links work too), **Coordinates** (type latitude and longitude, or tap **Use where I am** while standing at the place; **Find address** fills the address), or **Type it** (country, city, area, street address and a landmark). “Check on the map” opens the pin to confirm it.
+- **Drop-down lists** open as a small white list right under the box, with a search box for long lists — never a dark full-screen picker.
+- **Photos**: any format — JPG, PNG, WebP, iPhone HEIC, AVIF, GIF (animation kept), TIFF, BMP, ICO and SVG. Everything is resized and converted to WebP automatically.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

@@ -79,6 +79,24 @@ export function setHostCheck(next: ((url: URL) => Promise<void>) | null) {
   checkHost = next ?? assertPublic;
 }
 
+/** Follows a Google Maps short link to the full map address (redirects only; no page is read). */
+async function expandShortMapsLink(start: URL): Promise<URL> {
+  let url = start;
+  for (let hop = 0; hop < 5; hop++) {
+    if (!GOOGLE_MAPS.test(url.hostname)) break;
+    if (!/goo\.gl/.test(url.hostname) && (coordsFromMapsLink(url.href) || url.pathname.includes('/maps/place/'))) return url;
+    const ok = await checkHost(url).then(() => true, () => false);
+    if (!ok) break;
+    const response = await http(url, { method: 'GET', redirect: 'manual', headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(10_000) }).catch(() => null);
+    const next = response && response.status >= 300 && response.status < 400 ? response.headers.get('location') : null;
+    await response?.body?.cancel().catch(() => undefined);
+    if (!next) break;
+    url = new URL(next, url);
+  }
+  if (!GOOGLE_MAPS.test(url.hostname) || /goo\.gl/.test(url.hostname)) throw new Error('That short Google Maps link could not be opened. Open it in your browser and copy the full address from the address bar.');
+  return url;
+}
+
 /** Downloads at most 1.5 MB of a page, following up to 4 redirects, each checked again. */
 async function fetchPage(start: URL): Promise<{ url: URL; html: string }> {
   let url = start;
@@ -146,7 +164,8 @@ export async function readLink(raw: string): Promise<LinkSuggestion> {
 
   if (GOOGLE_MAPS.test(url.hostname) && (url.pathname.includes('/maps') || url.hostname.includes('goo.gl'))) {
     const out = empty('GOOGLE_MAPS');
-    if (/goo\.gl/.test(url.hostname)) throw new Error('That is a short Google Maps link. Open it in your browser first and copy the full address from the address bar.');
+    // Short links shared from phones (maps.app.goo.gl/…): follow only the redirect to the full Google Maps address.
+    if (/goo\.gl/.test(url.hostname)) url = await expandShortMapsLink(url);
     const coords = coordsFromMapsLink(url.href);
     if (coords) {
       out.latitude = coords.latitude;

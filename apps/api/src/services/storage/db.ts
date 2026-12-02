@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { decodeBmp, decodeIco } from './legacyImage';
 import { prisma } from '../../lib/prisma';
 
 /**
@@ -15,8 +16,25 @@ const IMAGE_MAX = 2000;
 
 /** Formats a browser can't show (HEIC from iPhones, TIFF, BMP…) and large photos become sized WebP; GIFs and SVGs stay as they are. */
 export async function processImage(bytes: Buffer, contentType: string, max = IMAGE_MAX): Promise<{ bytes: Buffer; format: string; contentType: string }> {
-  const type = contentType.toLowerCase();
-  if (!type.startsWith('image/') || type === 'image/gif' || type === 'image/svg+xml') return { bytes, format: formatOf(type), contentType: type };
+  let type = contentType.toLowerCase();
+  // Trust the file's own first bytes over a missing or wrong type.
+  if (bytes.subarray(0, 2).toString('latin1') === 'BM') type = 'image/bmp';
+  else if (bytes.length > 6 && bytes.readUInt16LE(0) === 0 && [1, 2].includes(bytes.readUInt16LE(2))) type = type.includes('icon') || type === 'application/octet-stream' || type === '' ? 'image/x-icon' : type;
+  if (!type.startsWith('image/')) return { bytes, format: formatOf(type), contentType: type };
+  const webp = (s: ReturnType<typeof sharp>, animated = false) => s.rotate().resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82, ...(animated ? { effort: 4 } : {}) }).toBuffer();
+  const done = (out: Buffer) => ({ bytes: out, format: 'webp', contentType: 'image/webp' });
+  // Windows bitmaps and icons: decoded here, then converted like any photo.
+  if (/bmp/.test(type) || /icon|ico$/.test(type)) {
+    const decoded = /bmp/.test(type) ? decodeBmp(bytes) : decodeIco(bytes);
+    if (decoded && 'png' in decoded) return done(await webp(sharp(decoded.png)));
+    if (decoded) return done(await webp(sharp(decoded.data, { raw: { width: decoded.width, height: decoded.height, channels: decoded.channels } })));
+  }
+  // Drawings (SVG) become a picture: never stored as a file that could run scripts.
+  if (type === 'image/svg+xml') return done(await webp(sharp(bytes, { density: 192 })));
+  // GIFs keep their animation.
+  if (type === 'image/gif') {
+    try { return done(await webp(sharp(bytes, { animated: true, failOn: 'none' }), true)); } catch { return { bytes, format: 'gif', contentType: type }; }
+  }
   let input = bytes;
   if (/heic|heif/.test(type)) {
     try {
@@ -29,8 +47,7 @@ export async function processImage(bytes: Buffer, contentType: string, max = IMA
     }
   }
   try {
-    const out = await sharp(input, { failOn: 'none' }).rotate().resize({ width: max, height: max, fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
-    return { bytes: out, format: 'webp', contentType: 'image/webp' };
+    return done(await webp(sharp(input, { failOn: 'none' })));
   } catch {
     return { bytes, format: formatOf(type), contentType: type };
   }
