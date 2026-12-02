@@ -1,38 +1,34 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { ONBOARDING_INTERESTS } from '@enhakkore/shared';
-import { SmartImage } from '@/components/public/SmartImage';
+import { useEffect, useMemo, useState } from 'react';
+import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
+import { SUB_ICON } from '@/components/xp/XpUI';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
 import { WELCOME_BG } from './GetStarted';
 
-/** Pictures we have ourselves, for tiles no community photo covers yet. */
-const OWN: Record<string, string> = {
-  Gaming: '/media/gaming/gaming-hero.jpg',
-  eFootball: '/media/gaming/cover-efootball.jpg',
-  'Free Fire': '/media/gaming/cover-free-fire.jpg',
-  'PUBG Mobile': '/media/gaming/cover-pubg-mobile.jpg',
-  'Call of Duty': '/media/gaming/cover-call-of-duty-mobile.jpg',
-  'EA SPORTS FC': '/media/gaming/cover-ea-sports-fc.jpg',
-  Travel: '/packages/arusha/napuru-waterfalls.webp',
-  Safari: '/media/hero/safari-tourist-poster-v1.jpg',
-  Volunteering: '/impact/mkuranga/cover.webp',
-};
+interface Main { key: string; label: string; icon: string; gradient: string; items: string[] }
+
+const ICON: Record<string, string> = { SPORTS: '🏃', ENTERTAINMENT: '🎬', ARTS: '🎨', LEARNING: '🎓', EVENTS: '📅', NIGHTLIFE: '🍸' };
+const FALLBACK_GAMES = ['eFootball', 'EA SPORTS FC', 'Free Fire', 'PUBG Mobile', 'Call of Duty', 'GTA 6'];
+const TRAVEL = ['Safari', 'Beaches', 'Mountain climbing', 'Weekend trips', 'Road trips', 'Volunteering', 'Community projects'];
+const EXTRA_ICON: Record<string, string> = { Safari: '🦁', Beaches: '🏖️', 'Mountain climbing': '⛰️', 'Weekend trips': '🧳', 'Road trips': '🚙', Volunteering: '🤝', 'Community projects': '🌱' };
+const MAX = 80;
 
 /**
- * Step 2 of Get Started: tap the pictures you like (Pinterest style). They
- * are saved as the member's interests and drive Recommended and Upcoming.
- * Skip and Done both lead home; the choice can be changed in the profile.
+ * Step 2 of Get Started: every main category of the site, each opening a list
+ * of what is inside it to tick. The ticked names are saved as the member's
+ * interests and drive Recommended and Upcoming. Skip and Done lead home.
  */
 export function InterestsPicker() {
   const router = useRouter();
   const params = useSearchParams();
   const { user, status, updateUser } = useSession();
   const [chosen, setChosen] = useState<string[]>([]);
-  const [covers, setCovers] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<string | null>('SPORTS');
+  const [games, setGames] = useState<string[]>(FALLBACK_GAMES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const next = params.get('next');
@@ -42,9 +38,25 @@ export function InterestsPicker() {
     if (status === 'anonymous') router.replace('/signin?next=/welcome/interests');
     if (user?.interests?.length) setChosen((c) => (c.length ? c : user.interests ?? []));
   }, [status, user, router]);
-  useEffect(() => { api.get<{ covers: Record<string, string> }>('/public/xp/interest-covers').then((r) => setCovers(r.covers)).catch(() => undefined); }, []);
+  // The games that have a community on the site.
+  useEffect(() => {
+    api.get<{ items: { game: { name: string } | null }[] }>('/public/gaming/communities')
+      .then((r) => { const names = Array.from(new Set(r.items.map((c) => c.game?.name).filter((n): n is string => !!n))); if (names.length) setGames(names); })
+      .catch(() => undefined);
+  }, []);
 
-  const toggle = (name: string) => setChosen((list) => (list.includes(name) ? list.filter((x) => x !== name) : list.length >= 30 ? list : [...list, name]));
+  const mains: Main[] = useMemo(() => [
+    ...EXPERIENCE_CATEGORIES.map((c) => ({ key: c.key, label: c.label, icon: ICON[c.key] ?? '✨', gradient: c.gradient, items: [...c.subcategories] })),
+    { key: 'GAMING', label: 'Gaming', icon: '🎮', gradient: 'from-[#2f7bff] to-[#6d28d9]', items: games },
+    { key: 'TRAVEL', label: 'Travel & Impact', icon: '✈️', gradient: 'from-[#0891b2] to-[#0e7490]', items: TRAVEL },
+  ], [games]);
+
+  const toggle = (name: string) => setChosen((list) => (list.includes(name) ? list.filter((x) => x !== name) : list.length >= MAX ? list : [...list, name]));
+  const toggleAll = (m: Main) => setChosen((list) => {
+    const all = m.items.every((i) => list.includes(i));
+    if (all) return list.filter((x) => !m.items.includes(x));
+    return [...list, ...m.items.filter((i) => !list.includes(i))].slice(0, MAX);
+  });
 
   async function done() {
     setBusy(true);
@@ -67,35 +79,57 @@ export function InterestsPicker() {
           <button type="button" onClick={() => { markWelcomeSkipped(); router.push(goTo); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/75 hover:text-white">Skip</button>
         </div>
         <h1 className="mt-3 text-[clamp(1.6rem,6.5vw,2.1rem)] font-extrabold leading-tight tracking-tight">What do you love{user?.name ? `, ${user.name.split(' ')[0]}` : ''}?</h1>
-        <p className="mt-1 text-sm text-white/70">Tap everything you like. We use it for your Recommended and Upcoming — change it any time in your profile.</p>
+        <p className="mt-1 text-sm text-white/70">Open a category and tick what you like. You can change it any time in your profile.</p>
 
-        {ONBOARDING_INTERESTS.map((g) => (
-          <section key={g.title} className="mt-6">
-            <h2 className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-white/60">{g.title}</h2>
-            <div className="columns-3 gap-2.5 sm:columns-4">
-              {g.items.map((item, i) => {
-                const on = chosen.includes(item.name);
-                const photo = covers[item.name] ?? OWN[item.name];
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggle(item.name)}
-                    className={`relative mb-2.5 block w-full break-inside-avoid overflow-hidden rounded-2xl text-left transition active:scale-[0.97] ${i % 3 === 1 ? 'aspect-[3/4]' : 'aspect-square'} ${on ? 'ring-[3px] ring-[#ff5ccf]' : 'ring-1 ring-white/10'}`}
-                    style={{ background: `linear-gradient(160deg, ${item.tone}, #0b1026)` }}
-                  >
-                    {photo && <SmartImage src={photo} alt="" fill sizes="(max-width:640px) 33vw, 160px" className={`object-cover transition ${on ? 'opacity-60' : 'opacity-85'}`} />}
-                    <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-transparent" />
-                    {!photo && <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-5 text-4xl">{item.emoji}</span>}
-                    <span className="absolute inset-x-2 bottom-2 text-[0.82rem] font-extrabold leading-tight text-white">{photo && <span aria-hidden className="mr-1">{item.emoji}</span>}{item.name}</span>
-                    <span aria-hidden className={`absolute right-2 top-2 inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${on ? 'bg-[#ff5ccf] text-white' : 'bg-black/35 text-transparent ring-1 ring-white/60'}`}>✓</span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+        <ul className="mt-5 space-y-2.5">
+          {mains.map((m) => {
+            const count = m.items.filter((i) => chosen.includes(i)).length;
+            const isOpen = open === m.key;
+            const all = count === m.items.length;
+            return (
+              <li key={m.key} className="overflow-hidden rounded-[1.25rem] bg-white/[0.06] ring-1 ring-white/10">
+                <button
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={`cat-${m.key}`}
+                  onClick={() => setOpen(isOpen ? null : m.key)}
+                  className={`flex min-h-[4.25rem] w-full items-center gap-3 bg-gradient-to-r ${m.gradient} px-4 text-left`}
+                >
+                  <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/20 text-2xl">{m.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[1.05rem] font-extrabold leading-tight">{m.label}</span>
+                    <span className="block text-[0.75rem] text-white/80">{count ? `${count} chosen` : `${m.items.length} to choose from`}</span>
+                  </span>
+                  {count > 0 && <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-xs font-extrabold text-[#14142b]">{count}</span>}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden className={`shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+                {isOpen && (
+                  <div id={`cat-${m.key}`} className="p-2">
+                    <button type="button" onClick={() => toggleAll(m)} className="mb-1 flex min-h-11 w-full items-center justify-between rounded-xl px-3 text-sm font-bold text-[#ff8fd8] hover:bg-white/5">
+                      {all ? 'Clear all' : 'Select all'}
+                      <span className="text-xs font-medium text-white/50">{m.label}</span>
+                    </button>
+                    <ul className="grid gap-1 sm:grid-cols-2">
+                      {m.items.map((item) => {
+                        const on = chosen.includes(item);
+                        return (
+                          <li key={item}>
+                            <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl px-3 transition ${on ? 'bg-white/12 ring-1 ring-[#ff5ccf]/60' : 'hover:bg-white/5'}`}>
+                              <input type="checkbox" checked={on} onChange={() => toggle(item)} className="sr-only" />
+                              <span aria-hidden className="text-lg">{SUB_ICON[item] ?? EXTRA_ICON[item] ?? m.icon}</span>
+                              <span className="min-w-0 flex-1 text-[0.9rem] font-semibold">{item}</span>
+                              <span aria-hidden className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-xs font-bold ${on ? 'bg-[#ff5ccf] text-white' : 'ring-1 ring-white/40'}`}>{on ? '✓' : ''}</span>
+                            </label>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
         {error && <p role="alert" className="mt-4 rounded-xl bg-[#3b0d1e] px-4 py-3 text-sm text-[#ffb4c8]">{error}</p>}
       </div>
 

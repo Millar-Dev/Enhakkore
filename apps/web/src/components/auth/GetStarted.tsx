@@ -7,7 +7,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
 import { SmartImage } from '@/components/public/SmartImage';
-import { CountryCity } from '@/components/public/CountryCity';
+import { Select } from '@/components/ui/Select';
 import { COUNTRIES } from '@enhakkore/shared';
 
 export const WELCOME_BG = 'bg-[radial-gradient(90%_60%_at_80%_0%,rgba(255,43,214,.22),transparent_60%),radial-gradient(80%_60%_at_0%_100%,rgba(47,123,255,.25),transparent_60%),linear-gradient(180deg,#0b1026,#170b33)]';
@@ -80,7 +80,7 @@ export function GetStarted() {
     { label: 'Travel', note: 'Trips & weekends away', emoji: '✈️', tone: '#0e7490', cover: '/packages/arusha/napuru-waterfalls.webp' },
   ];
   const card = (t: Tile, i: number) => (
-    <div key={t.label} className={`welcome-float relative overflow-hidden rounded-[1.4rem] ring-1 ring-white/10 ${t.tall ? 'h-44 sm:h-52' : 'h-32 sm:h-40'}`} style={{ background: `linear-gradient(160deg, ${t.tone}, #0b1026)`, animationDelay: `${i * 0.4}s` }}>
+    <div key={t.label} className={`welcome-float relative overflow-hidden rounded-[1.4rem] ring-1 ring-white/10 ${t.tall ? 'h-[calc(32svh-6rem)]' : 'h-[calc(20svh-4rem)]'}`} style={{ background: `linear-gradient(160deg, ${t.tone}, #0b1026)`, animationDelay: `${i * 0.4}s` }}>
       {t.cover && <SmartImage src={t.cover} alt="" fill sizes="(max-width:640px) 33vw, 200px" className="object-cover opacity-80" />}
       <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent" />
       <span aria-hidden className="absolute left-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-base backdrop-blur">{t.emoji}</span>
@@ -89,20 +89,21 @@ export function GetStarted() {
   );
 
   return (
-    <div className={`${WELCOME_BG} flex min-h-[100svh] flex-col text-white`}>
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-[calc(1rem+env(safe-area-inset-top))]">
+    <div className={`${WELCOME_BG} flex h-[100svh] flex-col overflow-hidden text-white`}>
+      <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/60">Enhakkore</span>
           <button type="button" onClick={() => { markWelcomeSkipped(); router.push(safeNext); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/75 hover:text-white">Skip</button>
         </div>
 
         {/* The collage: what happens here. */}
-        <div className="mt-4 grid grid-cols-3 items-center gap-2.5">
-          <div className="grid gap-2.5">{left.map(card)}</div>
+        <div className="flex min-h-0 flex-1 flex-col justify-center">
+        <div className="mt-2 grid grid-cols-3 items-center gap-2">
+          <div className="grid gap-2">{left.map(card)}</div>
           <div className="welcome-float relative overflow-hidden rounded-[1.6rem] bg-white text-[#14142b] shadow-[0_24px_60px_-20px_rgba(255,43,214,.55)] ring-2 ring-white/70" style={{ animationDelay: '.2s' }}>
             {event ? (
               <Link href={event.href} className="block">
-                <div className="relative flex h-36 items-center justify-center bg-gradient-to-br from-[#ff2d7a] to-[#6d28d9] sm:h-44">{event.image ? <SmartImage src={event.image} alt="" fill sizes="(max-width:640px) 33vw, 220px" className="object-cover" /> : <span aria-hidden className="text-5xl">🎉</span>}</div>
+                <div className="relative flex h-[calc(30svh-6rem)] items-center justify-center bg-gradient-to-br from-[#ff2d7a] to-[#6d28d9]">{event.image ? <SmartImage src={event.image} alt="" fill sizes="(max-width:640px) 33vw, 220px" className="object-cover" /> : <span aria-hidden className="text-5xl">🎉</span>}</div>
                 <div className="p-2.5">
                   <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#e11d74]">Coming up</p>
                   <p className="line-clamp-2 text-[0.82rem] font-extrabold leading-tight">{event.title}</p>
@@ -112,7 +113,7 @@ export function GetStarted() {
               </Link>
             ) : (
               <div>
-                <div className="flex h-36 items-center justify-center bg-gradient-to-br from-[#ff2d7a] to-[#6d28d9] text-5xl sm:h-44" aria-hidden>🎉</div>
+                <div className="flex h-[calc(30svh-6rem)] items-center justify-center bg-gradient-to-br from-[#ff2d7a] to-[#6d28d9] text-5xl" aria-hidden>🎉</div>
                 <div className="p-2.5">
                   <p className="text-[0.6rem] font-bold uppercase tracking-wider text-[#e11d74]">Your plans</p>
                   <p className="text-[0.82rem] font-extrabold leading-tight">Events, games and meetups — in one place</p>
@@ -120,32 +121,34 @@ export function GetStarted() {
               </div>
             )}
           </div>
-          <div className="grid gap-2.5">{right.map(card)}</div>
+          <div className="grid gap-2">{right.map(card)}</div>
         </div>
-        <div className="mt-2.5 grid grid-cols-2 gap-2.5">{bottom.map(card)}</div>
+        <div className="mt-2 grid grid-cols-2 gap-2 [@media(max-height:640px)]:hidden">{bottom.map(card)}</div>
+        </div>
 
-        <div className="mt-auto pt-6">
-          <h1 className="text-[clamp(1.7rem,7.5vw,2.2rem)] font-extrabold leading-[1.05] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff5ccf] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
-          <p className="mt-2 text-sm text-white/75">{user?.name ? `Welcome, ${user.name.split(' ')[0]}. ` : ''}Join communities, play with gamers, watch together, study with your course mates and plan things with friends.</p>
-          <section aria-labelledby="where-title" className="mt-5 rounded-[1.4rem] bg-white/[0.07] p-4 ring-1 ring-white/10 backdrop-blur">
-            <h2 id="where-title" className="text-base font-extrabold">Where are you?</h2>
-            <p className="mt-0.5 text-[0.8rem] text-white/70">We show activities, events and communities around you first.</p>
-            <button type="button" onClick={useCurrentLocation} disabled={locating === 'busy'} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#2f7bff] to-[#ff2bd6] px-4 text-sm font-bold text-white disabled:opacity-70">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
-              {locating === 'busy' ? 'Finding you…' : 'Use my current location'}
-            </button>
-            <p role="status" className="mt-2 min-h-[1rem] text-center text-[0.75rem] text-white/75">
-              {locating === 'found' && `📍 Found you: ${[place.city, place.country].filter(Boolean).join(', ')}`}
-              {locating === 'denied' && 'Location is turned off for this site. Turn it on in your phone or browser settings, or choose below.'}
-              {locating === 'failed' && 'Your location could not be found. Choose your country below.'}
-            </p>
-            <div className="mt-1 flex items-center gap-3 text-[0.7rem] font-semibold uppercase tracking-wider text-white/45"><span className="h-px flex-1 bg-white/15" />or choose<span className="h-px flex-1 bg-white/15" /></div>
-            <div className="mt-2">
-              <CountryCity tone="dark" country={place.country} city={place.city} onChange={(nextPlace) => { setPlace(nextPlace); setLocating('idle'); }} />
+        <div className="pt-3">
+          <h1 className="text-[clamp(1.5rem,min(7vw,4svh),2.1rem)] font-extrabold leading-[1.05] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff5ccf] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
+          <p className="mt-1 line-clamp-2 text-[0.8125rem] leading-snug text-white/75 [@media(max-height:700px)]:hidden">{user?.name ? `Welcome, ${user.name.split(' ')[0]}. ` : ''}Join communities, play with gamers, watch together and plan things with friends.</p>
+          <section aria-labelledby="where-title" className="mt-3 rounded-[1.25rem] bg-white/[0.07] p-3 ring-1 ring-white/10 backdrop-blur">
+            <h2 id="where-title" className="text-[0.95rem] font-extrabold">Where are you? <span className="font-medium text-white/60">We show what’s around you first.</span></h2>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button type="button" onClick={useCurrentLocation} disabled={locating === 'busy'} className="inline-flex h-11 min-w-0 items-center justify-center gap-1.5 rounded-full bg-gradient-to-r from-[#2f7bff] to-[#ff2bd6] px-3 text-[0.8125rem] font-bold text-white disabled:opacity-70">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden className="shrink-0"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /><circle cx="12" cy="12" r="8" /></svg>
+                <span className="truncate">{locating === 'busy' ? 'Finding you…' : 'Use my location'}</span>
+              </button>
+              <Select aria-label="Country" value={place.country} onChange={(e) => { setPlace({ country: e.target.value, city: '' }); setLocating('idle'); }} className="h-11 w-full rounded-full bg-white/10 px-4 text-[0.8125rem] font-semibold text-white ring-1 ring-white/20">
+                <option value="">Choose country</option>
+                {COUNTRIES.map((c) => <option key={c.code} value={c.name}>{c.name}</option>)}
+              </Select>
             </div>
+            <p role="status" className="mt-1.5 min-h-[1rem] text-center text-[0.72rem] leading-tight text-white/75">
+              {locating === 'found' && `📍 Found you: ${[place.city, place.country].filter(Boolean).join(', ')}`}
+              {locating === 'denied' && 'Location is off. Turn it on in your settings, or choose your country.'}
+              {locating === 'failed' && 'Your location could not be found. Choose your country.'}
+            </p>
           </section>
-          <div className="mt-4 flex items-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-6 rounded-full bg-white" /><span className="h-1.5 w-1.5 rounded-full bg-white/35" /></div>
-          <div className="mt-4 grid grid-cols-[auto_1fr] gap-2">
+          <div className="mt-3 flex items-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-6 rounded-full bg-white" /><span className="h-1.5 w-1.5 rounded-full bg-white/35" /></div>
+          <div className="mt-3 grid grid-cols-[auto_1fr] gap-2">
             <button type="button" onClick={() => { markWelcomeSkipped(); router.push(safeNext); }} className="min-h-12 rounded-full border border-white/25 px-6 text-sm font-semibold text-white/90">Skip</button>
             <button type="button" onClick={getStarted} disabled={saving} className="inline-flex min-h-12 items-center justify-center rounded-full bg-white text-sm font-extrabold text-[#14142b] disabled:opacity-70">{saving ? 'Saving…' : 'Get started →'}</button>
           </div>

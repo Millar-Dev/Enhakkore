@@ -25,7 +25,7 @@ const profileSchema = z.object({
   city: z.string().trim().max(80).optional(),
   bio: z.string().trim().max(600).optional(),
   headline: z.string().trim().max(120).optional(),
-  interests: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
+  interests: z.array(z.string().trim().min(1).max(60)).max(80).optional(),
   activityPrefs: z.array(z.string().trim().min(1).max(40)).max(30).optional(),
   profileVisibility: z.enum(['MEMBERS', 'HIDDEN']).optional(),
   username: z.string().trim().toLowerCase().max(20).optional(),
