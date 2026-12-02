@@ -1038,6 +1038,7 @@ async function main() {
   await once('leagues.v22', leagues);
   await once('community-names.v27', plainCommunityNames);
   await once('gaming-games.v27', moreGames);
+  await once('experiences-taxonomy.v33', experiencesTaxonomy); // Health Courses, Business Courses
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
   await retireSampleOwner(prisma);
