@@ -13,7 +13,7 @@ import { FilterDropdown, type Option } from './Directory';
  */
 
 export interface League { slug: string; name: string; shortName: string | null; level: string; country: string | null; logo: string | null }
-export interface Fixture { source?: 'PROVIDER' | 'LOCAL'; localSlug?: string; matchId?: string; id: number | string; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null; rank?: number }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | string | null; away: number | string | null }; venue: string | null }
+export interface Fixture { source?: 'PROVIDER' | 'LOCAL'; localSlug?: string; matchId?: string; id: number | string; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null; rank?: number }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | string | null; away: number | string | null }; venue: string | null; sport?: string }
 export interface StandingRow { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalDifference: number; points: number; form: string | null }
 type Unavailable = { available: false; reason?: string; connected?: boolean };
 

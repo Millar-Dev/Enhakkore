@@ -82,6 +82,7 @@ export interface SdbEvent {
   idHomeTeam?: string | null; idAwayTeam?: string | null; strHomeTeam?: string | null; strAwayTeam?: string | null; strHomeTeamBadge?: string | null; strAwayTeamBadge?: string | null;
   intHomeScore?: string | number | null; intAwayScore?: string | number | null; strTimestamp?: string | null; dateEvent?: string | null; strTime?: string | null; strEventTime?: string | null;
   strStatus?: string | null; strProgress?: string | number | null; strVenue?: string | null; intRound?: string | number | null;
+  strSeason?: string | null; strOfficial?: string | null; intSpectators?: string | number | null; strCity?: string | null; strCountry?: string | null;
 }
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
@@ -89,6 +90,8 @@ const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : 
 const scoreOf = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : (String(v) as unknown as number));
 const LIVE_RE = /^(1H|2H|HT|ET|BT|P|LIVE|IN PROGRESS|Q[1-4]|OT|P[1-3]|IN\d+|BREAK|HALFTIME|1ST HALF|2ND HALF|EXTRA TIME|PENALTIES|S[1-5])$/i;
 const DONE_RE = /^(FT|AET|PEN|AOT|AP|AW|MATCH FINISHED|FINISHED|FINAL|FT_PEN|AFTER OVER TIME|AFTER PENALTIES)$/i;
+/** Not started yet: the live feed lists these too, minutes before kick-off. */
+const NS_RE = /^(NS|NOT STARTED|TBD|TIME TO BE DEFINED|SCHEDULED)$/i;
 const OFF_RE = /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|INT|INTERRUPTED|AWD|WO)$/i;
 
 function eventDate(e: SdbEvent) {
@@ -109,7 +112,7 @@ function slugFor(idLeague: string | null | undefined, name: string | null | unde
 export function eventToFixture(e: SdbEvent, live = false): Fixture {
   const status = String(e.strStatus ?? '').trim();
   const progress = num(e.strProgress);
-  const isLive = live ? !DONE_RE.test(status) && !OFF_RE.test(status) : LIVE_RE.test(status) || (progress !== null && progress > 0 && !DONE_RE.test(status));
+  const isLive = live ? (!!status || (progress ?? 0) > 0) && !NS_RE.test(status) && !DONE_RE.test(status) && !OFF_RE.test(status) : LIVE_RE.test(status) || (progress !== null && progress > 0 && !DONE_RE.test(status));
   const finished = DONE_RE.test(status);
   const homeScore = scoreOf(e.intHomeScore);
   const awayScore = scoreOf(e.intAwayScore);
@@ -335,7 +338,7 @@ export async function matchDetail(id: number) {
   const fixture = eventToFixture(e);
   const [timeline, lineup, stats] = await Promise.all([
     v1<{ timeline?: { strTimeline?: string | null; strTimelineDetail?: string | null; strHome?: string | null; strPlayer?: string | null; strAssist?: string | null; intTime?: string | number | null; idTeam?: string | null; strTeam?: string | null }[] | null }>(`lookuptimeline.php?id=${id}`, 30).catch(() => ({ timeline: [] })),
-    v1<{ lineup?: { strPlayer: string; strPosition?: string | null; strHome?: string | null; strSubstitute?: string | null; intSquadNumber?: string | number | null }[] | null }>(`lookuplineup.php?id=${id}`, 300).catch(() => ({ lineup: [] })),
+    v1<{ lineup?: { strPlayer: string; idPlayer?: string | null; strCutout?: string | null; strThumb?: string | null; strPosition?: string | null; strHome?: string | null; strSubstitute?: string | null; intSquadNumber?: string | number | null }[] | null }>(`lookuplineup.php?id=${id}`, 300).catch(() => ({ lineup: [] })),
     v1<{ eventstats?: { strStat: string; intHome?: string | number | null; intAway?: string | number | null }[] | null }>(`lookupeventstats.php?id=${id}`, 60).catch(() => ({ eventstats: [] })),
   ]);
   const sideOf = (home?: string | null) => (String(home).toLowerCase() === 'yes' ? fixture.home : fixture.away);
@@ -346,7 +349,7 @@ export async function matchDetail(id: number) {
   });
   const lineups = [fixture.home, fixture.away].map((side, i) => {
     const mine = (lineup.lineup ?? []).filter((p) => (String(p.strHome).toLowerCase() === 'yes') === (i === 0));
-    const player = (p: (typeof mine)[number]) => ({ name: p.strPlayer, number: num(p.intSquadNumber), pos: p.strPosition ?? null });
+    const player = (p: (typeof mine)[number]) => ({ name: p.strPlayer, number: num(p.intSquadNumber), pos: p.strPosition ?? null, photo: p.strCutout || p.strThumb || null });
     return { teamId: side.id, team: side.name, logo: side.logo, formation: null, coach: null, startXI: mine.filter((p) => String(p.strSubstitute).toLowerCase() !== 'yes').map(player), substitutes: mine.filter((p) => String(p.strSubstitute).toLowerCase() === 'yes').map(player) };
   }).filter((l) => l.startXI.length || l.substitutes.length);
   const rows = stats.eventstats ?? [];
@@ -354,7 +357,53 @@ export async function matchDetail(id: number) {
     { teamId: fixture.home.id, team: fixture.home.name, items: rows.map((s) => ({ type: s.strStat, value: s.intHome ?? null })) },
     { teamId: fixture.away.id, team: fixture.away.name, items: rows.map((s) => ({ type: s.strStat, value: s.intAway ?? null })) },
   ] : [];
-  return { fixture, events, lineups, statistics };
+  const [h2h, form, table] = await Promise.all([headToHead(fixture, e), recentForm(fixture), matchTable(e)]);
+  return { sport: sportKeyOf(e.strSport), fixture, events, lineups, statistics: statistics.length ? statistics : cardsFromTimeline(fixture, events), h2h, form, table, info: { referee: e.strOfficial || null, spectators: num(e.intSpectators), season: e.strSeason || null, city: [e.strCity, e.strCountry].filter(Boolean).join(', ') || null } };
+}
+
+/** Our sport key for TheSportsDB's sport name. */
+function sportKeyOf(name?: string | null) {
+  if (!name || /^soccer$/i.test(name)) return 'football';
+  return Object.entries(SDB_SPORTS).find(([, c]) => c.sport.toLowerCase() === name.toLowerCase())?.[0] ?? 'football';
+}
+
+/** No statistics from the provider: the cards counted from the match timeline (real events only). */
+function cardsFromTimeline(fixture: Fixture, events: { teamId: number; type: string; detail: string }[]) {
+  const cards = events.filter((x) => x.type === 'Card');
+  if (!cards.length) return [];
+  const count = (teamId: number, red: boolean) => cards.filter((c) => c.teamId === teamId && /red/i.test(c.detail) === red).length;
+  return [fixture.home, fixture.away].map((t) => ({ teamId: t.id, team: t.name, items: [{ type: 'Yellow Cards', value: count(t.id, false) }, { type: 'Red Cards', value: count(t.id, true) }] }));
+}
+
+/** Earlier meetings of the two teams (both venues), newest first. */
+async function headToHead(fixture: Fixture, e: SdbEvent) {
+  if (!e.strHomeTeam || !e.strAwayTeam) return [];
+  const q = (a: string, b: string) => v1<{ event?: SdbEvent[] | null }>(`searchevents.php?e=${encodeURIComponent(`${a}_vs_${b}`.replace(/ /g, '_'))}`, 21_600).then((r) => r.event ?? []).catch(() => [] as SdbEvent[]);
+  const [a, b] = await Promise.all([q(e.strHomeTeam, e.strAwayTeam), q(e.strAwayTeam, e.strHomeTeam)]);
+  const ids = new Set([fixture.home.id, fixture.away.id]);
+  const seen = new Set<string>();
+  return [...a, ...b]
+    .filter((x) => x.idEvent !== e.idEvent && !seen.has(x.idEvent) && seen.add(x.idEvent) && ids.has(num(x.idHomeTeam) ?? -1) && ids.has(num(x.idAwayTeam) ?? -1))
+    .map((x) => eventToFixture(x))
+    .filter((f) => f.finished)
+    .sort((x, y) => y.date.localeCompare(x.date))
+    .slice(0, 10);
+}
+
+/** Each team's last results. */
+async function recentForm(fixture: Fixture) {
+  const last = (id: number) => (id ? v1<{ results?: SdbEvent[] | null; events?: SdbEvent[] | null }>(`eventslast.php?id=${id}`, 3_600).then((r) => r.results ?? r.events ?? []).catch(() => [] as SdbEvent[]) : Promise.resolve([] as SdbEvent[]));
+  const [h, a] = await Promise.all([last(fixture.home.id), last(fixture.away.id)]);
+  const rows = (list: SdbEvent[]) => list.map((x) => eventToFixture(x)).filter((f) => f.finished && f.id !== fixture.id).sort((x, y) => y.date.localeCompare(x.date)).slice(0, 5);
+  return { home: rows(h), away: rows(a) };
+}
+
+/** The competition's table for the match's season (empty for cups and friendlies). */
+async function matchTable(e: SdbEvent) {
+  const id = num(e.idLeague);
+  if (!id || !e.strSeason) return [];
+  const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${id}&s=${encodeURIComponent(e.strSeason)}`, 900).catch(() => ({ table: [] }));
+  return grouped(tableRows(r.table ?? []), e.strLeague ?? '');
 }
 
 /* ------------------------------ Other sports ------------------------------ */

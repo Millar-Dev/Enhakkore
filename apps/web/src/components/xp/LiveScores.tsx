@@ -81,7 +81,7 @@ export function GoalBanner({ goal }: { goal: LiveUpdate['goals'][number] | null 
 
 /** One live row: minute, teams, score; flashes when it changes; opens the match page. */
 export function LiveRow({ f, flash, sport = 'football' }: { f: Fixture; flash: boolean; sport?: string }) {
-  const href = f.localSlug ? `${BASE}/c/${f.localSlug}` : sport === 'football' ? `${BASE}/match/${f.id}` : `${BASE}/sport/${sport}`;
+  const href = f.localSlug ? `${BASE}/c/${f.localSlug}` : sport === 'football' || f.sport ? `${BASE}/match/${f.id}` : `${BASE}/sport/${sport}`;
   const minute = f.live ? (sport !== 'football' ? (f.status === 'LIVE' ? 'Live' : f.status) : f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|AWD|WO)$/i.test(f.status) ? (/^P/i.test(f.status) ? 'Postp.' : /^C/i.test(f.status) ? 'Canc.' : f.status.slice(0, 5)) : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
   return (
     <li>
@@ -178,18 +178,77 @@ export function SportPage({ sport, label }: { sport: string; label: string }) {
   );
 }
 
+type LineupPlayer = { name: string; number: number | null; pos: string | null; photo?: string | null };
+interface StandingGroup { name: string; rows: { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalsFor?: number; goalsAgainst?: number; goalDifference: number; points: number; form: string | null }[] }
 interface MatchData {
+  sport?: string;
   fixture: Fixture;
   events: { minute: number; extra: number | null; teamId: number; team: string; player: string | null; assist: string | null; type: string; detail: string }[];
-  lineups: { teamId: number; team: string; logo: string; formation: string | null; coach: string | null; startXI: { name: string; number: number | null; pos: string | null }[]; substitutes: { name: string; number: number | null; pos: string | null }[] }[];
+  lineups: { teamId: number; team: string; logo: string; formation: string | null; coach: string | null; startXI: LineupPlayer[]; substitutes: LineupPlayer[] }[];
   statistics: { teamId: number; team: string; items: { type: string; value: number | string | null }[] }[];
+  h2h?: Fixture[];
+  form?: { home: Fixture[]; away: Fixture[] };
+  table?: StandingGroup[];
+  info?: { referee: string | null; spectators: number | null; season: string | null; city: string | null };
 }
 
-/** One football match, Flashscore-style, updating live: score, minute, timeline, statistics, lineups. */
+const card = 'rounded-2xl bg-white ring-1 ring-black/5';
+const Empty = ({ children }: { children: React.ReactNode }) => <p className={`mt-3 p-6 text-center text-sm text-[#717171] ${card}`}>{children}</p>;
+const SubHead = ({ children }: { children: React.ReactNode }) => <h3 className="mb-2 mt-5 text-xs font-extrabold uppercase tracking-wider text-[#717171]">{children}</h3>;
+
+/** W / D / L for one team in a finished match. */
+function outcome(f: Fixture, teamId: number) {
+  const h = parseFloat(String(f.score.home)); const a = parseFloat(String(f.score.away));
+  if (!Number.isFinite(h) || !Number.isFinite(a)) return null;
+  const mine = f.home.id === teamId ? h : a; const theirs = f.home.id === teamId ? a : h;
+  return mine > theirs ? 'W' : mine < theirs ? 'L' : 'D';
+}
+const OUT_BG = { W: 'bg-[#16a34a]', D: 'bg-[#9ca3af]', L: 'bg-[#dc2626]' } as const;
+
+/** A past result: date, both teams, score, and W/D/L for `forTeam`. */
+function ResultRow({ f, forTeam }: { f: Fixture; forTeam?: number }) {
+  const o = forTeam ? outcome(f, forTeam) : null;
+  const win = (side: 'home' | 'away') => { const h = parseFloat(String(f.score.home)); const a = parseFloat(String(f.score.away)); return side === 'home' ? h > a : a > h; };
+  return (
+    <li>
+      <Link href={`${BASE}/match/${f.id}`} className="flex items-center gap-3 px-3 py-2.5">
+        <span className="w-11 shrink-0 text-[0.72rem] font-semibold text-[#717171]" suppressHydrationWarning>{new Date(f.date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</span>
+        <span className="min-w-0 flex-1 space-y-1 text-[0.88rem]">
+          <span className={`flex items-center gap-2 ${win('home') ? 'font-bold' : ''}`}><Crest src={f.home.logo} size={18} /><span className="truncate">{f.home.name}</span></span>
+          <span className={`flex items-center gap-2 ${win('away') ? 'font-bold' : ''}`}><Crest src={f.away.logo} size={18} /><span className="truncate">{f.away.name}</span></span>
+        </span>
+        <span className="w-8 shrink-0 space-y-1 text-right text-[0.92rem] font-extrabold tabular-nums"><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? ''}</span></span>
+        {o && <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-md text-[0.7rem] font-extrabold text-white ${OUT_BG[o]}`}>{o}</span>}
+      </Link>
+    </li>
+  );
+}
+
+/** Last five results as coloured W/D/L boxes, newest on the right. */
+function FormStrip({ rows, teamId }: { rows: Fixture[]; teamId: number }) {
+  const list = rows.slice(0, 5).reverse();
+  if (!list.length) return <span className="text-xs text-[#717171]">No recent results</span>;
+  return <span className="flex gap-1">{list.map((f) => { const o = outcome(f, teamId); return o ? <span key={f.id} title={`${f.home.name} ${f.score.home}–${f.score.away} ${f.away.name}`} className={`grid h-6 w-6 place-items-center rounded-md text-[0.7rem] font-extrabold text-white ${OUT_BG[o]}`}>{o}</span> : null; })}</span>;
+}
+
+function PlayerLine({ p, sub }: { p: LineupPlayer; sub?: boolean }) {
+  return (
+    <li className="flex items-center gap-2 py-1">
+      {p.photo ? <img src={p.photo} alt="" loading="lazy" className="h-8 w-8 shrink-0 rounded-full bg-[#f2f2f2] object-cover object-top" /> : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#f2f2f2] text-xs font-bold text-[#717171]">{p.number ?? ''}</span>}
+      <span className={`min-w-0 flex-1 truncate ${sub ? 'text-[#484848]' : 'font-semibold'}`}>{p.photo && p.number != null ? <span className="mr-1 text-[#717171]">{p.number}</span> : null}{p.name}</span>
+      {p.pos && <span className="shrink-0 text-[0.7rem] text-[#717171]">{p.pos}</span>}
+    </li>
+  );
+}
+
+type MatchTab = 'summary' | 'stats' | 'lineups' | 'h2h' | 'table';
+
+/** One match, Flashscore-style, updating live: score and scorers, timeline, statistics, lineups, head-to-head, form and the table. */
 export function MatchCentre({ id }: { id: string }) {
   const [d, setD] = useState<MatchData | null>(null);
   const [error, setError] = useState('');
-  const [tab, setTab] = useState<'summary' | 'stats' | 'lineups'>('summary');
+  const [tab, setTab] = useState<MatchTab>('summary');
+  const [h2hView, setH2hView] = useState<'meet' | 'home' | 'away'>('meet');
   const [flash, setFlash] = useState(false);
   const prev = useRef('');
   useEffect(() => {
@@ -198,7 +257,8 @@ export function MatchCentre({ id }: { id: string }) {
       const key = `${m.fixture.score.home}-${m.fixture.score.away}`;
       if (prev.current && prev.current !== key) { setFlash(true); setTimeout(() => setFlash(false), 2500); }
       prev.current = key;
-      setD(m);
+      // A live push may leave out the slower parts (head-to-head, table): keep what we have.
+      setD((cur) => ({ ...m, h2h: m.h2h ?? cur?.h2h, form: m.form ?? cur?.form, table: m.table ?? cur?.table, info: m.info ?? cur?.info }));
     };
     void api.get<MatchData & { available: boolean; reason?: string }>(`/public/sports/match/${id}`).then((r) => { if (!live) return; if (r.available === false) setError(r.reason ?? 'Not available.'); else apply(r); }).catch(() => setError('The match could not be loaded.'));
     const s = sportsSocket();
@@ -213,53 +273,154 @@ export function MatchCentre({ id }: { id: string }) {
   if (error) return <div className="px-4 pt-24"><NotConnected reason={error} /></div>;
   if (!d) return <div className="px-4 pt-24"><Loading /></div>;
   const f = d.fixture;
-  const icon = (e: MatchData['events'][number]) => (e.type === 'Goal' ? (e.detail === 'Own Goal' ? '⚽ (og)' : e.detail === 'Penalty' ? '⚽ (pen)' : e.detail === 'Missed Penalty' ? '❌ pen' : '⚽') : e.type === 'Card' ? (e.detail.includes('Red') ? '🟥' : '🟨') : e.type === 'subst' ? '🔄' : e.type === 'Var' ? '📺' : '•');
+  const football = (d.sport ?? 'football') === 'football';
+  const started = f.live || f.finished;
+  const icon = (e: MatchData['events'][number]) => (e.type === 'Goal' ? (/own/i.test(e.detail) ? '⚽ (og)' : /missed/i.test(e.detail) ? '❌ pen' : /pen/i.test(e.detail) ? '⚽ (pen)' : '⚽') : e.type === 'Card' ? (/red/i.test(e.detail) ? '🟥' : '🟨') : e.type === 'subst' ? '🔄' : /var/i.test(e.type) ? '📺' : '•');
   const homeId = f.home.id;
+  const goals = d.events.filter((e) => e.type === 'Goal' && !/missed/i.test(e.detail));
+  const scorers = (teamId: number) => goals.filter((g) => g.teamId === teamId).map((g) => `${g.player ?? ''} ${g.minute}′${/own/i.test(g.detail) ? ' (og)' : /pen/i.test(g.detail) ? ' (p)' : ''}`.trim());
+  const firstHalf = d.events.filter((e) => e.minute <= 45);
+  const secondHalf = d.events.filter((e) => e.minute > 45);
+  const h2h = d.h2h ?? [];
+  const table = d.table ?? [];
+  const tabs: [MatchTab, string][] = [['summary', 'Summary'], ['stats', 'Stats'], ['lineups', 'Lineups'], ['h2h', 'H2H'], ...(table.length ? [['table', 'Table'] as [MatchTab, string]] : [])];
+  const liveLabel = football ? (f.status === 'HT' ? 'Half-time' : f.minute ? `${f.minute}′` : f.status) : f.status === 'LIVE' ? 'Live' : f.status;
+  const EventRow = ({ e }: { e: MatchData['events'][number] }) => (
+    <li className={`flex items-center gap-2 px-3 py-2.5 text-sm ${e.teamId === homeId ? '' : 'flex-row-reverse text-right'}`}>
+      <span className="w-10 shrink-0 text-center font-bold text-[#717171]">{e.minute}{e.extra ? `+${e.extra}` : ''}′</span>
+      <span aria-hidden className="shrink-0">{icon(e)}</span>
+      <span className="min-w-0 flex-1"><span className="font-semibold">{e.player ?? ''}</span>{e.assist ? <span className="text-[#717171]"> {e.type === 'subst' ? '↔ ' : '('}{e.assist}{e.type === 'subst' ? '' : ')'}</span> : null}{e.type === 'Card' || e.type === 'Goal' ? null : e.detail && e.detail !== e.type ? <span className="text-[#717171]"> · {e.detail}</span> : null}</span>
+    </li>
+  );
   return (
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
       <section className="relative overflow-hidden bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12,#0c3a1b)]" />
         <div className="relative mx-auto max-w-3xl text-center">
-          <Link href={f.league.slug ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="text-xs font-semibold text-white/80">{f.league.name}{f.league.round ? ` · ${f.league.round}` : ''}</Link>
-          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <Link href={f.league.slug && football ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="text-xs font-semibold text-white/80">{f.league.name}{f.league.round ? ` · ${f.league.round}` : ''}</Link>
+          <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2">
             <Link href={`${BASE}/team/${f.home.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.home.logo} size={48} /></span><span className="text-sm font-bold">{f.home.name}</span></Link>
-            <div>
-              {f.live || f.finished || f.score.home != null ? <p className={`text-[2.4rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#4ade80]' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
-              <p className={`text-sm font-bold ${f.live ? 'text-[#ff6b8a]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${f.status === 'HT' ? 'Half-time' : `${f.minute ?? ''}′`}` : f.finished ? 'Full-time' : new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</p>
+            <div className="pt-2">
+              {started || f.score.home != null ? <p className={`whitespace-nowrap text-[2.2rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#4ade80]' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
+              <p className={`text-sm font-bold ${f.live ? 'text-[#ff6b8a]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${liveLabel}` : f.finished ? (football ? 'Full-time' : 'Final') : new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</p>
             </div>
             <Link href={`${BASE}/team/${f.away.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.away.logo} size={48} /></span><span className="text-sm font-bold">{f.away.name}</span></Link>
           </div>
+          {goals.length > 0 && (
+            <div className="mt-2 grid grid-cols-2 gap-4 text-[0.72rem] text-white/80">
+              <ul className="text-right">{scorers(f.home.id).map((s, i) => <li key={i}>{s} ⚽</li>)}</ul>
+              <ul className="text-left">{scorers(f.away.id).map((s, i) => <li key={i}>⚽ {s}</li>)}</ul>
+            </div>
+          )}
           {f.venue && <p className="mt-2 text-xs text-white/70">📍 {f.venue}</p>}
         </div>
       </section>
       <div className="mx-auto max-w-3xl px-4">
-        <div className="pt-3"><Chips options={[['summary', 'Summary'], ['stats', 'Statistics'], ['lineups', 'Lineups']]} value={tab} onChange={setTab} /></div>
-        {tab === 'summary' && (d.events.length ? (
-          <ul className="mt-3 divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">{d.events.map((e, i) => (
-            <li key={i} className={`flex items-center gap-2 px-3 py-2.5 text-sm ${e.teamId === homeId ? '' : 'flex-row-reverse text-right'}`}>
-              <span className="w-10 shrink-0 text-center font-bold text-[#717171]">{e.minute}{e.extra ? `+${e.extra}` : ''}′</span>
-              <span aria-hidden className="shrink-0">{icon(e)}</span>
-              <span className="min-w-0 flex-1"><span className="font-semibold">{e.player ?? ''}</span>{e.assist ? <span className="text-[#717171]"> {e.type === 'subst' ? '↔' : '(' } {e.assist}{e.type === 'subst' ? '' : ')'}</span> : null}</span>
-            </li>
-          ))}</ul>
-        ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{f.live || f.finished ? 'No goals, cards or substitutions yet.' : 'The match has not started.'}</p>)}
+        <div className="pt-3"><Chips options={tabs} value={tab} onChange={setTab} /></div>
+
+        {tab === 'summary' && (
+          <>
+            {d.events.length ? (
+              football ? (
+                <>
+                  {firstHalf.length > 0 && <><SubHead>1st half</SubHead><ul className={`divide-y divide-[#f0f0f0] overflow-hidden ${card}`}>{firstHalf.map((e, i) => <EventRow key={i} e={e} />)}</ul></>}
+                  {secondHalf.length > 0 && <><SubHead>2nd half{secondHalf.some((e) => e.minute > 90) ? ' & extra time' : ''}</SubHead><ul className={`divide-y divide-[#f0f0f0] overflow-hidden ${card}`}>{secondHalf.map((e, i) => <EventRow key={i} e={e} />)}</ul></>}
+                </>
+              ) : <ul className={`mt-3 divide-y divide-[#f0f0f0] overflow-hidden ${card}`}>{d.events.map((e, i) => <EventRow key={i} e={e} />)}</ul>
+            ) : <Empty>{started ? (football ? 'No goals, cards or substitutions yet.' : 'No play-by-play for this game from our data provider.') : 'The match has not started. Goals, cards and substitutions appear here as they happen.'}</Empty>}
+            {d.form && (d.form.home.length > 0 || d.form.away.length > 0) && (
+              <>
+                <SubHead>Form · last 5</SubHead>
+                <ul className={`divide-y divide-[#f0f0f0] ${card}`}>
+                  {([[f.home, d.form.home], [f.away, d.form.away]] as const).map(([t, rows]) => (
+                    <li key={t.id} className="flex items-center gap-2 px-3 py-2.5 text-sm"><Crest src={t.logo} size={20} /><span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span><FormStrip rows={rows} teamId={t.id} /></li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <SubHead>Match info</SubHead>
+            <dl className={`divide-y divide-[#f0f0f0] text-sm ${card}`}>
+              {([
+                ['Kick-off', new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) + ' (EAT)'],
+                ['Competition', `${f.league.name}${f.league.round ? ` · ${f.league.round}` : ''}`],
+                ['Season', d.info?.season ?? null],
+                ['Venue', [f.venue, d.info?.city].filter(Boolean).join(' · ') || null],
+                ['Referee', d.info?.referee ?? null],
+                ['Attendance', d.info?.spectators ? d.info.spectators.toLocaleString('en-GB') : null],
+              ] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => (
+                <div key={k} className="flex justify-between gap-3 px-3 py-2.5"><dt className="text-[#717171]">{k}</dt><dd className="text-right font-semibold" suppressHydrationWarning>{v}</dd></div>
+              ))}
+            </dl>
+          </>
+        )}
+
         {tab === 'stats' && (d.statistics.length === 2 ? (
-          <ul className="mt-3 space-y-3 rounded-2xl bg-white p-4 ring-1 ring-black/5">{d.statistics[0]!.items.map((it, i) => {
-            const a = it.value ?? 0; const b = d.statistics[1]!.items[i]?.value ?? 0;
-            const na = parseFloat(String(a)) || 0; const nb = parseFloat(String(b)) || 0; const tot = na + nb || 1;
-            return <li key={it.type}><div className="flex justify-between text-sm font-bold"><span>{String(a)}</span><span className="text-xs font-semibold text-[#717171]">{it.type}</span><span>{String(b)}</span></div><div className="mt-1 flex h-1.5 gap-1"><span className="rounded-full bg-[#16a34a]" style={{ width: `${(na / tot) * 100}%` }} /><span className="rounded-full bg-[#9ca3af]" style={{ width: `${(nb / tot) * 100}%` }} /></div></li>;
-          })}</ul>
-        ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">Statistics appear once the match is under way.</p>)}
+          <ul className={`mt-3 space-y-3 p-4 ${card}`}>
+            <li className="flex justify-between pb-1"><Crest src={f.home.logo} size={22} /><span className="text-xs font-extrabold uppercase tracking-wider text-[#717171]">Match statistics</span><Crest src={f.away.logo} size={22} /></li>
+            {d.statistics[0]!.items.map((it, i) => {
+              const a = it.value ?? 0; const b = d.statistics[1]!.items[i]?.value ?? 0;
+              const na = parseFloat(String(a)) || 0; const nb = parseFloat(String(b)) || 0; const tot = na + nb || 1;
+              return <li key={it.type}><div className="flex justify-between text-sm font-bold"><span className={na > nb ? 'text-[#16a34a]' : ''}>{String(a)}</span><span className="text-xs font-semibold text-[#717171]">{it.type}</span><span className={nb > na ? 'text-[#16a34a]' : ''}>{String(b)}</span></div><div className="mt-1 flex h-1.5 gap-1"><span className="flex flex-1 justify-end rounded-full bg-[#f0f0f0]"><span className="rounded-full bg-[#16a34a]" style={{ width: `${(na / tot) * 100}%` }} /></span><span className="flex flex-1 rounded-full bg-[#f0f0f0]"><span className="rounded-full bg-[#374151]" style={{ width: `${(nb / tot) * 100}%` }} /></span></div></li>;
+            })}
+          </ul>
+        ) : <Empty>{started ? 'Our data provider has no statistics for this match yet. They appear here when it sends them.' : 'Statistics (possession, shots, corners, fouls, cards…) appear here once the match is under way.'}</Empty>)}
+
         {tab === 'lineups' && (d.lineups.length ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">{d.lineups.map((l) => (
-            <section key={l.teamId} className="rounded-2xl bg-white p-3 ring-1 ring-black/5">
+            <section key={l.teamId} className={`p-3 ${card}`}>
               <h3 className="flex items-center gap-2 font-bold"><Crest src={l.logo} size={20} />{l.team} {l.formation && <span className="text-xs font-semibold text-[#717171]">{l.formation}</span>}</h3>
-              <ul className="mt-2 space-y-1 text-sm">{l.startXI.map((p, i) => <li key={i} className="flex gap-2"><span className="w-6 text-right font-bold text-[#717171]">{p.number ?? ''}</span>{p.name}<span className="text-xs text-[#717171]">{p.pos ?? ''}</span></li>)}</ul>
-              {l.substitutes.length > 0 && <><p className="mt-3 text-xs font-bold uppercase text-[#717171]">Substitutes</p><ul className="mt-1 space-y-1 text-sm text-[#484848]">{l.substitutes.map((p, i) => <li key={i} className="flex gap-2"><span className="w-6 text-right">{p.number ?? ''}</span>{p.name}</li>)}</ul></>}
+              {l.startXI.length > 0 && <><p className="mt-3 text-xs font-bold uppercase text-[#717171]">Starting line-up</p><ul className="mt-1 text-sm">{l.startXI.map((p, i) => <PlayerLine key={i} p={p} />)}</ul></>}
+              {l.substitutes.length > 0 && <><p className="mt-3 text-xs font-bold uppercase text-[#717171]">Substitutes</p><ul className="mt-1 text-sm">{l.substitutes.map((p, i) => <PlayerLine key={i} p={p} sub />)}</ul></>}
               {l.coach && <p className="mt-2 text-xs text-[#717171]">Coach: {l.coach}</p>}
+              <Link href={`${BASE}/team/${l.teamId}`} className="mt-3 inline-block text-xs font-bold text-[#16a34a]">Full squad ›</Link>
             </section>
           ))}</div>
-        ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">Lineups are published about an hour before kick-off.</p>)}
+        ) : (
+          <>
+            <Empty>Official line-ups are usually published about an hour before kick-off.</Empty>
+            <div className="mt-3 grid grid-cols-2 gap-3">{[f.home, f.away].map((t) => <Link key={t.id} href={`${BASE}/team/${t.id}`} className={`flex items-center gap-2 p-3 text-sm font-bold ${card}`}><Crest src={t.logo} size={22} /><span className="min-w-0 flex-1 truncate">{t.name}</span><span className="text-xs text-[#16a34a]">Squad ›</span></Link>)}</div>
+          </>
+        ))}
+
+        {tab === 'h2h' && (
+          <>
+            <div className="mt-3 flex gap-1.5">
+              {([['meet', 'Head-to-head'], ['home', f.home.name], ['away', f.away.name]] as const).map(([k, label]) => <button key={k} type="button" aria-pressed={h2hView === k} onClick={() => setH2hView(k)} className={`inline-flex h-9 min-w-0 items-center rounded-full px-3 text-xs font-bold ${h2hView === k ? 'bg-[#222] text-white' : 'bg-[#ececec] text-[#222]'}`}><span className="truncate">{label}</span></button>)}
+            </div>
+            {h2hView === 'meet' ? (h2h.length ? (
+              <>
+                <SubHead>Last meetings</SubHead>
+                <ul className={`divide-y divide-[#f0f0f0] overflow-hidden ${card}`}>{h2h.map((x) => <ResultRow key={x.id} f={x} />)}</ul>
+              </>
+            ) : <Empty>No earlier meetings between these teams in our data.</Empty>) : (() => {
+              const t = h2hView === 'home' ? f.home : f.away;
+              const rows = (h2hView === 'home' ? d.form?.home : d.form?.away) ?? [];
+              return rows.length ? <><SubHead>Last matches: {t.name}</SubHead><ul className={`divide-y divide-[#f0f0f0] overflow-hidden ${card}`}>{rows.map((x) => <ResultRow key={x.id} f={x} forTeam={t.id} />)}</ul></> : <Empty>No recent results for {t.name} in our data.</Empty>;
+            })()}
+          </>
+        )}
+
+        {tab === 'table' && table.map((g) => (
+          <section key={g.name} className="mt-3">
+            {table.length > 1 && <SubHead>{g.name}</SubHead>}
+            <div className={`overflow-hidden ${card}`}>
+              <div className="grid grid-cols-[1.75rem_1fr_2rem_3.25rem_2.25rem] gap-1 bg-[#fafafa] px-3 py-2 text-[0.7rem] font-extrabold uppercase text-[#717171]"><span>#</span><span>Team</span><span className="text-center">P</span><span className="text-center">{football ? 'G' : 'Diff'}</span><span className="text-right">Pts</span></div>
+              <ol>{g.rows.map((r) => {
+                const mine = r.team.id === f.home.id || r.team.id === f.away.id;
+                return (
+                  <li key={r.team.id}><Link href={`${BASE}/team/${r.team.id}`} className={`grid grid-cols-[1.75rem_1fr_2rem_3.25rem_2.25rem] items-center gap-1 border-t border-[#f0f0f0] px-3 py-2 text-sm ${mine ? 'bg-[#e9f9ee] font-bold' : ''}`}>
+                    <span className="text-xs font-bold text-[#717171]">{r.rank}.</span>
+                    <span className="flex min-w-0 items-center gap-2"><Crest src={r.team.logo} size={18} /><span className="truncate">{r.team.name}</span></span>
+                    <span className="text-center tabular-nums">{r.played}</span>
+                    <span className="text-center tabular-nums">{football && r.goalsFor != null ? `${r.goalsFor}:${r.goalsAgainst}` : r.goalDifference}</span>
+                    <span className="text-right font-extrabold tabular-nums">{r.points}</span>
+                  </Link></li>
+                );
+              })}</ol>
+            </div>
+          </section>
+        ))}
+
         <p className="mt-4 text-center text-xs text-[#717171]">Updates arrive by themselves while this page is open.</p>
       </div>
     </div>

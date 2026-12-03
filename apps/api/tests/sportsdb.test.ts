@@ -23,11 +23,14 @@ before(async () => {
     if (u.includes('all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }, { idLeague: '4387', strLeague: 'NBA', strSport: 'Basketball' }] });
     if (u.includes('eventsday.php') && u.includes('s=Soccer')) return u.includes(`d=${today}`) ? json({ events: [ev({}), ev({ idEvent: '504', strLeague: 'Some Other League', idLeague: '9999' }), ev({ idEvent: '505', strStatus: 'NS', intHomeScore: null, intAwayScore: null, strTimestamp: `${today}T18:00:00` })] }) : json({ events: null });
     if (u.includes('eventsday.php') && u.includes('s=Cricket')) return json({ events: u.includes(`d=${today}`) ? [ev({ idEvent: '701', idLeague: '4460', strLeague: 'Indian Premier League', strHomeTeam: 'Mumbai Indians', strAwayTeam: 'Chennai Super Kings', strStatus: 'FT', intHomeScore: '187/5', intAwayScore: '180/9' })] : null });
-    if (u.includes('/api/v2/json/livescore/basketball')) return json({ livescore: [ev({ idEvent: '602', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Bulls', strAwayTeam: 'Heat', strStatus: 'Q2', intHomeScore: '40', intAwayScore: '38' })] });
+    if (u.includes('/api/v2/json/livescore/basketball')) return json({ livescore: [ev({ idEvent: '602', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Bulls', strAwayTeam: 'Heat', strStatus: 'Q2', intHomeScore: '40', intAwayScore: '38' }), ev({ idEvent: '603', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Nets', strAwayTeam: 'Knicks', strStatus: 'NS', intHomeScore: null, intAwayScore: null })] });
     if (u.includes('eventsday.php') && u.includes('s=Basketball')) return json({ events: u.includes(`d=${today}`) ? [ev({ idEvent: '601', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Lakers', strAwayTeam: 'Celtics', strStatus: 'Q3', intHomeScore: '70', intAwayScore: '66' })] : null });
     if (u.includes('lookupleague.php?id=4328')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strCurrentSeason: '2026-2027', strBadge: 'epl.png' }] });
     if (u.includes('lookuptable.php?l=4328&s=2026-2027')) return json({ table: [{ intRank: '2', idTeam: '133602', strTeam: 'Liverpool', intPlayed: '14', intWin: '9', intDraw: '3', intLoss: '2', intGoalsFor: '30', intGoalsAgainst: '14', intGoalDifference: '16', intPoints: '30' }, { intRank: '1', idTeam: '133604', strTeam: 'Arsenal', intPlayed: '14', intWin: '10', intDraw: '3', intLoss: '1', intGoalsFor: '28', intGoalsAgainst: '9', intGoalDifference: '19', intPoints: '33' }] });
-    if (u.includes('lookupevent.php?id=501')) return json({ events: [ev({})] });
+    if (u.includes('lookupevent.php?id=501')) return json({ events: [ev({ strSeason: '2026-2027', strOfficial: 'M. Oliver' })] });
+    if (u.includes('searchevents.php?e=Arsenal_vs_Liverpool')) return json({ event: [ev({ idEvent: '401', strTimestamp: '2026-03-01T15:00:00', intHomeScore: '3', intAwayScore: '3' }), ev({ idEvent: '402', idHomeTeam: '999', strTimestamp: '2025-03-01T15:00:00' })] });
+    if (u.includes('searchevents.php?e=Liverpool_vs_Arsenal')) return json({ event: [ev({ idEvent: '403', idHomeTeam: '133602', idAwayTeam: '133604', strHomeTeam: 'Liverpool', strAwayTeam: 'Arsenal', strTimestamp: '2026-09-01T15:00:00', intHomeScore: '0', intAwayScore: '1' })] });
+    if (u.includes('eventslast.php?id=133604')) return json({ results: [ev({ idEvent: '410', idAwayTeam: '777', strAwayTeam: 'Spurs', strTimestamp: '2026-11-20T15:00:00', intHomeScore: '2', intAwayScore: '0' })] });
     if (u.includes('lookuptimeline.php?id=501')) return json({ timeline: [{ strTimeline: 'Goal', strTimelineDetail: 'Normal Goal', strHome: 'Yes', strPlayer: 'Saka', intTime: '23', idTeam: '133604' }] });
     if (u.includes('lookuplineup.php')) return json({ lineup: null });
     if (u.includes('lookupeventstats.php')) return json({ eventstats: [{ strStat: 'Shots on Goal', intHome: '6', intAway: '3' }] });
@@ -76,6 +79,13 @@ describe('live sports from TheSportsDB', () => {
     assert.equal(m.body.events[0].player, 'Saka');
     assert.equal(m.body.events[0].type, 'Goal');
     assert.equal(m.body.statistics[0].items[0].value, '6');
+    // Head-to-head: both venues, newest first, only these two teams.
+    assert.deepEqual(m.body.h2h.map((f: { id: number }) => f.id), [403, 401]);
+    assert.deepEqual(m.body.form.home.map((f: { id: number }) => f.id), [410]);
+    assert.deepEqual(m.body.form.away, []);
+    assert.deepEqual(m.body.table[0].rows.map((r: { team: { name: string } }) => r.team.name), ['Arsenal', 'Liverpool']);
+    assert.equal(m.body.info.referee, 'M. Oliver');
+    assert.equal(m.body.sport, 'football');
   });
 
   test('every league on request, the followed ones first', async () => {
