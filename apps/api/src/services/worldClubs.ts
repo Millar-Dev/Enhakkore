@@ -59,16 +59,25 @@ export async function setWorldClubSports(sports: string[]) {
 
 /** The free key that worked last (TheSportsDB has changed its public test key before). */
 let freeKey = '';
+/** Set when TheSportsDB refuses the paid key: the free keys are used instead until the server restarts. */
+let paidKeyRefused = false;
+export const paidSportsDbKey = () => (paidKeyRefused ? '' : (process.env.THESPORTSDB_KEY ?? '').trim().replace(/^["']|["']$/g, ''));
 async function getJson<T>(path: string): Promise<T> {
-  const keys = process.env.THESPORTSDB_KEY ? [process.env.THESPORTSDB_KEY] : [...new Set([freeKey, '123', '3'].filter(Boolean))];
+  const paid = paidSportsDbKey();
+  const keys = paid ? [paid] : [...new Set([freeKey, '123', '3'].filter(Boolean))];
   let status = 0;
   for (const k of keys) {
-    const r = await http(`${BASE}/${k}/${path}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
+    const r = await http(`${BASE}/${encodeURIComponent(k)}/${path}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
     if (r.ok) {
-      if (!process.env.THESPORTSDB_KEY) freeKey = k;
+      if (!paid) freeKey = k;
       return (await r.json()) as T;
     }
     status = r.status;
+    if (paid && [400, 401, 403, 404].includes(r.status)) {
+      paidKeyRefused = true;
+      console.warn(`[clubs] TheSportsDB refused THESPORTSDB_KEY (${r.status}). Check the value in Render (only the key, no spaces or quotes). Using the free access for now.`);
+      return getJson<T>(path);
+    }
     if (r.status !== 401 && r.status !== 403) break;
   }
   throw new Error(`TheSportsDB answered ${status}`);
@@ -207,7 +216,7 @@ export async function runWorldClubsOnce(leagues = 3) {
   if (!owner) return { ...s, error: 'No Enhakkore admin account yet.' };
   try {
     // A paid key lists every team: go through all the leagues once more with it (clubs already here are kept, not doubled).
-    if (process.env.THESPORTSDB_KEY && !s.paid) {
+    if (paidSportsDbKey() && !s.paid) {
       s.paid = true;
       s.loaded = false;
       s.queue = [];
@@ -230,6 +239,8 @@ export async function runWorldClubsOnce(leagues = 3) {
   } catch (e) {
     s.lastError = (e as Error).message;
   }
+  // The key was refused: go through the leagues again once a working key is saved.
+  if (paidKeyRefused) s.paid = false;
   s.lastRunAt = new Date().toISOString();
   await writeJsonSetting(KEY, s);
   if (s.lastError) console.warn(`[clubs] ${s.lastError}`);

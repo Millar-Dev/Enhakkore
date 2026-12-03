@@ -6,7 +6,7 @@ import sharp from 'sharp';
 import { DEFAULT_ROLES } from '@enhakkore/shared';
 import { setOsmFetch } from '../src/services/osm';
 import { setImageClassifier } from '../src/services/safety';
-import { runWorldClubsOnce, setClubsFetch } from '../src/services/worldClubs';
+import { runWorldClubsOnce, setClubsFetch, setWorldClubSports, worldClubsState } from '../src/services/worldClubs';
 import { env } from '../src/env';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
@@ -148,6 +148,27 @@ describe('worldwide club communities', () => {
       await runWorldClubsOnce(5);
       assert.equal(paidCalls, 2, 'only once');
       assert.equal(await prisma.community.count({ where: { clubId: club.id } }), 1);
+    } finally {
+      delete process.env.THESPORTSDB_KEY;
+      setClubsFetch(null);
+    }
+    // A key TheSportsDB refuses (400) falls back to the free access, and the full reload waits for a working key.
+    const used: string[] = [];
+    setClubsFetch(async (url) => {
+      const u = String(url);
+      used.push(u);
+      if (u.includes('/json/badkey/')) return json({}, 400);
+      if (u.includes('all_leagues')) return json({ leagues: [] });
+      return json({}, 404);
+    });
+    await setWorldClubSports((await worldClubsState()).sports);
+    process.env.THESPORTSDB_KEY = ' badkey ';
+    try {
+      const after = await runWorldClubsOnce(1);
+      assert.equal(after.lastError, null);
+      assert.equal(after.paid, false);
+      assert.ok(used.some((u) => u.includes('/json/badkey/')), 'the saved key is tried first, trimmed');
+      assert.ok(used.some((u) => /\/json\/(123|3)\//.test(u)), 'then the free access');
     } finally {
       delete process.env.THESPORTSDB_KEY;
       setClubsFetch(null);

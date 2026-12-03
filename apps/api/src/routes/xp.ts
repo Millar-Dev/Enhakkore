@@ -14,7 +14,7 @@ import { audit } from '../services/audit';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
-import { TEAM_SPORTS, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
+import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
 import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
@@ -1197,7 +1197,7 @@ xpAdmin.get(
     needStaff(req.auth!);
     const s = await worldClubsState();
     const [clubs, communities] = await Promise.all([prisma.club.count({ where: { externalId: { not: null } } }), prisma.community.count({ where: { clubId: { not: null }, scope: 'GLOBAL', kind: 'COMMUNITY' } })]);
-    res.json({ sports: s.sports, allSports: Object.keys(TEAM_SPORTS), leaguesDone: s.done, leaguesLeft: s.queue.length, loaded: s.loaded, clubs, communities, logos: s.logos, lastRunAt: s.lastRunAt ?? null, lastError: s.lastError ?? null, paidKey: !!process.env.THESPORTSDB_KEY });
+    res.json({ sports: s.sports, allSports: Object.keys(TEAM_SPORTS), leaguesDone: s.done, leaguesLeft: s.queue.length, loaded: s.loaded, clubs, communities, logos: s.logos, lastRunAt: s.lastRunAt ?? null, lastError: s.lastError ?? null, paidKey: !!paidSportsDbKey() });
   }),
 );
 xpAdmin.put(
