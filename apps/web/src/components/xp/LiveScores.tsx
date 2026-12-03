@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { DEFAULT_SCORE_SPORTS, SCORE_SPORTS } from '@enhakkore/shared';
 import { REALTIME_URL, api } from '@/lib/api';
 import { BASE, Chips, Hero, Initials } from './LeaguesHub';
 import { Crest, Loading, NotConnected, type Fixture } from './LiveSports';
@@ -23,7 +24,8 @@ export function sportsSocket() {
 export interface LiveUpdate { sport: string; items: Fixture[]; changed: (number | string)[]; goals: { id: number | string; home: string; away: string; score: { home: number | null; away: number | null } }[]; ended: string[]; at: string }
 
 /** Watches a live room; returns live items, changed ids (for the flash) and goal banners. */
-export function useLiveRoom(room: string | null, load: () => Promise<Fixture[] | null>) {
+export function useLiveRoom(room: string | null, load: () => Promise<Fixture[] | null>, opts: { merge?: boolean } = {}) {
+  const merge = !!opts.merge;
   const [items, setItems] = useState<Fixture[] | null | undefined>(undefined);
   const [flash, setFlash] = useState<Set<string>>(new Set());
   const [goal, setGoal] = useState<LiveUpdate['goals'][number] | null>(null);
@@ -42,9 +44,10 @@ export function useLiveRoom(room: string | null, load: () => Promise<Fixture[] |
       if (`live:${u.sport}` !== room) return;
       setUpdatedAt(new Date(u.at));
       setItems((cur) => {
-        if (u.sport === 'local') {
+        // A day's list keeps every game and takes the pushed changes; a live-only list is replaced.
+        if (u.sport === 'local' || merge) {
           const map = new Map((cur ?? []).map((f) => [String(f.id), f]));
-          for (const f of u.items) map.set(String(f.id), f);
+          for (const f of u.items) if (u.sport === 'local' || map.has(String(f.id))) map.set(String(f.id), f);
           return [...map.values()];
         }
         return u.items;
@@ -53,7 +56,7 @@ export function useLiveRoom(room: string | null, load: () => Promise<Fixture[] |
         setFlash(new Set(u.changed.map(String)));
         setTimeout(() => setFlash(new Set()), 2500);
       }
-      if (u.goals[0]) { setGoal(u.goals[0]); setTimeout(() => setGoal(null), 6000); }
+      if (u.goals[0] && u.sport === 'football') { setGoal(u.goals[0]); setTimeout(() => setGoal(null), 6000); }
     };
     s.on('connect', join);
     s.on('disconnect', () => setConnected(false));
@@ -62,7 +65,7 @@ export function useLiveRoom(room: string | null, load: () => Promise<Fixture[] |
     // Fallback while the live channel is down.
     const poll = setInterval(() => { if (!s.connected) void loader.current().then((r) => { if (live && r) { setItems(r); setUpdatedAt(new Date()); } }); }, 20_000);
     return () => { live = false; clearInterval(poll); s.emit('unwatch', room); s.off('connect', join); s.off('scores', onScores); };
-  }, [room]);
+  }, [room, merge]);
   return { items, flash, goal, connected, updatedAt };
 }
 
@@ -79,7 +82,7 @@ export function GoalBanner({ goal }: { goal: LiveUpdate['goals'][number] | null 
 /** One live row: minute, teams, score; flashes when it changes; opens the match page. */
 export function LiveRow({ f, flash, sport = 'football' }: { f: Fixture; flash: boolean; sport?: string }) {
   const href = f.localSlug ? `${BASE}/c/${f.localSlug}` : sport === 'football' ? `${BASE}/match/${f.id}` : `${BASE}/sport/${sport}`;
-  const minute = f.live ? (f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
+  const minute = f.live ? (sport !== 'football' ? (f.status === 'LIVE' ? 'Live' : f.status) : f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|AWD|WO)$/i.test(f.status) ? (/^P/i.test(f.status) ? 'Postp.' : /^C/i.test(f.status) ? 'Canc.' : f.status.slice(0, 5)) : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
   return (
     <li>
       <Link href={href} className={`flex items-center gap-3 px-3 py-2.5 transition-colors duration-700 ${flash ? 'bg-[#dcfce7]' : 'bg-white'}`} suppressHydrationWarning>
@@ -125,7 +128,7 @@ export function LiveBoard({ sport }: { sport: string }) {
   );
 }
 
-const SPORTS: [string, string][] = [['football', '⚽ Football'], ['basketball', '🏀 Basketball'], ['volleyball', '🏐 Volleyball'], ['rugby', '🏉 Rugby'], ['hockey', '🏒 Ice Hockey'], ['handball', '🤾 Handball'], ['baseball', '⚾ Baseball'], ['american-football', '🏈 American Football']];
+const SPORTS: [string, string][] = SCORE_SPORTS.map((x) => [x.key, `${x.emoji} ${x.label}`]);
 
 /** Live now, across every sport. */
 export function LiveNow({ initialSport = 'football' }: { initialSport?: string }) {
@@ -263,52 +266,144 @@ export function MatchCentre({ id }: { id: string }) {
   );
 }
 
+const PICK_KEY = 'enh.scoreSports';
+function readPicked(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(PICK_KEY) ?? 'null') as unknown;
+    if (Array.isArray(v)) { const ok = v.filter((k): k is string => typeof k === 'string' && SCORE_SPORTS.some((x) => x.key === k)); if (ok.length) return ok; }
+  } catch { /* storage blocked: defaults */ }
+  return [...DEFAULT_SCORE_SPORTS];
+}
+function savePicked(keys: string[]) {
+  try { localStorage.setItem(PICK_KEY, JSON.stringify(keys)); } catch { /* not kept on this device */ }
+}
+
+/** Choose the sports shown on the scores board (kept on this device). */
+function SportPicker({ picked, available, onSave, onClose }: { picked: string[]; available: Set<string>; onSave: (keys: string[]) => void; onClose: () => void }) {
+  const [sel, setSel] = useState<string[]>(picked);
+  const toggle = (k: string) => setSel((cur) => (cur.includes(k) ? (cur.length > 1 ? cur.filter((x) => x !== k) : cur) : [...cur, k]));
+  return (
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 sm:items-center" role="dialog" aria-modal="true" aria-label="Choose your sports" onClick={onClose}>
+      <div className="w-full max-w-md rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#ddd] sm:hidden" />
+        <h3 className="text-lg font-extrabold">Your sports</h3>
+        <p className="mt-0.5 text-sm text-[#717171]">Pick the sports you want scores for. You can change this any time.</p>
+        <ul className="mt-3 grid grid-cols-2 gap-2">
+          {SCORE_SPORTS.filter((x) => available.has(x.key)).map((x) => {
+            const on = sel.includes(x.key);
+            return (
+              <li key={x.key}>
+                <button type="button" aria-pressed={on} onClick={() => toggle(x.key)} className={`flex h-14 w-full items-center gap-2 rounded-2xl px-3 text-left text-sm font-bold ring-1 transition ${on ? 'bg-[#e9f9ee] text-[#14532d] ring-[#16a34a]' : 'bg-white text-[#222] ring-black/10'}`}>
+                  <span aria-hidden className="text-xl">{x.emoji}</span><span className="min-w-0 flex-1 leading-tight">{x.label}</span>
+                  <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-[0.7rem] ${on ? 'bg-[#16a34a] text-white' : 'ring-1 ring-black/20'}`}>{on ? '✓' : ''}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={onClose} className="h-12 flex-1 rounded-full bg-[#f2f2f2] text-sm font-bold">Cancel</button>
+          <button type="button" onClick={() => onSave(SCORE_SPORTS.map((x) => x.key).filter((k) => sel.includes(k)))} className="h-12 flex-1 rounded-full bg-[#16a34a] text-sm font-bold text-white">Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * The main matches screen, like a live-score app: pick a day, see every match
- * of the followed competitions grouped by league — live first — with filters
- * All / Live / Finished / Scheduled. Today's list updates in real time.
+ * The scores board, like a live-score app: the sports someone picked as tabs
+ * (one sport at a time, so games never mix), a day strip, All / Live /
+ * Finished / Scheduled, and Top leagues or every league. Games are grouped by
+ * league (the biggest first), live games first in each. Today's list updates
+ * in real time.
  */
-export function MatchesByDay() {
+export function ScoresBoard() {
   const days = Array.from({ length: 15 }, (_, i) => {
     const d = new Date(Date.now() + 3 * 3600_000 + (i - 7) * 86_400_000);
     return { value: d.toISOString().slice(0, 10), label: i === 7 ? 'Today' : i === 6 ? 'Yesterday' : i === 8 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) };
   });
   const today = days[7]!.value;
+  const [picked, setPicked] = useState<string[]>([...DEFAULT_SCORE_SPORTS]);
+  const [available, setAvailable] = useState<Set<string>>(new Set(SCORE_SPORTS.map((x) => x.key)));
+  const [sport, setSport] = useState<string>(DEFAULT_SCORE_SPORTS[0]!);
+  const [picking, setPicking] = useState(false);
   const [date, setDate] = useState(today);
   const [filter, setFilter] = useState<'all' | 'live' | 'finished' | 'scheduled'>('all');
+  const [scope, setScope] = useState<'top' | 'all'>('top');
   const [reason, setReason] = useState<string | undefined>();
+  useEffect(() => { const p = readPicked(); setPicked(p); setSport(p[0]!); }, []);
+  useEffect(() => {
+    void api.get<{ items?: { key: string }[] }>('/public/sports/sports').then((r) => {
+      if (!r.items?.length) return;
+      const ok = new Set(r.items.map((x) => x.key));
+      setAvailable(ok);
+      setPicked((cur) => { const next = cur.filter((k) => ok.has(k)); return next.length ? next : ['football']; });
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => { if (!picked.includes(sport)) setSport(picked[0] ?? 'football'); }, [picked, sport]);
   const load = useCallback(async () => {
-    const r = await api.get<{ available?: boolean; items?: Fixture[]; reason?: string }>(`/public/sports/fixtures?date=${date}`).catch(() => null);
+    const path = sport === 'football' ? `/public/sports/fixtures?date=${date}&all=1` : `/public/sports/s/${sport}/games?date=${date}&all=1`;
+    const r = await api.get<{ available?: boolean; items?: Fixture[]; reason?: string }>(path).catch(() => null);
     if (!r || r.available === false) { setReason(r?.reason); return null; }
     return r.items ?? [];
-  }, [date]);
-  const { items, flash, goal, connected } = useLiveRoom(date === today ? 'live:football' : null, load);
+  }, [sport, date]);
+  const { items, flash, goal, connected } = useLiveRoom(date === today ? `live:${sport}` : null, load, { merge: true });
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => { stripRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
-  const shown = (items ?? []).filter((f) => (filter === 'live' ? f.live : filter === 'finished' ? f.finished : filter === 'scheduled' ? !f.live && !f.finished : true));
+  const all = items ?? [];
+  const top = all.filter((f) => f.league.slug);
+  // No game in the top leagues that day: show every league rather than an empty board.
+  const useAll = scope === 'all' || !top.length;
+  const pool = useAll ? all : top;
+  const shown = pool.filter((f) => (filter === 'live' ? f.live : filter === 'finished' ? f.finished : filter === 'scheduled' ? !f.live && !f.finished : true));
   const groups = new Map<string, Fixture[]>();
-  for (const f of [...shown].sort((a, b) => Number(b.live) - Number(a.live) || a.date.localeCompare(b.date))) groups.set(f.league.name, [...(groups.get(f.league.name) ?? []), f]);
-  const liveCount = (items ?? []).filter((f) => f.live).length;
+  for (const f of [...shown].sort((a, b) => (a.league.rank ?? 1000) - (b.league.rank ?? 1000) || a.league.name.localeCompare(b.league.name))) {
+    const key = `${f.league.id}|${f.league.name}`;
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  }
+  for (const [k, rows] of groups) groups.set(k, rows.sort((a, b) => Number(b.live) - Number(a.live) || a.date.localeCompare(b.date)));
+  const liveCount = pool.filter((f) => f.live).length;
+  const meta = SCORE_SPORTS.find((x) => x.key === sport);
+  const choose = (keys: string[]) => { setPicked(keys); savePicked(keys); setPicking(false); if (!keys.includes(sport)) setSport(keys[0]!); };
   return (
     <div>
-      <GoalBanner goal={goal} />
-      <div ref={stripRef} className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 py-1">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-[#16a34a] text-white' : 'bg-white ring-1 ring-black/5'}`} suppressHydrationWarning>{d.label}</button>)}</div>
-      <div className="mt-2 flex flex-wrap gap-1.5" role="tablist">
-        {(['all', 'live', 'finished', 'scheduled'] as const).map((k) => <button key={k} type="button" role="tab" aria-selected={filter === k} onClick={() => setFilter(k)} className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-bold ${filter === k ? 'bg-[#222] text-white' : 'bg-[#ececec] text-[#222]'}`}>{k === 'live' && <span className="h-1.5 w-1.5 rounded-full bg-[#E31C5F]" />}{{ all: 'All', live: `Live${liveCount ? ` (${liveCount})` : ''}`, finished: 'Finished', scheduled: 'Scheduled' }[k]}</button>)}
+      {sport === 'football' && <GoalBanner goal={goal} />}
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1" role="tablist" aria-label="Sports">
+        {picked.map((k) => {
+          const x = SCORE_SPORTS.find((s) => s.key === k)!;
+          return <button key={k} type="button" role="tab" aria-selected={sport === k} onClick={() => { setSport(k); setFilter('all'); }} className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.82rem] font-semibold shadow-sm ${sport === k ? 'bg-[#16a34a] text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`}><span aria-hidden>{x.emoji}</span>{x.label}</button>;
+        })}
+        <button type="button" onClick={() => setPicking(true)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[0.82rem] font-bold text-[#16a34a] shadow-sm ring-1 ring-[#16a34a]/40">＋ Sports</button>
+      </div>
+      <div ref={stripRef} className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 py-1">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-[#222] text-white' : 'bg-white ring-1 ring-black/5'}`} suppressHydrationWarning>{d.label}</button>)}</div>
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {(['all', 'live', 'finished', 'scheduled'] as const).map((k) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)} className={`inline-flex h-9 items-center gap-1 rounded-full px-3 text-xs font-bold ${filter === k ? 'bg-[#222] text-white' : 'bg-[#ececec] text-[#222]'}`}>{k === 'live' && <span className="h-1.5 w-1.5 rounded-full bg-[#E31C5F]" />}{{ all: 'All', live: `Live${liveCount ? ` (${liveCount})` : ''}`, finished: 'Finished', scheduled: 'Scheduled' }[k]}</button>)}
+        <span className="ml-auto inline-flex rounded-full bg-[#ececec] p-0.5 text-xs font-bold">
+          {(['top', 'all'] as const).map((k) => <button key={k} type="button" aria-pressed={scope === k} onClick={() => setScope(k)} className={`h-8 rounded-full px-3 ${scope === k ? 'bg-white shadow-sm' : 'text-[#555]'}`}>{k === 'top' ? 'Top leagues' : 'All leagues'}</button>)}
+        </span>
       </div>
       {date === today && items && <p className="mt-2 flex items-center gap-2 text-xs text-[#717171]"><span className={`inline-block h-2 w-2 rounded-full ${connected ? 'bg-[#16a34a]' : 'bg-[#d97706]'}`} />{connected ? 'Live — scores update by themselves' : 'Reconnecting… refreshing every 20 seconds'}</p>}
+      {scope === 'top' && items && all.length > 0 && !top.length && <p className="mt-2 text-xs text-[#717171]">No games in the top leagues on this day — showing every league.</p>}
       <div className="mt-3">
         {items === undefined ? <Loading /> : items === null ? <NotConnected reason={reason} /> : !shown.length ? (
-          <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171] ring-1 ring-black/5">{filter === 'live' ? 'No live matches right now.' : 'No matches in the followed competitions on this day.'}</p>
+          <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171] ring-1 ring-black/5">{filter === 'live' ? `No live ${meta?.label.toLowerCase() ?? ''} games right now. This list updates by itself when games start.` : `No ${meta?.label.toLowerCase() ?? ''} games on this day.`}</p>
         ) : (
-          <div className="space-y-3">{[...groups.entries()].map(([name, rows]) => (
-            <section key={name} className="overflow-hidden rounded-2xl ring-1 ring-black/5">
-              <Link href={rows[0]!.league.slug ? `${BASE}/${rows[0]!.league.slug}` : `${BASE}/leagues`} className="flex items-center gap-2 bg-[#f2f2f2] px-3 py-2 text-sm font-bold">{rows[0]!.league.logo ? <Crest src={rows[0]!.league.logo} size={18} /> : '🏆'}<span className="min-w-0 flex-1 truncate">{name}</span><span aria-hidden className="text-[#717171]">›</span></Link>
-              <ul className="divide-y divide-[#f0f0f0]">{rows.map((f) => <LiveRow key={String(f.id)} f={f} flash={flash.has(String(f.id))} />)}</ul>
-            </section>
-          ))}</div>
+          <div className="space-y-3">{[...groups.entries()].map(([key, rows]) => {
+            const l = rows[0]!.league;
+            const head = <>{l.logo ? <Crest src={l.logo} size={18} /> : <span aria-hidden>{meta?.emoji ?? '🏆'}</span>}<span className="min-w-0 flex-1 truncate">{l.name}</span>{rows.some((f) => f.live) && <span className="rounded-full bg-[#fde8ee] px-2 py-0.5 text-[0.65rem] font-extrabold text-[#E31C5F]">LIVE</span>}</>;
+            return (
+              <section key={key} className="overflow-hidden rounded-2xl ring-1 ring-black/5">
+                {sport === 'football' && l.slug ? <Link href={`${BASE}/${l.slug}`} className="flex items-center gap-2 bg-[#f2f2f2] px-3 py-2 text-sm font-bold">{head}<span aria-hidden className="text-[#717171]">›</span></Link> : <header className="flex items-center gap-2 bg-[#f2f2f2] px-3 py-2 text-sm font-bold">{head}</header>}
+                <ul className="divide-y divide-[#f0f0f0]">{rows.map((f) => <LiveRow key={String(f.id)} f={f} flash={flash.has(String(f.id))} sport={sport} />)}</ul>
+              </section>
+            );
+          })}</div>
         )}
       </div>
+      {picking && <SportPicker picked={picked} available={available} onSave={choose} onClose={() => setPicking(false)} />}
     </div>
   );
 }
+
+/** Kept for older links: the scores board. */
+export const MatchesByDay = ScoresBoard;

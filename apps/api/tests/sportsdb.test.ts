@@ -22,6 +22,8 @@ before(async () => {
     }
     if (u.includes('all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }, { idLeague: '4387', strLeague: 'NBA', strSport: 'Basketball' }] });
     if (u.includes('eventsday.php') && u.includes('s=Soccer')) return u.includes(`d=${today}`) ? json({ events: [ev({}), ev({ idEvent: '504', strLeague: 'Some Other League', idLeague: '9999' }), ev({ idEvent: '505', strStatus: 'NS', intHomeScore: null, intAwayScore: null, strTimestamp: `${today}T18:00:00` })] }) : json({ events: null });
+    if (u.includes('eventsday.php') && u.includes('s=Cricket')) return json({ events: u.includes(`d=${today}`) ? [ev({ idEvent: '701', idLeague: '4460', strLeague: 'Indian Premier League', strHomeTeam: 'Mumbai Indians', strAwayTeam: 'Chennai Super Kings', strStatus: 'FT', intHomeScore: '187/5', intAwayScore: '180/9' })] : null });
+    if (u.includes('/api/v2/json/livescore/basketball')) return json({ livescore: [ev({ idEvent: '602', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Bulls', strAwayTeam: 'Heat', strStatus: 'Q2', intHomeScore: '40', intAwayScore: '38' })] });
     if (u.includes('eventsday.php') && u.includes('s=Basketball')) return json({ events: u.includes(`d=${today}`) ? [ev({ idEvent: '601', idLeague: '4387', strLeague: 'NBA', strHomeTeam: 'Lakers', strAwayTeam: 'Celtics', strStatus: 'Q3', intHomeScore: '70', intAwayScore: '66' })] : null });
     if (u.includes('lookupleague.php?id=4328')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strCurrentSeason: '2026-2027', strBadge: 'epl.png' }] });
     if (u.includes('lookuptable.php?l=4328&s=2026-2027')) return json({ table: [{ intRank: '2', idTeam: '133602', strTeam: 'Liverpool', intPlayed: '14', intWin: '9', intDraw: '3', intLoss: '2', intGoalsFor: '30', intGoalsAgainst: '14', intGoalDifference: '16', intPoints: '30' }, { intRank: '1', idTeam: '133604', strTeam: 'Arsenal', intPlayed: '14', intWin: '10', intDraw: '3', intLoss: '1', intGoalsFor: '28', intGoalsAgainst: '9', intGoalDifference: '19', intPoints: '33' }] });
@@ -74,6 +76,26 @@ describe('live sports from TheSportsDB', () => {
     assert.equal(m.body.events[0].player, 'Saka');
     assert.equal(m.body.events[0].type, 'Goal');
     assert.equal(m.body.statistics[0].items[0].value, '6');
+  });
+
+  test('every league on request, the followed ones first', async () => {
+    const r = await api.request('GET', `/public/sports/fixtures?date=${today}&all=1`);
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.items.map((f: { id: number }) => f.id), [501, 505, 504]);
+    assert.equal(r.body.items[2].league.slug, null);
+    assert.ok(r.body.items[0].league.rank < r.body.items[2].league.rank);
+  });
+
+  test('every sport is offered; cricket keeps its written score; NBA live from the live feed', async () => {
+    const list = await api.request('GET', '/public/sports/sports');
+    assert.deepEqual(list.body.items.map((x: { key: string }) => x.key), ['football', 'basketball', 'american-football', 'baseball', 'hockey', 'rugby', 'cricket', 'volleyball', 'handball']);
+    const c = await api.request('GET', `/public/sports/s/cricket/games?date=${today}`);
+    assert.equal(c.status, 200);
+    assert.equal(c.body.items[0].league.slug, 'ipl');
+    assert.deepEqual(c.body.items[0].score, { home: '187/5', away: '180/9' });
+    const live = await api.request('GET', '/public/sports/s/basketball/live');
+    assert.deepEqual(live.body.items.map((f: { id: number }) => f.id), [602]);
+    assert.equal(live.body.items[0].status, 'Q2');
   });
 
   test('other sports: a day of NBA games with the live one marked', async () => {

@@ -117,6 +117,22 @@ export const FOOTBALL_LEAGUES = [
   { slug: 'fifa-club-world-cup', name: 'FIFA Club World Cup', shortName: 'Club World Cup', country: null, level: 'INTERNATIONAL' },
 ] as const;
 
+/** Sports with scores (TheSportsDB covers them all); people pick the ones they follow on the scores board. */
+export const SCORE_SPORTS = [
+  { key: 'football', label: 'Football', emoji: '⚽' },
+  { key: 'basketball', label: 'Basketball', emoji: '🏀' },
+  { key: 'american-football', label: 'American Football', emoji: '🏈' },
+  { key: 'baseball', label: 'Baseball', emoji: '⚾' },
+  { key: 'hockey', label: 'Ice Hockey', emoji: '🏒' },
+  { key: 'rugby', label: 'Rugby', emoji: '🏉' },
+  { key: 'cricket', label: 'Cricket', emoji: '🏏' },
+  { key: 'volleyball', label: 'Volleyball', emoji: '🏐' },
+  { key: 'handball', label: 'Handball', emoji: '🤾' },
+] as const;
+export type ScoreSport = (typeof SCORE_SPORTS)[number]['key'];
+/** What the scores board shows before someone picks their own sports. */
+export const DEFAULT_SCORE_SPORTS: ScoreSport[] = ['football', 'basketball'];
+
 /** All Leagues filter: International, Continental, National (domestic leagues). Cups are under Competitions. */
 export const LEAGUE_LEVEL_LABEL: Record<string, string> = { INTERNATIONAL: 'International', CONTINENTAL: 'Continental', DOMESTIC: 'National', CUP: 'Cup' };
 

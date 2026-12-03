@@ -85,6 +85,8 @@ export interface SdbEvent {
 }
 
 const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+/** A score: a number, or the text some sports use (cricket: "245/6"). */
+const scoreOf = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : (String(v) as unknown as number));
 const LIVE_RE = /^(1H|2H|HT|ET|BT|P|LIVE|IN PROGRESS|Q[1-4]|OT|P[1-3]|IN\d+|BREAK|HALFTIME|1ST HALF|2ND HALF|EXTRA TIME|PENALTIES|S[1-5])$/i;
 const DONE_RE = /^(FT|AET|PEN|AOT|AP|AW|MATCH FINISHED|FINISHED|FINAL|FT_PEN|AFTER OVER TIME|AFTER PENALTIES)$/i;
 const OFF_RE = /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|INT|INTERRUPTED|AWD|WO)$/i;
@@ -109,14 +111,14 @@ export function eventToFixture(e: SdbEvent, live = false): Fixture {
   const progress = num(e.strProgress);
   const isLive = live ? !DONE_RE.test(status) && !OFF_RE.test(status) : LIVE_RE.test(status) || (progress !== null && progress > 0 && !DONE_RE.test(status));
   const finished = DONE_RE.test(status);
-  const homeScore = num(e.intHomeScore);
-  const awayScore = num(e.intAwayScore);
+  const homeScore = scoreOf(e.intHomeScore);
+  const awayScore = scoreOf(e.intAwayScore);
   return {
     id: Number(e.idEvent), date: eventDate(e),
     status: finished ? 'FT' : isLive ? (status || 'LIVE') : OFF_RE.test(status) ? status : 'NS',
     statusText: status || (finished ? 'Match Finished' : isLive ? 'In progress' : 'Not Started'),
     minute: isLive ? progress : null, live: isLive, finished,
-    league: { id: num(e.idLeague) ?? 0, name: e.strLeague ?? '', logo: e.strLeagueBadge ?? '', slug: slugFor(e.idLeague, e.strLeague), round: e.intRound != null && e.intRound !== '' ? `Round ${e.intRound}` : null },
+    league: { id: num(e.idLeague) ?? 0, name: e.strLeague ?? '', logo: e.strLeagueBadge ?? '', slug: slugFor(e.idLeague, e.strLeague), round: e.intRound != null && e.intRound !== '' ? `Round ${e.intRound}` : null, rank: 1000 },
     home: { id: num(e.idHomeTeam) ?? 0, name: e.strHomeTeam ?? '', logo: e.strHomeTeamBadge ?? '' },
     away: { id: num(e.idAwayTeam) ?? 0, name: e.strAwayTeam ?? '', logo: e.strAwayTeamBadge ?? '' },
     // A match that has not started has no score yet (the database may send 0 or empty).
@@ -233,13 +235,20 @@ async function liveSoccer(): Promise<SdbEvent[]> {
 export async function liveFixtures() {
   const ours = await ourLeagues();
   const rows = await liveSoccer();
-  return rows.map((e) => eventToFixture(e, true)).filter((f) => f.league.slug || ours.has(f.league.id)).filter((f) => f.live);
+  return rows.map((e) => ranked(eventToFixture(e, true), FOOTBALL_RANK)).filter((f) => f.live && (f.league.slug || ours.has(f.league.id))).sort(byBoard);
 }
 
-export async function fixturesOn(date: string, leagueSlug?: string) {
+/** Order of the competitions on the scores board (the biggest first); the rest follow by name. */
+const FOOTBALL_RANK = ['uefa-champions-league', 'premier-league', 'la-liga', 'serie-a', 'bundesliga', 'ligue-1', 'tanzania-premier-league', 'caf-champions-league', 'uefa-europa-league', 'caf-confederation-cup', 'fifa-world-cup', 'africa-cup-of-nations', 'fifa-club-world-cup', 'kenyan-premier-league', 'uganda-premier-league', 'south-african-premiership', 'nigeria-premier-football-league', 'fa-cup', 'copa-del-rey', 'coppa-italia', 'dfb-pokal', 'coupe-de-france', 'tanzania-fa-cup', 'tff-championship'];
+const ranked = (f: Fixture, order: string[]): Fixture => ({ ...f, league: { ...f.league, rank: f.league.slug && order.includes(f.league.slug) ? order.indexOf(f.league.slug) : 1000 } });
+/** Followed competitions first (in their order), then the others by name; in each, by kick-off. */
+const byBoard = (a: Fixture, b: Fixture) => (a.league.rank ?? 1000) - (b.league.rank ?? 1000) || a.league.name.localeCompare(b.league.name) || a.date.localeCompare(b.date);
+
+/** A day of football: the followed competitions, or every competition with `all`. */
+export async function fixturesOn(date: string, leagueSlug?: string, all = false) {
   await ourLeagues();
-  const rows = (await eventsOnLocalDay('Soccer', date)).map((e) => eventToFixture(e));
-  return rows.filter((f) => f.league.slug && (!leagueSlug || f.league.slug === leagueSlug)).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = (await eventsOnLocalDay('Soccer', date)).map((e) => ranked(eventToFixture(e), FOOTBALL_RANK));
+  return rows.filter((f) => (leagueSlug ? f.league.slug === leagueSlug : all || f.league.slug)).sort(byBoard);
 }
 
 /* ------------------------------ Standings ------------------------------ */
@@ -352,7 +361,8 @@ export async function matchDetail(id: number) {
 
 /** Our sport keys → TheSportsDB's sport names and the followed leagues (by name). */
 export const SDB_SPORTS: Record<string, { sport: string; leagues: Record<string, RegExp> }> = {
-  basketball: { sport: 'Basketball', leagues: { nba: /^NBA$/i, euroleague: /^EuroLeague( Basketball)?$/i, bal: /^Basketball Africa League$/i } },
+  basketball: { sport: 'Basketball', leagues: { nba: /^NBA$/i, euroleague: /^EuroLeague( Basketball)?$/i, bal: /^Basketball Africa League$/i, wnba: /^WNBA$/i, ncaa: /^NCAA( Division I)?( Basketball)?$/i } },
+  cricket: { sport: 'Cricket', leagues: { ipl: /^Indian Premier League$/i, 'big-bash': /^Big Bash League$/i, test: /Test (Cricket|Match|Series)|^ICC.*Test/i, odi: /One Day International|^ODI/i, t20i: /Twenty20 International|T20 International|^T20I/i, 't20-world-cup': /T20 World Cup/i, 'the-hundred': /^The Hundred/i } },
   volleyball: { sport: 'Volleyball', leagues: { 'volleyball-nations-league': /Nations League/i, superlega: /SuperLega/i } },
   rugby: { sport: 'Rugby', leagues: { 'six-nations': /Six Nations/i, 'rugby-championship': /^The Rugby Championship|^Rugby Championship/i, 'premiership-rugby': /Premiership Rugby/i, urc: /United Rugby Championship/i } },
   hockey: { sport: 'Ice Hockey', leagues: { nhl: /^NHL$/i, khl: /^KHL$/i } },
@@ -362,19 +372,33 @@ export const SDB_SPORTS: Record<string, { sport: string; leagues: Record<string,
 };
 const sportSlug = (sport: string, name?: string | null) => (name ? Object.entries(SDB_SPORTS[sport]?.leagues ?? {}).find(([, re]) => re.test(name))?.[0] ?? null : null);
 
+function sportFixture(sport: string, e: SdbEvent, live = false) {
+  const order = Object.keys(SDB_SPORTS[sport]!.leagues);
+  const f = eventToFixture(e, live);
+  return { ...ranked({ ...f, league: { ...f.league, slug: sportSlug(sport, f.league.name) } }, order), sport };
+}
+
+/** A day of games in another sport: the followed leagues, or every league with `all`. */
 export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
   const conf = SDB_SPORTS[sport];
   if (!conf) throw new SportsDbUnavailable('Unknown sport.');
   const rows = await eventsOnLocalDay(conf.sport, date);
   return rows
-    .map((e) => ({ ...eventToFixture(e), sport }))
-    .map((f) => ({ ...f, league: { ...f.league, slug: sportSlug(sport, f.league.name) } }))
+    .map((e) => sportFixture(sport, e))
     .filter((f) => (opts.league ? f.league.slug === opts.league : opts.all || f.league.slug))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(byBoard);
 }
 
+/** Live games of another sport: the plan's live feed (every 2 minutes), else the day's list. */
 export async function sportLive(sport: string) {
-  return (await sportGamesOn(sport, localDay(new Date().toISOString()), { all: true })).filter((g) => g.live);
+  const conf = SDB_SPORTS[sport];
+  if (!conf) throw new SportsDbUnavailable('Unknown sport.');
+  try {
+    const r = await v2<{ livescore?: SdbEvent[] | null; livescores?: SdbEvent[] | null }>(`livescore/${conf.sport.toLowerCase().replace(/ /g, '_')}`, 20);
+    return (r.livescore ?? r.livescores ?? []).map((e) => sportFixture(sport, e, true)).filter((g) => g.live).sort(byBoard);
+  } catch {
+    return (await sportGamesOn(sport, localDay(new Date().toISOString()), { all: true })).filter((g) => g.live);
+  }
 }
 
 async function sportLeagueIds(sport: string) {

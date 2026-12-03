@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import { SCORE_SPORTS } from '@enhakkore/shared';
 import { notFound } from 'next/navigation';
 import { AppBar } from '@/components/layout/AppBar';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { SportPage } from '@/components/xp/LiveScores';
 
-const LABELS: Record<string, string> = { basketball: 'Basketball', volleyball: 'Volleyball', rugby: 'Rugby', hockey: 'Ice Hockey', handball: 'Handball', baseball: 'Baseball', 'american-football': 'American Football' };
+const LABELS: Record<string, string> = Object.fromEntries(SCORE_SPORTS.filter((x) => x.key !== 'football').map((x) => [x.key, x.label]));
 export const metadata: Metadata = { title: 'Live scores' };
 
 export default async function Page({ params }: { params: Promise<{ sport: string }> }) {

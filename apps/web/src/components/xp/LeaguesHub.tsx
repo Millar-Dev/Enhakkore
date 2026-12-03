@@ -8,7 +8,7 @@ import { COUNTRIES } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Crest, Loading, NotConnected, StandingsTab, type Fixture, type League } from './LiveSports';
-import { MatchesByDay } from './LiveScores';
+import { ScoresBoard } from './LiveScores';
 import { Select } from '@/components/ui/Select';
 
 /**
@@ -105,7 +105,6 @@ export function useReminders() {
   return { isOn: (f: Fixture) => on.has(`${f.source === 'LOCAL' ? 'LOCAL' : 'PROVIDER'}:${String(f.matchId ?? f.id)}`), toggle };
 }
 
-const LIVE_SPORTS: [string, string][] = [['football', 'Live scores'], ['basketball', '🏀 Basketball'], ['volleyball', '🏐 Volleyball'], ['rugby', '🏉 Rugby'], ['hockey', '🏒 Ice Hockey'], ['handball', '🤾 Handball'], ['baseball', '⚾ Baseball'], ['american-football', '🏈 American Football']];
 
 const dayTime = (iso: string) => {
   const d = new Date(iso);
@@ -237,9 +236,8 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
               {tiles.map((t) => <li key={t.href}><Link href={t.href} className={`flex h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.75rem] font-bold leading-tight shadow-sm ring-1 ring-black/5 ${t.bg} ${t.fg}`}><span aria-hidden className="text-[1.6rem] leading-none">{t.icon}</span>{t.label}</Link></li>)}
             </ul>
 
-            <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">{LIVE_SPORTS.map(([k, label]) => <Link key={k} href={k === 'football' ? `${BASE}/live` : `${BASE}/sport/${k}`} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[0.82rem] font-semibold shadow-sm ring-1 ring-black/5">{k === 'football' && <span className="h-2 w-2 animate-pulse rounded-full bg-[#E31C5F]" />}{label}</Link>)}</div>
-            <SectionHead icon="⚽" title="Matches" href={`${BASE}/live`} />
-            <MatchesByDay />
+            <SectionHead icon="📺" title="Scores" href={`${BASE}/live`} />
+            <ScoresBoard />
 
             <SectionHead icon="☆" title="Featured Leagues" href={`${BASE}/leagues`} />
             <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0">{featured.map((l) => <LeagueTile key={l.slug} l={l} />)}</div>

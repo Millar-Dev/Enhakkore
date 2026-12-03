@@ -224,7 +224,7 @@ interface ProviderFixture {
   teams: { home: { id: number; name: string; logo: string; winner: boolean | null }; away: { id: number; name: string; logo: string; winner: boolean | null } };
   goals: { home: number | null; away: number | null };
 }
-export interface Fixture { id: number; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
+export interface Fixture { id: number; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null; rank?: number }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
 
 const LIVE = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 const DONE = new Set(['FT', 'AET', 'PEN']);
@@ -271,8 +271,8 @@ export async function liveFixtures() {
 }
 
 /** All fixtures on a day (one request), filtered to the followed competitions. */
-export async function fixturesOn(date: string, leagueSlug?: string) {
-  if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug));
+export async function fixturesOn(date: string, leagueSlug?: string, all = false) {
+  if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug, all));
   const ours = await ourLeagueIds();
   const today = new Date().toISOString().slice(0, 10);
   const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 20 : date < today ? 3600 : 600);
@@ -393,6 +393,7 @@ const GAME_DONE = /^(FT|AOT|AP|AW|AET|POST|CANC|ABD|AWD|WO)$/;
 const total = (s: ProviderGame['scores']['home']) => (s === null || s === undefined ? null : typeof s === 'number' ? s : s.total ?? null);
 
 export function sportKnown(sport: string) {
+  if (usingSportsDb()) return sport in sdb.SDB_SPORTS;
   return sport in OTHER_SPORTS;
 }
 

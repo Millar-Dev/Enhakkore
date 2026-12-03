@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
+import { FOOTBALL_LEAGUES, SCORE_SPORTS } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { allLeagues, fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
 import { liveSpacingMs } from '../services/liveFeed';
@@ -36,7 +36,7 @@ sportsPublic.get(
   }),
 );
 sportsPublic.get('/sports/live', guarded(async () => ({ items: await liveFixtures() })));
-sportsPublic.get('/sports/fixtures', guarded(async (req) => ({ date: day(req.query.date), items: await fixturesOn(day(req.query.date), typeof req.query.league === 'string' ? req.query.league : undefined) })));
+sportsPublic.get('/sports/fixtures', guarded(async (req) => ({ date: day(req.query.date), items: await fixturesOn(day(req.query.date), typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined, req.query.all === '1') })));
 sportsPublic.get(
   '/sports/leagues/:slug',
   guarded(async (req) => {
@@ -69,7 +69,7 @@ sportsPublic.get(
 );
 
 /** Sports covered besides football. */
-sportsPublic.get('/sports/sports', route(async (_req, res) => res.json({ connected: sportsConnected(), items: [{ key: 'football', label: 'Football' }, ...Object.entries(OTHER_SPORTS).map(([key, v]) => ({ key, label: v.label }))] })));
+sportsPublic.get('/sports/sports', route(async (_req, res) => res.json({ connected: sportsConnected(), items: SCORE_SPORTS.filter((x) => x.key === 'football' || sportKnown(x.key)).map((x) => ({ key: x.key, label: x.label, emoji: x.emoji })) })));
 
 const sportOf = (s: string | undefined) => {
   if (!s || !sportKnown(s)) throw ApiError.notFound('That sport is not covered.');
