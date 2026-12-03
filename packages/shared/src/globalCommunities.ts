@@ -201,3 +201,12 @@ export const GLOBAL_COURSES: { category: 'Health Courses' | 'Business Courses'; 
     courses: ['Accounting', 'Banking & Finance', 'Business Administration', 'Procurement & Supply Chain', 'Marketing', 'Digital Marketing', 'Human Resource Management', 'Economics', 'Tax Management', 'Insurance & Risk Management', 'Entrepreneurship', 'Project Management', 'Actuarial Science', 'Office Management & Secretarial'],
   },
 ];
+
+/** The most played games: their communities are listed first in the Gaming Hub, in this order. */
+export const TOP_GAME_SLUGS = ['minecraft', 'roblox', 'fortnite'];
+
+/** Game communities with Minecraft, Roblox and Fortnite first; everything else keeps its order. */
+export function topGamesFirst<T>(rows: T[], slugOf: (row: T) => string | null | undefined): T[] {
+  const rank = (r: T) => { const i = TOP_GAME_SLUGS.indexOf(slugOf(r) ?? ''); return i < 0 ? TOP_GAME_SLUGS.length : i; };
+  return rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
+}

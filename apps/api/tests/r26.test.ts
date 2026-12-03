@@ -154,6 +154,14 @@ describe('R26 Gaming Hub: communities first', () => {
       assert.ok(g.body.items.every((c: { game: { group: string } }) => c.game.group === genre));
     }
   });
+
+  test('Minecraft, Roblox and Fortnite communities come first, in that order', async () => {
+    const want = ['minecraft', 'roblox', 'fortnite'];
+    const r = await api.request('GET', '/public/gaming/communities');
+    assert.deepEqual(r.body.items.slice(0, 3).map((c: { game: { slug: string } }) => c.game.slug), want);
+    const hub = await api.request('GET', '/public/gaming/hub');
+    assert.deepEqual(hub.body.communities.slice(0, 3).map((c: { game: { slug: string } }) => c.game.slug), want);
+  });
 });
 
 describe('R26 friends from member lists', () => {

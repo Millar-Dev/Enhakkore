@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { ageFrom, ADULT_AGE } from '@enhakkore/shared';
+import { ageFrom, ADULT_AGE, topGamesFirst } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { parseObjects, readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -186,7 +186,7 @@ hubPublic.get(
       prisma.category.findMany({ where: { kind: 'GAME', status: 'PUBLISHED', OR: [{ gameConfig: null }, { gameConfig: { enabled: true } }] }, include: { gameConfig: true, _count: { select: { gamingProfiles: true, guilds: { where: { verification: 'VERIFIED', status: 'ACTIVE' } } } } }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
       prisma.tournament.findMany({ where: { status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS'] }, isDemo: false }, include: { game: { select: { name: true, slug: true } }, _count: { select: { entries: true } } }, orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }], take: 6 }),
       prisma.gamingGroup.findMany({ where: { verification: 'VERIFIED', status: 'ACTIVE' }, include: { gameRef: { select: { name: true, slug: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } }, orderBy: { members: { _count: 'desc' } }, take: 6 }),
-      prisma.community.findMany({ where: { status: 'PUBLISHED', isDemo: false, parentId: null, category: { kind: 'GAME' } }, include: { category: { select: { name: true, slug: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } }, orderBy: [{ official: 'desc' }, { members: { _count: 'desc' } }, { category: { sortOrder: 'asc' } }, { name: 'asc' }], take: 12 }),
+      prisma.community.findMany({ where: { status: 'PUBLISHED', isDemo: false, parentId: null, category: { kind: 'GAME' } }, include: { category: { select: { name: true, slug: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } }, orderBy: [{ official: 'desc' }, { members: { _count: 'desc' } }, { category: { sortOrder: 'asc' } }, { name: 'asc' }], take: 60 }).then((rows) => topGamesFirst(rows, (c) => (c.official ? c.category?.slug : null)).slice(0, 12)),
       prisma.gameMatch.findMany({ where: { kind: 'GUILD', published: true, status: 'ACCEPTED', scheduledAt: { gte: new Date(now.getTime() - 3 * 3600_000) } }, orderBy: { scheduledAt: 'asc' }, take: 6 }),
       prisma.gamingSession.findMany({ where: { status: { in: ['OPEN', 'FULL'] }, startsAt: { gte: now } }, orderBy: { startsAt: 'asc' }, take: 6, include: { _count: { select: { players: true } } } }),
       leaderboard({}, 5),
@@ -261,7 +261,7 @@ hubPublic.get(
       game: game ? { name: game.name, slug: game.slug, id: game.id } : null,
       genres: [...new Set((await prisma.category.findMany({ where: { kind: 'GAME', status: 'PUBLISHED' }, select: { group: true } })).map((g) => g.group).filter(Boolean))],
       unlock: await gamingUnlock(),
-      items: rows.map((c) => ({ slug: c.slug, name: c.name, summary: c.summary, coverImage: c.coverImage ?? c.category?.gameConfig?.coverImage ?? null, official: c.official, groups: c._count.groups, game: c.category ? { name: c.category.name, slug: c.category.slug, group: c.category.group } : null, members: c._count.members, place: [c.city?.name, c.country?.name].filter(Boolean).join(', ') || null, mode: c.mode, joinMode: c.accessType === 'APPROVAL' ? 'APPROVAL' : 'INSTANT' })),
+      items: topGamesFirst(rows, (c) => (c.official ? c.category?.slug : null)).map((c) => ({ slug: c.slug, name: c.name, summary: c.summary, coverImage: c.coverImage ?? c.category?.gameConfig?.coverImage ?? null, official: c.official, groups: c._count.groups, game: c.category ? { name: c.category.name, slug: c.category.slug, group: c.category.group } : null, members: c._count.members, place: [c.city?.name, c.country?.name].filter(Boolean).join(', ') || null, mode: c.mode, joinMode: c.accessType === 'APPROVAL' ? 'APPROVAL' : 'INSTANT' })),
     });
   }),
 );
