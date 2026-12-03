@@ -62,8 +62,11 @@ let freeKey = '';
 /** Set when TheSportsDB refuses the paid key: the free keys are used instead until the server restarts. */
 let paidKeyRefused = false;
 export const paidSportsDbKey = () => (paidKeyRefused ? '' : (process.env.THESPORTSDB_KEY ?? '').trim().replace(/^["']|["']$/g, ''));
+/** Paths the paid key answered 404 for: those are asked with the free access (the key itself still works elsewhere). */
+const paidMissing = new Set<string>();
 async function getJson<T>(path: string): Promise<T> {
-  const paid = paidSportsDbKey();
+  const endpoint = path.split('?')[0]!;
+  const paid = paidMissing.has(endpoint) ? '' : paidSportsDbKey();
   const keys = paid ? [paid] : [...new Set([freeKey, '123', '3'].filter(Boolean))];
   let status = 0;
   for (const k of keys) {
@@ -73,7 +76,12 @@ async function getJson<T>(path: string): Promise<T> {
       return (await r.json()) as T;
     }
     status = r.status;
-    if (paid && [400, 401, 403, 404].includes(r.status)) {
+    if (paid && r.status === 404) {
+      paidMissing.add(endpoint);
+      console.warn(`[clubs] TheSportsDB has no ${endpoint} for the paid key (404); asking it with the free access`);
+      return getJson<T>(path);
+    }
+    if (paid && [400, 401, 403].includes(r.status)) {
       paidKeyRefused = true;
       console.warn(`[clubs] TheSportsDB refused THESPORTSDB_KEY (${r.status}). Check the value in Render (only the key, no spaces or quotes). Using the free access for now.`);
       return getJson<T>(path);

@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import { DEFAULT_ROLES } from '@enhakkore/shared';
 import { setOsmFetch } from '../src/services/osm';
 import { setImageClassifier } from '../src/services/safety';
+import { writeJsonSetting } from '../src/lib/json';
 import { runWorldClubsOnce, setClubsFetch, setWorldClubSports, worldClubsState } from '../src/services/worldClubs';
 import { env } from '../src/env';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
@@ -152,13 +153,38 @@ describe('worldwide club communities', () => {
       delete process.env.THESPORTSDB_KEY;
       setClubsFetch(null);
     }
+    // An endpoint the paid key answers 404 for is asked with the free access; the key keeps working for the rest.
+    const seen: string[] = [];
+    setClubsFetch(async (url) => {
+      const u = String(url);
+      seen.push(u);
+      if (u.includes('/json/okkey/all_leagues')) return json({}, 404);
+      if (u.includes('all_leagues')) return json({ leagues: [{ idLeague: '9001', strLeague: 'Test Premier League', strSport: 'Soccer' }] });
+      if (u.includes('/json/okkey/lookup_all_teams.php?id=9001')) return json({ teams: [] });
+      return json({}, 404);
+    });
+    await setWorldClubSports((await worldClubsState()).sports);
+    const before = await worldClubsState();
+    await writeJsonSetting('clubs.world', { ...before, paid: false });
+    process.env.THESPORTSDB_KEY = 'okkey';
+    try {
+      const r = await runWorldClubsOnce(1);
+      assert.equal(r.lastError, null);
+      assert.equal(r.paid, true, 'the key was not treated as refused');
+      assert.ok(seen.some((u) => /\/json\/(123|3)\/all_leagues/.test(u)), 'league list from the free access');
+      assert.ok(seen.some((u) => u.includes('/json/okkey/lookup_all_teams')), 'teams still with the paid key');
+    } finally {
+      delete process.env.THESPORTSDB_KEY;
+      setClubsFetch(null);
+    }
     // A key TheSportsDB refuses (400) falls back to the free access, and the full reload waits for a working key.
     const used: string[] = [];
     setClubsFetch(async (url) => {
       const u = String(url);
       used.push(u);
       if (u.includes('/json/badkey/')) return json({}, 400);
-      if (u.includes('all_leagues')) return json({ leagues: [] });
+      if (u.includes('all_leagues')) return json({ leagues: [{ idLeague: '9001', strLeague: 'Test Premier League', strSport: 'Soccer' }] });
+      if (u.includes('lookup_all_teams')) return json({ teams: [] });
       return json({}, 404);
     });
     await setWorldClubSports((await worldClubsState()).sports);
