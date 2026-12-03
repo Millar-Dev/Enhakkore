@@ -46,7 +46,7 @@ export const TEAM_SPORTS: Record<string, string> = {
   Futsal: 'Futsal',
 };
 
-interface State { sports: string[]; queue: { id: string; name: string; sport: string }[]; loaded: boolean; done: number; clubs: number; communities: number; logos: number; lastRunAt?: string; lastError?: string | null }
+interface State { sports: string[]; queue: { id: string; name: string; sport: string }[]; loaded: boolean; done: number; clubs: number; communities: number; logos: number; lastRunAt?: string; lastError?: string | null; paid?: boolean }
 const initial = (): State => ({ sports: Object.keys(TEAM_SPORTS), queue: [], loaded: false, done: 0, clubs: 0, communities: 0, logos: 0, lastError: null });
 
 export async function worldClubsState(): Promise<State> {
@@ -206,6 +206,13 @@ export async function runWorldClubsOnce(leagues = 3) {
   const owner = await ownerAccount().catch(() => null);
   if (!owner) return { ...s, error: 'No Enhakkore admin account yet.' };
   try {
+    // A paid key lists every team: go through all the leagues once more with it (clubs already here are kept, not doubled).
+    if (process.env.THESPORTSDB_KEY && !s.paid) {
+      s.paid = true;
+      s.loaded = false;
+      s.queue = [];
+      console.log('[clubs] paid TheSportsDB key found: loading every league again with full team lists');
+    }
     if (!s.loaded) {
       const all = await getJson<{ leagues?: { idLeague: string; strLeague: string; strSport: string }[] }>('all_leagues.php');
       s.queue = (all.leagues ?? []).filter((l) => s.sports.includes(l.strSport) && !/^_/.test(l.strLeague)).map((l) => ({ id: l.idLeague, name: l.strLeague, sport: l.strSport }));

@@ -131,6 +131,27 @@ describe('worldwide club communities', () => {
     await runWorldClubsOnce(5);
     assert.equal(await prisma.community.count({ where: { clubId: club.id } }), 1);
     assert.equal(badgeCalls, 1);
+    // Adding a paid key goes through every league again once, using the key; nothing is doubled.
+    let paidCalls = 0;
+    setClubsFetch(async (url) => {
+      const u = String(url);
+      if (u.includes('/json/paidkey/')) paidCalls += 1;
+      if (u.includes('all_leagues')) return json({ leagues: [{ idLeague: '9001', strLeague: 'Test Premier League', strSport: 'Soccer' }] });
+      if (u.includes('lookup_all_teams.php?id=9001')) return json({ teams: [{ idTeam: `77${stamp}`, strTeam: `Test United ${stamp}`, strSport: 'Soccer' }] });
+      return json({}, 404);
+    });
+    process.env.THESPORTSDB_KEY = 'paidkey';
+    try {
+      const done = await runWorldClubsOnce(5);
+      assert.equal(done.paid, true);
+      assert.equal(paidCalls, 2, 'leagues and teams fetched again with the paid key');
+      await runWorldClubsOnce(5);
+      assert.equal(paidCalls, 2, 'only once');
+      assert.equal(await prisma.community.count({ where: { clubId: club.id } }), 1);
+    } finally {
+      delete process.env.THESPORTSDB_KEY;
+      setClubsFetch(null);
+    }
     const list = await req('GET', `/public/xp/clubs?q=${encodeURIComponent(`Test United ${stamp}`)}`);
     assert.ok(list.body.items.some((c: { slug: string }) => c.slug === club.slug), 'listed in the Teams & Clubs filter');
   });
