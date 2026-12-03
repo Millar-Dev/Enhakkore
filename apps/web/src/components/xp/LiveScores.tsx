@@ -224,7 +224,7 @@ export function MatchCentre({ id }: { id: string }) {
           <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
             <Link href={`${BASE}/team/${f.home.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.home.logo} size={48} /></span><span className="text-sm font-bold">{f.home.name}</span></Link>
             <div>
-              <p className={`text-[2.4rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#4ade80]' : ''}`}>{f.score.home ?? '-'} – {f.score.away ?? '-'}</p>
+              {f.live || f.finished || f.score.home != null ? <p className={`text-[2.4rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#4ade80]' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
               <p className={`text-sm font-bold ${f.live ? 'text-[#ff6b8a]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${f.status === 'HT' ? 'Half-time' : `${f.minute ?? ''}′`}` : f.finished ? 'Full-time' : new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</p>
             </div>
             <Link href={`${BASE}/team/${f.away.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.away.logo} size={48} /></span><span className="text-sm font-bold">{f.away.name}</span></Link>
