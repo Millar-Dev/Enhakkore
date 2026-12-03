@@ -21,7 +21,7 @@ import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../servi
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
 import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
-import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings } from '../services/predictions';
+import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 
 /**
@@ -43,6 +43,14 @@ xpAdmin.use(requireAuth);
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: env.isProduction ? 40 : 5000, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'Too many requests from here. Please try again a little later.' } } });
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const isStaff = (auth: AuthUser | undefined, scope = 'communities') => !!auth && (auth.permissions.includes('*') || auth.permissions.includes(`${scope}.*`) || auth.permissions.includes(`${scope}.edit`));
+
+/** Staff for this community: community staff, or the predictions team inside the Predictions Community and its groups. */
+async function staffIn(auth: AuthUser | undefined, c: { id: string; parentId?: string | null }) {
+  if (isStaff(auth)) return true;
+  if (!isStaff(auth, 'predictions') || auth?.scope === 'OWN') return false;
+  const p = await predictionsCommunity(false);
+  return !!p && (c.id === p.id || c.parentId === p.id);
+}
 const SECTION = z.enum(EXPERIENCE_CATEGORY_KEYS as [string, ...string[]]);
 const ACTIVE_ACTIVITY = ['PUBLISHED', 'FULL', 'PAUSED'];
 const PHOTO_URL = z.string().trim().max(600).refine((v) => /^(https?:\/\/|\/)/.test(v), 'Use an uploaded photo.');
@@ -359,7 +367,7 @@ xpPublic.get(
     ]);
     const parentMembership = req.auth && parent ? await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: req.auth.id } } }) : null;
     const myGroups = req.auth && row.kind === 'COMMUNITY' ? new Set((await prisma.communityMember.findMany({ where: { userId: req.auth.id, status: 'ACTIVE', communityId: { in: groups.map((g) => g.id) } }, select: { communityId: true } })).map((m) => m.communityId)) : new Set<string>();
-    const staff = isStaff(req.auth);
+    const staff = (await staffIn(req.auth, row));
     const hiddenOwners = await hiddenOwnerIds();
     res.json({
       community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules, noGroups: isEntertainmentKey(row.defaultKey) },
@@ -493,7 +501,7 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const mine = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    const allowed = isStaff(req.auth) || (c.kind === 'GROUP' && mine?.status === 'ACTIVE' && (mine.role === 'ADMIN' || mine.role === 'OWNER'));
+    const allowed = (await staffIn(req.auth, c)) || (c.kind === 'GROUP' && mine?.status === 'ACTIVE' && (mine.role === 'ADMIN' || mine.role === 'OWNER'));
     if (!allowed) throw ApiError.forbidden('Only the group’s admins can change its pictures.');
     if (!input.coverImage && !input.logoUrl) throw ApiError.badRequest('Choose a cover photo or a logo.');
     await prisma.community.update({ where: { id: c.id }, data: { ...(input.coverImage ? { coverImage: input.coverImage } : {}), ...(input.logoUrl ? { logoUrl: input.logoUrl } : {}) } });
@@ -516,7 +524,7 @@ xpMember.post(
     const input = ROLE.parse(req.body);
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
-    const staff = isStaff(req.auth);
+    const staff = (await staffIn(req.auth, c));
     const mine = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
     const parentRole = c.parentId ? (await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.parentId, userId: req.auth!.id } } }))?.role : null;
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: input.userId } } });
@@ -557,7 +565,7 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
+    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
     const person = await prisma.user.findFirst({ where: { username: username.replace(/^@/, '').toLowerCase(), status: 'ACTIVE' }, select: { id: true, name: true } });
     if (!person) throw ApiError.notFound('No member has that username.');
     const blocked = await prisma.block.findFirst({ where: { OR: [{ blockerId: person.id, blockedId: req.auth!.id }, { blockerId: req.auth!.id, blockedId: person.id }] } }).catch(() => null);
@@ -579,10 +587,10 @@ xpMember.get(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
+    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
     const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
     // Community admins do not see the invisible owner; Enhakkore's team does.
-    const hiddenOwners = isStaff(req.auth) ? new Set<string>() : await hiddenOwnerIds();
+    const hiddenOwners = (await staffIn(req.auth, c)) ? new Set<string>() : await hiddenOwnerIds();
     res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
   }),
 );
@@ -595,7 +603,7 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden('Only the community admins post announcements.');
+    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden('Only the community admins post announcements.');
     const a = await prisma.communityAnnouncement.create({ data: { communityId: c.id, authorId: req.auth!.id, title: input.title, body: input.body } });
     // Into the community's conversation, so it appears in every member's Chats.
     const subject = { subjectType: 'COMMUNITY', subjectId: c.id };
@@ -616,7 +624,7 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!isStaff(req.auth) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden();
+    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden();
     await prisma.community.update({ where: { id: c.id }, data: { chatEnabled: enabled } });
     await audit(req, { action: 'COMMUNITY_CHAT', entityType: 'Community', entityId: c.id, summary: `Chat ${enabled ? 'opened' : 'closed'} in ${c.name}` });
     res.json({ chatEnabled: enabled });
@@ -1437,7 +1445,7 @@ xpMember.get(
     if (!c) throw ApiError.notFound();
     if (c.accessType === 'PRIVATE') {
       const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-      if (me?.status !== 'ACTIVE' && !isStaff(req.auth)) throw ApiError.forbidden('Members only.');
+      if (me?.status !== 'ACTIVE' && !(await staffIn(req.auth, c))) throw ApiError.forbidden('Members only.');
     }
     const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
     const hiddenOwners = await hiddenOwnerIds();
@@ -1457,7 +1465,7 @@ xpMember.get(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (me?.status !== 'ACTIVE' && !isStaff(req.auth)) throw ApiError.forbidden('Join the community to see and share its photos.');
+    if (me?.status !== 'ACTIVE' && !(await staffIn(req.auth, c))) throw ApiError.forbidden('Join the community to see and share its photos.');
     const chatId = me?.status === 'ACTIVE' ? await addToChat({ ...c, chatEnabled: true }, req.auth!.id) : (await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } }))?.id ?? null;
     const before = typeof req.query.before === 'string' && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before) : undefined;
     const rows = chatId

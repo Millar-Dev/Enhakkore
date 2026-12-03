@@ -586,7 +586,7 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Predictions Manager',
-    description: 'Sports predictions: uploads bet slips with booking codes, creates predictions from real fixtures, settles results and sees predictions analytics.',
+    description: 'Runs the whole Predictions section: uploads and edits bet slips with booking codes, creates predictions from real fixtures, marks results won or lost, sees who viewed and copied slips, and manages the Predictions Community chat (members, admins, announcements, removing people).',
     permissions: [all('predictions'), 'media.view', 'media.create'],
   },
   {

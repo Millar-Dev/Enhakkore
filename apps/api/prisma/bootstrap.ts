@@ -682,6 +682,19 @@ async function communitiesLive() {
   console.log(`  communities waiting for review published: ${waiting.length}`);
 }
 
+/** Adds missing built-in roles (the Predictions Manager among them) and gives built-in ones their newer permissions (union only). */
+async function rolesV36() {
+  await rolesV2();
+  for (const name of ['Predictions Manager']) {
+    const role = await prisma.adminRole.findUnique({ where: { name } });
+    const wanted = DEFAULT_ROLES.find((item) => item.name === name);
+    if (!role || !role.isSystem || !wanted) continue;
+    const current: string[] = JSON.parse(role.permissions || '[]');
+    const merged = [...new Set([...current, ...wanted.permissions])];
+    await prisma.adminRole.update({ where: { id: role.id }, data: { permissions: JSON.stringify(merged), description: wanted.description } });
+  }
+}
+
 async function rolesV8() {
   await rolesV2();
   for (const name of ['Community Manager', 'Gaming Manager']) {
@@ -1039,6 +1052,7 @@ async function main() {
   await once('community-names.v27', plainCommunityNames);
   await once('gaming-games.v27', moreGames);
   await once('experiences-taxonomy.v33', experiencesTaxonomy); // Health Courses, Business Courses
+  await once('roles.v36', rolesV36); // Predictions Manager on existing databases
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
   await retireSampleOwner(prisma);

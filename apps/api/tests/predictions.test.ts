@@ -29,7 +29,7 @@ const ev = () => ({
   strStatus: state.finished ? 'FT' : 'NS', intHomeScore: state.finished ? '2' : null, intAwayScore: state.finished ? '1' : null,
 });
 
-const mock = async (url: RequestInfo | URL) => {
+const mock = async (url: string | URL | Request) => {
     const u = String(url);
     if (u.includes('lookupevent.php?id=9001')) return json({ events: [ev()] });
     if (u.includes('lookuptimeline.php?id=9001')) return json({ timeline: state.finished ? [
@@ -355,6 +355,23 @@ describe('sports predictions', () => {
     assert.equal((await req('GET', '/public/predictions/community', grace)).body.groupsAllowed, true);
     assert.equal((await req('GET', '/public/predictions/community', grace)).body.owner, false);
     await req('PUT', '/community/predictions/chat-settings', owner, { groupsAllowed: false });
+  });
+
+  test('the Predictions Manager role runs the predictions community, and only that one', async () => {
+    const role = await prisma.adminRole.findUniqueOrThrow({ where: { name: 'Predictions Manager' } });
+    assert.ok(JSON.parse(role.permissions).includes('predictions.*'));
+    const slug = (await req('GET', '/public/predictions/community', owner)).body.community.slug;
+    const grace = await prisma.user.findUniqueOrThrow({ where: { email: ACCOUNTS.grace } });
+    const members = await req('GET', `/community/xp/communities/${slug}/members`, manager);
+    assert.equal(members.status, 200, JSON.stringify(members.body));
+    const made = await req('POST', `/community/xp/communities/${slug}/roles`, manager, { userId: grace.id, role: 'ADMIN' });
+    assert.equal(made.status, 200, JSON.stringify(made.body));
+    const ann = await req('POST', `/community/xp/communities/${slug}/announcements`, manager, { title: 'Weekend slips', body: 'New slips are up.' });
+    assert.ok([200, 201].includes(ann.status), JSON.stringify(ann.body));
+    assert.equal((await req('POST', `/community/xp/communities/${slug}/roles`, manager, { userId: grace.id, role: 'MEMBER' })).status, 200);
+    // Another community stays out of reach.
+    const other = await prisma.community.create({ data: { slug: `other-${Date.now()}`, name: 'Another community', kind: 'COMMUNITY', status: 'PUBLISHED' } });
+    assert.equal((await req('GET', `/community/xp/communities/${other.slug}/members`, manager)).status, 403);
   });
 
   test('Live Odds & Tips: new odds keep the old ones with their times; expired tips are never shown as current', async () => {

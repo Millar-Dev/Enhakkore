@@ -1,4 +1,5 @@
 import { hasPermission } from '@enhakkore/shared';
+import { PREDICTIONS_COMMUNITY_KEY } from '../services/predictions';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
@@ -53,7 +54,7 @@ interface Access {
 }
 
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
-  const isStaff = hasPermission(viewer.permissions, `${MODULE[subjectType]}.edit`) && viewer.scope !== 'OWN';
+  let isStaff = hasPermission(viewer.permissions, `${MODULE[subjectType]}.edit`) && viewer.scope !== 'OWN';
   if (subjectType === 'ACTIVITY') {
     const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true, coverImage: true } });
     if (!activity) return null;
@@ -111,9 +112,14 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
     try { const list = JSON.parse(g.photos) as string[]; cover = list[g.coverIndex] ?? list[0] ?? null; } catch { /* no photo */ }
     return { title: g.title, href: `/experiences/nightlife/${g.slug}`, enabled: g.chatEnabled && g.status === 'PUBLISHED', isMember: rsvp?.status === 'GOING', isOrganiser: g.hostId === viewer.id, isStaff, organiserUserId: g.hostId, category: 'INVITE', section: 'NIGHTLIFE', image: cover };
   }
-  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, category: { select: { kind: true, name: true, section: true } } } });
+  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, parentId: true, defaultKey: true, category: { select: { kind: true, name: true, section: true } } } });
   if (!community) return null;
   const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: subjectId, userId: viewer.id } } });
+  // The predictions team (Predictions Manager role) runs the Predictions Community chat and its groups.
+  if (!isStaff && hasPermission(viewer.permissions, 'predictions.edit') && viewer.scope !== 'OWN') {
+    const parentKey = community.parentId ? (await prisma.community.findUnique({ where: { id: community.parentId }, select: { defaultKey: true } }))?.defaultKey : null;
+    if (community.defaultKey === PREDICTIONS_COMMUNITY_KEY || parentKey === PREDICTIONS_COMMUNITY_KEY) isStaff = true;
+  }
   const active = member?.status === 'ACTIVE';
   const muted = !!member?.mutedUntil && member.mutedUntil.getTime() > Date.now();
   return { title: community.name, href: `/experiences/communities/${community.slug}`, enabled: community.chatEnabled && community.status !== 'SUSPENDED', isMember: active, isOrganiser: active && (member?.role === 'MODERATOR' || member?.role === 'ADMIN' || member?.role === 'OWNER'), isStaff, organiserUserId: community.createdById, muted, category: community.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY', gaming: community.category?.kind === 'GAME', game: community.category?.kind === 'GAME' ? community.category.name : null, section: community.kind === 'STUDY_GROUP' ? 'LEARNING' : community.category?.section ?? null, image: community.coverImage };
