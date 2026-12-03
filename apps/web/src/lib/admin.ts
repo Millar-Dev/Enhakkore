@@ -58,6 +58,7 @@ export const MENU: MenuGroup[] = [
       resource('communities', 'Communities', 'groups meetups members announcements'),
       { href: '/admin/r/communities?kind=STUDY_GROUP', label: 'Study groups', permission: 'communities.view', keywords: 'study learning students school university moderation' },
       { href: '/admin/groups', label: 'Community & study-group moderation', permission: 'communities.view', keywords: 'restrict suspend restore private password creator contact moderation' },
+      { href: '/admin/predictions', label: 'Manage Predictions (bet slips, results, analytics)', permission: 'predictions.view', keywords: 'predictions bet slips betpawa sportybet booking codes tips odds results verification settle accuracy analytics sports' },
       { href: '/admin/gaming', label: 'Gaming (tournaments, esports, sessions, squads)', permission: 'gaming.view', keywords: 'tournament esports organiser verification sessions squads guilds teams disputes invitations games' },
       resource('tournaments', 'Gaming & tournaments', 'free fire pubg efootball console esports'),
       resource('experiences', 'Guided experiences', 'tours cooking'),

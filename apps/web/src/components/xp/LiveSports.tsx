@@ -225,7 +225,7 @@ export function StandingsTab({ leagues }: { leagues: League[] }) {
   );
 }
 
-function TeamsTab({ leagues }: { leagues: League[] }) {
+export function TeamsTab({ leagues }: { leagues: League[] }) {
   const [slug, setSlug] = useState(leagues.find((l) => l.slug === 'tanzania-premier-league')?.slug ?? leagues[0]?.slug ?? '');
   const d = useSports<{ teams: { id: number; name: string; logo: string }[] }>(slug ? `/public/sports/leagues/${slug}` : null);
   return (

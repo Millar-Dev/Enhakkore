@@ -21,9 +21,9 @@ import { localStorage } from './local';
  * provider's own signature before the id is written to the database.
  */
 
-export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT' | 'GAMING_CARD' | 'GAMING_EVIDENCE' | 'EXPERIENCE_PHOTO';
+export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT' | 'GAMING_CARD' | 'GAMING_EVIDENCE' | 'EXPERIENCE_PHOTO' | 'PREDICTION_IMAGE';
 
-export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT', 'GAMING_CARD', 'GAMING_EVIDENCE', 'EXPERIENCE_PHOTO'] as const;
+export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT', 'GAMING_CARD', 'GAMING_EVIDENCE', 'EXPERIENCE_PHOTO', 'PREDICTION_IMAGE'] as const;
 
 export interface UploadRule {
   /** Largest file accepted, in bytes. */
@@ -113,6 +113,13 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
     maxBytes: 10 * 1024 * 1024,
     accept: ['image/jpeg', 'image/png', 'image/webp'],
     folder: 'enhakkore/experiences',
+    visibility: 'public',
+  },
+  /** Bet-slip screenshots, match posters and tip images in Predictions. Public: they show with the prediction. Only the predictions team and the Predictions Community admins may upload. */
+  PREDICTION_IMAGE: {
+    maxBytes: 10 * 1024 * 1024,
+    accept: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    folder: 'enhakkore/predictions',
     visibility: 'public',
   },
   /** Guild registration screenshots and match-result evidence. Private: only the gaming team (and, for results, the two sides) can open them. */

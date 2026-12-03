@@ -486,6 +486,7 @@ export const PERMISSION_MODULES = [
   { key: 'security', label: 'Security & audit centre' },
   { key: 'messages', label: 'Private messages & group chats (restricted, audited)' },
   { key: 'nia', label: 'Nia AI settings' },
+  { key: 'predictions', label: 'Sports predictions, bet slips & results' },
 ] as const;
 export type PermissionModule = (typeof PERMISSION_MODULES)[number]['key'];
 
@@ -582,6 +583,11 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
     name: 'Customer Support',
     description: 'Enquiries, and read access to bookings, registrations and members.',
     permissions: [all('enquiries'), 'bookings.view', 'bookings.edit', 'events.view', 'members.view', 'activities.view'],
+  },
+  {
+    name: 'Predictions Manager',
+    description: 'Sports predictions: uploads bet slips with booking codes, creates predictions from real fixtures, settles results and sees predictions analytics.',
+    permissions: [all('predictions'), 'media.view', 'media.create'],
   },
   {
     name: 'Business Partner',

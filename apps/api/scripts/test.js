@@ -118,7 +118,7 @@ console.log('\nRunning tests\n');
 // One file at a time: every file shares the same database.
 const tests = spawnSync(
   'node',
-  ['--import', 'tsx', '--test', '--test-concurrency=1', '--test-reporter=spec', '"tests/**/*.test.ts"'],
+  ['--import', 'tsx', '--test', '--test-concurrency=1', '--test-reporter=spec', ...(process.env.TEST_FILES ? process.env.TEST_FILES.split(",") : ['"tests/**/*.test.ts"'])],
   { cwd: API_DIR, env, shell: true, stdio: 'inherit' },
 );
 exitCode = tests.status ?? 1;

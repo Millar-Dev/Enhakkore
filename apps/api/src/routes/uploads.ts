@@ -4,6 +4,7 @@ import rateLimit from 'express-rate-limit';
 import multer from 'multer';
 import { z } from 'zod';
 import { env } from '../env';
+import { canPublishPredictions } from '../services/predictions';
 import { ApiError, route } from '../lib/http';
 import { can, requireAuth } from '../middleware/auth';
 import {
@@ -65,6 +66,10 @@ uploadsRouter.post(
     }
     if (kind === 'RECEIPT' && !can(req, 'finance.create') && !can(req, 'donations.create') && !can(req, 'bookings.edit')) {
       throw ApiError.forbidden('You do not have permission to upload receipts.');
+    }
+
+    if (kind === 'PREDICTION_IMAGE' && !(await canPublishPredictions(req))) {
+      throw ApiError.forbidden('Only the predictions team can upload bet slips and prediction images.');
     }
 
     assertAllowed(kind, input.contentType, input.bytes);

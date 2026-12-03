@@ -3188,3 +3188,204 @@ model MatchReminder {
   @@unique([userId, source, matchId])
   @@index([sentAt, kickoffAt])
 }
+
+// ---------------------------------------------------------------------------
+// Sports predictions
+// ---------------------------------------------------------------------------
+
+/**
+ * One published piece of predictions content:
+ *  - SLIP: a bet slip made on a bookmaker (BetPawa, SportyBet) and uploaded as
+ *    a screenshot with its booking codes;
+ *  - PREDICTION: selections built on Enhakkore from real fixtures;
+ *  - TIP: a time-sensitive tip in the Predictions Community (Live Odds & Tips).
+ * Booking codes are typed in by the team, never generated.
+ */
+model PredictionPost {
+  id              String    @id @default(cuid())
+  /// SLIP | PREDICTION | TIP
+  kind            String
+  title           String
+  description     String?
+  /// The original bet-slip screenshot, or an optional poster.
+  imageUrl        String?
+  sport           String    @default("football")
+  betpawaCode     String?
+  sportybetCode   String?
+  /// When someone on the team last checked the codes on the bookmaker, and what they found.
+  codesCheckedAt  DateTime?
+  /// UNKNOWN | VALID | EXPIRED
+  codesValidity   String    @default("UNKNOWN")
+  stake           Float?
+  totalOdds       Float?
+  currency        String?
+  validUntil      DateTime?
+  /// DRAFT | PUBLISHED | HIDDEN | ARCHIVED
+  status          String    @default("DRAFT")
+  /// PENDING | WON | LOST | VOID | POSTPONED | UNDER_REVIEW (worked out from the selections)
+  outcome         String    @default("PENDING")
+  settledAt       DateTime?
+  createdById     String
+  createdByName   String?
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  selections  PredictionSelection[]
+  settlements PredictionSettlement[]
+
+  @@index([kind, status, publishedAt])
+  @@index([status, outcome])
+}
+
+/** A real fixture, as the sports data provider described it when it was picked (kept up to date by the result checks). */
+model PredictionMatch {
+  id            String    @id @default(cuid())
+  /// THESPORTSDB | MANUAL
+  source        String    @default("THESPORTSDB")
+  eventId       String
+  sport         String    @default("football")
+  leagueId      String?
+  leagueName    String
+  leagueLogo    String?
+  round         String?
+  season        String?
+  homeId        String?
+  homeName      String
+  homeLogo      String?
+  awayId        String?
+  awayName      String
+  awayLogo      String?
+  kickoffAt     DateTime
+  venue         String?
+  /// NS | LIVE | FT | POSTPONED | CANCELLED (as last seen)
+  status        String    @default("NS")
+  homeScore     Int?
+  awayScore     Int?
+  lastCheckedAt DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  selections PredictionSelection[]
+
+  @@unique([source, eventId])
+  @@index([kickoffAt])
+}
+
+/** One selection (a market and a pick). Each has its own result. */
+model PredictionSelection {
+  id             String    @id @default(cuid())
+  postId         String
+  matchId        String?
+  /// MATCH_RESULT | DOUBLE_CHANCE | GOALS | BTTS | CORNERS | CARDS | FOULS | SHOTS | SHOTS_ON_TARGET | PLAYER_SCORE | OTHER
+  market         String
+  /// HOME | DRAW | AWAY | HOME_DRAW | AWAY_DRAW | HOME_AWAY | OVER | UNDER | YES | NO | ANYTIME | FIRST | LAST | CUSTOM
+  pick           String    @default("CUSTOM")
+  line           Float?
+  /// MATCH | HOME | AWAY: whose total an over/under counts.
+  scope          String    @default("MATCH")
+  playerId       String?
+  playerName     String?
+  /// What people read, e.g. "Over 2.5 goals".
+  label          String
+  odds           Float?
+  bookmaker      String?
+  oddsCheckedAt  DateTime?
+  analysis       String?
+  imageUrl       String?
+  /// For a slip without a picked fixture: the match as written on the slip.
+  matchText      String?
+  sortOrder      Int       @default(0)
+  /// PENDING | WON | LOST | VOID | POSTPONED | UNDER_REVIEW
+  status         String    @default("PENDING")
+  /// What the result check found, waiting for a person to approve it.
+  proposedStatus String?
+  proposedValue  String?
+  proposedSource String?
+  proposedAt     DateTime?
+  settledById    String?
+  settledByName  String?
+  settledAt      DateTime?
+  evidence       String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  post        PredictionPost         @relation(fields: [postId], references: [id], onDelete: Cascade)
+  match       PredictionMatch?       @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  settlements PredictionSettlement[]
+  oddsHistory PredictionOdds[]
+
+  @@index([postId, sortOrder])
+  @@index([matchId])
+  @@index([status, proposedStatus])
+}
+
+/**
+ * Every change to a result, never overwritten: proposals from the result
+ * check, settlements, disputes, and changes to a settled result that wait for
+ * the owner or a second admin.
+ */
+model PredictionSettlement {
+  id           String    @id @default(cuid())
+  postId       String
+  selectionId  String?
+  /// PROPOSAL | SETTLE | DISPUTE | CHANGE_REQUEST | APPROVE | REJECT
+  kind         String
+  fromStatus   String?
+  toStatus     String?
+  /// For a CHANGE_REQUEST: WAITING | APPROVED | REJECTED
+  state        String?
+  actorId      String?
+  actorName    String?
+  evidence     String?
+  source       String?
+  reviewedById String?
+  reviewedName String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  post      PredictionPost       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  selection PredictionSelection? @relation(fields: [selectionId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt])
+  @@index([selectionId, createdAt])
+  @@index([kind, state])
+}
+
+/** Odds history for a selection: every value it has had and when it was checked. */
+model PredictionOdds {
+  id          String   @id @default(cuid())
+  selectionId String
+  odds        Float
+  bookmaker   String?
+  checkedAt   DateTime
+  actorId     String?
+  createdAt   DateTime @default(now())
+
+  selection PredictionSelection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
+
+  @@index([selectionId, createdAt])
+}
+
+/**
+ * Views of predictions content, privacy-conscious: a visitor is a salted hash,
+ * one row per item, visitor and day. Page views count again only after 30
+ * minutes, so refreshing does not inflate them.
+ */
+model PredictionView {
+  id          String   @id @default(cuid())
+  /// POST | MATCH | FEED | TIPS
+  subjectType String
+  subjectId   String
+  /// SLIP | PREDICTION | TIP | FEED
+  contentKind String
+  visitor     String
+  day         String
+  views       Int      @default(1)
+  lastAt      DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@unique([subjectType, subjectId, visitor, day])
+  @@index([day])
+  @@index([subjectType, subjectId])
+}

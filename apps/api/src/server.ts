@@ -1,3 +1,4 @@
+import { startPredictionChecks } from './services/predictions';
 import dns from 'node:dns';
 import http from 'node:http';
 import { createApp } from './app';
@@ -23,6 +24,7 @@ if (env.nodeEnv !== 'test') {
   startJobs();
   startMatchReminders();
   startLiveFeed();
+  startPredictionChecks();
   // The world's big clubs: one worldwide community each, badges fetched in the background.
   startTopClubs();
   // Explore: one city of restaurants, stays, bars and cafés from OpenStreetMap every few minutes.

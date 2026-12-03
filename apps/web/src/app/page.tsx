@@ -27,7 +27,7 @@ const SHORTCUTS = [
   { href: '/experiences/sports/activities', label: 'Activities', icon: '🏃', tone: 'from-[#e8fff1] to-[#c9f5dc]' },
   { href: '/experiences/communities', label: 'Communities', icon: '👥', tone: 'from-[#eef5ff] to-[#d6e6ff]' },
   { href: '/experiences/gaming', label: 'Gaming', icon: '🎮', tone: 'from-[#f3edff] to-[#e0d2ff]' },
-  { href: '/experiences/sports/clubs', label: 'Teams & Clubs', icon: '🛡️', tone: 'from-[#fff4e6] to-[#ffe1bd]' },
+  { href: '/experiences/predictions', label: 'Predictions', icon: '🎯', tone: 'from-[#fff4e6] to-[#ffe1bd]' },
 ];
 
 const EXPLORE_CHIPS = [

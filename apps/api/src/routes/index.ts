@@ -40,6 +40,7 @@ import { centreRouter } from './centre';
 import { discoverPublic } from './discover';
 import { hostRouter } from './host';
 import { mapsPublic } from './maps';
+import { predictionsAdmin, predictionsMember, predictionsPublic } from './predictions';
 
 export const apiRouter = Router();
 
@@ -129,4 +130,7 @@ apiRouter.use('/account', centreRouter);
 apiRouter.use('/public', discoverPublic);
 apiRouter.use('/host', hostRouter);
 apiRouter.use('/public', mapsPublic);
+apiRouter.use('/public', predictionsPublic);
+apiRouter.use('/community', predictionsMember);
+apiRouter.use('/cc', predictionsAdmin);
 apiRouter.use('/cc', controlCentreRouter);

@@ -11,3 +11,4 @@ export * from './experiences';
 export * from './listing';
 export * from './topClubs';
 export * from './globalCommunities';
+export * from './predictions';

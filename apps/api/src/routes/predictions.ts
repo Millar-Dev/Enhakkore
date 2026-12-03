@@ -1,0 +1,839 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { PREDICTION_MARKETS, accumulatorOutcome, combinedOdds, marketSpec, selectionLabel } from '@enhakkore/shared';
+import { ApiError, route } from '../lib/http';
+import { readJsonSetting, writeJsonSetting } from '../lib/json';
+import { prisma } from '../lib/prisma';
+import { can, optionalAuth, requireAuth, requirePermission, type AuthUser } from '../middleware/auth';
+import { audit } from '../services/audit';
+import { matchDetail, type Fixture } from '../services/liveSports';
+import * as sdb from '../services/sportsDb';
+import { uploadedFile } from '../services/safety';
+import { assertAdult, canPublishPredictions, fixtureSearchAvailable, predictionsCommunity, proposeResults, recordView, refreshOutcome, upsertMatch } from '../services/predictions';
+import type { Prisma } from '@prisma/client';
+
+/**
+ * Sports Predictions & Scores.
+ *  - Public: the predictions feed, match pages, bet slips, Live Odds & Tips,
+ *    the Predictions Community (adults only).
+ *  - Community: the Owner and Predictions Community admins publish tips and
+ *    update odds (old odds are kept in the history).
+ *  - Control centre (/cc/predictions): upload bet slips with booking codes,
+ *    create predictions from real fixtures, verify and settle results (with
+ *    full history and second-person review for changes), analytics.
+ * Nothing is invented: fixtures come from the data provider, codes and odds
+ * are typed in by the team, results are proposed from real data and settled
+ * by a person.
+ */
+export const predictionsPublic = Router();
+export const predictionsMember = Router();
+export const predictionsAdmin = Router();
+predictionsMember.use(requireAuth);
+predictionsAdmin.use(requireAuth);
+
+const COMPLIANCE_KEY = 'predictions.compliance';
+interface Compliance { confirmed: boolean; confirmedBy: string | null; confirmedAt: string | null; note: string | null }
+const complianceDefaults: Compliance = { confirmed: false, confirmedBy: null, confirmedAt: null, note: null };
+
+const FINAL = ['WON', 'LOST', 'VOID'];
+const isOwner = (auth?: AuthUser) => auth?.role === 'ADMIN';
+
+/* ------------------------------ Shapes ------------------------------ */
+
+const postInclude = {
+  selections: { orderBy: { sortOrder: 'asc' as const }, include: { match: true, oddsHistory: { orderBy: { createdAt: 'desc' as const }, take: 20 } } },
+} satisfies Prisma.PredictionPostInclude;
+type PostRow = Prisma.PredictionPostGetPayload<{ include: typeof postInclude }>;
+type MatchRow = NonNullable<PostRow['selections'][number]['match']>;
+
+const matchOut = (m: MatchRow) => ({
+  id: m.id, eventId: m.eventId, source: m.source, sport: m.sport,
+  league: { id: m.leagueId, name: m.leagueName, logo: m.leagueLogo, round: m.round },
+  home: { id: m.homeId, name: m.homeName, logo: m.homeLogo }, away: { id: m.awayId, name: m.awayName, logo: m.awayLogo },
+  kickoffAt: m.kickoffAt.toISOString(), venue: m.venue, status: m.status, score: { home: m.homeScore, away: m.awayScore },
+});
+
+function selectionOut(s: PostRow['selections'][number], staff = false) {
+  return {
+    id: s.id, market: s.market, marketLabel: marketSpec(s.market)?.label ?? s.market, pick: s.pick, line: s.line, scope: s.scope,
+    playerName: s.playerName, label: s.label, odds: s.odds, bookmaker: s.bookmaker, oddsCheckedAt: s.oddsCheckedAt?.toISOString() ?? null,
+    analysis: s.analysis, imageUrl: s.imageUrl, matchText: s.matchText, status: s.status, settledAt: s.settledAt?.toISOString() ?? null,
+    match: s.match ? matchOut(s.match) : null,
+    oddsHistory: s.oddsHistory.map((o) => ({ odds: o.odds, bookmaker: o.bookmaker, checkedAt: o.checkedAt.toISOString() })),
+    ...(staff ? { proposedStatus: s.proposedStatus, proposedValue: s.proposedValue, proposedSource: s.proposedSource, proposedAt: s.proposedAt?.toISOString() ?? null, settledByName: s.settledByName, evidence: s.evidence, playerId: s.playerId, sortOrder: s.sortOrder } : {}),
+  };
+}
+
+function postOut(p: PostRow, staff = false) {
+  const sels = p.selections.map((s) => selectionOut(s, staff));
+  const done = p.selections.filter((s) => s.status !== 'PENDING' && s.status !== 'POSTPONED').length;
+  const expired = p.validUntil ? p.validUntil.getTime() < Date.now() : false;
+  return {
+    id: p.id, kind: p.kind, title: p.title, description: p.description, imageUrl: p.imageUrl, sport: p.sport,
+    codes: {
+      betpawa: p.betpawaCode, sportybet: p.sportybetCode,
+      checkedAt: p.codesCheckedAt?.toISOString() ?? null,
+      // A code is shown as expired when the team found it expired or its validity date has passed; "valid" only when someone checked it.
+      validity: expired ? 'EXPIRED' : p.codesValidity,
+    },
+    stake: p.stake, totalOdds: p.totalOdds ?? combinedOdds(p.selections.map((s) => ({ odds: s.odds, status: s.status }))), currency: p.currency,
+    validUntil: p.validUntil?.toISOString() ?? null, expired,
+    status: p.status, outcome: p.outcome, settledAt: p.settledAt?.toISOString() ?? null,
+    publishedAt: p.publishedAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString(),
+    progress: { settled: done, total: p.selections.length, won: p.selections.filter((s) => s.status === 'WON').length, lost: p.selections.filter((s) => s.status === 'LOST').length, void: p.selections.filter((s) => s.status === 'VOID').length },
+    selections: sels,
+    ...(staff ? { createdById: p.createdById, createdByName: p.createdByName } : {}),
+  };
+}
+
+/* ------------------------------ Validation ------------------------------ */
+
+const clean = (v: string | null | undefined) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const code = z.string().trim().max(24).regex(/^[A-Za-z0-9-]*$/, 'Booking codes are letters and numbers only.').optional().nullable();
+const image = z.string().trim().url().max(600).optional().nullable();
+const isoDate = z.string().trim().datetime({ offset: true }).optional().nullable();
+
+const selectionInput = z.object({
+  eventId: z.string().trim().regex(/^\d{1,12}$/).optional().nullable(),
+  matchText: z.string().trim().max(160).optional().nullable(),
+  market: z.enum(PREDICTION_MARKETS.map((m) => m.key) as [string, ...string[]]),
+  pick: z.enum(['HOME', 'DRAW', 'AWAY', 'HOME_DRAW', 'AWAY_DRAW', 'HOME_AWAY', 'OVER', 'UNDER', 'YES', 'NO', 'ANYTIME', 'FIRST', 'LAST', 'CUSTOM']),
+  line: z.number().min(0).max(500).optional().nullable(),
+  scope: z.enum(['MATCH', 'HOME', 'AWAY']).default('MATCH'),
+  playerId: z.string().trim().max(20).optional().nullable(),
+  playerName: z.string().trim().max(80).optional().nullable(),
+  label: z.string().trim().max(120).optional().nullable(),
+  odds: z.number().min(1.01).max(10000).optional().nullable(),
+  bookmaker: z.string().trim().max(60).optional().nullable(),
+  oddsCheckedAt: isoDate,
+  analysis: z.string().trim().max(3000).optional().nullable(),
+  imageUrl: image,
+});
+type SelectionInput = z.infer<typeof selectionInput>;
+
+function checkImages(req: Request, urls: (string | null | undefined)[]) {
+  for (const u of urls) if (u && !uploadedFile(u, req.get('host'))) throw ApiError.badRequest('Images must be uploaded through Enhakkore.');
+}
+
+/** Turns typed selections into rows, picking each fixture from the data provider. */
+async function buildSelections(req: Request, list: SelectionInput[], requireFixture: boolean) {
+  const out: Prisma.PredictionSelectionCreateWithoutPostInput[] = [];
+  const matches = new Map<string, Awaited<ReturnType<typeof upsertMatch>>>();
+  for (const [i, s] of list.entries()) {
+    const spec = marketSpec(s.market)!;
+    if (!spec.picks.includes(s.pick as never)) throw ApiError.badRequest(`“${s.pick}” is not a pick for ${spec.label}.`);
+    if ((s.pick === 'OVER' || s.pick === 'UNDER') && s.line == null) throw ApiError.badRequest(`Give the line for ${spec.label} (for example 2.5).`);
+    if (s.market === 'PLAYER_SCORE' && !clean(s.playerName)) throw ApiError.badRequest('Choose the player for “Player to Score”.');
+    if (s.market === 'OTHER' && !clean(s.label)) throw ApiError.badRequest('Name the selection for “Other market”.');
+    if (s.scope !== 'MATCH' && !spec.teamScope) throw ApiError.badRequest(`${spec.label} is for the whole match.`);
+    if (requireFixture && !s.eventId) throw ApiError.badRequest('Pick the fixture for every selection.');
+    if (!s.eventId && !clean(s.matchText)) throw ApiError.badRequest('Pick the fixture, or write the match as it appears on the slip.');
+    let match = null;
+    if (s.eventId) {
+      match = matches.get(s.eventId) ?? (await upsertMatch(s.eventId));
+      matches.set(s.eventId, match);
+    }
+    const label = clean(s.label) ?? selectionLabel({ market: s.market, pick: s.pick, line: s.line, scope: s.scope, playerName: s.playerName, home: match?.homeName, away: match?.awayName });
+    if (!label) throw ApiError.badRequest('Name the selection.');
+    checkImages(req, [s.imageUrl]);
+    const checked = s.oddsCheckedAt ? new Date(s.oddsCheckedAt) : s.odds != null ? new Date() : null;
+    out.push({
+      market: s.market, pick: s.pick, line: s.line ?? null, scope: s.scope, playerId: clean(s.playerId), playerName: clean(s.playerName), label,
+      odds: s.odds ?? null, bookmaker: clean(s.bookmaker), oddsCheckedAt: checked, analysis: clean(s.analysis), imageUrl: clean(s.imageUrl),
+      matchText: match ? null : clean(s.matchText), sortOrder: i,
+      ...(match ? { match: { connect: { id: match.id } } } : {}),
+      ...(s.odds != null ? { oddsHistory: { create: { odds: s.odds, bookmaker: clean(s.bookmaker), checkedAt: checked!, actorId: req.auth!.id } } } : {}),
+    });
+  }
+  return out;
+}
+
+async function compliance() {
+  return readJsonSetting<Compliance>(COMPLIANCE_KEY, complianceDefaults);
+}
+async function assertMayPublish() {
+  const c = await compliance();
+  if (!c.confirmed) throw ApiError.conflict('Before betting content can be published, the owner must confirm the Tanzanian licensing and advertising requirements (Manage Predictions → Compliance).', 'compliance_required');
+}
+
+/* ------------------------------ Public ------------------------------ */
+
+predictionsPublic.use('/predictions', optionalAuth, (req, _res, next) => { void assertAdult(req).then(() => next(), next); });
+
+const EAT = 3 * 3600_000;
+const eatDay = (d: Date) => new Date(d.getTime() + EAT).toISOString().slice(0, 10);
+
+/** Published, non-tip selections grouped under their match; slips stay whole. */
+predictionsPublic.get(
+  '/predictions/feed',
+  route(async (req, res) => {
+    const tab = String(req.query.tab ?? 'today');
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+    const market = String(req.query.market ?? '');
+    const league = String(req.query.league ?? '');
+    const now = new Date();
+    const posts = await prisma.predictionPost.findMany({
+      where: { status: 'PUBLISHED', kind: { in: ['SLIP', 'PREDICTION'] } },
+      include: postInclude,
+      orderBy: { publishedAt: 'desc' },
+      take: 400,
+    });
+    const text = (p: PostRow) => `${p.title} ${p.description ?? ''} ${p.selections.map((s) => `${s.label} ${s.matchText ?? ''} ${s.match ? `${s.match.homeName} ${s.match.awayName} ${s.match.leagueName}` : ''}`).join(' ')}`.toLowerCase();
+    const okPost = (p: PostRow) => (!q || text(p).includes(q)) && (!market || p.selections.some((s) => s.market === market)) && (!league || p.selections.some((s) => s.match?.leagueName === league));
+
+    // Matches: every published PREDICTION selection, grouped by fixture.
+    const byMatch = new Map<string, { match: MatchRow; selections: ReturnType<typeof selectionOut>[]; posts: Set<string> }>();
+    for (const p of posts.filter((x) => x.kind === 'PREDICTION' && okPost(x))) {
+      for (const s of p.selections) {
+        if (!s.match || (market && s.market !== market) || (league && s.match.leagueName !== league)) continue;
+        const g = byMatch.get(s.match.id) ?? { match: s.match, selections: [], posts: new Set<string>() };
+        g.selections.push({ ...selectionOut(s), postId: p.id, postTitle: p.title } as ReturnType<typeof selectionOut>);
+        g.posts.add(p.id);
+        byMatch.set(s.match.id, g);
+      }
+    }
+    const started = (m: MatchRow) => m.kickoffAt <= now;
+    const isLive = (m: MatchRow) => m.status === 'LIVE' || (started(m) && m.status === 'NS' && now.getTime() - m.kickoffAt.getTime() < 150 * 60_000);
+    let groups = [...byMatch.values()];
+    const today = eatDay(now);
+    if (tab === 'today') groups = groups.filter((g) => eatDay(g.match.kickoffAt) === today);
+    else if (tab === 'upcoming') groups = groups.filter((g) => !started(g.match));
+    else if (tab === 'live') groups = groups.filter((g) => isLive(g.match) && g.selections.some((s) => s.status === 'PENDING'));
+    else if (tab === 'results') groups = groups.filter((g) => g.selections.some((s) => FINAL.includes(s.status)));
+    else if (tab === 'slips') groups = [];
+    groups.sort((a, b) => (tab === 'results' ? b.match.kickoffAt.getTime() - a.match.kickoffAt.getTime() : a.match.kickoffAt.getTime() - b.match.kickoffAt.getTime()));
+
+    let slips = posts.filter((p) => p.kind === 'SLIP' && okPost(p));
+    if (tab === 'today') slips = slips.filter((p) => p.publishedAt && eatDay(p.publishedAt) === today);
+    else if (tab === 'upcoming') slips = slips.filter((p) => p.outcome === 'PENDING' && !(p.validUntil && p.validUntil < now));
+    else if (tab === 'live') slips = slips.filter((p) => p.outcome === 'PENDING' && p.selections.some((s) => s.match && isLive(s.match)));
+    else if (tab === 'results') slips = slips.filter((p) => FINAL.includes(p.outcome));
+
+    // The record: settled official selections (void not counted in accuracy).
+    const all = posts.flatMap((p) => (p.selections.length ? p.selections.map((s) => s.status) : FINAL.includes(p.outcome) ? [p.outcome] : []));
+    const won = all.filter((s) => s === 'WON').length; const lost = all.filter((s) => s === 'LOST').length;
+    const leagues = [...new Set(posts.flatMap((p) => p.selections.map((s) => s.match?.leagueName).filter((x): x is string => !!x)))].sort();
+    res.json({
+      tab,
+      matches: groups.slice(0, 60).map((g) => ({ match: matchOut(g.match), selections: g.selections, posts: [...g.posts] })),
+      slips: slips.slice(0, 40).map((p) => postOut(p)),
+      record: { won, lost, void: all.filter((s) => s === 'VOID').length, pending: all.filter((s) => s === 'PENDING' || s === 'POSTPONED' || s === 'UNDER_REVIEW').length, accuracy: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null },
+      leagues,
+    });
+  }),
+);
+
+/** One match: every official selection on it, and the live score when the data provider has it. */
+predictionsPublic.get(
+  '/predictions/match/:id',
+  route(async (req, res) => {
+    const m = await prisma.predictionMatch.findUnique({ where: { id: String(req.params.id) } });
+    if (!m) throw ApiError.notFound('That match has no predictions.');
+    const sels = await prisma.predictionSelection.findMany({
+      where: { matchId: m.id, post: { status: 'PUBLISHED', kind: { in: ['PREDICTION', 'SLIP'] } } },
+      include: { match: true, oddsHistory: { orderBy: { createdAt: 'desc' }, take: 20 }, post: { select: { id: true, kind: true, title: true, description: true, imageUrl: true, publishedAt: true, outcome: true } } },
+      orderBy: [{ createdAt: 'asc' }, { sortOrder: 'asc' }],
+    });
+    if (!sels.length) throw ApiError.notFound('That match has no published predictions.');
+    let live: unknown = null;
+    if (m.source === 'THESPORTSDB') {
+      try {
+        const d = await matchDetail(Number(m.eventId));
+        if (d) live = { fixture: d.fixture, events: d.events, statistics: d.statistics };
+      } catch { live = null; }
+    }
+    res.json({
+      match: matchOut(m),
+      live,
+      selections: sels.map((s) => ({ ...selectionOut(s), post: { id: s.post.id, kind: s.post.kind, title: s.post.title } })),
+      posts: [...new Map(sels.map((s) => [s.post.id, { id: s.post.id, kind: s.post.kind, title: s.post.title, description: s.post.description, imageUrl: s.post.imageUrl, publishedAt: s.post.publishedAt?.toISOString() ?? null, outcome: s.post.outcome }])).values()],
+    });
+  }),
+);
+
+/** One bet slip, prediction or tip, with its result history. */
+predictionsPublic.get(
+  '/predictions/post/:id',
+  route(async (req, res) => {
+    const p = await prisma.predictionPost.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED' }, include: postInclude });
+    if (!p) throw ApiError.notFound('That prediction is not available.');
+    const history = await prisma.predictionSettlement.findMany({ where: { postId: p.id, kind: { in: ['SETTLE', 'APPROVE'] } }, orderBy: { createdAt: 'asc' }, select: { selectionId: true, fromStatus: true, toStatus: true, createdAt: true, source: true } });
+    res.json({ ...postOut(p), history: history.map((h) => ({ ...h, createdAt: h.createdAt.toISOString() })) });
+  }),
+);
+
+/** Live Odds & Tips: active first; expired ones are kept and marked, never shown as current. */
+predictionsPublic.get(
+  '/predictions/tips',
+  route(async (req, res) => {
+    const posts = await prisma.predictionPost.findMany({ where: { status: 'PUBLISHED', kind: 'TIP' }, include: postInclude, orderBy: { publishedAt: 'desc' }, take: 80 });
+    const now = Date.now();
+    const out = posts.map((p) => postOut(p));
+    res.json({ active: out.filter((p) => !p.validUntil || new Date(p.validUntil).getTime() > now), expired: out.filter((p) => p.validUntil && new Date(p.validUntil).getTime() <= now).slice(0, 30) });
+  }),
+);
+
+/** The Predictions Community: where to talk, who may publish tips. */
+predictionsPublic.get(
+  '/predictions/community',
+  route(async (req, res) => {
+    const c = await predictionsCommunity(true);
+    if (!c) return res.json({ community: null, canPublishTips: false });
+    const [members, joined] = await Promise.all([
+      prisma.communityMember.count({ where: { communityId: c.id, status: 'ACTIVE' } }),
+      req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth.id } }, select: { status: true, role: true } }) : null,
+    ]);
+    const recent = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE' }, orderBy: { joinedAt: 'desc' }, take: 24, select: { role: true, user: { select: { id: true, name: true, username: true, avatarUrl: true } } } });
+    res.json({
+      community: { ...c, members },
+      joined: joined?.status === 'ACTIVE',
+      canPublishTips: await canPublishPredictions(req),
+      people: recent.map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
+    });
+  }),
+);
+
+/** Counts a view (privacy-conscious; refreshes do not inflate counts). */
+predictionsPublic.post(
+  '/predictions/view',
+  route(async (req, res) => {
+    const input = z.object({ subjectType: z.enum(['POST', 'MATCH', 'TIPS', 'FEED']), id: z.string().trim().min(1).max(40), kind: z.enum(['SLIP', 'PREDICTION', 'TIP', 'FEED']) }).parse(req.body);
+    if (input.subjectType === 'POST' && !(await prisma.predictionPost.findFirst({ where: { id: input.id, status: 'PUBLISHED' }, select: { id: true } }))) throw ApiError.notFound();
+    if (input.subjectType === 'MATCH' && !(await prisma.predictionMatch.findUnique({ where: { id: input.id }, select: { id: true } }))) throw ApiError.notFound();
+    res.json({ counted: await recordView(req, input.subjectType, input.id, input.kind) });
+  }),
+);
+
+/* ------------------------------ Community tips ------------------------------ */
+
+const tipInput = z.object({
+  title: z.string().trim().min(3).max(140),
+  description: z.string().trim().max(2000).optional().nullable(),
+  imageUrl: image,
+  expiresAt: z.string().trim().datetime({ offset: true }),
+  selection: selectionInput,
+});
+
+async function assertTipPublisher(req: Request) {
+  if (!(await canPublishPredictions(req))) throw ApiError.forbidden('Only the Owner and the Predictions Community admins can publish official tips.');
+}
+
+predictionsMember.post(
+  '/predictions/tips',
+  route(async (req, res) => {
+    await assertTipPublisher(req);
+    await assertMayPublish();
+    const input = tipInput.parse(req.body);
+    const expires = new Date(input.expiresAt);
+    if (expires.getTime() <= Date.now()) throw ApiError.badRequest('The expiry time must be in the future.');
+    if (input.selection.odds != null && !clean(input.selection.bookmaker)) throw ApiError.badRequest('Say where the odds come from (bookmaker or source).');
+    checkImages(req, [input.imageUrl]);
+    const selections = await buildSelections(req, [input.selection], false);
+    const post = await prisma.predictionPost.create({
+      data: { kind: 'TIP', title: input.title, description: clean(input.description), imageUrl: clean(input.imageUrl), validUntil: expires, status: 'PUBLISHED', publishedAt: new Date(), createdById: req.auth!.id, createdByName: req.auth!.name, selections: { create: selections } },
+      include: postInclude,
+    });
+    await audit(req, { action: 'create', entityType: 'PredictionTip', entityId: post.id, summary: `Published tip “${post.title}”` });
+    res.status(201).json(postOut(post));
+  }),
+);
+
+/** New odds for a tip: the old value stays in the history with its time. */
+predictionsMember.post(
+  '/predictions/tips/:id/odds',
+  route(async (req, res) => {
+    await assertTipPublisher(req);
+    const input = z.object({ odds: z.number().min(1.01).max(10000), bookmaker: z.string().trim().max(60).optional().nullable(), checkedAt: isoDate }).parse(req.body);
+    const post = await prisma.predictionPost.findFirst({ where: { id: String(req.params.id), kind: 'TIP' }, include: { selections: true } });
+    if (!post) throw ApiError.notFound();
+    if (post.validUntil && post.validUntil.getTime() <= Date.now()) throw ApiError.conflict('This tip has expired; its odds can no longer be updated.');
+    const sel = post.selections[0];
+    if (!sel) throw ApiError.notFound();
+    const checkedAt = input.checkedAt ? new Date(input.checkedAt) : new Date();
+    await prisma.$transaction([
+      prisma.predictionOdds.create({ data: { selectionId: sel.id, odds: input.odds, bookmaker: clean(input.bookmaker) ?? sel.bookmaker, checkedAt, actorId: req.auth!.id } }),
+      prisma.predictionSelection.update({ where: { id: sel.id }, data: { odds: input.odds, bookmaker: clean(input.bookmaker) ?? sel.bookmaker, oddsCheckedAt: checkedAt } }),
+    ]);
+    await audit(req, { action: 'update', entityType: 'PredictionTip', entityId: post.id, summary: `Odds ${sel.odds ?? '—'} → ${input.odds}`, before: { odds: sel.odds, checkedAt: sel.oddsCheckedAt }, after: { odds: input.odds, checkedAt } });
+    const fresh = await prisma.predictionPost.findUniqueOrThrow({ where: { id: post.id }, include: postInclude });
+    res.json(postOut(fresh));
+  }),
+);
+
+predictionsMember.post(
+  '/predictions/tips/:id/hide',
+  route(async (req, res) => {
+    await assertTipPublisher(req);
+    const post = await prisma.predictionPost.findFirst({ where: { id: String(req.params.id), kind: 'TIP' } });
+    if (!post) throw ApiError.notFound();
+    await prisma.predictionPost.update({ where: { id: post.id }, data: { status: 'HIDDEN' } });
+    await audit(req, { action: 'status', entityType: 'PredictionTip', entityId: post.id, summary: `Hid tip “${post.title}”` });
+    res.json({ ok: true });
+  }),
+);
+
+/* ------------------------------ Control centre ------------------------------ */
+
+predictionsAdmin.use('/predictions', requirePermission('predictions.view'));
+
+predictionsAdmin.get(
+  '/predictions/overview',
+  route(async (_req, res) => {
+    const [posts, waiting, proposed, review, requests] = await Promise.all([
+      prisma.predictionPost.groupBy({ by: ['kind', 'status'], _count: true }),
+      prisma.predictionSelection.count({ where: { status: 'PENDING', post: { status: 'PUBLISHED' } } }),
+      prisma.predictionSelection.count({ where: { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } } }),
+      prisma.predictionSelection.count({ where: { status: 'UNDER_REVIEW' } }),
+      prisma.predictionSettlement.count({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' } }),
+    ]);
+    res.json({ posts: posts.map((p) => ({ kind: p.kind, status: p.status, count: p._count })), pendingSelections: waiting, proposals: proposed, underReview: review, changeRequests: requests, compliance: await compliance(), fixtureSearch: fixtureSearchAvailable() });
+  }),
+);
+
+predictionsAdmin.get('/predictions/compliance', route(async (_req, res) => res.json(await compliance())));
+/** Only the owner confirms that the Tanzanian licensing and advertising requirements were checked. */
+predictionsAdmin.put(
+  '/predictions/compliance',
+  route(async (req, res) => {
+    if (!isOwner(req.auth)) throw ApiError.forbidden('Only the owner can confirm this.');
+    const input = z.object({ confirmed: z.boolean(), note: z.string().trim().max(1000).optional().nullable() }).parse(req.body);
+    const before = await compliance();
+    const next: Compliance = { confirmed: input.confirmed, note: clean(input.note), confirmedBy: input.confirmed ? req.auth!.name : null, confirmedAt: input.confirmed ? new Date().toISOString() : null };
+    await writeJsonSetting(COMPLIANCE_KEY, next);
+    await audit(req, { action: 'settings', entityType: 'PredictionsCompliance', summary: input.confirmed ? 'Confirmed licensing and advertising requirements for predictions' : 'Withdrew the predictions compliance confirmation', before, after: next, sensitive: true });
+    res.json(next);
+  }),
+);
+
+predictionsAdmin.get('/predictions/markets', route(async (_req, res) => res.json({ items: PREDICTION_MARKETS, fixtureSearch: fixtureSearchAvailable() })));
+
+const pickerGuard = () => {
+  if (!fixtureSearchAvailable()) throw ApiError.conflict('Picking fixtures needs the sports data connection (TheSportsDB key).');
+};
+const providerCall = async <T>(fn: () => Promise<T>) => {
+  try { return await fn(); } catch (e) { throw ApiError.conflict(e instanceof Error ? `The sports data service did not answer: ${e.message}` : 'The sports data service did not answer.'); }
+};
+predictionsAdmin.get('/predictions/competitions', route(async (req, res) => { pickerGuard(); res.json({ items: await providerCall(() => sdb.soccerCompetitions(String(req.query.q ?? ''))) }); }));
+predictionsAdmin.get(
+  '/predictions/fixtures',
+  route(async (req, res) => {
+    pickerGuard();
+    const league = Number(req.query.league);
+    const q = String(req.query.q ?? '').trim();
+    const date = String(req.query.date ?? '');
+    let items: Fixture[] = [];
+    if (Number.isInteger(league) && league > 0) items = await providerCall(() => sdb.upcomingInLeague(league));
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(date)) items = (await providerCall(() => sdb.fixturesOn(date, undefined, true))).filter((f) => !f.finished);
+    else if (q) items = await providerCall(() => sdb.upcomingForTeam(q));
+    if (q && (league || date)) items = items.filter((f) => `${f.home.name} ${f.away.name}`.toLowerCase().includes(q.toLowerCase()));
+    res.json({ items: items.slice(0, 60) });
+  }),
+);
+predictionsAdmin.get('/predictions/players', route(async (req, res) => { pickerGuard(); const id = Number(req.query.team); if (!Number.isInteger(id) || id <= 0) throw ApiError.badRequest('Choose a team.'); res.json({ items: await providerCall(() => sdb.squadOf(id)) }); }));
+
+predictionsAdmin.get(
+  '/predictions/posts',
+  route(async (req, res) => {
+    const kind = String(req.query.kind ?? '');
+    const status = String(req.query.status ?? '');
+    const q = String(req.query.q ?? '').trim();
+    const posts = await prisma.predictionPost.findMany({
+      where: { ...(kind ? { kind } : {}), ...(status ? { status } : {}), ...(q ? { OR: [{ title: { contains: q, mode: 'insensitive' } }, { selections: { some: { OR: [{ label: { contains: q, mode: 'insensitive' } }, { match: { OR: [{ homeName: { contains: q, mode: 'insensitive' } }, { awayName: { contains: q, mode: 'insensitive' } }] } }] } } }] } : {}) } as Prisma.PredictionPostWhereInput,
+      include: postInclude, orderBy: { createdAt: 'desc' }, take: 100,
+    }).catch(async () => prisma.predictionPost.findMany({ where: { ...(kind ? { kind } : {}), ...(status ? { status } : {}), ...(q ? { title: { contains: q } } : {}) }, include: postInclude, orderBy: { createdAt: 'desc' }, take: 100 }));
+    res.json({ items: posts.map((p) => postOut(p, true)) });
+  }),
+);
+
+predictionsAdmin.get(
+  '/predictions/posts/:id',
+  route(async (req, res) => {
+    const p = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: postInclude });
+    if (!p) throw ApiError.notFound();
+    const history = await prisma.predictionSettlement.findMany({ where: { postId: p.id }, orderBy: { createdAt: 'desc' } });
+    res.json({ ...postOut(p, true), history });
+  }),
+);
+
+const statusInput = z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT');
+const slipInput = z.object({
+  title: z.string().trim().min(3).max(140),
+  imageUrl: z.string().trim().url().max(600),
+  bookmakers: z.array(z.enum(['BETPAWA', 'SPORTYBET'])).min(1, 'Choose the bookmaker: BetPawa, SportyBet or both.'),
+  betpawaCode: code,
+  sportybetCode: code,
+  description: z.string().trim().max(3000).optional().nullable(),
+  stake: z.number().min(0).max(1e9).optional().nullable(),
+  totalOdds: z.number().min(1).max(1e7).optional().nullable(),
+  currency: z.string().trim().max(5).optional().nullable(),
+  validUntil: isoDate,
+  status: statusInput,
+  selections: z.array(selectionInput).max(60).default([]),
+});
+
+/** Option 1: a bet slip made on BetPawa or SportyBet — the screenshot and its booking codes. */
+predictionsAdmin.post(
+  '/predictions/slips',
+  requirePermission('predictions.create'),
+  route(async (req, res) => {
+    const input = slipInput.parse(req.body);
+    checkImages(req, [input.imageUrl]);
+    const betpawa = input.bookmakers.includes('BETPAWA') ? clean(input.betpawaCode)?.toUpperCase() ?? null : null;
+    const sporty = input.bookmakers.includes('SPORTYBET') ? clean(input.sportybetCode)?.toUpperCase() ?? null : null;
+    if (input.bookmakers.includes('BETPAWA') && !betpawa) throw ApiError.badRequest('Type the BetPawa booking code exactly as BetPawa gave it.');
+    if (input.bookmakers.includes('SPORTYBET') && !sporty) throw ApiError.badRequest('Type the SportyBet booking code exactly as SportyBet gave it.');
+    if (input.status === 'PUBLISHED') { await assertMayPublish(); if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
+    const selections = await buildSelections(req, input.selections, false);
+    const post = await prisma.predictionPost.create({
+      data: {
+        kind: 'SLIP', title: input.title, imageUrl: input.imageUrl, description: clean(input.description), betpawaCode: betpawa, sportybetCode: sporty,
+        stake: input.stake ?? null, totalOdds: input.totalOdds ?? null, currency: clean(input.currency)?.toUpperCase() ?? null, validUntil: input.validUntil ? new Date(input.validUntil) : null,
+        status: input.status, publishedAt: input.status === 'PUBLISHED' ? new Date() : null, createdById: req.auth!.id, createdByName: req.auth!.name,
+        selections: { create: selections },
+      },
+      include: postInclude,
+    });
+    await audit(req, { action: 'create', entityType: 'PredictionSlip', entityId: post.id, summary: `${input.status === 'PUBLISHED' ? 'Published' : 'Drafted'} bet slip “${post.title}”`, after: { betpawa, sportybet: sporty, selections: selections.length } });
+    res.status(201).json(postOut(post, true));
+  }),
+);
+
+const predictionInput = z.object({
+  title: z.string().trim().max(140).optional().nullable(),
+  description: z.string().trim().max(3000).optional().nullable(),
+  imageUrl: image,
+  status: statusInput,
+  selections: z.array(selectionInput).min(1, 'Add at least one selection.').max(40),
+});
+
+/** Option 2: predictions built from real fixtures (one or several markets per match). */
+predictionsAdmin.post(
+  '/predictions/predictions',
+  requirePermission('predictions.create'),
+  route(async (req, res) => {
+    const input = predictionInput.parse(req.body);
+    checkImages(req, [input.imageUrl]);
+    if (input.status === 'PUBLISHED') { await assertMayPublish(); if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
+    const selections = await buildSelections(req, input.selections, true);
+    const first = await prisma.predictionMatch.findFirst({ where: { eventId: input.selections[0]!.eventId!, source: 'THESPORTSDB' } });
+    const title = clean(input.title) ?? (first ? `${first.homeName} vs ${first.awayName}` : 'Prediction');
+    const post = await prisma.predictionPost.create({
+      data: { kind: 'PREDICTION', title, description: clean(input.description), imageUrl: clean(input.imageUrl), status: input.status, publishedAt: input.status === 'PUBLISHED' ? new Date() : null, createdById: req.auth!.id, createdByName: req.auth!.name, selections: { create: selections } },
+      include: postInclude,
+    });
+    await audit(req, { action: 'create', entityType: 'Prediction', entityId: post.id, summary: `${input.status === 'PUBLISHED' ? 'Published' : 'Drafted'} prediction “${post.title}” (${selections.length} selection${selections.length === 1 ? '' : 's'})` });
+    res.status(201).json(postOut(post, true));
+  }),
+);
+
+/** Edits a post. Selections can be added; existing ones change only while pending (odds changes keep their history). */
+predictionsAdmin.patch(
+  '/predictions/posts/:id',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const input = z.object({
+      title: z.string().trim().min(3).max(140).optional(),
+      description: z.string().trim().max(3000).optional().nullable(),
+      imageUrl: image,
+      betpawaCode: code,
+      sportybetCode: code,
+      stake: z.number().min(0).max(1e9).optional().nullable(),
+      totalOdds: z.number().min(1).max(1e7).optional().nullable(),
+      validUntil: isoDate,
+      addSelections: z.array(selectionInput).max(40).optional(),
+      odds: z.array(z.object({ selectionId: z.string(), odds: z.number().min(1.01).max(10000), bookmaker: z.string().trim().max(60).optional().nullable(), checkedAt: isoDate })).max(60).optional(),
+      removeSelections: z.array(z.string()).max(60).optional(),
+    }).parse(req.body);
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: { selections: true } });
+    if (!post) throw ApiError.notFound();
+    checkImages(req, [input.imageUrl]);
+    const data: Prisma.PredictionPostUpdateInput = {};
+    if (input.title !== undefined) data.title = input.title;
+    if (input.description !== undefined) data.description = clean(input.description);
+    if (input.imageUrl !== undefined) { if (post.kind === 'SLIP' && !input.imageUrl) throw ApiError.badRequest('A bet slip keeps its screenshot.'); data.imageUrl = clean(input.imageUrl); }
+    if (input.betpawaCode !== undefined) data.betpawaCode = clean(input.betpawaCode)?.toUpperCase() ?? null;
+    if (input.sportybetCode !== undefined) data.sportybetCode = clean(input.sportybetCode)?.toUpperCase() ?? null;
+    if ((input.betpawaCode !== undefined || input.sportybetCode !== undefined) && (post.betpawaCode !== data.betpawaCode || post.sportybetCode !== data.sportybetCode)) { data.codesValidity = 'UNKNOWN'; data.codesCheckedAt = null; }
+    if (input.stake !== undefined) data.stake = input.stake;
+    if (input.totalOdds !== undefined) data.totalOdds = input.totalOdds;
+    if (input.validUntil !== undefined) data.validUntil = input.validUntil ? new Date(input.validUntil) : null;
+    if (post.kind === 'SLIP' && !(data.betpawaCode ?? post.betpawaCode) && !(data.sportybetCode ?? post.sportybetCode)) throw ApiError.badRequest('A bet slip needs at least one booking code.');
+    const ops: Prisma.PrismaPromise<unknown>[] = [prisma.predictionPost.update({ where: { id: post.id }, data })];
+    for (const o of input.odds ?? []) {
+      const sel = post.selections.find((s) => s.id === o.selectionId);
+      if (!sel) throw ApiError.badRequest('That selection is not on this post.');
+      if (sel.status !== 'PENDING') throw ApiError.conflict('Odds of a settled selection cannot change.');
+      const checkedAt = o.checkedAt ? new Date(o.checkedAt) : new Date();
+      ops.push(prisma.predictionOdds.create({ data: { selectionId: sel.id, odds: o.odds, bookmaker: clean(o.bookmaker) ?? sel.bookmaker, checkedAt, actorId: req.auth!.id } }));
+      ops.push(prisma.predictionSelection.update({ where: { id: sel.id }, data: { odds: o.odds, bookmaker: clean(o.bookmaker) ?? sel.bookmaker, oddsCheckedAt: checkedAt } }));
+    }
+    for (const id of input.removeSelections ?? []) {
+      const sel = post.selections.find((s) => s.id === id);
+      if (!sel) continue;
+      if (sel.status !== 'PENDING' || post.status === 'PUBLISHED') throw ApiError.conflict('Published or settled selections are kept for the record; hide the post instead.');
+      ops.push(prisma.predictionSelection.delete({ where: { id } }));
+    }
+    await prisma.$transaction(ops);
+    if (input.addSelections?.length) {
+      const rows = await buildSelections(req, input.addSelections, post.kind === 'PREDICTION');
+      for (const [i, r] of rows.entries()) await prisma.predictionSelection.create({ data: { ...r, sortOrder: post.selections.length + i, post: { connect: { id: post.id } } } });
+      await refreshOutcome(post.id);
+    }
+    await audit(req, { action: 'update', entityType: 'PredictionPost', entityId: post.id, summary: `Edited “${post.title}”`, before: { betpawa: post.betpawaCode, sportybet: post.sportybetCode, validUntil: post.validUntil }, after: { ...data, odds: input.odds, added: input.addSelections?.length ?? 0 } });
+    const fresh = await prisma.predictionPost.findUniqueOrThrow({ where: { id: post.id }, include: postInclude });
+    res.json(postOut(fresh, true));
+  }),
+);
+
+predictionsAdmin.post(
+  '/predictions/posts/:id/status',
+  requirePermission('predictions.publish'),
+  route(async (req, res) => {
+    const { status } = z.object({ status: z.enum(['DRAFT', 'PUBLISHED', 'HIDDEN', 'ARCHIVED']) }).parse(req.body);
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) } });
+    if (!post) throw ApiError.notFound();
+    if (status === 'PUBLISHED') await assertMayPublish();
+    await prisma.predictionPost.update({ where: { id: post.id }, data: { status, publishedAt: status === 'PUBLISHED' ? post.publishedAt ?? new Date() : post.publishedAt } });
+    await audit(req, { action: 'status', entityType: 'PredictionPost', entityId: post.id, summary: `“${post.title}”: ${post.status} → ${status}` });
+    res.json({ ok: true, status });
+  }),
+);
+
+/** The team checked the booking codes on the bookmaker just now. Only a person can say this. */
+predictionsAdmin.post(
+  '/predictions/posts/:id/codes-check',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const { validity } = z.object({ validity: z.enum(['VALID', 'EXPIRED']) }).parse(req.body);
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) } });
+    if (!post || post.kind !== 'SLIP') throw ApiError.notFound();
+    const at = new Date();
+    await prisma.predictionPost.update({ where: { id: post.id }, data: { codesValidity: validity, codesCheckedAt: at } });
+    await audit(req, { action: 'update', entityType: 'PredictionSlip', entityId: post.id, summary: `Booking codes checked on the bookmaker: ${validity.toLowerCase()}` });
+    res.json({ validity, checkedAt: at.toISOString() });
+  }),
+);
+
+/* ------------------------------ Verification ------------------------------ */
+
+predictionsAdmin.get(
+  '/predictions/verification',
+  route(async (req, res) => {
+    const filter = String(req.query.filter ?? 'proposed');
+    const where: Prisma.PredictionSelectionWhereInput =
+      filter === 'proposed' ? { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } }
+        : filter === 'pending' ? { status: { in: ['PENDING', 'POSTPONED'] } }
+          : filter === 'review' ? { status: 'UNDER_REVIEW' }
+            : filter === 'settled' ? { status: { in: FINAL } }
+              : {};
+    const rows = await prisma.predictionSelection.findMany({
+      where: { ...where, post: { status: { not: 'ARCHIVED' } } },
+      include: { match: true, oddsHistory: { orderBy: { createdAt: 'desc' }, take: 5 }, post: { select: { id: true, kind: true, title: true, status: true, outcome: true, imageUrl: true } }, settlements: { orderBy: { createdAt: 'desc' }, take: 20 } },
+      orderBy: [{ proposedAt: 'desc' }, { createdAt: 'desc' }],
+      take: 150,
+    });
+    // Slips published without structured selections are settled as a whole.
+    const wholeSlips = filter === 'pending' || filter === 'all' ? await prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', outcome: { in: ['PENDING', 'UNDER_REVIEW'] }, selections: { none: {} } }, orderBy: { publishedAt: 'desc' }, take: 50, select: { id: true, title: true, imageUrl: true, outcome: true, publishedAt: true, betpawaCode: true, sportybetCode: true } }) : [];
+    const requests = await prisma.predictionSettlement.findMany({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' }, orderBy: { createdAt: 'desc' }, include: { selection: { select: { label: true, status: true } }, post: { select: { title: true } } } });
+    res.json({
+      items: rows.map((s) => ({ ...selectionOut(s, true), post: s.post, history: s.settlements })),
+      wholeSlips,
+      requests: requests.map((r) => ({ ...r, mine: r.actorId === req.auth!.id })),
+    });
+  }),
+);
+
+predictionsAdmin.post(
+  '/predictions/check-results',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const { postId } = z.object({ postId: z.string().optional() }).parse(req.body ?? {});
+    res.json(await proposeResults({ postId, force: !!postId }));
+  }),
+);
+
+const settleInput = z.object({
+  status: z.enum(['WON', 'LOST', 'VOID', 'POSTPONED', 'UNDER_REVIEW']),
+  evidence: z.string().trim().max(1000).optional().nullable(),
+  source: z.string().trim().max(200).optional().nullable(),
+  acceptProposal: z.boolean().optional(),
+});
+
+/** Applies a result to one selection (or a whole slip with no selections) and records it. */
+async function applyResult(req: Request, target: { postId: string; selectionId: string | null }, from: string, to: string, evidence: string | null, source: string | null, kind: 'SETTLE' | 'APPROVE' | 'DISPUTE') {
+  const now = new Date();
+  const ops: Prisma.PrismaPromise<unknown>[] = [
+    prisma.predictionSettlement.create({ data: { postId: target.postId, selectionId: target.selectionId, kind, fromStatus: from, toStatus: to, actorId: req.auth!.id, actorName: req.auth!.name, evidence, source } }),
+  ];
+  if (target.selectionId) {
+    ops.push(prisma.predictionSelection.update({ where: { id: target.selectionId }, data: { status: to, settledAt: FINAL.includes(to) ? now : null, settledById: req.auth!.id, settledByName: req.auth!.name, evidence, ...(kind === 'DISPUTE' ? {} : { proposedStatus: null, proposedValue: null, proposedSource: null, proposedAt: null }) } }));
+  } else {
+    ops.push(prisma.predictionPost.update({ where: { id: target.postId }, data: { outcome: to, settledAt: FINAL.includes(to) ? now : null } }));
+  }
+  await prisma.$transaction(ops);
+  if (target.selectionId) await refreshOutcome(target.postId);
+  await audit(req, { action: 'status', entityType: target.selectionId ? 'PredictionSelection' : 'PredictionSlip', entityId: target.selectionId ?? target.postId, summary: `Result ${from} → ${to}${evidence ? ` (${evidence.slice(0, 120)})` : ''}`, before: { status: from }, after: { status: to, evidence, source } });
+}
+
+/**
+ * Settles. A selection not yet settled is settled straight away; a settled
+ * result is never overwritten silently: the owner may change it (with a
+ * reason), anyone else files a change request for the owner or a second admin.
+ */
+async function settle(req: Request, target: { postId: string; selectionId: string | null }, current: string, input: z.infer<typeof settleInput>, proposal?: { status: string | null; value: string | null; source: string | null }) {
+  if (current === input.status) throw ApiError.conflict('It already has that result.');
+  const evidence = clean(input.evidence) ?? (input.acceptProposal ? proposal?.value ?? null : null);
+  const source = clean(input.source) ?? (input.acceptProposal ? proposal?.source ?? null : null);
+  if (input.acceptProposal && (!proposal?.status || proposal.status !== input.status)) throw ApiError.conflict('The proposal changed; reload and check it again.');
+  if (!evidence && input.status !== 'UNDER_REVIEW') throw ApiError.badRequest('Give the evidence: the final score or statistic, or where you checked it.');
+  if (FINAL.includes(current)) {
+    if (!clean(input.evidence)) throw ApiError.badRequest('Say why the settled result should change.');
+    if (!isOwner(req.auth)) {
+      const open = await prisma.predictionSettlement.findFirst({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING', postId: target.postId, selectionId: target.selectionId } });
+      if (open) throw ApiError.conflict('A change to this result is already waiting for review.');
+      await prisma.predictionSettlement.create({ data: { postId: target.postId, selectionId: target.selectionId, kind: 'CHANGE_REQUEST', state: 'WAITING', fromStatus: current, toStatus: input.status, actorId: req.auth!.id, actorName: req.auth!.name, evidence, source } });
+      await audit(req, { action: 'status', entityType: 'PredictionSelection', entityId: target.selectionId ?? target.postId, summary: `Asked to change a settled result ${current} → ${input.status}` });
+      return { waitingForReview: true };
+    }
+  }
+  await applyResult(req, target, current, input.status, evidence, source, input.status === 'UNDER_REVIEW' ? 'DISPUTE' : 'SETTLE');
+  return { waitingForReview: false };
+}
+
+predictionsAdmin.post(
+  '/predictions/selections/:id/settle',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const input = settleInput.parse(req.body);
+    const sel = await prisma.predictionSelection.findUnique({ where: { id: String(req.params.id) } });
+    if (!sel) throw ApiError.notFound();
+    const r = await settle(req, { postId: sel.postId, selectionId: sel.id }, sel.status, input, { status: sel.proposedStatus, value: sel.proposedValue, source: sel.proposedSource });
+    const post = await prisma.predictionPost.findUniqueOrThrow({ where: { id: sel.postId }, include: postInclude });
+    res.json({ ...r, post: postOut(post, true) });
+  }),
+);
+
+/** Disputes a proposal or a result: it goes Under review, with the reason recorded. */
+predictionsAdmin.post(
+  '/predictions/selections/:id/dispute',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const { evidence } = z.object({ evidence: z.string().trim().min(3).max(1000) }).parse(req.body);
+    const sel = await prisma.predictionSelection.findUnique({ where: { id: String(req.params.id) } });
+    if (!sel) throw ApiError.notFound();
+    if (FINAL.includes(sel.status)) {
+      const r = await settle(req, { postId: sel.postId, selectionId: sel.id }, sel.status, { status: 'UNDER_REVIEW', evidence });
+      return res.json(r);
+    }
+    await applyResult(req, { postId: sel.postId, selectionId: sel.id }, sel.status, 'UNDER_REVIEW', evidence, null, 'DISPUTE');
+    res.json({ waitingForReview: false });
+  }),
+);
+
+/** A slip published without structured selections is settled as a whole. */
+predictionsAdmin.post(
+  '/predictions/posts/:id/settle',
+  requirePermission('predictions.edit'),
+  route(async (req, res) => {
+    const input = settleInput.parse(req.body);
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: { _count: { select: { selections: true } } } });
+    if (!post) throw ApiError.notFound();
+    if (post._count.selections) throw ApiError.conflict('This slip has selections: settle each one and the slip follows.');
+    res.json(await settle(req, { postId: post.id, selectionId: null }, post.outcome, input));
+  }),
+);
+
+/** The owner, or a second admin (not the one who asked), decides a change request. */
+predictionsAdmin.post(
+  '/predictions/requests/:id/:decision',
+  requirePermission('predictions.publish'),
+  route(async (req, res) => {
+    const decision = String(req.params.decision);
+    if (decision !== 'approve' && decision !== 'reject') throw ApiError.notFound();
+    const r = await prisma.predictionSettlement.findUnique({ where: { id: String(req.params.id) } });
+    if (!r || r.kind !== 'CHANGE_REQUEST') throw ApiError.notFound();
+    if (r.state !== 'WAITING') throw ApiError.conflict('This request was already decided.');
+    if (r.actorId === req.auth!.id && !isOwner(req.auth)) throw ApiError.forbidden('A second admin (or the owner) must review a change you asked for.');
+    const { note } = z.object({ note: z.string().trim().max(1000).optional().nullable() }).parse(req.body ?? {});
+    const current = r.selectionId ? (await prisma.predictionSelection.findUnique({ where: { id: r.selectionId } }))?.status : (await prisma.predictionPost.findUnique({ where: { id: r.postId } }))?.outcome;
+    if (!current) throw ApiError.notFound();
+    await prisma.predictionSettlement.update({ where: { id: r.id }, data: { state: decision === 'approve' ? 'APPROVED' : 'REJECTED', reviewedById: req.auth!.id, reviewedName: req.auth!.name, reviewedAt: new Date() } });
+    if (decision === 'approve') {
+      if (current !== r.fromStatus) throw ApiError.conflict('The result changed since this request was made.');
+      await applyResult(req, { postId: r.postId, selectionId: r.selectionId }, current, r.toStatus!, [r.evidence, note ? `Approved: ${note}` : null].filter(Boolean).join(' — ') || null, r.source, 'APPROVE');
+    } else {
+      await prisma.predictionSettlement.create({ data: { postId: r.postId, selectionId: r.selectionId, kind: 'REJECT', fromStatus: current, toStatus: current, actorId: req.auth!.id, actorName: req.auth!.name, evidence: clean(note) } });
+      await audit(req, { action: 'status', entityType: 'PredictionSelection', entityId: r.selectionId ?? r.postId, summary: `Rejected a change ${r.fromStatus} → ${r.toStatus}` });
+    }
+    res.json({ ok: true });
+  }),
+);
+
+/* ------------------------------ Analytics ------------------------------ */
+
+predictionsAdmin.get(
+  '/predictions/analytics',
+  route(async (req, res) => {
+    const to = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.to ?? '')) ? String(req.query.to) : new Date().toISOString().slice(0, 10);
+    const from = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.from ?? '')) ? String(req.query.from) : new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+    const kind = String(req.query.kind ?? '');
+    const publisher = String(req.query.publisher ?? '');
+    const q = String(req.query.q ?? '').trim().toLowerCase();
+
+    const posts = await prisma.predictionPost.findMany({ where: { status: { not: 'DRAFT' } }, include: { selections: { include: { match: true } } } });
+    const postById = new Map(posts.map((p) => [p.id, p]));
+    const matchText = (m: MatchRow | null) => (m ? `${m.homeName} ${m.awayName} ${m.leagueName}`.toLowerCase() : '');
+    const postOk = (p: (typeof posts)[number]) => (!kind || p.kind === kind) && (!publisher || p.createdById === publisher) && (!q || `${p.title} ${p.selections.map((s) => matchText(s.match)).join(' ')}`.toLowerCase().includes(q));
+    const matchPosts = new Map<string, Set<string>>();
+    for (const p of posts) for (const s of p.selections) if (s.matchId) matchPosts.set(s.matchId, (matchPosts.get(s.matchId) ?? new Set()).add(p.id));
+    const matches = new Map((await prisma.predictionMatch.findMany({ where: { id: { in: [...matchPosts.keys()] } } })).map((m) => [m.id, m]));
+
+    const views = await prisma.predictionView.findMany({ where: { day: { gte: from, lte: to } }, select: { subjectType: true, subjectId: true, contentKind: true, visitor: true, day: true, views: true } });
+    const keep = views.filter((v) => {
+      if (v.subjectType === 'POST') { const p = postById.get(v.subjectId); return !!p && postOk(p); }
+      if (v.subjectType === 'MATCH') { const ids = [...(matchPosts.get(v.subjectId) ?? [])]; return (!kind || kind === 'PREDICTION' || kind === 'SLIP') && ids.some((id) => postOk(postById.get(id)!)); }
+      return !publisher && !q && (!kind || (kind === 'TIP' && v.subjectType === 'TIPS'));
+    });
+    const sum = (rows: typeof keep) => rows.reduce((a, v) => a + v.views, 0);
+    const uniq = (rows: typeof keep) => new Set(rows.map((v) => v.visitor)).size;
+    const rank = (rows: typeof keep, label: (id: string, type: string) => string | null) => {
+      const by = new Map<string, { id: string; type: string; views: number; visitors: Set<string> }>();
+      for (const v of rows) { const k = `${v.subjectType}:${v.subjectId}`; const g = by.get(k) ?? { id: v.subjectId, type: v.subjectType, views: 0, visitors: new Set<string>() }; g.views += v.views; g.visitors.add(v.visitor); by.set(k, g); }
+      return [...by.values()].map((g) => ({ id: g.id, type: g.type, title: label(g.id, g.type) ?? '—', views: g.views, uniqueViewers: g.visitors.size })).sort((a, b) => b.views - a.views).slice(0, 10);
+    };
+    const titleOf = (id: string, type: string) => (type === 'POST' ? postById.get(id)?.title ?? null : type === 'MATCH' ? (matches.get(id) ? `${matches.get(id)!.homeName} vs ${matches.get(id)!.awayName}` : null) : null);
+    const days: { day: string; views: number; uniqueViewers: number }[] = [];
+    for (let d = new Date(`${from}T00:00:00Z`); d <= new Date(`${to}T00:00:00Z`); d = new Date(d.getTime() + 86_400_000)) {
+      const key = d.toISOString().slice(0, 10);
+      const rows = keep.filter((v) => v.day === key);
+      days.push({ day: key, views: sum(rows), uniqueViewers: uniq(rows) });
+    }
+    const weekOf = (day: string) => { const d = new Date(`${day}T00:00:00Z`); const monday = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86_400_000); return monday.toISOString().slice(0, 10); };
+    const weeks = [...new Set(days.map((d) => weekOf(d.day)))].map((w) => { const rows = keep.filter((v) => weekOf(v.day) === w); return { week: w, views: sum(rows), uniqueViewers: uniq(rows) }; });
+
+    const inRange = posts.filter((p) => postOk(p) && p.publishedAt && p.publishedAt.toISOString().slice(0, 10) >= from && p.publishedAt.toISOString().slice(0, 10) <= to);
+    const statuses = inRange.flatMap((p) => (p.selections.length ? p.selections.map((s) => s.status) : [p.outcome]));
+    const count = (s: string) => statuses.filter((x) => x === s).length;
+    const won = count('WON'); const lost = count('LOST');
+    const publishers = [...new Map(posts.map((p) => [p.createdById, p.createdByName ?? 'Team member'])).entries()].map(([id, name]) => ({ id, name }));
+    res.json({
+      range: { from, to },
+      totals: {
+        pageViews: sum(keep), uniqueViewers: uniq(keep),
+        slipViews: sum(keep.filter((v) => v.contentKind === 'SLIP')), slipViewers: uniq(keep.filter((v) => v.contentKind === 'SLIP')),
+        predictionViews: sum(keep.filter((v) => v.contentKind === 'PREDICTION')), predictionViewers: uniq(keep.filter((v) => v.contentKind === 'PREDICTION')),
+        tipViews: sum(keep.filter((v) => v.contentKind === 'TIP')), tipViewers: uniq(keep.filter((v) => v.contentKind === 'TIP')),
+      },
+      mostViewedPredictions: rank(keep.filter((v) => v.contentKind === 'PREDICTION'), titleOf),
+      mostViewedSlips: rank(keep.filter((v) => v.contentKind === 'SLIP'), titleOf),
+      daily: days, weekly: weeks,
+      published: { total: inRange.length, slips: inRange.filter((p) => p.kind === 'SLIP').length, predictions: inRange.filter((p) => p.kind === 'PREDICTION').length, tips: inRange.filter((p) => p.kind === 'TIP').length },
+      results: { won, lost, void: count('VOID'), pending: count('PENDING') + count('POSTPONED'), underReview: count('UNDER_REVIEW'), accuracy: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null },
+      publishers,
+      note: 'Page views count a visitor again only after 30 minutes; unique viewers count each visitor once in the range. Visitors are anonymous salted hashes.',
+    });
+  }),
+);
+
+// Re-exported for tests.
+export { accumulatorOutcome };

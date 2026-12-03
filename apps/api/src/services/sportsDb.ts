@@ -475,3 +475,50 @@ export async function sportStandings(sport: string, slug: string) {
   const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${l.id}&s=${encodeURIComponent(row.strCurrentSeason)}`, 900);
   return { groups: grouped(tableRows(r.table ?? []), l.name).map((g) => ({ name: g.name, rows: g.rows.map((x) => ({ rank: x.rank, team: x.team, played: x.played, won: x.won, drawn: x.drawn, lost: x.lost, goalDifference: x.goalDifference, points: x.points, form: x.form })) })) };
 }
+
+/* ------------------------------ Predictions: picking a fixture ------------------------------ */
+
+/** Football competitions whose name matches the search (followed ones first). */
+export async function soccerCompetitions(q: string) {
+  const ours = await ourLeagues();
+  const all = await v1<{ leagues?: { idLeague: string; strLeague: string; strSport: string; strLeagueAlternate?: string | null }[] | null }>('all_leagues.php', 86_400).catch(() => ({ leagues: [] }));
+  const needle = q.trim().toLowerCase();
+  return (all.leagues ?? [])
+    .filter((l) => l.strSport === 'Soccer' && (!needle || `${l.strLeague} ${l.strLeagueAlternate ?? ''}`.toLowerCase().includes(needle)))
+    .map((l) => ({ id: Number(l.idLeague), name: l.strLeague, followed: ours.has(Number(l.idLeague)) || !!slugFor(l.idLeague, l.strLeague) }))
+    .sort((a, b) => Number(b.followed) - Number(a.followed) || a.name.localeCompare(b.name))
+    .slice(0, 40);
+}
+
+/** The next fixtures of a competition, from the data provider. */
+export async function upcomingInLeague(leagueId: number) {
+  await ourLeagues();
+  const r = await v1<{ events?: SdbEvent[] | null }>(`eventsnextleague.php?id=${leagueId}`, 600);
+  return (r.events ?? []).map((e) => eventToFixture(e)).filter((f) => !f.finished).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Upcoming fixtures of the teams whose name matches the search. */
+export async function upcomingForTeam(q: string) {
+  if (q.trim().length < 3) return [];
+  await ourLeagues();
+  const teams = await v1<{ teams?: SdbTeamRow[] | null }>(`searchteams.php?t=${encodeURIComponent(q.trim())}`, 86_400).catch(() => ({ teams: [] }));
+  const ids = (teams.teams ?? []).slice(0, 3).map((t) => t.idTeam);
+  const lists = await Promise.all(ids.map((id) => v1<{ events?: SdbEvent[] | null }>(`eventsnext.php?id=${id}`, 600).then((r) => r.events ?? []).catch(() => [] as SdbEvent[])));
+  const seen = new Set<string>();
+  return lists.flat().filter((e) => !seen.has(e.idEvent) && seen.add(e.idEvent)).map((e) => eventToFixture(e)).filter((f) => !f.finished).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** One event as the provider describes it now, with its season and sport. */
+export async function eventSnapshot(id: number) {
+  await ourLeagues();
+  const r = await v1<{ events?: SdbEvent[] | null }>(`lookupevent.php?id=${id}`, 30);
+  const e = r.events?.[0];
+  if (!e) return null;
+  return { fixture: eventToFixture(e), season: e.strSeason ?? null, sport: e.strSport ?? 'Soccer' };
+}
+
+/** A team's players, for "Player to score". */
+export async function squadOf(teamId: number) {
+  const r = await v1<{ player?: { idPlayer: string; strPlayer: string; strPosition?: string | null; strNumber?: string | null }[] | null }>(`lookup_all_players.php?id=${teamId}`, 86_400).catch(() => ({ player: [] }));
+  return (r.player ?? []).filter((p) => p.strPosition !== 'Manager' && p.strPosition !== 'Coach').map((p) => ({ id: p.idPlayer, name: p.strPlayer, position: p.strPosition ?? '', number: num(p.strNumber) }));
+}
