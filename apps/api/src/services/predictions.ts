@@ -10,6 +10,7 @@ import { matchDetail, sportsConnected } from './liveSports';
 import * as sdb from './sportsDb';
 import { paidSportsDbKey } from './worldClubs';
 import { ownerAccount } from './owner';
+import { readJsonSetting, writeJsonSetting } from '../lib/json';
 
 /**
  * Sports predictions: who may publish, the worldwide Predictions Community,
@@ -47,6 +48,25 @@ export async function predictionsCommunity(create = true) {
     await prisma.conversation.create({ data: { ...subject, title: made.name, kind: 'GROUP', members: { create: { userId: owner } } } }).catch(() => undefined);
   }
   return made;
+}
+
+const CHAT_KEY = 'predictions.chat';
+/** Groups inside the predictions chat stay off until the owner turns them on. */
+export async function predictionsChatSettings() {
+  return { groupsAllowed: false, ...(await readJsonSetting<{ groupsAllowed?: boolean }>(CHAT_KEY, {})) } as { groupsAllowed: boolean };
+}
+export async function setPredictionsChatSettings(next: { groupsAllowed: boolean }) {
+  await writeJsonSetting(CHAT_KEY, next);
+  return next;
+}
+
+/** The owner of the predictions chat: the Super Admin, or the community's Owner. */
+export async function isPredictionsOwner(userId: string, platformRole?: string | null) {
+  if (platformRole === 'ADMIN') return true;
+  const c = await predictionsCommunity(false);
+  if (!c) return false;
+  const m = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId } }, select: { role: true, status: true } });
+  return m?.status === 'ACTIVE' && m.role === 'OWNER';
 }
 
 /** An Owner or Admin of the Predictions Community (may publish Live Odds & Tips). */
@@ -87,6 +107,9 @@ export async function upsertManualMatch(m: { home: string; away: string; league?
   if (home.toLowerCase() === away.toLowerCase()) throw ApiError.badRequest('The two teams must be different.');
   const kick = new Date(m.kickoffAt);
   if (Number.isNaN(kick.getTime())) throw ApiError.badRequest('Give the kick-off date and time.');
+  // The data provider knows the match: follow it from there (crests, live score, automatic result).
+  const found = await providerEventFor(home, away, kick);
+  if (found) return upsertMatch(String(found));
   const eventId = `${slugify(home)}~${slugify(away)}~${kick.toISOString().slice(0, 16)}`.slice(0, 190);
   const league = m.league?.trim() || 'Other matches';
   return prisma.predictionMatch.upsert({
@@ -94,6 +117,40 @@ export async function upsertManualMatch(m: { home: string; away: string; league?
     create: { source: 'MANUAL', eventId, leagueName: league, homeName: home, awayName: away, kickoffAt: kick },
     update: m.league?.trim() ? { leagueName: league } : {},
   });
+}
+
+/** The provider's event id for a typed match, or null (never waits more than 8 seconds). */
+async function providerEventFor(home: string, away: string, kick: Date) {
+  if (!fixtureSearchAvailable()) return null;
+  try {
+    return await Promise.race([sdb.findEvent(home, away, kick), new Promise<null>((r) => setTimeout(() => r(null), 8_000).unref())]);
+  } catch { return null; }
+}
+
+/**
+ * Typed matches whose kick-off is near: look them up at the data provider and,
+ * when found, move their selections onto the real fixture so they are settled
+ * automatically like any other.
+ */
+export async function linkManualMatches() {
+  if (!fixtureSearchAvailable()) return 0;
+  const soon = new Date(Date.now() + 2 * 86_400_000);
+  const stale = new Date(Date.now() - 3 * 3_600_000);
+  const rows = await prisma.predictionMatch.findMany({
+    where: { source: 'MANUAL', kickoffAt: { lte: soon, gte: new Date(Date.now() - 10 * 86_400_000) }, OR: [{ lastCheckedAt: null }, { lastCheckedAt: { lt: stale } }], selections: { some: { status: { in: ['PENDING', 'POSTPONED'] } } } },
+    take: 25,
+  });
+  let linked = 0;
+  for (const m of rows) {
+    const id = await providerEventFor(m.homeName, m.awayName, m.kickoffAt);
+    if (!id) { await prisma.predictionMatch.update({ where: { id: m.id }, data: { lastCheckedAt: new Date() } }); continue; }
+    const real = await upsertMatch(String(id)).catch(() => null);
+    if (!real) continue;
+    await prisma.predictionSelection.updateMany({ where: { matchId: m.id }, data: { matchId: real.id } });
+    await prisma.predictionMatch.delete({ where: { id: m.id } }).catch(() => undefined);
+    linked += 1;
+  }
+  return linked;
 }
 
 /** Saves (or refreshes) a real fixture from the data provider. Nothing is typed in by hand. */
@@ -131,6 +188,9 @@ function matchStatus(f: DetailFixture) {
 export async function refreshOutcome(postId: string) {
   const post = await prisma.predictionPost.findUnique({ where: { id: postId }, include: { selections: { select: { status: true } } } });
   if (!post || !post.selections.length) return post?.outcome ?? 'PENDING';
+  // An admin marked the whole slip Won or Lost: that stands.
+  const manual = await prisma.predictionSettlement.findFirst({ where: { postId, selectionId: null, kind: { in: ['SETTLE', 'APPROVE'] } }, select: { id: true } });
+  if (manual) return post.outcome;
   const outcome = accumulatorOutcome(post.selections.map((s) => s.status));
   if (outcome !== post.outcome) {
     const settled = ['WON', 'LOST', 'VOID'].includes(outcome);
@@ -226,12 +286,18 @@ export function evaluate(sel: Sel, d: Detail): Proposal | null {
   }
 }
 
+const AUTO = 'Automatic result check';
+
 /**
- * Checks finished fixtures and proposes results for their pending selections.
- * Nothing is settled here: a person approves or disputes each proposal.
+ * Checks finished fixtures and settles their pending selections from the real
+ * result: a won pick is marked Won, a lost one Lost (void lines and postponed
+ * matches too). Every result is recorded with its evidence and source; a
+ * selection the data cannot decide (a statistic the provider does not send)
+ * waits for a person. An admin can still dispute or change any result.
  */
 export async function proposeResults(opts: { postId?: string; force?: boolean } = {}) {
-  if (!sportsConnected()) return { checked: 0, proposed: 0, unavailable: 0, note: 'The sports data service is not connected.' };
+  if (!sportsConnected()) return { checked: 0, settled: 0, proposed: 0, unavailable: 0, note: 'The sports data service is not connected.' };
+  await linkManualMatches().catch(() => 0);
   const since = new Date(Date.now() - (opts.force ? 0 : 105) * 60_000);
   const rows = await prisma.predictionSelection.findMany({
     where: { status: { in: ['PENDING', 'POSTPONED'] }, match: { source: 'THESPORTSDB', kickoffAt: { lte: since } }, ...(opts.postId ? { postId: opts.postId } : {}), post: { status: { in: ['PUBLISHED', 'HIDDEN'] } } },
@@ -240,7 +306,8 @@ export async function proposeResults(opts: { postId?: string; force?: boolean } 
   });
   const byMatch = new Map<string, typeof rows>();
   for (const r of rows) byMatch.set(r.match!.eventId, [...(byMatch.get(r.match!.eventId) ?? []), r]);
-  let proposed = 0; let unavailable = 0;
+  let settled = 0; let unavailable = 0;
+  const touched = new Set<string>();
   for (const [eventId, sels] of byMatch) {
     let d: Detail | null = null;
     try { d = await matchDetail(Number(eventId)); } catch { d = null; }
@@ -250,30 +317,32 @@ export async function proposeResults(opts: { postId?: string; force?: boolean } 
     for (const s of sels) {
       const p = evaluate(s, d);
       if (!p) { unavailable += 1; continue; }
-      if (s.proposedStatus === p.status && s.proposedValue === p.value) continue;
-      if (s.status === 'POSTPONED' && p.status === 'POSTPONED') continue;
+      if (s.status === p.status) continue;
+      const final = p.status !== 'POSTPONED';
       await prisma.$transaction([
-        prisma.predictionSelection.update({ where: { id: s.id }, data: { proposedStatus: p.status, proposedValue: p.value, proposedSource: p.source, proposedAt: new Date() } }),
-        prisma.predictionSettlement.create({ data: { postId: s.postId, selectionId: s.id, kind: 'PROPOSAL', fromStatus: s.status, toStatus: p.status, evidence: p.value, source: p.source, actorName: 'Automatic result check' } }),
+        prisma.predictionSelection.update({ where: { id: s.id }, data: { status: p.status, settledAt: final ? new Date() : null, settledById: null, settledByName: AUTO, evidence: p.value, proposedStatus: null, proposedValue: null, proposedSource: p.source, proposedAt: new Date() } }),
+        prisma.predictionSettlement.create({ data: { postId: s.postId, selectionId: s.id, kind: 'SETTLE', fromStatus: s.status, toStatus: p.status, evidence: p.value, source: p.source, actorName: AUTO } }),
       ]);
-      proposed += 1;
+      touched.add(s.postId);
+      if (final) settled += 1;
     }
   }
-  return { checked: rows.length, proposed, unavailable };
+  for (const id of touched) await refreshOutcome(id);
+  return { checked: rows.length, settled, proposed: settled, unavailable };
 }
 
 let timer: NodeJS.Timeout | null = null;
-/** Every 15 minutes: propose results for finished fixtures. */
+/** Every 10 minutes: settle finished fixtures from the real results. */
 export function startPredictionChecks() {
   if (timer || env.nodeEnv === 'test') return;
-  timer = setInterval(() => { void proposeResults().catch(() => undefined); }, 15 * 60_000);
+  timer = setInterval(() => { void proposeResults().catch(() => undefined); }, 10 * 60_000);
   timer.unref();
 }
 
 /* ------------------------------ Views ------------------------------ */
 
 const BOT = /bot|crawl|spider|slurp|preview|headless|lighthouse/i;
-function visitorOf(req: Request) {
+export function visitorOf(req: Request) {
   const basis = req.auth?.id ? `u:${req.auth.id}` : `a:${req.ip ?? ''}|${String(req.headers['user-agent'] ?? '').slice(0, 200)}`;
   return createHash('sha256').update(`${env.jwtSecret}:predictions:${basis}`).digest('hex').slice(0, 32);
 }
@@ -296,4 +365,48 @@ export async function recordView(req: Request, subjectType: string, subjectId: s
   if (Date.now() - row.lastAt.getTime() < 30 * 60_000) return false;
   await prisma.predictionView.update({ where: { id: row.id }, data: { views: { increment: 1 }, lastAt: new Date() } });
   return true;
+}
+
+/**
+ * Who opened or copied a slip (for the predictions admins and the owner).
+ * A person is counted once a day per slip; a copy once per bookmaker.
+ */
+export async function recordAudience(req: Request, postId: string, action: 'VIEW' | 'COPY', bookmaker = '') {
+  if (BOT.test(String(req.headers['user-agent'] ?? ''))) return false;
+  const visitor = visitorOf(req);
+  const user = req.auth ? await prisma.user.findUnique({ where: { id: req.auth.id }, select: { name: true, username: true } }) : null;
+  const key = { postId_action_visitor_bookmaker: { postId, action, visitor, bookmaker } };
+  const row = await prisma.predictionAudience.findUnique({ where: key });
+  const who = { userId: req.auth?.id ?? null, userName: user ? (user.username ? `@${user.username}` : user.name) : null };
+  if (!row) {
+    await prisma.predictionAudience.create({ data: { postId, action, visitor, bookmaker, ...who } }).catch(() => undefined);
+    return true;
+  }
+  if (action === 'VIEW' && Date.now() - row.lastAt.getTime() < 30 * 60_000) return false;
+  await prisma.predictionAudience.update({ where: { id: row.id }, data: { count: { increment: 1 }, lastAt: new Date(), ...(who.userId ? who : {}) } });
+  return true;
+}
+
+/** Views and copies per slip: people, anonymous visitors and totals. */
+export async function audienceCounts(postIds: string[]) {
+  if (!postIds.length) return new Map<string, { views: number; viewers: number; copies: number; copiers: number }>();
+  const rows = await prisma.predictionAudience.findMany({ where: { postId: { in: postIds } }, select: { postId: true, action: true, visitor: true, count: true } });
+  const out = new Map<string, { views: number; viewers: number; copies: number; copiers: number }>();
+  const seen = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const c = out.get(r.postId) ?? { views: 0, viewers: 0, copies: 0, copiers: 0 };
+    const k = `${r.postId}:${r.action}`;
+    const set = seen.get(k) ?? new Set<string>();
+    if (r.action === 'VIEW') { c.views += r.count; if (!set.has(r.visitor)) c.viewers += 1; } else { c.copies += r.count; if (!set.has(r.visitor)) c.copiers += 1; }
+    set.add(r.visitor); seen.set(k, set);
+    out.set(r.postId, c);
+  }
+  return out;
+}
+
+export async function audienceList(postId: string) {
+  const rows = await prisma.predictionAudience.findMany({ where: { postId }, orderBy: { lastAt: 'desc' }, take: 500 });
+  const named = (action: string) => rows.filter((r) => r.action === action && r.userName).map((r) => ({ userId: r.userId, name: r.userName!, count: r.count, bookmaker: r.bookmaker || null, firstAt: r.firstAt.toISOString(), lastAt: r.lastAt.toISOString() }));
+  const anon = (action: string) => new Set(rows.filter((r) => r.action === action && !r.userName).map((r) => r.visitor)).size;
+  return { viewers: named('VIEW'), anonymousViewers: anon('VIEW'), copiers: named('COPY'), anonymousCopiers: anon('COPY') };
 }

@@ -3234,6 +3234,7 @@ model PredictionPost {
 
   selections  PredictionSelection[]
   settlements PredictionSettlement[]
+  audience    PredictionAudience[]
 
   @@index([kind, status, publishedAt])
   @@index([status, outcome])
@@ -3366,6 +3367,31 @@ model PredictionOdds {
   selection PredictionSelection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
 
   @@index([selectionId, createdAt])
+}
+
+/**
+ * Who opened or copied a bet slip, shown to the predictions admins and the
+ * owner: one row per slip, action, person (or anonymous visitor) and, for a
+ * copy, bookmaker. Signed-in people are named; visitors are a salted hash.
+ */
+model PredictionAudience {
+  id        String   @id @default(cuid())
+  postId    String
+  /// VIEW | COPY
+  action    String
+  visitor   String
+  userId    String?
+  userName  String?
+  /// COPY: betpawa | sportybet ("" for a view)
+  bookmaker String   @default("")
+  count     Int      @default(1)
+  firstAt   DateTime @default(now())
+  lastAt    DateTime @default(now())
+
+  post PredictionPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, action, visitor, bookmaker])
+  @@index([postId, action, lastAt])
 }
 
 /**

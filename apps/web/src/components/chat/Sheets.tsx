@@ -103,7 +103,7 @@ export function ConfirmSheet({ open, onClose, title, body, confirm, danger, onCo
 }
 
 export interface SheetMember { id: string; name: string; username?: string | null; avatarUrl?: string | null; role?: string | null; official?: boolean }
-interface Relationship { friend: boolean; friendRequest: { id: string; incoming: boolean } | null; blocked: boolean; canMessage: boolean; conversation: { id: string } | null }
+interface Relationship { username?: string | null; friend: boolean; friendRequest: { id: string; incoming: boolean } | null; blocked: boolean; canMessage: boolean; conversation: { id: string } | null }
 
 /**
  * Tapping a member: their name, Add friend / Message, Block and Report; for
@@ -149,6 +149,7 @@ export function MemberSheet({
   }
   const setRole = (role: 'ADMIN' | 'MODERATOR' | 'MEMBER' | 'REMOVE', done: string) => run(() => api.post(`/community/xp/communities/${community!.slug}/roles`, { userId: member.id, role }), done);
   const handle = member.username ? `@${member.username}` : null;
+  const profileName = member.username ?? rel?.username ?? null;
   const roleLabel = theirRole === 'OWNER' ? 'Owner' : theirRole === 'ADMIN' ? 'Admin' : theirRole === 'MODERATOR' ? 'Moderator' : null;
 
   return (
@@ -182,7 +183,8 @@ export function MemberSheet({
             {canModerator && theirRole === 'MODERATOR' && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void setRole('MEMBER', `${member.name} is no longer a moderator.`)}>Dismiss as moderator</SheetButton>}
             {canAdmin && theirRole !== 'ADMIN' && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void setRole('ADMIN', `${member.name} is now an admin.`)}>Make admin</SheetButton>}
             {canAdmin && theirRole === 'ADMIN' && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void setRole('MEMBER', `${member.name} is no longer an admin.`)}>Dismiss as admin</SheetButton>}
-            {canRemove && <SheetButton tone="danger" icon={ICONS.remove} disabled={busy} onClick={() => setConfirm({ title: `Remove ${member.name}?`, body: `They will be removed from ${community!.name} and its chat. They are told, and can ask to join again.`, label: 'Remove', run: () => setRole('REMOVE', `${member.name} was removed.`) })}>Remove from {community!.name}</SheetButton>}
+            {canRemove && <SheetButton tone="danger" icon={ICONS.remove} disabled={busy} onClick={() => setConfirm({ title: `Remove ${member.name}?`, body: `They will be removed from ${community!.name} and its chat. They are told, and can ask to join again.`, label: 'Remove', run: () => setRole('REMOVE', `${member.name} was removed.`) })}>Remove (kick out) from {community!.name}</SheetButton>}
+            {profileName && <SheetButton href={`/u/${profileName}`} icon={ICONS.person}>View profile</SheetButton>}
             <SheetButton icon={ICONS.flag} onClick={() => setReporting(true)}>Report</SheetButton>
             {!rel?.blocked && <SheetButton tone="danger" icon={ICONS.block} disabled={busy} onClick={() => setConfirm({ title: `Block ${member.name}?`, body: 'You will no longer see their messages, and they cannot message you.', label: 'Block', run: () => run(async () => { await api.post('/community/blocks', { userId: member.id }); setRel((v) => v && { ...v, blocked: true }); }, 'Blocked.') })}>Block</SheetButton>}
           </div>

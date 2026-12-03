@@ -517,6 +517,21 @@ export async function eventSnapshot(id: number) {
   return { fixture: eventToFixture(e), season: e.strSeason ?? null, sport: e.strSport ?? 'Soccer' };
 }
 
+/**
+ * Finds the provider's event for a match typed in by hand (teams and kick-off),
+ * so it can be followed and settled from real data. Team names are matched to
+ * the provider's own names first; the kick-off must agree within a day and a half.
+ */
+export async function findEvent(home: string, away: string, kickoff: Date) {
+  const canonical = async (name: string) => (await searchTeams(name).catch(() => []))[0]?.name ?? name;
+  const [h, a] = await Promise.all([canonical(home), canonical(away)]);
+  const search = (x: string, y: string) => v1<{ event?: SdbEvent[] | null }>(`searchevents.php?e=${encodeURIComponent(`${x}_vs_${y}`.replace(/ /g, '_'))}`, 3_600).then((r) => r.event ?? []).catch(() => [] as SdbEvent[]);
+  const list = [...(await search(h, a)), ...(h !== home || a !== away ? await search(home, away) : [])];
+  const near = list.filter((e) => !e.strSport || /soccer/i.test(e.strSport)).map((e) => ({ e, f: eventToFixture(e) })).filter(({ f }) => Math.abs(new Date(f.date).getTime() - kickoff.getTime()) < 36 * 3_600_000);
+  near.sort((x, y) => Math.abs(new Date(x.f.date).getTime() - kickoff.getTime()) - Math.abs(new Date(y.f.date).getTime() - kickoff.getTime()));
+  return near[0] ? Number(near[0].e.idEvent) : null;
+}
+
 /** A team's players, for "Player to score". */
 export async function squadOf(teamId: number) {
   const r = await v1<{ player?: { idPlayer: string; strPlayer: string; strPosition?: string | null; strNumber?: string | null }[] | null }>(`lookup_all_players.php?id=${teamId}`, 86_400).catch(() => ({ player: [] }));

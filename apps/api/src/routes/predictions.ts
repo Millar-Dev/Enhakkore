@@ -8,7 +8,7 @@ import { audit } from '../services/audit';
 import { matchDetail, type Fixture } from '../services/liveSports';
 import * as sdb from '../services/sportsDb';
 import { uploadedFile } from '../services/safety';
-import { assertAdult, canPublishPredictions, fixtureSearchAvailable, predictionsCommunity, proposeResults, recordView, refreshOutcome, upsertManualMatch, upsertMatch } from '../services/predictions';
+import { assertAdult, audienceCounts, audienceList, canPublishPredictions, fixtureSearchAvailable, isPredictionsOwner, predictionsChatSettings, predictionsCommunity, proposeResults, recordAudience, recordView, refreshOutcome, setPredictionsChatSettings, upsertManualMatch, upsertMatch } from '../services/predictions';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -152,6 +152,12 @@ async function buildSelections(req: Request, list: SelectionInput[], requireFixt
 
 /* ------------------------------ Public ------------------------------ */
 
+/** The predictions team or a Predictions Community admin: sees who viewed and copied slips. */
+async function seesAudience(req: Request) {
+  if (!req.auth) return false;
+  return can(req, 'predictions.view') || (await canPublishPredictions(req));
+}
+
 predictionsPublic.use('/predictions', optionalAuth, (req, _res, next) => { void assertAdult(req).then(() => next(), next); });
 
 const EAT = 3 * 3600_000;
@@ -204,6 +210,16 @@ predictionsPublic.get(
     else if (tab === 'live') slips = slips.filter((p) => p.outcome === 'PENDING' && p.selections.some((s) => s.match && isLive(s.match)));
     else if (tab === 'results') slips = slips.filter((p) => FINAL.includes(p.outcome));
 
+    // History: every settled slip and prediction, newest first, Won / Lost filter.
+    const result = String(req.query.result ?? '').toUpperCase();
+    const history = tab === 'results'
+      ? posts.filter((p) => FINAL.includes(p.outcome) && okPost(p) && (!result || p.outcome === result)).sort((a, b) => (b.settledAt ?? b.publishedAt ?? b.createdAt).getTime() - (a.settledAt ?? a.publishedAt ?? a.createdAt).getTime()).slice(0, 100)
+      : [];
+    const settledPosts = posts.filter((p) => FINAL.includes(p.outcome));
+    const slipRecord = { won: settledPosts.filter((p) => p.outcome === 'WON').length, lost: settledPosts.filter((p) => p.outcome === 'LOST').length };
+    const staff = await seesAudience(req);
+    const counts = staff ? await audienceCounts(slips.slice(0, 40).map((p) => p.id)) : null;
+
     // The record: settled official selections (void not counted in accuracy).
     const all = posts.flatMap((p) => (p.selections.length ? p.selections.map((s) => s.status) : FINAL.includes(p.outcome) ? [p.outcome] : []));
     const won = all.filter((s) => s === 'WON').length; const lost = all.filter((s) => s === 'LOST').length;
@@ -211,7 +227,10 @@ predictionsPublic.get(
     res.json({
       tab,
       matches: groups.slice(0, 60).map((g) => ({ match: matchOut(g.match), selections: g.selections, posts: [...g.posts] })),
-      slips: slips.slice(0, 40).map((p) => postOut(p)),
+      slips: slips.slice(0, 40).map((p) => ({ ...postOut(p), ...(counts ? { audience: counts.get(p.id) ?? { views: 0, viewers: 0, copies: 0, copiers: 0 } } : {}) })),
+      history: history.map((p) => postOut(p)),
+      slipRecord,
+      staff,
       record: { won, lost, void: all.filter((s) => s === 'VOID').length, pending: all.filter((s) => s === 'PENDING' || s === 'POSTPONED' || s === 'UNDER_REVIEW').length, accuracy: won + lost ? Math.round((won / (won + lost)) * 1000) / 10 : null },
       leagues,
     });
@@ -280,11 +299,15 @@ predictionsPublic.get(
     ]);
     // The member count is for the team; members see a simple group chat.
     const staff = !!req.auth && (can(req, 'predictions.view') || (await canPublishPredictions(req)));
+    const owner = !!req.auth && (await isPredictionsOwner(req.auth.id, req.auth.role));
     res.json({
       community: { ...c, members: staff ? members : 0 },
       joined: joined?.status === 'ACTIVE',
+      role: joined?.status === 'ACTIVE' ? joined.role : null,
       canPublishTips: await canPublishPredictions(req),
       staff,
+      owner,
+      groupsAllowed: (await predictionsChatSettings()).groupsAllowed,
     });
   }),
 );
@@ -297,6 +320,39 @@ predictionsPublic.post(
     if (input.subjectType === 'POST' && !(await prisma.predictionPost.findFirst({ where: { id: input.id, status: 'PUBLISHED' }, select: { id: true } }))) throw ApiError.notFound();
     if (input.subjectType === 'MATCH' && !(await prisma.predictionMatch.findUnique({ where: { id: input.id }, select: { id: true } }))) throw ApiError.notFound();
     res.json({ counted: await recordView(req, input.subjectType, input.id, input.kind) });
+  }),
+);
+
+/** A slip was opened or its code copied (named for signed-in people, for the admins and the owner). */
+predictionsPublic.post(
+  '/predictions/audience',
+  route(async (req, res) => {
+    const input = z.object({ postId: z.string().trim().min(1).max(40), action: z.enum(['VIEW', 'COPY']), bookmaker: z.enum(['betpawa', 'sportybet']).optional() }).parse(req.body);
+    if (!(await prisma.predictionPost.findFirst({ where: { id: input.postId, status: 'PUBLISHED' }, select: { id: true } }))) throw ApiError.notFound();
+    res.json({ counted: await recordAudience(req, input.postId, input.action, input.action === 'COPY' ? input.bookmaker ?? '' : '') });
+  }),
+);
+
+/** Who viewed and who copied a slip: the predictions admins and the owner only. */
+predictionsPublic.get(
+  '/predictions/post/:id/audience',
+  route(async (req, res) => {
+    if (!(await seesAudience(req))) throw req.auth ? ApiError.forbidden('Only the predictions admins can see who viewed a slip.') : ApiError.unauthorized();
+    const id = String(req.params.id);
+    const counts = (await audienceCounts([id])).get(id) ?? { views: 0, viewers: 0, copies: 0, copiers: 0 };
+    res.json({ ...counts, ...(await audienceList(id)) });
+  }),
+);
+
+/** The owner turns groups in the predictions chat on or off (off by default). */
+predictionsMember.put(
+  '/predictions/chat-settings',
+  route(async (req, res) => {
+    if (!(await isPredictionsOwner(req.auth!.id, req.auth!.role))) throw ApiError.forbidden('Only the owner can change the predictions chat settings.');
+    const { groupsAllowed } = z.object({ groupsAllowed: z.boolean() }).parse(req.body);
+    const saved = await setPredictionsChatSettings({ groupsAllowed });
+    await audit(req, { action: 'settings', entityType: 'PredictionsChat', entityId: 'chat', summary: `Groups in the predictions chat ${groupsAllowed ? 'allowed' : 'turned off'}` });
+    res.json(saved);
   }),
 );
 
@@ -429,7 +485,8 @@ predictionsAdmin.get(
       where: { ...(kind ? { kind } : {}), ...(status ? { status } : {}), ...(q ? { OR: [{ title: { contains: q, mode: 'insensitive' } }, { selections: { some: { OR: [{ label: { contains: q, mode: 'insensitive' } }, { match: { OR: [{ homeName: { contains: q, mode: 'insensitive' } }, { awayName: { contains: q, mode: 'insensitive' } }] } }] } } }] } : {}) } as Prisma.PredictionPostWhereInput,
       include: postInclude, orderBy: { createdAt: 'desc' }, take: 100,
     }).catch(async () => prisma.predictionPost.findMany({ where: { ...(kind ? { kind } : {}), ...(status ? { status } : {}), ...(q ? { title: { contains: q } } : {}) }, include: postInclude, orderBy: { createdAt: 'desc' }, take: 100 }));
-    res.json({ items: posts.map((p) => postOut(p, true)) });
+    const counts = await audienceCounts(posts.map((p) => p.id));
+    res.json({ items: posts.map((p) => ({ ...postOut(p, true), audience: counts.get(p.id) ?? { views: 0, viewers: 0, copies: 0, copiers: 0 } })) });
   }),
 );
 
@@ -439,7 +496,8 @@ predictionsAdmin.get(
     const p = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: postInclude });
     if (!p) throw ApiError.notFound();
     const history = await prisma.predictionSettlement.findMany({ where: { postId: p.id }, orderBy: { createdAt: 'desc' } });
-    res.json({ ...postOut(p, true), history });
+    const counts = (await audienceCounts([p.id])).get(p.id) ?? { views: 0, viewers: 0, copies: 0, copiers: 0 };
+    res.json({ ...postOut(p, true), history, audience: { ...counts, ...(await audienceList(p.id)) } });
   }),
 );
 
@@ -722,15 +780,19 @@ predictionsAdmin.post(
   }),
 );
 
-/** A slip published without structured selections is settled as a whole. */
+/**
+ * An admin marks a whole slip Won or Lost (it goes to the Won or Lost slips in
+ * History). For a slip with matches, this stands over the automatic results.
+ */
 predictionsAdmin.post(
   '/predictions/posts/:id/settle',
   requirePermission('predictions.edit'),
   route(async (req, res) => {
     const input = settleInput.parse(req.body);
-    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: { _count: { select: { selections: true } } } });
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) } });
     if (!post) throw ApiError.notFound();
-    if (post._count.selections) throw ApiError.conflict('This slip has selections: settle each one and the slip follows.');
+    if (post.kind === 'TIP') throw ApiError.conflict('Tips are settled by their selection.');
+    if (!FINAL.includes(post.outcome) && !clean(input.evidence)) input.evidence = `Marked ${input.status.toLowerCase().replace('_', ' ')} by ${req.auth!.name}`;
     res.json(await settle(req, { postId: post.id, selectionId: null }, post.outcome, input));
   }),
 );

@@ -84,6 +84,7 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
           <img src="/brand/refined/enhakkore-icon-192.png" alt="Enhakkore" width={44} height={44} className="h-11 w-11 rounded-xl" />
           <span className="text-[0.875rem] font-extrabold leading-tight">Control centre<span className="block text-[0.6875rem] font-semibold text-[#a07c2c]">Enhakkore</span></span>
         </Link>
+        <SiteLink />
         {nav}
       </aside>
 
@@ -99,6 +100,7 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
               </span>
               <button onClick={() => setOpen(false)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-[#222] hover:bg-[#f7f7f7]" aria-label="Close menu">✕</button>
             </div>
+            <SiteLink onClick={() => setOpen(false)} />
             {nav}
           </aside>
         </div>
@@ -131,7 +133,7 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
             <Link href="/admin/notifications" aria-label="Notifications" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-[#f7f7f7]">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></svg>
             </Link>
-            <Link href="/" target="_blank" className="hidden min-h-10 items-center rounded-full px-3 text-sm font-semibold text-[#222] hover:bg-[#f7f7f7] sm:inline-flex">View site ↗</Link>
+            <Link href="/" data-testid="admin-to-site" aria-label="Go to the website" className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#fff0f4] px-3 text-sm font-bold text-[#E31C5F] hover:bg-[#ffe3ec]"><span aria-hidden>🌐</span><span className="hidden min-[420px]:inline">Website</span></Link>
             <div className="flex items-center gap-2">
               <Avatar name={user.name} src={user.avatarUrl} size="sm" />
               <div className="hidden text-xs leading-tight md:block">
@@ -154,6 +156,15 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
         </main>
       </div>
     </div>
+  );
+}
+
+/** Leave the control centre for the website in the same tab; the site's account menu leads back here. */
+function SiteLink({ onClick }: { onClick?: () => void }) {
+  return (
+    <Link href="/" onClick={onClick} className="mb-4 flex min-h-11 items-center gap-2 rounded-xl bg-[#fff0f4] px-3 text-sm font-bold text-[#E31C5F]">
+      <span aria-hidden>←</span> Go to the website
+    </Link>
   );
 }
 

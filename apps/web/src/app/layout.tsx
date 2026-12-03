@@ -7,6 +7,7 @@ import { MessageBuzz } from '@/components/layout/MessageBuzz';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
 import { KeyboardSafe } from '@/components/site/KeyboardSafe';
+import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
@@ -78,6 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="dns-prefetch" href={new URL(API_URL).origin} />
         <ApiWarmup />
         <KeyboardSafe />
+        <NavTrail />
         <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
           <OnboardingGate />

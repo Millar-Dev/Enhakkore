@@ -21,6 +21,7 @@ import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../servi
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
 import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
+import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 
 /**
@@ -457,6 +458,7 @@ xpMember.post(
     const parent = await prisma.community.findFirst({ where: { slug: req.params.slug, kind: 'COMMUNITY', parentId: null, status: 'PUBLISHED' } });
     if (!parent) throw ApiError.notFound('Groups are created inside an existing community.');
     if (isEntertainmentKey(parent.defaultKey)) throw ApiError.conflict(`${parent.name} has no groups. Talk with everyone in the community chat.`);
+    if (parent.defaultKey === PREDICTIONS_COMMUNITY_KEY && !(await predictionsChatSettings()).groupsAllowed) throw ApiError.conflict('Groups are off in the predictions chat. Talk with everyone in the chat.');
     const uid = req.auth!.id;
     const user = await prisma.user.findUnique({ where: { id: uid }, select: { status: true } });
     if (user?.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot create groups right now.');

@@ -39,14 +39,20 @@ export function Crest({ src, size = 22 }: { src: string | null | undefined; size
 /** One match row, Flashscore-style: time or minute, teams, score. */
 export function MatchRow({ f }: { f: Fixture }) {
   const state = f.live ? <span className="font-bold text-[#E31C5F]">{f.status === 'HT' ? 'HT' : `${f.minute ?? ''}′`}</span> : f.finished ? <span className="text-[#717171]">FT</span> : ['PST', 'CANC', 'ABD'].includes(f.status) ? <span className="text-[#717171]">{f.status}</span> : <span className="text-[#484848]">{time(f.date)}</span>;
+  const href = f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : `/experiences/sports/clubs/match/${f.id}`;
+  const homeWon = f.finished && (f.score.home ?? 0) > (f.score.away ?? 0);
+  const awayWon = f.finished && (f.score.away ?? 0) > (f.score.home ?? 0);
+  // The whole row opens the match: score, head-to-head, previous games, lineups and the table.
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <span className="w-12 shrink-0 text-center text-[0.78rem]">{state}</span>
-      <span className="min-w-0 flex-1 space-y-1 text-[0.9rem]">
-        <Link href={f.home.id ? `/experiences/sports/clubs/team/${f.home.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.home ?? 0) > (f.score.away ?? 0) ? 'font-bold' : ''}`}><Crest src={f.home.logo} /><span className="truncate">{f.home.name}</span></Link>
-        <Link href={f.away.id ? `/experiences/sports/clubs/team/${f.away.id}` : f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : '#'} className={`flex items-center gap-2 ${f.finished && (f.score.away ?? 0) > (f.score.home ?? 0) ? 'font-bold' : ''}`}><Crest src={f.away.logo} /><span className="truncate">{f.away.name}</span></Link>
-      </span>
-      <Link href={f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : `/experiences/sports/clubs/match/${f.id}`} aria-label={`${f.home.name} vs ${f.away.name}: match details`} className={`flex min-h-10 w-8 shrink-0 flex-col justify-center space-y-1 text-right text-[0.95rem] font-bold ${f.live ? 'text-[#E31C5F]' : ''}`}><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? '›'}</span></Link>
+    <li>
+      <Link href={href} aria-label={`${f.home.name} vs ${f.away.name}: match details`} data-testid="match-row" className="flex items-center gap-3 px-3 py-2.5 active:bg-[#f7f7f7]">
+        <span className="w-12 shrink-0 text-center text-[0.78rem]">{state}</span>
+        <span className="min-w-0 flex-1 space-y-1 text-[0.9rem]">
+          <span className={`flex items-center gap-2 ${homeWon ? 'font-bold' : ''}`}><Crest src={f.home.logo} /><span className="truncate">{f.home.name}</span></span>
+          <span className={`flex items-center gap-2 ${awayWon ? 'font-bold' : ''}`}><Crest src={f.away.logo} /><span className="truncate">{f.away.name}</span></span>
+        </span>
+        <span className={`flex min-h-10 w-8 shrink-0 flex-col justify-center space-y-1 text-right text-[0.95rem] font-bold ${f.live ? 'text-[#E31C5F]' : ''}`}><span className="block">{f.score.home ?? ''}</span><span className="block">{f.score.away ?? '›'}</span></span>
+      </Link>
     </li>
   );
 }
@@ -158,7 +164,7 @@ export function SportsCenter({ leagues, connected }: { leagues: League[]; connec
   );
 }
 
-function LeagueList({ title, items }: { title: string; items: League[] }) {
+export function LeagueList({ title, items }: { title: string; items: League[] }) {
   return (
     <section>
       <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#717171]">{title}</h2>
@@ -197,7 +203,7 @@ function LiveTab() {
   return <><p className="mb-2 text-xs text-[#717171]">Updates every minute.</p><MatchList items={d.items} empty="No live matches in the followed competitions right now." /></>;
 }
 
-function FixturesTab({ leagues }: { leagues: League[] }) {
+export function FixturesTab({ leagues }: { leagues: League[] }) {
   const days = useMemo(() => Array.from({ length: 10 }, (_, i) => { const d = new Date(Date.now() + (i - 3) * 86_400_000); return { value: ymd(d), label: i === 3 ? 'Today' : i === 2 ? 'Yesterday' : i === 4 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) }; }), []);
   const [date, setDate] = useState(days[3]!.value);
   const [league, setLeague] = useState('');

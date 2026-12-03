@@ -6,7 +6,7 @@ import { PREDICTION_MARKETS, SELECTION_STATUS_LABELS, marketSpec, selectionLabel
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
-import { Codes, StatusChip, when, type PPost, type PSelection } from '@/components/xp/Predictions';
+import { AudienceChip, Codes, StatusChip, when, type PPost, type PSelection } from '@/components/xp/Predictions';
 import { can } from '@/lib/admin';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -152,7 +152,7 @@ function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
         {tile('Active tips', count('TIP', 'PUBLISHED'), 'posts')}
         {tile('Drafts', count('SLIP', 'DRAFT') + count('PREDICTION', 'DRAFT'), 'posts')}
         {tile('Pending selections', data.pendingSelections, 'verify')}
-        {tile('Proposed results', data.proposals, 'verify')}
+        {tile('Results to check', data.proposals, 'verify')}
         {tile('Under review', data.underReview, 'verify')}
         {tile('Change requests', data.changeRequests, 'verify')}
       </div>
@@ -479,9 +479,26 @@ function Posts() {
               {can(user, 'predictions.publish') && p.status !== 'PUBLISHED' && <button type="button" className={btn.small} onClick={() => act(() => api.post(`/cc/predictions/posts/${p.id}/status`, { status: 'PUBLISHED' }), 'Published.')}>Publish</button>}
               {can(user, 'predictions.publish') && p.status === 'PUBLISHED' && <button type="button" className={btn.small} onClick={() => act(() => api.post(`/cc/predictions/posts/${p.id}/status`, { status: 'HIDDEN' }))}>Hide</button>}
               {can(user, 'predictions.publish') && p.status !== 'ARCHIVED' && <button type="button" className={btn.smallDanger} onClick={async () => { if (await askConfirm('Archive this post? It stays in the record but is no longer shown.')) await act(() => api.post(`/cc/predictions/posts/${p.id}/status`, { status: 'ARCHIVED' })); }}>Archive</button>}
-              {can(user, 'predictions.edit') && <button type="button" className={btn.small} onClick={() => act(() => api.post('/cc/predictions/check-results', { postId: p.id }), 'Checked against the provider’s data. See Results verification for any proposals.')}>Check results</button>}
+              {can(user, 'predictions.edit') && <button type="button" className={btn.small} onClick={() => act(() => api.post('/cc/predictions/check-results', { postId: p.id }), 'Checked against the live match data: finished matches are settled automatically.')}>Check results</button>}
             </div>
           </div>
+          {p.kind !== 'TIP' && p.status !== 'DRAFT' && can(user, 'predictions.edit') && (
+            <div className="mt-3 flex flex-wrap items-center gap-1.5" data-testid="mark-result">
+              <span className="mr-1 text-xs font-bold text-ink-muted">Result:</span>
+              {(['WON', 'LOST'] as const).map((r) => (
+                <button key={r} type="button" data-testid={`mark-${r.toLowerCase()}`} aria-pressed={p.outcome === r} disabled={p.outcome === r}
+                  className={`inline-flex h-9 items-center rounded-full px-4 text-sm font-bold disabled:opacity-100 ${p.outcome === r ? (r === 'WON' ? 'bg-[#16a34a] text-white' : 'bg-[#e11d48] text-white') : r === 'WON' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fde2e4] text-[#be123c]'}`}
+                  onClick={async () => {
+                    const settled = ['WON', 'LOST', 'VOID'].includes(p.outcome);
+                    const reason = settled ? await askText(`It is already ${p.outcome.toLowerCase()}. Why change it to ${r.toLowerCase()}?`, '') : '';
+                    if (settled && !reason) return;
+                    await act(() => api.post(`/cc/predictions/posts/${p.id}/settle`, { status: r, ...(reason ? { evidence: reason } : {}) }), r === 'WON' ? 'Marked won: it shows in History under Won.' : 'Marked lost: it shows in History under Lost.');
+                  }}>{r === 'WON' ? '✅ Won' : '❌ Lost'}</button>
+              ))}
+              <span className="text-[0.72rem] text-ink-muted">{p.selections.length ? 'Matches from the live data settle by themselves; this marks the whole slip.' : 'Shown in History as won or lost.'}</span>
+            </div>
+          )}
+          {p.audience && p.status !== 'DRAFT' && <div className="mt-2 max-w-md"><AudienceChip post={p} /></div>}
           {p.kind === 'SLIP' && (
             <div className="mt-3 max-w-md">
               <Codes post={p} />
@@ -548,7 +565,7 @@ function Verification() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         {(['proposed', 'pending', 'review', 'settled', 'all'] as const).map((k) => <button key={k} type="button" className={`chip ${filter === k ? 'chip-active' : ''}`} onClick={() => setFilter(k)}>{{ proposed: 'Proposed from data', pending: 'Waiting', review: 'Under review', settled: 'Settled', all: 'All' }[k]}</button>)}
-        {can(user, 'predictions.edit') && <button type="button" disabled={busy} className={btn.small} onClick={() => run(async () => { const r = await api.post<{ proposed?: number; checked?: number }>('/cc/predictions/check-results', {}); void tell(`Checked ${r.checked ?? 0} selection(s); ${r.proposed ?? 0} new proposal(s).`); })}>Check finished matches now</button>}
+        {can(user, 'predictions.edit') && <button type="button" disabled={busy} className={btn.small} onClick={() => run(async () => { const r = await api.post<{ settled?: number; checked?: number; unavailable?: number }>('/cc/predictions/check-results', {}); void tell(`Checked ${r.checked ?? 0} selection(s): ${r.settled ?? 0} settled automatically from the live data${r.unavailable ? `, ${r.unavailable} need a person` : ''}.`); })}>Check finished matches now</button>}
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       {data?.requests.length ? (

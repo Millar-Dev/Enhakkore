@@ -8,7 +8,7 @@ import { useSession } from '@/lib/session';
 import { useQueryParam } from '@/lib/useApi';
 import { tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
-import { Crest, Loading, NotConnected, StandingsTab, TeamsTab, type League } from './LiveSports';
+import { Crest, FixturesTab, LeagueList, Loading, NotConnected, StandingsTab, TeamsTab, type League } from './LiveSports';
 import { ScoresBoard } from './LiveScores';
 import { Chips, Hero, SearchPill } from './LeaguesHub';
 
@@ -47,13 +47,19 @@ export interface PPost {
   progress: { settled: number; total: number; won: number; lost: number; void: number };
   selections: PSelection[];
   createdByName?: string | null;
+  /** Predictions admins and the owner only. */
+  audience?: Audience;
 }
+export interface Audience { views: number; viewers: number; copies: number; copiers: number }
 interface Feed {
   tab: string;
   matches: { match: PMatch; selections: PSelection[]; posts: string[] }[];
   slips: PPost[];
   record: { won: number; lost: number; void: number; pending: number; accuracy: number | null };
   leagues: string[];
+  history?: PPost[];
+  slipRecord?: { won: number; lost: number };
+  staff?: boolean;
 }
 
 /* ------------------------------- Small pieces ------------------------------- */
@@ -98,7 +104,7 @@ const BOOKIE_TONE: Record<string, { name: string; tone: string }> = {
 };
 
 /** One bookmaker's booking code with a working Copy Code button. */
-export function CodeBox({ bookie, code, disabled }: { bookie: 'betpawa' | 'sportybet'; code: string; disabled?: boolean }) {
+export function CodeBox({ bookie, code, disabled, postId }: { bookie: 'betpawa' | 'sportybet'; code: string; disabled?: boolean; postId?: string }) {
   const [copied, setCopied] = useState(false);
   const b = BOOKIE_TONE[bookie]!;
   return (
@@ -109,7 +115,12 @@ export function CodeBox({ bookie, code, disabled }: { bookie: 'betpawa' | 'sport
       </span>
       <button
         type="button"
-        onClick={async () => { if (await copyText(code)) { setCopied(true); setTimeout(() => setCopied(false), 1800); } else void tell('Could not copy. Press and hold the code to copy it.'); }}
+        onClick={async () => {
+          if (await copyText(code)) {
+            setCopied(true); setTimeout(() => setCopied(false), 1800);
+            if (postId) void api.post('/public/predictions/audience', { postId, action: 'COPY', bookmaker: bookie }).catch(() => undefined);
+          } else void tell('Could not copy. Press and hold the code to copy it.');
+        }}
         className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#222] shadow-sm ring-1 ring-black/10 active:scale-95"
         aria-label={`Copy ${b.name} code ${code}`}
       >
@@ -126,8 +137,8 @@ export function Codes({ post }: { post: PPost }) {
   const expired = validity === 'EXPIRED';
   return (
     <div className="space-y-2">
-      {betpawa && <CodeBox bookie="betpawa" code={betpawa} disabled={expired} />}
-      {sportybet && <CodeBox bookie="sportybet" code={sportybet} disabled={expired} />}
+      {betpawa && <CodeBox bookie="betpawa" code={betpawa} disabled={expired} postId={post.id} />}
+      {sportybet && <CodeBox bookie="sportybet" code={sportybet} disabled={expired} postId={post.id} />}
       <p className="text-[0.72rem] text-[#717171]">
         {expired ? <span className="font-bold text-[#be123c]">Expired — these codes may no longer load on the bookmaker.</span>
           : validity === 'VALID' && checkedAt ? <span>Checked on the bookmaker by the team · {when(checkedAt)}</span>
@@ -200,7 +211,7 @@ export function validRange(from: string | null, until: string | null) {
 }
 
 /** A thumbnail that opens the full image on top of the page; ✕, the backdrop or Escape closes it. */
-export function SlipImage({ src, alt, className = 'h-24 w-20' }: { src: string; alt: string; className?: string }) {
+export function SlipImage({ src, alt, className = 'h-24 w-20', onOpen }: { src: string; alt: string; className?: string; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -212,7 +223,7 @@ export function SlipImage({ src, alt, className = 'h-24 w-20' }: { src: string; 
   }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`block shrink-0 overflow-hidden rounded-xl bg-[#f2f2f2] ring-1 ring-black/5 ${className}`} aria-label="Open the slip image" data-testid="slip-thumb">
+      <button type="button" onClick={() => { setOpen(true); onOpen?.(); }} className={`block shrink-0 overflow-hidden rounded-xl bg-[#f2f2f2] ring-1 ring-black/5 ${className}`} aria-label="Open the slip image" data-testid="slip-thumb">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={src} alt={alt} className="h-full w-full object-cover" loading="lazy" />
       </button>
@@ -227,12 +238,94 @@ export function SlipImage({ src, alt, className = 'h-24 w-20' }: { src: string; 
   );
 }
 
+/** Counts a slip as seen (once per page visit) when most of it has been on screen for a moment. */
+function useSlipSeen(postId: string) {
+  const ref = useRef<HTMLLIElement | null>(null);
+  const sent = useRef(false);
+  const mark = useCallback(() => {
+    if (sent.current) return;
+    sent.current = true;
+    void api.post('/public/predictions/audience', { postId, action: 'VIEW' }).catch(() => undefined);
+  }, [postId]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const io = new IntersectionObserver(([e]) => {
+      if (e?.isIntersecting) t = setTimeout(mark, 1200);
+      else if (t) { clearTimeout(t); t = null; }
+    }, { threshold: 0.6 });
+    io.observe(el);
+    return () => { io.disconnect(); if (t) clearTimeout(t); };
+  }, [mark]);
+  return { ref, mark };
+}
+
+type AudiencePeople = { views: number; copies: number; anonymousViewers: number; anonymousCopiers: number; viewerRows: { name: string; count: number; lastAt: string; userId: string | null }[]; copierRows: { name: string; count: number; lastAt: string; bookmaker: string | null; userId: string | null }[] };
+
+/** Who viewed and who copied a slip — for the predictions admins and the owner. */
+const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
+
+export function AudienceSheet({ postId, title, onClose }: { postId: string; title: string; onClose: () => void }) {
+  const [d, setD] = useState<AudiencePeople | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    // The API sends the counts, then the named people under `viewers` / `copiers` (lists).
+    void api.get<{ views: number; copies: number; viewers: AudiencePeople['viewerRows']; copiers: AudiencePeople['copierRows']; anonymousViewers: number; anonymousCopiers: number }>(`/public/predictions/post/${postId}/audience`)
+      .then((r) => setD({ views: r.views, copies: r.copies, anonymousViewers: r.anonymousViewers, anonymousCopiers: r.anonymousCopiers, viewerRows: Array.isArray(r.viewers) ? r.viewers : [], copierRows: Array.isArray(r.copiers) ? r.copiers : [] }))
+      .catch((e) => setErr(e instanceof ApiError ? e.message : 'Could not load who viewed this slip.'));
+  }, [postId]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
+  const row = (name: string, sub: string, key: string) => <li key={key} className="flex items-center gap-3 px-3 py-2.5"><span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e9f9ee] text-sm font-extrabold text-[#15803d]">{name.replace('@', '').slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-[0.9rem] font-bold">{name}</span><span className="block text-[0.72rem] text-[#717171]">{sub}</span></span></li>;
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Who viewed ${title}`} data-testid="audience-sheet" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+      <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="mb-3 flex items-center gap-2"><h2 className="min-w-0 flex-1 truncate text-[1.05rem] font-extrabold">{title}</h2><button type="button" onClick={onClose} aria-label="Close" className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f2f2] text-lg font-bold">✕</button></div>
+        {err ? <p className="text-sm text-[#be123c]">{err}</p> : !d ? <Loading /> : (
+          <>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-2xl bg-[#f6f7f6] p-3"><span className="block text-xl font-extrabold">{d.views}</span><span className="text-[0.72rem] font-semibold text-[#717171]">view{d.views === 1 ? '' : 's'} · {people(d.viewerRows.length + d.anonymousViewers)}</span></div>
+              <div className="rounded-2xl bg-[#f6f7f6] p-3"><span className="block text-xl font-extrabold">{d.copies}</span><span className="text-[0.72rem] font-semibold text-[#717171]">code{d.copies === 1 ? '' : 's'} copied · {people(d.copierRows.length + d.anonymousCopiers)}</span></div>
+            </div>
+            <h3 className="mb-1 mt-4 text-[0.8rem] font-extrabold uppercase tracking-wide text-[#717171]">⧉ Copied the code</h3>
+            {d.copierRows.length ? <ul className="divide-y divide-[#f0f0f0] rounded-2xl ring-1 ring-black/5" data-testid="audience-copiers">{d.copierRows.map((c, i) => row(c.name, `${c.bookmaker === 'betpawa' ? 'BetPawa' : c.bookmaker === 'sportybet' ? 'SportyBet' : 'Code'} · ${when(c.lastAt)}${c.count > 1 ? ` · ${c.count}×` : ''}`, `c${i}`))}</ul> : <p className="text-[0.82rem] text-[#717171]">No signed-in member has copied a code yet.</p>}
+            {d.anonymousCopiers > 0 && <p className="mt-1 text-[0.72rem] text-[#717171]">+ {d.anonymousCopiers} visitor{d.anonymousCopiers === 1 ? '' : 's'} not signed in</p>}
+            <h3 className="mb-1 mt-4 text-[0.8rem] font-extrabold uppercase tracking-wide text-[#717171]">👁 Viewed</h3>
+            {d.viewerRows.length ? <ul className="divide-y divide-[#f0f0f0] rounded-2xl ring-1 ring-black/5" data-testid="audience-viewers">{d.viewerRows.map((v, i) => row(v.name, `${when(v.lastAt)}${v.count > 1 ? ` · ${v.count} visits` : ''}`, `v${i}`))}</ul> : <p className="text-[0.82rem] text-[#717171]">No signed-in member has viewed it yet.</p>}
+            {d.anonymousViewers > 0 && <p className="mt-1 text-[0.72rem] text-[#717171]">+ {d.anonymousViewers} visitor{d.anonymousViewers === 1 ? '' : 's'} not signed in</p>}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Views and copies on a slip, for the admins and the owner; tap for the names. */
+export function AudienceChip({ post }: { post: PPost }) {
+  const [open, setOpen] = useState(false);
+  if (!post.audience) return null;
+  const a = post.audience;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} data-testid="slip-audience" className="mt-2 flex w-full items-center gap-2 rounded-xl bg-[#f1ecfd] px-3 py-2 text-left text-[0.75rem] font-bold text-[#5b21b6]">
+        <span aria-hidden>👁</span>{a.views} view{a.views === 1 ? '' : 's'} · {people(a.viewers)}<span aria-hidden className="mx-1 opacity-50">|</span><span aria-hidden>⧉</span>{a.copies} cop{a.copies === 1 ? 'y' : 'ies'}<span className="ml-auto text-[0.68rem] font-semibold opacity-80">Admins · see who ›</span>
+      </button>
+      {open && <AudienceSheet postId={post.id} title={post.title} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 /** A bet slip: screenshot, booking codes, odds and its progress. */
 export function SlipCard({ post }: { post: PPost }) {
+  const { ref, mark } = useSlipSeen(post.id);
   return (
-    <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="slip-card">
+    <li ref={ref} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="slip-card">
       <div className="flex gap-3 p-3">
-        {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} />}
+        {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} onOpen={mark} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#16a34a]">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
@@ -246,8 +339,52 @@ export function SlipCard({ post }: { post: PPost }) {
           {(post.validFrom || post.validUntil) ? <p className="text-[0.72rem] font-semibold text-[#15803d]" data-testid="slip-valid">📅 {validRange(post.validFrom ?? null, post.validUntil)}</p> : <p className="text-[0.7rem] text-[#999]">Posted {when(post.publishedAt)}</p>}
         </div>
       </div>
-      <div className="px-3 pb-3"><Codes post={post} /><Progress p={post.progress} /></div>
+      <div className="px-3 pb-3"><Codes post={post} /><Progress p={post.progress} /><AudienceChip post={post} /></div>
     </li>
+  );
+}
+
+/* ------------------------------- History ------------------------------- */
+
+const OUTCOME_ICON: Record<string, string> = { WON: '✅', LOST: '❌', VOID: '➖' };
+
+/** Past slips and predictions as a simple list: date, what it was, odds and the result. */
+function HistoryList({ data, result, onResult }: { data: Feed; result: '' | 'WON' | 'LOST'; onResult: (r: '' | 'WON' | 'LOST') => void }) {
+  const items = data.history ?? [];
+  const sr = data.slipRecord ?? { won: 0, lost: 0 };
+  const total = sr.won + sr.lost;
+  return (
+    <div data-testid="history">
+      <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white p-2 text-center shadow-sm ring-1 ring-black/5" aria-label="Results so far">
+        <div><span className="block text-[1.1rem] font-extrabold text-[#15803d]">{sr.won}</span><span className="block text-[0.66rem] font-semibold uppercase tracking-wide text-[#717171]">Won</span></div>
+        <div><span className="block text-[1.1rem] font-extrabold text-[#be123c]">{sr.lost}</span><span className="block text-[0.66rem] font-semibold uppercase tracking-wide text-[#717171]">Lost</span></div>
+        <div><span className="block text-[1.1rem] font-extrabold">{total ? `${Math.round((sr.won / total) * 100)}%` : '—'}</span><span className="block text-[0.66rem] font-semibold uppercase tracking-wide text-[#717171]">Win rate</span></div>
+      </div>
+      <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Filter history">
+        {([['', 'All'], ['WON', '✅ Won'], ['LOST', '❌ Lost']] as const).map(([k, l]) => <button key={k || 'all'} type="button" role="tab" aria-selected={result === k} data-testid={`history-${k || 'all'}`} onClick={() => onResult(k)} className={`h-9 rounded-full px-4 text-[0.8rem] font-bold ${result === k ? 'bg-[#222] text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`}>{l}</button>)}
+      </div>
+      {items.length ? (
+        <ul className="mt-3 divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
+          {items.map((p) => {
+            const first = p.selections[0];
+            const match = first?.match ? `${first.match.home.name} vs ${first.match.away.name}` : first?.matchText ?? null;
+            return (
+              <li key={p.id}>
+                <Link href={`${PRED_BASE}/p/${p.id}`} data-testid="history-row" className="flex items-center gap-3 px-3 py-2.5 active:bg-[#f7f7f7]">
+                  <span aria-hidden className="text-lg">{OUTCOME_ICON[p.outcome] ?? '•'}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[0.9rem] font-bold">{p.kind === 'SLIP' ? '🎟️ ' : ''}{p.title}</span>
+                    <span className="block truncate text-[0.72rem] text-[#717171]">{day(p.settledAt ?? p.publishedAt ?? p.createdAt)}{p.kind === 'SLIP' ? ` · ${p.selections.length || 'Slip'}${p.selections.length ? ` match${p.selections.length === 1 ? '' : 'es'}` : ''}` : match && match !== p.title ? ` · ${match}` : ''}{p.progress.total > 1 ? ` · ${p.progress.won}/${p.progress.total} won` : ''}</span>
+                  </span>
+                  {p.totalOdds != null && <span className="shrink-0 text-[0.8rem] font-extrabold tabular-nums">{p.totalOdds.toFixed(2)}</span>}
+                  <StatusChip status={p.outcome} small />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{result ? `No ${result === 'WON' ? 'won' : 'lost'} slips or predictions yet.` : 'Nothing settled yet. Results appear here as matches finish.'}</p>}
+    </div>
   );
 }
 
@@ -292,15 +429,18 @@ export function useView(subjectType: 'POST' | 'MATCH' | 'TIPS' | 'FEED', id: str
 const TABS = [
   ['predictions', 'Predictions'],
   ['chat', 'Chat Community'],
-  ['centre', 'Match Centre'],
+  ['clubs', 'Teams & Clubs'],
 ] as const;
-const TAB_ICON: Record<string, string> = { predictions: '🎯', chat: '💬', centre: '🏟️' };
+const TAB_ICON: Record<string, string> = { predictions: '🎯', chat: '💬', clubs: '🛡️' };
 type HubTab = (typeof TABS)[number][0];
 
 export function PredictionsHub({ leagues, connected }: { leagues: League[]; connected: boolean }) {
   const param = useQueryParam('tab');
   const [tab, setTabState] = useState<HubTab>('predictions');
-  useEffect(() => { if (param && TABS.some(([k]) => k === param)) setTabState(param as HubTab); }, [param]);
+  useEffect(() => {
+    const p = param === 'centre' ? 'clubs' : param; // old links
+    if (p && TABS.some(([k]) => k === p)) setTabState(p as HubTab);
+  }, [param]);
   const setTab = (t: HubTab) => {
     setTabState(t);
     try { window.history.replaceState(null, '', t === 'predictions' ? PRED_BASE : `${PRED_BASE}?tab=${t}`); } catch { /* ignore */ }
@@ -308,7 +448,7 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
   const [q, setQ] = useState('');
   return (
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
-      <Hero title="Predictions" blurb="Predictions by league, bet slips with booking codes, the predictions chat, and fixtures, tables and teams.">
+      <Hero title="Predictions" blurb="Predictions by league, bet slips with booking codes, the predictions chat, and Teams & Clubs: live scores, fixtures, tables, head-to-head and teams.">
         {tab === 'predictions' && <SearchPill value={q} onChange={setQ} placeholder="Search teams, leagues, picks…" />}
       </Hero>
       <nav className="sticky top-0 z-20 border-b border-black/5 bg-[#f6f7f6]/95 backdrop-blur" aria-label="Predictions sections">
@@ -321,35 +461,71 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
       <div className="mx-auto max-w-3xl px-4 pt-3">
         {tab === 'predictions' && <AdultGate><FeedTab q={q} /></AdultGate>}
         {tab === 'chat' && <AdultGate><ChatTab /></AdultGate>}
-        {tab === 'centre' && <MatchCentre leagues={leagues.filter((l) => l.level !== 'CUP')} connected={connected} />}
+        {tab === 'clubs' && <TeamsClubs leagues={leagues} connected={connected} />}
       </div>
     </div>
   );
 }
 
-/* ------------------------------- Match Centre ------------------------------- */
+/* ------------------------------- Teams & Clubs ------------------------------- */
 
-const CENTRE_TABS: ['fixtures' | 'tables' | 'teams', string][] = [['fixtures', '📅 Fixtures & Results'], ['tables', '🏆 League Tables'], ['teams', '🛡️ Teams']];
+const CLUB_TABS: ['live' | 'fixtures' | 'tables' | 'teams' | 'leagues', string][] = [['live', '🔴 Live'], ['fixtures', '📅 Fixtures & Results'], ['tables', '📊 Tables'], ['teams', '🛡️ Teams'], ['leagues', '🏆 Leagues']];
+type TeamHit = { id: number; name: string; logo: string; country: string };
 
-/** Fixtures and results, a table for every league (who leads), and teams — the Teams & Clubs screens. */
-function MatchCentre({ leagues, connected }: { leagues: League[]; connected: boolean }) {
-  const [sub, setSub] = useState<(typeof CENTRE_TABS)[number][0]>('fixtures');
+/**
+ * Teams & Clubs inside Predictions: live scores, fixtures and results by day,
+ * a table for every league (who leads), teams and leagues. Every match opens
+ * its page with head-to-head, previous games, lineups, statistics and the table.
+ */
+function TeamsClubs({ leagues, connected }: { leagues: League[]; connected: boolean }) {
+  const [sub, setSub] = useState<(typeof CLUB_TABS)[number][0]>('live');
+  const [q, setQ] = useState('');
+  const [teams, setTeams] = useState<TeamHit[]>([]);
+  const term = q.trim().toLowerCase();
+  useEffect(() => {
+    if (!connected || term.length < 3) return setTeams([]);
+    const t = setTimeout(() => void api.get<{ teams?: TeamHit[] }>(`/public/sports/search?q=${encodeURIComponent(term)}`).then((r) => setTeams(r.teams ?? [])).catch(() => setTeams([])), 300);
+    return () => clearTimeout(t);
+  }, [term, connected]);
+  const tableLeagues = leagues.filter((l) => l.level !== 'CUP');
+  const foundLeagues = term.length >= 2 ? leagues.filter((l) => `${l.name} ${l.shortName ?? ''}`.toLowerCase().includes(term)) : [];
+  const off = (what: string) => <NotConnected reason={`${what} come from the live data service, which is not connected yet.`} />;
   return (
-    <div data-testid="match-centre">
-      <Chips options={CENTRE_TABS} value={sub} onChange={setSub} />
-      <div className="mt-3">
-        {sub === 'fixtures' && <ScoresBoard />}
-        {sub === 'tables' && (connected ? <StandingsTab leagues={leagues} /> : <NotConnected reason="League tables come from the live data service, which is not connected yet." />)}
-        {sub === 'teams' && (connected ? <TeamsTab leagues={leagues} /> : <NotConnected reason="Team lists come from the live data service, which is not connected yet." />)}
-      </div>
-      <Link href="/experiences/sports/clubs" className="mt-4 flex h-12 items-center justify-center rounded-2xl bg-white text-sm font-bold shadow-sm ring-1 ring-black/5">All leagues, competitions & statistics ›</Link>
+    <div data-testid="teams-clubs">
+      <label className="mb-3 flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-sm ring-1 ring-black/5">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a team or league" aria-label="Search a team or league" className="h-full min-w-0 flex-1 bg-transparent text-[0.92rem] outline-none placeholder:text-[#717171]" />
+      </label>
+      {term.length >= 2 ? (
+        <div className="space-y-4" data-testid="clubs-search">
+          {foundLeagues.length > 0 && <LeagueList title="Leagues" items={foundLeagues} />}
+          {teams.length > 0 && (
+            <section><h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#717171]">Teams</h2>
+              <ul className="divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">{teams.map((t) => <li key={t.id}><Link href={`/experiences/sports/clubs/team/${t.id}`} className="flex min-h-12 items-center gap-3 px-3 text-sm"><Crest src={t.logo} /><span className="flex-1 font-semibold">{t.name}</span><span className="text-xs text-[#717171]">{t.country}</span></Link></li>)}</ul>
+            </section>
+          )}
+          {!foundLeagues.length && !teams.length && <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#717171]">{term.length < 3 ? 'Type at least 3 letters to find teams.' : connected ? 'Nothing found.' : 'No league matches. Team search needs the live data service.'}</p>}
+        </div>
+      ) : (
+        <>
+          <Chips options={CLUB_TABS} value={sub} onChange={setSub} />
+          {(sub === 'live' || sub === 'fixtures') && <p className="mt-2 text-[0.72rem] text-[#717171]">Tap a match for head-to-head, previous games, lineups, statistics and the table.</p>}
+          <div className="mt-3">
+            {sub === 'live' && <ScoresBoard />}
+            {sub === 'fixtures' && (connected ? <FixturesTab leagues={leagues} /> : off('Fixtures and results'))}
+            {sub === 'tables' && (connected ? <StandingsTab leagues={tableLeagues} /> : off('League tables'))}
+            {sub === 'teams' && (connected ? <TeamsTab leagues={tableLeagues} /> : off('Team lists'))}
+            {sub === 'leagues' && <LeagueList title="Leagues & competitions" items={leagues} />}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
 /* ------------------------------- Feed ------------------------------- */
 
-const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟️ Bet Slips'], ['results', 'Results']];
+const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟️ Bet Slips'], ['results', '📜 History']];
 
 const isLiveMatch = (m: PMatch) => {
   if (m.status === 'LIVE') return true;
@@ -377,18 +553,18 @@ function ByLeague({ groups }: { groups: Feed['matches'] }) {
   );
 }
 
-function useFeed(sub: string, q: string, market: string, league: string) {
+function useFeed(sub: string, q: string, market: string, league: string, result = '') {
   const [data, setData] = useState<Feed | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     setData(null); setError(null);
     const t = setTimeout(() => {
-      const qs = new URLSearchParams({ tab: sub, ...(q.trim() ? { q: q.trim() } : {}), ...(market ? { market } : {}), ...(league ? { league } : {}) });
+      const qs = new URLSearchParams({ tab: sub, ...(q.trim() ? { q: q.trim() } : {}), ...(market ? { market } : {}), ...(league ? { league } : {}), ...(result && sub === 'results' ? { result } : {}) });
       void api.get<Feed>(`/public/predictions/feed?${qs}`).then((d) => live && setData(d)).catch((e) => live && setError(e instanceof ApiError ? e.message : 'The predictions could not be loaded.'));
     }, q ? 300 : 0);
     return () => { live = false; clearTimeout(t); };
-  }, [sub, q, market, league]);
+  }, [sub, q, market, league, result]);
   return { data, error };
 }
 
@@ -396,7 +572,8 @@ function FeedTab({ q }: { q: string }) {
   const [sub, setSub] = useState<(typeof FEED_TABS)[number][0]>('all');
   const [market, setMarket] = useState('');
   const [league, setLeague] = useState('');
-  const { data, error } = useFeed(sub, q, market, league);
+  const [result, setResult] = useState<'' | 'WON' | 'LOST'>('');
+  const { data, error } = useFeed(sub, q, market, league, result);
   useView('FEED', 'feed', 'FEED');
   const [leagues, setLeagues] = useState<string[]>([]);
   useEffect(() => { if (data?.leagues.length) setLeagues(data.leagues); }, [data]);
@@ -406,13 +583,12 @@ function FeedTab({ q }: { q: string }) {
   return (
     <div>
       <Chips options={FEED_TABS} value={sub} onChange={setSub} />
-      {sub !== 'slips' && (
+      {sub !== 'slips' && sub !== 'results' && (
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="relative"><span className="sr-only">Market</span><Select value={market} onChange={(e) => setMarket(e.target.value)} className={select}><option value="">All markets</option>{PREDICTION_MARKETS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>
           <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All leagues</option>{leagues.map((l) => <option key={l} value={l}>{l}</option>)}</Select></label>
         </div>
       )}
-      {data && sub === 'results' && <Record r={data.record} />}
       <div className="mt-3">
         {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : (
           <>
@@ -423,8 +599,8 @@ function FeedTab({ q }: { q: string }) {
                 {!data.matches.length && <Empty sub={sub} filtered={!!(q || market || league)} />}
               </>
             )}
-            {(sub === 'live' || sub === 'upcoming' || sub === 'results') && (data.matches.length ? <ByLeague groups={data.matches} /> : !(sub === 'results' && data.slips.length) && <Empty sub={sub} filtered={!!(q || market || league)} />)}
-            {sub === 'results' && data.slips.length > 0 && <><h3 className="mb-2 mt-5 text-[0.95rem] font-extrabold">🎟️ Settled bet slips</h3><ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul></>}
+            {(sub === 'live' || sub === 'upcoming') && (data.matches.length ? <ByLeague groups={data.matches} /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'results' && <HistoryList data={data} result={result} onResult={setResult} />}
             {sub === 'slips' && (data.slips.length ? <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!q} />)}
             {sub === 'live' && <LiveTips />}
           </>
@@ -445,20 +621,9 @@ function Empty({ sub, filtered }: { sub: string; filtered: boolean }) {
   return <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{text}</p>;
 }
 
-function Record({ r }: { r: Feed['record'] }) {
-  if (!r.won && !r.lost && !r.void) return null;
-  return (
-    <div className="mt-3 grid grid-cols-4 gap-1.5 rounded-2xl bg-white p-2 text-center shadow-sm ring-1 ring-black/5" aria-label="Official record">
-      {[['Won', r.won, '#15803d'], ['Lost', r.lost, '#be123c'], ['Void', r.void, '#4b5563'], ['Accuracy', r.accuracy != null ? `${r.accuracy}%` : '—', '#222']].map(([l, v, c]) => (
-        <div key={String(l)}><span className="block text-[1.05rem] font-extrabold" style={{ color: String(c) }}>{v}</span><span className="block text-[0.66rem] font-semibold uppercase tracking-wide text-[#717171]">{l}</span></div>
-      ))}
-    </div>
-  );
-}
-
 /* ------------------------------- Community ------------------------------- */
 
-interface CommunityInfo { community: { id: string; slug: string; name: string; members: number } | null; joined?: boolean; canPublishTips: boolean; staff?: boolean }
+interface CommunityInfo { community: { id: string; slug: string; name: string; members: number } | null; joined?: boolean; role?: string | null; canPublishTips: boolean; staff?: boolean; owner?: boolean; groupsAllowed?: boolean }
 
 /** The predictions chat: one group chat, like a WhatsApp group. Admins also see the member count and views. */
 function ChatTab() {
@@ -492,7 +657,31 @@ function ChatTab() {
               : <button type="button" disabled={busy} onClick={join} data-testid="join-chat" className="mt-4 flex h-12 w-full items-center justify-center rounded-full text-[0.95rem] font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{busy ? 'Joining…' : user ? 'Join the chat' : 'Sign in to join the chat'}</button>}
         </div>
       </div>
+      {(info.owner || info.staff) && info.community && (
+        <div className="mt-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5" data-testid="chat-admin">
+          <h3 className="text-[0.9rem] font-extrabold">Managing the chat</h3>
+          <p className="mt-1 text-[0.8rem] text-[#484848]">In the chat, tap a member’s name to <strong>view their profile</strong>, <strong>add them as a friend</strong>, <strong>make them an admin</strong> or <strong>remove (kick) them</strong>. The chat is also in your Chats, under Communities.</p>
+          {info.owner && <GroupsSwitch allowed={!!info.groupsAllowed} onChange={(v) => setInfo({ ...info, groupsAllowed: v })} />}
+        </div>
+      )}
       <div className="mt-5"><Disclaimer compact /></div>
+    </div>
+  );
+}
+
+/** Owner only: groups inside the predictions chat stay off until switched on. */
+function GroupsSwitch({ allowed, onChange }: { allowed: boolean; onChange: (v: boolean) => void }) {
+  const [busy, setBusy] = useState(false);
+  const flip = async () => {
+    setBusy(true);
+    try { const r = await api.put<{ groupsAllowed: boolean }>('/community/predictions/chat-settings', { groupsAllowed: !allowed }); onChange(r.groupsAllowed); } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not change the setting.'); } finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-3 flex items-center gap-3 rounded-xl bg-[#f6f7f6] p-3">
+      <span className="min-w-0 flex-1"><span className="block text-[0.85rem] font-bold">Allow groups</span><span className="block text-[0.72rem] text-[#717171]">{allowed ? 'Members can create groups inside the predictions chat.' : 'Off: everyone talks in the one chat. Only you see this switch.'}</span></span>
+      <button type="button" role="switch" aria-checked={allowed} aria-label="Allow groups in the predictions chat" data-testid="groups-toggle" disabled={busy} onClick={flip} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${allowed ? 'bg-[#16a34a]' : 'bg-[#cfcfcf]'}`}>
+        <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${allowed ? 'left-[1.4rem]' : 'left-0.5'}`} />
+      </button>
     </div>
   );
 }
@@ -692,6 +881,15 @@ export function PredictionPostPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { void api.get<NonNullable<typeof post>>(`/public/predictions/post/${id}`).then(setPost).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load this.')); }, [id]);
   useView('POST', post?.id ?? null, post?.kind ?? null);
+  const [staff, setStaff] = useState(false);
+  const [who, setWho] = useState(false);
+  const seen = useRef('');
+  useEffect(() => {
+    if (!post || post.kind !== 'SLIP' || seen.current === post.id) return;
+    seen.current = post.id;
+    void api.post('/public/predictions/audience', { postId: post.id, action: 'VIEW' }).catch(() => undefined);
+    void api.get<CommunityInfo>('/public/predictions/community').then((r) => setStaff(!!r.staff)).catch(() => undefined);
+  }, [post]);
   if (error) return <div className="mx-auto max-w-3xl px-4 pt-24"><p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{error}</p><Link href={PRED_BASE} className="mt-3 block text-center text-sm font-bold text-[#16a34a]">‹ All predictions</Link></div>;
   if (!post) return <div className="mx-auto max-w-3xl px-4 pt-24"><Loading /></div>;
   return (
@@ -703,6 +901,8 @@ export function PredictionPostPage({ id }: { id: string }) {
           {post.totalOdds != null && <p className="mt-1 text-sm">Total odds <strong>{post.totalOdds.toFixed(2)}</strong>{post.stake != null ? ` · Stake ${post.currency ?? ''} ${post.stake.toLocaleString()}` : ''}</p>}
           <Progress p={post.progress} />
           <div className="mt-3"><Codes post={post} /></div>
+          {staff && <button type="button" onClick={() => setWho(true)} data-testid="post-audience" className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[#f1ecfd] text-[0.8rem] font-bold text-[#5b21b6]">👁 Who viewed · ⧉ who copied the codes</button>}
+          {who && <AudienceSheet postId={post.id} title={post.title} onClose={() => setWho(false)} />}
         </div>
         {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="h-72 w-full bg-white" />}
         {post.description && <p className="whitespace-pre-line rounded-2xl bg-white p-3 text-[0.88rem] text-[#484848] shadow-sm ring-1 ring-black/5">{post.description}</p>}

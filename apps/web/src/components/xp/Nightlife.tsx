@@ -2,6 +2,7 @@
 
 import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
+import { BackLink } from '@/components/ui/BackLink';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { COUNTRIES } from '@enhakkore/shared';
@@ -188,7 +189,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
 
       <div className="relative z-10 mx-auto max-w-xl px-4 pb-28 pt-4">
         <div className="flex items-center justify-between">
-          <Link href="/experiences/nightlife" aria-label="Back" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur">‹</Link>
+          <BackLink fallback="/experiences/nightlife" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur">‹</BackLink>
           <div className="flex gap-2">
             <button type="button" onClick={() => void share()} aria-label="Share" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/35 backdrop-blur">⤴</button>
           </div>

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { BackLink } from '@/components/ui/BackLink';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { API_URL, api } from '@/lib/api';
@@ -378,9 +379,9 @@ export function PhotoCarousel({ photos, title, placeId, backHref = '/explore' }:
           </div>
         ))}
       </div>
-      <Link href={backHref} aria-label="Back" className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#222] shadow-md">
+      <BackLink fallback={backHref} className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#222] shadow-md">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M19 12H5M12 19l-7-7 7-7" /></svg>
-      </Link>
+      </BackLink>
       <div className="absolute right-4 top-4 flex gap-2">
         <button type="button" aria-label="Share" onClick={() => { const url = window.location.href; if (navigator.share) void navigator.share({ title, url }).catch(() => undefined); else void navigator.clipboard?.writeText(url); }} className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#222] shadow-md">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4" /></svg>

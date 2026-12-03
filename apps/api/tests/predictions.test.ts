@@ -43,6 +43,8 @@ const mock = async (url: RequestInfo | URL) => {
       { strStat: 'Red Cards', intHome: '0', intAway: '0' },
     ] : null });
     if (u.includes('lookuplineup.php')) return json({ lineup: null });
+    if (u.includes('searchteams.php?t=Arsenal%20FC')) return json({ teams: [{ idTeam: '133604', strTeam: 'Arsenal', strBadge: 'ars.png', strCountry: 'England' }] });
+    if (u.includes('searchevents.php?e=Arsenal_vs_Chelsea')) return json({ event: [ev()] });
     if (u.includes('eventsnextleague.php?id=4328')) return json({ events: [ev()] });
     if (u.includes('lookup_all_players.php?id=133604')) return json({ player: [{ idPlayer: '34145937', strPlayer: 'Bukayo Saka', strPosition: 'Right Winger', strNumber: '7' }, { idPlayer: '1', strPlayer: 'Mikel Arteta', strPosition: 'Manager' }] });
     if (u.includes('all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }, { idLeague: '4387', strLeague: 'NBA', strSport: 'Basketball' }] });
@@ -217,43 +219,54 @@ describe('sports predictions', () => {
     assert.equal(new Set(page.body.selections.map((s: { id: string }) => s.id)).size, 6);
   });
 
-  test('8. finished fixture: results are proposed from real data, never settled automatically; unsupported markets wait', async () => {
+  test('a typed match the data provider knows is followed from real data (crests, live score, automatic result)', async () => {
+    const r = await req('POST', '/cc/predictions/predictions', manager, {
+      status: 'DRAFT',
+      selections: [{ manual: { home: 'Arsenal FC', away: 'Chelsea', kickoffAt: kickoff().toISOString() }, market: 'BTTS', pick: 'YES' }],
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.selections[0].match.source, 'THESPORTSDB');
+    assert.equal(r.body.selections[0].match.eventId, '9001');
+    assert.equal(r.body.selections[0].match.home.logo, 'ars.png');
+    await prisma.predictionPost.delete({ where: { id: r.body.id } });
+  });
+
+  test('8. finished fixture: results are settled automatically from real data; unsupported markets wait', async () => {
     state.finished = true;
     setSportsDbFetch(mock); // the provider's answers are cached for a short while
     await prisma.predictionMatch.update({ where: { id: matchId }, data: { kickoffAt: new Date(Date.now() - 3 * 3600_000) } });
     const run = await req('POST', '/cc/predictions/check-results', manager, {});
     assert.equal(run.status, 200, JSON.stringify(run.body));
-    const v = await req('GET', '/cc/predictions/verification?filter=proposed', manager);
-    const by = new Map(v.body.items.map((s: { id: string }) => [s.id, s]));
-    const p = (k: string) => by.get(sel[k]!) as { status: string; proposedStatus: string; proposedValue: string; proposedSource: string } | undefined;
-    assert.equal(p('MATCH_RESULT')?.proposedStatus, 'WON');
-    assert.match(p('MATCH_RESULT')!.proposedValue, /2–1/);
-    assert.equal(p('GOALS')?.proposedStatus, 'WON');
-    assert.equal(p('CORNERS')?.proposedStatus, 'WON');
-    assert.match(p('CORNERS')!.proposedValue, /10/);
-    assert.equal(p('PLAYER_SCORE')?.proposedStatus, 'WON');
-    assert.equal(p('CARDS')?.proposedStatus, 'LOST');
-    assert.equal(p('FOULS'), undefined, 'no fouls statistic from the provider: no proposal');
-    assert.ok(v.body.items.every((s: { status: string }) => s.status === 'PENDING'), 'nothing settled by the check');
-    assert.ok(p('MATCH_RESULT')!.proposedSource.includes('TheSportsDB'));
+    assert.equal(run.body.settled, 5);
+    const post = await req('GET', `/cc/predictions/posts/${predictionId}`, manager);
+    const by = new Map(post.body.selections.map((s: { id: string }) => [s.id, s]));
+    const p = (k: string) => by.get(sel[k]!) as { status: string; evidence: string; settledByName: string; proposedSource: string };
+    assert.equal(p('MATCH_RESULT').status, 'WON');
+    assert.match(p('MATCH_RESULT').evidence, /2–1/);
+    assert.equal(p('GOALS').status, 'WON');
+    assert.equal(p('CORNERS').status, 'WON');
+    assert.match(p('CORNERS').evidence, /10/);
+    assert.equal(p('PLAYER_SCORE').status, 'WON');
+    assert.equal(p('CARDS').status, 'LOST');
+    assert.equal(p('FOULS').status, 'PENDING', 'no fouls statistic from the provider: waits for a person');
+    assert.equal(p('MATCH_RESULT').settledByName, 'Automatic result check');
+    assert.ok(p('MATCH_RESULT').proposedSource.includes('TheSportsDB'));
+    assert.equal(post.body.outcome, 'LOST', 'one lost pick loses the accumulator');
+    const auto = post.body.history.filter((h: { kind: string; actorName: string }) => h.kind === 'SETTLE' && h.actorName === 'Automatic result check');
+    assert.equal(auto.length, 5, 'each automatic result is recorded with its evidence');
+    // Running again changes nothing.
+    assert.equal((await req('POST', '/cc/predictions/check-results', manager, {})).body.settled, 0);
   });
 
-  test('7 & 9. manual settlement, one selection at a time; the accumulator follows and never settles early', async () => {
-    for (const k of ['MATCH_RESULT', 'GOALS', 'CORNERS', 'PLAYER_SCORE']) {
-      const r = await req('POST', `/cc/predictions/selections/${sel[k]}/settle`, manager, { status: 'WON', acceptProposal: true });
-      assert.equal(r.status, 200, JSON.stringify(r.body));
-      assert.equal(r.body.post.outcome, 'PENDING', 'others still open');
-    }
+  test('7 & 9. a person settles what the data cannot; the accumulator follows', async () => {
     assert.equal((await req('POST', `/cc/predictions/selections/${sel.FOULS}/settle`, manager, { status: 'WON' })).status, 400, 'evidence is required');
     const fouls = await req('POST', `/cc/predictions/selections/${sel.FOULS}/settle`, manager, { status: 'VOID', evidence: 'No fouls figure published for this match.', source: 'Checked the league site' });
-    assert.equal(fouls.body.post.outcome, 'PENDING');
-    const cards = await req('POST', `/cc/predictions/selections/${sel.CARDS}/settle`, manager, { status: 'LOST', acceptProposal: true });
-    assert.equal(cards.body.post.outcome, 'LOST');
-    assert.equal(cards.body.post.progress.settled, 6);
-    const row = await prisma.predictionSelection.findUniqueOrThrow({ where: { id: sel.CARDS! } });
+    assert.equal(fouls.status, 200, JSON.stringify(fouls.body));
+    assert.equal(fouls.body.post.outcome, 'LOST');
+    assert.equal(fouls.body.post.progress.settled, 6);
+    const row = await prisma.predictionSelection.findUniqueOrThrow({ where: { id: sel.FOULS! } });
     assert.equal(row.settledById, managerId);
     assert.ok(row.settledAt);
-    assert.match(row.evidence ?? '', /Cards: 3/);
 
     // The shared rule.
     assert.equal(accumulatorOutcome(['WON', 'PENDING']), 'PENDING');
@@ -279,20 +292,69 @@ describe('sports predictions', () => {
     assert.equal(post.body.selections.find((s: { id: string }) => s.id === sel.CARDS).status, 'WON');
     assert.equal(post.body.outcome, 'WON', 'all won or void');
     const kinds = post.body.history.filter((h: { selectionId: string }) => h.selectionId === sel.CARDS).map((h: { kind: string }) => h.kind);
-    for (const k of ['PROPOSAL', 'SETTLE', 'CHANGE_REQUEST', 'APPROVE']) assert.ok(kinds.includes(k), `history keeps ${k}`);
+    for (const k of ['SETTLE', 'CHANGE_REQUEST', 'APPROVE']) assert.ok(kinds.includes(k), `history keeps ${k}`);
     const approved = post.body.history.find((h: { kind: string; selectionId: string }) => h.kind === 'APPROVE' && h.selectionId === sel.CARDS);
     assert.equal(approved.fromStatus, 'LOST');
     assert.equal(approved.toStatus, 'WON');
   });
 
-  test('a slip without match lines is settled as a whole, with evidence', async () => {
-    const r = await req('POST', `/cc/predictions/posts/${betpawaSlip}/settle`, manager, { status: 'WON', evidence: 'BetPawa shows the slip as won.', source: 'BetPawa slip history' });
+  test('admins mark a slip Won or Lost; History lists won and lost slips', async () => {
+    const r = await req('POST', `/cc/predictions/posts/${betpawaSlip}/settle`, manager, { status: 'WON' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal((await prisma.predictionPost.findUniqueOrThrow({ where: { id: betpawaSlip } })).outcome, 'WON');
+    // A slip with match lines can be marked as a whole too, and that stands.
+    const lost = await req('POST', `/cc/predictions/posts/${sportySlip}/settle`, manager, { status: 'LOST' });
+    assert.equal(lost.status, 200, JSON.stringify(lost.body));
+    assert.equal((await prisma.predictionPost.findUniqueOrThrow({ where: { id: sportySlip } })).outcome, 'LOST');
     const results = await req('GET', '/public/predictions/feed?tab=results');
     assert.ok(results.body.slips.some((s: { id: string }) => s.id === betpawaSlip));
+    assert.ok(results.body.history.some((s: { id: string }) => s.id === betpawaSlip));
     assert.ok(results.body.matches.some((g: { match: { id: string } }) => g.match.id === matchId));
-    assert.ok(results.body.record.won >= 6);
+    const won = await req('GET', '/public/predictions/feed?tab=results&result=WON');
+    assert.ok(won.body.history.every((s: { outcome: string }) => s.outcome === 'WON'));
+    assert.ok(won.body.history.some((s: { id: string }) => s.id === betpawaSlip));
+    const lostList = await req('GET', '/public/predictions/feed?tab=results&result=LOST');
+    assert.ok(lostList.body.history.some((s: { id: string }) => s.id === sportySlip));
+    assert.ok(lostList.body.slipRecord.won >= 1 && lostList.body.slipRecord.lost >= 1);
+  });
+
+  test('admins see who viewed and who copied a slip; members do not', async () => {
+    const grace = await api.login(ACCOUNTS.grace);
+    assert.equal((await req('POST', '/public/predictions/audience', grace, { postId: betpawaSlip, action: 'VIEW' })).body.counted, true);
+    assert.equal((await req('POST', '/public/predictions/audience', grace, { postId: betpawaSlip, action: 'VIEW' })).body.counted, false, 'refresh not counted');
+    assert.equal((await req('POST', '/public/predictions/audience', grace, { postId: betpawaSlip, action: 'COPY', bookmaker: 'betpawa' })).status, 200);
+    await req('POST', '/public/predictions/audience', undefined, { postId: betpawaSlip, action: 'VIEW' });
+    assert.equal((await req('GET', `/public/predictions/post/${betpawaSlip}/audience`, grace)).status, 403);
+    const a = await req('GET', `/public/predictions/post/${betpawaSlip}/audience`, manager);
+    assert.equal(a.status, 200, JSON.stringify(a.body));
+    assert.equal(a.body.viewers.length, 1);
+    assert.match(a.body.viewers[0].name, /grace/i);
+    assert.equal(a.body.anonymousViewers, 1);
+    assert.equal(a.body.copiers[0].bookmaker, 'betpawa');
+    assert.equal(a.body.copies, 1);
+    const list = await req('GET', '/cc/predictions/posts?kind=SLIP', manager);
+    assert.equal(list.body.items.find((p: { id: string }) => p.id === betpawaSlip).audience.copies, 1);
+    const feed = await req('GET', '/public/predictions/feed?tab=results', manager);
+    assert.equal(feed.body.slips.find((p: { id: string }) => p.id === betpawaSlip).audience.viewers, 2);
+    const pub = await req('GET', '/public/predictions/feed?tab=results', grace);
+    assert.equal(pub.body.slips.find((p: { id: string }) => p.id === betpawaSlip).audience, undefined, 'members never see it');
+  });
+
+  test('groups in the predictions chat stay off until the owner allows them', async () => {
+    const c = await req('GET', '/public/predictions/community', owner);
+    assert.equal(c.body.owner, true);
+    assert.equal(c.body.groupsAllowed, false);
+    const slug = c.body.community.slug;
+    const grace = await api.login(ACCOUNTS.grace);
+    await req('POST', `/community/communities/${slug}/join`, grace, {});
+    const group = { name: 'Weekend accas', summary: 'Weekend accumulators.', coverImage: slipImage, logoUrl: slipImage };
+    const refused = await req('POST', `/community/xp/communities/${slug}/groups`, grace, group);
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
+    assert.equal((await req('PUT', '/community/predictions/chat-settings', manager, { groupsAllowed: true })).status, 403, 'owner only');
+    assert.equal((await req('PUT', '/community/predictions/chat-settings', owner, { groupsAllowed: true })).status, 200);
+    assert.equal((await req('GET', '/public/predictions/community', grace)).body.groupsAllowed, true);
+    assert.equal((await req('GET', '/public/predictions/community', grace)).body.owner, false);
+    await req('PUT', '/community/predictions/chat-settings', owner, { groupsAllowed: false });
   });
 
   test('Live Odds & Tips: new odds keep the old ones with their times; expired tips are never shown as current', async () => {

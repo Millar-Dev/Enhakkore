@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { BackLink } from '@/components/ui/BackLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -11,7 +11,6 @@ import { useSession } from '@/lib/session';
  * notifications and the account. No logo banner, no website menu.
  */
 export function AppBar({ title, back, actions, transparent = false }: { title?: string; back?: string | true; actions?: ReactNode; transparent?: boolean }) {
-  const router = useRouter();
   const { status, user } = useSession();
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -23,11 +22,7 @@ export function AppBar({ title, back, actions, transparent = false }: { title?: 
     <header className={`${transparent ? 'fixed inset-x-0 top-0' : 'sticky top-0 border-b border-[#f0f0f0] bg-white/95 backdrop-blur'} z-40 pt-[env(safe-area-inset-top)]`}>
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4">
         {back ? (
-          typeof back === 'string' ? (
-            <Link href={back} aria-label="Back" className={icon}><Chevron /></Link>
-          ) : (
-            <button type="button" aria-label="Back" onClick={() => (window.history.length > 1 ? router.back() : router.push('/experiences'))} className={icon}><Chevron /></button>
-          )
+          <BackLink fallback={typeof back === 'string' ? back : '/experiences'} className={icon}><Chevron /></BackLink>
         ) : <span className="w-2" />}
         <h1 className={`min-w-0 flex-1 truncate text-[1.15rem] font-extrabold tracking-tight ${transparent ? 'text-white drop-shadow' : 'text-[#222]'}`}>{title}</h1>
         {actions}

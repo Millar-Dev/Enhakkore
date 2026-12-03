@@ -237,14 +237,16 @@ socialRouter.get(
   '/relationship/:userId',
   route(async (req, res) => {
     const other = req.params.userId;
-    const [iFollow, followsMe, friendship, blocked, conversation] = await Promise.all([
+    const [iFollow, followsMe, friendship, blocked, conversation, person] = await Promise.all([
       prisma.follow.findUnique({ where: { followerId_followingId: { followerId: req.auth!.id, followingId: other } } }),
       prisma.follow.findUnique({ where: { followerId_followingId: { followerId: other, followingId: req.auth!.id } } }),
       prisma.connection.findFirst({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: other }, { requesterId: other, addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } } }),
       prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other } } }),
       prisma.conversation.findUnique({ where: { directKey: [req.auth!.id, other].sort().join(':') }, select: { id: true, requestStatus: true } }),
+      prisma.user.findUnique({ where: { id: other }, select: { username: true } }),
     ]);
     res.json({
+      username: person?.username ?? null,
       following: !!iFollow,
       followsYou: !!followsMe,
       friend: friendship?.status === 'ACCEPTED',
