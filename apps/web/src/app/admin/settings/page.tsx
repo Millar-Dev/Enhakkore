@@ -103,7 +103,7 @@ export default function SettingsPage() {
         </div>
       </div>
       {editable && draft && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
+        <div className="kb-hide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
             <span className={`text-sm font-semibold ${message?.tone === 'error' ? 'text-danger' : 'text-safari-700'}`}>{message?.text}</span>
             <div className="flex gap-2">

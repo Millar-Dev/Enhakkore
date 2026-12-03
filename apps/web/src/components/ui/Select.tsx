@@ -17,6 +17,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { touchScreen, usePinnedWhileTyping } from '@/lib/keyboard';
 
 /**
  * The one drop-down used across Enhakkore, in place of the browser's own
@@ -78,6 +79,7 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
   const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const chosen = options.find((o) => o.value === current);
+  const pinned = usePinnedWhileTyping(panel, open);
 
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
@@ -188,13 +190,14 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
         <div
           ref={panel}
           onKeyDown={keys}
-          style={{ position: 'fixed', zIndex: 1000, ...pos }}
+          data-keyboard-managed
+          style={{ position: 'fixed', zIndex: 1000, ...pos, ...pinned }}
           className={`flex flex-col overflow-hidden rounded-2xl p-1.5 text-[0.9375rem] shadow-[0_18px_48px_-12px_rgba(17,17,17,.35)] ring-1 ${dark ? 'bg-[#15142a] text-white ring-white/10' : 'bg-white text-[#222] ring-black/5'}`}
         >
           {options.length >= searchAt && (
             <label className={`mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 ${dark ? 'bg-white/10' : 'bg-[#f4f4f5]'}`}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden className="opacity-60"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search…" aria-label="Search the list" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:opacity-60" />
+              <input autoFocus={!touchScreen()} type="search" enterKeyHint="search" value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search…" aria-label="Search the list" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:opacity-60" />
             </label>
           )}
           <ul id={listId} ref={listRef} role="listbox" aria-label={(rest['aria-label'] as string | undefined) ?? 'Options'} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

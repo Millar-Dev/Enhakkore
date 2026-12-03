@@ -2,10 +2,12 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PREDICTION_MARKETS, SELECTION_STATUS_LABELS, marketSpec, selectionLabel, type MarketSpec } from '@enhakkore/shared';
+import { PREDICTION_MARKETS, SELECTION_STATUS_LABELS, marketSpec, needsLine, pickChoices, selectionLabel, type MarketSpec } from '@enhakkore/shared';
+import { MARKET_ICON } from '@/components/xp/MarketPicker';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
+import { SlipBuilder } from '@/components/admin/SlipBuilder';
 import { AudienceChip, Codes, StatusChip, when, type PPost, type PSelection } from '@/components/xp/Predictions';
 import { can } from '@/lib/admin';
 import { ApiError, api } from '@/lib/api';
@@ -34,7 +36,7 @@ const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.m
 const PICK_LABEL: Record<string, string> = { HOME: 'Home win', DRAW: 'Draw', AWAY: 'Away win', HOME_DRAW: 'Home or draw', AWAY_DRAW: 'Away or draw', HOME_AWAY: 'Home or away', OVER: 'Over', UNDER: 'Under', YES: 'Yes', NO: 'No', ANYTIME: 'Anytime', FIRST: 'First goalscorer', LAST: 'Last goalscorer', CUSTOM: 'Custom' };
 
 interface ViewSum { views: number; viewers: number }
-interface Overview { community: { id: string; slug: string; name: string; members: number } | null; views: { today: ViewSum; week: ViewSum; allTime: ViewSum }; posts: { kind: string; status: string; count: number }[]; pendingSelections: number; proposals: number; underReview: number; changeRequests: number; fixtureSearch: boolean }
+interface Overview { community: { id: string; slug: string; name: string; members: number } | null; views: { today: ViewSum; week: ViewSum; allTime: ViewSum }; posts: { kind: string; status: string; count: number }[]; pendingSelections: number; proposals: number; underReview: number; changeRequests: number; timeUp?: number; fixtureSearch: boolean }
 interface Fx { id: number | string; date: string; league: { id: number; name: string; logo: string }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; venue: string | null; finished?: boolean }
 
 export default function AdminPredictionsPage() {
@@ -151,6 +153,7 @@ function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
         {tile('Published predictions', count('PREDICTION', 'PUBLISHED'), 'posts')}
         {tile('Active tips', count('TIP', 'PUBLISHED'), 'posts')}
         {tile('Drafts', count('SLIP', 'DRAFT') + count('PREDICTION', 'DRAFT'), 'posts')}
+        {tile('Slips time up — check result', data.timeUp ?? 0, 'verify')}
         {tile('Pending selections', data.pendingSelections, 'verify')}
         {tile('Results to check', data.proposals, 'verify')}
         {tile('Under review', data.underReview, 'verify')}
@@ -182,13 +185,12 @@ function pickOut(m: MatchDraft, p: PickDraft) {
   return {
     eventId: m.fixture ? String(m.fixture.id) : null,
     manual: m.fixture ? null : { home: m.home.trim(), away: m.away.trim(), league: m.league.trim() || null, kickoffAt: new Date(m.kickoff).toISOString() },
-    market: p.market, pick: p.pick, line: (p.pick === 'OVER' || p.pick === 'UNDER') && p.line ? Number(p.line) : null, scope: p.scope,
+    market: p.market, pick: p.pick, line: needsLine(p.market, p.pick) && p.line ? Number(p.line) : null, scope: p.scope,
     playerId: p.playerId || null, playerName: p.playerName || null, label: p.label || null,
     odds: p.odds ? Number(p.odds) : null, bookmaker: p.bookmaker || null, analysis: p.analysis || null, imageUrl: p.imageUrl || null,
   };
 }
 
-const MARKET_ICON: Record<string, string> = { MATCH_RESULT: '🏆', DOUBLE_CHANCE: '🔀', GOALS: '⚽', BTTS: '🥅', CORNERS: '🚩', CARDS: '🟨', FOULS: '🦶', SHOTS: '🎯', SHOTS_ON_TARGET: '🎯', PLAYER_SCORE: '👟', OTHER: '✏️' };
 
 function Chip({ on, onClick, children, testid }: { on: boolean; onClick: () => void; children: ReactNode; testid?: string }) {
   return <button type="button" aria-pressed={on} data-testid={testid} onClick={onClick} className={`chip ${on ? 'chip-active' : ''}`}>{children}</button>;
@@ -200,9 +202,9 @@ function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft;
   const setMarket = (market: string) => onChange({ ...p, market, pick: marketSpec(market)!.picks[0]!, line: defaultLine(market), scope: 'MATCH', playerId: '', playerName: '', label: '' });
   const home = matchHome(m); const away = matchAway(m);
   const pickName = (k: string) => {
-    if (p.market === 'MATCH_RESULT') return k === 'HOME' ? `1 · ${home}` : k === 'AWAY' ? `2 · ${away}` : 'X · Draw';
-    if (p.market === 'DOUBLE_CHANCE') return k === 'HOME_DRAW' ? `1X · ${home} or draw` : k === 'AWAY_DRAW' ? `X2 · ${away} or draw` : `12 · ${home} or ${away}`;
-    return PICK_LABEL[k] ?? k;
+    const c = pickChoices(p.market, home, away).find((x) => x.pick === k);
+    if (!c) return PICK_LABEL[k] ?? k;
+    return c.code === c.hint ? c.code : `${c.code} · ${c.hint}`;
   };
   const [players, setPlayers] = useState<{ id: string; name: string; position: string }[] | null>(null);
   useEffect(() => {
@@ -212,7 +214,7 @@ function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft;
     void Promise.all([f.home.id, f.away.id].map((id) => api.get<{ items: { id: string; name: string; position: string }[] }>(`/cc/predictions/players?team=${id}`).then((r) => r.items).catch(() => [])))
       .then(([h, a]) => setPlayers([...(h ?? []).map((x) => ({ ...x, position: `${f.home.name} · ${x.position}` })), ...(a ?? []).map((x) => ({ ...x, position: `${f.away.name} · ${x.position}` }))]));
   }, [p.market, m.fixture]);
-  const ou = p.pick === 'OVER' || p.pick === 'UNDER';
+  const ou = needsLine(p.market, p.pick);
   return (
     <div className="rounded-2xl border border-[#eee] bg-white p-3" data-testid="pick-editor">
       <div className="mb-2 flex items-center justify-between gap-2">
@@ -233,8 +235,8 @@ function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft;
         <>
           <p className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-ink-muted">3 · Line</p>
           <div className="flex flex-wrap items-center gap-1.5">
-            {(spec.lines ?? []).map((l) => <Chip key={l} on={p.line === String(l)} onClick={() => set({ line: String(l) })} testid={`line-${l}`}>{p.pick === 'OVER' ? 'Over' : 'Under'} {l}</Chip>)}
-            <input className="field h-9 w-24" inputMode="decimal" aria-label="Other line" placeholder="Other" value={(spec.lines ?? []).map(String).includes(p.line) ? '' : p.line} onChange={(e) => set({ line: e.target.value.replace(/[^0-9.]/g, '') })} />
+            {(spec.lines ?? []).map((l) => <Chip key={l} on={p.line === String(l)} onClick={() => set({ line: String(l) })} testid={`line-${l}`}>{p.market === 'HANDICAP' ? `${home} ${l > 0 ? '+' : ''}${l}` : `${p.pick === 'OVER' ? 'Over' : 'Under'} ${l}`}</Chip>)}
+            <input className="field h-9 w-24" inputMode="decimal" aria-label="Other line" placeholder="Other" value={(spec.lines ?? []).map(String).includes(p.line) ? '' : p.line} onChange={(e) => set({ line: e.target.value.replace(p.market === 'HANDICAP' ? /[^0-9-]/g : /[^0-9.]/g, '') })} />
           </div>
         </>
       )}
@@ -300,20 +302,21 @@ const COMMON_LEAGUES = ['NBC Premier League', 'Premier League', 'LaLiga', 'Serie
 
 /* ------------------------------- Publish (three ways) ------------------------------- */
 
-type Way = 'image' | 'fixture' | 'manual';
+type Way = 'builder' | 'image' | 'fixture' | 'manual';
 const WAYS: { key: Way; icon: string; title: string; body: string }[] = [
+  { key: 'builder', icon: '🎟️', title: 'Build a bet slip', body: 'Date, Team vs Team, market, option and odds — shown like a BetPawa slip.' },
   { key: 'image', icon: '📷', title: 'Upload bet slip image', body: 'The slip screenshot with its booking codes and dates.' },
   { key: 'fixture', icon: '📋', title: 'Pick from fixtures', body: 'Choose real matches from the sports data, then add picks.' },
-  { key: 'manual', icon: '✍️', title: 'Type manually', body: 'Type Team vs Team, then add picks — one match or a whole slip.' },
+  { key: 'manual', icon: '✍️', title: 'One match prediction', body: 'Type Team vs Team, then add picks with analysis.' },
 ];
 
 const localNow = (addHours = 0) => { const d = new Date(Date.now() + addHours * 3600_000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 function Publish({ onDone }: { onDone: () => void }) {
-  const [way, setWay] = useState<Way | null>(null);
+  const [way, setWay] = useState<Way | null>('builder');
   return (
     <div className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to publish">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" role="tablist" aria-label="How to publish">
         {WAYS.map((w) => (
           <button key={w.key} type="button" role="tab" aria-selected={way === w.key} data-testid={`way-${w.key}`} onClick={() => setWay(w.key)} className={`rounded-2xl p-4 text-left shadow-sm ring-1 transition ${way === w.key ? 'bg-safari-50 ring-2 ring-safari-600' : 'bg-white ring-black/5 hover:ring-black/20'}`}>
             <span aria-hidden className="text-2xl">{w.icon}</span>
@@ -322,7 +325,7 @@ function Publish({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
-      {way && <Composer key={way} way={way} onDone={onDone} />}
+      {way === 'builder' ? <SlipBuilder onDone={onDone} /> : way && <Composer key={way} way={way} onDone={onDone} />}
       <datalist id="pred-leagues">{COMMON_LEAGUES.map((l) => <option key={l} value={l} />)}</datalist>
     </div>
   );
@@ -348,7 +351,7 @@ function Composer({ way, onDone }: { way: Way; onDone: () => void }) {
       if (!m.fixture && !m.kickoff) return void tell(`Give the kick-off for match ${i + 1}.`);
       if (!m.picks.length) return void tell(`Add at least one pick for match ${i + 1}.`);
       for (const p of m.picks) {
-        if ((p.pick === 'OVER' || p.pick === 'UNDER') && !p.line) return void tell(`Choose the line for “${marketSpec(p.market)?.label}” in match ${i + 1}.`);
+        if (needsLine(p.market, p.pick) && !p.line) return void tell(`Choose the line for “${marketSpec(p.market)?.label}” in match ${i + 1}.`);
         if (p.market === 'PLAYER_SCORE' && !p.playerName.trim()) return void tell(`Name the player in match ${i + 1}.`);
         if (p.market === 'OTHER' && !p.label.trim()) return void tell(`Write the pick for match ${i + 1}.`);
       }
@@ -542,13 +545,13 @@ function Posts() {
 /* ------------------------------- Results verification ------------------------------- */
 
 type VItem = PSelection & { post: { id: string; kind: string; title: string; status: string; outcome: string; imageUrl: string | null }; history: { id: string; kind: string; fromStatus: string | null; toStatus: string | null; actorName: string | null; evidence: string | null; source: string | null; state: string | null; createdAt: string; reviewedName: string | null }[] };
-interface VData { items: VItem[]; wholeSlips: { id: string; title: string; imageUrl: string | null; outcome: string; publishedAt: string | null }[]; requests: { id: string; fromStatus: string; toStatus: string; actorName: string; evidence: string | null; createdAt: string; mine: boolean; selection: { label: string; status: string } | null; post: { title: string } }[] }
+interface VData { items: VItem[]; wholeSlips: { id: string; title: string; imageUrl: string | null; outcome: string; publishedAt: string | null; validUntil?: string | null }[]; requests: { id: string; fromStatus: string; toStatus: string; actorName: string; evidence: string | null; createdAt: string; mine: boolean; selection: { label: string; status: string } | null; post: { title: string } }[] }
 
 const SETTLE_OPTIONS = ['WON', 'LOST', 'VOID', 'POSTPONED', 'UNDER_REVIEW'] as const;
 
 function Verification() {
   const { user } = useSession();
-  const [filter, setFilter] = useState<'proposed' | 'pending' | 'review' | 'settled' | 'all'>('proposed');
+  const [filter, setFilter] = useState<'expired' | 'proposed' | 'pending' | 'review' | 'settled' | 'all'>('expired');
   const { data, error, reload } = useApi<VData>(`/cc/predictions/verification?filter=${filter}`);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<{ waitingForReview?: boolean } | unknown>) => {
@@ -564,7 +567,7 @@ function Verification() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {(['proposed', 'pending', 'review', 'settled', 'all'] as const).map((k) => <button key={k} type="button" className={`chip ${filter === k ? 'chip-active' : ''}`} onClick={() => setFilter(k)}>{{ proposed: 'Proposed from data', pending: 'Waiting', review: 'Under review', settled: 'Settled', all: 'All' }[k]}</button>)}
+        {(['expired', 'proposed', 'pending', 'review', 'settled', 'all'] as const).map((k) => <button key={k} type="button" data-testid={`vf-${k}`} className={`chip ${filter === k ? 'chip-active' : ''}`} onClick={() => setFilter(k)}>{{ expired: '⏰ Time up', proposed: 'Proposed from data', pending: 'Waiting', review: 'Under review', settled: 'Settled', all: 'All' }[k]}</button>)}
         {can(user, 'predictions.edit') && <button type="button" disabled={busy} className={btn.small} onClick={() => run(async () => { const r = await api.post<{ settled?: number; checked?: number; unavailable?: number }>('/cc/predictions/check-results', {}); void tell(`Checked ${r.checked ?? 0} selection(s): ${r.settled ?? 0} settled automatically from the live data${r.unavailable ? `, ${r.unavailable} need a person` : ''}.`); })}>Check finished matches now</button>}
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
@@ -621,12 +624,12 @@ function Verification() {
             </Panel>
           ))}
           {data.wholeSlips.length > 0 && (
-            <Panel title="Slips settled as a whole (no selections)">
+            <Panel title={filter === 'expired' ? 'Slips whose time is up — mark each Won or Lost' : 'Slips settled as a whole (no selections)'}>
               <ul className="space-y-2">
                 {data.wholeSlips.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center gap-2 text-sm">
                     {p.imageUrl && <a href={p.imageUrl} target="_blank" rel="noreferrer"><img src={p.imageUrl} alt="" className="h-12 w-10 rounded object-cover" /></a>}
-                    <span className="min-w-0 flex-1 font-semibold">{p.title}</span><StatusChip status={p.outcome} small />
+                    <span className="min-w-0 flex-1 font-semibold">{p.title}{p.validUntil && <span className="block text-xs font-normal text-ink-muted">Time up {when(p.validUntil)}</span>}</span><StatusChip status={p.outcome} small />
                     {can(user, 'predictions.edit') && SETTLE_OPTIONS.filter((o) => o !== p.outcome).map((o) => <button key={o} type="button" disabled={busy} className={btn.small} onClick={() => settle(`/cc/predictions/posts/${p.id}/settle`, o, p.outcome)}>{SELECTION_STATUS_LABELS[o]}</button>)}
                   </li>
                 ))}

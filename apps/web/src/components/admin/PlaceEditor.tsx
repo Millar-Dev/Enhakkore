@@ -382,7 +382,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
         </div>
       </Panel>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 text-sm">
             {msg ? <span className={msg.ok ? 'font-semibold text-safari-700' : 'font-semibold text-danger'}>{msg.text}</span> : dirty ? <span className="text-warning">Unsaved changes</span> : <span className="inline-flex items-center gap-2"><StatusPill status={String(status ?? 'DRAFT')} /><Link href="/admin/r/places" className="text-ink-muted">All places</Link></span>}

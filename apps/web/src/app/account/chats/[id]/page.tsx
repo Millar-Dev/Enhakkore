@@ -231,6 +231,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         title={chat?.title ?? 'Group chat'}
         subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}</> : error ? 'Unavailable' : 'Loading…'}
         backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
+        backExact={!!backParam}
         avatar={chat?.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />

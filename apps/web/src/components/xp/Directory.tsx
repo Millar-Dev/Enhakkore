@@ -7,6 +7,7 @@ import { COUNTRIES, EXPERIENCE_CATEGORIES, slugify } from '@enhakkore/shared';
 import { WishHeart, WishlistHost } from '@/components/explore/BnbClient';
 import { API_URL, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { touchScreen, usePinnedWhileTyping } from '@/lib/keyboard';
 import { SUB_ICON, when } from './XpUI';
 
 /* ------------------------------------------------------------------ */
@@ -25,6 +26,8 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, w
   // Long lists (thousands of clubs) are searched on the server as you type.
   useEffect(() => { if (!onQuery) return; const t = setTimeout(() => onQuery(q.trim()), 250); return () => clearTimeout(t); }, [q, onQuery]);
   const box = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const pinned = usePinnedWhileTyping(panel, open);
   useEffect(() => {
     if (!open) return;
     const close = (e: MouseEvent | TouchEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
@@ -43,12 +46,12 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, w
         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden className={open ? 'rotate-180' : ''}><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className={`fixed left-3 right-3 z-50 mt-2 rounded-2xl bg-white p-2 text-[#222] shadow-[0_12px_36px_rgba(0,0,0,0.22)] ring-1 ring-black/5 sm:absolute sm:left-0 sm:right-auto ${wide ? 'sm:w-80' : 'sm:w-72'}`}>
-          <label className="flex h-10 items-center gap-2 rounded-xl bg-[#f7f7f7] px-3">
+        <div ref={panel} data-keyboard-managed style={pinned ?? undefined} role="dialog" aria-label={label} className={`fixed left-3 right-3 z-50 mt-2 flex max-h-[min(26rem,70vh)] flex-col rounded-2xl bg-white p-2 text-[#222] shadow-[0_12px_36px_rgba(0,0,0,0.22)] ring-1 ring-black/5 sm:absolute sm:left-0 sm:right-auto ${wide ? 'sm:w-80' : 'sm:w-72'}`}>
+          <label className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#f7f7f7] px-3">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#717171" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            <input autoFocus={!touchScreen()} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </label>
-          <ul role="listbox" className="mt-1 max-h-72 overflow-y-auto overscroll-contain py-1">
+          <ul role="listbox" className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
             {value && (
               <li><button type="button" onClick={() => { onChange(''); setOpen(false); }} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-[#E31C5F] hover:bg-[#fff0f4]">✕ Clear</button></li>
             )}

@@ -353,9 +353,9 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
       {/* Phones: call, WhatsApp and enquire always within reach (never on a demo listing). */}
       <div className="h-24 md:hidden" aria-hidden />
       {place.isDemo ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm font-semibold text-[#222] backdrop-blur md:hidden">Demo listing — an example only, it cannot be booked</div>
+        <div className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm font-semibold text-[#222] backdrop-blur md:hidden">Demo listing — an example only, it cannot be booked</div>
       ) : (
-      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {place.phone ? (
           <a href={`tel:${String(place.phone).replace(/\s/g, '')}`} className="flex h-12 w-14 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-acacia-700">
             <span aria-hidden className="text-lg leading-none">📞</span>Call

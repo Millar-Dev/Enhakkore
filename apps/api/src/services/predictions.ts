@@ -255,6 +255,16 @@ export function evaluate(sel: Sel, d: Detail): Proposal | null {
       const ok = sel.pick === 'HOME_DRAW' ? r !== 'AWAY' : sel.pick === 'AWAY_DRAW' ? r !== 'HOME' : r !== 'DRAW';
       return { status: ok ? 'WON' : 'LOST', value: score, source: src };
     }
+    case 'DRAW_NO_BET': {
+      if (h === a) return { status: 'VOID', value: `${score}: a draw, stake returned`, source: src };
+      return { status: (h > a ? 'HOME' : 'AWAY') === sel.pick ? 'WON' : 'LOST', value: score, source: src };
+    }
+    case 'HANDICAP': {
+      if (sel.line == null) return null;
+      const adj = h + sel.line - a;
+      const r = adj > 0 ? 'HOME' : adj < 0 ? 'AWAY' : 'DRAW';
+      return { status: r === sel.pick ? 'WON' : 'LOST', value: `${score} (with handicap ${sel.line > 0 ? '+' : ''}${sel.line}: ${h + sel.line}–${a})`, source: src };
+    }
     case 'BTTS': {
       const both = h > 0 && a > 0;
       return { status: both === (sel.pick === 'YES') ? 'WON' : 'LOST', value: score, source: src };

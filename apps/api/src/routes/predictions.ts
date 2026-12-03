@@ -95,7 +95,7 @@ const selectionInput = z.object({
   matchText: z.string().trim().max(160).optional().nullable(),
   market: z.enum(PREDICTION_MARKETS.map((m) => m.key) as [string, ...string[]]),
   pick: z.enum(['HOME', 'DRAW', 'AWAY', 'HOME_DRAW', 'AWAY_DRAW', 'HOME_AWAY', 'OVER', 'UNDER', 'YES', 'NO', 'ANYTIME', 'FIRST', 'LAST', 'CUSTOM']),
-  line: z.number().min(0).max(500).optional().nullable(),
+  line: z.number().min(-20).max(500).optional().nullable(),
   scope: z.enum(['MATCH', 'HOME', 'AWAY']).default('MATCH'),
   playerId: z.string().trim().max(20).optional().nullable(),
   playerName: z.string().trim().max(80).optional().nullable(),
@@ -120,6 +120,8 @@ async function buildSelections(req: Request, list: SelectionInput[], requireFixt
     const spec = marketSpec(s.market)!;
     if (!spec.picks.includes(s.pick as never)) throw ApiError.badRequest(`“${s.pick}” is not a pick for ${spec.label}.`);
     if ((s.pick === 'OVER' || s.pick === 'UNDER') && s.line == null) throw ApiError.badRequest(`Give the line for ${spec.label} (for example 2.5).`);
+    if ((s.pick === 'OVER' || s.pick === 'UNDER') && s.line != null && s.line < 0) throw ApiError.badRequest(`The line for ${spec.label} cannot be below 0.`);
+    if (s.market === 'HANDICAP' && (s.line == null || s.line === 0 || !Number.isInteger(s.line))) throw ApiError.badRequest('Give the handicap as a whole number of goals, for example -1 or +2.');
     if (s.market === 'PLAYER_SCORE' && !clean(s.playerName)) throw ApiError.badRequest('Choose the player for “Player to Score”.');
     if (s.market === 'OTHER' && !clean(s.label)) throw ApiError.badRequest('Name the selection for “Other market”.');
     if (s.scope !== 'MATCH' && !spec.teamScope) throw ApiError.badRequest(`${spec.label} is for the whole match.`);
@@ -430,12 +432,13 @@ predictionsAdmin.use('/predictions', requirePermission('predictions.view'));
 predictionsAdmin.get(
   '/predictions/overview',
   route(async (_req, res) => {
-    const [posts, waiting, proposed, review, requests] = await Promise.all([
+    const [posts, waiting, proposed, review, requests, timeUp] = await Promise.all([
       prisma.predictionPost.groupBy({ by: ['kind', 'status'], _count: true }),
       prisma.predictionSelection.count({ where: { status: 'PENDING', post: { status: 'PUBLISHED' } } }),
       prisma.predictionSelection.count({ where: { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } } }),
       prisma.predictionSelection.count({ where: { status: 'UNDER_REVIEW' } }),
       prisma.predictionSettlement.count({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' } }),
+      prisma.predictionPost.count({ where: { kind: 'SLIP', status: 'PUBLISHED', validUntil: { lt: new Date() }, outcome: { in: ['PENDING', 'POSTPONED', 'UNDER_REVIEW'] } } }),
     ]);
     const c = await predictionsCommunity(true);
     const members = c ? await prisma.communityMember.count({ where: { communityId: c.id, status: 'ACTIVE' } }) : 0;
@@ -445,7 +448,7 @@ predictionsAdmin.get(
       return { views: rows.reduce((a, r) => a + r.views, 0), viewers: new Set(rows.map((r) => r.visitor)).size };
     };
     const [today, week, allTime] = await Promise.all([viewSum(since(0)), viewSum(since(6)), viewSum()]);
-    res.json({ community: c ? { ...c, members } : null, views: { today, week, allTime }, posts: posts.map((p) => ({ kind: p.kind, status: p.status, count: p._count })), pendingSelections: waiting, proposals: proposed, underReview: review, changeRequests: requests, fixtureSearch: fixtureSearchAvailable() });
+    res.json({ community: c ? { ...c, members } : null, views: { today, week, allTime }, posts: posts.map((p) => ({ kind: p.kind, status: p.status, count: p._count })), pendingSelections: waiting, proposals: proposed, underReview: review, changeRequests: requests, timeUp, fixtureSearch: fixtureSearchAvailable() });
   }),
 );
 
@@ -670,20 +673,27 @@ predictionsAdmin.get(
   '/predictions/verification',
   route(async (req, res) => {
     const filter = String(req.query.filter ?? 'proposed');
+    const now = new Date();
+    // Slips whose time is up and whose result is still open: the team checks them (won or lost).
+    const timeUp: Prisma.PredictionPostWhereInput = { kind: 'SLIP', status: 'PUBLISHED', validUntil: { lt: now }, outcome: { in: ['PENDING', 'POSTPONED', 'UNDER_REVIEW'] } };
     const where: Prisma.PredictionSelectionWhereInput =
-      filter === 'proposed' ? { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } }
+      filter === 'expired' ? { status: { in: ['PENDING', 'POSTPONED', 'UNDER_REVIEW'] }, post: timeUp }
+        : filter === 'proposed' ? { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } }
         : filter === 'pending' ? { status: { in: ['PENDING', 'POSTPONED'] } }
           : filter === 'review' ? { status: 'UNDER_REVIEW' }
             : filter === 'settled' ? { status: { in: FINAL } }
               : {};
     const rows = await prisma.predictionSelection.findMany({
-      where: { ...where, post: { status: { not: 'ARCHIVED' } } },
+      where: filter === 'expired' ? where : { ...where, post: { status: { not: 'ARCHIVED' } } },
       include: { match: true, oddsHistory: { orderBy: { createdAt: 'desc' }, take: 5 }, post: { select: { id: true, kind: true, title: true, status: true, outcome: true, imageUrl: true } }, settlements: { orderBy: { createdAt: 'desc' }, take: 20 } },
       orderBy: [{ proposedAt: 'desc' }, { createdAt: 'desc' }],
       take: 150,
     });
     // Slips published without structured selections are settled as a whole.
-    const wholeSlips = filter === 'pending' || filter === 'all' ? await prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', outcome: { in: ['PENDING', 'UNDER_REVIEW'] }, selections: { none: {} } }, orderBy: { publishedAt: 'desc' }, take: 50, select: { id: true, title: true, imageUrl: true, outcome: true, publishedAt: true, betpawaCode: true, sportybetCode: true } }) : [];
+    const slipFields = { id: true, title: true, imageUrl: true, outcome: true, publishedAt: true, validUntil: true, betpawaCode: true, sportybetCode: true } as const;
+    const wholeSlips = filter === 'expired'
+      ? await prisma.predictionPost.findMany({ where: timeUp, orderBy: { validUntil: 'asc' }, take: 50, select: slipFields })
+      : filter === 'pending' || filter === 'all' ? await prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', outcome: { in: ['PENDING', 'UNDER_REVIEW'] }, selections: { none: {} } }, orderBy: { publishedAt: 'desc' }, take: 50, select: slipFields }) : [];
     const requests = await prisma.predictionSettlement.findMany({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' }, orderBy: { createdAt: 'desc' }, include: { selection: { select: { label: true, status: true } }, post: { select: { title: true } } } });
     res.json({
       items: rows.map((s) => ({ ...selectionOut(s, true), post: s.post, history: s.settlements })),

@@ -14,6 +14,7 @@ export function ChatFrame({
   title,
   subtitle,
   backHref,
+  backExact = false,
   avatar,
   menu,
   banner,
@@ -24,6 +25,8 @@ export function ChatFrame({
   title: string;
   subtitle?: ReactNode;
   backHref: string;
+  /** Back always leads to backHref (the page that opened the chat). */
+  backExact?: boolean;
   avatar?: ReactNode;
   menu?: { label: string; onClick?: () => void; href?: string; danger?: boolean }[];
   banner?: ReactNode;
@@ -56,7 +59,7 @@ export function ChatFrame({
   return (
     <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#f8f1f6] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
       <header className="flex shrink-0 items-center gap-2 border-b border-[#f0e6ee] bg-white px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-[#1d1d1f] md:pt-2">
-        <BackLink fallback={backHref} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5">
+        <BackLink fallback={backHref} exact={backExact} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </BackLink>
         {avatar}

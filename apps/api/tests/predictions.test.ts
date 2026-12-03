@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import sharp from 'sharp';
-import { accumulatorOutcome } from '@enhakkore/shared';
+import { accumulatorOutcome, betLine, pickChoices } from '@enhakkore/shared';
+import { evaluate } from '../src/services/predictions';
 import { setSportsDbFetch } from '../src/services/sportsDb';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
@@ -316,6 +317,61 @@ describe('sports predictions', () => {
     const lostList = await req('GET', '/public/predictions/feed?tab=results&result=LOST');
     assert.ok(lostList.body.history.some((s: { id: string }) => s.id === sportySlip));
     assert.ok(lostList.body.slipRecord.won >= 1 && lostList.body.slipRecord.lost >= 1);
+  });
+
+  test('BetPawa-style markets: Draw No Bet and Handicap settle from the score; options and slip lines read like the bookmaker', () => {
+    const fin = (home: number, away: number) => ({ fixture: { finished: true, live: false, status: 'FT', score: { home, away }, home: { id: 1 }, away: { id: 2 } }, events: [], lineups: [], statistics: [] }) as unknown as Parameters<typeof evaluate>[1];
+    const s = (market: string, pick: string, line: number | null = null) => ({ market, pick, line, scope: 'MATCH', playerName: null });
+    assert.equal(evaluate(s('DRAW_NO_BET', 'HOME'), fin(2, 1))?.status, 'WON');
+    assert.equal(evaluate(s('DRAW_NO_BET', 'AWAY'), fin(2, 1))?.status, 'LOST');
+    assert.equal(evaluate(s('DRAW_NO_BET', 'HOME'), fin(1, 1))?.status, 'VOID', 'a draw returns the stake');
+    assert.equal(evaluate(s('HANDICAP', 'HOME', -1), fin(2, 1))?.status, 'LOST', '2–1 with -1 is a handicap draw');
+    assert.equal(evaluate(s('HANDICAP', 'DRAW', -1), fin(2, 1))?.status, 'WON');
+    assert.equal(evaluate(s('HANDICAP', 'HOME', -1), fin(3, 1))?.status, 'WON');
+    assert.equal(evaluate(s('HANDICAP', 'AWAY', 1), fin(1, 1))?.status, 'LOST', 'away +1 on 1–1: the home side gets +1 here, so home wins it');
+    assert.equal(evaluate(s('HANDICAP', 'AWAY', -1), fin(0, 0))?.status, 'WON');
+    assert.deepEqual(pickChoices('DOUBLE_CHANCE', 'Simba', 'Yanga').map((c) => c.code), ['1X', 'X2', '12']);
+    assert.deepEqual(pickChoices('MATCH_RESULT').map((c) => c.code), ['1', 'X', '2']);
+    assert.deepEqual(betLine({ market: 'DOUBLE_CHANCE', pick: 'AWAY_DRAW' }), { market: 'Double Chance | Full Time', option: 'X2' });
+    assert.deepEqual(betLine({ market: 'MATCH_RESULT', pick: 'HOME' }), { market: '1X2 | Full Time', option: '1' });
+    assert.deepEqual(betLine({ market: 'CORNERS', pick: 'OVER', line: 9.5 }), { market: 'Total Corners | Full Time', option: 'Over (9.5)' });
+    assert.deepEqual(betLine({ market: 'HANDICAP', pick: 'HOME', line: -1 }), { market: 'Handicap -1 | Full Time', option: '1 (-1)' });
+  });
+
+  test('a slip built row by row (date, Team vs Team, market, option, odds) with both codes; when its time is up it waits to be checked', async () => {
+    const kick = new Date(Date.now() - 4 * 3600_000).toISOString();
+    const row = (home: string, away: string, x: Record<string, unknown>) => ({ manual: { home, away, kickoffAt: kick }, ...x });
+    const bad = await req('POST', '/cc/predictions/slips', manager, { title: 'Bad handicap', status: 'PUBLISHED', selections: [row('Coastal Union', 'Namungo FC', { market: 'HANDICAP', pick: 'HOME', line: 0 })] });
+    assert.equal(bad.status, 400, 'a handicap needs a whole, non-zero line');
+    assert.equal((await req('POST', '/cc/predictions/slips', manager, { title: 'Bad line', status: 'PUBLISHED', selections: [row('Coastal Union', 'Namungo FC', { market: 'GOALS', pick: 'OVER', line: -1.5 })] })).status, 400, 'over/under lines are never negative');
+    const until = new Date(Date.now() - 60_000).toISOString();
+    const built = await req('POST', '/cc/predictions/slips', manager, {
+      title: 'Built 3-team slip', status: 'PUBLISHED', imageUrl: null, bookmakers: ['BETPAWA', 'SPORTYBET'], betpawaCode: 'BP99X', sportybetCode: 'SB77Y', validFrom: new Date(Date.now() - DAY).toISOString(), validUntil: until,
+      selections: [
+        row('Coastal Union', 'Namungo FC', { market: 'HANDICAP', pick: 'HOME', line: -1, odds: 2.4, bookmaker: 'BetPawa' }),
+        row('Dodoma Jiji', 'Tabora United', { market: 'DRAW_NO_BET', pick: 'AWAY', odds: 1.7, bookmaker: 'BetPawa' }),
+        row('Mashujaa FC', 'Pamba Jiji', { market: 'CORNERS', pick: 'OVER', line: 8.5, odds: 1.5, bookmaker: 'BetPawa' }),
+      ],
+    });
+    assert.equal(built.status, 201, JSON.stringify(built.body));
+    assert.equal(built.body.selections.length, 3);
+    assert.equal(built.body.selections[0].label, 'Coastal Union handicap (-1)');
+    assert.equal(built.body.selections[1].label, 'Tabora United (draw no bet)');
+    assert.equal(built.body.codes.betpawa, 'BP99X');
+    assert.equal(built.body.codes.sportybet, 'SB77Y');
+    assert.equal(built.body.totalOdds, 6.12, 'total odds from the rows');
+    const overview = await req('GET', '/cc/predictions/overview', manager);
+    assert.ok(overview.body.timeUp >= 1, 'the overview counts slips whose time is up');
+    const queue = await req('GET', '/cc/predictions/verification?filter=expired', manager);
+    assert.equal(queue.status, 200, JSON.stringify(queue.body));
+    assert.ok(queue.body.wholeSlips.some((p: { id: string }) => p.id === built.body.id), 'the slip waits under Time up');
+    assert.equal(queue.body.items.filter((s: { post: { id: string } }) => s.post.id === built.body.id).length, 3, 'with each of its rows');
+    const upcoming = await req('GET', '/public/predictions/feed?tab=upcoming');
+    assert.ok(!upcoming.body.slips.some((p: { id: string }) => p.id === built.body.id), 'a closed slip is not shown as upcoming');
+    assert.equal((await req('POST', `/cc/predictions/posts/${built.body.id}/settle`, manager, { status: 'WON' })).status, 200);
+    const after = await req('GET', '/cc/predictions/verification?filter=expired', manager);
+    assert.ok(!after.body.wholeSlips.some((p: { id: string }) => p.id === built.body.id), 'once checked it leaves the queue');
+    await req('POST', `/cc/predictions/posts/${built.body.id}/status`, manager, { status: 'ARCHIVED' });
   });
 
   test('admins see who viewed and who copied a slip; members do not', async () => {

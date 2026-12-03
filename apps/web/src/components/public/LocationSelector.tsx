@@ -1,6 +1,7 @@
 'use client';
 
 import { createPortal } from 'react-dom';
+import { touchScreen } from '@/lib/keyboard';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { COUNTRIES, slugify } from '@enhakkore/shared';
@@ -228,7 +229,7 @@ export function LocationSelector({
               <label className="mt-3 flex h-11 items-center gap-2 rounded-full border border-white/20 px-4">
                 <span aria-hidden className="text-white/60">⌕</span>
                 <span className="sr-only">{tab === 'country' ? 'Search country' : 'Search city'}</span>
-                <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'country' ? 'Search country…' : `Search city in ${chosen?.name ?? 'country'}…`} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/45" />
+                <input autoFocus={!touchScreen()} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === 'country' ? 'Search country…' : `Search city in ${chosen?.name ?? 'country'}…`} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-white/45" />
               </label>
             </div>
 

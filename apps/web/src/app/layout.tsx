@@ -79,7 +79,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="dns-prefetch" href={new URL(API_URL).origin} />
         <ApiWarmup />
         <KeyboardSafe />
-        <NavTrail />
+        <Suspense fallback={null}><NavTrail /></Suspense>
         <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
           <OnboardingGate />

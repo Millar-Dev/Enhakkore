@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { PREDICTION_MARKETS, PREDICTIONS_DISCLAIMER, SELECTION_STATUS_LABELS, marketSpec, type SelectionStatus } from '@enhakkore/shared';
+import { PREDICTION_MARKETS, PREDICTIONS_DISCLAIMER, SELECTION_STATUS_LABELS, marketSpec, selectionLabel, type SelectionStatus } from '@enhakkore/shared';
+import { SlipTicket, awaitingResult } from './SlipTicket';
+import { MarketPicker, TeamInput, blankPick, pickPayload, pickProblem, type PickValue } from './MarketPicker';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useQueryParam } from '@/lib/useApi';
@@ -322,6 +324,15 @@ export function AudienceChip({ post }: { post: PPost }) {
 /** A bet slip: screenshot, booking codes, odds and its progress. */
 export function SlipCard({ post }: { post: PPost }) {
   const { ref, mark } = useSlipSeen(post.id);
+  // Slips built from their matches show as a ticket; image-only slips keep their picture.
+  if (post.kind === 'SLIP' && post.selections.length && !post.imageUrl) {
+    return (
+      <li ref={ref} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="slip-card">
+        <Link href={`${PRED_BASE}/p/${post.id}`} onClick={mark} className="block p-2" aria-label={`Open bet slip: ${post.title}`}><SlipTicket post={post} compact /></Link>
+        <div className="px-3 pb-3"><Codes post={post} /><AudienceChip post={post} /></div>
+      </li>
+    );
+  }
   return (
     <li ref={ref} className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="slip-card">
       <div className="flex gap-3 p-3">
@@ -329,7 +340,7 @@ export function SlipCard({ post }: { post: PPost }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#16a34a]">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
-            <StatusChip status={post.outcome} small />
+            {awaitingResult(post) ? <span className="shrink-0 rounded-full bg-[#fef3c7] px-2 py-0.5 text-[0.66rem] font-bold text-[#92400e]">Awaiting result</span> : <StatusChip status={post.outcome} small />}
           </div>
           <p className="mt-1 text-[0.75rem] text-[#717171]">
             {post.selections.length ? `${post.selections.length} selection${post.selections.length === 1 ? '' : 's'}` : 'Slip'}
@@ -774,42 +785,51 @@ function TipCard({ tip, canEdit, onChange }: { tip: PPost; canEdit: boolean; onC
   );
 }
 
-const PICK_LABEL: Record<string, string> = { HOME: 'Home', DRAW: 'Draw', AWAY: 'Away', HOME_DRAW: 'Home or draw', AWAY_DRAW: 'Away or draw', HOME_AWAY: 'Home or away', OVER: 'Over', UNDER: 'Under', YES: 'Yes', NO: 'No', ANYTIME: 'Anytime', FIRST: 'First', LAST: 'Last', CUSTOM: 'Custom' };
-
 function TipForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
-  const [f, setF] = useState({ title: '', matchText: '', market: 'MATCH_RESULT', pick: 'HOME', line: '', label: '', odds: '', bookmaker: '', expiresAt: '', description: '' });
+  const [f, setF] = useState({ title: '', home: '', away: '', odds: '', bookmaker: 'BetPawa', expiresAt: '', description: '' });
+  const [pick, setPick] = useState<PickValue>(() => blankPick());
   const [busy, setBusy] = useState(false);
-  const spec = useMemo(() => marketSpec(f.market)!, [f.market]);
-  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v, ...(k === 'market' ? { pick: marketSpec(v)!.picks[0]!, line: '' } : {}) }));
+  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const words = selectionLabel({ market: pick.market, pick: pick.pick, line: pick.line === '' ? null : Number(pick.line), scope: pick.scope, playerName: pick.playerName, home: f.home.trim() || 'Home', away: f.away.trim() || 'Away' }) || pick.label;
   const submit = async () => {
+    if (!f.home.trim() || !f.away.trim()) return void tell('Choose or type both teams.');
+    const problem = pickProblem(pick);
+    if (problem) return void tell(problem);
     if (!f.expiresAt) return void tell('Set when the tip expires.');
     setBusy(true);
     try {
+      const match = `${f.home.trim()} vs ${f.away.trim()}`;
       await api.post('/community/predictions/tips', {
-        title: f.title, description: f.description || null, expiresAt: new Date(f.expiresAt).toISOString(),
-        selection: { matchText: f.matchText, market: f.market, pick: f.pick, line: f.line ? Number(f.line) : null, label: f.label || null, odds: f.odds ? Number(f.odds) : null, bookmaker: f.bookmaker || null, scope: 'MATCH' },
+        title: f.title.trim() || `${match}: ${words}`, description: f.description || null, expiresAt: new Date(f.expiresAt).toISOString(),
+        selection: { matchText: match, ...pickPayload(pick), label: words || null, odds: f.odds ? Number(f.odds) : null, bookmaker: f.odds ? f.bookmaker || null : null },
       });
       onDone();
     } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not publish the tip.'); } finally { setBusy(false); }
   };
   const input = 'h-11 w-full rounded-xl border border-[#ddd] bg-white px-3 text-sm';
   return (
-    <div className="space-y-2 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
+    <div className="space-y-3 rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5" data-testid="tip-form">
       <p className="text-sm font-extrabold">New official tip</p>
-      <input className={input} placeholder="Title (e.g. Late value on the derby)" value={f.title} onChange={(e) => set('title', e.target.value)} aria-label="Title" />
-      <input className={input} placeholder="Match (as it appears, e.g. Simba vs Yanga)" value={f.matchText} onChange={(e) => set('matchText', e.target.value)} aria-label="Match" />
-      <div className="grid grid-cols-2 gap-2">
-        <Select className={input} value={f.market} onChange={(e) => set('market', e.target.value)} aria-label="Market">{PREDICTION_MARKETS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select>
-        <Select className={input} value={f.pick} onChange={(e) => set('pick', e.target.value)} aria-label="Pick">{spec.picks.map((p) => <option key={p} value={p}>{PICK_LABEL[p]}</option>)}</Select>
+      <div>
+        <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-wide text-[#717171]">Teams</p>
+        <div className="flex items-center gap-2">
+          <TeamInput value={f.home} onChange={(n) => set('home', n)} placeholder="Home team" label="Home team" />
+          <span className="shrink-0 text-xs font-extrabold text-[#717171]">vs</span>
+          <TeamInput value={f.away} onChange={(n) => set('away', n)} placeholder="Away team" label="Away team" />
+        </div>
       </div>
-      {(f.pick === 'OVER' || f.pick === 'UNDER') && <input className={input} inputMode="decimal" placeholder={`Line (e.g. ${spec.lines?.[2] ?? 2.5})`} value={f.line} onChange={(e) => set('line', e.target.value)} aria-label="Line" />}
-      {(f.market === 'OTHER' || f.market === 'PLAYER_SCORE' || ['MATCH_RESULT', 'DOUBLE_CHANCE'].includes(f.market)) && <input className={input} placeholder={f.market === 'OTHER' ? 'Selection (required)' : 'Selection wording (e.g. Simba to win)'} value={f.label} onChange={(e) => set('label', e.target.value)} aria-label="Selection" />}
+      <MarketPicker home={f.home.trim()} away={f.away.trim()} value={pick} onChange={setPick} testid="tip-market" />
+      <p className="rounded-xl bg-[#f0f7f2] px-3 py-2 text-[0.82rem]"><span className="font-semibold text-[#717171]">Tip:</span> <b data-testid="tip-preview">{words || '…'}</b></p>
       <div className="grid grid-cols-2 gap-2">
-        <input className={input} inputMode="decimal" placeholder="Odds (optional)" value={f.odds} onChange={(e) => set('odds', e.target.value)} aria-label="Odds" />
-        <input className={input} placeholder="Bookmaker / source" value={f.bookmaker} onChange={(e) => set('bookmaker', e.target.value)} aria-label="Bookmaker" />
+        <input className={input} inputMode="decimal" placeholder="Odds (optional)" value={f.odds} onChange={(e) => set('odds', e.target.value.replace(/[^0-9.]/g, ''))} aria-label="Odds" />
+        <Select className={input} value={f.bookmaker} onChange={(e) => set('bookmaker', e.target.value)} aria-label="Bookmaker">{['BetPawa', 'SportyBet', 'Other'].map((b) => <option key={b} value={b}>{b}</option>)}</Select>
       </div>
       <label className="block text-xs font-semibold text-[#717171]">Expires<input type="datetime-local" className={`${input} mt-1`} value={f.expiresAt} onChange={(e) => set('expiresAt', e.target.value)} /></label>
-      <textarea className="min-h-20 w-full rounded-xl border border-[#ddd] p-3 text-sm" placeholder="Short analysis (optional)" value={f.description} onChange={(e) => set('description', e.target.value)} aria-label="Analysis" />
+      <details>
+        <summary className="cursor-pointer text-xs font-semibold text-[#717171]">Title and analysis (optional)</summary>
+        <input className={`${input} mt-2`} placeholder="Title (defaults to the match and tip)" value={f.title} onChange={(e) => set('title', e.target.value)} aria-label="Title" />
+        <textarea className="mt-2 min-h-20 w-full rounded-xl border border-[#ddd] p-3 text-sm" placeholder="Short analysis" value={f.description} onChange={(e) => set('description', e.target.value)} aria-label="Analysis" />
+      </details>
       <div className="flex gap-2"><button type="button" disabled={busy} onClick={submit} className="h-11 flex-1 rounded-full text-sm font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{busy ? 'Publishing…' : 'Publish tip'}</button><button type="button" onClick={onCancel} className="h-11 rounded-full bg-[#f2f2f2] px-4 text-sm font-bold">Cancel</button></div>
     </div>
   );
@@ -896,8 +916,9 @@ export function PredictionPostPage({ id }: { id: string }) {
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-10">
       <Hero title={post.title} blurb={post.kind === 'SLIP' ? 'Official bet slip' : post.kind === 'TIP' ? 'Official tip' : 'Official prediction'} />
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
+        {post.kind === 'SLIP' && post.selections.length > 0 && <SlipTicket post={post} />}
         <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
-          <div className="flex items-center gap-2"><span className="flex-1 text-sm text-[#717171]">Posted {when(post.publishedAt)}</span><StatusChip status={post.outcome} /></div>
+          <div className="flex items-center gap-2"><span className="flex-1 text-sm text-[#717171]">Posted {when(post.publishedAt)}</span>{awaitingResult(post) ? <span className="rounded-full bg-[#fef3c7] px-2.5 py-1 text-xs font-bold text-[#92400e]">Awaiting result</span> : <StatusChip status={post.outcome} />}</div>
           {post.totalOdds != null && <p className="mt-1 text-sm">Total odds <strong>{post.totalOdds.toFixed(2)}</strong>{post.stake != null ? ` · Stake ${post.currency ?? ''} ${post.stake.toLocaleString()}` : ''}</p>}
           <Progress p={post.progress} />
           <div className="mt-3"><Codes post={post} /></div>
@@ -906,7 +927,7 @@ export function PredictionPostPage({ id }: { id: string }) {
         </div>
         {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="h-72 w-full bg-white" />}
         {post.description && <p className="whitespace-pre-line rounded-2xl bg-white p-3 text-[0.88rem] text-[#484848] shadow-sm ring-1 ring-black/5">{post.description}</p>}
-        {post.selections.length > 0 && (
+        {post.selections.length > 0 && !(post.kind === 'SLIP' && !post.imageUrl) && (
           <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
             <h2 className="font-extrabold">Selections</h2>
             <ul className="mt-2 space-y-2">

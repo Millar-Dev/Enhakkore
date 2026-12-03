@@ -142,7 +142,7 @@ export function InterestsPicker() {
         {error && <p role="alert" className="mt-4 rounded-xl bg-[#3b1414] px-4 py-3 text-sm text-[#ffc4c4]">{error}</p>}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 bg-gradient-to-t from-[#0c0d10] via-[#0c0d10]/95 to-transparent px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="kb-hide fixed inset-x-0 bottom-0 bg-gradient-to-t from-[#0c0d10] via-[#0c0d10]/95 to-transparent px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-6">
         <div className="mx-auto max-w-xl">
           <button type="button" disabled={busy || chosen.length === 0} onClick={() => void done()} className={CONTINUE}>
             <span>{busy ? 'Saving…' : chosen.length ? `Continue · ${chosen.length} chosen` : 'Choose at least one'}</span>

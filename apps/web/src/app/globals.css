@@ -898,7 +898,15 @@ body:has(.zone) .site-footer {
 
 /* While the phone keyboard is open, the bottom bar steps aside. */
 html.kb-open .kb-hide {
-  display: none;
+  display: none !important;
+}
+/* Bottom sheets rise above the keyboard (where the browser does not resize
+   the page for it) and never grow taller than what is left on screen. */
+html.kb-open .fixed.inset-0.items-end {
+  padding-bottom: var(--kb, 0px);
+}
+html.kb-open .fixed.inset-0.items-end > * {
+  max-height: 100%;
 }
 input[type='search'] {
   scroll-margin-top: 4.5rem;

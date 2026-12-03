@@ -285,7 +285,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
       {/* Phones: the two actions always within reach. */}
       <div className="h-24 md:hidden" aria-hidden />
-      <div className="fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {!trip.isPast && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
         <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1f9d55] px-5 text-sm font-bold text-white ${trip.isPast ? 'flex-1' : ''}`}>
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp

@@ -233,7 +233,7 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 text-sm">
             {message ? <span className={message.tone === 'ok' ? 'font-semibold text-safari-700' : 'font-semibold text-danger'}>{message.text}</span> : dirty ? <span className="text-warning">Unsaved changes</span> : <Link href={`/admin/r/${resource.key}`} className="text-ink-muted">← All {resource.plural.toLowerCase()}</Link>}

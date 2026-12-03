@@ -1,6 +1,7 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskSheet';
+import { touchScreen } from '@/lib/keyboard';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -431,7 +432,7 @@ function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => v
       <div className="max-h-[80svh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <p className="text-center font-bold">Add members</p>
         <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) void add(q.trim()); }} className="mt-3 flex gap-2">
-          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
+          <input autoFocus={!touchScreen()} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
           <button className="h-11 rounded-full bg-[#25d366] px-4 text-sm font-bold text-white">Add</button>
         </form>
         {error && <p className="mt-2 text-sm text-[#c13515]">{error}</p>}
