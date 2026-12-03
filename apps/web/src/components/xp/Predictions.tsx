@@ -8,7 +8,8 @@ import { useSession } from '@/lib/session';
 import { useQueryParam } from '@/lib/useApi';
 import { tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
-import { Crest, Loading } from './LiveSports';
+import { Crest, Loading, NotConnected, StandingsTab, TeamsTab, type League } from './LiveSports';
+import { ScoresBoard } from './LiveScores';
 import { Chips, Hero, SearchPill } from './LeaguesHub';
 
 /**
@@ -291,10 +292,12 @@ export function useView(subjectType: 'POST' | 'MATCH' | 'TIPS' | 'FEED', id: str
 const TABS = [
   ['predictions', 'Predictions'],
   ['chat', 'Chat Community'],
+  ['centre', 'Match Centre'],
 ] as const;
+const TAB_ICON: Record<string, string> = { predictions: '🎯', chat: '💬', centre: '🏟️' };
 type HubTab = (typeof TABS)[number][0];
 
-export function PredictionsHub() {
+export function PredictionsHub({ leagues, connected }: { leagues: League[]; connected: boolean }) {
   const param = useQueryParam('tab');
   const [tab, setTabState] = useState<HubTab>('predictions');
   useEffect(() => { if (param && TABS.some(([k]) => k === param)) setTabState(param as HubTab); }, [param]);
@@ -305,20 +308,41 @@ export function PredictionsHub() {
   const [q, setQ] = useState('');
   return (
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
-      <Hero title="Predictions" blurb="Live and upcoming predictions by league, bet slips with booking codes, and the predictions chat.">
+      <Hero title="Predictions" blurb="Predictions by league, bet slips with booking codes, the predictions chat, and fixtures, tables and teams.">
         {tab === 'predictions' && <SearchPill value={q} onChange={setQ} placeholder="Search teams, leagues, picks…" />}
       </Hero>
       <nav className="sticky top-0 z-20 border-b border-black/5 bg-[#f6f7f6]/95 backdrop-blur" aria-label="Predictions sections">
-        <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2 px-4 py-2" role="tablist">
+        <div className="mx-auto grid max-w-3xl grid-cols-3 gap-1.5 px-4 py-2" role="tablist">
           {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`h-10 rounded-full px-3.5 text-[0.88rem] font-bold ${tab === k ? 'text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`} style={tab === k ? { background: GREEN } : undefined}>{k === 'chat' ? '💬 ' : '🎯 '}{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex min-h-10 items-center justify-center gap-1 rounded-full px-2 py-1 text-[0.78rem] font-bold leading-tight min-[400px]:text-[0.84rem] ${tab === k ? 'text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`} style={tab === k ? { background: GREEN } : undefined}><span aria-hidden>{TAB_ICON[k]}</span>{label}</button>
           ))}
         </div>
       </nav>
       <div className="mx-auto max-w-3xl px-4 pt-3">
         {tab === 'predictions' && <AdultGate><FeedTab q={q} /></AdultGate>}
         {tab === 'chat' && <AdultGate><ChatTab /></AdultGate>}
+        {tab === 'centre' && <MatchCentre leagues={leagues.filter((l) => l.level !== 'CUP')} connected={connected} />}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------- Match Centre ------------------------------- */
+
+const CENTRE_TABS: ['fixtures' | 'tables' | 'teams', string][] = [['fixtures', '📅 Fixtures & Results'], ['tables', '🏆 League Tables'], ['teams', '🛡️ Teams']];
+
+/** Fixtures and results, a table for every league (who leads), and teams — the Teams & Clubs screens. */
+function MatchCentre({ leagues, connected }: { leagues: League[]; connected: boolean }) {
+  const [sub, setSub] = useState<(typeof CENTRE_TABS)[number][0]>('fixtures');
+  return (
+    <div data-testid="match-centre">
+      <Chips options={CENTRE_TABS} value={sub} onChange={setSub} />
+      <div className="mt-3">
+        {sub === 'fixtures' && <ScoresBoard />}
+        {sub === 'tables' && (connected ? <StandingsTab leagues={leagues} /> : <NotConnected reason="League tables come from the live data service, which is not connected yet." />)}
+        {sub === 'teams' && (connected ? <TeamsTab leagues={leagues} /> : <NotConnected reason="Team lists come from the live data service, which is not connected yet." />)}
+      </div>
+      <Link href="/experiences/sports/clubs" className="mt-4 flex h-12 items-center justify-center rounded-2xl bg-white text-sm font-bold shadow-sm ring-1 ring-black/5">All leagues, competitions & statistics ›</Link>
     </div>
   );
 }
