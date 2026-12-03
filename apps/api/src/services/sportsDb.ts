@@ -1,0 +1,404 @@
+import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
+import { paidSportsDbKey } from './worldClubs';
+import type { Fixture, LeagueInfo, StandingRow } from './liveSports';
+
+/**
+ * Live sports from TheSportsDB (paid key, THESPORTSDB_KEY), in the same shapes
+ * the API-Football code gives, so pages do not change. Used while the paid key
+ * is set (see liveSports). Every answer is cached; nothing is ever invented:
+ * a failure becomes "not available" for the caller to say so.
+ */
+
+const V1 = 'https://www.thesportsdb.com/api/v1/json';
+const V2 = 'https://www.thesportsdb.com/api/v2/json';
+type Fetch = typeof fetch;
+let http: Fetch = (...args) => fetch(...args);
+/** Tests replace the network with recorded answers. */
+export function setSportsDbFetch(next: Fetch | null) {
+  http = next ?? ((...args) => fetch(...args));
+  cache.clear();
+  sent.length = 0;
+  leagueIds = null;
+}
+
+export class SportsDbUnavailable extends Error {}
+export let sportsDbProblem: string | null = null;
+
+const cache = new Map<string, { at: number; ttl: number; value: unknown }>();
+const sent: number[] = [];
+/** The plan allows 100 requests a minute: stay under it. */
+function allowance() {
+  const now = Date.now();
+  while (sent.length && now - sent[0]! > 60_000) sent.shift();
+  return sent.length < 90;
+}
+
+async function fetchJson<T>(url: string, cacheKey: string, ttl: number, headers: Record<string, string> = {}): Promise<T> {
+  const hit = cache.get(cacheKey);
+  if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  if (!allowance()) {
+    if (hit) return hit.value as T;
+    throw new SportsDbUnavailable('The live sports plan’s request allowance is used up for now. Try again shortly.');
+  }
+  sent.push(Date.now());
+  let r: Response;
+  try {
+    r = await http(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(15_000) });
+  } catch (error) {
+    if (hit) return hit.value as T;
+    throw new SportsDbUnavailable(`The live sports service did not answer (${(error as Error).message}).`);
+  }
+  if (!r.ok) {
+    sportsDbProblem = `${new Date().toISOString()} ${r.status} ${cacheKey.split('?')[0]}`;
+    if (hit) return hit.value as T;
+    throw new SportsDbUnavailable(`The live sports service answered ${r.status}.`);
+  }
+  const body = (await r.json().catch(() => null)) as T | null;
+  if (body === null) {
+    if (hit) return hit.value as T;
+    throw new SportsDbUnavailable('The live sports service sent an empty answer.');
+  }
+  if (cache.size > 800) cache.clear();
+  cache.set(cacheKey, { at: Date.now(), ttl, value: body });
+  return body;
+}
+
+/** A v1 call with the paid key (the key never appears in logs or errors). */
+function v1<T>(path: string, ttl: number) {
+  const key = paidSportsDbKey();
+  if (!key) throw new SportsDbUnavailable('Live sports data is not connected yet.');
+  return fetchJson<T>(`${V1}/${encodeURIComponent(key)}/${path}`, `v1/${path}`, ttl);
+}
+function v2<T>(path: string, ttl: number) {
+  const key = paidSportsDbKey();
+  if (!key) throw new SportsDbUnavailable('Live sports data is not connected yet.');
+  return fetchJson<T>(`${V2}/${path}`, `v2/${path}`, ttl, { 'X-API-KEY': key });
+}
+
+/* ------------------------------ Shapes ------------------------------ */
+
+export interface SdbEvent {
+  idEvent: string; strEvent?: string | null; strSport?: string | null; idLeague?: string | null; strLeague?: string | null; strLeagueBadge?: string | null;
+  idHomeTeam?: string | null; idAwayTeam?: string | null; strHomeTeam?: string | null; strAwayTeam?: string | null; strHomeTeamBadge?: string | null; strAwayTeamBadge?: string | null;
+  intHomeScore?: string | number | null; intAwayScore?: string | number | null; strTimestamp?: string | null; dateEvent?: string | null; strTime?: string | null; strEventTime?: string | null;
+  strStatus?: string | null; strProgress?: string | number | null; strVenue?: string | null; intRound?: string | number | null;
+}
+
+const num = (v: unknown) => (v === null || v === undefined || v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+const LIVE_RE = /^(1H|2H|HT|ET|BT|P|LIVE|IN PROGRESS|Q[1-4]|OT|P[1-3]|IN\d+|BREAK|HALFTIME|1ST HALF|2ND HALF|EXTRA TIME|PENALTIES|S[1-5])$/i;
+const DONE_RE = /^(FT|AET|PEN|AOT|AP|AW|MATCH FINISHED|FINISHED|FINAL|FT_PEN|AFTER OVER TIME|AFTER PENALTIES)$/i;
+const OFF_RE = /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|INT|INTERRUPTED|AWD|WO)$/i;
+
+function eventDate(e: SdbEvent) {
+  const ts = e.strTimestamp?.trim();
+  if (ts) return /[zZ]|[+-]\d\d:?\d\d$/.test(ts) ? new Date(ts).toISOString() : new Date(`${ts}Z`).toISOString();
+  if (e.dateEvent) return new Date(`${e.dateEvent}T${(e.strTime || e.strEventTime || '00:00:00').slice(0, 8)}Z`).toISOString();
+  return new Date().toISOString();
+}
+
+/** Our league for an event: by the saved id map, else by the league's name. */
+function slugFor(idLeague: string | null | undefined, name: string | null | undefined) {
+  const id = num(idLeague);
+  if (id !== null && leagueIds?.has(id)) return leagueIds.get(id)!;
+  if (name) for (const [slug, re] of Object.entries(LEAGUE_NAMES)) if (re.test(name)) return slug;
+  return null;
+}
+
+export function eventToFixture(e: SdbEvent, live = false): Fixture {
+  const status = String(e.strStatus ?? '').trim();
+  const progress = num(e.strProgress);
+  const isLive = live ? !DONE_RE.test(status) && !OFF_RE.test(status) : LIVE_RE.test(status) || (progress !== null && progress > 0 && !DONE_RE.test(status));
+  const finished = DONE_RE.test(status);
+  const homeScore = num(e.intHomeScore);
+  const awayScore = num(e.intAwayScore);
+  return {
+    id: Number(e.idEvent), date: eventDate(e),
+    status: finished ? 'FT' : isLive ? (status || 'LIVE') : OFF_RE.test(status) ? status : 'NS',
+    statusText: status || (finished ? 'Match Finished' : isLive ? 'In progress' : 'Not Started'),
+    minute: isLive ? progress : null, live: isLive, finished,
+    league: { id: num(e.idLeague) ?? 0, name: e.strLeague ?? '', logo: e.strLeagueBadge ?? '', slug: slugFor(e.idLeague, e.strLeague), round: e.intRound != null && e.intRound !== '' ? `Round ${e.intRound}` : null },
+    home: { id: num(e.idHomeTeam) ?? 0, name: e.strHomeTeam ?? '', logo: e.strHomeTeamBadge ?? '' },
+    away: { id: num(e.idAwayTeam) ?? 0, name: e.strAwayTeam ?? '', logo: e.strAwayTeamBadge ?? '' },
+    // A match that has not started has no score yet (the database may send 0 or empty).
+    score: finished || isLive ? { home: homeScore, away: awayScore } : { home: null, away: null },
+    venue: e.strVenue || null,
+  };
+}
+
+/* ------------------------------ Leagues ------------------------------ */
+
+/** How each followed competition is named in TheSportsDB. */
+const LEAGUE_NAMES: Record<string, RegExp> = {
+  'premier-league': /^English Premier League$/i,
+  bundesliga: /^German Bundesliga$/i,
+  'la-liga': /^Spanish La Liga$/i,
+  'serie-a': /^Italian Serie A$/i,
+  'ligue-1': /^French Ligue 1$/i,
+  'tanzania-premier-league': /^Tanzani\w* (Premier|Ligi Kuu)/i,
+  'kenyan-premier-league': /^Kenyan Premier/i,
+  'uganda-premier-league': /^Ugand\w* Premier/i,
+  'nigeria-premier-football-league': /^Nigeri\w* (Premier|Professional)/i,
+  'south-african-premiership': /^South African? (Premier|PSL)/i,
+  'caf-champions-league': /^CAF Champions League$/i,
+  'caf-confederation-cup': /^CAF Confederation/i,
+  'uefa-champions-league': /^UEFA Champions League$/i,
+  'uefa-europa-league': /^UEFA Europa League$/i,
+  'tff-championship': /^Tanzani\w* (Championship|First)/i,
+  'fa-cup': /^English FA Cup$/i,
+  'copa-del-rey': /^(Spanish )?Copa del Rey$/i,
+  'coppa-italia': /^(Italian )?Coppa Italia$/i,
+  'dfb-pokal': /^(German )?DFB.?Pokal$/i,
+  'coupe-de-france': /^(French )?Coupe de France$/i,
+  'tanzania-fa-cup': /^Tanzani\w* (FA Cup|Federation)/i,
+  'fifa-world-cup': /^FIFA World Cup$/i,
+  'africa-cup-of-nations': /^Africa(n)? Cup of Nations$/i,
+  'fifa-club-world-cup': /^FIFA Club World Cup$/i,
+};
+/** Well-known ids, used until the full list is read. */
+const KNOWN_IDS: Record<string, number> = { 'premier-league': 4328, bundesliga: 4331, 'la-liga': 4335, 'serie-a': 4332, 'ligue-1': 4334, 'uefa-champions-league': 4480, 'uefa-europa-league': 4481, 'fa-cup': 4482 };
+
+let leagueIds: Map<number, string> | null = null;
+/** Our competitions → TheSportsDB league ids (the full league list, read once a day). */
+async function ourLeagues() {
+  if (leagueIds && cache.has('v1/all_leagues.php')) return leagueIds;
+  const map = new Map<number, string>();
+  for (const [slug, id] of Object.entries(KNOWN_IDS)) map.set(id, slug);
+  try {
+    const all = await v1<{ leagues?: { idLeague: string; strLeague: string; strSport: string }[] | null }>('all_leagues.php', 86_400);
+    for (const l of all.leagues ?? []) {
+      if (l.strSport !== 'Soccer') continue;
+      for (const [slug, re] of Object.entries(LEAGUE_NAMES)) if (re.test(l.strLeague) && ![...map.values()].includes(slug)) map.set(Number(l.idLeague), slug);
+    }
+  } catch { /* the known ids still work */ }
+  leagueIds = map;
+  return map;
+}
+const idOf = (map: Map<number, string>, slug: string) => [...map.entries()].find(([, s]) => s === slug)?.[0] ?? null;
+
+interface SdbLeague { idLeague: string; strLeague: string; strCurrentSeason?: string | null; strBadge?: string | null; strLogo?: string | null }
+async function leagueRow(id: number) {
+  const r = await v1<{ leagues?: SdbLeague[] | null }>(`lookupleague.php?id=${id}`, 86_400);
+  return r.leagues?.[0] ?? null;
+}
+
+/** Same shape as the API-Football version; `season` is the start year of the current season. */
+export async function leagueInfo(slug: string): Promise<LeagueInfo & { seasonLabel?: string | null }> {
+  const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
+  if (!l) throw new SportsDbUnavailable('Unknown league.');
+  const id = idOf(await ourLeagues(), slug);
+  const base = { slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country };
+  if (!id) return { ...base, id: null, season: null, logo: null };
+  const row = await leagueRow(id).catch(() => null);
+  const label = row?.strCurrentSeason ?? null;
+  return { ...base, id, season: label ? Number(label.slice(0, 4)) || null : null, seasonLabel: label, logo: row?.strBadge ?? row?.strLogo ?? null };
+}
+
+export async function allLeagues() {
+  const out: LeagueInfo[] = [];
+  for (const l of FOOTBALL_LEAGUES) out.push(await leagueInfo(l.slug).catch(() => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, id: null, season: null, logo: null })));
+  return out;
+}
+
+/* ------------------------------ Fixtures ------------------------------ */
+
+/** Dates on the pages are East Africa time (UTC+3); TheSportsDB's days are UTC. */
+const EAT = 3 * 3600_000;
+const localDay = (iso: string) => new Date(new Date(iso).getTime() + EAT).toISOString().slice(0, 10);
+const shiftDay = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);
+
+async function eventsOnUtcDay(sport: string, day: string) {
+  const today = new Date().toISOString().slice(0, 10);
+  const ttl = day === today ? 30 : day < today ? 3600 : 600;
+  const r = await v1<{ events?: SdbEvent[] | null }>(`eventsday.php?d=${day}&s=${encodeURIComponent(sport)}`, ttl);
+  return r.events ?? [];
+}
+
+/** Every event on a local (EAT) day: that UTC day plus the evening before. */
+async function eventsOnLocalDay(sport: string, date: string) {
+  const [before, day] = await Promise.all([eventsOnUtcDay(sport, shiftDay(date, -1)).catch(() => [] as SdbEvent[]), eventsOnUtcDay(sport, date)]);
+  return [...before, ...day].filter((e) => localDay(eventDate(e)) === date);
+}
+
+async function liveSoccer(): Promise<SdbEvent[]> {
+  try {
+    const r = await v2<{ livescore?: SdbEvent[] | null; livescores?: SdbEvent[] | null }>('livescore/soccer', 20);
+    return r.livescore ?? r.livescores ?? [];
+  } catch {
+    // The day's list carries the live status too.
+    const today = localDay(new Date().toISOString());
+    return (await eventsOnLocalDay('Soccer', today)).filter((e) => eventToFixture(e).live);
+  }
+}
+
+export async function liveFixtures() {
+  const ours = await ourLeagues();
+  const rows = await liveSoccer();
+  return rows.map((e) => eventToFixture(e, true)).filter((f) => f.league.slug || ours.has(f.league.id)).filter((f) => f.live);
+}
+
+export async function fixturesOn(date: string, leagueSlug?: string) {
+  await ourLeagues();
+  const rows = (await eventsOnLocalDay('Soccer', date)).map((e) => eventToFixture(e));
+  return rows.filter((f) => f.league.slug && (!leagueSlug || f.league.slug === leagueSlug)).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/* ------------------------------ Standings ------------------------------ */
+
+interface SdbTableRow { intRank?: string | number; idTeam: string; strTeam: string; strBadge?: string | null; strTeamBadge?: string | null; intPlayed?: string | number; intWin?: string | number; intDraw?: string | number; intLoss?: string | number; intGoalsFor?: string | number; intGoalsAgainst?: string | number; intGoalDifference?: string | number; intPoints?: string | number; strForm?: string | null; strGroup?: string | null; strDescription?: string | null }
+
+function tableRows(rows: SdbTableRow[]): StandingRow[] {
+  return rows.map((r) => ({
+    rank: num(r.intRank) ?? 0, team: { id: Number(r.idTeam), name: r.strTeam, logo: r.strBadge ?? r.strTeamBadge ?? '' },
+    played: num(r.intPlayed) ?? 0, won: num(r.intWin) ?? 0, drawn: num(r.intDraw) ?? 0, lost: num(r.intLoss) ?? 0,
+    goalsFor: num(r.intGoalsFor) ?? 0, goalsAgainst: num(r.intGoalsAgainst) ?? 0, goalDifference: num(r.intGoalDifference) ?? 0, points: num(r.intPoints) ?? 0,
+    form: r.strForm || null, group: r.strGroup || '',
+  }));
+}
+function grouped(rows: StandingRow[], fallback: string) {
+  const by = new Map<string, StandingRow[]>();
+  for (const r of rows) by.set(r.group || fallback, [...(by.get(r.group || fallback) ?? []), r]);
+  return [...by.entries()].map(([name, list]) => ({ name, rows: list.sort((a, b) => a.rank - b.rank) }));
+}
+
+export async function standings(slug: string) {
+  const l = await leagueInfo(slug);
+  if (!l.id || !l.seasonLabel) return { league: l, groups: [] as { name: string; rows: StandingRow[] }[] };
+  const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${l.id}&s=${encodeURIComponent(l.seasonLabel)}`, 900);
+  return { league: l, groups: grouped(tableRows(r.table ?? []), l.name) };
+}
+
+export async function leagueOverview(slug: string) {
+  const l = await leagueInfo(slug);
+  if (!l.id) return { league: l, upcoming: [], results: [], teams: [] };
+  const [next, last, teams] = await Promise.all([
+    v1<{ events?: SdbEvent[] | null }>(`eventsnextleague.php?id=${l.id}`, 600).catch(() => ({ events: [] })),
+    v1<{ events?: SdbEvent[] | null }>(`eventspastleague.php?id=${l.id}`, 600).catch(() => ({ events: [] })),
+    v1<{ teams?: { idTeam: string; strTeam: string; strBadge?: string | null }[] | null }>(`lookup_all_teams.php?id=${l.id}`, 86_400).catch(() => ({ teams: [] })),
+  ]);
+  return {
+    league: l,
+    upcoming: (next.events ?? []).map((e) => eventToFixture(e)).sort((a, b) => a.date.localeCompare(b.date)),
+    results: (last.events ?? []).map((e) => eventToFixture(e)).sort((a, b) => b.date.localeCompare(a.date)),
+    teams: (teams.teams ?? []).map((t) => ({ id: Number(t.idTeam), name: t.strTeam, logo: t.strBadge ?? '' })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/* ------------------------------ Teams ------------------------------ */
+
+interface SdbTeamRow { idTeam: string; strTeam: string; strBadge?: string | null; strCountry?: string | null; intFormedYear?: string | null; strStadium?: string | null; strLocation?: string | null; idLeague?: string | null; strLeague?: string | null; idLeague2?: string | null; strLeague2?: string | null; idLeague3?: string | null; strLeague3?: string | null; idLeague4?: string | null; strLeague4?: string | null }
+
+export async function team(id: number) {
+  const ours = await ourLeagues();
+  const [info, next, last, players] = await Promise.all([
+    v1<{ teams?: SdbTeamRow[] | null }>(`lookupteam.php?id=${id}`, 86_400),
+    v1<{ events?: SdbEvent[] | null }>(`eventsnext.php?id=${id}`, 600).catch(() => ({ events: [] })),
+    v1<{ results?: SdbEvent[] | null; events?: SdbEvent[] | null }>(`eventslast.php?id=${id}`, 600).catch(() => ({ results: [] })),
+    v1<{ player?: { idPlayer: string; strPlayer: string; strPosition?: string | null; strNumber?: string | null; dateBorn?: string | null; strCutout?: string | null; strThumb?: string | null }[] | null }>(`lookup_all_players.php?id=${id}`, 86_400).catch(() => ({ player: [] })),
+  ]);
+  const t = info.teams?.[0];
+  if (!t) return null;
+  const comps = ([[t.idLeague, t.strLeague], [t.idLeague2, t.strLeague2], [t.idLeague3, t.strLeague3], [t.idLeague4, t.strLeague4]] as [string | null | undefined, string | null | undefined][])
+    .filter(([lid, name]) => lid && name)
+    .map(([lid, name]) => ({ id: Number(lid), name: name!, logo: '', slug: ours.get(Number(lid)) ?? slugFor(lid, name) }));
+  const age = (born?: string | null) => (born ? Math.floor((Date.now() - new Date(born).getTime()) / (365.25 * 86_400_000)) || null : null);
+  return {
+    team: { id: Number(t.idTeam), name: t.strTeam, logo: t.strBadge ?? '', country: t.strCountry ?? '', founded: num(t.intFormedYear), venue: [t.strStadium, t.strLocation].filter(Boolean).join(', ') || null },
+    competitions: comps,
+    upcoming: (next.events ?? []).map((e) => eventToFixture(e)),
+    results: ((last as { results?: SdbEvent[] | null }).results ?? (last as { events?: SdbEvent[] | null }).events ?? []).map((e) => eventToFixture(e)).sort((a, b) => b.date.localeCompare(a.date)),
+    squad: (players.player ?? []).filter((p) => p.strPosition !== 'Manager' && p.strPosition !== 'Coach').map((p) => ({ id: Number(p.idPlayer), name: p.strPlayer, age: age(p.dateBorn), number: num(p.strNumber), position: p.strPosition ?? '', photo: p.strCutout ?? p.strThumb ?? '' })),
+  };
+}
+
+export async function searchTeams(q: string) {
+  if (q.trim().length < 3) return [];
+  const r = await v1<{ teams?: SdbTeamRow[] | null }>(`searchteams.php?t=${encodeURIComponent(q.trim())}`, 86_400);
+  return (r.teams ?? []).slice(0, 20).map((t) => ({ id: Number(t.idTeam), name: t.strTeam, logo: t.strBadge ?? '', country: t.strCountry ?? '' }));
+}
+
+/* ------------------------------ Match detail ------------------------------ */
+
+export async function matchDetail(id: number) {
+  await ourLeagues();
+  const ev = await v1<{ events?: SdbEvent[] | null }>(`lookupevent.php?id=${id}`, 15);
+  const e = ev.events?.[0];
+  if (!e) return null;
+  const fixture = eventToFixture(e);
+  const [timeline, lineup, stats] = await Promise.all([
+    v1<{ timeline?: { strTimeline?: string | null; strTimelineDetail?: string | null; strHome?: string | null; strPlayer?: string | null; strAssist?: string | null; intTime?: string | number | null; idTeam?: string | null; strTeam?: string | null }[] | null }>(`lookuptimeline.php?id=${id}`, 30).catch(() => ({ timeline: [] })),
+    v1<{ lineup?: { strPlayer: string; strPosition?: string | null; strHome?: string | null; strSubstitute?: string | null; intSquadNumber?: string | number | null }[] | null }>(`lookuplineup.php?id=${id}`, 300).catch(() => ({ lineup: [] })),
+    v1<{ eventstats?: { strStat: string; intHome?: string | number | null; intAway?: string | number | null }[] | null }>(`lookupeventstats.php?id=${id}`, 60).catch(() => ({ eventstats: [] })),
+  ]);
+  const sideOf = (home?: string | null) => (String(home).toLowerCase() === 'yes' ? fixture.home : fixture.away);
+  const typeOf = (t?: string | null) => (/goal/i.test(t ?? '') ? 'Goal' : /card/i.test(t ?? '') ? 'Card' : /sub/i.test(t ?? '') ? 'subst' : t ?? '');
+  const events = (timeline.timeline ?? []).map((x) => {
+    const side = sideOf(x.strHome);
+    return { minute: num(x.intTime), extra: null, teamId: num(x.idTeam) ?? side.id, team: x.strTeam ?? side.name, player: x.strPlayer ?? null, assist: x.strAssist || null, type: typeOf(x.strTimeline), detail: x.strTimelineDetail ?? x.strTimeline ?? '' };
+  });
+  const lineups = [fixture.home, fixture.away].map((side, i) => {
+    const mine = (lineup.lineup ?? []).filter((p) => (String(p.strHome).toLowerCase() === 'yes') === (i === 0));
+    const player = (p: (typeof mine)[number]) => ({ name: p.strPlayer, number: num(p.intSquadNumber), pos: p.strPosition ?? null });
+    return { teamId: side.id, team: side.name, logo: side.logo, formation: null, coach: null, startXI: mine.filter((p) => String(p.strSubstitute).toLowerCase() !== 'yes').map(player), substitutes: mine.filter((p) => String(p.strSubstitute).toLowerCase() === 'yes').map(player) };
+  }).filter((l) => l.startXI.length || l.substitutes.length);
+  const rows = stats.eventstats ?? [];
+  const statistics = rows.length ? [
+    { teamId: fixture.home.id, team: fixture.home.name, items: rows.map((s) => ({ type: s.strStat, value: s.intHome ?? null })) },
+    { teamId: fixture.away.id, team: fixture.away.name, items: rows.map((s) => ({ type: s.strStat, value: s.intAway ?? null })) },
+  ] : [];
+  return { fixture, events, lineups, statistics };
+}
+
+/* ------------------------------ Other sports ------------------------------ */
+
+/** Our sport keys → TheSportsDB's sport names and the followed leagues (by name). */
+export const SDB_SPORTS: Record<string, { sport: string; leagues: Record<string, RegExp> }> = {
+  basketball: { sport: 'Basketball', leagues: { nba: /^NBA$/i, euroleague: /^EuroLeague( Basketball)?$/i, bal: /^Basketball Africa League$/i } },
+  volleyball: { sport: 'Volleyball', leagues: { 'volleyball-nations-league': /Nations League/i, superlega: /SuperLega/i } },
+  rugby: { sport: 'Rugby', leagues: { 'six-nations': /Six Nations/i, 'rugby-championship': /^The Rugby Championship|^Rugby Championship/i, 'premiership-rugby': /Premiership Rugby/i, urc: /United Rugby Championship/i } },
+  hockey: { sport: 'Ice Hockey', leagues: { nhl: /^NHL$/i, khl: /^KHL$/i } },
+  handball: { sport: 'Handball', leagues: { 'ehf-champions-league': /EHF Champions League/i } },
+  baseball: { sport: 'Baseball', leagues: { mlb: /^MLB$/i } },
+  'american-football': { sport: 'American Football', leagues: { nfl: /^NFL$/i } },
+};
+const sportSlug = (sport: string, name?: string | null) => (name ? Object.entries(SDB_SPORTS[sport]?.leagues ?? {}).find(([, re]) => re.test(name))?.[0] ?? null : null);
+
+export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
+  const conf = SDB_SPORTS[sport];
+  if (!conf) throw new SportsDbUnavailable('Unknown sport.');
+  const rows = await eventsOnLocalDay(conf.sport, date);
+  return rows
+    .map((e) => ({ ...eventToFixture(e), sport }))
+    .map((f) => ({ ...f, league: { ...f.league, slug: sportSlug(sport, f.league.name) } }))
+    .filter((f) => (opts.league ? f.league.slug === opts.league : opts.all || f.league.slug))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export async function sportLive(sport: string) {
+  return (await sportGamesOn(sport, localDay(new Date().toISOString()), { all: true })).filter((g) => g.live);
+}
+
+async function sportLeagueIds(sport: string) {
+  const conf = SDB_SPORTS[sport]!;
+  const all = await v1<{ leagues?: { idLeague: string; strLeague: string; strSport: string }[] | null }>('all_leagues.php', 86_400).catch(() => ({ leagues: [] }));
+  const map = new Map<string, { id: number; name: string }>();
+  for (const l of all.leagues ?? []) {
+    if (l.strSport !== conf.sport) continue;
+    const slug = sportSlug(sport, l.strLeague);
+    if (slug && !map.has(slug)) map.set(slug, { id: Number(l.idLeague), name: l.strLeague });
+  }
+  return map;
+}
+
+export async function sportLeagues(sport: string) {
+  const ids = await sportLeagueIds(sport);
+  return Object.keys(SDB_SPORTS[sport]!.leagues).map((slug) => ({ slug, name: ids.get(slug)?.name ?? slug, id: ids.get(slug)?.id ?? null }));
+}
+
+export async function sportStandings(sport: string, slug: string) {
+  const l = (await sportLeagueIds(sport)).get(slug);
+  if (!l) return { groups: [] };
+  const row = await leagueRow(l.id).catch(() => null);
+  if (!row?.strCurrentSeason) return { groups: [] };
+  const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${l.id}&s=${encodeURIComponent(row.strCurrentSeason)}`, 900);
+  return { groups: grouped(tableRows(r.table ?? []), l.name).map((g) => ({ name: g.name, rows: g.rows.map((x) => ({ rank: x.rank, team: x.team, played: x.played, won: x.won, drawn: x.drawn, lost: x.lost, goalDifference: x.goalDifference, points: x.points, form: x.form })) })) };
+}

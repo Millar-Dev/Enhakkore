@@ -1,5 +1,7 @@
 import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
+import * as sdb from './sportsDb';
+import { paidSportsDbKey } from './worldClubs';
 
 /**
  * Live football data for Teams & Clubs: live scores, fixtures, results,
@@ -27,7 +29,17 @@ export function setSportsFetch(next: Fetch | null) {
   lastLeague.clear();
   lastProblem = null;
 }
-export const sportsConnected = () => !!process.env.API_FOOTBALL_KEY;
+/** TheSportsDB (paid key) is used when its key is set, unless SPORTS_PROVIDER=api-football. */
+export const usingSportsDb = () => !!paidSportsDbKey() && process.env.SPORTS_PROVIDER !== 'api-football';
+export const sportsProvider = () => (usingSportsDb() ? 'TheSportsDB' : 'API-Football');
+export const sportsConnected = () => usingSportsDb() || !!process.env.API_FOOTBALL_KEY;
+/** Runs the TheSportsDB version, turning its failures into the usual "not available". */
+async function viaSdb<T>(run: () => Promise<T>): Promise<T> {
+  try { return await run(); } catch (error) {
+    if (error instanceof sdb.SportsDbUnavailable) throw new SportsUnavailable(error.message);
+    throw error;
+  }
+}
 
 export class SportsUnavailable extends Error {}
 
@@ -70,7 +82,7 @@ export async function providerGet<T>(path: string, ttlSeconds: number, base = BA
   return get<T>(path, ttlSeconds, base);
 }
 async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
-  if (!sportsConnected()) throw new SportsUnavailable('Live sports data is not connected yet.');
+  if (!process.env.API_FOOTBALL_KEY) throw new SportsUnavailable('Live sports data is not connected yet.');
   const key = `${base}${path}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
@@ -119,7 +131,8 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
  * count against the plan): logged so a missing or paused key shows in the logs.
  */
 export async function logSportsStatus() {
-  if (!sportsConnected()) { console.warn('[sports] API_FOOTBALL_KEY is not set: Teams & Clubs has no live data.'); return; }
+  if (usingSportsDb()) { console.log('[sports] live scores, fixtures and standings from TheSportsDB (paid key)'); return; }
+  if (!process.env.API_FOOTBALL_KEY) { console.warn('[sports] API_FOOTBALL_KEY is not set: Teams & Clubs has no live data.'); return; }
   try {
     const r = await http(`${BASE}/status`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
     const b = (await r.json().catch(() => ({}))) as { response?: { subscription?: { plan?: string; active?: boolean; end?: string }; requests?: { current?: number; limit_day?: number } }; errors?: unknown };
@@ -169,6 +182,7 @@ async function storedInfo() {
 }
 
 export async function leagueInfo(slug: string): Promise<LeagueInfo> {
+  if (usingSportsDb()) return viaSdb(() => sdb.leagueInfo(slug));
   const l = FOOTBALL_LEAGUES.find((x) => x.slug === slug);
   if (!l) throw new SportsUnavailable('Unknown league.');
   const saved = (await storedInfo())[slug];
@@ -193,6 +207,7 @@ export async function leagueInfo(slug: string): Promise<LeagueInfo> {
 
 /** One league after another, so the plan's per-minute limit is respected. */
 export async function allLeagues() {
+  if (usingSportsDb()) return viaSdb(() => sdb.allLeagues());
   const out: LeagueInfo[] = [];
   for (let i = 0; i < FOOTBALL_LEAGUES.length; i += 1) {
     const batch = FOOTBALL_LEAGUES.slice(i, i + 1);
@@ -239,7 +254,7 @@ async function ourLeagueIds() {
 }
 let lookingUp = false;
 async function lookUpMissing(have: Map<number, string>) {
-  if (lookingUp || !sportsConnected()) return;
+  if (lookingUp || !process.env.API_FOOTBALL_KEY) return;
   const known = new Set(have.values());
   const missing = FOOTBALL_LEAGUES.filter((l) => !known.has(l.slug));
   if (!missing.length) return;
@@ -249,6 +264,7 @@ async function lookUpMissing(have: Map<number, string>) {
 
 /** Live matches in the followed competitions (refreshed every minute). */
 export async function liveFixtures() {
+  if (usingSportsDb()) return viaSdb(() => sdb.liveFixtures());
   const ours = await ourLeagueIds();
   const rows = await get<ProviderFixture[]>('/fixtures?live=all', 12);
   return rows.filter((f) => ours.has(f.league.id)).map((f) => toFixture(f, ours));
@@ -256,6 +272,7 @@ export async function liveFixtures() {
 
 /** All fixtures on a day (one request), filtered to the followed competitions. */
 export async function fixturesOn(date: string, leagueSlug?: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug));
   const ours = await ourLeagueIds();
   const today = new Date().toISOString().slice(0, 10);
   const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 20 : date < today ? 3600 : 600);
@@ -269,6 +286,7 @@ interface ProviderStanding { rank: number; team: { id: number; name: string; log
 export interface StandingRow { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalsFor: number; goalsAgainst: number; goalDifference: number; points: number; form: string | null; group: string }
 
 export async function standings(slug: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.standings(slug));
   const l = await leagueInfo(slug);
   if (!l.id || !l.season) return { league: l, groups: [] as { name: string; rows: StandingRow[] }[] };
   const data = await get<{ league: { standings: ProviderStanding[][] } }[]>(`/standings?league=${l.id}&season=${l.season}`, 900);
@@ -281,6 +299,7 @@ export async function standings(slug: string) {
 
 /** A competition's page: next fixtures, latest results, standings and teams. */
 export async function leagueOverview(slug: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.leagueOverview(slug));
   const l = await leagueInfo(slug);
   if (!l.id || !l.season) return { league: l, upcoming: [], results: [], teams: [] };
   const ours = await ourLeagueIds();
@@ -300,6 +319,7 @@ export async function leagueOverview(slug: string) {
 /* ---------------------------------- Teams --------------------------------- */
 
 export async function team(id: number) {
+  if (usingSportsDb()) return viaSdb(() => sdb.team(id));
   const ours = await ourLeagueIds();
   const [info, next, last, squad, comps] = await Promise.all([
     get<{ team: { id: number; name: string; logo: string; country: string; founded: number | null; code: string | null }; venue: { name: string | null; city: string | null; capacity: number | null } }[]>(`/teams?id=${id}`, 86_400),
@@ -321,6 +341,7 @@ export async function team(id: number) {
 
 /** Search teams by name (3+ letters). */
 export async function searchTeams(q: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.searchTeams(q));
   if (q.trim().length < 3) return [];
   const rows = await get<{ team: { id: number; name: string; logo: string; country: string } }[]>(`/teams?search=${encodeURIComponent(q.trim())}`, 86_400);
   return rows.slice(0, 20).map((r) => ({ id: r.team.id, name: r.team.name, logo: r.team.logo, country: r.team.country }));
@@ -336,6 +357,7 @@ interface ProviderDetail extends ProviderFixture {
 
 /** One football match as it happens: score, minute, goals, cards and substitutions, lineups and statistics. */
 export async function matchDetail(id: number) {
+  if (usingSportsDb()) return viaSdb(() => sdb.matchDetail(id));
   const ours = await ourLeagueIds();
   const rows = await get<ProviderDetail[]>(`/fixtures?id=${id}&timezone=Africa/Dar_es_Salaam`, 15);
   const f = rows[0];
@@ -403,6 +425,7 @@ function gameOut(g: ProviderGame, sport: string, slugOf: Map<number, string>): F
 
 /** A day of games in another sport (followed leagues first; all games when `all`). */
 export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
+  if (usingSportsDb()) return viaSdb(() => sdb.sportGamesOn(sport, date, opts));
   const conf = OTHER_SPORTS[sport];
   if (!conf) throw new SportsUnavailable('Unknown sport.');
   const ours = await sportLeagueIds(sport);
@@ -413,11 +436,13 @@ export async function sportGamesOn(sport: string, date: string, opts: { all?: bo
 }
 
 export async function sportLive(sport: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.sportLive(sport));
   const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
   return (await sportGamesOn(sport, today, { all: true })).filter((g) => g.live);
 }
 
 export async function sportLeagues(sport: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.sportLeagues(sport));
   const conf = OTHER_SPORTS[sport]!;
   const ours = await sportLeagueIds(sport).catch(() => new Map<number, string>());
   return conf.leagues.map((l) => ({ slug: l.slug, name: l.search, id: [...ours.entries()].find(([, s]) => s === l.slug)?.[0] ?? null }));
@@ -425,6 +450,7 @@ export async function sportLeagues(sport: string) {
 
 /** Standings for another sport's followed league (current season). */
 export async function sportStandings(sport: string, slug: string) {
+  if (usingSportsDb()) return viaSdb(() => sdb.sportStandings(sport, slug));
   const conf = OTHER_SPORTS[sport]!;
   const ours = await sportLeagueIds(sport);
   const id = [...ours.entries()].find(([, s]) => s === slug)?.[0];
