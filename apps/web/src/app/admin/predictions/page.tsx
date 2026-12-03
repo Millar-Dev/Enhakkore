@@ -8,6 +8,9 @@ import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShel
 import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
 import { SlipBuilder } from '@/components/admin/SlipBuilder';
+import { SimpleSlipBuilder } from '@/components/admin/SimpleSlipBuilder';
+import { ImagePick } from '@/components/admin/ImagePick';
+import { SlipSettlement } from '@/components/admin/SlipSettlement';
 import { AudienceChip, Codes, StatusChip, when, type PPost, type PSelection } from '@/components/xp/Predictions';
 import { can } from '@/lib/admin';
 import { ApiError, api } from '@/lib/api';
@@ -27,6 +30,7 @@ const TABS = [
   { key: 'overview', label: 'Overview' },
   { key: 'publish', label: '+ Publish' },
   { key: 'posts', label: 'Posts' },
+  { key: 'settlement', label: 'Bet Slip Settlement' },
   { key: 'verify', label: 'Results verification' },
   { key: 'analytics', label: 'Analytics' },
 ] as const;
@@ -51,33 +55,13 @@ export default function AdminPredictionsPage() {
       {tab === 'overview' && <OverviewTab onTab={setTab} />}
       {tab === 'publish' && <Publish onDone={() => setTab('posts')} />}
       {tab === 'posts' && <Posts />}
+      {tab === 'settlement' && <SlipSettlement />}
       {tab === 'verify' && <Verification />}
       {tab === 'analytics' && <Analytics />}
     </AdminShell>
   );
 }
 
-function ImagePick({ value, onChange, label = 'Image (optional)' }: { value: string; onChange: (url: string) => void; label?: string }) {
-  const ref = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  return (
-    <div>
-      <input ref={ref} type="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif" onChange={async (e) => {
-        const file = e.target.files?.[0];
-        e.target.value = '';
-        if (!file) return;
-        if (!file.type.startsWith('image/') && !/\.(heic|heif)$/i.test(file.name)) return void tell('Choose an image file.');
-        if (file.size > 10 * 1024 * 1024) return void tell('The image is larger than 10 MB.');
-        try { const r = await uploadFile('PREDICTION_IMAGE', file, (f) => setBusy(`${Math.round(f * 100)}%`)); if (r.url) onChange(r.url); } catch (err) { void tell(errorText(err, 'Could not upload the image.')); } finally { setBusy(null); }
-      }} />
-      <div className="flex items-center gap-2">
-        {value && <img src={value} alt="" className="h-14 w-14 rounded-lg object-cover" />}
-        <button type="button" className={btn.small} onClick={() => ref.current?.click()} disabled={!!busy}>{busy ? `Uploading ${busy}` : value ? 'Replace image' : label}</button>
-        {value && <button type="button" className={btn.smallDanger} onClick={() => onChange('')}>Remove</button>}
-      </div>
-    </div>
-  );
-}
 
 /* ------------------------------- Fixture picker ------------------------------- */
 
@@ -125,6 +109,38 @@ function FixturePicker({ onPick }: { onPick: (f: Fx) => void }) {
   );
 }
 
+/* ------------------------------- Who can see Predictions ------------------------------- */
+
+/** Predictions are open to everyone; an admin may turn on an age limit and choose the age. */
+function AccessPanel() {
+  const { user } = useSession();
+  const { data, error } = useApi<{ ageGate: boolean; minAge: number }>('/cc/predictions/access');
+  const [v, setV] = useState<{ ageGate: boolean; minAge: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (data) setV(data); }, [data]);
+  const editable = can(user, 'predictions.publish');
+  const save = async (next: { ageGate: boolean; minAge: number }) => {
+    setBusy(true);
+    try { setV(await api.put<{ ageGate: boolean; minAge: number }>('/cc/predictions/access', next)); void tell(next.ageGate ? `Age limit on: ${next.minAge}+ only.` : 'Predictions are open to everyone.'); } catch (e) { void tell(errorText(e, 'Could not save.')); } finally { setBusy(false); }
+  };
+  return (
+    <Panel title="Who can see Predictions">
+      {error ? <p className="text-sm text-danger">{error}</p> : !v ? <p className="text-sm">Loading…</p> : (
+        <div className="space-y-2" data-testid="access-panel">
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" className="h-4 w-4" checked={v.ageGate} disabled={!editable || busy} onChange={(e) => void save({ ...v, ageGate: e.target.checked })} data-testid="age-gate" />
+            Age limit {v.ageGate ? 'on' : 'off'}
+          </label>
+          <label className="flex items-center gap-2 text-sm">Minimum age
+            <Select className="field w-28" aria-label="Minimum age" value={String(v.minAge)} disabled={!editable || busy} onChange={(e) => void save({ ...v, minAge: Number(e.target.value) })}>{[13, 16, 18, 21, 25].map((a) => <option key={a} value={a}>{a}+</option>)}</Select>
+          </label>
+          <p className="text-xs text-ink-muted">{v.ageGate ? `Visitors confirm they are ${v.minAge}+ before seeing predictions, bet slips and the chat; signed-in members younger than ${v.minAge} (by their date of birth) are kept out.` : 'Anyone can see predictions, bet slips and the chat. Turn the age limit on to restrict them.'}{!editable && ' Changing this needs the publish permission.'}</p>
+        </div>
+      )}
+    </Panel>
+  );
+}
+
 /* ------------------------------- Overview ------------------------------- */
 
 function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
@@ -148,12 +164,13 @@ function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
         </div>
         <p className="mt-2 text-xs text-ink-muted">All-time: {data.views.allTime.views.toLocaleString()} views by {data.views.allTime.viewers.toLocaleString()} people. Refreshes within 30 minutes are not counted again.</p>
       </Panel>
+      <AccessPanel />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tile('Published slips', count('SLIP', 'PUBLISHED'), 'posts')}
         {tile('Published predictions', count('PREDICTION', 'PUBLISHED'), 'posts')}
         {tile('Active tips', count('TIP', 'PUBLISHED'), 'posts')}
         {tile('Drafts', count('SLIP', 'DRAFT') + count('PREDICTION', 'DRAFT'), 'posts')}
-        {tile('Slips time up — check result', data.timeUp ?? 0, 'verify')}
+        {tile('Bet slips awaiting verification', data.timeUp ?? 0, 'settlement')}
         {tile('Pending selections', data.pendingSelections, 'verify')}
         {tile('Results to check', data.proposals, 'verify')}
         {tile('Under review', data.underReview, 'verify')}
@@ -302,21 +319,23 @@ const COMMON_LEAGUES = ['NBC Premier League', 'Premier League', 'LaLiga', 'Serie
 
 /* ------------------------------- Publish (three ways) ------------------------------- */
 
-type Way = 'builder' | 'image' | 'fixture' | 'manual';
+type Way = 'simple' | 'image' | 'fixture' | 'builder' | 'manual';
+/** Four standalone ways to publish a bet slip (the admin picks one), then a single-match prediction. */
 const WAYS: { key: Way; icon: string; title: string; body: string }[] = [
-  { key: 'builder', icon: '🎟️', title: 'Build a bet slip', body: 'Date, Team vs Team, market, option and odds — shown like a BetPawa slip.' },
-  { key: 'image', icon: '📷', title: 'Upload bet slip image', body: 'The slip screenshot with its booking codes and dates.' },
-  { key: 'fixture', icon: '📋', title: 'Pick from fixtures', body: 'Choose real matches from the sports data, then add picks.' },
-  { key: 'manual', icon: '✍️', title: 'One match prediction', body: 'Type Team vs Team, then add picks with analysis.' },
+  { key: 'simple', icon: '🧾', title: '1 · Build a bet slip', body: 'Date, Team vs Team, market, option and odds, row by row.' },
+  { key: 'image', icon: '📷', title: '2 · Upload Bet Slip', body: 'The slip screenshot with its booking codes and dates.' },
+  { key: 'fixture', icon: '📋', title: '3 · Pick from fixtures', body: 'Choose real matches from the sports data, then add picks.' },
+  { key: 'builder', icon: '🎟️', title: '4 · Create Bet Slip', body: 'Every bookmaker market (1X2, HT/FT, handicaps, correct score, corners…); odds and codes typed in.' },
+  { key: 'manual', icon: '✍️', title: 'One match prediction', body: 'Not a slip: type Team vs Team, then add picks with analysis.' },
 ];
 
 const localNow = (addHours = 0) => { const d = new Date(Date.now() + addHours * 3600_000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
 
 function Publish({ onDone }: { onDone: () => void }) {
-  const [way, setWay] = useState<Way | null>('builder');
+  const [way, setWay] = useState<Way | null>('simple');
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" role="tablist" aria-label="How to publish">
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-5" role="tablist" aria-label="How to publish">
         {WAYS.map((w) => (
           <button key={w.key} type="button" role="tab" aria-selected={way === w.key} data-testid={`way-${w.key}`} onClick={() => setWay(w.key)} className={`rounded-2xl p-4 text-left shadow-sm ring-1 transition ${way === w.key ? 'bg-safari-50 ring-2 ring-safari-600' : 'bg-white ring-black/5 hover:ring-black/20'}`}>
             <span aria-hidden className="text-2xl">{w.icon}</span>
@@ -325,7 +344,7 @@ function Publish({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
-      {way === 'builder' ? <SlipBuilder onDone={onDone} /> : way && <Composer key={way} way={way} onDone={onDone} />}
+      {way === 'builder' ? <SlipBuilder onDone={onDone} /> : way === 'simple' ? <SimpleSlipBuilder onDone={onDone} /> : way && <Composer key={way} way={way} onDone={onDone} />}
       <datalist id="pred-leagues">{COMMON_LEAGUES.map((l) => <option key={l} value={l} />)}</datalist>
     </div>
   );
@@ -551,7 +570,7 @@ const SETTLE_OPTIONS = ['WON', 'LOST', 'VOID', 'POSTPONED', 'UNDER_REVIEW'] as c
 
 function Verification() {
   const { user } = useSession();
-  const [filter, setFilter] = useState<'expired' | 'proposed' | 'pending' | 'review' | 'settled' | 'all'>('expired');
+  const [filter, setFilter] = useState<'expired' | 'proposed' | 'pending' | 'review' | 'settled' | 'all'>('proposed');
   const { data, error, reload } = useApi<VData>(`/cc/predictions/verification?filter=${filter}`);
   const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<{ waitingForReview?: boolean } | unknown>) => {
@@ -567,7 +586,7 @@ function Verification() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {(['expired', 'proposed', 'pending', 'review', 'settled', 'all'] as const).map((k) => <button key={k} type="button" data-testid={`vf-${k}`} className={`chip ${filter === k ? 'chip-active' : ''}`} onClick={() => setFilter(k)}>{{ expired: '⏰ Time up', proposed: 'Proposed from data', pending: 'Waiting', review: 'Under review', settled: 'Settled', all: 'All' }[k]}</button>)}
+        {(['proposed', 'pending', 'review', 'settled', 'all'] as const).map((k) => <button key={k} type="button" data-testid={`vf-${k}`} className={`chip ${filter === k ? 'chip-active' : ''}`} onClick={() => setFilter(k)}>{{ expired: '⏰ Time up', proposed: 'Proposed from data', pending: 'Waiting', review: 'Under review', settled: 'Settled', all: 'All' }[k]}</button>)}
         {can(user, 'predictions.edit') && <button type="button" disabled={busy} className={btn.small} onClick={() => run(async () => { const r = await api.post<{ settled?: number; checked?: number; unavailable?: number }>('/cc/predictions/check-results', {}); void tell(`Checked ${r.checked ?? 0} selection(s): ${r.settled ?? 0} settled automatically from the live data${r.unavailable ? `, ${r.unavailable} need a person` : ''}.`); })}>Check finished matches now</button>}
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}

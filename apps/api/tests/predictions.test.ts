@@ -344,7 +344,9 @@ describe('sports predictions', () => {
     const bad = await req('POST', '/cc/predictions/slips', manager, { title: 'Bad handicap', status: 'PUBLISHED', selections: [row('Coastal Union', 'Namungo FC', { market: 'HANDICAP', pick: 'HOME', line: 0 })] });
     assert.equal(bad.status, 400, 'a handicap needs a whole, non-zero line');
     assert.equal((await req('POST', '/cc/predictions/slips', manager, { title: 'Bad line', status: 'PUBLISHED', selections: [row('Coastal Union', 'Namungo FC', { market: 'GOALS', pick: 'OVER', line: -1.5 })] })).status, 400, 'over/under lines are never negative');
-    const until = new Date(Date.now() - 60_000).toISOString();
+    const pastDue = await req('POST', '/cc/predictions/slips', manager, { title: 'Too late', status: 'PUBLISHED', validUntil: new Date(Date.now() - 60_000).toISOString(), selections: [row('Coastal Union', 'Namungo FC', { market: 'MATCH_RESULT', pick: 'HOME', odds: 2 })] });
+    assert.equal(pastDue.status, 400, 'a slip cannot be published with an expiry already past');
+    const until = new Date(Date.now() + 5 * 60_000).toISOString();
     const built = await req('POST', '/cc/predictions/slips', manager, {
       title: 'Built 3-team slip', status: 'PUBLISHED', imageUrl: null, bookmakers: ['BETPAWA', 'SPORTYBET'], betpawaCode: 'BP99X', sportybetCode: 'SB77Y', validFrom: new Date(Date.now() - DAY).toISOString(), validUntil: until,
       selections: [
@@ -360,6 +362,8 @@ describe('sports predictions', () => {
     assert.equal(built.body.codes.betpawa, 'BP99X');
     assert.equal(built.body.codes.sportybet, 'SB77Y');
     assert.equal(built.body.totalOdds, 6.12, 'total odds from the rows');
+    await prisma.predictionPost.update({ where: { id: built.body.id }, data: { validUntil: new Date(Date.now() - 60_000) } });
+    assert.equal((await req('POST', '/cc/predictions/run-expiry', manager)).status, 200);
     const overview = await req('GET', '/cc/predictions/overview', manager);
     assert.ok(overview.body.timeUp >= 1, 'the overview counts slips whose time is up');
     const queue = await req('GET', '/cc/predictions/verification?filter=expired', manager);
@@ -372,6 +376,110 @@ describe('sports predictions', () => {
     const after = await req('GET', '/cc/predictions/verification?filter=expired', manager);
     assert.ok(!after.body.wholeSlips.some((p: { id: string }) => p.id === built.body.id), 'once checked it leaves the queue');
     await req('POST', `/cc/predictions/posts/${built.body.id}/status`, manager, { status: 'ARCHIVED' });
+  });
+
+  test('Bet slip lifecycle: built slip → expiry (idempotent) → awaiting → legs reviewed → confirmed by an authorised admin → History; corrections reopen it', async () => {
+    const kick = new Date(Date.now() + 3600_000).toISOString();
+    const row = (home: string, away: string, x: Record<string, unknown>) => ({ manual: { home, away, kickoffAt: kick }, ...x });
+    const legs = [
+      row('Simba SC', 'Yanga SC', { market: 'MATCH_RESULT', pick: 'HOME', odds: 2.1, bookmaker: 'BetPawa' }),
+      row('Azam FC', 'KMC FC', { market: 'BTTS', pick: 'YES', odds: 1.8, bookmaker: 'BetPawa' }),
+      row('Singida BS', 'Namungo FC', { market: 'OTHER', pick: 'CUSTOM', label: 'HT/FT | Full Time — 1/1', odds: 3.4, bookmaker: 'BetPawa' }),
+    ];
+    const noCode = await req('POST', '/cc/predictions/slips', manager, { title: 'Ready slip', status: 'PUBLISHED', requireCode: true, selections: legs });
+    assert.equal(noCode.status, 400, 'a bookmaker-ready slip needs a code');
+    const noOdds = await req('POST', '/cc/predictions/slips', manager, { title: 'No odds', status: 'PUBLISHED', requireCode: false, selections: [row('A FC', 'B FC', { market: 'MATCH_RESULT', pick: 'HOME' })] });
+    assert.equal(noOdds.status, 400, 'every built selection has its odds');
+    assert.equal((await req('POST', '/cc/predictions/slips', manager, { title: 'Bad zone', status: 'PUBLISHED', expiryTimeZone: 'Mars/Olympus', selections: legs })).status, 400);
+    const until = new Date(Date.now() + 30 * 60_000);
+    const made = await req('POST', '/cc/predictions/slips', manager, {
+      title: 'Weekend treble', status: 'PUBLISHED', requireCode: true, bookmakers: ['SPORTYBET'], sportybetCode: 'sb123', description: 'Derby day',
+      validUntil: until.toISOString(), expiryTimeZone: 'Africa/Dar_es_Salaam', reminderMinutes: 60, selections: legs,
+    });
+    assert.equal(made.status, 201, JSON.stringify(made.body));
+    const id = made.body.id as string;
+    assert.equal(made.body.lifecycle, 'ACTIVE');
+    assert.equal(made.body.codes.sportybet, 'SB123');
+    assert.equal(made.body.codes.betpawa, null);
+    assert.equal(made.body.expiryTimeZone, 'Africa/Dar_es_Salaam');
+    assert.equal(made.body.totalOdds, 12.85, '2.10 × 1.80 × 3.40');
+    assert.equal(made.body.selections[2].label, 'HT/FT | Full Time — 1/1');
+    assert.ok((await req('GET', '/public/predictions/slips?state=active')).body.slips.some((p: { id: string }) => p.id === id), 'active slips list it');
+    assert.equal((await req('POST', '/cc/predictions/slips', member, { title: 'x', selections: legs })).status, 403, 'members cannot build slips');
+
+    // Reminder: due 60 minutes before expiry (now within that), sent once.
+    const r1 = await req('POST', '/cc/predictions/run-expiry', manager);
+    assert.ok(r1.body.reminded >= 1);
+    assert.equal((await req('POST', '/cc/predictions/run-expiry', manager)).body.reminded, 0, 'reminder sent once');
+    assert.equal(await prisma.notification.count({ where: { dedupeKey: `slip-reminder:${id}` } }), 1);
+
+    // Expiry: moves it once; no result decided.
+    await prisma.predictionPost.update({ where: { id }, data: { validUntil: new Date(Date.now() - 1000) } });
+    assert.ok((await req('POST', '/cc/predictions/run-expiry', manager)).body.expired >= 1);
+    assert.equal((await req('POST', '/cc/predictions/run-expiry', manager)).body.expired, 0, 'expiry is idempotent');
+    const row1 = await prisma.predictionPost.findUniqueOrThrow({ where: { id } });
+    assert.ok(row1.awaitingSince);
+    assert.equal(row1.outcome, 'PENDING', 'expiry never decides a result');
+    assert.equal(await prisma.predictionSettlement.count({ where: { postId: id, kind: 'EXPIRED' } }), 1);
+    assert.ok(!(await req('GET', '/public/predictions/slips?state=active')).body.slips.some((p: { id: string }) => p.id === id), 'gone from active');
+    const pub = (await req('GET', '/public/predictions/slips?state=awaiting')).body.slips.find((p: { id: string }) => p.id === id);
+    assert.equal(pub.lifecycle, 'AWAITING', 'members see it awaiting verification');
+    const queue = await req('GET', '/cc/predictions/settlement', manager);
+    assert.equal(queue.status, 200);
+    const q = queue.body.awaiting.find((p: { id: string }) => p.id === id);
+    assert.ok(q && q.history.some((h: { kind: string }) => h.kind === 'EXPIRED'), 'in Bet Slip Settlement with its history');
+    assert.equal((await req('GET', '/cc/predictions/settlement', member)).status, 403);
+
+    // Legs: one postponed keeps it waiting.
+    const [a, b, c] = made.body.selections.map((x: { id: string }) => x.id);
+    const mark = (sid: string, status: string, evidence = 'Checked the official match report') => req('POST', `/cc/predictions/selections/${sid}/settle`, manager, { status, evidence, source: 'Official league site' });
+    assert.equal((await mark(a, 'WON')).status, 200);
+    assert.equal((await mark(b, 'VOID', 'Match abandoned')).status, 200);
+    assert.equal((await mark(c, 'POSTPONED', 'Moved to next week')).status, 200);
+    const early = await req('POST', `/cc/predictions/slips/${id}/confirm`, manager, { voidRule: 'REMOVE_LEG' });
+    assert.equal(early.status, 409, 'every leg must be reviewed first');
+    assert.equal((await req('GET', `/public/predictions/post/${id}`)).body.outcome, 'PENDING');
+    assert.equal((await mark(c, 'WON', 'HT 1-0, FT 2-0')).status, 200);
+    // All legs done: the public still sees no result until confirmed.
+    assert.equal((await req('GET', `/public/predictions/post/${id}`)).body.outcome, 'PENDING', 'no public result before verification');
+    assert.equal((await req('POST', `/cc/predictions/slips/${id}/confirm`, member, {})).status, 403);
+    assert.equal((await req('POST', `/cc/predictions/slips/${id}/confirm`, manager, { voidRule: 'MANUAL' })).status, 400, 'manual void rule needs a chosen result');
+    assert.equal((await req('POST', `/cc/predictions/slips/${id}/confirm`, manager, { voidRule: 'REMOVE_LEG', status: 'LOST' })).status, 400, 'overriding the legs needs a note');
+    const ok = await req('POST', `/cc/predictions/slips/${id}/confirm`, manager, { voidRule: 'REMOVE_LEG', note: 'All checked.' });
+    assert.equal(ok.status, 200, JSON.stringify(ok.body));
+    assert.equal(ok.body.post.outcome, 'WON', 'won + void (leg removed) + won = WON');
+    assert.equal(ok.body.post.lifecycle, 'SETTLED');
+    assert.equal(ok.body.post.voidRule, 'REMOVE_LEG');
+    assert.ok(ok.body.post.verifiedByName);
+    assert.equal((await req('POST', `/cc/predictions/slips/${id}/confirm`, manager, { voidRule: 'REMOVE_LEG' })).status, 409, 'already that result');
+    const hist = await req('GET', '/public/predictions/slips?state=history&result=WON');
+    const h = hist.body.slips.find((p: { id: string }) => p.id === id);
+    assert.ok(h && h.verifiedAt && h.codes.sportybet === 'SB123', 'History: result, verification date and codes');
+    assert.ok(!(await req('GET', '/public/predictions/slips?state=history&result=LOST')).body.slips.some((p: { id: string }) => p.id === id));
+    const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    assert.ok((await req('GET', `/public/predictions/slips?state=history&from=${today}&to=${today}`)).body.slips.some((p: { id: string }) => p.id === id), 'date range filter');
+    assert.ok(!(await req('GET', '/public/predictions/slips?state=history&from=2001-01-01&to=2001-01-02')).body.slips.some((p: { id: string }) => p.id === id));
+    const v = await prisma.predictionSettlement.findFirstOrThrow({ where: { postId: id, kind: 'VERIFY' } });
+    assert.equal(v.toStatus, 'WON');
+    assert.equal(v.source, 'Void rule: REMOVE_LEG');
+
+    // SLIP_VOID rule on the same legs gives VOID (worked out, not stored here).
+    const { slipResult } = await import('../src/routes/predictions');
+    assert.equal(slipResult(['WON', 'VOID', 'WON'], 'SLIP_VOID'), 'VOID');
+    assert.equal(slipResult(['WON', 'LOST', 'VOID'], 'REMOVE_LEG'), 'LOST');
+    assert.equal(slipResult(['VOID', 'VOID'], 'REMOVE_LEG'), 'VOID');
+    assert.equal(slipResult(['WON', 'POSTPONED'], 'REMOVE_LEG'), null);
+
+    // A correction to a leg (owner) reopens the slip for a new verification; history is kept.
+    const fix = await req('POST', `/cc/predictions/selections/${c}/settle`, owner, { status: 'LOST', evidence: 'Score was corrected by the league: 0-1.' });
+    assert.equal(fix.status, 200, JSON.stringify(fix.body));
+    const again = await prisma.predictionPost.findUniqueOrThrow({ where: { id } });
+    assert.equal(again.verifiedAt, null, 'back to awaiting verification');
+    assert.equal(await prisma.predictionSettlement.count({ where: { postId: id, kind: { in: ['VERIFY', 'REOPEN'] } } }), 2);
+    assert.equal((await req('GET', `/public/predictions/post/${id}`)).body.outcome, 'PENDING');
+    const re = await req('POST', `/cc/predictions/slips/${id}/confirm`, owner, { voidRule: 'REMOVE_LEG', note: 'Re-checked after the correction.' });
+    assert.equal(re.body.post.outcome, 'LOST');
+    assert.equal((await req('GET', `/public/predictions/post/${id}`)).body.outcome, 'LOST');
   });
 
   test('admins see who viewed and who copied a slip; members do not', async () => {
@@ -476,8 +584,17 @@ describe('sports predictions', () => {
     assert.equal((await req('POST', '/cc/predictions/slips', undefined, {})).status, 401);
     const michael = await prisma.user.findUniqueOrThrow({ where: { email: ACCOUNTS.michael } });
     await prisma.user.update({ where: { id: michael.id }, data: { dateOfBirth: new Date(Date.now() - 15 * 365.25 * DAY) } });
+    assert.equal((await req('GET', '/public/predictions/feed', member)).status, 200, 'open to everyone by default');
+    assert.equal((await req('PUT', '/cc/predictions/access', member, { ageGate: true, minAge: 18 })).status, 403, 'members cannot change the limit');
+    assert.equal((await req('PUT', '/cc/predictions/access', owner, { ageGate: true, minAge: 18 })).status, 200);
+    assert.deepEqual((await req('GET', '/public/predictions/access')).body, { ageGate: true, minAge: 18 });
+    assert.equal((await req('GET', '/public/predictions/feed', member)).status, 403, 'with the limit on, under-18s are kept out');
+    assert.equal((await req('PUT', '/cc/predictions/access', owner, { ageGate: false, minAge: 18 })).status, 200);
+    assert.equal((await req('GET', '/public/predictions/feed', member)).status, 200);
+    await req('PUT', '/cc/predictions/access', owner, { ageGate: true, minAge: 18 });
     assert.equal((await req('GET', '/public/predictions/feed', member)).status, 403);
     await prisma.user.update({ where: { id: michael.id }, data: { dateOfBirth: michael.dateOfBirth } });
     assert.equal((await req('GET', '/public/predictions/feed', member)).status, 200);
+    await req('PUT', '/cc/predictions/access', owner, { ageGate: false, minAge: 18 });
   });
 });

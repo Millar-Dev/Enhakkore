@@ -1,3 +1,4 @@
+import { notify } from './notifications';
 import { createHash } from 'node:crypto';
 import type { Request } from 'express';
 import { accumulatorOutcome, marketSpec, slugify } from '@enhakkore/shared';
@@ -85,12 +86,26 @@ export async function canPublishPredictions(req: Request) {
 }
 
 /** Predictions are for adults: a signed-in member whose date of birth says under 18 is refused. */
+const ACCESS_KEY = 'predictions.access';
+export interface PredictionsAccess { ageGate: boolean; minAge: number }
+/** Who may see Predictions: open to everyone unless an admin turns on the age limit. */
+export async function predictionsAccess(): Promise<PredictionsAccess> {
+  return { ageGate: false, minAge: 18, ...(await readJsonSetting<Partial<PredictionsAccess>>(ACCESS_KEY, {})) };
+}
+export async function setPredictionsAccess(next: PredictionsAccess) {
+  await writeJsonSetting(ACCESS_KEY, next);
+  return next;
+}
+
+/** Applies the admin's age limit, when it is on, to signed-in members with a date of birth. */
 export async function assertAdult(req: Request) {
   if (!req.auth) return;
+  const access = await predictionsAccess();
+  if (!access.ageGate) return;
   const u = await prisma.user.findUnique({ where: { id: req.auth.id }, select: { dateOfBirth: true } });
   if (!u?.dateOfBirth) return;
   const age = (Date.now() - u.dateOfBirth.getTime()) / (365.25 * 86_400_000);
-  if (age < 18) throw ApiError.forbidden('Predictions and betting content are for adults (18+) only.');
+  if (age < access.minAge) throw ApiError.forbidden(`Predictions and betting content are for people aged ${access.minAge}+ only.`);
 }
 
 /* ------------------------------ Fixtures ------------------------------ */
@@ -189,7 +204,7 @@ export async function refreshOutcome(postId: string) {
   const post = await prisma.predictionPost.findUnique({ where: { id: postId }, include: { selections: { select: { status: true } } } });
   if (!post || !post.selections.length) return post?.outcome ?? 'PENDING';
   // An admin marked the whole slip Won or Lost: that stands.
-  const manual = await prisma.predictionSettlement.findFirst({ where: { postId, selectionId: null, kind: { in: ['SETTLE', 'APPROVE'] } }, select: { id: true } });
+  const manual = await prisma.predictionSettlement.findFirst({ where: { postId, selectionId: null, kind: { in: ['SETTLE', 'APPROVE', 'VERIFY'] }, createdAt: { gte: (await prisma.predictionSettlement.findFirst({ where: { postId, kind: 'REOPEN' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }))?.createdAt ?? new Date(0) } }, select: { id: true } });
   if (manual) return post.outcome;
   const outcome = accumulatorOutcome(post.selections.map((s) => s.status));
   if (outcome !== post.outcome) {
@@ -341,12 +356,53 @@ export async function proposeResults(opts: { postId?: string; force?: boolean } 
   return { checked: rows.length, settled, proposed: settled, unavailable };
 }
 
+/* ------------------------------ Bet slip expiry ------------------------------ */
+
+/**
+ * Slips whose admin-set expiry has passed become "Expired / Awaiting
+ * verification": they leave the active lists and wait in Bet Slip Settlement.
+ * Reaching the expiry never decides a result. Safe to run any number of times:
+ * a slip is moved once (guarded on `awaitingSince`), and verified slips are
+ * never touched.
+ */
+export async function expireSlips(now = new Date()) {
+  const due = await prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', validUntil: { lte: now }, awaitingSince: null, verifiedAt: null }, select: { id: true, title: true, createdById: true } });
+  let moved = 0;
+  for (const p of due) {
+    const r = await prisma.predictionPost.updateMany({ where: { id: p.id, awaitingSince: null, verifiedAt: null }, data: { awaitingSince: now } });
+    if (!r.count) continue;
+    moved += 1;
+    await prisma.predictionSettlement.create({ data: { postId: p.id, kind: 'EXPIRED', fromStatus: 'ACTIVE', toStatus: 'AWAITING_VERIFICATION', actorName: 'Expiry check', evidence: 'The expiry time set by the publisher was reached. No result is decided by this.' } });
+    await notify({ userId: p.createdById, type: 'SYSTEM_ALERT', title: 'Bet slip ready to verify', body: `“${p.title}” has expired and is waiting in Bet Slip Settlement.`, link: '/admin/predictions?tab=settlement', dedupeKey: `slip-expired:${p.id}` }).catch(() => undefined);
+  }
+  return moved;
+}
+
+/** Reminds the publisher before a slip expires, when they asked for it (sent once). */
+export async function remindSlips(now = new Date()) {
+  const rows = await prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', reminderMinutes: { not: null }, reminderSentAt: null, validUntil: { gt: now } }, select: { id: true, title: true, createdById: true, validUntil: true, reminderMinutes: true } });
+  let sent = 0;
+  for (const p of rows) {
+    if (p.validUntil!.getTime() - p.reminderMinutes! * 60_000 > now.getTime()) continue;
+    const r = await prisma.predictionPost.updateMany({ where: { id: p.id, reminderSentAt: null }, data: { reminderSentAt: now } });
+    if (!r.count) continue;
+    sent += 1;
+    await notify({ userId: p.createdById, type: 'SYSTEM_ALERT', title: 'Bet slip expires soon', body: `“${p.title}” expires in about ${p.reminderMinutes} minutes.`, link: '/admin/predictions?tab=settlement', dedupeKey: `slip-reminder:${p.id}` }).catch(() => undefined);
+  }
+  return sent;
+}
+
 let timer: NodeJS.Timeout | null = null;
-/** Every 10 minutes: settle finished fixtures from the real results. */
+let slipTimer: NodeJS.Timeout | null = null;
+/** Every 10 minutes: settle finished fixtures from the real results. Every minute: slip expiry and reminders. */
 export function startPredictionChecks() {
   if (timer || env.nodeEnv === 'test') return;
   timer = setInterval(() => { void proposeResults().catch(() => undefined); }, 10 * 60_000);
   timer.unref();
+  const slips = () => { void expireSlips().then(() => remindSlips()).catch((e) => console.error('[slips]', e)); };
+  slips();
+  slipTimer = setInterval(slips, 60_000);
+  slipTimer.unref();
 }
 
 /* ------------------------------ Views ------------------------------ */

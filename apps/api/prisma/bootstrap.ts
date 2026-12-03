@@ -1053,6 +1053,7 @@ async function main() {
   await once('gaming-games.v27', moreGames);
   await once('experiences-taxonomy.v33', experiencesTaxonomy); // Health Courses, Business Courses
   await once('roles.v36', rolesV36); // Predictions Manager on existing databases
+  await once('slips.verified.v1', async () => { await prisma.predictionPost.updateMany({ where: { kind: 'SLIP', outcome: { in: ['WON', 'LOST', 'VOID'] }, verifiedAt: null }, data: { verifiedAt: new Date() } }); }); // slips settled before verification existed stay in History
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
   await retireSampleOwner(prisma);

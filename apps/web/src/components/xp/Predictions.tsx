@@ -49,6 +49,11 @@ export interface PPost {
   progress: { settled: number; total: number; won: number; lost: number; void: number };
   selections: PSelection[];
   createdByName?: string | null;
+  /** Bet slips: ACTIVE, AWAITING (verification), SETTLED (verified), DRAFT. */
+  lifecycle?: 'DRAFT' | 'ACTIVE' | 'AWAITING' | 'SETTLED' | null;
+  awaitingSince?: string | null; verifiedAt?: string | null; expiryTimeZone?: string | null; voidRule?: string | null;
+  // Staff only
+  verifiedByName?: string | null; settlementNote?: string | null; reminderMinutes?: number | null; actualOutcome?: SelectionStatus;
   /** Predictions admins and the owner only. */
   audience?: Audience;
 }
@@ -139,8 +144,9 @@ export function Codes({ post }: { post: PPost }) {
   const expired = validity === 'EXPIRED';
   return (
     <div className="space-y-2">
-      {betpawa && <CodeBox bookie="betpawa" code={betpawa} disabled={expired} postId={post.id} />}
-      {sportybet && <CodeBox bookie="sportybet" code={sportybet} disabled={expired} postId={post.id} />}
+      {/* Slips keep their copy buttons in History; the note says the code may no longer load. */}
+      {betpawa && <CodeBox bookie="betpawa" code={betpawa} disabled={expired && !post.lifecycle} postId={post.id} />}
+      {sportybet && <CodeBox bookie="sportybet" code={sportybet} disabled={expired && !post.lifecycle} postId={post.id} />}
       <p className="text-[0.72rem] text-[#717171]">
         {expired ? <span className="font-bold text-[#be123c]">Expired — these codes may no longer load on the bookmaker.</span>
           : validity === 'VALID' && checkedAt ? <span>Checked on the bookmaker by the team · {when(checkedAt)}</span>
@@ -340,7 +346,7 @@ export function SlipCard({ post }: { post: PPost }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#16a34a]">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
-            {awaitingResult(post) ? <span className="shrink-0 rounded-full bg-[#fef3c7] px-2 py-0.5 text-[0.66rem] font-bold text-[#92400e]">Awaiting result</span> : <StatusChip status={post.outcome} small />}
+            {awaitingResult(post) && !['WON', 'LOST', 'VOID'].includes(post.outcome) ? <span className="shrink-0 rounded-full bg-[#fef3c7] px-2 py-0.5 text-[0.66rem] font-bold text-[#92400e]">Awaiting verification</span> : <StatusChip status={post.outcome} small />}
           </div>
           <p className="mt-1 text-[0.75rem] text-[#717171]">
             {post.selections.length ? `${post.selections.length} selection${post.selections.length === 1 ? '' : 's'}` : 'Slip'}
@@ -358,9 +364,10 @@ export function SlipCard({ post }: { post: PPost }) {
 /* ------------------------------- History ------------------------------- */
 
 const OUTCOME_ICON: Record<string, string> = { WON: '✅', LOST: '❌', VOID: '➖' };
+type HistoryResult = '' | 'WON' | 'LOST' | 'VOID';
 
 /** Past slips and predictions as a simple list: date, what it was, odds and the result. */
-function HistoryList({ data, result, onResult }: { data: Feed; result: '' | 'WON' | 'LOST'; onResult: (r: '' | 'WON' | 'LOST') => void }) {
+function HistoryList({ data, result, onResult }: { data: Feed; result: HistoryResult; onResult: (r: HistoryResult) => void }) {
   const items = data.history ?? [];
   const sr = data.slipRecord ?? { won: 0, lost: 0 };
   const total = sr.won + sr.lost;
@@ -372,7 +379,7 @@ function HistoryList({ data, result, onResult }: { data: Feed; result: '' | 'WON
         <div><span className="block text-[1.1rem] font-extrabold">{total ? `${Math.round((sr.won / total) * 100)}%` : '—'}</span><span className="block text-[0.66rem] font-semibold uppercase tracking-wide text-[#717171]">Win rate</span></div>
       </div>
       <div className="mt-3 flex gap-1.5" role="tablist" aria-label="Filter history">
-        {([['', 'All'], ['WON', '✅ Won'], ['LOST', '❌ Lost']] as const).map(([k, l]) => <button key={k || 'all'} type="button" role="tab" aria-selected={result === k} data-testid={`history-${k || 'all'}`} onClick={() => onResult(k)} className={`h-9 rounded-full px-4 text-[0.8rem] font-bold ${result === k ? 'bg-[#222] text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`}>{l}</button>)}
+        {([['', 'All'], ['WON', '✅ Won'], ['LOST', '❌ Lost'], ['VOID', '➖ Void']] as const).map(([k, l]) => <button key={k || 'all'} type="button" role="tab" aria-selected={result === k} data-testid={`history-${k || 'all'}`} onClick={() => onResult(k)} className={`h-9 rounded-full px-4 text-[0.8rem] font-bold ${result === k ? 'bg-[#222] text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`}>{l}</button>)}
       </div>
       {items.length ? (
         <ul className="mt-3 divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
@@ -394,7 +401,7 @@ function HistoryList({ data, result, onResult }: { data: Feed; result: '' | 'WON
             );
           })}
         </ul>
-      ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{result ? `No ${result === 'WON' ? 'won' : 'lost'} slips or predictions yet.` : 'Nothing settled yet. Results appear here as matches finish.'}</p>}
+      ) : <p className="mt-3 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{result ? `No ${result.toLowerCase()} slips or predictions yet.` : 'Nothing settled yet. Results appear here as matches finish.'}</p>}
     </div>
   );
 }
@@ -402,19 +409,28 @@ function HistoryList({ data, result, onResult }: { data: Feed; result: '' | 'WON
 /* ------------------------------- 18+ gate ------------------------------- */
 
 const ADULT_KEY = 'enh.predictions.adult';
+/**
+ * Predictions are open to everyone unless an admin turns on an age limit
+ * (Manage Predictions → Overview → Who can see Predictions).
+ */
 export function AdultGate({ children }: { children: ReactNode }) {
-  const [ok, setOk] = useState<boolean | null>(null);
-  useEffect(() => { try { setOk(window.localStorage.getItem(ADULT_KEY) === '1'); } catch { setOk(false); } }, []);
-  if (ok === null) return <div className="p-4"><Loading /></div>;
-  if (ok) return <>{children}</>;
+  const [access, setAccess] = useState<{ ageGate: boolean; minAge: number } | null>(null);
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    void api.get<{ ageGate: boolean; minAge: number }>('/public/predictions/access').then(setAccess).catch(() => setAccess({ ageGate: false, minAge: 18 }));
+  }, []);
+  useEffect(() => { if (access?.ageGate) { try { setOk(window.localStorage.getItem(ADULT_KEY) === String(access.minAge)); } catch { setOk(false); } } }, [access]);
+  if (!access) return <div className="p-4"><Loading /></div>;
+  if (!access.ageGate || ok) return <>{children}</>;
+  const age = access.minAge;
   return (
     <div className="mx-auto max-w-md px-4 py-8">
       <div className="rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-black/5" role="dialog" aria-labelledby="adult-title">
         <span aria-hidden className="text-5xl">🔞</span>
-        <h2 id="adult-title" className="mt-3 text-xl font-extrabold">For adults only (18+)</h2>
-        <p className="mt-2 text-sm text-[#484848]">Sports predictions and bet slips are for people aged 18 or older. Predictions are opinions and are never guaranteed. Only bet what you can afford to lose.</p>
+        <h2 id="adult-title" className="mt-3 text-xl font-extrabold">For ages {age}+ only</h2>
+        <p className="mt-2 text-sm text-[#484848]">Sports predictions and bet slips here are for people aged {age} or older. Predictions are opinions and are never guaranteed. Only bet what you can afford to lose.</p>
         <div className="mt-5 grid gap-2">
-          <button type="button" onClick={() => { try { window.localStorage.setItem(ADULT_KEY, '1'); } catch { /* private mode */ } setOk(true); }} className="h-12 rounded-full text-[0.95rem] font-bold text-white" style={{ background: GREEN }}>I am 18 or older</button>
+          <button type="button" onClick={() => { try { window.localStorage.setItem(ADULT_KEY, String(age)); } catch { /* private mode */ } setOk(true); }} className="h-12 rounded-full text-[0.95rem] font-bold text-white" style={{ background: GREEN }}>I am {age} or older</button>
           <Link href="/" className="flex h-12 items-center justify-center rounded-full bg-[#f2f2f2] text-[0.95rem] font-bold text-[#222]">Take me back</Link>
         </div>
         <p className="mt-4 text-[0.72rem] text-[#717171]">Need help with gambling? Talk to someone you trust, set limits, or take a break.</p>
@@ -534,15 +550,65 @@ function TeamsClubs({ leagues, connected }: { leagues: League[]; connected: bool
   );
 }
 
+/* ------------------------------- Bet Slips: Active / Awaiting / History ------------------------------- */
+
+const SLIP_STATES = [['active', 'Active'], ['awaiting', '⏳ Awaiting verification'], ['history', '📜 History']] as const;
+type SlipState = (typeof SLIP_STATES)[number][0];
+
+/**
+ * Bet slips in three lists: Active (live), Awaiting verification (expired,
+ * the team is checking the result) and History (verified Won / Lost / Void,
+ * kept for good, with a date range).
+ */
+function SlipsSection() {
+  const [state, setState] = useState<SlipState>('active');
+  const [result, setResult] = useState<HistoryResult>('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [data, setData] = useState<{ slips: PPost[]; record: { won: number; lost: number; void: number } } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setData(null); setError(null);
+    const qs = new URLSearchParams({ state, ...(state === 'history' && result ? { result } : {}), ...(state === 'history' && from ? { from } : {}), ...(state === 'history' && to ? { to } : {}) });
+    void api.get<{ slips: PPost[]; record: { won: number; lost: number; void: number } }>(`/public/predictions/slips?${qs}`).then((d) => live && setData(d)).catch((e) => live && setError(e instanceof ApiError ? e.message : 'The bet slips could not be loaded.'));
+    return () => { live = false; };
+  }, [state, result, from, to]);
+  const seg = (on: boolean) => `h-9 shrink-0 rounded-full px-3.5 text-[0.8rem] font-bold ${on ? 'bg-[#222] text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`;
+  return (
+    <div data-testid="slips-section">
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar" role="tablist" aria-label="Bet slips">
+        {SLIP_STATES.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={state === k} data-testid={`slips-${k}`} onClick={() => setState(k)} className={seg(state === k)}>{l}</button>)}
+      </div>
+      {state === 'history' && (
+        <div className="mt-2 space-y-2">
+          {data && <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white p-2 text-center shadow-sm ring-1 ring-black/5" aria-label="Verified slips">
+            <div><span className="block text-[1.05rem] font-extrabold text-[#15803d]">{data.record.won}</span><span className="text-[0.64rem] font-semibold uppercase text-[#717171]">Won</span></div>
+            <div><span className="block text-[1.05rem] font-extrabold text-[#be123c]">{data.record.lost}</span><span className="text-[0.64rem] font-semibold uppercase text-[#717171]">Lost</span></div>
+            <div><span className="block text-[1.05rem] font-extrabold text-[#71717a]">{data.record.void}</span><span className="text-[0.64rem] font-semibold uppercase text-[#717171]">Void</span></div>
+          </div>}
+          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 no-scrollbar" role="tablist" aria-label="Result">
+            {([['', 'All'], ['WON', 'Won'], ['LOST', 'Lost'], ['VOID', 'Void']] as const).map(([k, l]) => <button key={k || 'all'} type="button" role="tab" aria-selected={result === k} data-testid={`slip-result-${k || 'all'}`} onClick={() => setResult(k)} className={seg(result === k)}>{l}</button>)}
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-[0.7rem] font-semibold text-[#717171]">From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-0.5 h-10 w-full rounded-xl bg-white px-2 text-sm text-[#222] ring-1 ring-black/5" aria-label="From date" /></label>
+            <label className="text-[0.7rem] font-semibold text-[#717171]">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="mt-0.5 h-10 w-full rounded-xl bg-white px-2 text-sm text-[#222] ring-1 ring-black/5" aria-label="To date" /></label>
+          </div>
+        </div>
+      )}
+      <div className="mt-3">
+        {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : data.slips.length ? (
+          <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul>
+        ) : <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{state === 'active' ? 'No active bet slips right now.' : state === 'awaiting' ? 'No slips are waiting for verification.' : result || from || to ? 'No verified slips match these filters.' : 'No verified slips yet.'}</p>}
+      </div>
+    </div>
+  );
+}
+
 /* ------------------------------- Feed ------------------------------- */
 
 const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟️ Bet Slips'], ['results', '📜 History']];
 
-const isLiveMatch = (m: PMatch) => {
-  if (m.status === 'LIVE') return true;
-  const t = new Date(m.kickoffAt).getTime();
-  return m.status === 'NS' && t <= Date.now() && Date.now() - t < 150 * 60_000;
-};
 
 /** Match cards under a heading per league, in kick-off order. */
 function ByLeague({ groups }: { groups: Feed['matches'] }) {
@@ -583,14 +649,12 @@ function FeedTab({ q }: { q: string }) {
   const [sub, setSub] = useState<(typeof FEED_TABS)[number][0]>('all');
   const [market, setMarket] = useState('');
   const [league, setLeague] = useState('');
-  const [result, setResult] = useState<'' | 'WON' | 'LOST'>('');
+  const [result, setResult] = useState<HistoryResult>('');
   const { data, error } = useFeed(sub, q, market, league, result);
   useView('FEED', 'feed', 'FEED');
   const [leagues, setLeagues] = useState<string[]>([]);
   useEffect(() => { if (data?.leagues.length) setLeagues(data.leagues); }, [data]);
   const select = 'h-10 w-full appearance-none rounded-xl bg-white px-3 pr-8 text-[0.82rem] font-semibold text-[#222] shadow-sm ring-1 ring-black/5 outline-none';
-  const live = data ? data.matches.filter((g) => isLiveMatch(g.match)) : [];
-  const later = data ? data.matches.filter((g) => !isLiveMatch(g.match)) : [];
   return (
     <div>
       <Chips options={FEED_TABS} value={sub} onChange={setSub} />
@@ -603,16 +667,12 @@ function FeedTab({ q }: { q: string }) {
       <div className="mt-3">
         {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : (
           <>
-            {sub === 'all' && (
-              <>
-                {live.length > 0 && <><h2 className="mb-2 text-[0.95rem] font-extrabold">🔴 Live now</h2><ByLeague groups={live} /></>}
-                {later.length > 0 && <><h2 className={`mb-2 text-[0.95rem] font-extrabold ${live.length ? 'mt-5' : ''}`}>⏱️ Upcoming</h2><ByLeague groups={later} /></>}
-                {!data.matches.length && <Empty sub={sub} filtered={!!(q || market || league)} />}
-              </>
-            )}
-            {(sub === 'live' || sub === 'upcoming') && (data.matches.length ? <ByLeague groups={data.matches} /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {/* All and Live are bet slips; match predictions sit under Upcoming. */}
+            {sub === 'all' && (data.slips.length ? <ul className="grid gap-2.5" data-testid="all-slips">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'live' && (data.slips.length ? <ul className="grid gap-2.5" data-testid="live-slips">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'upcoming' && (data.matches.length ? <ByLeague groups={data.matches} /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
             {sub === 'results' && <HistoryList data={data} result={result} onResult={setResult} />}
-            {sub === 'slips' && (data.slips.length ? <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!q} />)}
+            {sub === 'slips' && <SlipsSection />}
             {sub === 'live' && <LiveTips />}
           </>
         )}
@@ -624,9 +684,9 @@ function FeedTab({ q }: { q: string }) {
 
 function Empty({ sub, filtered }: { sub: string; filtered: boolean }) {
   const text = filtered ? 'Nothing matches your search or filters.'
-    : sub === 'all' ? 'No live or upcoming predictions right now. Check Bet Slips and Results.'
+    : sub === 'all' ? 'No active bet slips right now. Check Upcoming for match predictions, or History for past slips.'
       : sub === 'upcoming' ? 'No upcoming predictions have been published yet.'
-        : sub === 'live' ? 'No predicted match is being played right now.'
+        : sub === 'live' ? 'No bet slip has a match being played right now.'
           : sub === 'slips' ? 'No bet slips have been published yet.'
             : 'No settled predictions yet.';
   return <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{text}</p>;
@@ -918,7 +978,14 @@ export function PredictionPostPage({ id }: { id: string }) {
       <div className="mx-auto max-w-3xl space-y-3 px-4 pt-4">
         {post.kind === 'SLIP' && post.selections.length > 0 && <SlipTicket post={post} />}
         <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
-          <div className="flex items-center gap-2"><span className="flex-1 text-sm text-[#717171]">Posted {when(post.publishedAt)}</span>{awaitingResult(post) ? <span className="rounded-full bg-[#fef3c7] px-2.5 py-1 text-xs font-bold text-[#92400e]">Awaiting result</span> : <StatusChip status={post.outcome} />}</div>
+          <div className="flex items-center gap-2"><span className="flex-1 text-sm text-[#717171]">Posted {when(post.publishedAt)}</span>{awaitingResult(post) && !['WON', 'LOST', 'VOID'].includes(post.outcome) ? <span className="rounded-full bg-[#fef3c7] px-2.5 py-1 text-xs font-bold text-[#92400e]">Awaiting verification</span> : <StatusChip status={post.outcome} />}</div>
+          {post.kind === 'SLIP' && (post.validUntil || post.verifiedAt) && (
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 text-[0.78rem]" data-testid="slip-dates">
+              {post.validUntil && <><dt className="text-[#717171]">Expiry</dt><dd className="font-semibold">{new Date(post.validUntil).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', ...(post.expiryTimeZone ? { timeZone: post.expiryTimeZone } : {}) })}{post.expiryTimeZone ? ` (${post.expiryTimeZone.replace(/_/g, ' ')})` : ''}</dd></>}
+              {post.verifiedAt && <><dt className="text-[#717171]">Verified</dt><dd className="font-semibold">{when(post.verifiedAt)}</dd></>}
+              {post.verifiedAt && post.voidRule && <><dt className="text-[#717171]">Void selections</dt><dd className="font-semibold">{post.voidRule === 'REMOVE_LEG' ? 'Counted at odds 1.00' : post.voidRule === 'SLIP_VOID' ? 'Slip made void' : 'Decided by the team'}</dd></>}
+            </dl>
+          )}
           {post.totalOdds != null && <p className="mt-1 text-sm">Total odds <strong>{post.totalOdds.toFixed(2)}</strong>{post.stake != null ? ` · Stake ${post.currency ?? ''} ${post.stake.toLocaleString()}` : ''}</p>}
           <Progress p={post.progress} />
           <div className="mt-3"><Codes post={post} /></div>

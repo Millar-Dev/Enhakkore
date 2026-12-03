@@ -3220,7 +3220,22 @@ model PredictionPost {
   totalOdds       Float?
   currency        String?
   validFrom       DateTime?
+  /// Bet slips: when the slip closes (the admin's expiry). Then it awaits verification.
   validUntil      DateTime?
+  /// The time zone the expiry was set in (shown with it), e.g. Africa/Dar_es_Salaam.
+  expiryTimeZone  String?
+  /// Remind the publisher this many minutes before the expiry; when that was sent.
+  reminderMinutes Int?
+  reminderSentAt  DateTime?
+  /// Set by the server's expiry check when the slip's time is up: Expired / Awaiting verification.
+  awaitingSince   DateTime?
+  /// Final result confirmed by an authorised admin (the slip then moves to History).
+  verifiedAt      DateTime?
+  verifiedById    String?
+  verifiedByName  String?
+  /// How void selections were treated: REMOVE_LEG (odds 1.00) | SLIP_VOID | MANUAL.
+  voidRule        String?
+  settlementNote  String?
   /// DRAFT | PUBLISHED | HIDDEN | ARCHIVED
   status          String    @default("DRAFT")
   /// PENDING | WON | LOST | VOID | POSTPONED | UNDER_REVIEW (worked out from the selections)
@@ -3238,6 +3253,7 @@ model PredictionPost {
 
   @@index([kind, status, publishedAt])
   @@index([status, outcome])
+  @@index([kind, status, validUntil])
 }
 
 /** A real fixture, as the sports data provider described it when it was picked (kept up to date by the result checks). */

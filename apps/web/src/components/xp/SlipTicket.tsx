@@ -26,7 +26,16 @@ export function legText(s: PSelection) {
 }
 
 /** Whether the slip's time is up while results are still open. */
-export const awaitingResult = (post: PPost) => !!post.validUntil && new Date(post.validUntil).getTime() <= Date.now() && ['PENDING', 'POSTPONED', 'UNDER_REVIEW'].includes(post.outcome);
+export const awaitingResult = (post: PPost) => post.lifecycle === 'AWAITING' || (post.lifecycle !== 'SETTLED' && !!post.validUntil && new Date(post.validUntil).getTime() <= Date.now() && ['PENDING', 'POSTPONED', 'UNDER_REVIEW'].includes(post.outcome));
+
+/** The result badge: green Won, red Lost, grey Void, amber Awaiting verification. */
+export function slipBadge(post: PPost) {
+  if (post.outcome === 'WON') return { t: 'WON', c: '#22c55e' };
+  if (post.outcome === 'LOST') return { t: 'LOST', c: '#f43f5e' };
+  if (post.outcome === 'VOID') return { t: 'VOID', c: '#a1a1aa' };
+  if (awaitingResult(post)) return { t: 'AWAITING VERIFICATION', c: '#f59e0b' };
+  return null;
+}
 
 export function SlipTicket({ post, compact = false }: { post: PPost; compact?: boolean }) {
   const legs = post.selections;
@@ -34,7 +43,7 @@ export function SlipTicket({ post, compact = false }: { post: PPost; compact?: b
   const more = legs.length - shown.length;
   const total = post.totalOdds ?? (legs.length && legs.every((l) => l.odds != null) ? Math.round(legs.reduce((a, l) => a * (l.odds ?? 1), 1) * 100) / 100 : null);
   const waiting = awaitingResult(post);
-  const result = post.outcome === 'WON' ? { t: 'WON', c: '#22c55e' } : post.outcome === 'LOST' ? { t: 'LOST', c: '#f43f5e' } : waiting ? { t: 'AWAITING RESULT', c: '#f59e0b' } : null;
+  const result = slipBadge(post);
   return (
     <div className="overflow-hidden rounded-2xl bg-[#121821] text-white shadow-[0_10px_30px_-12px_rgba(0,0,0,0.55)] ring-1 ring-white/5" data-testid="slip-ticket">
       <div className="flex items-center gap-2 bg-[#0b1017] px-3 py-2.5">
@@ -64,7 +73,7 @@ export function SlipTicket({ post, compact = false }: { post: PPost; compact?: b
         {more > 0 && <li className="px-3 py-2 text-[0.74rem] font-semibold text-[#9fb3c8]">+ {more} more {more === 1 ? 'selection' : 'selections'} — open to see all</li>}
       </ul>
       <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#0b1017] px-3 py-2.5">
-        <span className="text-[0.72rem] text-[#9fb3c8]">{post.validUntil ? `${waiting || post.expired ? 'Closed' : 'Valid until'} ${new Date(post.validUntil).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Total odds'}</span>
+        <span className="text-[0.72rem] text-[#9fb3c8]">{post.verifiedAt ? `Verified ${new Date(post.verifiedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : post.validUntil ? `${waiting || post.expired ? 'Expired' : 'Expires'} ${new Date(post.validUntil).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(post.expiryTimeZone ? { timeZone: post.expiryTimeZone } : {}) })}${post.expiryTimeZone === 'Africa/Dar_es_Salaam' ? ' EAT' : ''}` : 'Total odds'}</span>
         {total != null && <span className="text-[0.95rem] font-extrabold tabular-nums"><span className="mr-1 text-[0.7rem] font-semibold text-[#9fb3c8]">Odds</span>{total.toFixed(2)}</span>}
       </div>
     </div>

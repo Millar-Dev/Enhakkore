@@ -8,7 +8,7 @@ import { audit } from '../services/audit';
 import { matchDetail, type Fixture } from '../services/liveSports';
 import * as sdb from '../services/sportsDb';
 import { uploadedFile } from '../services/safety';
-import { assertAdult, audienceCounts, audienceList, canPublishPredictions, fixtureSearchAvailable, isPredictionsOwner, predictionsChatSettings, predictionsCommunity, proposeResults, recordAudience, recordView, refreshOutcome, setPredictionsChatSettings, upsertManualMatch, upsertMatch } from '../services/predictions';
+import { assertAdult, audienceCounts, audienceList, canPublishPredictions, expireSlips, predictionsAccess, setPredictionsAccess, fixtureSearchAvailable, isPredictionsOwner, predictionsChatSettings, predictionsCommunity, proposeResults, recordAudience, recordView, refreshOutcome, remindSlips, setPredictionsChatSettings, upsertManualMatch, upsertMatch } from '../services/predictions';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -59,8 +59,28 @@ function selectionOut(s: PostRow['selections'][number], staff = false) {
   };
 }
 
+type LifeRow = { kind: string; status: string; validUntil: Date | null; awaitingSince: Date | null; verifiedAt: Date | null; outcome: string };
+/**
+ * Where a bet slip is: DRAFT, ACTIVE (live in the feed), AWAITING (expired or
+ * all results in, waiting for an admin to verify), SETTLED (verified). Only a
+ * verified slip has a public result.
+ */
+export function slipLifecycle(p: LifeRow, now = new Date()) {
+  if (p.kind !== 'SLIP') return null;
+  if (p.status === 'DRAFT') return 'DRAFT';
+  if (p.verifiedAt) return 'SETTLED';
+  if (p.awaitingSince || (p.validUntil && p.validUntil <= now) || FINAL.includes(p.outcome)) return 'AWAITING';
+  return 'ACTIVE';
+}
+const awaitingWhere = (now: Date): Prisma.PredictionPostWhereInput => ({ kind: 'SLIP', status: 'PUBLISHED', verifiedAt: null, OR: [{ awaitingSince: { not: null } }, { validUntil: { lte: now } }, { outcome: { in: FINAL } }] });
+
 function postOut(p: PostRow, staff = false) {
-  const sels = p.selections.map((s) => selectionOut(s, staff));
+  const lifecycle = slipLifecycle(p);
+  // Until a slip is verified the public sees its legs as pending: results come from the team's check, not before.
+  const hide = p.kind === 'SLIP' && !p.verifiedAt && !staff;
+  const sels = p.selections.map((s) => (hide && s.status !== 'PENDING' ? { ...selectionOut(s, staff), status: 'PENDING', settledAt: null } : selectionOut(s, staff)));
+  // An unverified slip shows no result to the public, whatever the legs say.
+  const outcome = p.kind === 'SLIP' && !p.verifiedAt && !staff && FINAL.includes(p.outcome) ? 'PENDING' : p.outcome;
   const done = p.selections.filter((s) => s.status !== 'PENDING' && s.status !== 'POSTPONED').length;
   const expired = p.validUntil ? p.validUntil.getTime() < Date.now() : false;
   return {
@@ -73,11 +93,12 @@ function postOut(p: PostRow, staff = false) {
     },
     stake: p.stake, totalOdds: p.totalOdds ?? combinedOdds(p.selections.map((s) => ({ odds: s.odds, status: s.status }))), currency: p.currency,
     validFrom: p.validFrom?.toISOString() ?? null, validUntil: p.validUntil?.toISOString() ?? null, expired,
-    status: p.status, outcome: p.outcome, settledAt: p.settledAt?.toISOString() ?? null,
+    status: p.status, outcome, settledAt: p.kind === 'SLIP' && !p.verifiedAt && !staff ? null : p.settledAt?.toISOString() ?? null,
+    lifecycle, awaitingSince: p.awaitingSince?.toISOString() ?? null, verifiedAt: p.verifiedAt?.toISOString() ?? null, expiryTimeZone: p.expiryTimeZone, voidRule: p.voidRule,
     publishedAt: p.publishedAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString(),
-    progress: { settled: done, total: p.selections.length, won: p.selections.filter((s) => s.status === 'WON').length, lost: p.selections.filter((s) => s.status === 'LOST').length, void: p.selections.filter((s) => s.status === 'VOID').length },
+    progress: hide ? { settled: 0, total: p.selections.length, won: 0, lost: 0, void: 0 } : { settled: done, total: p.selections.length, won: p.selections.filter((s) => s.status === 'WON').length, lost: p.selections.filter((s) => s.status === 'LOST').length, void: p.selections.filter((s) => s.status === 'VOID').length },
     selections: sels,
-    ...(staff ? { createdById: p.createdById, createdByName: p.createdByName } : {}),
+    ...(staff ? { createdById: p.createdById, createdByName: p.createdByName, verifiedByName: p.verifiedByName, settlementNote: p.settlementNote, reminderMinutes: p.reminderMinutes, reminderSentAt: p.reminderSentAt?.toISOString() ?? null, actualOutcome: p.outcome } : {}),
   };
 }
 
@@ -160,6 +181,9 @@ async function seesAudience(req: Request) {
   return can(req, 'predictions.view') || (await canPublishPredictions(req));
 }
 
+/** Whether an age limit is on (read before the limit is applied, so the page can explain it). */
+predictionsPublic.get('/predictions/access', route(async (_req, res) => { res.json(await predictionsAccess()); }));
+
 predictionsPublic.use('/predictions', optionalAuth, (req, _res, next) => { void assertAdult(req).then(() => next(), next); });
 
 const EAT = 3 * 3600_000;
@@ -208,22 +232,22 @@ predictionsPublic.get(
 
     let slips = posts.filter((p) => p.kind === 'SLIP' && okPost(p));
     if (tab === 'today') slips = slips.filter((p) => p.publishedAt && eatDay(p.publishedAt) === today);
-    else if (tab === 'upcoming' || tab === 'all') slips = slips.filter((p) => p.outcome === 'PENDING' && !(p.validUntil && p.validUntil < now));
-    else if (tab === 'live') slips = slips.filter((p) => p.outcome === 'PENDING' && p.selections.some((s) => s.match && isLive(s.match)));
-    else if (tab === 'results') slips = slips.filter((p) => FINAL.includes(p.outcome));
+    else if (tab === 'upcoming' || tab === 'all') slips = slips.filter((p) => slipLifecycle(p, now) === 'ACTIVE');
+    else if (tab === 'live') slips = slips.filter((p) => slipLifecycle(p, now) === 'ACTIVE' && p.selections.some((s) => s.match && isLive(s.match)));
+    else if (tab === 'results') slips = slips.filter((p) => !!p.verifiedAt && FINAL.includes(p.outcome));
 
     // History: every settled slip and prediction, newest first, Won / Lost filter.
     const result = String(req.query.result ?? '').toUpperCase();
     const history = tab === 'results'
-      ? posts.filter((p) => FINAL.includes(p.outcome) && okPost(p) && (!result || p.outcome === result)).sort((a, b) => (b.settledAt ?? b.publishedAt ?? b.createdAt).getTime() - (a.settledAt ?? a.publishedAt ?? a.createdAt).getTime()).slice(0, 100)
+      ? posts.filter((p) => FINAL.includes(p.outcome) && (p.kind !== 'SLIP' || !!p.verifiedAt) && okPost(p) && (!result || p.outcome === result)).sort((a, b) => (b.settledAt ?? b.publishedAt ?? b.createdAt).getTime() - (a.settledAt ?? a.publishedAt ?? a.createdAt).getTime()).slice(0, 100)
       : [];
-    const settledPosts = posts.filter((p) => FINAL.includes(p.outcome));
+    const settledPosts = posts.filter((p) => FINAL.includes(p.outcome) && (p.kind !== 'SLIP' || !!p.verifiedAt));
     const slipRecord = { won: settledPosts.filter((p) => p.outcome === 'WON').length, lost: settledPosts.filter((p) => p.outcome === 'LOST').length };
     const staff = await seesAudience(req);
     const counts = staff ? await audienceCounts(slips.slice(0, 40).map((p) => p.id)) : null;
 
     // The record: settled official selections (void not counted in accuracy).
-    const all = posts.flatMap((p) => (p.selections.length ? p.selections.map((s) => s.status) : FINAL.includes(p.outcome) ? [p.outcome] : []));
+    const all = posts.filter((p) => p.kind !== 'SLIP' || !!p.verifiedAt || !FINAL.includes(p.outcome)).flatMap((p) => (p.selections.length ? p.selections.map((s) => s.status) : FINAL.includes(p.outcome) ? [p.outcome] : []));
     const won = all.filter((s) => s === 'WON').length; const lost = all.filter((s) => s === 'LOST').length;
     const leagues = [...new Set(posts.flatMap((p) => p.selections.map((s) => s.match?.leagueName).filter((x): x is string => !!x)))].sort();
     res.json({
@@ -273,8 +297,36 @@ predictionsPublic.get(
   route(async (req, res) => {
     const p = await prisma.predictionPost.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED' }, include: postInclude });
     if (!p) throw ApiError.notFound('That prediction is not available.');
-    const history = await prisma.predictionSettlement.findMany({ where: { postId: p.id, kind: { in: ['SETTLE', 'APPROVE'] } }, orderBy: { createdAt: 'asc' }, select: { selectionId: true, fromStatus: true, toStatus: true, createdAt: true, source: true } });
+    const history = await prisma.predictionSettlement.findMany({ where: { postId: p.id, kind: { in: ['SETTLE', 'APPROVE', 'VERIFY'] } }, orderBy: { createdAt: 'asc' }, select: { selectionId: true, kind: true, fromStatus: true, toStatus: true, createdAt: true, source: true } });
     res.json({ ...postOut(p), history: history.map((h) => ({ ...h, createdAt: h.createdAt.toISOString() })) });
+  }),
+);
+
+/**
+ * Bet Slips: Active (live), Awaiting verification (expired, result not yet
+ * confirmed), or History (verified: Won / Lost / Void, with a date range).
+ * Nothing is ever deleted from History.
+ */
+predictionsPublic.get(
+  '/predictions/slips',
+  route(async (req, res) => {
+    const state = String(req.query.state ?? 'active');
+    const now = new Date();
+    const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
+    const from = day(req.query.from); const to = day(req.query.to);
+    const result = String(req.query.result ?? '').toUpperCase();
+    let where: Prisma.PredictionPostWhereInput;
+    if (state === 'history') {
+      const at: Prisma.DateTimeFilter = {};
+      if (from) at.gte = new Date(new Date(`${from}T00:00:00Z`).getTime() - EAT);
+      if (to) at.lt = new Date(new Date(`${to}T00:00:00Z`).getTime() - EAT + 86_400_000);
+      where = { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: { not: null }, outcome: FINAL.includes(result) ? result : { in: FINAL }, ...(from || to ? { publishedAt: at } : {}) };
+    } else if (state === 'awaiting') where = awaitingWhere(now);
+    else where = { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: null, awaitingSince: null, outcome: { notIn: FINAL }, OR: [{ validUntil: null }, { validUntil: { gt: now } }] };
+    const rows = await prisma.predictionPost.findMany({ where, include: postInclude, orderBy: state === 'history' ? { verifiedAt: 'desc' } : state === 'awaiting' ? { validUntil: 'desc' } : { publishedAt: 'desc' }, take: 100 });
+    const verified = await prisma.predictionPost.groupBy({ by: ['outcome'], where: { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: { not: null } }, _count: true });
+    const n = (o: string) => verified.find((v) => v.outcome === o)?._count ?? 0;
+    res.json({ state, slips: rows.map((p) => postOut(p)), record: { won: n('WON'), lost: n('LOST'), void: n('VOID') } });
   }),
 );
 
@@ -438,7 +490,7 @@ predictionsAdmin.get(
       prisma.predictionSelection.count({ where: { status: { in: ['PENDING', 'POSTPONED'] }, proposedStatus: { not: null } } }),
       prisma.predictionSelection.count({ where: { status: 'UNDER_REVIEW' } }),
       prisma.predictionSettlement.count({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' } }),
-      prisma.predictionPost.count({ where: { kind: 'SLIP', status: 'PUBLISHED', validUntil: { lt: new Date() }, outcome: { in: ['PENDING', 'POSTPONED', 'UNDER_REVIEW'] } } }),
+      prisma.predictionPost.count({ where: awaitingWhere(new Date()) }),
     ]);
     const c = await predictionsCommunity(true);
     const members = c ? await prisma.communityMember.count({ where: { communityId: c.id, status: 'ACTIVE' } }) : 0;
@@ -517,9 +569,20 @@ const slipInput = z.object({
   currency: z.string().trim().max(5).optional().nullable(),
   validFrom: isoDate,
   validUntil: isoDate,
+  /** The zone the publisher chose the expiry in (validUntil itself is UTC). */
+  expiryTimeZone: z.string().trim().max(60).optional().nullable(),
+  /** Remind the publisher this many minutes before expiry. */
+  reminderMinutes: z.number().int().min(5).max(7 * 24 * 60).optional().nullable(),
+  /** Bookmaker-ready: at least one booking code is required. */
+  requireCode: z.boolean().optional(),
   status: statusInput,
   selections: z.array(selectionInput).max(60).default([]),
 });
+const validZone = (z: string | null | undefined) => {
+  const v = clean(z);
+  if (!v) return null;
+  try { new Intl.DateTimeFormat('en', { timeZone: v }); return v; } catch { throw ApiError.badRequest('That time zone is not known.'); }
+};
 
 /** Option 1: a bet slip made on BetPawa or SportyBet — the screenshot and its booking codes. */
 predictionsAdmin.post(
@@ -534,12 +597,18 @@ predictionsAdmin.post(
     const sporty = input.bookmakers.includes('SPORTYBET') ? clean(input.sportybetCode)?.toUpperCase() ?? null : null;
     if (input.bookmakers.includes('BETPAWA') && !betpawa) throw ApiError.badRequest('Type the BetPawa booking code exactly as BetPawa gave it.');
     if (input.bookmakers.includes('SPORTYBET') && !sporty) throw ApiError.badRequest('Type the SportyBet booking code exactly as SportyBet gave it.');
+    if (input.requireCode && !betpawa && !sporty) throw ApiError.badRequest('A bookmaker-ready slip needs at least one booking code (SportyBet or BetPawa).');
     if (input.status === 'PUBLISHED') { if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
+    if (input.status === 'PUBLISHED' && input.validUntil && new Date(input.validUntil).getTime() <= Date.now()) throw ApiError.badRequest('The expiry is already past. Choose a later date and time.');
+    if (input.selections.some((s) => s.odds == null) && input.selections.length && !clean(input.imageUrl) && input.requireCode !== undefined) throw ApiError.badRequest('Enter the odds for every selection.');
+    const expiryTimeZone = validZone(input.expiryTimeZone);
+    if (input.reminderMinutes && !input.validUntil) throw ApiError.badRequest('Set the expiry to get a reminder before it.');
     const selections = await buildSelections(req, input.selections, false);
     const post = await prisma.predictionPost.create({
       data: {
         kind: 'SLIP', title: input.title, imageUrl: clean(input.imageUrl), description: clean(input.description), betpawaCode: betpawa, sportybetCode: sporty,
         stake: input.stake ?? null, totalOdds: input.totalOdds ?? null, currency: clean(input.currency)?.toUpperCase() ?? null, validFrom: input.validFrom ? new Date(input.validFrom) : null, validUntil: input.validUntil ? new Date(input.validUntil) : null,
+        expiryTimeZone, reminderMinutes: input.reminderMinutes ?? null,
         status: input.status, publishedAt: input.status === 'PUBLISHED' ? new Date() : null, createdById: req.auth!.id, createdByName: req.auth!.name,
         selections: { create: selections },
       },
@@ -594,6 +663,8 @@ predictionsAdmin.patch(
       totalOdds: z.number().min(1).max(1e7).optional().nullable(),
       validFrom: isoDate,
       validUntil: isoDate,
+      expiryTimeZone: z.string().trim().max(60).optional().nullable(),
+      reminderMinutes: z.number().int().min(5).max(7 * 24 * 60).optional().nullable(),
       addSelections: z.array(selectionInput).max(40).optional(),
       odds: z.array(z.object({ selectionId: z.string(), odds: z.number().min(1.01).max(10000), bookmaker: z.string().trim().max(60).optional().nullable(), checkedAt: isoDate })).max(60).optional(),
       removeSelections: z.array(z.string()).max(60).optional(),
@@ -611,7 +682,14 @@ predictionsAdmin.patch(
     if (input.stake !== undefined) data.stake = input.stake;
     if (input.totalOdds !== undefined) data.totalOdds = input.totalOdds;
     if (input.validFrom !== undefined) data.validFrom = input.validFrom ? new Date(input.validFrom) : null;
-    if (input.validUntil !== undefined) data.validUntil = input.validUntil ? new Date(input.validUntil) : null;
+    if (input.validUntil !== undefined) {
+      data.validUntil = input.validUntil ? new Date(input.validUntil) : null;
+      data.reminderSentAt = null;
+      // A new expiry in the future puts an unverified slip back in the active list.
+      if (post.kind === 'SLIP' && !post.verifiedAt && (!data.validUntil || (data.validUntil as Date) > new Date())) data.awaitingSince = null;
+    }
+    if (input.expiryTimeZone !== undefined) data.expiryTimeZone = validZone(input.expiryTimeZone);
+    if (input.reminderMinutes !== undefined) { data.reminderMinutes = input.reminderMinutes; data.reminderSentAt = null; }
     const ops: Prisma.PrismaPromise<unknown>[] = [prisma.predictionPost.update({ where: { id: post.id }, data })];
     for (const o of input.odds ?? []) {
       const sel = post.selections.find((s) => s.id === o.selectionId);
@@ -728,10 +806,16 @@ async function applyResult(req: Request, target: { postId: string; selectionId: 
   if (target.selectionId) {
     ops.push(prisma.predictionSelection.update({ where: { id: target.selectionId }, data: { status: to, settledAt: FINAL.includes(to) ? now : null, settledById: req.auth!.id, settledByName: req.auth!.name, evidence, ...(kind === 'DISPUTE' ? {} : { proposedStatus: null, proposedValue: null, proposedSource: null, proposedAt: null }) } }));
   } else {
-    ops.push(prisma.predictionPost.update({ where: { id: target.postId }, data: { outcome: to, settledAt: FINAL.includes(to) ? now : null } }));
+    // A whole-slip result is the verification: who confirmed it, and when.
+    ops.push(prisma.predictionPost.update({ where: { id: target.postId }, data: { outcome: to, settledAt: FINAL.includes(to) ? now : null, ...(FINAL.includes(to) ? { verifiedAt: now, verifiedById: req.auth!.id, verifiedByName: req.auth!.name } : { verifiedAt: null, verifiedById: null, verifiedByName: null }) } }));
   }
   await prisma.$transaction(ops);
-  if (target.selectionId) await refreshOutcome(target.postId);
+  if (target.selectionId) {
+    // A leg of a verified slip changed: the slip goes back for a new verification (its history stays).
+    const reopened = await prisma.predictionPost.updateMany({ where: { id: target.postId, kind: 'SLIP', verifiedAt: { not: null } }, data: { verifiedAt: null, verifiedById: null, verifiedByName: null, awaitingSince: now } });
+    if (reopened.count) await prisma.predictionSettlement.create({ data: { postId: target.postId, kind: 'REOPEN', fromStatus: 'VERIFIED', toStatus: 'AWAITING_VERIFICATION', actorId: req.auth!.id, actorName: req.auth!.name, evidence: 'A selection result changed after verification; the slip needs a new verification.' } });
+    await refreshOutcome(target.postId);
+  }
   await audit(req, { action: 'status', entityType: target.selectionId ? 'PredictionSelection' : 'PredictionSlip', entityId: target.selectionId ?? target.postId, summary: `Result ${from} → ${to}${evidence ? ` (${evidence.slice(0, 120)})` : ''}`, before: { status: from }, after: { status: to, evidence, source } });
 }
 
@@ -802,6 +886,7 @@ predictionsAdmin.post(
     const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) } });
     if (!post) throw ApiError.notFound();
     if (post.kind === 'TIP') throw ApiError.conflict('Tips are settled by their selection.');
+    if (post.kind === 'SLIP' && FINAL.includes(input.status) && !can(req, 'predictions.publish')) throw ApiError.forbidden('Confirming a bet slip result needs the predictions.publish permission.');
     if (!FINAL.includes(post.outcome) && !clean(input.evidence)) input.evidence = `Marked ${input.status.toLowerCase().replace('_', ' ')} by ${req.auth!.name}`;
     res.json(await settle(req, { postId: post.id, selectionId: null }, post.outcome, input));
   }),
@@ -830,6 +915,114 @@ predictionsAdmin.post(
       await audit(req, { action: 'status', entityType: 'PredictionSelection', entityId: r.selectionId ?? r.postId, summary: `Rejected a change ${r.fromStatus} → ${r.toStatus}` });
     }
     res.json({ ok: true });
+  }),
+);
+
+/* ------------------------------ Access (age limit) ------------------------------ */
+
+/** Admins set who may see Predictions: open to everyone (default) or an age limit. */
+predictionsAdmin.put(
+  '/predictions/access',
+  requirePermission('predictions.publish'),
+  route(async (req, res) => {
+    const input = z.object({ ageGate: z.boolean(), minAge: z.number().int().min(13).max(25).default(18) }).parse(req.body);
+    const before = await predictionsAccess();
+    const saved = await setPredictionsAccess(input);
+    await audit(req, { action: 'settings', entityType: 'PredictionsAccess', entityId: 'access', summary: input.ageGate ? `Predictions age limit on (${input.minAge}+)` : 'Predictions open to everyone (no age limit)', before, after: saved });
+    res.json(saved);
+  }),
+);
+predictionsAdmin.get('/predictions/access', route(async (_req, res) => { res.json(await predictionsAccess()); }));
+
+/* ------------------------------ Bet Slip Settlement ------------------------------ */
+
+const settlementInclude = { ...postInclude, settlements: { orderBy: { createdAt: 'desc' as const }, take: 60 } } satisfies Prisma.PredictionPostInclude;
+
+/** Slips waiting for verification (with every leg, its data and history), and the ones verified lately. */
+predictionsAdmin.get(
+  '/predictions/settlement',
+  route(async (_req, res) => {
+    await expireSlips().catch(() => 0);
+    const now = new Date();
+    const [awaiting, verified, active] = await Promise.all([
+      prisma.predictionPost.findMany({ where: awaitingWhere(now), include: settlementInclude, orderBy: [{ validUntil: 'asc' }, { publishedAt: 'asc' }], take: 100 }),
+      prisma.predictionPost.findMany({ where: { kind: 'SLIP', verifiedAt: { not: null } }, include: settlementInclude, orderBy: { verifiedAt: 'desc' }, take: 30 }),
+      prisma.predictionPost.count({ where: { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: null, awaitingSince: null, outcome: { notIn: FINAL }, OR: [{ validUntil: null }, { validUntil: { gt: now } }] } }),
+    ]);
+    const out = (p: (typeof awaiting)[number]) => ({
+      ...postOut(p, true),
+      suggested: { REMOVE_LEG: slipResult(p.selections.map((s) => s.status), 'REMOVE_LEG'), SLIP_VOID: slipResult(p.selections.map((s) => s.status), 'SLIP_VOID') },
+      history: p.settlements.map((h) => ({ id: h.id, selectionId: h.selectionId, kind: h.kind, state: h.state, fromStatus: h.fromStatus, toStatus: h.toStatus, actorName: h.actorName, evidence: h.evidence, source: h.source, createdAt: h.createdAt.toISOString() })),
+    });
+    res.json({ awaiting: awaiting.map(out), verified: verified.map(out), active });
+  }),
+);
+
+/** What the slip's result is, from its legs and the void rule (null when it cannot be decided yet). */
+export function slipResult(legs: string[], rule: 'REMOVE_LEG' | 'SLIP_VOID' | 'MANUAL'): 'WON' | 'LOST' | 'VOID' | null {
+  if (!legs.length || legs.some((s) => !FINAL.includes(s))) return null;
+  if (legs.includes('LOST')) return 'LOST';
+  if (legs.every((s) => s === 'VOID')) return 'VOID';
+  if (legs.includes('VOID')) return rule === 'REMOVE_LEG' ? 'WON' : rule === 'SLIP_VOID' ? 'VOID' : null;
+  return 'WON';
+}
+
+const confirmInput = z.object({
+  voidRule: z.enum(['REMOVE_LEG', 'SLIP_VOID', 'MANUAL']).default('REMOVE_LEG'),
+  status: z.enum(['WON', 'LOST', 'VOID']).optional(),
+  note: z.string().trim().max(1000).optional().nullable(),
+});
+
+/**
+ * An authorised admin confirms a slip's final result once every leg is
+ * reviewed. Lost leg → Lost; all won → Won; void legs follow the chosen rule
+ * (recorded). A verified result changes only through the owner or a change
+ * request, with its history kept.
+ */
+predictionsAdmin.post(
+  '/predictions/slips/:id/confirm',
+  requirePermission('predictions.publish'),
+  route(async (req, res) => {
+    const input = confirmInput.parse(req.body ?? {});
+    const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) }, include: { selections: { select: { status: true } } } });
+    if (!post || post.kind !== 'SLIP') throw ApiError.notFound();
+    if (post.status !== 'PUBLISHED') throw ApiError.conflict('Only a published slip can be verified.');
+    const legs = post.selections.map((s) => s.status);
+    const open = legs.filter((s) => !FINAL.includes(s)).length;
+    if (open) throw ApiError.conflict(`${open} ${open === 1 ? 'selection is' : 'selections are'} not reviewed yet (pending, postponed or under review). Mark every selection first.`);
+    const computed = legs.length ? slipResult(legs, input.voidRule) : null;
+    const status = input.status ?? computed;
+    if (!status) throw ApiError.badRequest(legs.length ? 'Choose the result: the void rule is “decide manually”.' : 'Choose the result for this slip.');
+    const note = clean(input.note);
+    if (computed && status !== computed && !note) throw ApiError.badRequest(`The selections give ${computed}. Write a note to confirm a different result.`);
+    if (post.verifiedAt) {
+      // A correction: never silent.
+      const r = await settle(req, { postId: post.id, selectionId: null }, post.outcome, { status, evidence: note ?? undefined });
+      return res.json(r);
+    }
+    const now = new Date();
+    const from = post.outcome;
+    const done = await prisma.$transaction(async (tx) => {
+      const u = await tx.predictionPost.updateMany({ where: { id: post.id, verifiedAt: null }, data: { outcome: status, settledAt: now, verifiedAt: now, verifiedById: req.auth!.id, verifiedByName: req.auth!.name, voidRule: legs.includes('VOID') ? input.voidRule : null, settlementNote: note, awaitingSince: post.awaitingSince ?? now } });
+      if (!u.count) return false;
+      await tx.predictionSettlement.create({ data: { postId: post.id, kind: 'VERIFY', fromStatus: from === 'PENDING' ? 'AWAITING_VERIFICATION' : from, toStatus: status, actorId: req.auth!.id, actorName: req.auth!.name, evidence: note, source: legs.includes('VOID') ? `Void rule: ${input.voidRule}` : null } });
+      return true;
+    });
+    if (!done) throw ApiError.conflict('Someone verified this slip a moment ago. Reload it.');
+    await audit(req, { action: 'status', entityType: 'PredictionSlip', entityId: post.id, summary: `Verified bet slip “${post.title}”: ${status}`, before: { outcome: from }, after: { outcome: status, voidRule: input.voidRule, note } });
+    const fresh = await prisma.predictionPost.findUniqueOrThrow({ where: { id: post.id }, include: postInclude });
+    res.json({ waitingForReview: false, post: postOut(fresh, true) });
+  }),
+);
+
+/** Runs the expiry check now (it also runs every minute on the server). */
+predictionsAdmin.post(
+  '/predictions/run-expiry',
+  requirePermission('predictions.edit'),
+  route(async (_req, res) => {
+    const expired = await expireSlips();
+    const reminded = await remindSlips();
+    res.json({ expired, reminded });
   }),
 );
 

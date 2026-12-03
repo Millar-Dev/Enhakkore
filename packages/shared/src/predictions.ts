@@ -90,7 +90,12 @@ export function betLine(s: SelectionLabelInput): { market: string; option: strin
     case 'MATCH_RESULT': return { market: `1X2${ft}`, option: code };
     case 'HANDICAP': return { market: `Handicap ${s.line != null ? signed(s.line) : ''}${ft}`.replace('  ', ' '), option: `${code} (${s.line != null ? signed(s.line) : '?'})` };
     case 'PLAYER_SCORE': return { market: `${s.pick === 'FIRST' ? 'First' : s.pick === 'LAST' ? 'Last' : 'Anytime'} Goalscorer`, option: s.playerName || 'Player' };
-    case 'OTHER': return { market: 'Other', option: s.label || '' };
+    case 'OTHER': {
+      // Builder selections are stored as "Market | Period — option".
+      const text = s.label || '';
+      const at = text.indexOf(' — ');
+      return at > 0 ? { market: text.slice(0, at), option: text.slice(at + 3) } : { market: 'Other', option: text };
+    }
     default:
       if ((s.pick === 'OVER' || s.pick === 'UNDER') && s.line != null) return { market: `${team}${spec?.label === 'Goals' ? 'Total Goals' : `Total ${spec?.label ?? ''}`}${ft}`.trim(), option: `${code} (${s.line})` };
       return { market: `${spec?.label ?? s.market}${ft}`, option: code };
