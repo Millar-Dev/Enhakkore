@@ -28,6 +28,7 @@ const SHORTCUTS = [
   { href: '/experiences/communities', label: 'Communities', icon: '👥', tone: 'from-[#eef5ff] to-[#d6e6ff]' },
   { href: '/experiences/gaming', label: 'Gaming', icon: '🎮', tone: 'from-[#f3edff] to-[#e0d2ff]' },
   { href: '/experiences/predictions', label: 'Predictions', icon: '🎯', tone: 'from-[#fff4e6] to-[#ffe1bd]' },
+  { href: '/experiences/sports/clubs', label: 'Teams & Clubs', icon: '🛡️', tone: 'from-[#e9f9ee] to-[#cdf0da]' },
 ];
 
 const EXPLORE_CHIPS = [
@@ -101,7 +102,7 @@ export default async function HomePage() {
           ))}
 
           {/* Small shortcuts, not big buttons. */}
-          <nav aria-label="Shortcuts" className="mt-4 grid grid-cols-4 gap-2 sm:gap-3">
+          <nav aria-label="Shortcuts" className="mt-4 grid grid-cols-5 gap-1.5 sm:gap-3">
             {SHORTCUTS.map((s) => (
               <Link key={s.href} href={s.href} className={`flex min-h-[4.75rem] flex-col items-center justify-center gap-1 rounded-2xl bg-gradient-to-br ${s.tone} px-1 py-2 text-center transition hover:-translate-y-0.5`}>
                 <span aria-hidden className="text-[1.6rem] leading-none">{s.icon}</span>

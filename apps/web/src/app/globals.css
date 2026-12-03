@@ -895,3 +895,11 @@ body:has(.zone) .site-footer {
 }
 @media (min-width: 640px) { .bleed { padding-inline: calc(50vw - 50% + 1.75rem); } }
 .bleed:first-child { margin-top: -1rem; }
+
+/* While the phone keyboard is open, the bottom bar steps aside. */
+html.kb-open .kb-hide {
+  display: none;
+}
+input[type='search'] {
+  scroll-margin-top: 4.5rem;
+}

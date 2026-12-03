@@ -81,7 +81,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
   if (!visible) return null;
 
   return (
-    <nav className={cx('fixed inset-x-0 bottom-0 z-40 border-t border-[#ebebeb] bg-white/[0.98] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(0,0,0,0.25)] backdrop-blur', !everywhere && 'md:hidden')} aria-label="Main">
+    <nav className={cx('kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-[#ebebeb] bg-white/[0.98] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(0,0,0,0.25)] backdrop-blur', !everywhere && 'md:hidden')} aria-label="Main">
       <ul className="mx-auto grid max-w-2xl grid-cols-6 px-0.5">
         {TABS.map((tab) => {
           const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);

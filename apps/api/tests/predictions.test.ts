@@ -91,15 +91,49 @@ describe('sports predictions', () => {
   let matchId = '';
   const sel: Record<string, string> = {};
 
-  test('nothing betting-related is published until the owner confirms the licensing check', async () => {
+  test('admins publish straight away (no compliance step), with the slip dates from–to', async () => {
     slipImage = await uploadSlip(manager);
-    const draft = await req('POST', '/cc/predictions/slips', manager, { title: 'Weekend treble', imageUrl: slipImage, bookmakers: ['BETPAWA'], betpawaCode: 'bp7k2q', status: 'PUBLISHED' });
-    assert.equal(draft.status, 409);
-    assert.equal(draft.body.error.code, 'compliance_required');
-    assert.equal((await req('PUT', '/cc/predictions/compliance', manager, { confirmed: true })).status, 403, 'only the owner confirms');
-    const ok = await req('PUT', '/cc/predictions/compliance', owner, { confirmed: true, note: 'Checked with the Gaming Board of Tanzania.' });
-    assert.equal(ok.status, 200);
-    assert.equal(ok.body.confirmed, true);
+    const from = new Date(Date.now() - 3600_000).toISOString();
+    const until = new Date(Date.now() + 2 * 86_400_000).toISOString();
+    const r = await req('POST', '/cc/predictions/slips', manager, { title: 'Dated slip', imageUrl: slipImage, bookmakers: ['SPORTYBET'], sportybetCode: 'dt1', validFrom: from, validUntil: until, status: 'PUBLISHED' });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.status, 'PUBLISHED');
+    assert.equal(r.body.validFrom, from);
+    assert.equal(r.body.validUntil, until);
+    assert.equal((await req('POST', '/cc/predictions/slips', manager, { title: 'Backwards', imageUrl: slipImage, validFrom: until, validUntil: from })).status, 400, 'until must be after from');
+    assert.equal((await req('PUT', '/cc/predictions/compliance', owner, { confirmed: true })).status, 404, 'the compliance step is gone');
+    await req('POST', `/cc/predictions/posts/${r.body.id}/status`, manager, { status: 'ARCHIVED' });
+  });
+
+  test('a match typed by hand: one-match prediction and a typed bet slip, grouped by match and league', async () => {
+    const kick = new Date(Date.now() + 5 * 3600_000).toISOString();
+    const manual = { home: 'Simba SC', away: 'Young Africans', league: 'NBC Premier League', kickoffAt: kick };
+    const one = await req('POST', '/cc/predictions/predictions', manager, { status: 'PUBLISHED', selections: [
+      { manual, market: 'MATCH_RESULT', pick: 'HOME', odds: 2.2, bookmaker: 'BetPawa' },
+      { manual, market: 'GOALS', pick: 'OVER', line: 2.5, odds: 1.9 },
+    ] });
+    assert.equal(one.status, 201, JSON.stringify(one.body));
+    assert.equal(one.body.title, 'Simba SC vs Young Africans');
+    assert.equal(one.body.selections[0].label, 'Simba SC to win');
+    assert.equal(one.body.selections[1].label, 'Over 2.5 goals');
+    assert.equal(one.body.selections[0].match.source, 'MANUAL');
+    const typedSlip = await req('POST', '/cc/predictions/slips', manager, { title: 'Typed double', status: 'PUBLISHED', selections: [
+      { manual, market: 'BTTS', pick: 'YES', odds: 1.8 },
+      { manual: { home: 'Azam FC', away: 'KMC FC', kickoffAt: kick }, market: 'DOUBLE_CHANCE', pick: 'HOME_DRAW', odds: 1.3 },
+    ] });
+    assert.equal(typedSlip.status, 201, JSON.stringify(typedSlip.body));
+    assert.equal(typedSlip.body.imageUrl, null, 'a typed slip needs no image');
+    assert.equal(typedSlip.body.totalOdds, 2.34);
+    assert.equal(typedSlip.body.selections[1].match.league.name, 'Other matches');
+    assert.equal((await req('POST', '/cc/predictions/slips', manager, { title: 'Empty slip', status: 'PUBLISHED' })).status, 400, 'an image or matches are needed');
+    assert.equal((await req('POST', '/cc/predictions/predictions', manager, { selections: [{ manual: { ...manual, away: 'simba sc' }, market: 'BTTS', pick: 'YES' }] })).status, 400, 'two different teams');
+    const all = await req('GET', '/public/predictions/feed?tab=all');
+    assert.equal(all.status, 200);
+    const g = all.body.matches.find((x: { match: { home: { name: string } } }) => x.match.home.name === 'Simba SC');
+    assert.ok(g, 'the typed match is listed');
+    assert.equal(g.match.league.name, 'NBC Premier League');
+    assert.equal(g.selections.length, 2, 'picks on the same typed match are grouped');
+    for (const id of [one.body.id, typedSlip.body.id]) await req('POST', `/cc/predictions/posts/${id}/status`, manager, { status: 'ARCHIVED' });
   });
 
   test('1. a BetPawa slip is uploaded and published with its booking code', async () => {

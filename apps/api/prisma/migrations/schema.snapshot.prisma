@@ -3219,6 +3219,7 @@ model PredictionPost {
   stake           Float?
   totalOdds       Float?
   currency        String?
+  validFrom       DateTime?
   validUntil      DateTime?
   /// DRAFT | PUBLISHED | HIDDEN | ARCHIVED
   status          String    @default("DRAFT")

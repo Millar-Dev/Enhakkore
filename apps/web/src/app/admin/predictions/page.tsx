@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PREDICTION_MARKETS, SELECTION_STATUS_LABELS, marketSpec, selectionLabel, type MarketSpec } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
@@ -23,8 +23,7 @@ import { useApi, useQueryParam } from '@/lib/useApi';
 
 const TABS = [
   { key: 'overview', label: 'Overview' },
-  { key: 'slip', label: 'Upload bet slip' },
-  { key: 'create', label: 'Create prediction' },
+  { key: 'publish', label: '+ Publish' },
   { key: 'posts', label: 'Posts' },
   { key: 'verify', label: 'Results verification' },
   { key: 'analytics', label: 'Analytics' },
@@ -34,8 +33,8 @@ type Tab = (typeof TABS)[number]['key'];
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
 const PICK_LABEL: Record<string, string> = { HOME: 'Home win', DRAW: 'Draw', AWAY: 'Away win', HOME_DRAW: 'Home or draw', AWAY_DRAW: 'Away or draw', HOME_AWAY: 'Home or away', OVER: 'Over', UNDER: 'Under', YES: 'Yes', NO: 'No', ANYTIME: 'Anytime', FIRST: 'First goalscorer', LAST: 'Last goalscorer', CUSTOM: 'Custom' };
 
-interface Overview { posts: { kind: string; status: string; count: number }[]; pendingSelections: number; proposals: number; underReview: number; changeRequests: number; compliance: Compliance; fixtureSearch: boolean }
-interface Compliance { confirmed: boolean; confirmedBy: string | null; confirmedAt: string | null; note: string | null }
+interface ViewSum { views: number; viewers: number }
+interface Overview { community: { id: string; slug: string; name: string; members: number } | null; views: { today: ViewSum; week: ViewSum; allTime: ViewSum }; posts: { kind: string; status: string; count: number }[]; pendingSelections: number; proposals: number; underReview: number; changeRequests: number; fixtureSearch: boolean }
 interface Fx { id: number | string; date: string; league: { id: number; name: string; logo: string }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; venue: string | null; finished?: boolean }
 
 export default function AdminPredictionsPage() {
@@ -48,81 +47,13 @@ export default function AdminPredictionsPage() {
         {TABS.map((t) => <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`chip shrink-0 ${tab === t.key ? 'chip-active' : ''}`}>{t.label}</button>)}
       </div>
       {tab === 'overview' && <OverviewTab onTab={setTab} />}
-      {tab === 'slip' && <SlipForm onDone={() => setTab('posts')} />}
-      {tab === 'create' && <CreatePrediction onDone={() => setTab('posts')} />}
+      {tab === 'publish' && <Publish onDone={() => setTab('posts')} />}
       {tab === 'posts' && <Posts />}
       {tab === 'verify' && <Verification />}
       {tab === 'analytics' && <Analytics />}
     </AdminShell>
   );
 }
-
-/* ------------------------------- Overview & compliance ------------------------------- */
-
-function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
-  const { user } = useSession();
-  const { data, error, reload } = useApi<Overview>('/cc/predictions/overview');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const owner = user?.role === 'ADMIN';
-  const count = (kind: string, status?: string) => (data?.posts ?? []).filter((p) => p.kind === kind && (!status || p.status === status)).reduce((a, p) => a + p.count, 0);
-  const confirm = async (confirmed: boolean) => {
-    if (confirmed && !(await askConfirm('Confirm that you have checked the Tanzanian licensing and advertising requirements (Gaming Board of Tanzania) for publishing betting tips, bet slips and bookmaker codes?'))) return;
-    setBusy(true);
-    try { await api.put('/cc/predictions/compliance', { confirmed, note: note || data?.compliance.note || null }); await reload(); } catch (e) { void tell(errorText(e, 'Could not save.')); } finally { setBusy(false); }
-  };
-  if (error) return <Panel><p className="text-sm text-danger">{error}</p></Panel>;
-  if (!data) return <Panel><p className="text-sm">Loading…</p></Panel>;
-  return (
-    <div className="space-y-4">
-      <Panel title="Compliance (required before publishing)">
-        {data.compliance.confirmed ? (
-          <p className="rounded-xl bg-safari-50 p-3 text-sm text-safari-700">✓ Confirmed by {data.compliance.confirmedBy} on {when(data.compliance.confirmedAt)}.{data.compliance.note ? ` Note: ${data.compliance.note}` : ''}</p>
-        ) : (
-          <p className="rounded-xl bg-[#fdf4e3] p-3 text-sm text-warning">Publishing is switched off until the owner confirms the Tanzanian licensing and advertising requirements for betting content (Gaming Board of Tanzania, the Gaming Act and its advertising rules). Drafts can still be prepared.</p>
-        )}
-        {owner ? (
-          <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
-            <input className="field" placeholder="Note (e.g. licence or advice reference)" value={note} onChange={(e) => setNote(e.target.value)} />
-            {data.compliance.confirmed ? <button type="button" disabled={busy} className={btn.danger} onClick={() => confirm(false)}>Withdraw confirmation</button> : <button type="button" disabled={busy} className={btn.green} onClick={() => confirm(true)}>I have confirmed the requirements</button>}
-          </div>
-        ) : <p className="mt-2 text-xs text-ink-muted">Only the owner can confirm this.</p>}
-      </Panel>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[
-          ['Published slips', count('SLIP', 'PUBLISHED'), 'posts'],
-          ['Published predictions', count('PREDICTION', 'PUBLISHED'), 'posts'],
-          ['Active tips', count('TIP', 'PUBLISHED'), 'posts'],
-          ['Drafts', count('SLIP', 'DRAFT') + count('PREDICTION', 'DRAFT'), 'posts'],
-          ['Pending selections', data.pendingSelections, 'verify'],
-          ['Proposed results', data.proposals, 'verify'],
-          ['Under review', data.underReview, 'verify'],
-          ['Change requests', data.changeRequests, 'verify'],
-        ].map(([label, value, t]) => (
-          <button key={String(label)} type="button" onClick={() => onTab(t as Tab)} className="rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-black/5 hover:ring-black/20">
-            <span className="block text-2xl font-extrabold">{value}</span><span className="text-xs font-semibold text-ink-muted">{label}</span>
-          </button>
-        ))}
-      </div>
-      {!data.fixtureSearch && <Panel><p className="text-sm text-warning">Fixture search needs the paid TheSportsDB key on the API (SPORTSDB_KEY). Until then, “Create prediction” cannot pick matches; bet slips still work.</p></Panel>}
-    </div>
-  );
-}
-
-/* ------------------------------- Selection builder ------------------------------- */
-
-interface Draft {
-  key: string; eventId: string | null; matchText: string; fixture: Fx | null;
-  market: string; pick: string; line: string; scope: 'MATCH' | 'HOME' | 'AWAY'; playerId: string; playerName: string; label: string;
-  odds: string; bookmaker: string; analysis: string; imageUrl: string;
-}
-const newDraft = (fixture: Fx | null, market = 'MATCH_RESULT'): Draft => ({ key: Math.random().toString(36).slice(2), eventId: fixture ? String(fixture.id) : null, matchText: '', fixture, market, pick: marketSpec(market)!.picks[0]!, line: String(marketSpec(market)!.lines?.[Math.min(2, (marketSpec(market)!.lines?.length ?? 1) - 1)] ?? ''), scope: 'MATCH', playerId: '', playerName: '', label: '', odds: '', bookmaker: '', analysis: '', imageUrl: '' });
-const draftOut = (d: Draft) => ({
-  eventId: d.eventId, matchText: d.eventId ? null : d.matchText || null, market: d.market, pick: d.pick,
-  line: (d.pick === 'OVER' || d.pick === 'UNDER') && d.line ? Number(d.line) : null, scope: d.scope,
-  playerId: d.playerId || null, playerName: d.playerName || null, label: d.label || null,
-  odds: d.odds ? Number(d.odds) : null, bookmaker: d.bookmaker || null, analysis: d.analysis || null, imageUrl: d.imageUrl || null,
-});
 
 function ImagePick({ value, onChange, label = 'Image (optional)' }: { value: string; onChange: (url: string) => void; label?: string }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -142,52 +73,6 @@ function ImagePick({ value, onChange, label = 'Image (optional)' }: { value: str
         <button type="button" className={btn.small} onClick={() => ref.current?.click()} disabled={!!busy}>{busy ? `Uploading ${busy}` : value ? 'Replace image' : label}</button>
         {value && <button type="button" className={btn.smallDanger} onClick={() => onChange('')}>Remove</button>}
       </div>
-    </div>
-  );
-}
-
-function SelectionEditor({ d, onChange, onRemove, markets, needFixture }: { d: Draft; onChange: (d: Draft) => void; onRemove: () => void; markets: MarketSpec[]; needFixture: boolean }) {
-  const spec = marketSpec(d.market)!;
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => onChange({ ...d, [k]: v, ...(k === 'market' ? { pick: marketSpec(v as string)!.picks[0]!, line: String(marketSpec(v as string)!.lines?.[Math.min(2, (marketSpec(v as string)!.lines?.length ?? 1) - 1)] ?? ''), scope: 'MATCH' as const, playerId: '', playerName: '' } : {}) });
-  const [players, setPlayers] = useState<{ id: string; name: string; position: string }[] | null>(null);
-  useEffect(() => {
-    if (d.market !== 'PLAYER_SCORE' || !d.fixture) return;
-    setPlayers(null);
-    void Promise.all([d.fixture.home.id, d.fixture.away.id].map((id) => api.get<{ items: { id: string; name: string; position: string }[] }>(`/cc/predictions/players?team=${id}`).then((r) => r.items).catch(() => [])))
-      .then(([h, a]) => setPlayers([...(h ?? []).map((p) => ({ ...p, name: p.name, position: `${d.fixture!.home.name} · ${p.position}` })), ...(a ?? []).map((p) => ({ ...p, position: `${d.fixture!.away.name} · ${p.position}` }))]));
-  }, [d.market, d.fixture]);
-  const preview = d.label || selectionLabel({ market: d.market, pick: d.pick, line: d.line ? Number(d.line) : null, scope: d.scope, playerName: d.playerName, home: d.fixture?.home.name, away: d.fixture?.away.name });
-  return (
-    <div className="rounded-2xl border border-[#eee] p-3" data-testid="selection-editor">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="min-w-0 truncate text-sm font-bold">{d.fixture ? `${d.fixture.home.name} vs ${d.fixture.away.name}` : d.matchText || 'Selection'} — <span className="text-safari-700">{preview || '…'}</span></p>
-        <button type="button" className={btn.smallDanger} onClick={onRemove}>Remove</button>
-      </div>
-      {!d.fixture && !needFixture && <input className="field mb-2" placeholder="Match as written on the slip (e.g. Simba vs Yanga)" value={d.matchText} onChange={(e) => set('matchText', e.target.value)} />}
-      <div className="grid gap-2 sm:grid-cols-4">
-        <Select className="field" aria-label="Market" value={d.market} onChange={(e) => set('market', e.target.value)}>{markets.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select>
-        <Select className="field" aria-label="Pick" value={d.pick} onChange={(e) => set('pick', e.target.value)}>{spec.picks.map((p) => <option key={p} value={p}>{d.market === 'MATCH_RESULT' && d.fixture && p !== 'DRAW' ? `${p === 'HOME' ? d.fixture.home.name : d.fixture.away.name} to win` : PICK_LABEL[p]}</option>)}</Select>
-        {(d.pick === 'OVER' || d.pick === 'UNDER') ? <input className="field" aria-label="Line" list={`lines-${d.key}`} inputMode="decimal" placeholder="Line" value={d.line} onChange={(e) => set('line', e.target.value)} /> : <span />}
-        <datalist id={`lines-${d.key}`}>{(spec.lines ?? []).map((l) => <option key={l} value={l} />)}</datalist>
-        {spec.teamScope ? <Select className="field" aria-label="Team" value={d.scope} onChange={(e) => set('scope', e.target.value as Draft['scope'])}><option value="MATCH">Whole match</option><option value="HOME">{d.fixture?.home.name ?? 'Home'} only</option><option value="AWAY">{d.fixture?.away.name ?? 'Away'} only</option></Select> : <span />}
-      </div>
-      {d.market === 'PLAYER_SCORE' && (
-        <div className="mt-2">
-          {d.fixture ? (players === null ? <p className="text-xs text-ink-muted">Loading squads…</p> : players.length ? (
-            <Select className="field" aria-label="Player" value={d.playerId} onChange={(e) => { const p = players.find((x) => x.id === e.target.value); onChange({ ...d, playerId: p?.id ?? '', playerName: p?.name ?? '' }); }}><option value="">Choose the player…</option>{players.map((p) => <option key={p.id} value={p.id}>{p.name} — {p.position}</option>)}</Select>
-          ) : <input className="field" placeholder="Player name (squad not available from the provider)" value={d.playerName} onChange={(e) => set('playerName', e.target.value)} />)
-            : <input className="field" placeholder="Player name" value={d.playerName} onChange={(e) => set('playerName', e.target.value)} />}
-        </div>
-      )}
-      {d.market === 'OTHER' && <input className="field mt-2" placeholder="Selection wording (required), e.g. Simba to win both halves" value={d.label} onChange={(e) => set('label', e.target.value)} />}
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">
-        <input className="field" inputMode="decimal" placeholder="Odds (optional, as shown by the bookmaker)" value={d.odds} onChange={(e) => set('odds', e.target.value)} />
-        <input className="field" placeholder="Bookmaker / source of the odds" value={d.bookmaker} onChange={(e) => set('bookmaker', e.target.value)} />
-      </div>
-      <textarea className="field mt-2 min-h-16" placeholder="Analysis (optional)" value={d.analysis} onChange={(e) => set('analysis', e.target.value)} />
-      <div className="mt-2"><ImagePick value={d.imageUrl} onChange={(u) => set('imageUrl', u)} /></div>
-      {spec.autoCheck === 'none' && <p className="mt-1 text-xs text-ink-muted">This market is settled by hand.</p>}
-      {spec.autoCheck === 'stats' && <p className="mt-1 text-xs text-ink-muted">Proposed automatically only when the provider publishes this statistic for the match; otherwise settled by hand.</p>}
     </div>
   );
 }
@@ -238,132 +123,327 @@ function FixturePicker({ onPick }: { onPick: (f: Fx) => void }) {
   );
 }
 
-/* ------------------------------- Option 2: Create prediction ------------------------------- */
+/* ------------------------------- Overview ------------------------------- */
 
-function CreatePrediction({ onDone }: { onDone: () => void }) {
-  const { user } = useSession();
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [fixture, setFixture] = useState<Fx | null>(null);
-  const [chosen, setChosen] = useState<string[]>(['MATCH_RESULT']);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const pick = (f: Fx) => setFixture(f);
-  const add = () => {
-    if (!fixture) return void tell('Choose a match first.');
-    if (!chosen.length) return void tell('Choose at least one market.');
-    setDrafts((list) => [...list, ...chosen.map((m) => newDraft(fixture, m))]);
-  };
-  const save = async (status: 'DRAFT' | 'PUBLISHED') => {
-    if (!drafts.length) return void tell('Add at least one selection.');
-    setBusy(true);
-    try {
-      await api.post('/cc/predictions/predictions', { title: title || null, description: description || null, imageUrl: imageUrl || null, status, selections: drafts.map(draftOut) });
-      void tell(status === 'PUBLISHED' ? 'Published.' : 'Saved as a draft.');
-      onDone();
-    } catch (e) { void tell(errorText(e, 'Could not save.')); } finally { setBusy(false); }
-  };
+function OverviewTab({ onTab }: { onTab: (t: Tab) => void }) {
+  const { data, error } = useApi<Overview>('/cc/predictions/overview');
+  const count = (kind: string, status?: string) => (data?.posts ?? []).filter((p) => p.kind === kind && (!status || p.status === status)).reduce((a, p) => a + p.count, 0);
+  if (error) return <Panel><p className="text-sm text-danger">{error}</p></Panel>;
+  if (!data) return <Panel><p className="text-sm">Loading…</p></Panel>;
+  const tile = (label: string, value: string | number, t?: Tab) => (
+    <button key={label} type="button" onClick={() => t && onTab(t)} className="rounded-2xl bg-white p-4 text-left shadow-sm ring-1 ring-black/5 hover:ring-black/20">
+      <span className="block text-2xl font-extrabold">{typeof value === 'number' ? value.toLocaleString() : value}</span><span className="text-xs font-semibold text-ink-muted">{label}</span>
+    </button>
+  );
   return (
     <div className="space-y-4">
-      <Panel title="Create prediction from a real fixture">
-        <FixturePicker onPick={pick} />
-        {fixture && (
-          <div className="mt-3 rounded-2xl bg-safari-50 p-3">
-            <p className="text-sm font-bold">Selected: {fixture.home.name} vs {fixture.away.name} · {when(fixture.date)} · {fixture.league.name}</p>
-            <p className="mt-2 text-sm font-bold">3 · Markets</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
-              {PREDICTION_MARKETS.map((m) => <button key={m.key} type="button" aria-pressed={chosen.includes(m.key)} onClick={() => setChosen((c) => (c.includes(m.key) ? c.filter((x) => x !== m.key) : [...c, m.key]))} className={`chip ${chosen.includes(m.key) ? 'chip-active' : ''}`}>{m.label}</button>)}
-            </div>
-            <button type="button" className={`${btn.gold} mt-3`} onClick={add}>Add {chosen.length} selection{chosen.length === 1 ? '' : 's'} for this match</button>
-          </div>
-        )}
+      <Panel title="Audience">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {tile('Chat community members', data.community?.members ?? 0)}
+          {tile('Views today', data.views.today.views, 'analytics')}
+          {tile('Views in the last 7 days', data.views.week.views, 'analytics')}
+          {tile('People who viewed (7 days)', data.views.week.viewers, 'analytics')}
+        </div>
+        <p className="mt-2 text-xs text-ink-muted">All-time: {data.views.allTime.views.toLocaleString()} views by {data.views.allTime.viewers.toLocaleString()} people. Refreshes within 30 minutes are not counted again.</p>
       </Panel>
-      {drafts.length > 0 && (
-        <Panel title={`4 · Configure selections (${drafts.length})`}>
-          <div className="space-y-3">{drafts.map((d) => <SelectionEditor key={d.key} d={d} markets={PREDICTION_MARKETS} needFixture onChange={(n) => setDrafts((l) => l.map((x) => (x.key === d.key ? n : x)))} onRemove={() => setDrafts((l) => l.filter((x) => x.key !== d.key))} />)}</div>
-          <p className="mt-2 text-xs text-ink-muted">You can pick another match above and add its selections too; selections on the same match are shown together on one match card.</p>
-        </Panel>
-      )}
-      {drafts.length > 0 && (
-        <Panel title="5 · Publish">
-          <div className="grid gap-2">
-            <input className="field" placeholder="Title (optional — defaults to the first match)" value={title} onChange={(e) => setTitle(e.target.value)} />
-            <textarea className="field min-h-20" placeholder="Overall analysis (optional)" value={description} onChange={(e) => setDescription(e.target.value)} />
-            <ImagePick value={imageUrl} onChange={setImageUrl} label="Cover image (optional)" />
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} className={btn.secondary} onClick={() => save('DRAFT')}>Save draft</button>
-            {can(user, 'predictions.publish') && <button type="button" disabled={busy} className={btn.green} onClick={() => save('PUBLISHED')}>Publish {drafts.length} selection{drafts.length === 1 ? '' : 's'}</button>}
-          </div>
-        </Panel>
-      )}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {tile('Published slips', count('SLIP', 'PUBLISHED'), 'posts')}
+        {tile('Published predictions', count('PREDICTION', 'PUBLISHED'), 'posts')}
+        {tile('Active tips', count('TIP', 'PUBLISHED'), 'posts')}
+        {tile('Drafts', count('SLIP', 'DRAFT') + count('PREDICTION', 'DRAFT'), 'posts')}
+        {tile('Pending selections', data.pendingSelections, 'verify')}
+        {tile('Proposed results', data.proposals, 'verify')}
+        {tile('Under review', data.underReview, 'verify')}
+        {tile('Change requests', data.changeRequests, 'verify')}
+      </div>
+      <button type="button" className={btn.green} onClick={() => onTab('publish')}>+ New prediction or bet slip</button>
     </div>
   );
 }
 
-/* ------------------------------- Option 1: Upload bet slip ------------------------------- */
+/* ------------------------------- Pick builder ------------------------------- */
 
-function SlipForm({ onDone }: { onDone: () => void }) {
-  const { user } = useSession();
-  const [f, setF] = useState({ title: '', imageUrl: '', betpawa: false, sportybet: false, betpawaCode: '', sportybetCode: '', description: '', stake: '', totalOdds: '', currency: 'TZS', validUntil: '' });
-  const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [pickFixture, setPickFixture] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
-  const save = async (status: 'DRAFT' | 'PUBLISHED') => {
-    if (!f.imageUrl) return void tell('Upload the screenshot of the bet slip.');
-    const bookmakers = [f.betpawa && 'BETPAWA', f.sportybet && 'SPORTYBET'].filter(Boolean);
-    if (!bookmakers.length) return void tell('Choose the bookmaker: BetPawa, SportyBet or both.');
-    setBusy(true);
-    try {
-      await api.post('/cc/predictions/slips', {
-        title: f.title, imageUrl: f.imageUrl, bookmakers, betpawaCode: f.betpawa ? f.betpawaCode : null, sportybetCode: f.sportybet ? f.sportybetCode : null,
-        description: f.description || null, stake: f.stake ? Number(f.stake) : null, totalOdds: f.totalOdds ? Number(f.totalOdds) : null, currency: f.currency || null,
-        validUntil: f.validUntil ? new Date(f.validUntil).toISOString() : null, status, selections: drafts.map(draftOut),
-      });
-      void tell(status === 'PUBLISHED' ? 'Bet slip published.' : 'Bet slip saved as a draft.');
-      onDone();
-    } catch (e) { void tell(errorText(e, 'Could not save the slip.')); } finally { setBusy(false); }
+/** One pick (selection) on a match: category → option → line, in the betting format. */
+interface PickDraft {
+  key: string; market: string; pick: string; line: string; scope: 'MATCH' | 'HOME' | 'AWAY'; playerId: string; playerName: string; label: string;
+  odds: string; bookmaker: string; analysis: string; imageUrl: string;
+}
+/** A match in the post: picked from the data provider, or typed by hand. */
+interface MatchDraft { key: string; fixture: Fx | null; home: string; away: string; league: string; kickoff: string; picks: PickDraft[] }
+
+const rid = () => Math.random().toString(36).slice(2);
+const defaultLine = (m: string) => { const l = marketSpec(m)?.lines; return l?.length ? String(l[Math.min(2, l.length - 1)]) : ''; };
+const newPick = (market = 'MATCH_RESULT'): PickDraft => ({ key: rid(), market, pick: marketSpec(market)!.picks[0]!, line: defaultLine(market), scope: 'MATCH', playerId: '', playerName: '', label: '', odds: '', bookmaker: '', analysis: '', imageUrl: '' });
+const matchHome = (m: MatchDraft) => m.fixture?.home.name ?? (m.home.trim() || 'Home');
+const matchAway = (m: MatchDraft) => m.fixture?.away.name ?? (m.away.trim() || 'Away');
+const pickWords = (m: MatchDraft, p: PickDraft) => p.label || selectionLabel({ market: p.market, pick: p.pick, line: p.line ? Number(p.line) : null, scope: p.scope, playerName: p.playerName, home: matchHome(m), away: matchAway(m) });
+
+function pickOut(m: MatchDraft, p: PickDraft) {
+  return {
+    eventId: m.fixture ? String(m.fixture.id) : null,
+    manual: m.fixture ? null : { home: m.home.trim(), away: m.away.trim(), league: m.league.trim() || null, kickoffAt: new Date(m.kickoff).toISOString() },
+    market: p.market, pick: p.pick, line: (p.pick === 'OVER' || p.pick === 'UNDER') && p.line ? Number(p.line) : null, scope: p.scope,
+    playerId: p.playerId || null, playerName: p.playerName || null, label: p.label || null,
+    odds: p.odds ? Number(p.odds) : null, bookmaker: p.bookmaker || null, analysis: p.analysis || null, imageUrl: p.imageUrl || null,
   };
+}
+
+const MARKET_ICON: Record<string, string> = { MATCH_RESULT: '🏆', DOUBLE_CHANCE: '🔀', GOALS: '⚽', BTTS: '🥅', CORNERS: '🚩', CARDS: '🟨', FOULS: '🦶', SHOTS: '🎯', SHOTS_ON_TARGET: '🎯', PLAYER_SCORE: '👟', OTHER: '✏️' };
+
+function Chip({ on, onClick, children, testid }: { on: boolean; onClick: () => void; children: ReactNode; testid?: string }) {
+  return <button type="button" aria-pressed={on} data-testid={testid} onClick={onClick} className={`chip ${on ? 'chip-active' : ''}`}>{children}</button>;
+}
+
+function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft; onChange: (p: PickDraft) => void; onRemove: () => void }) {
+  const spec = marketSpec(p.market)!;
+  const set = (patch: Partial<PickDraft>) => onChange({ ...p, ...patch });
+  const setMarket = (market: string) => onChange({ ...p, market, pick: marketSpec(market)!.picks[0]!, line: defaultLine(market), scope: 'MATCH', playerId: '', playerName: '', label: '' });
+  const home = matchHome(m); const away = matchAway(m);
+  const pickName = (k: string) => {
+    if (p.market === 'MATCH_RESULT') return k === 'HOME' ? `1 · ${home}` : k === 'AWAY' ? `2 · ${away}` : 'X · Draw';
+    if (p.market === 'DOUBLE_CHANCE') return k === 'HOME_DRAW' ? `1X · ${home} or draw` : k === 'AWAY_DRAW' ? `X2 · ${away} or draw` : `12 · ${home} or ${away}`;
+    return PICK_LABEL[k] ?? k;
+  };
+  const [players, setPlayers] = useState<{ id: string; name: string; position: string }[] | null>(null);
+  useEffect(() => {
+    if (p.market !== 'PLAYER_SCORE' || !m.fixture) return;
+    setPlayers(null);
+    const f = m.fixture;
+    void Promise.all([f.home.id, f.away.id].map((id) => api.get<{ items: { id: string; name: string; position: string }[] }>(`/cc/predictions/players?team=${id}`).then((r) => r.items).catch(() => [])))
+      .then(([h, a]) => setPlayers([...(h ?? []).map((x) => ({ ...x, position: `${f.home.name} · ${x.position}` })), ...(a ?? []).map((x) => ({ ...x, position: `${f.away.name} · ${x.position}` }))]));
+  }, [p.market, m.fixture]);
+  const ou = p.pick === 'OVER' || p.pick === 'UNDER';
+  return (
+    <div className="rounded-2xl border border-[#eee] bg-white p-3" data-testid="pick-editor">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="min-w-0 text-sm font-bold"><span className="text-ink-muted">Pick:</span> <span className="text-safari-700" data-testid="pick-preview">{pickWords(m, p) || '…'}</span>{p.odds && <span className="ml-1 rounded bg-[#f2f2f2] px-1.5 text-xs">@ {p.odds}</span>}</p>
+        <button type="button" className={btn.smallDanger} onClick={onRemove}>Remove</button>
+      </div>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">1 · Category</p>
+      <div className="flex flex-wrap gap-1.5">
+        {PREDICTION_MARKETS.map((mk) => <Chip key={mk.key} on={p.market === mk.key} onClick={() => setMarket(mk.key)} testid={`market-${mk.key}`}>{MARKET_ICON[mk.key]} {mk.label}</Chip>)}
+      </div>
+      {p.market !== 'OTHER' && (
+        <>
+          <p className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-ink-muted">2 · {p.market === 'PLAYER_SCORE' ? 'When' : 'Your pick'}</p>
+          <div className="flex flex-wrap gap-1.5">{spec.picks.map((k) => <Chip key={k} on={p.pick === k} onClick={() => set({ pick: k })} testid={`pick-${k}`}>{pickName(k)}</Chip>)}</div>
+        </>
+      )}
+      {ou && (
+        <>
+          <p className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-ink-muted">3 · Line</p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(spec.lines ?? []).map((l) => <Chip key={l} on={p.line === String(l)} onClick={() => set({ line: String(l) })} testid={`line-${l}`}>{p.pick === 'OVER' ? 'Over' : 'Under'} {l}</Chip>)}
+            <input className="field h-9 w-24" inputMode="decimal" aria-label="Other line" placeholder="Other" value={(spec.lines ?? []).map(String).includes(p.line) ? '' : p.line} onChange={(e) => set({ line: e.target.value.replace(/[^0-9.]/g, '') })} />
+          </div>
+        </>
+      )}
+      {spec.teamScope && (
+        <>
+          <p className="mb-1 mt-3 text-xs font-bold uppercase tracking-wide text-ink-muted">Counts for</p>
+          <div className="flex flex-wrap gap-1.5">
+            <Chip on={p.scope === 'MATCH'} onClick={() => set({ scope: 'MATCH' })}>Whole match</Chip>
+            <Chip on={p.scope === 'HOME'} onClick={() => set({ scope: 'HOME' })}>{home} only</Chip>
+            <Chip on={p.scope === 'AWAY'} onClick={() => set({ scope: 'AWAY' })}>{away} only</Chip>
+          </div>
+        </>
+      )}
+      {p.market === 'PLAYER_SCORE' && (
+        <div className="mt-3">
+          {m.fixture && players === null ? <p className="text-xs text-ink-muted">Loading squads…</p> : m.fixture && players?.length ? (
+            <Select className="field" aria-label="Player" value={p.playerId} onChange={(e) => { const x = players.find((y) => y.id === e.target.value); set({ playerId: x?.id ?? '', playerName: x?.name ?? '' }); }}><option value="">Choose the player…</option>{players.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.position}</option>)}</Select>
+          ) : <input className="field" placeholder="Player name" aria-label="Player name" value={p.playerName} onChange={(e) => set({ playerName: e.target.value })} />}
+        </div>
+      )}
+      {p.market === 'OTHER' && <input className="field mt-3" placeholder="Write the pick, e.g. Simba to win both halves" aria-label="Pick wording" value={p.label} onChange={(e) => set({ label: e.target.value })} />}
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <input className="field" inputMode="decimal" aria-label="Odds" placeholder="Odds, e.g. 1.85" value={p.odds} onChange={(e) => set({ odds: e.target.value.replace(/[^0-9.]/g, '') })} />
+        <input className="field" aria-label="Bookmaker" placeholder="Bookmaker (e.g. BetPawa)" value={p.bookmaker} onChange={(e) => set({ bookmaker: e.target.value })} />
+      </div>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-xs font-semibold text-ink-muted">Analysis and image (optional)</summary>
+        <textarea className="field mt-2 min-h-16" placeholder="Why this pick?" value={p.analysis} onChange={(e) => set({ analysis: e.target.value })} />
+        <div className="mt-2"><ImagePick value={p.imageUrl} onChange={(u) => set({ imageUrl: u })} /></div>
+      </details>
+    </div>
+  );
+}
+
+/** A match with its picks. */
+function MatchBlock({ m, onChange, onRemove, index }: { m: MatchDraft; onChange: (m: MatchDraft) => void; onRemove: () => void; index: number }) {
+  const set = (patch: Partial<MatchDraft>) => onChange({ ...m, ...patch });
+  return (
+    <div className="rounded-2xl bg-[#f8faf8] p-3 ring-1 ring-black/5" data-testid="match-block">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <p className="text-sm font-extrabold">Match {index + 1}{m.fixture ? `: ${m.fixture.home.name} vs ${m.fixture.away.name}` : ''}</p>
+        <button type="button" className={btn.smallDanger} onClick={onRemove}>Remove match</button>
+      </div>
+      {m.fixture ? (
+        <p className="mb-2 text-xs text-ink-muted">{when(m.fixture.date)} · {m.fixture.league.name}</p>
+      ) : (
+        <div className="mb-2 grid gap-2 sm:grid-cols-2">
+          <input className="field" aria-label="Home team" placeholder="Home team (e.g. Simba)" value={m.home} onChange={(e) => set({ home: e.target.value })} />
+          <input className="field" aria-label="Away team" placeholder="Away team (e.g. Yanga)" value={m.away} onChange={(e) => set({ away: e.target.value })} />
+          <input className="field" aria-label="League" list="pred-leagues" placeholder="League (e.g. NBC Premier League)" value={m.league} onChange={(e) => set({ league: e.target.value })} />
+          <label className="text-xs font-semibold text-ink-muted">Kick-off<input className="field mt-1" type="datetime-local" aria-label="Kick-off" value={m.kickoff} onChange={(e) => set({ kickoff: e.target.value })} /></label>
+        </div>
+      )}
+      <div className="space-y-2">
+        {m.picks.map((p) => <PickEditor key={p.key} m={m} p={p} onChange={(n) => set({ picks: m.picks.map((x) => (x.key === p.key ? n : x)) })} onRemove={() => set({ picks: m.picks.filter((x) => x.key !== p.key) })} />)}
+      </div>
+      <button type="button" className={`${btn.small} mt-2`} onClick={() => set({ picks: [...m.picks, newPick(m.picks.length ? 'GOALS' : 'MATCH_RESULT')] })}>+ Add a pick for this match</button>
+    </div>
+  );
+}
+
+const COMMON_LEAGUES = ['NBC Premier League', 'Premier League', 'LaLiga', 'Serie A', 'Bundesliga', 'Ligue 1', 'UEFA Champions League', 'UEFA Europa League', 'CAF Champions League', 'CAF Confederation Cup', 'FA Cup', 'Championship', 'Eredivisie', 'Primeira Liga', 'Saudi Pro League', 'MLS', 'Kenyan Premier League', 'Uganda Premier League', 'International friendly'];
+
+/* ------------------------------- Publish (three ways) ------------------------------- */
+
+type Way = 'image' | 'fixture' | 'manual';
+const WAYS: { key: Way; icon: string; title: string; body: string }[] = [
+  { key: 'image', icon: '📷', title: 'Upload bet slip image', body: 'The slip screenshot with its booking codes and dates.' },
+  { key: 'fixture', icon: '📋', title: 'Pick from fixtures', body: 'Choose real matches from the sports data, then add picks.' },
+  { key: 'manual', icon: '✍️', title: 'Type manually', body: 'Type Team vs Team, then add picks — one match or a whole slip.' },
+];
+
+const localNow = (addHours = 0) => { const d = new Date(Date.now() + addHours * 3600_000); d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+
+function Publish({ onDone }: { onDone: () => void }) {
+  const [way, setWay] = useState<Way | null>(null);
   return (
     <div className="space-y-4">
-      <Panel title="Upload bet slip">
-        <div className="grid gap-3">
-          <input className="field" placeholder="Title (e.g. Weekend 4-fold)" value={f.title} onChange={(e) => set('title', e.target.value)} aria-label="Title" />
-          <div><p className="mb-1 text-sm font-semibold">Screenshot of the slip (required)</p><ImagePick value={f.imageUrl} onChange={(u) => set('imageUrl', u)} label="Upload screenshot" /></div>
-          <div>
-            <p className="mb-1 text-sm font-semibold">Bookmaker</p>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" aria-pressed={f.betpawa} className={`chip ${f.betpawa ? 'chip-active' : ''}`} onClick={() => set('betpawa', !f.betpawa)}>BetPawa</button>
-              <button type="button" aria-pressed={f.sportybet} className={`chip ${f.sportybet ? 'chip-active' : ''}`} onClick={() => set('sportybet', !f.sportybet)}>SportyBet</button>
-            </div>
-          </div>
-          {f.betpawa && <input className="field font-mono uppercase" placeholder="BetPawa booking code — exactly as BetPawa shows it" value={f.betpawaCode} onChange={(e) => set('betpawaCode', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))} aria-label="BetPawa booking code" />}
-          {f.sportybet && <input className="field font-mono uppercase" placeholder="SportyBet booking code — exactly as SportyBet shows it" value={f.sportybetCode} onChange={(e) => set('sportybetCode', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))} aria-label="SportyBet booking code" />}
-          <p className="text-xs text-ink-muted">Codes are shown to members exactly as typed. They are marked “not checked” until someone loads them on the bookmaker and records the check in Posts.</p>
-          <textarea className="field min-h-20" placeholder="Description (optional)" value={f.description} onChange={(e) => set('description', e.target.value)} />
-          <div className="grid gap-2 sm:grid-cols-4">
-            <input className="field" inputMode="decimal" placeholder="Stake (optional)" value={f.stake} onChange={(e) => set('stake', e.target.value)} />
-            <input className="field" placeholder="Currency" value={f.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
-            <input className="field" inputMode="decimal" placeholder="Total odds (optional)" value={f.totalOdds} onChange={(e) => set('totalOdds', e.target.value)} />
-            <label className="text-xs font-semibold text-ink-muted">Valid until (optional)<input className="field mt-1" type="datetime-local" value={f.validUntil} onChange={(e) => set('validUntil', e.target.value)} /></label>
-          </div>
-        </div>
-      </Panel>
-      <Panel title="Selections on the slip (optional)">
-        <p className="mb-2 text-xs text-ink-muted">Add the slip’s selections to track and settle them one by one. Without selections, the slip is settled as a whole.</p>
-        <div className="space-y-3">{drafts.map((d) => <SelectionEditor key={d.key} d={d} markets={PREDICTION_MARKETS} needFixture={false} onChange={(n) => setDrafts((l) => l.map((x) => (x.key === d.key ? n : x)))} onRemove={() => setDrafts((l) => l.filter((x) => x.key !== d.key))} />)}</div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" className={btn.small} onClick={() => setPickFixture((v) => !v)}>{pickFixture ? 'Close fixture search' : '+ Selection from a real fixture'}</button>
-          <button type="button" className={btn.small} onClick={() => setDrafts((l) => [...l, newDraft(null)])}>+ Selection typed from the slip</button>
-        </div>
-        {pickFixture && <div className="mt-3"><FixturePicker onPick={(fx) => { setDrafts((l) => [...l, newDraft(fx)]); setPickFixture(false); }} /></div>}
-      </Panel>
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} className={btn.secondary} onClick={() => save('DRAFT')}>Save draft</button>
-        {can(user, 'predictions.publish') && <button type="button" disabled={busy} className={btn.green} onClick={() => save('PUBLISHED')}>Publish bet slip</button>}
+      <div className="grid gap-2 sm:grid-cols-3" role="tablist" aria-label="How to publish">
+        {WAYS.map((w) => (
+          <button key={w.key} type="button" role="tab" aria-selected={way === w.key} data-testid={`way-${w.key}`} onClick={() => setWay(w.key)} className={`rounded-2xl p-4 text-left shadow-sm ring-1 transition ${way === w.key ? 'bg-safari-50 ring-2 ring-safari-600' : 'bg-white ring-black/5 hover:ring-black/20'}`}>
+            <span aria-hidden className="text-2xl">{w.icon}</span>
+            <span className="mt-1 block font-extrabold">{w.title}</span>
+            <span className="block text-xs text-ink-muted">{w.body}</span>
+          </button>
+        ))}
       </div>
+      {way && <Composer key={way} way={way} onDone={onDone} />}
+      <datalist id="pred-leagues">{COMMON_LEAGUES.map((l) => <option key={l} value={l} />)}</datalist>
+    </div>
+  );
+}
+
+function Composer({ way, onDone }: { way: Way; onDone: () => void }) {
+  const { user } = useSession();
+  const [kind, setKind] = useState<'single' | 'slip'>(way === 'image' ? 'slip' : 'single');
+  const [matches, setMatches] = useState<MatchDraft[]>(way === 'manual' ? [{ key: rid(), fixture: null, home: '', away: '', league: '', kickoff: localNow(2), picks: [newPick()] }] : []);
+  const [picking, setPicking] = useState(way === 'fixture');
+  const [f, setF] = useState({ title: '', description: '', imageUrl: '', betpawa: false, sportybet: false, betpawaCode: '', sportybetCode: '', stake: '', currency: 'TZS', totalOdds: '', validFrom: localNow(0), validUntil: localNow(24) });
+  const [busy, setBusy] = useState(false);
+  const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const slip = kind === 'slip';
+  const addManual = () => setMatches((l) => [...l, { key: rid(), fixture: null, home: '', away: '', league: l.at(-1)?.league ?? '', kickoff: l.at(-1)?.kickoff ?? localNow(2), picks: [newPick()] }]);
+  const addFixture = (fx: Fx) => { setMatches((l) => [...(slip ? l : []), { key: rid(), fixture: fx, home: '', away: '', league: '', kickoff: '', picks: [newPick()] }]); setPicking(false); };
+  const allPicks = matches.flatMap((m) => m.picks.map((p) => ({ m, p })));
+  const autoOdds = allPicks.length && allPicks.every(({ p }) => Number(p.odds) > 1) ? Math.round(allPicks.reduce((a, { p }) => a * Number(p.odds), 1) * 100) / 100 : null;
+
+  const save = async (status: 'DRAFT' | 'PUBLISHED') => {
+    for (const [i, m] of matches.entries()) {
+      if (!m.fixture && (!m.home.trim() || !m.away.trim())) return void tell(`Type both teams for match ${i + 1}.`);
+      if (!m.fixture && !m.kickoff) return void tell(`Give the kick-off for match ${i + 1}.`);
+      if (!m.picks.length) return void tell(`Add at least one pick for match ${i + 1}.`);
+      for (const p of m.picks) {
+        if ((p.pick === 'OVER' || p.pick === 'UNDER') && !p.line) return void tell(`Choose the line for “${marketSpec(p.market)?.label}” in match ${i + 1}.`);
+        if (p.market === 'PLAYER_SCORE' && !p.playerName.trim()) return void tell(`Name the player in match ${i + 1}.`);
+        if (p.market === 'OTHER' && !p.label.trim()) return void tell(`Write the pick for match ${i + 1}.`);
+      }
+    }
+    const selections = matches.flatMap((m) => m.picks.map((p) => pickOut(m, p)));
+    setBusy(true);
+    try {
+      if (slip) {
+        if (way === 'image' && !f.imageUrl) { setBusy(false); return void tell('Upload the bet slip image.'); }
+        if (!f.imageUrl && !selections.length) { setBusy(false); return void tell('Add the matches on the slip, or upload its image.'); }
+        const bookmakers = [f.betpawa && 'BETPAWA', f.sportybet && 'SPORTYBET'].filter(Boolean);
+        const first = matches[0];
+        const title = f.title.trim() || (first ? `${matches.length > 1 ? `${matches.length}-match slip` : 'Bet slip'}: ${matchHome(first)} vs ${matchAway(first)}${matches.length > 1 ? ' +' : ''}` : `Bet slip · ${new Date(f.validFrom || Date.now()).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`);
+        await api.post('/cc/predictions/slips', {
+          title, imageUrl: f.imageUrl || null, bookmakers, betpawaCode: f.betpawa ? f.betpawaCode : null, sportybetCode: f.sportybet ? f.sportybetCode : null,
+          description: f.description || null, stake: f.stake ? Number(f.stake) : null, totalOdds: f.totalOdds ? Number(f.totalOdds) : autoOdds, currency: f.currency || null,
+          validFrom: f.validFrom ? new Date(f.validFrom).toISOString() : null, validUntil: f.validUntil ? new Date(f.validUntil).toISOString() : null, status, selections,
+        });
+      } else {
+        if (!selections.length) { setBusy(false); return void tell(way === 'fixture' ? 'Pick a match first.' : 'Add a pick.'); }
+        await api.post('/cc/predictions/predictions', { title: f.title || null, description: f.description || null, imageUrl: f.imageUrl || null, status, selections });
+      }
+      void tell(status === 'PUBLISHED' ? 'Published — it is live now.' : 'Saved as a draft.');
+      onDone();
+    } catch (e) { void tell(errorText(e, 'Could not save.')); } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-4">
+      {way !== 'image' && (
+        <Panel title="What are you posting?">
+          <div className="flex flex-wrap gap-2">
+            <Chip on={!slip} onClick={() => { setKind('single'); setMatches((l) => l.slice(0, 1)); }} testid="kind-single">⚽ One match prediction</Chip>
+            <Chip on={slip} onClick={() => setKind('slip')} testid="kind-slip">🎟️ Bet slip (several matches)</Chip>
+          </div>
+        </Panel>
+      )}
+
+      {way === 'image' && (
+        <Panel title="Bet slip image">
+          <ImagePick value={f.imageUrl} onChange={(u) => set('imageUrl', u)} label="Upload the slip image" />
+          <p className="mt-1 text-xs text-ink-muted">Members tap the image to see it full screen.</p>
+        </Panel>
+      )}
+
+      <Panel title={way === 'image' ? 'Matches on the slip (optional — lets each one be tracked)' : slip ? 'Matches on the slip' : 'The match'}>
+        <div className="space-y-3">
+          {matches.map((m, i) => <MatchBlock key={m.key} index={i} m={m} onChange={(n) => setMatches((l) => l.map((x) => (x.key === m.key ? n : x)))} onRemove={() => setMatches((l) => l.filter((x) => x.key !== m.key))} />)}
+        </div>
+        {picking && <div className="mt-3"><FixturePicker onPick={addFixture} /></div>}
+        {(slip || !matches.length) && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {way === 'fixture' ? <button type="button" className={btn.small} onClick={() => setPicking((v) => !v)}>{picking ? 'Close fixture search' : '+ Add a match from fixtures'}</button>
+              : <button type="button" className={btn.small} data-testid="add-match" onClick={addManual}>+ Add {matches.length ? 'another' : 'a'} match</button>}
+          </div>
+        )}
+      </Panel>
+
+      {slip && (
+        <Panel title="Slip details">
+          <div className="grid gap-3">
+            <div>
+              <p className="mb-1 text-sm font-semibold">Booking codes (optional)</p>
+              <div className="flex flex-wrap gap-2">
+                <Chip on={f.betpawa} onClick={() => set('betpawa', !f.betpawa)}>BetPawa</Chip>
+                <Chip on={f.sportybet} onClick={() => set('sportybet', !f.sportybet)}>SportyBet</Chip>
+              </div>
+            </div>
+            {f.betpawa && <input className="field font-mono uppercase" placeholder="BetPawa booking code — exactly as BetPawa shows it" value={f.betpawaCode} onChange={(e) => set('betpawaCode', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))} aria-label="BetPawa booking code" />}
+            {f.sportybet && <input className="field font-mono uppercase" placeholder="SportyBet booking code — exactly as SportyBet shows it" value={f.sportybetCode} onChange={(e) => set('sportybetCode', e.target.value.replace(/[^A-Za-z0-9-]/g, ''))} aria-label="SportyBet booking code" />}
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-xs font-semibold text-ink-muted">Valid from<input className="field mt-1" type="datetime-local" aria-label="Valid from" value={f.validFrom} onChange={(e) => set('validFrom', e.target.value)} /></label>
+              <label className="text-xs font-semibold text-ink-muted">Valid until<input className="field mt-1" type="datetime-local" aria-label="Valid until" value={f.validUntil} onChange={(e) => set('validUntil', e.target.value)} /></label>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <input className="field" inputMode="decimal" aria-label="Total odds" placeholder={autoOdds ? `Total odds ${autoOdds}` : 'Total odds'} value={f.totalOdds} onChange={(e) => set('totalOdds', e.target.value.replace(/[^0-9.]/g, ''))} />
+              <input className="field" inputMode="decimal" aria-label="Stake" placeholder="Stake (optional)" value={f.stake} onChange={(e) => set('stake', e.target.value.replace(/[^0-9.]/g, ''))} />
+              <input className="field" aria-label="Currency" placeholder="Currency" value={f.currency} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
+            </div>
+            {way !== 'image' && <div><p className="mb-1 text-sm font-semibold">Slip image (optional)</p><ImagePick value={f.imageUrl} onChange={(u) => set('imageUrl', u)} label="Upload slip image" /></div>}
+          </div>
+        </Panel>
+      )}
+
+      <Panel title="Publish">
+        <div className="grid gap-2">
+          <input className="field" aria-label="Title" placeholder={slip ? 'Title (optional, e.g. Weekend 4-fold)' : 'Title (optional — defaults to the match)'} value={f.title} onChange={(e) => set('title', e.target.value)} />
+          <textarea className="field min-h-16" placeholder="Notes or analysis (optional)" value={f.description} onChange={(e) => set('description', e.target.value)} />
+        </div>
+        {allPicks.length > 0 && <p className="mt-2 text-xs text-ink-muted">{allPicks.length} pick{allPicks.length === 1 ? '' : 's'}{autoOdds ? ` · combined odds ${autoOdds}` : ''}</p>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {can(user, 'predictions.publish') && <button type="button" disabled={busy} data-testid="publish-now" className={btn.green} onClick={() => save('PUBLISHED')}>{busy ? 'Publishing…' : 'Publish now'}</button>}
+          <button type="button" disabled={busy} className={btn.secondary} onClick={() => save('DRAFT')}>Save draft</button>
+        </div>
+      </Panel>
     </div>
   );
 }

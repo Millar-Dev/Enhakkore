@@ -79,6 +79,23 @@ export function fixtureSearchAvailable() {
   return !!paidSportsDbKey() && process.env.SPORTS_PROVIDER !== 'api-football';
 }
 
+/** A match typed in by the team (no data provider): kept once per teams and kick-off, so posts on it group together. */
+export async function upsertManualMatch(m: { home: string; away: string; league?: string | null; kickoffAt: string }) {
+  const home = m.home.trim();
+  const away = m.away.trim();
+  if (!home || !away) throw ApiError.badRequest('Type both teams.');
+  if (home.toLowerCase() === away.toLowerCase()) throw ApiError.badRequest('The two teams must be different.');
+  const kick = new Date(m.kickoffAt);
+  if (Number.isNaN(kick.getTime())) throw ApiError.badRequest('Give the kick-off date and time.');
+  const eventId = `${slugify(home)}~${slugify(away)}~${kick.toISOString().slice(0, 16)}`.slice(0, 190);
+  const league = m.league?.trim() || 'Other matches';
+  return prisma.predictionMatch.upsert({
+    where: { source_eventId: { source: 'MANUAL', eventId } },
+    create: { source: 'MANUAL', eventId, leagueName: league, homeName: home, awayName: away, kickoffAt: kick },
+    update: m.league?.trim() ? { leagueName: league } : {},
+  });
+}
+
 /** Saves (or refreshes) a real fixture from the data provider. Nothing is typed in by hand. */
 export async function upsertMatch(eventId: string) {
   if (!/^\d{1,12}$/.test(eventId)) throw ApiError.badRequest('That fixture id is not valid.');

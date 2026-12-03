@@ -8,8 +8,7 @@ import { useSession } from '@/lib/session';
 import { useQueryParam } from '@/lib/useApi';
 import { tell } from '@/components/ui/AskSheet';
 import { Select } from '@/components/ui/Select';
-import { Crest, Loading, NotConnected, StandingsTab, TeamsTab, type League } from './LiveSports';
-import { ScoresBoard } from './LiveScores';
+import { Crest, Loading } from './LiveSports';
 import { Chips, Hero, SearchPill } from './LeaguesHub';
 
 /**
@@ -42,7 +41,7 @@ export interface PSelection {
 export interface PPost {
   id: string; kind: 'SLIP' | 'PREDICTION' | 'TIP'; title: string; description: string | null; imageUrl: string | null; sport: string;
   codes: { betpawa: string | null; sportybet: string | null; checkedAt: string | null; validity: 'UNKNOWN' | 'VALID' | 'EXPIRED' };
-  stake: number | null; totalOdds: number | null; currency: string | null; validUntil: string | null; expired: boolean;
+  stake: number | null; totalOdds: number | null; currency: string | null; validFrom?: string | null; validUntil: string | null; expired: boolean;
   status: string; outcome: SelectionStatus; settledAt: string | null; publishedAt: string | null; createdAt: string;
   progress: { settled: number; total: number; won: number; lost: number; void: number };
   selections: PSelection[];
@@ -132,7 +131,7 @@ export function Codes({ post }: { post: PPost }) {
         {expired ? <span className="font-bold text-[#be123c]">Expired — these codes may no longer load on the bookmaker.</span>
           : validity === 'VALID' && checkedAt ? <span>Checked on the bookmaker by the team · {when(checkedAt)}</span>
             : <span>Not checked since it was posted — load it on the bookmaker to confirm.</span>}
-        {post.validUntil && !expired && <> · Valid until {when(post.validUntil)}</>}
+        {!expired && (post.validFrom || post.validUntil) && <> · Valid {validRange(post.validFrom ?? null, post.validUntil)}</>}
       </p>
     </div>
   );
@@ -191,17 +190,48 @@ export function MatchCard({ match, selections }: { match: PMatch; selections: PS
   );
 }
 
+const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+/** “Wed 3 Dec → Fri 5 Dec”, or one side when only one date is set. */
+export function validRange(from: string | null, until: string | null) {
+  if (from && until) return day(from) === day(until) ? `${day(from)}` : `${day(from)} → ${day(until)}`;
+  if (until) return `Until ${day(until)}`;
+  return from ? `From ${day(from)}` : '';
+}
+
+/** A thumbnail that opens the full image on top of the page; ✕, the backdrop or Escape closes it. */
+export function SlipImage({ src, alt, className = 'h-24 w-20' }: { src: string; alt: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = before; };
+  }, [open]);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`block shrink-0 overflow-hidden rounded-xl bg-[#f2f2f2] ring-1 ring-black/5 ${className}`} aria-label="Open the slip image" data-testid="slip-thumb">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={src} alt={alt} className="h-full w-full object-cover" loading="lazy" />
+      </button>
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label={alt} data-testid="slip-lightbox" className="fixed inset-0 z-[90] flex items-center justify-center bg-black/85 p-3" onClick={() => setOpen(false)}>
+          <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="absolute right-3 top-[calc(env(safe-area-inset-top)+0.75rem)] flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-2xl font-bold text-white">✕</button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={src} alt={alt} className="max-h-[88dvh] max-w-full rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** A bet slip: screenshot, booking codes, odds and its progress. */
 export function SlipCard({ post }: { post: PPost }) {
   return (
     <li className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="slip-card">
       <div className="flex gap-3 p-3">
-        {post.imageUrl && (
-          <Link href={`${PRED_BASE}/p/${post.id}`} className="block h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-[#f2f2f2]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="h-full w-full object-cover" loading="lazy" />
-          </Link>
-        )}
+        {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
             <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#16a34a]">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
@@ -212,7 +242,7 @@ export function SlipCard({ post }: { post: PPost }) {
             {post.totalOdds != null && <> · Total odds <strong className="text-[#222]">{post.totalOdds.toFixed(2)}</strong></>}
             {post.stake != null && <> · Stake {post.currency ?? ''} {post.stake.toLocaleString()}</>}
           </p>
-          <p className="text-[0.7rem] text-[#999]">Posted {when(post.publishedAt)}</p>
+          {(post.validFrom || post.validUntil) ? <p className="text-[0.72rem] font-semibold text-[#15803d]" data-testid="slip-valid">📅 {validRange(post.validFrom ?? null, post.validUntil)}</p> : <p className="text-[0.7rem] text-[#999]">Posted {when(post.publishedAt)}</p>}
         </div>
       </div>
       <div className="px-3 pb-3"><Codes post={post} /><Progress p={post.progress} /></div>
@@ -260,14 +290,11 @@ export function useView(subjectType: 'POST' | 'MATCH' | 'TIPS' | 'FEED', id: str
 
 const TABS = [
   ['predictions', 'Predictions'],
-  ['fixtures', 'Fixtures & Results'],
-  ['leagues', 'Leagues & Standings'],
-  ['teams', 'Teams'],
-  ['community', 'Predictions Community'],
+  ['chat', 'Chat Community'],
 ] as const;
 type HubTab = (typeof TABS)[number][0];
 
-export function PredictionsHub({ leagues, connected }: { leagues: League[]; connected: boolean }) {
+export function PredictionsHub() {
   const param = useQueryParam('tab');
   const [tab, setTabState] = useState<HubTab>('predictions');
   useEffect(() => { if (param && TABS.some(([k]) => k === param)) setTabState(param as HubTab); }, [param]);
@@ -278,22 +305,19 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
   const [q, setQ] = useState('');
   return (
     <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
-      <Hero title="Predictions & Scores" blurb="Official predictions, bet slips, live scores, tables and the Predictions Community.">
+      <Hero title="Predictions" blurb="Live and upcoming predictions by league, bet slips with booking codes, and the predictions chat.">
         {tab === 'predictions' && <SearchPill value={q} onChange={setQ} placeholder="Search teams, leagues, picks…" />}
       </Hero>
       <nav className="sticky top-0 z-20 border-b border-black/5 bg-[#f6f7f6]/95 backdrop-blur" aria-label="Predictions sections">
-        <div className="no-scrollbar mx-auto flex max-w-3xl gap-1.5 overflow-x-auto px-4 py-2" role="tablist">
+        <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2 px-4 py-2" role="tablist">
           {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`h-9 shrink-0 rounded-full px-3.5 text-[0.82rem] font-bold ${tab === k ? 'text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`} style={tab === k ? { background: GREEN } : undefined}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`h-10 rounded-full px-3.5 text-[0.88rem] font-bold ${tab === k ? 'text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`} style={tab === k ? { background: GREEN } : undefined}>{k === 'chat' ? '💬 ' : '🎯 '}{label}</button>
           ))}
         </div>
       </nav>
       <div className="mx-auto max-w-3xl px-4 pt-3">
         {tab === 'predictions' && <AdultGate><FeedTab q={q} /></AdultGate>}
-        {tab === 'fixtures' && <ScoresBoard />}
-        {tab === 'leagues' && (connected ? <><StandingsTab leagues={leagues.filter((l) => l.level !== 'CUP')} /><Link href="/experiences/sports/clubs/leagues" className="mt-4 flex h-12 items-center justify-center rounded-2xl bg-white text-sm font-bold shadow-sm ring-1 ring-black/5">All leagues & competitions ›</Link></> : <NotConnected reason="League tables come from the live data service, which is not connected yet." />)}
-        {tab === 'teams' && (connected ? <TeamsTab leagues={leagues.filter((l) => l.level !== 'CUP')} /> : <NotConnected reason="Team lists come from the live data service, which is not connected yet." />)}
-        {tab === 'community' && <AdultGate><CommunityTab /></AdultGate>}
+        {tab === 'chat' && <AdultGate><ChatTab /></AdultGate>}
       </div>
     </div>
   );
@@ -301,7 +325,33 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
 
 /* ------------------------------- Feed ------------------------------- */
 
-const FEED_TABS: ['today' | 'upcoming' | 'live' | 'slips' | 'results', string][] = [['today', "Today's"], ['upcoming', 'Upcoming'], ['live', 'Live / Active'], ['slips', 'Bet Slips'], ['results', 'Results & History']];
+const FEED_TABS: ['all' | 'live' | 'upcoming' | 'slips' | 'results', string][] = [['all', 'All'], ['live', '🔴 Live'], ['upcoming', 'Upcoming'], ['slips', '🎟️ Bet Slips'], ['results', 'Results']];
+
+const isLiveMatch = (m: PMatch) => {
+  if (m.status === 'LIVE') return true;
+  const t = new Date(m.kickoffAt).getTime();
+  return m.status === 'NS' && t <= Date.now() && Date.now() - t < 150 * 60_000;
+};
+
+/** Match cards under a heading per league, in kick-off order. */
+function ByLeague({ groups }: { groups: Feed['matches'] }) {
+  const leagues = new Map<string, Feed['matches']>();
+  for (const g of groups) { const k = g.match.league.name ?? 'Other matches'; leagues.set(k, [...(leagues.get(k) ?? []), g]); }
+  return (
+    <div className="space-y-4">
+      {[...leagues.entries()].map(([name, list]) => (
+        <section key={name} data-testid="league-group">
+          <h3 className="mb-2 flex items-center gap-2 text-[0.85rem] font-extrabold text-[#222]">
+            {list[0]!.match.league.logo ? <Crest src={list[0]!.match.league.logo} size={18} /> : <span aria-hidden>🏆</span>}
+            <span className="min-w-0 flex-1 truncate">{name}</span>
+            <span className="text-[0.72rem] font-semibold text-[#717171]">{list.length}</span>
+          </h3>
+          <ul className="grid gap-2.5">{list.map((g) => <MatchCard key={g.match.id} match={g.match} selections={g.selections} />)}</ul>
+        </section>
+      ))}
+    </div>
+  );
+}
 
 function useFeed(sub: string, q: string, market: string, league: string) {
   const [data, setData] = useState<Feed | null>(null);
@@ -319,7 +369,7 @@ function useFeed(sub: string, q: string, market: string, league: string) {
 }
 
 function FeedTab({ q }: { q: string }) {
-  const [sub, setSub] = useState<(typeof FEED_TABS)[number][0]>('today');
+  const [sub, setSub] = useState<(typeof FEED_TABS)[number][0]>('all');
   const [market, setMarket] = useState('');
   const [league, setLeague] = useState('');
   const { data, error } = useFeed(sub, q, market, league);
@@ -327,25 +377,32 @@ function FeedTab({ q }: { q: string }) {
   const [leagues, setLeagues] = useState<string[]>([]);
   useEffect(() => { if (data?.leagues.length) setLeagues(data.leagues); }, [data]);
   const select = 'h-10 w-full appearance-none rounded-xl bg-white px-3 pr-8 text-[0.82rem] font-semibold text-[#222] shadow-sm ring-1 ring-black/5 outline-none';
+  const live = data ? data.matches.filter((g) => isLiveMatch(g.match)) : [];
+  const later = data ? data.matches.filter((g) => !isLiveMatch(g.match)) : [];
   return (
     <div>
       <Chips options={FEED_TABS} value={sub} onChange={setSub} />
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <label className="relative"><span className="sr-only">Market</span><Select value={market} onChange={(e) => setMarket(e.target.value)} className={select}><option value="">All markets</option>{PREDICTION_MARKETS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>
-        <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All leagues</option>{leagues.map((l) => <option key={l} value={l}>{l}</option>)}</Select></label>
-      </div>
-      {data && <Record r={data.record} />}
+      {sub !== 'slips' && (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="relative"><span className="sr-only">Market</span><Select value={market} onChange={(e) => setMarket(e.target.value)} className={select}><option value="">All markets</option>{PREDICTION_MARKETS.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>
+          <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All leagues</option>{leagues.map((l) => <option key={l} value={l}>{l}</option>)}</Select></label>
+        </div>
+      )}
+      {data && sub === 'results' && <Record r={data.record} />}
       <div className="mt-3">
         {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : (
           <>
-            {sub !== 'slips' && data.matches.length > 0 && <ul className="grid gap-2.5">{data.matches.map((g) => <MatchCard key={g.match.id} match={g.match} selections={g.selections} />)}</ul>}
-            {data.slips.length > 0 && (
+            {sub === 'all' && (
               <>
-                {sub !== 'slips' && <h3 className="mb-2 mt-5 text-[0.95rem] font-extrabold">🎟️ Bet slips</h3>}
-                <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul>
+                {live.length > 0 && <><h2 className="mb-2 text-[0.95rem] font-extrabold">🔴 Live now</h2><ByLeague groups={live} /></>}
+                {later.length > 0 && <><h2 className={`mb-2 text-[0.95rem] font-extrabold ${live.length ? 'mt-5' : ''}`}>⏱️ Upcoming</h2><ByLeague groups={later} /></>}
+                {!data.matches.length && <Empty sub={sub} filtered={!!(q || market || league)} />}
               </>
             )}
-            {!data.matches.length && !data.slips.length && <Empty sub={sub} filtered={!!(q || market || league)} />}
+            {(sub === 'live' || sub === 'upcoming' || sub === 'results') && (data.matches.length ? <ByLeague groups={data.matches} /> : !(sub === 'results' && data.slips.length) && <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'results' && data.slips.length > 0 && <><h3 className="mb-2 mt-5 text-[0.95rem] font-extrabold">🎟️ Settled bet slips</h3><ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul></>}
+            {sub === 'slips' && (data.slips.length ? <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!q} />)}
+            {sub === 'live' && <LiveTips />}
           </>
         )}
       </div>
@@ -356,7 +413,7 @@ function FeedTab({ q }: { q: string }) {
 
 function Empty({ sub, filtered }: { sub: string; filtered: boolean }) {
   const text = filtered ? 'Nothing matches your search or filters.'
-    : sub === 'today' ? 'No predictions for today’s matches yet.'
+    : sub === 'all' ? 'No live or upcoming predictions right now. Check Bet Slips and Results.'
       : sub === 'upcoming' ? 'No upcoming predictions have been published yet.'
         : sub === 'live' ? 'No predicted match is being played right now.'
           : sub === 'slips' ? 'No bet slips have been published yet.'
@@ -377,86 +434,50 @@ function Record({ r }: { r: Feed['record'] }) {
 
 /* ------------------------------- Community ------------------------------- */
 
-interface CommunityInfo { community: { id: string; slug: string; name: string; members: number } | null; joined?: boolean; canPublishTips: boolean; people?: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[] }
-const C_TABS: ['predictions' | 'tips' | 'slips' | 'results' | 'discussions' | 'members', string][] = [['predictions', 'Predictions'], ['tips', 'Live Odds & Tips'], ['slips', 'Bet Slips'], ['results', 'Results & History'], ['discussions', 'Discussions'], ['members', 'Members']];
+interface CommunityInfo { community: { id: string; slug: string; name: string; members: number } | null; joined?: boolean; canPublishTips: boolean; staff?: boolean }
 
-function CommunityTab() {
+/** The predictions chat: one group chat, like a WhatsApp group. Admins also see the member count and views. */
+function ChatTab() {
   const { user } = useSession();
   const [info, setInfo] = useState<CommunityInfo | null>(null);
-  const [sub, setSub] = useState<(typeof C_TABS)[number][0]>('predictions');
   const [busy, setBusy] = useState(false);
+  const back = `${PRED_BASE}?tab=chat`;
   const load = useCallback(() => api.get<CommunityInfo>('/public/predictions/community').then(setInfo).catch(() => setInfo({ community: null, canPublishTips: false })), []);
   useEffect(() => { void load(); }, [load, user?.id]);
+  const chatHref = info?.community ? `/account/chats/open?type=COMMUNITY&id=${info.community.id}&back=${encodeURIComponent(back)}` : '#';
   const join = async () => {
     if (!info?.community) return;
-    if (!user) { window.location.href = `/login?next=${encodeURIComponent(`${PRED_BASE}?tab=community`)}`; return; }
+    if (!user) { window.location.href = `/login?next=${encodeURIComponent(back)}`; return; }
     setBusy(true);
-    try { await api.post(`/community/communities/${info.community.slug}/join`, {}); await load(); } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not join.'); } finally { setBusy(false); }
+    try { await api.post(`/community/communities/${info.community.slug}/join`, {}); window.location.href = chatHref; } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not join.'); setBusy(false); }
   };
   if (!info) return <Loading />;
   return (
     <div>
-      <div className="rounded-2xl bg-gradient-to-br from-[#0c3a1b] to-[#06210f] p-4 text-white shadow-sm">
-        <div className="flex items-center gap-3">
-          <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 text-2xl">🎯</span>
-          <span className="min-w-0 flex-1"><span className="block text-[1.05rem] font-extrabold">{info.community?.name ?? 'Predictions Community'}</span><span className="block text-[0.78rem] text-white/80">Worldwide · {info.community ? `${info.community.members.toLocaleString()} member${info.community.members === 1 ? '' : 's'}` : 'opening soon'}</span></span>
-          {info.community && (info.joined ? <Link href={`/experiences/communities/${info.community.slug}`} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-[0.82rem] font-bold text-[#14532d]">Open chat</Link>
-            : <button type="button" disabled={busy} onClick={join} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-[0.82rem] font-bold text-[#14532d] disabled:opacity-60">{busy ? 'Joining…' : 'Join'}</button>)}
+      <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="pred-chat">
+        <div className="flex flex-col items-center bg-gradient-to-b from-[#0c3a1b] to-[#14532d] px-4 pb-5 pt-6 text-center text-white">
+          <span aria-hidden className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-4xl shadow">🎯</span>
+          <h2 className="mt-3 text-[1.2rem] font-extrabold">Predictions Chat</h2>
+          <p className="text-[0.8rem] text-white/80">Group · worldwide · 18+</p>
+          {info.staff && info.community && <p className="mt-2 rounded-full bg-white/15 px-3 py-1 text-[0.75rem] font-bold" data-testid="chat-members">👥 {info.community.members.toLocaleString()} member{info.community.members === 1 ? '' : 's'} · visible to admins</p>}
         </div>
-        <p className="mt-3 text-[0.75rem] text-white/80">Official predictions, slips and tips come from the Enhakkore team and are marked <strong>Official</strong>. Members’ opinions are in Discussions and are not advice.</p>
-      </div>
-      <div className="mt-3"><Chips options={C_TABS} value={sub} onChange={setSub} /></div>
-      <div className="mt-3">
-        {sub === 'predictions' && <OfficialList tab="upcoming" />}
-        {sub === 'slips' && <OfficialList tab="slips" />}
-        {sub === 'results' && <OfficialList tab="results" />}
-        {sub === 'tips' && <TipsTab canPublish={info.canPublishTips} />}
-        {sub === 'discussions' && (
-          <div className="rounded-2xl bg-white p-5 text-center shadow-sm ring-1 ring-black/5">
-            <span aria-hidden className="text-4xl">💬</span>
-            <h3 className="mt-2 font-extrabold">Member discussions</h3>
-            <p className="mt-1 text-sm text-[#717171]">Talk about matches and share your own views with members worldwide. Members’ posts are their own opinions, not official predictions.</p>
-            {info.community ? (info.joined ? <Link href={`/experiences/communities/${info.community.slug}`} className="mt-4 inline-flex h-11 items-center rounded-full px-5 text-sm font-bold text-white" style={{ background: GREEN }}>Open the community chat</Link>
-              : <button type="button" onClick={join} disabled={busy} className="mt-4 inline-flex h-11 items-center rounded-full px-5 text-sm font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{user ? 'Join to take part' : 'Sign in to join'}</button>)
-              : <p className="mt-3 text-sm text-[#717171]">The community is being set up.</p>}
-          </div>
-        )}
-        {sub === 'members' && (
-          <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
-            <p className="px-1 pb-2 text-sm font-bold">{info.community?.members.toLocaleString() ?? 0} members{info.people?.length ? ' · newest' : ''}</p>
-            {info.people?.length ? (
-              <ul className="divide-y divide-[#f2f2f2]">
-                {info.people.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 px-1 py-2">
-                    {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" /> : <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e9f9ee] font-bold text-[#15803d]">{p.name.slice(0, 1)}</span>}
-                    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{p.name}</span>{p.username && <span className="block text-xs text-[#717171]">@{p.username}</span>}</span>
-                    {['OWNER', 'ADMIN'].includes(p.role) && <span className="rounded-full bg-[#e9f9ee] px-2 py-0.5 text-[0.66rem] font-bold text-[#15803d]">{p.role === 'OWNER' ? 'Owner' : 'Admin'}</span>}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="p-4 text-center text-sm text-[#717171]">No members yet — be the first to join.</p>}
-          </div>
-        )}
+        <div className="p-4">
+          <p className="text-[0.85rem] text-[#484848]">Talk about matches, share your picks and follow the official predictions with members worldwide. Members’ messages are their own opinions.</p>
+          {!info.community ? <p className="mt-3 text-sm text-[#717171]">The chat is being set up.</p>
+            : info.joined ? <Link href={chatHref} data-testid="open-chat" className="mt-4 flex h-12 items-center justify-center rounded-full text-[0.95rem] font-bold text-white" style={{ background: GREEN }}>💬 Open chat</Link>
+              : <button type="button" disabled={busy} onClick={join} data-testid="join-chat" className="mt-4 flex h-12 w-full items-center justify-center rounded-full text-[0.95rem] font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{busy ? 'Joining…' : user ? 'Join the chat' : 'Sign in to join the chat'}</button>}
+        </div>
       </div>
       <div className="mt-5"><Disclaimer compact /></div>
     </div>
   );
 }
 
-function OfficialList({ tab }: { tab: string }) {
-  const { data, error } = useFeed(tab, '', '', '');
-  if (error) return <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p>;
-  if (!data) return <Loading />;
-  return (
-    <div>
-      {data && tab === 'results' && <Record r={data.record} />}
-      <div className="mt-2 space-y-2.5">
-        {tab !== 'slips' && data.matches.length > 0 && <ul className="grid gap-2.5">{data.matches.map((g) => <MatchCard key={g.match.id} match={g.match} selections={g.selections} />)}</ul>}
-        {data.slips.length > 0 && <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul>}
-        {!data.matches.length && !data.slips.length && <Empty sub={tab} filtered={false} />}
-      </div>
-    </div>
-  );
+/** Active Live Odds & Tips under the Live list; staff can publish here. */
+function LiveTips() {
+  const [canPublish, setCanPublish] = useState(false);
+  useEffect(() => { void api.get<CommunityInfo>('/public/predictions/community').then((r) => setCanPublish(r.canPublishTips)).catch(() => undefined); }, []);
+  return <div className="mt-5"><h3 className="mb-2 text-[0.95rem] font-extrabold">📈 Live odds & tips</h3><TipsTab canPublish={canPublish} /></div>;
 }
 
 /* ------------------------------- Tips ------------------------------- */
@@ -659,7 +680,7 @@ export function PredictionPostPage({ id }: { id: string }) {
           <Progress p={post.progress} />
           <div className="mt-3"><Codes post={post} /></div>
         </div>
-        {post.imageUrl && <a href={post.imageUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5"><img src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="max-h-[32rem] w-full object-contain" /></a>}
+        {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="h-72 w-full bg-white" />}
         {post.description && <p className="whitespace-pre-line rounded-2xl bg-white p-3 text-[0.88rem] text-[#484848] shadow-sm ring-1 ring-black/5">{post.description}</p>}
         {post.selections.length > 0 && (
           <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">

@@ -2,14 +2,13 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { PREDICTION_MARKETS, accumulatorOutcome, combinedOdds, marketSpec, selectionLabel } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
-import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { can, optionalAuth, requireAuth, requirePermission, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { matchDetail, type Fixture } from '../services/liveSports';
 import * as sdb from '../services/sportsDb';
 import { uploadedFile } from '../services/safety';
-import { assertAdult, canPublishPredictions, fixtureSearchAvailable, predictionsCommunity, proposeResults, recordView, refreshOutcome, upsertMatch } from '../services/predictions';
+import { assertAdult, canPublishPredictions, fixtureSearchAvailable, predictionsCommunity, proposeResults, recordView, refreshOutcome, upsertManualMatch, upsertMatch } from '../services/predictions';
 import type { Prisma } from '@prisma/client';
 
 /**
@@ -30,10 +29,6 @@ export const predictionsMember = Router();
 export const predictionsAdmin = Router();
 predictionsMember.use(requireAuth);
 predictionsAdmin.use(requireAuth);
-
-const COMPLIANCE_KEY = 'predictions.compliance';
-interface Compliance { confirmed: boolean; confirmedBy: string | null; confirmedAt: string | null; note: string | null }
-const complianceDefaults: Compliance = { confirmed: false, confirmedBy: null, confirmedAt: null, note: null };
 
 const FINAL = ['WON', 'LOST', 'VOID'];
 const isOwner = (auth?: AuthUser) => auth?.role === 'ADMIN';
@@ -77,7 +72,7 @@ function postOut(p: PostRow, staff = false) {
       validity: expired ? 'EXPIRED' : p.codesValidity,
     },
     stake: p.stake, totalOdds: p.totalOdds ?? combinedOdds(p.selections.map((s) => ({ odds: s.odds, status: s.status }))), currency: p.currency,
-    validUntil: p.validUntil?.toISOString() ?? null, expired,
+    validFrom: p.validFrom?.toISOString() ?? null, validUntil: p.validUntil?.toISOString() ?? null, expired,
     status: p.status, outcome: p.outcome, settledAt: p.settledAt?.toISOString() ?? null,
     publishedAt: p.publishedAt?.toISOString() ?? null, createdAt: p.createdAt.toISOString(),
     progress: { settled: done, total: p.selections.length, won: p.selections.filter((s) => s.status === 'WON').length, lost: p.selections.filter((s) => s.status === 'LOST').length, void: p.selections.filter((s) => s.status === 'VOID').length },
@@ -95,6 +90,8 @@ const isoDate = z.string().trim().datetime({ offset: true }).optional().nullable
 
 const selectionInput = z.object({
   eventId: z.string().trim().regex(/^\d{1,12}$/).optional().nullable(),
+  /** A match typed in by hand when it is not picked from the data provider. */
+  manual: z.object({ home: z.string().trim().min(1).max(80), away: z.string().trim().min(1).max(80), league: z.string().trim().max(80).optional().nullable(), kickoffAt: z.string().trim().datetime({ offset: true }) }).optional().nullable(),
   matchText: z.string().trim().max(160).optional().nullable(),
   market: z.enum(PREDICTION_MARKETS.map((m) => m.key) as [string, ...string[]]),
   pick: z.enum(['HOME', 'DRAW', 'AWAY', 'HOME_DRAW', 'AWAY_DRAW', 'HOME_AWAY', 'OVER', 'UNDER', 'YES', 'NO', 'ANYTIME', 'FIRST', 'LAST', 'CUSTOM']),
@@ -126,12 +123,16 @@ async function buildSelections(req: Request, list: SelectionInput[], requireFixt
     if (s.market === 'PLAYER_SCORE' && !clean(s.playerName)) throw ApiError.badRequest('Choose the player for “Player to Score”.');
     if (s.market === 'OTHER' && !clean(s.label)) throw ApiError.badRequest('Name the selection for “Other market”.');
     if (s.scope !== 'MATCH' && !spec.teamScope) throw ApiError.badRequest(`${spec.label} is for the whole match.`);
-    if (requireFixture && !s.eventId) throw ApiError.badRequest('Pick the fixture for every selection.');
-    if (!s.eventId && !clean(s.matchText)) throw ApiError.badRequest('Pick the fixture, or write the match as it appears on the slip.');
+    if (requireFixture && !s.eventId && !s.manual) throw ApiError.badRequest('Pick the fixture or type the two teams for every selection.');
+    if (!s.eventId && !s.manual && !clean(s.matchText)) throw ApiError.badRequest('Pick the fixture, or type the match.');
     let match = null;
     if (s.eventId) {
       match = matches.get(s.eventId) ?? (await upsertMatch(s.eventId));
       matches.set(s.eventId, match);
+    } else if (s.manual) {
+      const key = `m:${s.manual.home}|${s.manual.away}|${s.manual.kickoffAt}`.toLowerCase();
+      match = matches.get(key) ?? (await upsertManualMatch(s.manual));
+      matches.set(key, match);
     }
     const label = clean(s.label) ?? selectionLabel({ market: s.market, pick: s.pick, line: s.line, scope: s.scope, playerName: s.playerName, home: match?.homeName, away: match?.awayName });
     if (!label) throw ApiError.badRequest('Name the selection.');
@@ -148,13 +149,6 @@ async function buildSelections(req: Request, list: SelectionInput[], requireFixt
   return out;
 }
 
-async function compliance() {
-  return readJsonSetting<Compliance>(COMPLIANCE_KEY, complianceDefaults);
-}
-async function assertMayPublish() {
-  const c = await compliance();
-  if (!c.confirmed) throw ApiError.conflict('Before betting content can be published, the owner must confirm the Tanzanian licensing and advertising requirements (Manage Predictions → Compliance).', 'compliance_required');
-}
 
 /* ------------------------------ Public ------------------------------ */
 
@@ -198,6 +192,7 @@ predictionsPublic.get(
     const today = eatDay(now);
     if (tab === 'today') groups = groups.filter((g) => eatDay(g.match.kickoffAt) === today);
     else if (tab === 'upcoming') groups = groups.filter((g) => !started(g.match));
+    else if (tab === 'all') groups = groups.filter((g) => !started(g.match) || (isLive(g.match) && g.selections.some((s) => s.status === 'PENDING')));
     else if (tab === 'live') groups = groups.filter((g) => isLive(g.match) && g.selections.some((s) => s.status === 'PENDING'));
     else if (tab === 'results') groups = groups.filter((g) => g.selections.some((s) => FINAL.includes(s.status)));
     else if (tab === 'slips') groups = [];
@@ -205,7 +200,7 @@ predictionsPublic.get(
 
     let slips = posts.filter((p) => p.kind === 'SLIP' && okPost(p));
     if (tab === 'today') slips = slips.filter((p) => p.publishedAt && eatDay(p.publishedAt) === today);
-    else if (tab === 'upcoming') slips = slips.filter((p) => p.outcome === 'PENDING' && !(p.validUntil && p.validUntil < now));
+    else if (tab === 'upcoming' || tab === 'all') slips = slips.filter((p) => p.outcome === 'PENDING' && !(p.validUntil && p.validUntil < now));
     else if (tab === 'live') slips = slips.filter((p) => p.outcome === 'PENDING' && p.selections.some((s) => s.match && isLive(s.match)));
     else if (tab === 'results') slips = slips.filter((p) => FINAL.includes(p.outcome));
 
@@ -283,12 +278,13 @@ predictionsPublic.get(
       prisma.communityMember.count({ where: { communityId: c.id, status: 'ACTIVE' } }),
       req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth.id } }, select: { status: true, role: true } }) : null,
     ]);
-    const recent = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE' }, orderBy: { joinedAt: 'desc' }, take: 24, select: { role: true, user: { select: { id: true, name: true, username: true, avatarUrl: true } } } });
+    // The member count is for the team; members see a simple group chat.
+    const staff = !!req.auth && (can(req, 'predictions.view') || (await canPublishPredictions(req)));
     res.json({
-      community: { ...c, members },
+      community: { ...c, members: staff ? members : 0 },
       joined: joined?.status === 'ACTIVE',
       canPublishTips: await canPublishPredictions(req),
-      people: recent.map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
+      staff,
     });
   }),
 );
@@ -322,7 +318,6 @@ predictionsMember.post(
   '/predictions/tips',
   route(async (req, res) => {
     await assertTipPublisher(req);
-    await assertMayPublish();
     const input = tipInput.parse(req.body);
     const expires = new Date(input.expiresAt);
     if (expires.getTime() <= Date.now()) throw ApiError.badRequest('The expiry time must be in the future.');
@@ -386,22 +381,15 @@ predictionsAdmin.get(
       prisma.predictionSelection.count({ where: { status: 'UNDER_REVIEW' } }),
       prisma.predictionSettlement.count({ where: { kind: 'CHANGE_REQUEST', state: 'WAITING' } }),
     ]);
-    res.json({ posts: posts.map((p) => ({ kind: p.kind, status: p.status, count: p._count })), pendingSelections: waiting, proposals: proposed, underReview: review, changeRequests: requests, compliance: await compliance(), fixtureSearch: fixtureSearchAvailable() });
-  }),
-);
-
-predictionsAdmin.get('/predictions/compliance', route(async (_req, res) => res.json(await compliance())));
-/** Only the owner confirms that the Tanzanian licensing and advertising requirements were checked. */
-predictionsAdmin.put(
-  '/predictions/compliance',
-  route(async (req, res) => {
-    if (!isOwner(req.auth)) throw ApiError.forbidden('Only the owner can confirm this.');
-    const input = z.object({ confirmed: z.boolean(), note: z.string().trim().max(1000).optional().nullable() }).parse(req.body);
-    const before = await compliance();
-    const next: Compliance = { confirmed: input.confirmed, note: clean(input.note), confirmedBy: input.confirmed ? req.auth!.name : null, confirmedAt: input.confirmed ? new Date().toISOString() : null };
-    await writeJsonSetting(COMPLIANCE_KEY, next);
-    await audit(req, { action: 'settings', entityType: 'PredictionsCompliance', summary: input.confirmed ? 'Confirmed licensing and advertising requirements for predictions' : 'Withdrew the predictions compliance confirmation', before, after: next, sensitive: true });
-    res.json(next);
+    const c = await predictionsCommunity(true);
+    const members = c ? await prisma.communityMember.count({ where: { communityId: c.id, status: 'ACTIVE' } }) : 0;
+    const since = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+    const viewSum = async (from?: string) => {
+      const rows = await prisma.predictionView.findMany({ where: from ? { day: { gte: from } } : {}, select: { views: true, visitor: true } });
+      return { views: rows.reduce((a, r) => a + r.views, 0), viewers: new Set(rows.map((r) => r.visitor)).size };
+    };
+    const [today, week, allTime] = await Promise.all([viewSum(since(0)), viewSum(since(6)), viewSum()]);
+    res.json({ community: c ? { ...c, members } : null, views: { today, week, allTime }, posts: posts.map((p) => ({ kind: p.kind, status: p.status, count: p._count })), pendingSelections: waiting, proposals: proposed, underReview: review, changeRequests: requests, fixtureSearch: fixtureSearchAvailable() });
   }),
 );
 
@@ -458,14 +446,15 @@ predictionsAdmin.get(
 const statusInput = z.enum(['DRAFT', 'PUBLISHED']).default('DRAFT');
 const slipInput = z.object({
   title: z.string().trim().min(3).max(140),
-  imageUrl: z.string().trim().url().max(600),
-  bookmakers: z.array(z.enum(['BETPAWA', 'SPORTYBET'])).min(1, 'Choose the bookmaker: BetPawa, SportyBet or both.'),
+  imageUrl: image,
+  bookmakers: z.array(z.enum(['BETPAWA', 'SPORTYBET'])).default([]),
   betpawaCode: code,
   sportybetCode: code,
   description: z.string().trim().max(3000).optional().nullable(),
   stake: z.number().min(0).max(1e9).optional().nullable(),
   totalOdds: z.number().min(1).max(1e7).optional().nullable(),
   currency: z.string().trim().max(5).optional().nullable(),
+  validFrom: isoDate,
   validUntil: isoDate,
   status: statusInput,
   selections: z.array(selectionInput).max(60).default([]),
@@ -478,16 +467,18 @@ predictionsAdmin.post(
   route(async (req, res) => {
     const input = slipInput.parse(req.body);
     checkImages(req, [input.imageUrl]);
+    if (!clean(input.imageUrl) && !input.selections.length) throw ApiError.badRequest('Upload the slip image or add the matches on the slip.');
+    if (input.validFrom && input.validUntil && new Date(input.validUntil) < new Date(input.validFrom)) throw ApiError.badRequest('“Valid until” must be after “Valid from”.');
     const betpawa = input.bookmakers.includes('BETPAWA') ? clean(input.betpawaCode)?.toUpperCase() ?? null : null;
     const sporty = input.bookmakers.includes('SPORTYBET') ? clean(input.sportybetCode)?.toUpperCase() ?? null : null;
     if (input.bookmakers.includes('BETPAWA') && !betpawa) throw ApiError.badRequest('Type the BetPawa booking code exactly as BetPawa gave it.');
     if (input.bookmakers.includes('SPORTYBET') && !sporty) throw ApiError.badRequest('Type the SportyBet booking code exactly as SportyBet gave it.');
-    if (input.status === 'PUBLISHED') { await assertMayPublish(); if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
+    if (input.status === 'PUBLISHED') { if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
     const selections = await buildSelections(req, input.selections, false);
     const post = await prisma.predictionPost.create({
       data: {
-        kind: 'SLIP', title: input.title, imageUrl: input.imageUrl, description: clean(input.description), betpawaCode: betpawa, sportybetCode: sporty,
-        stake: input.stake ?? null, totalOdds: input.totalOdds ?? null, currency: clean(input.currency)?.toUpperCase() ?? null, validUntil: input.validUntil ? new Date(input.validUntil) : null,
+        kind: 'SLIP', title: input.title, imageUrl: clean(input.imageUrl), description: clean(input.description), betpawaCode: betpawa, sportybetCode: sporty,
+        stake: input.stake ?? null, totalOdds: input.totalOdds ?? null, currency: clean(input.currency)?.toUpperCase() ?? null, validFrom: input.validFrom ? new Date(input.validFrom) : null, validUntil: input.validUntil ? new Date(input.validUntil) : null,
         status: input.status, publishedAt: input.status === 'PUBLISHED' ? new Date() : null, createdById: req.auth!.id, createdByName: req.auth!.name,
         selections: { create: selections },
       },
@@ -513,9 +504,10 @@ predictionsAdmin.post(
   route(async (req, res) => {
     const input = predictionInput.parse(req.body);
     checkImages(req, [input.imageUrl]);
-    if (input.status === 'PUBLISHED') { await assertMayPublish(); if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
+    if (input.status === 'PUBLISHED') { if (!can(req, 'predictions.publish')) throw ApiError.forbidden('Publishing needs the predictions.publish permission; save it as a draft.'); }
     const selections = await buildSelections(req, input.selections, true);
-    const first = await prisma.predictionMatch.findFirst({ where: { eventId: input.selections[0]!.eventId!, source: 'THESPORTSDB' } });
+    const firstId = (selections[0]?.match as { connect?: { id: string } } | undefined)?.connect?.id;
+    const first = firstId ? await prisma.predictionMatch.findUnique({ where: { id: firstId } }) : null;
     const title = clean(input.title) ?? (first ? `${first.homeName} vs ${first.awayName}` : 'Prediction');
     const post = await prisma.predictionPost.create({
       data: { kind: 'PREDICTION', title, description: clean(input.description), imageUrl: clean(input.imageUrl), status: input.status, publishedAt: input.status === 'PUBLISHED' ? new Date() : null, createdById: req.auth!.id, createdByName: req.auth!.name, selections: { create: selections } },
@@ -539,6 +531,7 @@ predictionsAdmin.patch(
       sportybetCode: code,
       stake: z.number().min(0).max(1e9).optional().nullable(),
       totalOdds: z.number().min(1).max(1e7).optional().nullable(),
+      validFrom: isoDate,
       validUntil: isoDate,
       addSelections: z.array(selectionInput).max(40).optional(),
       odds: z.array(z.object({ selectionId: z.string(), odds: z.number().min(1.01).max(10000), bookmaker: z.string().trim().max(60).optional().nullable(), checkedAt: isoDate })).max(60).optional(),
@@ -556,8 +549,8 @@ predictionsAdmin.patch(
     if ((input.betpawaCode !== undefined || input.sportybetCode !== undefined) && (post.betpawaCode !== data.betpawaCode || post.sportybetCode !== data.sportybetCode)) { data.codesValidity = 'UNKNOWN'; data.codesCheckedAt = null; }
     if (input.stake !== undefined) data.stake = input.stake;
     if (input.totalOdds !== undefined) data.totalOdds = input.totalOdds;
+    if (input.validFrom !== undefined) data.validFrom = input.validFrom ? new Date(input.validFrom) : null;
     if (input.validUntil !== undefined) data.validUntil = input.validUntil ? new Date(input.validUntil) : null;
-    if (post.kind === 'SLIP' && !(data.betpawaCode ?? post.betpawaCode) && !(data.sportybetCode ?? post.sportybetCode)) throw ApiError.badRequest('A bet slip needs at least one booking code.');
     const ops: Prisma.PrismaPromise<unknown>[] = [prisma.predictionPost.update({ where: { id: post.id }, data })];
     for (const o of input.odds ?? []) {
       const sel = post.selections.find((s) => s.id === o.selectionId);
@@ -592,7 +585,6 @@ predictionsAdmin.post(
     const { status } = z.object({ status: z.enum(['DRAFT', 'PUBLISHED', 'HIDDEN', 'ARCHIVED']) }).parse(req.body);
     const post = await prisma.predictionPost.findUnique({ where: { id: String(req.params.id) } });
     if (!post) throw ApiError.notFound();
-    if (status === 'PUBLISHED') await assertMayPublish();
     await prisma.predictionPost.update({ where: { id: post.id }, data: { status, publishedAt: status === 'PUBLISHED' ? post.publishedAt ?? new Date() : post.publishedAt } });
     await audit(req, { action: 'status', entityType: 'PredictionPost', entityId: post.id, summary: `“${post.title}”: ${post.status} → ${status}` });
     res.json({ ok: true, status });

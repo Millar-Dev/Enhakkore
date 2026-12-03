@@ -1,7 +1,7 @@
 'use client';
 
 import { askConfirm } from '@/components/ui/AskSheet';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -22,6 +22,16 @@ export default function StaffPage() {
   const [editing, setEditing] = useState<any | null>(null);
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [rolesFor, setRolesFor] = useState<string | null>(null);
+  const [person, setPerson] = useState({ email: '', name: '' });
+  const [memberQ, setMemberQ] = useState('');
+  const [memberHits, setMemberHits] = useState<{ id: string; name: string; email: string; role: string }[]>([]);
+  useEffect(() => {
+    if (memberQ.trim().length < 2) { setMemberHits([]); return; }
+    const t = setTimeout(() => void api.get<{ items: { id: string; name: string; email: string; role: string }[] }>(`/cc/people/members?q=${encodeURIComponent(memberQ.trim())}&pageSize=6`).then((r) => setMemberHits(r.items.filter((m) => m.role !== 'ADMIN').slice(0, 6))).catch(() => setMemberHits([])), 250);
+    return () => clearTimeout(t);
+  }, [memberQ]);
+  const [savingRole, setSavingRole] = useState(false);
   const [share, setShare] = useState<{ name: string; email: string; link: string; hours: number; emailed?: boolean } | null>(null);
 
   const saveRole = async () => {
@@ -52,6 +62,7 @@ export default function StaffPage() {
                 if (roleIds.length === 0) { setNotice('Choose at least one role.'); return; }
                 const result = await api.post<any>('/cc/people/staff', { email: String(form.get('email')), name: String(form.get('name') ?? '') || undefined, roleIds });
                 setInvite(false);
+                setPerson({ email: '', name: '' });
                 if (result.invitationLink) setShare({ name: String(form.get('name') ?? '') || result.email, email: result.email, link: result.invitationLink, hours: 72, emailed: !!result.emailed });
                 else setNotice(`${result.email} now has access.`);
                 await staff.reload();
@@ -60,8 +71,20 @@ export default function StaffPage() {
               }
             }}
           >
-            <input name="email" type="email" required placeholder="Their email" className="field" />
-            <input name="name" placeholder="Their name (for a new account)" className="field" />
+            <div className="sm:col-span-3">
+              <input value={memberQ} onChange={(e) => setMemberQ(e.target.value)} placeholder="🔍 Find one of your members by name or email" className="field" aria-label="Find a member" />
+              {memberHits.length > 0 && (
+                <ul className="mt-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white" data-testid="member-hits">
+                  {memberHits.map((m) => (
+                    <li key={m.id}><button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-[#f6f7f6]" onClick={() => { setPerson({ email: m.email, name: m.name }); setMemberQ(''); setMemberHits([]); }}>
+                      <span className="min-w-0 truncate"><strong>{m.name}</strong> <span className="text-xs text-ink-muted">{m.email}</span></span><span className="shrink-0 text-xs font-semibold">{m.role === 'STAFF' ? 'Already team' : 'Choose'}</span>
+                    </button></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <input name="email" type="email" required placeholder="Their email" className="field" value={person.email} onChange={(e) => setPerson((p) => ({ ...p, email: e.target.value }))} />
+            <input name="name" placeholder="Their name (for a new account)" className="field" value={person.name} onChange={(e) => setPerson((p) => ({ ...p, name: e.target.value }))} />
             <fieldset className="sm:col-span-3"><legend className="text-sm font-semibold">Roles (one or more — permissions combine)</legend>
               <div className="mt-2 flex flex-wrap gap-2">{(roles.data?.roles ?? []).map((role) => <label key={role.id} className="flex min-h-10 items-center gap-2 rounded-full border border-line px-3 text-sm"><input type="checkbox" name="roleIds" value={role.id} /> {role.name}</label>)}</div>
             </fieldset>
@@ -79,26 +102,35 @@ export default function StaffPage() {
                 {person.status !== 'ACTIVE' && <StatusPill status={person.status} />}
                 {owner && person.role === 'STAFF' && (
                   <>
-                    <details className="relative">
-                      <summary className="flex h-10 cursor-pointer items-center rounded-full border border-line px-3 text-xs font-semibold">Roles ▾</summary>
-                      <div className="absolute right-0 z-10 mt-1 grid w-64 gap-1 rounded-xl border border-line bg-white p-3 shadow-lg">
-                        {(roles.data?.roles ?? []).map((role) => {
-                          const current = [person.adminRole?.id, ...(person.extraRoles ?? []).map((item: { role: { id: string } }) => item.role.id)].filter(Boolean) as string[];
-                          const has = current.includes(role.id);
-                          return (
-                            <label key={role.id} className="flex items-center gap-2 text-xs">
-                              <input type="checkbox" checked={has} onChange={async () => { const next = has ? current.filter((id) => id !== role.id) : [...current, role.id]; if (next.length === 0) { setNotice('Keep at least one role, or use Revoke access.'); return; } await api.patch(`/cc/people/staff/${person.id}`, { roleIds: next }); await staff.reload(); }} />
-                              {role.name}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </details>
+                    <button type="button" aria-expanded={rolesFor === person.id} className={btn.secondary} onClick={() => setRolesFor((v) => (v === person.id ? null : person.id))}>Roles {rolesFor === person.id ? '▴' : '▾'}</button>
                     <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ link: string }>(`/cc/people/people/${person.id}/password-link`); setShare({ name: person.name, email: person.email, link: result.link, hours: 24 }); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
                     <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`))) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
                   </>
                 )}
               </div>
+              {owner && person.role === 'STAFF' && rolesFor === person.id && (() => {
+                const current = [person.adminRole?.id, ...(person.extraRoles ?? []).map((item: { role: { id: string } }) => item.role.id)].filter(Boolean) as string[];
+                return (
+                  <div className="w-full basis-full rounded-xl border border-line bg-white p-3" data-testid="role-picker">
+                    <p className="mb-2 text-xs font-semibold text-ink-muted">Tap a role to give it or take it away. Permissions combine.</p>
+                    <div className="flex flex-wrap gap-2">
+                      {(roles.data?.roles ?? []).map((role) => {
+                        const has = current.includes(role.id);
+                        return (
+                          <button key={role.id} type="button" aria-pressed={has} disabled={savingRole} className={`chip ${has ? 'chip-active' : ''}`} onClick={async () => {
+                            const next = has ? current.filter((id) => id !== role.id) : [...current, role.id];
+                            if (next.length === 0) { setNotice('Keep at least one role, or use Revoke access.'); return; }
+                            setSavingRole(true);
+                            try { await api.patch(`/cc/people/staff/${person.id}`, { roleIds: next }); await staff.reload(); setNotice(`${person.name}: ${has ? 'removed' : 'added'} ${role.name}.`); }
+                            catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not change the roles.'); }
+                            finally { setSavingRole(false); }
+                          }}>{has ? '✓ ' : '+ '}{role.name}</button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </li>
           ))}
         </ul>

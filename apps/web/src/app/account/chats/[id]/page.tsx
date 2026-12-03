@@ -32,6 +32,12 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  // A page that opened this chat directly (e.g. the predictions chat) is where Back returns.
+  const [backParam, setBackParam] = useState<string | null>(null);
+  useEffect(() => {
+    const b = new URLSearchParams(window.location.search).get('back');
+    if (b && b.startsWith('/') && !b.startsWith('//')) setBackParam(b);
+  }, [id]);
 
   // /account/chats/open?type=ACTIVITY&id=… → the chat's own id.
   useEffect(() => {
@@ -41,7 +47,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       .post<{ id: string }>('/experience-chats/open', { subjectType: search.get('type'), subjectId: search.get('id') })
       .then((result) => {
         setId(result.id);
-        router.replace(`/account/chats/${result.id}`);
+        const back = search.get('back');
+        router.replace(`/account/chats/${result.id}${back?.startsWith('/') && !back.startsWith('//') ? `?back=${encodeURIComponent(back)}` : ''}`);
       })
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : 'Could not open this chat.'));
   }, [param, router]);
@@ -223,7 +230,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
         subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}</> : error ? 'Unavailable' : 'Loading…'}
-        backHref={chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats'}
+        backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
         avatar={chat?.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />

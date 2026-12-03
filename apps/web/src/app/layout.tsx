@@ -6,6 +6,7 @@ import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { MessageBuzz } from '@/components/layout/MessageBuzz';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
+import { KeyboardSafe } from '@/components/site/KeyboardSafe';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
@@ -57,6 +58,8 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
+  // Android: the page shrinks to the space above the keyboard instead of being covered by it.
+  interactiveWidget: 'resizes-content',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -74,6 +77,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <link rel="preconnect" href={new URL(API_URL).origin} crossOrigin="anonymous" />
         <link rel="dns-prefetch" href={new URL(API_URL).origin} />
         <ApiWarmup />
+        <KeyboardSafe />
         <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
           <OnboardingGate />
