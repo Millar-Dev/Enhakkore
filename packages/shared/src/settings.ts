@@ -341,8 +341,8 @@ export const DEFAULT_SETTINGS: SiteSettings = {
     ],
   },
   pages: {
-    exploreHeroImage: '/packages/arusha/arusha-city.webp',
-    experiencesHeroImage: '/packages/arusha/chemka-2.webp',
+    exploreHeroImage: '/media/pages/explore-hero.webp',
+    experiencesHeroImage: '/media/pages/experiences-hero.webp',
     travelHeroImage: '/packages/arusha/mount-meru.webp',
     impactHeroImage: '/impact/mkuranga/cover.webp',
     signInBackgroundImage: '',
