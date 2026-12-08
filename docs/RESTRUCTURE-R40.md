@@ -67,3 +67,28 @@ Detail pages (`/activities/*`, `/events/*`, `/experiences/communities/*`,
 6. Notifications: categories for travel, predictions, activities/events; an
    explained opt-in for browser push; app manifest.
 7. Redirects, clean-up, tests, deploy.
+
+## Status (8 December 2026)
+All seven phases are shipped (commits 57b08da, 4538dc4, 877f532 and this one).
+
+Done and tested:
+- Opens on Explore (Activities | Communities | Events), remembered country
+  (Tanzania by default), six bottom tabs, both logos in the top bar.
+- Experiences is a places showcase; place profiles have no booking or map.
+  "Visited by Enhakkore" shows only when a visit date is stored.
+- Gaming Hub is in My Account; Predictions is a main tab.
+- `/admin/publish`: one composer for nine content types, permission-filtered,
+  idempotent (publish receipts), refuses duplicate businesses in a city.
+- Notifications: grouped per-category preferences, explained push prompt,
+  subscription refresh, expired endpoints removed, web app manifest,
+  dedupe keys so the same event is never notified twice.
+- Old addresses redirect (temporary 307 redirects in `apps/web/next.config.ts`).
+  Old page files are kept until the redirects have been live for a while.
+
+Partial / by design:
+- "Travel update" and "Impact update" in the publisher create a trip or an
+  impact project record; there is no separate travel-news record.
+- "Predictions" in the publisher opens the existing predictions admin.
+- New-slip and travel notifications are sent by staff from Announcements
+  (choosing an audience); they are not sent automatically to every member.
+- Push on iPhone needs the app added to the Home Screen (Apple's rule).
