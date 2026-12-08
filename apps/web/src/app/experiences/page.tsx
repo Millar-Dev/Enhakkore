@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { AppBar } from '@/components/layout/AppBar';
-import { PageHero } from '@/components/layout/PageHero';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { getSite } from '@/lib/site';
 import { ExperiencesApp } from '@/components/experiences/ExperiencesApp';
@@ -15,11 +13,9 @@ export default async function ExperiencesPage() {
   const { settings } = await getSite();
   return (
     <PublicShell app footer={false}>
-      {/* No logos in this header (R41): the page title carries it. */}
-      <AppBar title="Experiences" />
+      {/* No logos in this header (R41): the title is drawn over the page photo. */}
       <div className="min-h-[70svh] bg-white">
-        <PageHero page="experiences" image={settings.pages?.experiencesHeroImage} />
-        <Suspense><ExperiencesApp /></Suspense>
+        <Suspense><ExperiencesApp heroImage={settings.pages?.experiencesHeroImage} /></Suspense>
       </div>
     </PublicShell>
   );

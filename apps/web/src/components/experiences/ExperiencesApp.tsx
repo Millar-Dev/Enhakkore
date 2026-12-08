@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
+import { HeroTop, pagePhoto, type HeroSlide } from '@/components/layout/HeroTop';
 
 /**
  * Experiences: a curated showcase of places — restaurants, stays, venues and
@@ -14,10 +15,10 @@ import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp'
  */
 
 const SECTIONS = [
-  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️', caption: 'Street food to fine dining', tint: 'from-[#7a2e12] to-[#d9822b]', accent: '#ff6b3d' },
-  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️', caption: 'Lodges, resorts, pools and rooms', tint: 'from-[#0b1f3a] to-[#3a6ea5]', accent: '#22b8f0' },
-  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️', caption: 'Gardens, halls and event spaces', tint: 'from-[#3b1d5c] to-[#9b5fc0]', accent: '#b26bff' },
-  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️', caption: 'Beaches, parks and landmarks', tint: 'from-[#0f4a3c] to-[#4fa37f]', accent: '#19c58a' },
+  { key: 'FOOD', label: 'Restaurants & Cuisine', short: 'Restaurants', icon: '🍽️' },
+  { key: 'STAYS', label: 'Hotels & Stays', short: 'Hotels', icon: '🛏️' },
+  { key: 'VENUES', label: 'Venues & Spaces', short: 'Venues', icon: '🏛️' },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', short: 'Attractions', icon: '🗺️' },
 ] as const;
 
 interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }
@@ -39,7 +40,7 @@ function toCard(p: PlaceRow): PlaceCard {
 
 const ytThumb = (url: string) => { const m = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(url); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; };
 
-export function ExperiencesApp() {
+export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -98,123 +99,158 @@ export function ExperiencesApp() {
   const featuredIds = new Set((show?.featured ?? []).map((p) => p.id));
   const recent = (show?.visits ?? []).filter((p) => !featuredIds.has(p.id));
 
+  const current = SECTIONS.find((x) => x.key === section);
+  const slideOf = (key: string): HeroSlide | null => {
+    const b = show?.banners?.find((x) => x.key === key);
+    const src = b?.stock?.url ?? b?.image ?? b?.video?.poster ?? null;
+    if (!b || !src) return null;
+    const label = SECTIONS.find((x) => x.key === key)?.label ?? '';
+    return b.stock?.url === src
+      ? { src, alt: label, credit: b.stock.credit, creditHref: b.stock.source }
+      : { src, alt: label, credit: b.credit ? `Photo: ${b.credit.name}${b.credit.sponsored ? ' · Paid promotion' : ''}` : null };
+  };
+  const photo = pagePhoto('experiences', heroImage);
+  const categorySlides = SECTIONS.map((x) => slideOf(x.key)).filter((x): x is HeroSlide => !!x);
+  const chosen = section ? slideOf(section) : null;
+  const slides = (chosen ? [chosen, photo] : [photo, ...categorySlides]).slice(0, 3);
+  const place = effectiveCountry ? countryName : 'every country';
+  const videos = show?.videos ?? [];
+  const reel = [
+    ...videos.map((v) => ({ key: v.url, href: `${v.place.href}?tab=media`, image: v.poster || ytThumb(v.url), label: `${v.title} — ${v.place.name}`, video: true, sponsored: v.place.sponsored })),
+    ...recent.map((p) => ({ key: p.id, href: p.href, image: p.image, label: `${p.name}${p.where ? `, ${p.where}` : ''}`, video: false, sponsored: p.sponsored })),
+  ].slice(0, 12);
+  const toList = () => document.getElementById('all-places')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-10 pt-3" data-testid="experiences">
-      <div className="flex items-center justify-between gap-3">
-        {/* The page title is the bar above (one heading, no logos). */}
-        <p className="min-w-0 text-[0.84rem] leading-snug text-[#5b6577]">Places to eat, stay, gather and see — and where we’ve been.</p>
-        <label className="shrink-0" aria-label="Country">
-          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-9 max-w-[11rem] rounded-full border border-[#d8dde6] bg-white pl-3 pr-8 text-[0.8rem] font-semibold text-[#0b1f3a]">
+    <div className="pb-10" data-testid="experiences">
+      <HeroTop title="Experiences" slides={slides} lead={current ? `Discover ${current.short}` : 'Discover Experiences'} place={place} tagline="Eat · Stay · Gather · Explore" testId="xp-hero">
+        <label className="inline-block" aria-label="Country">
+          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-9 max-w-[12rem] rounded-full border border-white/45 bg-white/15 pl-3 pr-8 text-[0.8rem] font-semibold text-white backdrop-blur">
             <option value="">🌍 All countries</option>
             {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
           </Select>
         </label>
+      </HeroTop>
+
+      <div className="relative z-10 mx-auto -mt-7 max-w-5xl px-4">
+        <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+          <label className="relative block">
+            <span className="sr-only">Search places</span>
+            <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#0b1f3a] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
+          </label>
+        </form>
       </div>
 
-      <form className="mt-3" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
-        <label className="relative block">
-          <span className="sr-only">Search places</span>
-          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8a93a3]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, places" data-testid="xp-search" className="h-11 w-full rounded-full border border-[#d8dde6] bg-white pl-9 pr-3 text-[0.9rem] text-[#0b1f3a] outline-none focus:border-[#0b1f3a]" />
-        </label>
-      </form>
-
-      <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4" role="tablist" aria-label="Categories">
-        {[{ key: '', label: 'All', icon: '' }, ...SECTIONS].map((s) => {
-          const n = s.key ? count(s.key) : allCount;
-          const on = section === s.key;
-          return (
-            <button key={s.key || 'all'} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${s.key || 'all'}`} onClick={() => set({ section: s.key || null })} className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[0.78rem] font-semibold ${on ? 'border-transparent bg-gradient-to-r from-[#ff3d7f] to-[#ff8a3d] text-white shadow-sm' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
-              {s.icon ? <span aria-hidden>{s.icon}</span> : null}{s.label}{n !== undefined ? <span className={on ? 'text-white/85' : 'text-[#8a93a3]'}>{n}</span> : null}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Category banners: a swipeable row on the main view, the chosen category's own banner once one is picked. */}
-      {!q && (section ? (() => {
-        const sec = SECTIONS.find((s) => s.key === section)!;
-        return (
-          <section className="mt-4" aria-label={sec.label} data-testid="xp-banners">
-            <CategoryBanner section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager wide />
-          </section>
-        );
-      })() : (
-        <section className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-1" aria-label="Categories" data-testid="xp-banners">
-          {SECTIONS.map((sec, i) => (
-            <div key={sec.key} className="w-[78%] max-w-[20rem] shrink-0 snap-center sm:w-[46%] md:w-[24%]">
-              <CategoryBanner section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager={i < 2} onOpen={() => set({ section: sec.key })} />
-            </div>
-          ))}
-        </section>
-      ))}
-
-      {browsing && show && (show.featured?.length ?? 0) > 0 && (
-        <section className="mt-6" data-testid="xp-featured">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Featured Enhakkore Visits</h2>
-          <p className="text-[0.75rem] text-[#5b6577]">Places our team has been to and recommends.</p>
-          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
-            {show.featured!.map((p) => <div key={p.id} className="w-[15rem] shrink-0 snap-start"><Tile place={p} wide /></div>)}
-          </div>
-        </section>
-      )}
-
-      {browsing && show && show.videos.length > 0 && (
-        <section className="mt-6" data-testid="xp-videos">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Latest vlogs & videos</h2>
-          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
-            {show.videos.map((v) => {
-              const poster = v.poster || ytThumb(v.url);
-              return (
-                <Link key={v.url} href={`${v.place.href}?tab=media`} className="block w-[13rem] shrink-0 snap-start" data-testid="xp-video">
-                  <div className="relative aspect-[9/12] overflow-hidden rounded-xl bg-[#0b1f3a]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {poster ? <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover opacity-90" /> : null}
-                    <span className="absolute inset-0 grid place-items-center"><span className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#0b1f3a]" aria-hidden>▶</span></span>
-                    {v.place.sponsored ? <span className="absolute left-2 top-2 rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
-                  </div>
-                  <p className="mt-1.5 line-clamp-2 text-[0.82rem] font-bold text-[#0b1f3a]">{v.title}</p>
-                  <p className="truncate text-[0.72rem] text-[#5b6577]">{v.place.name}</p>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      {browsing && show && recent.length > 0 && (
-        <section className="mt-6" data-testid="xp-visits">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Recently visited</h2>
-          <p className="text-[0.75rem] text-[#5b6577]">Places our team has genuinely been to, newest first.</p>
-          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
-            {recent.map((p) => <div key={p.id} className="w-[10.5rem] shrink-0 snap-start"><Tile place={p} /></div>)}
-          </div>
-        </section>
-      )}
-
-      <section className="mt-6">
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">{q ? `Results for “${q}”` : section ? SECTIONS.find((s) => s.key === section)?.label : 'All places'}</h2>
-          {items && <p className="shrink-0 text-[0.74rem] font-semibold text-[#5b6577]" data-testid="xp-count">{total} · {countryName}</p>}
+      <div className="mx-auto max-w-5xl px-4">
+        <div className="mt-5 grid grid-cols-4 border-b border-[#eef0f4]" role="tablist" aria-label="Categories">
+          {SECTIONS.map((x) => {
+            const on = section === x.key;
+            return (
+              <button key={x.key} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${x.key}`} onClick={() => set({ section: on ? null : x.key })} className="flex flex-col items-center gap-1.5 pb-3 pt-1">
+                <CategoryIcon kind={x.key} />
+                <span className="text-[0.92rem] font-bold text-[#0b1f3a]">{x.short}</span>
+                <span className={`mt-1 h-[3px] w-16 rounded-full ${on ? 'bg-[#ff2d78]' : 'bg-transparent'}`} aria-hidden />
+              </button>
+            );
+          })}
         </div>
-        {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-        {items === null ? (
-          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-xl bg-[#eef0f4]" />)}</ul>
-        ) : items.length === 0 && !error ? (
-          <div className="rounded-xl border border-dashed border-[#d7dbe2] p-6 text-center" data-testid="xp-empty">
-            <p className="font-bold text-[#0b1f3a]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
-            {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#b8862b] underline">See all countries</button> : null}
-          </div>
-        ) : (
-          <>
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
-              {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
-            </ul>
-            {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-10 rounded-full border border-[#0b1f3a] px-5 text-sm font-bold text-[#0b1f3a]">Show more</button>}
-          </>
+
+        {browsing && show && (show.featured?.length ?? 0) > 0 && (
+          <section className="mt-6" data-testid="xp-featured">
+            <SectionHead title="Featured by Enhakkore" mark={<span className="h-7 w-1.5 rounded-full bg-[#ff3d57]" aria-hidden />} onAll={toList} />
+            <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
+              {show.featured!.map((p) => <FeaturedCard key={p.id} place={p} />)}
+            </div>
+          </section>
         )}
-      </section>
+
+        {browsing && show && reel.length > 0 && (
+          <section className="mt-7" data-testid="xp-videos">
+            <SectionHead title="Latest Visits & Vlogs" mark={<span className="grid h-8 w-8 place-items-center rounded-full bg-[#ff2d78] text-white" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span>} onAll={toList} />
+            <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1">
+              {reel.map((r) => (
+                <Link key={r.key} href={r.href} aria-label={r.label} title={r.label} className="relative block aspect-[16/10.5] w-[31%] min-w-[8.5rem] max-w-[13rem] shrink-0 snap-start overflow-hidden rounded-2xl bg-[#eef0f4]" data-testid={r.video ? 'xp-video' : 'xp-visit'}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  {r.image ? <img src={r.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-2xl" aria-hidden>📍</span>}
+                  {r.video ? <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white ring-2 ring-white/90" aria-hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span> : null}
+                  {r.sponsored ? <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#b8862b] px-1.5 py-0.5 text-[0.56rem] font-bold text-white">Paid promotion</span> : null}
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <section className="mt-8 scroll-mt-4" id="all-places">
+          <div className="mb-3 flex items-baseline justify-between gap-2">
+            <h2 className="text-[1.6rem] font-black tracking-tight text-[#0b1f3a]">{q ? `Results for “${q}”` : current ? current.label : 'All Places'}</h2>
+            {items && <p className="shrink-0 text-[0.88rem] text-[#6b7383]" data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</p>}
+          </div>
+          {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {items === null ? (
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-[#eef0f4]" />)}</ul>
+          ) : items.length === 0 && !error ? (
+            <div className="rounded-2xl border border-dashed border-[#d7dbe2] p-6 text-center" data-testid="xp-empty">
+              <p className="font-bold text-[#0b1f3a]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
+              {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#ff2d78] underline">See all countries</button> : null}
+            </div>
+          ) : (
+            <>
+              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
+                {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
+              </ul>
+              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#ff2d78] px-6 text-sm font-bold text-white shadow-[0_10px_20px_-10px_rgba(255,45,120,0.9)]">Show more</button>}
+            </>
+          )}
+        </section>
+      </div>
     </div>
+  );
+}
+
+function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactNode; onAll: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="flex min-w-0 items-center gap-2.5 text-[1.35rem] font-extrabold tracking-tight text-[#0b1f3a]">{mark}<span className="truncate">{title}</span></h2>
+      <button type="button" onClick={onAll} className="inline-flex shrink-0 items-center gap-1 text-[0.95rem] font-bold text-[#ff2d78]">See all <span aria-hidden>→</span></button>
+    </div>
+  );
+}
+
+/** A wide card for a place the team featured. The tick means Enhakkore really visited it. */
+function FeaturedCard({ place }: { place: PlaceCard }) {
+  return (
+    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#1b1b22] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)]" data-testid="xp-card">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {place.image ? <img src={place.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden>📍</span>}
+      <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
+      {place.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.62rem] font-bold text-white">Paid promotion</span> : null}
+      <span className="absolute inset-x-0 bottom-0 p-4">
+        {place.category ? <span className="mb-2 inline-flex rounded-full bg-[#ff2d78] px-3 py-1 text-[0.74rem] font-bold text-white">{place.category}</span> : null}
+        <span className="flex items-center gap-1.5 text-[1.3rem] font-extrabold leading-tight text-white drop-shadow">
+          <span className="truncate">{place.name}</span>
+          {place.visitedAt ? <span title="Visited by Enhakkore" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f5b301] text-white" aria-label="Visited by Enhakkore"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span> : null}
+        </span>
+        {place.where ? <span className="mt-1 flex items-center gap-1.5 text-[0.88rem] text-white/90"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg><span className="truncate">{place.where}</span></span> : null}
+      </span>
+    </Link>
+  );
+}
+
+/** The four category icons, drawn for Enhakkore. */
+function CategoryIcon({ kind }: { kind: string }) {
+  const size = { width: 38, height: 38, viewBox: '0 0 40 40', 'aria-hidden': true } as const;
+  if (kind === 'FOOD') return (
+    <svg {...size} fill="none" stroke="#ff2d78" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
+  );
+  if (kind === 'STAYS') return (
+    <svg {...size} fill="#1f8fff"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
+  );
+  if (kind === 'VENUES') return (
+    <svg {...size} fill="none" stroke="#7b3ff2" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="#7b3ff2" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
+  );
+  return (
+    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="#22c55e" /><path d="M18 34 28 15l10 19Z" fill="#16a34a" /></svg>
   );
 }
 
@@ -232,65 +268,5 @@ function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
       <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#0b1f3a]">{place.name}</p>
       <p className="truncate text-[0.72rem] text-[#5b6577]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
     </Link>
-  );
-}
-
-type Section = (typeof SECTIONS)[number];
-
-/**
- * A large photographic category banner. Its picture is, in order: the
- * category's own freely licensed photo (stored with us, credited to its
- * author), a real photo from a listing in that category, or an original
- * drawing labelled "Illustration". A short muted video plays only when a real
- * video file is attached to a listing. Never presented as an Enhakkore visit.
- */
-function CategoryBanner({ section, banner, loading, count, eager, wide = false, onOpen }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean; wide?: boolean; onOpen?: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [playVideo, setPlayVideo] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
-  const [failed, setFailed] = useState<string[]>([]);
-  useEffect(() => {
-    if (!banner?.video || !box.current) return;
-    // No autoplay for people who asked for less motion or less data.
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-    if (reduce || saveData || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setPlayVideo(!!entry?.isIntersecting && entry.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] });
-    io.observe(box.current);
-    return () => io.disconnect();
-  }, [banner?.video]);
-
-  const options = [banner?.stock?.url, banner?.image, banner?.video?.poster].filter((u): u is string => !!u && !failed.includes(u));
-  const image = options[0] ?? null;
-  const fromStock = !!image && image === banner?.stock?.url;
-  const generic = !loading && !image;
-  const showVideo = !!banner?.video && playVideo && !videoFailed;
-  const credit = showVideo ? `Video: ${banner!.video!.place}` : fromStock ? banner!.stock!.credit : image && banner?.credit ? `Photo: ${banner.credit.name}${banner.credit.sponsored ? ' · Paid promotion' : ''}` : null;
-  const Tag = onOpen ? 'button' : 'div';
-  return (
-    <div ref={box} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : showVideo ? 'video' : fromStock ? 'stock' : 'photo'} className={`group relative w-full overflow-hidden rounded-[1.4rem] bg-[#1b1b22] shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45)] ${wide ? 'aspect-[16/10] md:aspect-[3/1]' : 'aspect-[3/4]'}`}>
-      <Tag {...(onOpen ? { type: 'button' as const, onClick: onOpen, 'aria-label': `Explore ${section.label}` } : {})} className="absolute inset-0 block h-full w-full text-left">
-        {loading ? <span className="absolute inset-0 animate-pulse bg-[#2a2a33]" aria-hidden /> : null}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {generic ? <img src={`/media/illustrations/${section.key.toLowerCase()}.svg`} alt="" className={`absolute inset-0 h-full w-full bg-gradient-to-br object-cover ${section.tint}`} aria-hidden /> : null}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {image ? <img src={image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} onError={() => setFailed((f) => [...f, image])} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]" /> : null}
-        {showVideo ? <video src={banner!.video!.url} poster={banner!.video!.poster ?? undefined} muted autoPlay loop playsInline preload="metadata" onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full object-cover" aria-hidden /> : null}
-        <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/10" aria-hidden />
-        <span className="absolute inset-x-0 bottom-0 p-4">
-          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.68rem] font-extrabold uppercase tracking-wide text-white" style={{ background: section.accent }}><span aria-hidden>{section.icon}</span>{count ? `${count} place${count === 1 ? '' : 's'}` : count === 0 ? 'No places yet' : 'Explore'}</span>
-          <span className={`block font-black leading-[1.05] tracking-tight text-white drop-shadow ${wide ? 'text-[1.6rem]' : 'text-[1.55rem]'}`}>{section.label}</span>
-          <span className="mt-1 block text-[0.82rem] font-medium text-white/90">{section.caption}</span>
-          {onOpen ? <span className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8rem] font-extrabold text-[#111]">Explore <span aria-hidden>→</span></span> : null}
-        </span>
-      </Tag>
-      {generic ? (
-        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2 py-0.5 text-[0.62rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration</span>
-      ) : credit ? (
-        fromStock && banner?.stock?.source && !showVideo
-          ? <a href={banner.stock.source} target="_blank" rel="noopener noreferrer" className="absolute left-3 top-3 max-w-[85%] truncate rounded-full bg-black/45 px-2 py-0.5 text-[0.6rem] font-semibold text-white/90" data-testid="xp-banner-credit">{credit}</a>
-          : <span className="pointer-events-none absolute left-3 top-3 max-w-[85%] truncate rounded-full bg-black/45 px-2 py-0.5 text-[0.6rem] font-semibold text-white/90" data-testid="xp-banner-credit">{credit}</span>
-      ) : null}
-    </div>
   );
 }

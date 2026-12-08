@@ -111,7 +111,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
           }
           return (
             <li key={tab.href}>
-              <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
+              <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'mx-0.5 my-1 h-[3.25rem] rounded-2xl bg-[#ffe3ee] text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
                 {TabIcon && <TabIcon size={22} />}
                 <span className="block max-w-full truncate">{tab.label}</span>
               </Link>

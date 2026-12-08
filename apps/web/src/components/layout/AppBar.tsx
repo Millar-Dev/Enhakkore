@@ -11,28 +11,38 @@ import { OriginalLogo, WscLogo } from '@/components/site/BrandLogo';
  * The app's top bar (Experiences, Chats): back, title, and icons for
  * notifications and the account. No logo banner, no website menu.
  */
-export function AppBar({ title, back, actions, transparent = false, brand = false }: { title?: string; back?: string | true; actions?: ReactNode; transparent?: boolean; brand?: boolean }) {
+export function AppBar({ title, back, actions, transparent = false, brand = false, hero = false }: { title?: string; back?: string | true; actions?: ReactNode; transparent?: boolean; brand?: boolean; hero?: boolean }) {
   const { status, user } = useSession();
   const [unread, setUnread] = useState(0);
   useEffect(() => {
     if (status !== 'authenticated') return;
     void api.get<{ unread: number }>('/me/notifications?tab=unread').then((r) => setUnread(r.unread ?? 0)).catch(() => undefined);
   }, [status]);
-  const icon = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${transparent ? 'bg-black/35 text-white backdrop-blur' : 'text-[#222] hover:bg-[#f2f2f2]'}`;
+  // hero: drawn over the page's top photo (white icons, title with a pink underline stroke).
+  const icon = `inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${hero ? 'text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]' : transparent ? 'bg-black/35 text-white backdrop-blur' : 'text-[#222] hover:bg-[#f2f2f2]'}`;
   return (
-    <header className={`${transparent ? 'fixed inset-x-0 top-0' : 'sticky top-0 border-b border-[#f0f0f0] bg-white/95 backdrop-blur'} z-40 pt-[env(safe-area-inset-top)]`}>
+    <header className={`${hero ? 'absolute inset-x-0 top-0' : transparent ? 'fixed inset-x-0 top-0' : 'sticky top-0 border-b border-[#f0f0f0] bg-white/95 backdrop-blur'} z-40 pt-[env(safe-area-inset-top)]`}>
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-2 sm:px-4">
         {back ? (
           <BackLink fallback={typeof back === 'string' ? back : '/experiences'} className={icon}><Chevron /></BackLink>
         ) : <span className="w-2" />}
         {brand ? (
           // The two official logos together, as supplied (never redrawn).
-          <Link href="/" aria-label="Enhakkore — Explore" className="flex min-w-0 flex-1 items-center gap-2" data-testid="app-brand">
+          <Link href="/" aria-label="Enhakkore — Explore" className="flex min-w-0 flex-1 items-center" data-testid="app-brand">
+            <span className={`flex items-center gap-2 ${hero ? 'rounded-full bg-white/90 px-3 py-1 shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)]' : ''}`}>
             <OriginalLogo src="/partners/enhakkore-mark.webp" height={30} alt="Enhakkore" priority />
             <span className="h-6 w-px bg-[#e3e6ec]" aria-hidden />
             <WscLogo height={28} />
+            </span>
             {title && <span className="sr-only">{title}</span>}
           </Link>
+        ) : hero ? (
+          <h1 className="relative min-w-0 flex-1 pl-1" data-testid="app-title">
+            <span className="relative inline-block text-[1.7rem] font-black italic leading-none tracking-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]">
+              {title}
+              <svg className="absolute -bottom-2.5 left-[12%] h-3 w-[78%]" viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden><defs><linearGradient id="appbar-swoosh" x1="0" x2="1"><stop offset="0" stopColor="#ff2d78" /><stop offset="1" stopColor="#ff6aa2" /></linearGradient></defs><path d="M4 10C60 3 130 2 196 5c-60 1-118 4-170 9-9 1-27 0-22-4Z" fill="url(#appbar-swoosh)" /></svg>
+            </span>
+          </h1>
         ) : (
           <h1 className={`min-w-0 flex-1 truncate text-[1.15rem] font-extrabold tracking-tight ${transparent ? 'text-white drop-shadow' : 'text-[#222]'}`}>{title}</h1>
         )}

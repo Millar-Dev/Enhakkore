@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
+import { HeroTop, pagePhoto } from '@/components/layout/HeroTop';
 
 /**
  * Explore: the first screen. Three tabs (Activities, Communities, Events),
@@ -37,7 +38,7 @@ export function readCountry() {
   return DEFAULT_COUNTRY;
 }
 
-export function ExploreApp() {
+export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
@@ -100,31 +101,29 @@ export function ExploreApp() {
   const noun = tab === 'activities' ? 'activities' : tab === 'communities' ? 'communities' : 'events';
 
   return (
-    <div className="mx-auto max-w-5xl px-4 pb-10 pt-3" data-testid="explore">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight text-[#0b1f3a]">Explore</h1>
-          <p className="text-[0.8rem] text-[#5b6577]">Activities, communities and events to join.</p>
-        </div>
-        <label className="shrink-0" aria-label="Country">
-          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="explore-country" className="h-9 max-w-[11rem] rounded-full border border-[#d8dde6] bg-white pl-3 pr-8 text-[0.8rem] font-semibold text-[#0b1f3a]">
+    <div className="pb-10" data-testid="explore">
+      <HeroTop brand title="Explore" slides={[pagePhoto('explore', heroImage)]} lead={`Discover ${tab === 'activities' ? 'Activities' : tab === 'communities' ? 'Communities' : 'Events'}`} place={effectiveCountry ? countryName : 'every country'} tagline="Join · Meet · Play · Explore" testId="explore-hero">
+        <label className="inline-block" aria-label="Country">
+          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="explore-country" className="h-9 max-w-[12rem] rounded-full border border-white/45 bg-white/15 pl-3 pr-8 text-[0.8rem] font-semibold text-white backdrop-blur">
             <option value="">🌍 All countries</option>
             {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
           </Select>
         </label>
-      </div>
-
-      <form className="mt-3 flex gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+      </HeroTop>
+      <div className="relative z-10 mx-auto -mt-7 max-w-5xl px-4">
+      <form className="flex items-center gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search {noun}</span>
-          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8a93a3]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}`} data-testid="explore-search" className="h-11 w-full rounded-full border border-[#d8dde6] bg-white pl-9 pr-3 text-[0.9rem] text-[#0b1f3a] outline-none focus:border-[#0b1f3a]" />
+          <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#0b1f3a] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
         </label>
-        <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} data-testid="explore-filters" className={`relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.82rem] font-bold ${filters || filterCount ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
-          Filter{filterCount ? ` · ${filterCount}` : ''}
+        <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] ${filters || filterCount ? 'border-[#ff2d78] bg-[#ff2d78] text-white' : 'border-[#eceef3] bg-white text-[#0b1f3a]'}`}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+          {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#0b1f3a] text-[0.65rem] font-bold text-white">{filterCount}</span> : null}
         </button>
       </form>
+      </div>
+      <div className="mx-auto max-w-5xl px-4">
 
       {filters && (
         <div className="mt-2 grid gap-2 rounded-2xl border border-[#e6e9ef] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
@@ -148,16 +147,16 @@ export function ExploreApp() {
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-3 rounded-full bg-[#eef1f5] p-1" role="tablist" aria-label="Explore">
+      <div className="mt-5 grid grid-cols-3 rounded-full bg-[#f1f2f6] p-1" role="tablist" aria-label="Explore">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-[#0b1f3a] text-white shadow' : 'text-[#3b4658]'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-gradient-to-r from-[#ff2d78] to-[#ff5c8f] text-white shadow-[0_8px_18px_-10px_rgba(255,45,120,0.9)]' : 'text-[#3b4658]'}`}>{label}</button>
         ))}
       </div>
 
       {tab === 'activities' && (
         <div className="mt-2 flex gap-5 border-b border-[#e6e9ef] px-1" role="tablist" aria-label="Activities">
           {([['discover', 'Discover'], ['upcoming', 'Upcoming'], ['recaps', 'Recaps']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#0b1f3a] text-[#0b1f3a]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#ff2d78] text-[#0b1f3a]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
           ))}
         </div>
       )}
@@ -201,6 +200,7 @@ export function ExploreApp() {
       </div>
       </>)}
       <SaveSync />
+      </div>
     </div>
   );
 }
