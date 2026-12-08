@@ -107,6 +107,12 @@ export interface FieldDef {
   timezoneField?: string;
   /** For `category`. */
   categoryKind?: CategoryKind;
+  /** For `category`: only main categories (no parent). */
+  topLevelOnly?: boolean;
+  /** For `category`: a subcategory of the category chosen in this sibling field. */
+  parentField?: string;
+  /** For `tags`: choose from the active categories of this kind instead of typing freely. */
+  tagKind?: CategoryKind;
   /** For `ref`: the resource key whose rows are offered. */
   ref?: string;
   /** For `repeater`: the shape of each row. */
@@ -476,7 +482,9 @@ export const EVENT_RESOURCE: ResourceDef = {
   fields: [
     f.title('Event name'),
     f.slug(),
-    { name: 'categoryId', label: 'Type of event', type: 'category', categoryKind: 'EVENT', required: true, section: 'Basics' },
+    { name: 'categoryId', label: 'Event category', type: 'category', categoryKind: 'EVENT', topLevelOnly: true, required: true, section: 'Basics' },
+    { name: 'subcategoryId', label: 'Subcategory', type: 'category', categoryKind: 'EVENT', parentField: 'categoryId', section: 'Basics', help: 'Optional. Must belong to the chosen category.' },
+    { name: 'tags', label: 'Tags', type: 'tags', tagKind: 'EVENT_TAG', section: 'Basics', help: 'Optional. Tags are managed in Content → Event categories.' },
     f.summary(),
     f.description(true),
     { name: 'host', label: 'Host', type: 'select', options: opts(EVENT_HOSTS, EVENT_HOST_LABELS), default: 'ENHAKKORE', section: 'Basics' },

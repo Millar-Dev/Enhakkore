@@ -63,7 +63,7 @@ export const STATUS_LABELS: Record<string, string> = {
 /* ------------------------------------------------------------------------- */
 
 /** Which part of the site a category belongs to. */
-export const CATEGORY_KINDS = ['ACTIVITY', 'PLACE', 'EXPERIENCE', 'EVENT', 'INTEREST', 'GAME'] as const;
+export const CATEGORY_KINDS = ['ACTIVITY', 'PLACE', 'EXPERIENCE', 'EVENT', 'EVENT_TAG', 'INTEREST', 'GAME'] as const;
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
 
 export const CATEGORY_KIND_LABELS: Record<CategoryKind, string> = {
@@ -71,6 +71,7 @@ export const CATEGORY_KIND_LABELS: Record<CategoryKind, string> = {
   PLACE: 'Discover — places & businesses',
   EXPERIENCE: 'Experiences',
   EVENT: 'Events',
+  EVENT_TAG: 'Event tags',
   INTEREST: 'Member interests',
   GAME: 'Games (gaming hub)',
 };

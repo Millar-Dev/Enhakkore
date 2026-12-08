@@ -89,6 +89,7 @@ export const MENU: MenuGroup[] = [
       resource('polls', 'Polls'),
       resource('challenges', 'Local challenges'),
       { href: '/admin/media', label: 'Media library', permission: 'media.view', keywords: 'photos videos images upload logos' },
+      { href: '/admin/event-categories', label: 'Event categories', permission: 'catalogue.view', keywords: 'event categories subcategories tags music business education sports arts charity technology food awards government' },
       resource('categories', 'Categories & games', 'sports gaming types sections games'),
       resource('countries', 'Countries', 'international'),
       resource('cities', 'Cities'),

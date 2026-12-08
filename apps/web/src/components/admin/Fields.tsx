@@ -15,7 +15,7 @@ import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 
 interface Country { id: string; name: string; code: string; timezone: string; status: string; featured: boolean }
 interface City { id: string; name: string; countryId: string; timezone: string | null }
-interface Category { id: string; name: string; kind: string; group: string | null; section?: string | null; icon: string | null; status: string }
+interface Category { id: string; name: string; kind: string; group: string | null; section?: string | null; icon: string | null; status: string; parentId?: string | null }
 
 interface Lookups {
   countries: Country[];
@@ -140,8 +140,22 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
         </div>
       );
     }
-    case 'tags':
+    case 'tags': {
+      if (field.tagKind) {
+        const list: string[] = Array.isArray(value) ? value : [];
+        const names = lookups.categories.filter((c) => c.kind === field.tagKind && c.status === 'PUBLISHED').map((c) => c.name);
+        const all = [...names, ...list.filter((t) => !names.includes(t))];
+        if (!all.length) return <p className="text-sm text-ink-muted">No tags yet — add them in Content → Event categories.</p>;
+        return (
+          <div className="flex flex-wrap gap-2">
+            {all.map((name) => (
+              <button type="button" key={name} onClick={() => onChange(list.includes(name) ? list.filter((t) => t !== name) : [...list, name])} className={cx('chip', list.includes(name) && 'chip-active')}>{name}</button>
+            ))}
+          </div>
+        );
+      }
       return <TagInput value={Array.isArray(value) ? value : []} onChange={onChange} placeholder={field.placeholder} />;
+    }
     case 'list':
       return (
         <textarea
@@ -185,7 +199,16 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
     case 'city':
       return <CityInput value={value} onChange={onChange} countryId={siblings.countryId} />;
     case 'category': {
-      const options = lookups.categories.filter((category) => !field.categoryKind || category.kind === field.categoryKind);
+      // Main categories only, or the subcategories of the category chosen in the sibling field.
+      // Switched-off categories are not offered for new choices, but the current one stays shown.
+      const parentValue = field.parentField ? siblings[field.parentField] : undefined;
+      if (field.parentField && !parentValue) return <p className="text-sm text-ink-muted">Choose the category first.</p>;
+      const options = lookups.categories.filter((category) =>
+        (!field.categoryKind || category.kind === field.categoryKind)
+        && (!field.topLevelOnly || !category.parentId)
+        && (!field.parentField || category.parentId === parentValue)
+        && (!(field.topLevelOnly || field.parentField) || category.status === 'PUBLISHED' || category.id === value));
+      if (field.parentField && !options.length) return <p className="text-sm text-ink-muted">This category has no subcategories.</p>;
       const groups = Array.from(new Set(options.map((category) => category.group ?? 'Other')));
       return (
         <Picker

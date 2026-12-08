@@ -75,7 +75,7 @@ coreRouter.get(
     const rows = await prisma.category.findMany({
       where: kind ? { kind } : {},
       orderBy: [{ featured: 'desc' }, { sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, kind: true, group: true, section: true, icon: true, status: true, featured: true },
+      select: { id: true, name: true, kind: true, group: true, section: true, icon: true, status: true, featured: true, parentId: true, visible: true },
     });
     res.json(rows);
   }),

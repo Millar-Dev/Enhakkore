@@ -200,7 +200,9 @@ explorePublic.get(
     let chips: { key: string; label: string; count: number }[];
     if (tab === 'events') {
       const labels = new Map(inCity.map((c) => [c.chip, c.category ?? 'Other']));
-      chips = [...labels.entries()].map(([key, label]) => ({ key, label, count: chipCounts[key] ?? 0 })).sort((a, b) => b.count - a.count);
+      // In the order the team sets in Admin → Event categories; categories without events are left out.
+      const order = new Map((await prisma.category.findMany({ where: { kind: 'EVENT', parentId: null }, select: { slug: true, sortOrder: true } })).map((c) => [c.slug, c.sortOrder]));
+      chips = [...labels.entries()].map(([key, label]) => ({ key, label, count: chipCounts[key] ?? 0 })).sort((a, b) => (order.get(a.key) ?? 9999) - (order.get(b.key) ?? 9999) || b.count - a.count);
     } else {
       chips = EXPLORE_CHIPS[tab].map(([key, label]) => ({ key, label, count: chipCounts[key] ?? 0 }));
     }

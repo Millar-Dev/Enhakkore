@@ -16,6 +16,7 @@ import { gamingHubAdmin } from './gamingHubAdmin';
 import { announcementsRouter } from './announcements';
 import { placesImportRouter } from './placesImport';
 import { groupsAdminRouter } from './groupsAdmin';
+import { eventCategoriesRouter } from './eventCategories';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -28,5 +29,6 @@ controlCentreRouter.use(gamingHubAdmin);
 controlCentreRouter.use(announcementsRouter);
 controlCentreRouter.use(placesImportRouter);
 controlCentreRouter.use(groupsAdminRouter);
+controlCentreRouter.use(eventCategoriesRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

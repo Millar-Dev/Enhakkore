@@ -140,3 +140,107 @@ describe('R41 chat: community and group chats', () => {
     assert.equal(notified, 400, 'everyone is still notified, after the reply');
   });
 });
+
+describe('R41 event categories', () => {
+  const cat = (slug: string) => prisma.category.findUniqueOrThrow({ where: { kind_slug: { kind: 'EVENT', slug } } });
+  const eventBody = async (extra: Record<string, unknown>) => {
+    const tz = await prisma.country.findUniqueOrThrow({ where: { code: 'TZ' } });
+    return { values: { title: `Category test ${stamp} ${++counter}`, description: 'A real description.', countryId: tz.id, startsAt: '2027-03-06T19:00', status: 'DRAFT', ...extra } };
+  };
+
+  test('the ten main categories and their subcategories exist once, and seeding again adds nothing', async () => {
+    const { seedEventTaxonomy, EVENT_TAXONOMY } = await import('../src/services/eventTaxonomy');
+    const again = await seedEventTaxonomy(prisma);
+    assert.equal(again.created, 0);
+    const res = await api.request('GET', '/public/event-categories');
+    assert.equal(res.status, 200);
+    const names = res.body.categories.map((c: { name: string }) => c.name);
+    for (const main of EVENT_TAXONOMY) assert.ok(names.includes(main.name), main.name);
+    const music = res.body.categories.find((c: { name: string }) => c.name === 'Music & Festivals');
+    assert.deepEqual(music.subcategories.map((s: { name: string }) => s.name), ['Concerts', 'Music Festivals', 'Cultural Festivals', 'Live Performances']);
+    const sports = res.body.categories.find((c: { name: string }) => c.name === 'Sports Competitions');
+    assert.equal(sports.subcategories.length, 5);
+  });
+
+  test('an event takes one category, a subcategory of it and managed tags; a mismatched subcategory is refused', async () => {
+    const music = await cat('music-and-festivals');
+    const concerts = await cat('music-and-festivals--concerts');
+    const football = await cat('sports-competitions--football');
+    const tag = await api.request('POST', '/cc/event-categories', { token: admin, body: { kind: 'EVENT_TAG', name: `Free entry ${stamp}` } });
+    assert.equal(tag.status, 201);
+
+    const bad = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: music.id, subcategoryId: football.id }) });
+    assert.equal(bad.status, 422);
+    assert.ok(bad.body.error?.fields?.subcategoryId, JSON.stringify(bad.body));
+    const subAsMain = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: concerts.id }) });
+    assert.equal(subAsMain.status, 422);
+    const unknownTag = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: music.id, tags: ['Made up'] }) });
+    assert.equal(unknownTag.status, 422);
+
+    const ok = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: music.id, subcategoryId: concerts.id, tags: [`free entry ${stamp}`] }) });
+    assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    const row = await prisma.event.findUniqueOrThrow({ where: { id: ok.body.id } });
+    assert.equal(row.subcategoryId, concerts.id);
+    assert.deepEqual(JSON.parse(row.tags), [`Free entry ${stamp}`]);
+  });
+
+  test('a switched-off category cannot be chosen for new events, but an event that has it keeps it', async () => {
+    const created = await api.request('POST', '/cc/event-categories', { token: admin, body: { name: `Pop-up ${stamp}` } });
+    assert.equal(created.status, 201);
+    const ev = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: created.body.id }) });
+    assert.equal(ev.status, 201);
+    assert.equal((await api.request('PATCH', `/cc/event-categories/${created.body.id}`, { token: admin, body: { active: false } })).status, 200);
+    const refused = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: created.body.id }) });
+    assert.equal(refused.status, 422);
+    const kept = await api.request('PATCH', `/cc/r/events/${ev.body.id}`, { token: admin, body: { values: { title: 'Renamed, same category' } } });
+    assert.equal(kept.status, 200, JSON.stringify(kept.body));
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: ev.body.id } })).categoryId, created.body.id);
+  });
+
+  test('no duplicates; a category in use is moved or archived, never deleted with events on it', async () => {
+    const dup = await api.request('POST', '/cc/event-categories', { token: admin, body: { name: 'music & festivals' } });
+    assert.equal(dup.status, 409);
+    const a = await api.request('POST', '/cc/event-categories', { token: admin, body: { name: `Old type ${stamp}` } });
+    const b = await api.request('POST', '/cc/event-categories', { token: admin, body: { name: `New type ${stamp}` } });
+    const sub = await api.request('POST', '/cc/event-categories', { token: admin, body: { name: 'Only child', parentId: a.body.id } });
+    assert.equal(sub.status, 201);
+    assert.equal((await api.request('POST', '/cc/event-categories', { token: admin, body: { name: 'Only child', parentId: a.body.id } })).status, 409);
+    const ev = await api.request('POST', '/cc/r/events', { token: admin, body: await eventBody({ categoryId: a.body.id, subcategoryId: sub.body.id }) });
+    assert.equal(ev.status, 201);
+
+    assert.equal((await api.request('DELETE', `/cc/event-categories/${a.body.id}`, { token: admin })).status, 409); // has a subcategory
+    const subInUse = await api.request('DELETE', `/cc/event-categories/${sub.body.id}`, { token: admin });
+    assert.equal(subInUse.status, 409);
+    assert.equal((await api.request('DELETE', `/cc/event-categories/${sub.body.id}?archive=1`, { token: admin })).status, 200);
+    assert.equal((await prisma.category.findUniqueOrThrow({ where: { id: sub.body.id } })).status, 'ARCHIVED');
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: ev.body.id } })).subcategoryId, sub.body.id);
+
+    // Move the event's subcategory away, then the main category's events to another, then delete.
+    await prisma.event.update({ where: { id: ev.body.id }, data: { subcategoryId: null } });
+    assert.equal((await api.request('DELETE', `/cc/event-categories/${sub.body.id}`, { token: admin })).status, 200);
+    const moved = await api.request('DELETE', `/cc/event-categories/${a.body.id}?reassignTo=${b.body.id}`, { token: admin });
+    assert.equal(moved.status, 200, JSON.stringify(moved.body));
+    assert.equal((await prisma.event.findUniqueOrThrow({ where: { id: ev.body.id } })).categoryId, b.body.id);
+  });
+
+  test('reorder, rename, hide, and members cannot manage categories', async () => {
+    const list = await api.request('GET', '/cc/event-categories', { token: admin });
+    assert.equal(list.status, 200);
+    const ids = list.body.categories.slice(0, 3).map((c: { id: string }) => c.id).reverse();
+    assert.equal((await api.request('POST', '/cc/event-categories/reorder', { token: admin, body: { ids } })).status, 200);
+    const after = await prisma.category.findMany({ where: { id: { in: ids } }, orderBy: { sortOrder: 'asc' }, select: { id: true } });
+    assert.deepEqual(after.map((r) => r.id), ids);
+    const search = await api.request('GET', '/cc/event-categories?q=hackath', { token: admin });
+    assert.equal(search.body.categories[0].name, 'Technology & Innovation');
+    assert.deepEqual(search.body.categories[0].children.map((c: { name: string }) => c.name), ['Hackathons']);
+
+    const tech = await cat('technology-and-innovation');
+    assert.equal((await api.request('PATCH', `/cc/event-categories/${tech.id}`, { token: admin, body: { visible: false } })).status, 200);
+    const pub = await api.request('GET', '/public/event-categories');
+    assert.ok(!pub.body.categories.some((c: { id: string }) => c.id === tech.id));
+    await api.request('PATCH', `/cc/event-categories/${tech.id}`, { token: admin, body: { visible: true } });
+
+    const m = await member('ecm');
+    assert.equal((await api.request('POST', '/cc/event-categories', { token: m.token, body: { name: 'Nope' } })).status, 403);
+  });
+});

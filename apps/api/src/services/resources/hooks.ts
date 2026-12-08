@@ -1,7 +1,7 @@
 import { departureStatus, slugify, type ResourceDef } from '@enhakkore/shared';
 import { ApiError } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
-import type { ResourceHooks, Row } from './engine';
+import type { ResourceHooks, Row, SaveContext } from './engine';
 import { virtualToForm, virtualValues } from './engine';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -226,10 +226,54 @@ function safeArray(value: unknown): unknown[] {
   }
 }
 
+/**
+ * One main category, an optional subcategory that belongs to it, and tags
+ * from the managed list. A switched-off category cannot be chosen, but an
+ * event that already has it keeps it.
+ */
+async function checkEventCategories(ctx: SaveContext, data: Row) {
+  const errors: Record<string, string> = {};
+  const categoryId: string | null = data.categoryId !== undefined ? data.categoryId : ctx.existing?.categoryId ?? null;
+  const categoryChanged = !ctx.existing || (data.categoryId !== undefined && data.categoryId !== ctx.existing.categoryId);
+  if (categoryId && categoryChanged) {
+    const main = await prisma.category.findUnique({ where: { id: categoryId }, select: { kind: true, parentId: true, status: true } });
+    if (!main || main.kind !== 'EVENT') errors.categoryId = 'Choose a category from the list.';
+    else if (main.parentId) errors.categoryId = 'Choose a main category; subcategories go in the next field.';
+    else if (main.status !== 'PUBLISHED') errors.categoryId = 'This category is switched off for new events.';
+  }
+  let subId: string | null = data.subcategoryId !== undefined ? data.subcategoryId : ctx.existing?.subcategoryId ?? null;
+  if (subId) {
+    const sub = await prisma.category.findUnique({ where: { id: subId }, select: { kind: true, parentId: true, status: true } });
+    const subChanged = !ctx.existing || subId !== ctx.existing.subcategoryId;
+    if (!sub || sub.kind !== 'EVENT' || !sub.parentId) errors.subcategoryId = 'Choose a subcategory from the list.';
+    else if (sub.parentId !== categoryId) {
+      // Moving an event to another main category drops a subcategory that no longer fits.
+      if (categoryChanged && (data.subcategoryId === undefined || data.subcategoryId === ctx.existing?.subcategoryId)) { data.subcategoryId = null; subId = null; }
+      else errors.subcategoryId = 'That subcategory belongs to a different category.';
+    } else if (subChanged && sub.status !== 'PUBLISHED') errors.subcategoryId = 'This subcategory is switched off for new events.';
+  }
+  if (data.tags !== undefined) {
+    const tags: string[] = (() => { try { return JSON.parse(data.tags ?? '[]'); } catch { return []; } })();
+    const before: string[] = (() => { try { return JSON.parse(ctx.existing?.tags ?? '[]'); } catch { return []; } })();
+    if (tags.length > 15) errors.tags = 'Up to 15 tags.';
+    const rows = await prisma.category.findMany({ where: { kind: 'EVENT_TAG' }, select: { name: true, status: true } });
+    const active = new Map(rows.filter((r) => r.status === 'PUBLISHED').map((r) => [r.name.toLowerCase(), r.name]));
+    const normalised: string[] = [];
+    for (const tag of tags) {
+      const known = active.get(tag.toLowerCase()) ?? (before.includes(tag) ? tag : null);
+      if (!known) { errors.tags = `“${tag}” is not one of the event tags.`; break; }
+      if (!normalised.includes(known)) normalised.push(known);
+    }
+    data.tags = JSON.stringify(normalised);
+  }
+  if (Object.keys(errors).length) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', errors);
+}
+
 const eventHooks = (resource: ResourceDef): ResourceHooks => ({
-  include: { country: true, city: true, category: true, tickets: { orderBy: { sortOrder: 'asc' } } },
+  include: { country: true, city: true, category: true, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
   async beforeSave(ctx, data) {
     (ctx as any).virtual = await virtualValues(resource, ctx.input, ctx.existing);
+    await checkEventCategories(ctx, data);
     const start = data.startsAt ?? ctx.existing?.startsAt;
     const end = data.endsAt ?? ctx.existing?.endsAt;
     if (start && end && new Date(end) < new Date(start)) {

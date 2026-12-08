@@ -480,6 +480,7 @@ publicRouter.get(
 export function toEvent(row: Row): Row {
   const out = toPublic(EVENT_RESOURCE, row);
   delete out.managerId;
+  if (row.subcategory !== undefined) out.subcategory = row.subcategory ? { name: row.subcategory.name, slug: row.subcategory.slug } : null;
   if (row.tickets) {
     out.tickets = row.tickets
       .filter((ticket: Row) => ticket.active)
@@ -496,6 +497,27 @@ export function toEvent(row: Row): Row {
   }
   return out;
 }
+
+/** Active, visible event categories with their subcategories, and the event tags — for the event composer and Explore. */
+publicRouter.get(
+  '/event-categories',
+  route(async (_req, res) => {
+    const rows = await prisma.category.findMany({
+      where: { kind: { in: ['EVENT', 'EVENT_TAG'] }, status: 'PUBLISHED' },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      select: { id: true, kind: true, name: true, slug: true, description: true, icon: true, coverImage: true, parentId: true, visible: true },
+    });
+    const visibleMain = rows.filter((r) => r.kind === 'EVENT' && !r.parentId && r.visible);
+    res.set('Cache-Control', 'public, max-age=60');
+    res.json({
+      categories: visibleMain.map(({ parentId: _p, visible: _v, kind: _k, ...main }) => ({
+        ...main,
+        subcategories: rows.filter((r) => r.parentId === main.id && r.visible).map((r) => ({ id: r.id, name: r.name, slug: r.slug, icon: r.icon })),
+      })),
+      tags: rows.filter((r) => r.kind === 'EVENT_TAG' && r.visible).map((r) => r.name),
+    });
+  }),
+);
 
 publicRouter.get(
   '/events',
@@ -532,7 +554,7 @@ publicRouter.get(
   route(async (req, res) => {
     const row = await prisma.event.findFirst({
       where: { slug: req.params.slug, status: { in: EVENT_PUBLIC_STATUSES } },
-      include: { ...GEO, tickets: { orderBy: { sortOrder: 'asc' } } },
+      include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
     });
     if (!row) throw ApiError.notFound('That event is not listed.');
     res.json(toEvent(row));
