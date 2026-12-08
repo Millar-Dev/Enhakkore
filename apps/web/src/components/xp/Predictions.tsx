@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PREDICTION_MARKETS, PREDICTIONS_DISCLAIMER, SELECTION_STATUS_LABELS, marketSpec, selectionLabel, type SelectionStatus } from '@enhakkore/shared';
-import { SlipTicket, awaitingResult } from './SlipTicket';
+import { SlipTicket, awaitingResult, legText, slipBadge } from './SlipTicket';
 import { MarketPicker, TeamInput, blankPick, pickPayload, pickProblem, type PickValue } from './MarketPicker';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -327,6 +327,106 @@ export function AudienceChip({ post }: { post: PPost }) {
   );
 }
 
+/**
+ * Bet slips as small cards side by side (two across on a phone, more on wider
+ * screens), so many slips fit on one screen. Tapping a card opens the whole
+ * slip in a pop-up on top of the page.
+ */
+export function SlipGrid({ slips, testId }: { slips: PPost[]; testId?: string }) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = slips.find((p) => p.id === openId) ?? null;
+  return (
+    <>
+      <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4" data-testid={testId ?? 'slip-grid'}>
+        {slips.map((p) => <SlipTile key={p.id} post={p} onOpen={() => setOpenId(p.id)} />)}
+      </ul>
+      {open && <SlipPopup post={open} onClose={() => setOpenId(null)} />}
+    </>
+  );
+}
+
+const shortDate = (iso: string, zone?: string | null) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) });
+
+/** One slip as a small card: title, result, the first selections and the total odds. */
+function SlipTile({ post, onOpen }: { post: PPost; onOpen: () => void }) {
+  const { ref, mark } = useSlipSeen(post.id);
+  const legs = post.selections;
+  const badge = slipBadge(post);
+  const total = post.totalOdds ?? (legs.length && legs.every((l) => l.odds != null) ? Math.round(legs.reduce((a, l) => a * (l.odds ?? 1), 1) * 100) / 100 : null);
+  const foot = post.verifiedAt ? `Verified ${shortDate(post.verifiedAt)}` : post.validUntil ? `${awaitingResult(post) || post.expired ? 'Expired' : 'Expires'} ${shortDate(post.validUntil, post.expiryTimeZone)}` : `Posted ${when(post.publishedAt)}`;
+  return (
+    <li ref={ref} className="min-w-0" data-testid="slip-card">
+      <button type="button" onClick={() => { mark(); onOpen(); }} aria-label={`Open bet slip: ${post.title}`} data-testid="slip-tile" className="flex h-full w-full flex-col overflow-hidden rounded-2xl bg-[#121821] text-left text-white shadow-[0_8px_22px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/5 transition active:scale-[0.98] hover:-translate-y-0.5">
+        <span className="flex items-center gap-1.5 bg-[#0b1017] px-2.5 py-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white p-0.5"><img src="/partners/enhakkore-mark.webp" alt="" className="h-full w-full object-contain" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[0.78rem] font-extrabold leading-tight">{post.title}</span>
+            <span className="block text-[0.62rem] text-[#9fb3c8]">{legs.length ? `${legs.length} ${legs.length === 1 ? 'selection' : 'selections'}` : 'Bet slip'}</span>
+          </span>
+        </span>
+        {badge && <span className="mx-2.5 mt-2 self-start rounded-full px-2 py-0.5 text-[0.56rem] font-extrabold tracking-wide" style={{ background: `${badge.c}22`, color: badge.c }} data-testid="tile-result">{badge.t === 'AWAITING VERIFICATION' ? 'AWAITING' : badge.t}</span>}
+        {post.imageUrl && !legs.length ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={post.imageUrl} alt="" className="mx-2.5 mt-2 h-24 w-[calc(100%-1.25rem)] rounded-lg object-cover" loading="lazy" />
+        ) : (
+          <span className="block flex-1 space-y-1.5 px-2.5 py-2">
+            {legs.slice(0, 2).map((s) => {
+              const l = legText(s);
+              const teams = s.match ? `${s.match.home.name} - ${s.match.away.name}` : (s.matchText ?? '').replace(/\s+vs\.?\s+/i, ' - ');
+              return (
+                <span key={s.id} className="block min-w-0">
+                  <span className="block truncate text-[0.72rem] font-bold">{teams || l.market}</span>
+                  <span className="flex items-center gap-1 text-[0.66rem] text-[#9fb3c8]"><span className="min-w-0 flex-1 truncate">{l.market.split(' | ')[0]} · <span className="font-semibold text-white/90">{l.option}</span></span>{s.odds != null && <span className="shrink-0 font-bold tabular-nums text-white">{s.odds.toFixed(2)}</span>}</span>
+                </span>
+              );
+            })}
+            {legs.length > 2 && <span className="block text-[0.64rem] font-semibold text-[#9fb3c8]">+ {legs.length - 2} more</span>}
+          </span>
+        )}
+        <span className="mt-auto flex items-end justify-between gap-1 border-t border-white/10 bg-[#0b1017] px-2.5 py-2">
+          <span className="min-w-0 text-[0.58rem] leading-tight text-[#9fb3c8]">{foot}</span>
+          {total != null && <span className="shrink-0 text-[0.85rem] font-extrabold tabular-nums" data-testid="tile-odds">{total.toFixed(2)}</span>}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** The whole slip on top of the page: ticket, codes to copy, progress and notes. ✕, the backdrop or Escape closes it. */
+function SlipPopup({ post, onClose }: { post: PPost; onClose: () => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const before = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('keydown', key); document.body.style.overflow = before; };
+  }, [onClose]);
+  const ticket = post.selections.length > 0;
+  return (
+    <div role="dialog" aria-modal="true" aria-label={`Bet slip: ${post.title}`} data-testid="slip-popup" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onClick={onClose}>
+      <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f6f7f6] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2 border-b border-black/5 bg-white px-4 py-3">
+          <span className="min-w-0 flex-1"><span className="block text-[0.66rem] font-bold uppercase tracking-wide text-[#16a34a]">Bet slip</span><span className="block truncate font-extrabold">{post.title}</span></span>
+          <button type="button" onClick={onClose} aria-label="Close" data-testid="slip-popup-close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f2f2f2] text-lg font-bold">✕</button>
+        </div>
+        <div className="space-y-3 overflow-y-auto overscroll-contain p-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
+          {ticket && <SlipTicket post={post} />}
+          {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} className="h-64 w-full bg-white" />}
+          <div className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
+            {!ticket && post.totalOdds != null && <p className="mb-1 text-sm">Total odds <strong>{post.totalOdds.toFixed(2)}</strong></p>}
+            {post.stake != null && <p className="mb-1 text-sm">Stake {post.currency ?? ''} {post.stake.toLocaleString()}</p>}
+            <Codes post={post} />
+            <Progress p={post.progress} />
+            <AudienceChip post={post} />
+          </div>
+          {post.description && <p className="whitespace-pre-line rounded-2xl bg-white p-3 text-[0.85rem] text-[#484848] shadow-sm ring-1 ring-black/5">{post.description}</p>}
+          <Link href={`${PRED_BASE}/p/${post.id}`} className="block text-center text-[0.8rem] font-bold text-[#16a34a]" data-testid="slip-popup-page">Open the full slip page ›</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /** A bet slip: screenshot, booking codes, odds and its progress. */
 export function SlipCard({ post }: { post: PPost }) {
   const { ref, mark } = useSlipSeen(post.id);
@@ -598,7 +698,7 @@ function SlipsSection() {
       )}
       <div className="mt-3">
         {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : data.slips.length ? (
-          <ul className="grid gap-2.5">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul>
+          <SlipGrid slips={data.slips} />
         ) : <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{state === 'active' ? 'No active bet slips right now.' : state === 'awaiting' ? 'No slips are waiting for verification.' : result || from || to ? 'No verified slips match these filters.' : 'No verified slips yet.'}</p>}
       </div>
     </div>
@@ -668,8 +768,8 @@ function FeedTab({ q }: { q: string }) {
         {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p> : !data ? <Loading /> : (
           <>
             {/* All and Live are bet slips; match predictions sit under Upcoming. */}
-            {sub === 'all' && (data.slips.length ? <ul className="grid gap-2.5" data-testid="all-slips">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
-            {sub === 'live' && (data.slips.length ? <ul className="grid gap-2.5" data-testid="live-slips">{data.slips.map((p) => <SlipCard key={p.id} post={p} />)}</ul> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'all' && (data.slips.length ? <SlipGrid slips={data.slips} testId="all-slips" /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
+            {sub === 'live' && (data.slips.length ? <SlipGrid slips={data.slips} testId="live-slips" /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
             {sub === 'upcoming' && (data.matches.length ? <ByLeague groups={data.matches} /> : <Empty sub={sub} filtered={!!(q || market || league)} />)}
             {sub === 'results' && <HistoryList data={data} result={result} onResult={setResult} />}
             {sub === 'slips' && <SlipsSection />}
