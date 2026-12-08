@@ -360,7 +360,7 @@ export function InfiniteFeed({ initial, total, query, big = false }: { initial: 
 /* ------------------------------ Photo carousel ------------------------------ */
 
 /** Swipe through every photo, with the counter, back, share and save over the picture. */
-export function PhotoCarousel({ photos, title, placeId, backHref = '/explore' }: { photos: string[]; title: string; placeId: string; backHref?: string }) {
+export function PhotoCarousel({ photos, title, placeId, backHref = '/experiences' }: { photos: string[]; title: string; placeId: string; backHref?: string }) {
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const go = (to: number) => {

@@ -38,7 +38,7 @@ export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace;
   const where = place.city?.name ?? place.area ?? place.country?.name ?? '';
   const badge = place.isDemo ? 'Demo' : place.infoSource === 'VERIFIED' ? 'Verified' : place.hiddenGem ? 'Hidden gem' : null;
   return (
-    <Link href={`/explore/${place.slug}`} prefetch={false} className="group block" style={width ? { width } : undefined}>
+    <Link href={`/experiences/places/${place.slug}`} prefetch={false} className="group block" style={width ? { width } : undefined}>
       <div className={`relative overflow-hidden rounded-2xl bg-[#f2f2f2] ${big ? 'aspect-[20/19]' : 'aspect-square'}`}>
         {place.coverImage && (
           // eslint-disable-next-line @next/next/no-img-element

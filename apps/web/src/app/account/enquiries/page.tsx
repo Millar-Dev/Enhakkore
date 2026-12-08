@@ -77,7 +77,7 @@ export default function MyEnquiries() {
       {rows === null ? (
         <p className="mt-4 text-ink-muted">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="mt-6 text-ink-soft">No requests yet. <Link href="/explore" className="font-semibold text-acacia-700 underline">Explore places</Link>.</p>
+        <p className="mt-6 text-ink-soft">No requests yet. <Link href="/experiences" className="font-semibold text-acacia-700 underline">Explore places</Link>.</p>
       ) : (
         <>
           <section className="mt-6">

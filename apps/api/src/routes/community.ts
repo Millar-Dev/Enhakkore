@@ -861,7 +861,7 @@ communityRouter.get(
     const withList = <T extends { itemType: string; itemId: string }>(item: T) => ({ ...item, wishlistId: listOf.get(`${item.itemType}:${item.itemId}`) ?? null });
     res.json([
       ...trips.map((row) => ({ itemType: 'TRIP', itemId: row.id, title: row.title, href: `/travel/${row.slug}`, image: row.heroImage })),
-      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/explore/${row.slug}`, image: row.coverImage ?? (row.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${row.slug}/photo/0?w=600` : null) })),
+      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/experiences/places/${row.slug}`, image: row.coverImage ?? (row.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${row.slug}/photo/0?w=600` : null) })),
       ...experiences.map((row) => ({ itemType: 'EXPERIENCE', itemId: row.id, title: row.title, href: `/experiences/${row.slug}`, image: row.coverImage })),
       ...events.map((row) => ({ itemType: 'EVENT', itemId: row.id, title: row.title, href: `/events/${row.slug}`, image: row.poster })),
       ...activities.map((row) => ({ itemType: 'ACTIVITY', itemId: row.id, title: row.title, href: `/activities/${row.slug}`, image: row.coverImage })),

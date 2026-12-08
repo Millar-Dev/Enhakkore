@@ -1139,6 +1139,12 @@ model Place {
   coverImage String?
   gallery    String  @default("[]")
   videoUrl   String?
+  /// Enhakkore's own videos and vlogs of this place: JSON array of { url, title, poster?, addedAt }.
+  videos     String  @default("[]")
+  /// Set only when the Enhakkore team really visited ("Visited by Enhakkore").
+  visitedAt  DateTime?
+  /// What the team saw and thought on that visit (Our Visit tab).
+  visitNotes String?
 
   /// VERIFIED | BUSINESS_SUBMITTED | UNVERIFIED
   /// Google Places: only the place ID is stored (Google allows keeping it);
@@ -3431,4 +3437,16 @@ model PredictionView {
   @@unique([subjectType, subjectId, visitor, day])
   @@index([day])
   @@index([subjectType, subjectId])
+}
+
+/// One per publish from the admin Content Publisher: the same key (sent again
+/// after a dropped connection) returns the record already made instead of a copy.
+model PublishReceipt {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  kind        String
+  recordId    String
+  href        String?
+  createdById String?
+  createdAt   DateTime @default(now())
 }

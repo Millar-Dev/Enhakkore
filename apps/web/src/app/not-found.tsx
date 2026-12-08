@@ -36,7 +36,7 @@ export default function NotFound() {
             {[
               { href: '/travel', label: 'Trips' },
               { href: '/activities', label: 'Activities' },
-              { href: '/explore', label: 'Discover' },
+              { href: '/', label: 'Explore' },
               { href: '/events', label: 'Events' },
               { href: '/catering', label: 'Catering' },
               { href: '/impact', label: 'Impact' },

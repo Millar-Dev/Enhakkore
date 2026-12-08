@@ -1,0 +1,279 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { Select } from '@/components/ui/Select';
+
+/**
+ * Explore: the first screen. Three tabs (Activities, Communities, Events),
+ * small category chips, a searchable country picker (Tanzania until the
+ * member picks another; remembered on this device), city, date and search.
+ * Everything is read from /public/xp/explore; counts are real.
+ */
+
+type Tab = 'activities' | 'communities' | 'events';
+interface Card {
+  type: 'ACTIVITY' | 'GATHERING' | 'EVENT' | 'COMMUNITY';
+  id: string; slug: string; title: string; href: string; image: string | null; summary: string | null;
+  category: string | null; chip: string; city: string | null; country: string | null; where: string | null;
+  startsAt: string | null; recurring: boolean; count: number; countLabel: string; capacity: number | null;
+  host: string | null; registration: 'OPEN' | 'FULL' | 'CLOSED' | null; official: boolean; global: boolean;
+}
+interface Result { total: number; all: number; page: number; hasMore: boolean; chips: { key: string; label: string; count: number }[]; cities: { name: string; count: number }[]; items: Card[] }
+
+const TABS: [Tab, string][] = [['activities', 'Activities'], ['communities', 'Communities'], ['events', 'Events']];
+export const COUNTRY_KEY = 'enh.explore.country';
+const DEFAULT_COUNTRY = 'TZ';
+export const flag = (code: string) => (/^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍');
+const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
+const SAVE_TYPE: Record<Card['type'], string | null> = { ACTIVITY: 'ACTIVITY', EVENT: 'EVENT', COMMUNITY: 'COMMUNITY', GATHERING: null };
+
+export function readCountry() {
+  try { const v = localStorage.getItem(COUNTRY_KEY); if (v === 'ALL') return ''; if (v && /^[A-Z]{2}$/.test(v)) return v; } catch { /* private mode */ }
+  return DEFAULT_COUNTRY;
+}
+
+export function ExploreApp() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = (['activities', 'communities', 'events'].includes(params.get('tab') ?? '') ? params.get('tab') : 'activities') as Tab;
+  const cat = params.get('cat') ?? '';
+  const city = params.get('city') ?? '';
+  const q = params.get('q') ?? '';
+  const from = params.get('from') ?? '';
+  const whenAll = params.get('when') === 'all';
+  // The country: the address wins (shared links), then this device's choice, then Tanzania.
+  const [country, setCountryState] = useState<string | null>(params.has('country') ? (params.get('country') ?? '').toUpperCase() : null);
+  useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
+  const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
+  useEffect(() => { void api.get<{ code: string; name: string }[]>('/public/countries').then((r) => setCountries(r.map((c) => ({ code: c.code, name: c.name })))).catch(() => undefined); }, []);
+
+  const [data, setData] = useState<Result | null>(null);
+  const [items, setItems] = useState<Card[]>([]);
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState(false);
+  const [search, setSearch] = useState(q);
+  useEffect(() => setSearch(q), [q]);
+
+  const set = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
+    router.replace(`${pathname}${next.toString() ? `?${next}` : ''}`, { scroll: false });
+  };
+  const chooseCountry = (code: string) => {
+    try { localStorage.setItem(COUNTRY_KEY, code || 'ALL'); } catch { /* private mode */ }
+    setCountryState(code);
+    set({ country: code || 'ALL', city: null });
+  };
+  const effectiveCountry = country === 'ALL' ? '' : country;
+
+  const query = useMemo(() => {
+    if (effectiveCountry === null) return null;
+    const s = new URLSearchParams({ tab, ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(cat ? { cat } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}), ...(from ? { from } : {}), ...(whenAll ? { when: 'all' } : {}) });
+    return s.toString();
+  }, [tab, effectiveCountry, cat, city, q, from, whenAll]);
+
+  // First page whenever the filters change; later pages append.
+  const live = useRef(0);
+  useEffect(() => {
+    if (!query) return;
+    const id = ++live.current;
+    setData(null); setError(null); setPage(1);
+    void api.get<Result>(`/public/xp/explore?${query}`).then((r) => { if (live.current === id) { setData(r); setItems(r.items); } }).catch(() => { if (live.current === id) setError('Explore could not load. Check your connection and try again.'); });
+  }, [query]);
+  const more = async () => {
+    if (!query || !data) return;
+    const next = page + 1;
+    const r = await api.get<Result>(`/public/xp/explore?${query}&page=${next}`).catch(() => null);
+    if (r) { setItems((prev) => [...prev, ...r.items]); setData(r); setPage(next); }
+  };
+
+  const countryName = effectiveCountry ? countries.find((c) => c.code === effectiveCountry)?.name ?? effectiveCountry : 'All countries';
+  const filterCount = [city, from, whenAll ? 'x' : ''].filter(Boolean).length;
+  const noun = tab === 'activities' ? 'activities' : tab === 'communities' ? 'communities' : 'events';
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-10 pt-3" data-testid="explore">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight text-[#0b1f3a]">Explore</h1>
+          <p className="text-[0.8rem] text-[#5b6577]">Activities, communities and events to join.</p>
+        </div>
+        <label className="shrink-0" aria-label="Country">
+          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="explore-country" className="h-9 max-w-[11rem] rounded-full border border-[#d8dde6] bg-white pl-3 pr-8 text-[0.8rem] font-semibold text-[#0b1f3a]">
+            <option value="">🌍 All countries</option>
+            {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
+          </Select>
+        </label>
+      </div>
+
+      <form className="mt-3 flex gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+        <label className="relative min-w-0 flex-1">
+          <span className="sr-only">Search {noun}</span>
+          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8a93a3]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}`} data-testid="explore-search" className="h-11 w-full rounded-full border border-[#d8dde6] bg-white pl-9 pr-3 text-[0.9rem] text-[#0b1f3a] outline-none focus:border-[#0b1f3a]" />
+        </label>
+        <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} data-testid="explore-filters" className={`relative inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[0.82rem] font-bold ${filters || filterCount ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
+          Filter{filterCount ? ` · ${filterCount}` : ''}
+        </button>
+      </form>
+
+      {filters && (
+        <div className="mt-2 grid gap-2 rounded-2xl border border-[#e6e9ef] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
+          <label className="text-[0.72rem] font-semibold text-[#5b6577]">City
+            <Select value={city} onChange={(e) => set({ city: e.target.value || null })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#d8dde6] px-3 text-sm text-[#0b1f3a]">
+              <option value="">{effectiveCountry ? `All of ${countryName}` : 'Pick a country first'}</option>
+              {(data?.cities ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
+            </Select>
+          </label>
+          {tab !== 'communities' && (
+            <label className="text-[0.72rem] font-semibold text-[#5b6577]">From date
+              <input type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className="mt-0.5 h-10 w-full rounded-xl border border-[#d8dde6] px-3 text-sm text-[#0b1f3a]" />
+            </label>
+          )}
+          {tab === 'events' && (
+            <label className="flex items-center gap-2 self-end pb-2 text-[0.82rem] font-semibold text-[#0b1f3a]">
+              <input type="checkbox" checked={whenAll} onChange={(e) => set({ when: e.target.checked ? 'all' : null })} className="h-4 w-4" /> Include past events
+            </label>
+          )}
+          {filterCount > 0 && <button type="button" onClick={() => set({ city: null, from: null, when: null })} className="text-left text-[0.8rem] font-bold text-[#b8862b] underline sm:col-span-3">Clear filters</button>}
+        </div>
+      )}
+
+      <div className="mt-3 grid grid-cols-3 rounded-full bg-[#eef1f5] p-1" role="tablist" aria-label="Explore">
+        {TABS.map(([k, label]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-[#0b1f3a] text-white shadow' : 'text-[#3b4658]'}`}>{label}</button>
+        ))}
+      </div>
+
+      <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Category">
+        <Chip on={!cat} onClick={() => set({ cat: null })} label="All" count={data?.all} testId="explore-chip-all" />
+        {(data?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => <Chip key={c.key} on={cat === c.key} onClick={() => set({ cat: c.key })} label={c.label} count={c.count} testId={`explore-chip-${c.key}`} />)}
+      </div>
+
+      {(city || q) && (
+        <p className="mt-2 text-[0.78rem] text-[#5b6577]">
+          {q && <>Results for “<strong className="text-[#0b1f3a]">{q}</strong>” <button type="button" className="font-bold text-[#b8862b] underline" onClick={() => set({ q: null })}>clear</button></>}
+          {q && city && ' · '}
+          {city && <>In <strong className="text-[#0b1f3a]">{city}</strong></>}
+        </p>
+      )}
+
+      <div className="mt-3" aria-live="polite">
+        {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p>
+          : !data ? <Skeleton />
+          : items.length ? (
+            <>
+              <p className="mb-2 text-[0.74rem] font-semibold text-[#5b6577]" data-testid="explore-count">{data.total} {data.total === 1 ? noun.replace(/ies$/, 'y').replace(/s$/, '') : noun} · {countryName}</p>
+              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="explore-list">{items.map((c) => <li key={`${c.type}-${c.id}`}><ExploreCard c={c} /></li>)}</ul>
+              {data.hasMore && <button type="button" onClick={() => void more()} className="mx-auto mt-4 block h-11 rounded-full border border-[#0b1f3a] px-6 text-sm font-bold text-[#0b1f3a]" data-testid="explore-more">Show more</button>}
+            </>
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="explore-empty">
+              <p className="font-bold text-[#0b1f3a]">No {noun} {cat ? 'in this category ' : ''}{effectiveCountry ? `in ${city || countryName} ` : ''}yet.</p>
+              <p className="mt-1 text-[0.85rem] text-[#5b6577]">{effectiveCountry ? 'Explore another country or check back later.' : 'Check back later.'}</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                {effectiveCountry && <button type="button" onClick={() => chooseCountry('')} className="h-10 rounded-full bg-[#0b1f3a] px-4 text-sm font-bold text-white">See all countries</button>}
+                {tab === 'activities' && <Link href="/experiences/create" className="inline-flex h-10 items-center rounded-full border border-[#0b1f3a] px-4 text-sm font-bold text-[#0b1f3a]">Host an activity</Link>}
+                {tab === 'communities' && <Link href="/experiences/suggest" className="inline-flex h-10 items-center rounded-full border border-[#0b1f3a] px-4 text-sm font-bold text-[#0b1f3a]">Request a community</Link>}
+              </div>
+            </div>
+          )}
+      </div>
+      <SaveSync />
+    </div>
+  );
+}
+
+function Chip({ on, onClick, label, count, testId }: { on: boolean; onClick: () => void; label: string; count?: number; testId: string }) {
+  return (
+    <button type="button" role="tab" aria-selected={on} onClick={onClick} data-testid={testId} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.78rem] font-semibold transition ${on ? 'bg-[#b8862b] text-white' : 'border border-[#d8dde6] bg-white text-[#3b4658]'}`}>
+      {label}{count != null && <span className={`text-[0.68rem] ${on ? 'text-white/85' : 'text-[#8a93a3]'}`}>{count}</span>}
+    </button>
+  );
+}
+
+function Skeleton() {
+  return <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading">{Array.from({ length: 6 }, (_, i) => <li key={i} className="flex h-[5.75rem] animate-pulse gap-3 rounded-2xl bg-white p-2"><span className="h-full w-[5.25rem] rounded-xl bg-[#eef1f5]" /><span className="flex-1 space-y-2 py-1"><span className="block h-3 w-3/4 rounded bg-[#eef1f5]" /><span className="block h-3 w-1/2 rounded bg-[#eef1f5]" /></span></li>)}</ul>;
+}
+
+/* ---------------------- saved hearts (one request) ---------------------- */
+
+const savedState = { ids: new Set<string>(), loaded: false, listeners: new Set<() => void>() };
+function SaveSync() {
+  const { status } = useSession();
+  useEffect(() => {
+    if (status !== 'authenticated' || savedState.loaded) return;
+    savedState.loaded = true;
+    void api.get<string[]>('/community/saved/ids').then((ids) => { savedState.ids = new Set(ids); savedState.listeners.forEach((f) => f()); }).catch(() => { savedState.loaded = false; });
+  }, [status]);
+  return null;
+}
+function SaveHeart({ type, id, title }: { type: string; id: string; title: string }) {
+  const { status } = useSession();
+  const key = `${type}:${id}`;
+  const [, tick] = useState(0);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { const f = () => tick((n) => n + 1); savedState.listeners.add(f); return () => { savedState.listeners.delete(f); }; }, []);
+  const on = savedState.ids.has(key);
+  const icon = <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden><path d="M16 28c7-4.733 14-10 14-17a6.98 6.98 0 0 0-7-7c-1.8 0-3.58.68-4.95 2.05L16 8.1l-2.05-2.05a6.98 6.98 0 0 0-9.9 0A6.98 6.98 0 0 0 2 11c0 7 7 12.267 14 17z" fill={on ? '#e11d48' : 'rgba(0,0,0,0.25)'} stroke="#fff" strokeWidth="2.5" /></svg>;
+  const cls = 'absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center';
+  if (status !== 'authenticated') return <Link href="/signin" aria-label={`Sign in to save ${title}`} className={cls}>{icon}</Link>;
+  return (
+    <button type="button" disabled={busy} aria-pressed={on} aria-label={on ? `Remove ${title} from saved` : `Save ${title}`} data-testid="explore-save" className={cls}
+      onClick={async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        setBusy(true);
+        try {
+          const r = await api.post<{ saved: boolean }>('/community/saved', { itemType: type, itemId: id });
+          if (r.saved) savedState.ids.add(key); else savedState.ids.delete(key);
+          savedState.listeners.forEach((f) => f());
+        } catch { /* left as it was */ } finally { setBusy(false); }
+      }}>{icon}</button>
+  );
+}
+
+/* -------------------------------- cards -------------------------------- */
+
+function ExploreCard({ c }: { c: Card }) {
+  const save = SAVE_TYPE[c.type];
+  const reg = c.registration === 'FULL' ? { t: 'Full', cls: 'bg-[#fde8e8] text-[#9f1239]' } : c.registration === 'CLOSED' ? { t: c.type === 'EVENT' ? 'Ended' : 'Closed', cls: 'bg-[#eef1f5] text-[#5b6577]' } : c.registration === 'OPEN' ? { t: 'Open', cls: 'bg-[#e7f6ec] text-[#166534]' } : null;
+  const count = c.count > 0 ? `${c.count.toLocaleString()} ${c.countLabel}${c.capacity ? ` of ${c.capacity}` : ''}` : c.type === 'COMMUNITY' ? 'Be one of the first to join' : c.capacity ? `${c.capacity} places` : null;
+  return (
+    <div className="relative">
+      <Link href={c.href} prefetch={false} className="flex gap-3 rounded-2xl border border-[#e6e9ef] bg-white p-2 transition hover:border-[#b8862b]/60 active:scale-[0.99]" data-testid="explore-card">
+        <span className="relative h-[5.75rem] w-[5.25rem] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#0b1f3a] to-[#1d3a63]">
+          {c.image
+            // eslint-disable-next-line @next/next/no-img-element
+            ? <img src={c.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+            : <span className="flex h-full w-full items-center justify-center px-1 text-center text-[0.62rem] font-bold uppercase tracking-wide text-[#e9c46a]">{c.category ?? c.type.toLowerCase()}</span>}
+        </span>
+        <span className="min-w-0 flex-1 py-0.5 pr-8">
+          <span className="flex items-center gap-1.5 text-[0.64rem] font-bold uppercase tracking-wide text-[#b8862b]">
+            <span className="truncate">{c.category ?? (c.type === 'GATHERING' ? 'Social' : c.type.toLowerCase())}</span>
+            {c.official && c.type === 'COMMUNITY' && <span className="shrink-0 rounded-full bg-[#0b1f3a] px-1.5 py-px text-[0.56rem] text-white">Official</span>}
+          </span>
+          <span className="line-clamp-2 text-[0.9rem] font-extrabold leading-snug text-[#0b1f3a]">{c.title}</span>
+          {c.type === 'COMMUNITY'
+            ? <span className="line-clamp-1 text-[0.74rem] text-[#5b6577]">{c.summary ?? c.where ?? ''}</span>
+            : <span className="block truncate text-[0.74rem] text-[#5b6577]">{c.startsAt ? when(c.startsAt) : c.recurring ? 'Repeats — see the dates' : 'Date to be announced'}</span>}
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.7rem] text-[#5b6577]">
+            <span className="truncate">{c.global ? '🌍 Worldwide' : c.where ?? [c.city, c.country].filter(Boolean).join(', ')}</span>
+          </span>
+          <span className="mt-1 flex items-center gap-1.5 text-[0.68rem]">
+            {reg && <span className={`rounded-full px-1.5 py-px font-bold ${reg.cls}`}>{reg.t}</span>}
+            {count && <span className="truncate font-semibold text-[#3b4658]">{count}</span>}
+            {c.host && c.type !== 'COMMUNITY' && <span className="truncate text-[#8a93a3]">· {c.host}</span>}
+          </span>
+        </span>
+      </Link>
+      {save && <SaveHeart type={save} id={c.id} title={c.title} />}
+    </div>
+  );
+}

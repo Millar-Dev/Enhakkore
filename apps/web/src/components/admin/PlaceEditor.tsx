@@ -388,7 +388,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
             {msg ? <span className={msg.ok ? 'font-semibold text-safari-700' : 'font-semibold text-danger'}>{msg.text}</span> : dirty ? <span className="text-warning">Unsaved changes</span> : <span className="inline-flex items-center gap-2"><StatusPill status={String(status ?? 'DRAFT')} /><Link href="/admin/r/places" className="text-ink-muted">All places</Link></span>}
           </div>
           <div className="flex flex-wrap gap-2">
-            {id && row?.slug && status === 'PUBLISHED' && <a href={`/explore/${row.slug}`} target="_blank" rel="noreferrer" className={btn.secondary}>View ↗</a>}
+            {id && row?.slug && status === 'PUBLISHED' && <a href={`/experiences/places/${row.slug}`} target="_blank" rel="noreferrer" className={btn.secondary}>View ↗</a>}
             <button type="button" className={btn.secondary} disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : id ? 'Save' : 'Save draft'}</button>
             {canPublish && status !== 'PUBLISHED' && <button type="button" className={btn.gold} disabled={busy} onClick={() => (id ? (dirty ? save({ status: 'PUBLISHED' }) : setStatus('PUBLISHED')) : save({ status: 'PUBLISHED' }))}>Save & publish</button>}
             {canPublish && status === 'PUBLISHED' && id && <button type="button" className={btn.secondary} disabled={busy} onClick={() => setStatus('DRAFT')}>Unpublish</button>}

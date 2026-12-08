@@ -132,7 +132,7 @@ export async function trendingItems(limit: number) {
   const where = (row: Row) => [row.city?.name, row.country?.name].filter(Boolean).join(', ');
   const liveTrips = trips.map((row) => ({ row, trip: toTrip(row) })).filter(({ trip }) => !trip.isPast && trip.nextDeparture?.bookable);
   const groups: { type: string; items: { id: string; publishedAt?: Date | null; card: Row }[] }[] = [
-    { type: 'PLACE', items: places.map((row) => ({ id: row.id, publishedAt: row.publishedAt, card: { kind: 'Place', title: row.name, href: `/explore/${row.slug}`, where: where(row), image: row.coverImage, sponsored: row.sponsored } })) },
+    { type: 'PLACE', items: places.map((row) => ({ id: row.id, publishedAt: row.publishedAt, card: { kind: 'Place', title: row.name, href: `/experiences/places/${row.slug}`, where: where(row), image: row.coverImage, sponsored: row.sponsored } })) },
     { type: 'ACTIVITY', items: activities.map((row) => ({ id: row.id, publishedAt: row.publishedAt, card: { kind: 'Activity', title: row.title, href: `/activities/${row.slug}`, where: where(row), image: row.coverImage, startsAt: row.startsAt } })) },
     { type: 'EVENT', items: events.map((row) => ({ id: row.id, publishedAt: row.publishedAt, card: { kind: 'Event', title: row.title, href: `/events/${row.slug}`, where: where(row), image: row.poster, startsAt: row.startsAt } })) },
     { type: 'TRIP', items: liveTrips.map(({ row, trip }) => ({ id: row.id, publishedAt: row.publishedAt, card: { kind: 'Trip', title: row.title, href: `/travel/${row.slug}`, where: trip.destinationLabel, image: row.heroImage, startsAt: trip.nextDeparture?.startDate } })) },

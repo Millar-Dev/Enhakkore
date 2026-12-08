@@ -226,7 +226,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
     const count = p.reviews.length;
     cards.push({
       ...base,
-      type: 'place', typeLabel: 'Place', id: p.id, title: p.name, href: `/explore/${p.slug}`, image: p.coverImage, summary: p.summary,
+      type: 'place', typeLabel: 'Place', id: p.id, title: p.name, href: `/experiences/places/${p.slug}`, image: p.coverImage, summary: p.summary,
       startsAt: null, where: [p.area, p.city?.name].filter(Boolean).join(', ') || placeName(p), cityId: p.cityId,
       rating: count ? { average: Math.round((p.reviews.reduce((sum, r) => sum + r.rating, 0) / count) * 10) / 10, count } : null,
       category: p.category?.name ?? null, action: 'View', open: true, isDemo: p.isDemo,

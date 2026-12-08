@@ -11,8 +11,8 @@ const COLUMNS = [
     links: [
       { href: '/experiences', label: 'Experiences' },
       { href: '/travel', label: 'Travel & trips' },
-      { href: '/explore', label: 'Discover places' },
-      { href: '/explore?section=FOOD', label: 'Food & dining' },
+      { href: '/experiences', label: 'Discover places' },
+      { href: '/experiences?section=FOOD', label: 'Food & dining' },
       { href: '/destinations', label: 'Destinations' },
     ],
   },

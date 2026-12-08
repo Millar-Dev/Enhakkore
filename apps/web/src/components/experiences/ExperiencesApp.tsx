@@ -1,0 +1,207 @@
+'use client';
+
+import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { api } from '@/lib/api';
+import { Select } from '@/components/ui/Select';
+import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
+
+/**
+ * Experiences: a curated showcase of places — restaurants, stays, venues and
+ * attractions — with the places Enhakkore genuinely visited and its latest
+ * videos. No booking, no maps; every label comes from the record itself.
+ */
+
+const SECTIONS = [
+  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️' },
+  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️' },
+  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️' },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️' },
+] as const;
+
+interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }
+interface VideoCard { url: string; title: string; poster: string | null; addedAt: string; place: { slug: string; name: string; href: string; where: string; sponsored: boolean } }
+interface Showcase { country: string | null; sections: { key: string; count: number }[]; visits: PlaceCard[]; videos: VideoCard[] }
+interface PlaceRow { id: string; slug: string; name: string; summary?: string | null; coverImage?: string | null; sponsored?: boolean; infoSource?: string; visitedAt?: string | null; area?: string | null; category?: { name: string } | null; city?: { name: string } | null; country?: { name: string } | null }
+interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
+
+const PAGE = 24;
+
+function toCard(p: PlaceRow): PlaceCard {
+  return {
+    id: p.id, slug: p.slug, name: p.name, summary: p.summary ?? null, image: p.coverImage ?? null, href: `/experiences/places/${p.slug}`,
+    category: p.category?.name ?? null, where: [p.area, p.city?.name, p.country?.name].filter(Boolean).join(', '),
+    sponsored: !!p.sponsored, submittedByBusiness: p.infoSource === 'BUSINESS_SUBMITTED', visitedAt: p.visitedAt ?? null,
+  };
+}
+
+const ytThumb = (url: string) => { const m = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(url); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; };
+
+export function ExperiencesApp() {
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const section = SECTIONS.find((s) => s.key === (params.get('section') ?? '').toUpperCase())?.key ?? '';
+  const q = params.get('q') ?? '';
+  const [country, setCountryState] = useState<string | null>(params.has('country') ? (params.get('country') ?? '').toUpperCase() : null);
+  useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
+  const effectiveCountry = country === 'ALL' ? '' : country;
+  const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
+  useEffect(() => { void api.get<{ code: string; name: string }[]>('/public/countries').then((r) => setCountries(r.map((c) => ({ code: c.code, name: c.name })))).catch(() => undefined); }, []);
+
+  const [show, setShow] = useState<Showcase | null>(null);
+  const [items, setItems] = useState<PlaceCard[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState(q);
+  useEffect(() => setSearch(q), [q]);
+
+  const set = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params.toString());
+    for (const [k, v] of Object.entries(patch)) { if (v) next.set(k, v); else next.delete(k); }
+    router.replace(`${pathname}${next.toString() ? `?${next}` : ''}`, { scroll: false });
+  };
+  const chooseCountry = (code: string) => {
+    try { localStorage.setItem(COUNTRY_KEY, code || 'ALL'); } catch { /* private mode */ }
+    setCountryState(code || 'ALL');
+    set({ country: code || 'ALL' });
+  };
+
+  useEffect(() => {
+    if (effectiveCountry === null) return;
+    let live = true;
+    setError(null);
+    const c: Record<string, string> = effectiveCountry ? { country: effectiveCountry } : {};
+    void api.get<Showcase>(`/public/xp/showcase?${new URLSearchParams(c)}`).then((r) => live && setShow(r)).catch(() => live && setShow({ country: null, sections: [], visits: [], videos: [] }));
+    setItems(null);
+    setPage(1);
+    void api.get<Paged<PlaceRow>>(`/public/places?${new URLSearchParams({ ...c, ...(section ? { section } : {}), ...(q ? { q } : {}), pageSize: String(PAGE), page: '1', sort: 'recent' })}`)
+      .then((r) => { if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
+      .catch(() => { if (live) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
+    return () => { live = false; };
+  }, [effectiveCountry, section, q]);
+
+  const more = () => {
+    const next = page + 1;
+    const c: Record<string, string> = effectiveCountry ? { country: effectiveCountry } : {};
+    void api.get<Paged<PlaceRow>>(`/public/places?${new URLSearchParams({ ...c, ...(section ? { section } : {}), ...(q ? { q } : {}), pageSize: String(PAGE), page: String(next), sort: 'recent' })}`)
+      .then((r) => { setItems((cur) => [...(cur ?? []), ...r.items.map(toCard)]); setPage(next); }).catch(() => undefined);
+  };
+
+  const countryName = effectiveCountry ? countries.find((c) => c.code === effectiveCountry)?.name ?? effectiveCountry : 'All countries';
+  const count = (key: string) => show?.sections.find((s) => s.key === key)?.count;
+  const allCount = show ? show.sections.reduce((n, s) => n + s.count, 0) : undefined;
+  const browsing = !section && !q;
+
+  return (
+    <div className="mx-auto max-w-5xl px-4 pb-10 pt-3" data-testid="experiences">
+      <div className="flex items-end justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight text-[#0b1f3a]">Experiences</h1>
+          <p className="text-[0.8rem] text-[#5b6577]">Places to eat, stay, gather and see — and where we’ve been.</p>
+        </div>
+        <label className="shrink-0" aria-label="Country">
+          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-9 max-w-[11rem] rounded-full border border-[#d8dde6] bg-white pl-3 pr-8 text-[0.8rem] font-semibold text-[#0b1f3a]">
+            <option value="">🌍 All countries</option>
+            {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
+          </Select>
+        </label>
+      </div>
+
+      <form className="mt-3" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+        <label className="relative block">
+          <span className="sr-only">Search places</span>
+          <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8a93a3]" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, places" data-testid="xp-search" className="h-11 w-full rounded-full border border-[#d8dde6] bg-white pl-9 pr-3 text-[0.9rem] text-[#0b1f3a] outline-none focus:border-[#0b1f3a]" />
+        </label>
+      </form>
+
+      <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4" role="tablist" aria-label="Categories">
+        {[{ key: '', label: 'All', icon: '' }, ...SECTIONS].map((s) => {
+          const n = s.key ? count(s.key) : allCount;
+          const on = section === s.key;
+          return (
+            <button key={s.key || 'all'} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${s.key || 'all'}`} onClick={() => set({ section: s.key || null })} className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[0.78rem] font-semibold ${on ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
+              {s.icon ? <span aria-hidden>{s.icon}</span> : null}{s.label}{n !== undefined ? <span className={on ? 'text-[#f3d48a]' : 'text-[#8a93a3]'}>{n}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {browsing && show && show.visits.length > 0 && (
+        <section className="mt-6" data-testid="xp-visits">
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Visited by Enhakkore</h2>
+          <p className="text-[0.75rem] text-[#5b6577]">Places our team has genuinely been to.</p>
+          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
+            {show.visits.map((p) => <div key={p.id} className="w-[10.5rem] shrink-0 snap-start"><Tile place={p} /></div>)}
+          </div>
+        </section>
+      )}
+
+      {browsing && show && show.videos.length > 0 && (
+        <section className="mt-6" data-testid="xp-videos">
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Latest Enhakkore videos</h2>
+          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
+            {show.videos.map((v) => {
+              const poster = v.poster || ytThumb(v.url);
+              return (
+                <Link key={v.url} href={`${v.place.href}?tab=media`} className="block w-[13rem] shrink-0 snap-start" data-testid="xp-video">
+                  <div className="relative aspect-[9/12] overflow-hidden rounded-xl bg-[#0b1f3a]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {poster ? <img src={poster} alt="" loading="lazy" className="h-full w-full object-cover opacity-90" /> : null}
+                    <span className="absolute inset-0 grid place-items-center"><span className="grid h-11 w-11 place-items-center rounded-full bg-white/90 text-[#0b1f3a]" aria-hidden>▶</span></span>
+                    {v.place.sponsored ? <span className="absolute left-2 top-2 rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
+                  </div>
+                  <p className="mt-1.5 line-clamp-2 text-[0.82rem] font-bold text-[#0b1f3a]">{v.title}</p>
+                  <p className="truncate text-[0.72rem] text-[#5b6577]">{v.place.name}</p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      <section className="mt-6">
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">{q ? `Results for “${q}”` : section ? SECTIONS.find((s) => s.key === section)?.label : 'All places'}</h2>
+          {items && <p className="shrink-0 text-[0.74rem] font-semibold text-[#5b6577]" data-testid="xp-count">{total} · {countryName}</p>}
+        </div>
+        {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {items === null ? (
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-xl bg-[#eef0f4]" />)}</ul>
+        ) : items.length === 0 && !error ? (
+          <div className="rounded-xl border border-dashed border-[#d7dbe2] p-6 text-center" data-testid="xp-empty">
+            <p className="font-bold text-[#0b1f3a]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
+            {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#b8862b] underline">See all countries</button> : null}
+          </div>
+        ) : (
+          <>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
+              {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
+            </ul>
+            {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-10 rounded-full border border-[#0b1f3a] px-5 text-sm font-bold text-[#0b1f3a]">Show more</button>}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Tile({ place }: { place: PlaceCard }) {
+  return (
+    <Link href={place.href} className="group block" data-testid="xp-card">
+      <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#eef0f4]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {place.image ? <img src={place.image} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-3xl" aria-hidden>📍</span>}
+        <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
+          {place.visitedAt ? <span className="rounded-full bg-[#0b1f3a]/90 px-2 py-0.5 text-[0.625rem] font-bold text-[#f3d48a]">★ Visited</span> : null}
+          {place.sponsored ? <span className="rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
+        </div>
+      </div>
+      <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#0b1f3a]">{place.name}</p>
+      <p className="truncate text-[0.72rem] text-[#5b6577]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
+    </Link>
+  );
+}

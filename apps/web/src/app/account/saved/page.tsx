@@ -82,7 +82,7 @@ export default function WishlistPage() {
       {note && <p className="mb-3 text-sm text-[#c0392b]">{note}</p>}
       {inList.length > 0 && <FilterTabs value={tab} onChange={setTab} tabs={tabs} />}
       {items === null ? <Loading /> : items.length === 0 ? (
-        <EmptyNote text="Your saved places and experiences will appear here." links={[{ href: '/discovery', label: 'Discover' }, { href: '/explore', label: 'Explore places' }]} />
+        <EmptyNote text="Your saved places and experiences will appear here." links={[{ href: '/discovery', label: 'Discover' }, { href: '/experiences', label: 'Explore places' }]} />
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((item) => (

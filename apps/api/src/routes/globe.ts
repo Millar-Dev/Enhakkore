@@ -116,7 +116,7 @@ globePublic.get(
       const section = PLACE_SECTION[row.category?.section ?? ''];
       push(row, {
         id: row.id, type: 'Place', label: row.category?.name ?? 'Place', categories: section ? [section] : ['attractions'], group: 'EXPLORE', sub: row.category?.section ?? 'ATTRACTIONS',
-        title: row.name, summary: row.summary ?? null, href: `/explore/${row.slug}`, image: row.coverImage, startsAt: null, price: row.priceRange ?? null, isDemo: row.isDemo,
+        title: row.name, summary: row.summary ?? null, href: `/experiences/places/${row.slug}`, image: row.coverImage, startsAt: null, price: row.priceRange ?? null, isDemo: row.isDemo,
       });
     }
     for (const row of tournaments) {

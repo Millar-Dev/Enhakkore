@@ -117,7 +117,7 @@ export function AddPlaceForm() {
 
   return (
     <div className="grid gap-4">
-      {saved && <p role="status" className="rounded-xl bg-[#e7f6ec] p-3 text-sm">Saved as {saved.status === 'PUBLISHED' ? 'published' : 'a draft'}. <Link href={`/explore/${saved.slug}`} target="_blank" className="font-semibold underline">Open it</Link> · <button type="button" className="underline" onClick={() => setSaved(null)}>Add another</button></p>}
+      {saved && <p role="status" className="rounded-xl bg-[#e7f6ec] p-3 text-sm">Saved as {saved.status === 'PUBLISHED' ? 'published' : 'a draft'}. <Link href={`/experiences/places/${saved.slug}`} target="_blank" className="font-semibold underline">Open it</Link> · <button type="button" className="underline" onClick={() => setSaved(null)}>Add another</button></p>}
       <Panel>
         <p className="font-bold">1. Paste a link (optional)</p>
         <p className="mt-1 text-xs text-ink-muted">A Google Maps link gives the exact pin. The business’s own website gives its details, social links and suggested photos. Instagram and TikTok links are saved for visitors. Booking.com, Airbnb and review sites are not read.</p>

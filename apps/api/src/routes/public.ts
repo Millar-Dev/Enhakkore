@@ -818,7 +818,7 @@ publicRouter.get(
     const [newActivities, newPlaces, newEvents, newExperiences] = newest;
     const whatsNew = [
       ...newActivities.map((row) => ({ kind: 'Activity', title: row.title, href: `/activities/${row.slug}`, at: row.publishedAt, image: row.coverImage })),
-      ...newPlaces.map((row) => ({ kind: 'Place', title: row.name, href: `/explore/${row.slug}`, at: row.publishedAt, image: row.coverImage })),
+      ...newPlaces.map((row) => ({ kind: 'Place', title: row.name, href: `/experiences/places/${row.slug}`, at: row.publishedAt, image: row.coverImage })),
       ...newEvents.map((row) => ({ kind: 'Event', title: row.title, href: `/events/${row.slug}`, at: row.publishedAt, image: row.poster })),
       ...newExperiences.map((row) => ({ kind: 'Experience', title: row.title, href: `/experiences/${row.slug}`, at: row.publishedAt, image: row.coverImage })),
     ]
@@ -964,7 +964,7 @@ publicRouter.get(
         ...tournaments.map((row) => ({ kind: 'Gaming', type: 'tournament', title: row.title, href: `/experiences/gaming/${row.slug}`, where: row.game?.name ?? '', image: row.coverImage, startsAt: row.startsAt, isDemo: row.isDemo })),
         ...events.map((row) => ({ kind: 'Event', type: 'event', title: row.title, href: `/events/${row.slug}`, where: place(row), image: row.poster, startsAt: row.startsAt, isDemo: row.isDemo })),
         ...experiences.map((row) => ({ kind: 'Experience', type: 'experience', title: row.title, href: `/experiences/${row.slug}`, where: place(row), image: row.coverImage, isDemo: row.isDemo })),
-        ...places.map((row) => ({ kind: row.category?.name ?? 'Place', type: 'place', title: row.name, href: `/explore/${row.slug}`, where: place(row), image: row.coverImage, isDemo: row.isDemo })),
+        ...places.map((row) => ({ kind: row.category?.name ?? 'Place', type: 'place', title: row.name, href: `/experiences/places/${row.slug}`, where: place(row), image: row.coverImage, isDemo: row.isDemo })),
         ...communities.map((row) => ({ kind: 'Community', type: 'community', title: row.name, href: `/experiences/communities/${row.slug}`, where: place(row), image: row.coverImage, isDemo: row.isDemo })),
         ...cities.map((row) => ({ kind: 'City', type: 'city', title: row.name, href: `/destinations/${row.country.slug}/${row.slug}`, where: row.country.name, image: row.heroImage })),
         ...countries.map((row) => ({ kind: 'Country', type: 'country', title: row.name, href: `/destinations/${row.slug}`, where: row.region ?? '', image: row.heroImage })),
@@ -995,7 +995,7 @@ publicRouter.get(
         ...games.map((row) => ({ label: `${row.name} tournaments`, kind: 'Gaming', href: `/experiences/gaming?game=${row.slug}` })),
         ...tournaments.map((row) => ({ label: row.title, kind: 'Gaming', href: `/experiences/gaming/${row.slug}` })),
         ...activities.map((row) => ({ label: row.title, kind: 'Activity', href: `/activities/${row.slug}` })),
-        ...places.map((row) => ({ label: row.name, kind: 'Place', href: `/explore/${row.slug}` })),
+        ...places.map((row) => ({ label: row.name, kind: 'Place', href: `/experiences/places/${row.slug}` })),
         ...categories.map((row) => ({ label: row.name, kind: 'Search', href: `/search?q=${encodeURIComponent(row.name)}` })),
         ...cities.map((row) => ({ label: `${row.name}, ${row.country.name}`, kind: 'City', href: `/destinations/${row.country.slug}/${row.slug}` })),
       ].slice(0, 10),

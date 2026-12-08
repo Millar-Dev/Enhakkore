@@ -60,7 +60,7 @@ async function subjectImages(rows: { subjectType: string | null; subjectId: stri
     prisma.experience.findMany({ where: { OR: [{ id: { in: ids('EXPERIENCE') } }, { slug: { in: ids('EXPERIENCE') } }] }, select: { id: true, slug: true, coverImage: true } }),
   ]);
   const map = new Map<string, { image: string | null; location: string | null; href: string | null }>();
-  for (const p of places) for (const key of [p.id, p.slug]) map.set(`PLACE:${key}`, { image: p.coverImage, location: [p.area, p.city?.name].filter(Boolean).join(', ') || null, href: `/explore/${p.slug}` });
+  for (const p of places) for (const key of [p.id, p.slug]) map.set(`PLACE:${key}`, { image: p.coverImage, location: [p.area, p.city?.name].filter(Boolean).join(', ') || null, href: `/experiences/places/${p.slug}` });
   for (const t of trips) for (const key of [t.id, t.slug]) map.set(`TRIP:${key}`, { image: t.heroImage, location: t.destinationLabel, href: `/travel/${t.slug}` });
   for (const e of events) for (const key of [e.id, e.slug]) map.set(`EVENT:${key}`, { image: e.poster, location: e.venue, href: `/events/${e.slug}` });
   for (const a of activities) for (const key of [a.id, a.slug]) map.set(`ACTIVITY:${key}`, { image: a.coverImage, location: a.meetingPoint, href: `/activities/${a.slug}` });

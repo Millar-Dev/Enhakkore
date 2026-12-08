@@ -16,7 +16,7 @@ export default async function AboutPage() {
         <p className="mt-5 text-[1.0625rem] leading-relaxed text-ink-soft">{settings.brand.description}</p>
         <div className="mt-8 grid gap-3 sm:grid-cols-2">
           {[
-            { href: '/explore', title: 'Explore', body: 'Stays, food, venues and places worth visiting.' },
+            { href: '/experiences', title: 'Experiences', body: 'Stays, food, venues and places worth visiting.' },
             { href: '/experiences', title: 'Experiences', body: 'Events, activities, communities and gaming.' },
             { href: '/travel', title: 'Travel', body: 'Group and private trips, travelling together.' },
             { href: '/impact', title: 'Impact', body: 'Enhakkore Impact, including WSC — We Save Children.' },

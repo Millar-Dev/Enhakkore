@@ -16,19 +16,31 @@ import { useSession } from '@/lib/session';
  * checkout and chat screens where it would compete with the primary action.
  */
 
-const TABS = [
-  { href: '/', label: 'Home', icon: Icon.home, exact: true },
-  { href: '/explore', label: 'Explore', icon: Icon.pin },
-  { href: '/experiences', label: 'Experiences', icon: Icon.users },
-  { href: '/travel', label: 'Travel', icon: Icon.compass },
-  { href: '/chats', label: 'Chats', icon: null, chats: true },
-  { href: '/impact', label: 'Impact', icon: Icon.heart },
+/** The sections each tab owns, so the right tab stays lit on its detail pages. */
+const EXPLORE_PATHS = ['/activities', '/events', '/community', '/experiences/communities', '/experiences/sports', '/experiences/nightlife', '/experiences/entertainment', '/experiences/arts', '/experiences/learning', '/experiences/events', '/experiences/clubs', '/experiences/study-groups', '/experiences/discover', '/experiences/create', '/experiences/host', '/experiences/suggest', '/experiences/c/'];
+const under = (p: string, list: string[]) => list.some((x) => p === x || p.startsWith(x.endsWith('/') ? x : `${x}/`));
+
+function TargetIcon({ size = 22 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1.2" fill="currentColor" /></svg>;
+}
+function PlaneIcon({ size = 22 }: { size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M10.5 13.5 3 11l1.5-1.5 7.5 1L16.5 6a2.1 2.1 0 0 1 3 3l-4.5 4.5 1 7.5L14.5 22 12 14.5" /></svg>;
+}
+
+/** Explore · Experiences · Chats · Travel · Impact · Predictions. Gaming Hub lives in My Account. */
+const TABS: { href: string; label: string; icon: ((p: { size?: number }) => React.ReactNode) | null; chats?: boolean; active: (p: string) => boolean }[] = [
+  { href: '/', label: 'Explore', icon: Icon.compass, active: (p) => p === '/' || under(p, EXPLORE_PATHS) },
+  { href: '/experiences', label: 'Experiences', icon: Icon.pin, active: (p) => p === '/experiences' || p.startsWith('/experiences/places') },
+  { href: '/chats', label: 'Chats', icon: null, chats: true, active: (p) => p.startsWith('/chats') },
+  { href: '/travel', label: 'Travel', icon: PlaneIcon, active: (p) => under(p, ['/travel', '/trips', '/destinations', '/private-trips']) },
+  { href: '/impact', label: 'Impact', icon: Icon.heart, active: (p) => under(p, ['/impact', '/donate']) },
+  { href: '/experiences/predictions', label: 'Predictions', icon: TargetIcon, active: (p) => p.startsWith('/experiences/predictions') },
 ];
 
 // Screens with their own pinned bottom action, or their own navigation (chat screens type at the bottom).
 // `/trips/` with the trailing slash matches trip detail (where the booking bar
 // lives) without matching `/trips` itself.
-const HIDDEN_PREFIXES = ['/book', '/organizer', '/admin', '/account/groups/', '/account/chats/', '/account/messages/', '/trips/', '/travel/', '/explore/', '/events/'];
+const HIDDEN_PREFIXES = ['/book', '/organizer', '/admin', '/account/groups/', '/account/chats/', '/account/messages/', '/trips/', '/travel/', '/explore/', '/events/', '/experiences/places/'];
 
 /** Whether the tab bar shows on this route for this account type. */
 function useTabBarVisible(): boolean {
@@ -68,7 +80,7 @@ function ChatsIcon({ size = 24 }: { size?: number }) {
 }
 
 /**
- * The six-button bottom bar: Home, Explore, Experiences, Travel, Chats, Impact.
+ * The six-button bottom bar: Explore, Experiences, Chats, Travel, Impact, Predictions.
  * Chats looks like the other buttons and turns pink only when it is open,
  * with a pink dot when something new is waiting. My Account stays at the top right, never here. Phones always;
  * larger screens where the page asks for it (`everywhere`).
@@ -84,7 +96,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
     <nav className={cx('kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-[#ebebeb] bg-white/[0.98] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_20px_-12px_rgba(0,0,0,0.25)] backdrop-blur', !everywhere && 'md:hidden')} aria-label="Main">
       <ul className="mx-auto grid max-w-2xl grid-cols-6 px-0.5">
         {TABS.map((tab) => {
-          const active = tab.exact ? pathname === tab.href : pathname.startsWith(tab.href);
+          const active = tab.active(pathname);
           const TabIcon = tab.icon;
           if (tab.chats) {
             return (

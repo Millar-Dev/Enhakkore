@@ -35,7 +35,7 @@ export default function ReservationsPage() {
       <p className="mb-4 max-w-2xl text-sm text-ink-muted">Hotel, restaurant and venue reservations you requested. A reservation is confirmed only once the business has confirmed it to Enhakkore.</p>
       <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'ALL', label: 'All', count: items.length }, { key: 'UPCOMING', label: 'Upcoming', count: upcoming.length }, { key: 'COMPLETED', label: 'Completed', count: done.length }]} />
       {!data ? <Loading error={error} /> : shown.length === 0 ? (
-        <EmptyNote text={items.length ? 'Nothing in this filter.' : "You don't have any reservations yet."} links={[{ href: '/explore', label: 'Explore places' }]} />
+        <EmptyNote text={items.length ? 'Nothing in this filter.' : "You don't have any reservations yet."} links={[{ href: '/experiences', label: 'Explore places' }]} />
       ) : (
         <CardGrid>
           {shown.map((item) => (

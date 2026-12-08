@@ -301,7 +301,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
 
       {/* Trending place card (only while browsing). */}
       {spot && !active && (
-        <Link href={`/explore/${spot.slug}`} aria-live="polite" className={`absolute left-1/2 top-3 z-10 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-white/95 p-2 text-ink shadow-2xl backdrop-blur transition-all duration-500 md:left-auto md:right-6 md:top-5 md:translate-x-0 ${cardOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
+        <Link href={`/experiences/places/${spot.slug}`} aria-live="polite" className={`absolute left-1/2 top-3 z-10 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-white/95 p-2 text-ink shadow-2xl backdrop-blur transition-all duration-500 md:left-auto md:right-6 md:top-5 md:translate-x-0 ${cardOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {spot.image ? <img src={spot.image} alt="" className="h-16 w-20 shrink-0 rounded-xl object-cover" /> : <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-2xl" aria-hidden>📍</span>}
           <span className="min-w-0 flex-1">

@@ -21,20 +21,27 @@ export interface HeaderProps {
 }
 
 /** What sits inside each main category — the computer dropdowns and the phone menu. */
+/** The app's six destinations, the same as the bottom bar (Gaming Hub is in My Account). */
+const APP_NAV = [
+  { label: 'Explore', href: '/' },
+  { label: 'Experiences', href: '/experiences' },
+  { label: 'Chats', href: '/chats' },
+  { label: 'Travel', href: '/travel' },
+  { label: 'Impact', href: '/impact' },
+  { label: 'Predictions', href: '/experiences/predictions' },
+];
+
 const SUBNAV: Record<string, { label: string; href: string }[]> = {
-  '/explore': [
-    { label: 'Stays & hotels', href: '/explore?section=STAYS' },
-    { label: 'Food & dining', href: '/explore?section=FOOD' },
-    { label: 'Venues & event spaces', href: '/explore?section=VENUES' },
-    { label: 'Places & attractions', href: '/explore?section=ATTRACTIONS' },
-    { label: 'Destinations', href: '/destinations' },
+  '/': [
+    { label: 'Activities', href: '/' },
+    { label: 'Communities', href: '/?tab=communities' },
+    { label: 'Events', href: '/?tab=events' },
   ],
   '/experiences': [
-    { label: 'Discover experiences', href: '/experiences/discover' },
-    { label: 'Gaming & esports', href: '/experiences/gaming' },
-    { label: 'Communities', href: '/experiences/communities' },
-    { label: 'Host & Organise', href: '/experiences/host' },
-    { label: 'Plan an event with us', href: '/experiences/plan' },
+    { label: 'Restaurants & Cuisine', href: '/experiences?section=FOOD' },
+    { label: 'Hotels & Stays', href: '/experiences?section=STAYS' },
+    { label: 'Venues & Spaces', href: '/experiences?section=VENUES' },
+    { label: 'Places & Attractions', href: '/experiences?section=ATTRACTIONS' },
   ],
   '/travel': [
     { label: 'Upcoming trips', href: '/travel' },
@@ -57,6 +64,8 @@ const MENU_ICONS: Record<string, string> = {
   '/experiences/gaming': 'M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3a4 4 0 0 0-4-3.7Z',
   '/experiences/communities': 'M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M21 21v-2a4 4 0 0 0-3-3.9',
   '/travel': 'M2.5 19h19M4 15l6-1 7-9 2 .5-3.5 8.5 4.5-.5 1 2-14 3-3-3.5Z',
+  '/chats': 'M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z',
+  '/experiences/predictions': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z',
   '/impact': 'M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.2 4c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 3.3 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20Z',
   '/partner': 'M3 11l4-4 5 2 5-2 4 4-7 7-2-2 M8 13l3 3 M10.5 11.5l3 3',
   '/donate': 'M20 12v9H4v-9 M2 7h20v5H2z M12 21V7 M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7Z M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7Z',
@@ -129,10 +138,12 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
     return () => window.removeEventListener('keydown', onKey);
   }, [open, dropdown]);
 
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`));
+  const isActive = (href: string) => (href === '/' ? pathname === '/' : href === '/experiences' ? pathname === href || pathname.startsWith('/experiences/places') : pathname === href || pathname.startsWith(`${href}/`));
   const staff = user && (user.role === 'ADMIN' || user.role === 'STAFF');
   const accountHref = status === 'authenticated' && user ? (staff ? '/admin' : homeFor(user.role)) : '/signin';
-  const items = [{ label: 'Home', href: '/' }, ...nav];
+  // The six app destinations; the stored menu (`nav`) is kept for older settings but no longer drives the bar.
+  void nav;
+  const items = APP_NAV;
 
   return (
     <>
@@ -281,13 +292,8 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
             </div>
             <nav aria-label="Menu" className="grid gap-0.5 p-2">
               {[
-                { label: 'Home', href: '/' },
-                { label: 'Explore', href: '/explore' },
-                { label: 'Experiences', href: '/experiences' },
-                { label: 'Gaming', href: '/experiences/gaming' },
-                { label: 'Communities', href: '/experiences/communities' },
-                { label: 'Travel', href: '/travel' },
-                { label: 'Impact', href: '/impact' },
+                ...APP_NAV,
+                { label: 'Gaming Hub', href: '/experiences/gaming' },
                 { label: 'Partner With Us', href: '/partner' },
                 { label: 'Donate', href: '/donate' },
               ].map((item) => (

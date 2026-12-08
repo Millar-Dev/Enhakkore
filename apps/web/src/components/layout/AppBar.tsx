@@ -5,12 +5,13 @@ import { BackLink } from '@/components/ui/BackLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { OriginalLogo, WscLogo } from '@/components/site/BrandLogo';
 
 /**
  * The app's top bar (Experiences, Chats): back, title, and icons for
  * notifications and the account. No logo banner, no website menu.
  */
-export function AppBar({ title, back, actions, transparent = false }: { title?: string; back?: string | true; actions?: ReactNode; transparent?: boolean }) {
+export function AppBar({ title, back, actions, transparent = false, brand = false }: { title?: string; back?: string | true; actions?: ReactNode; transparent?: boolean; brand?: boolean }) {
   const { status, user } = useSession();
   const [unread, setUnread] = useState(0);
   useEffect(() => {
@@ -24,7 +25,17 @@ export function AppBar({ title, back, actions, transparent = false }: { title?: 
         {back ? (
           <BackLink fallback={typeof back === 'string' ? back : '/experiences'} className={icon}><Chevron /></BackLink>
         ) : <span className="w-2" />}
-        <h1 className={`min-w-0 flex-1 truncate text-[1.15rem] font-extrabold tracking-tight ${transparent ? 'text-white drop-shadow' : 'text-[#222]'}`}>{title}</h1>
+        {brand ? (
+          // The two official logos together, as supplied (never redrawn).
+          <Link href="/" aria-label="Enhakkore — Explore" className="flex min-w-0 flex-1 items-center gap-2" data-testid="app-brand">
+            <OriginalLogo src="/partners/enhakkore-mark.webp" height={30} alt="Enhakkore" priority />
+            <span className="h-6 w-px bg-[#e3e6ec]" aria-hidden />
+            <WscLogo height={28} />
+            {title && <span className="sr-only">{title}</span>}
+          </Link>
+        ) : (
+          <h1 className={`min-w-0 flex-1 truncate text-[1.15rem] font-extrabold tracking-tight ${transparent ? 'text-white drop-shadow' : 'text-[#222]'}`}>{title}</h1>
+        )}
         {actions}
         <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={`relative ${icon}`}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>

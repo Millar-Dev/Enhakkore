@@ -44,6 +44,12 @@ export default function AccountHome() {
       ],
     },
     {
+      title: 'Gaming',
+      items: [
+        { href: '/experiences/gaming', label: 'Gaming Hub', icon: '🎮', body: 'Game communities, squads, tournaments and your gaming card.' },
+      ],
+    },
+    {
       title: 'Experiences & groups',
       items: [
         { href: '/account/experiences', label: 'My experiences', icon: '📋', body: 'Upcoming and past experiences.' },
@@ -170,7 +176,7 @@ export default function AccountHome() {
 
           <button type="button" onClick={signOut} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger">Sign out</button>
           <section className="rounded-xl bg-[color:var(--color-cream)] p-5 text-sm text-ink-soft">
-            Looking for something to do? <Link href="/activities" className="font-semibold text-acacia-600 underline">Browse activities</Link>, <Link href="/events" className="font-semibold text-acacia-600 underline">see events</Link> or <Link href="/experiences/host" className="font-semibold text-acacia-600 underline">host your own</Link>.
+            Looking for something to do? <Link href="/" className="font-semibold text-acacia-600 underline">Browse activities</Link>, <Link href="/?tab=events" className="font-semibold text-acacia-600 underline">see events</Link> or <Link href="/experiences/host" className="font-semibold text-acacia-600 underline">host your own</Link>.
           </section>
         </div>
         </>

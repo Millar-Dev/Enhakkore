@@ -1,5 +1,6 @@
 import { env } from '../env';
 import { xpAdmin, xpMember, xpPublic } from './xp';
+import { explorePublic } from './explore';
 import { sportsPublic } from './sports';
 import { localSportsAdmin, localSportsMember, localSportsPublic } from './sportsLocal';
 import { Router } from 'express';
@@ -120,6 +121,7 @@ apiRouter.use('/gaming', hubMember);
 apiRouter.use('/public', hubPublic);
 apiRouter.use('/messages', messagesRouter);
 apiRouter.use('/public', xpPublic);
+apiRouter.use('/public', explorePublic);
 apiRouter.use('/public', sportsPublic);
 apiRouter.use('/public', localSportsPublic);
 apiRouter.use('/community', localSportsMember);

@@ -288,7 +288,7 @@ ccExperiencesRouter.get(
 /* -------------------------------- Analytics -------------------------------- */
 
 const SUBJECT_MODELS: Record<string, { model: string; title: string; path: (row: any) => string }> = {
-  PLACE: { model: 'place', title: 'name', path: (row) => `/explore/${row.slug}` },
+  PLACE: { model: 'place', title: 'name', path: (row) => `/experiences/places/${row.slug}` },
   ACTIVITY: { model: 'activity', title: 'title', path: (row) => `/activities/${row.slug}` },
   EVENT: { model: 'event', title: 'title', path: (row) => `/events/${row.slug}` },
   EXPERIENCE: { model: 'experience', title: 'title', path: (row) => `/experiences/${row.slug}` },

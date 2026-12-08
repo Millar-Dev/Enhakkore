@@ -125,7 +125,7 @@ function Importer() {
                 <input type="checkbox" aria-label={`Select ${item.name}`} disabled={!!item.existing} checked={chosen.has(item.osmRef)} onChange={(e) => setChosen((cur) => { const next = new Set(cur); if (e.target.checked) next.add(item.osmRef); else next.delete(item.osmRef); return next; })} className="mt-1 h-5 w-5" />
                 <span className="min-w-0 flex-1">
                   <span className="font-semibold">{item.name}</span> <span className="text-xs text-ink-muted">· {item.category}{item.area ? ` · ${item.area}` : ''}</span>
-                  {item.existing && <Link href={`/explore/${item.existing}`} target="_blank" className="ml-2 text-xs font-semibold text-acacia-700 underline">already listed</Link>}
+                  {item.existing && <Link href={`/experiences/places/${item.existing}`} target="_blank" className="ml-2 text-xs font-semibold text-acacia-700 underline">already listed</Link>}
                   <span className="block text-xs text-ink-muted">{[item.address, item.phone, item.website ? 'website' : null, item.menuUrl ? 'menu link' : null, item.openingHours.length ? 'opening hours' : null, item.commonsFile ? 'free photo' : null].filter(Boolean).join(' · ') || 'Name and location only'}</span>
                   {item.services.length > 0 && <span className="block text-xs text-ink-soft">{item.services.join(' · ')}</span>}
                   <span className="block text-xs"><a href={item.osmUrl} target="_blank" rel="noreferrer" className="underline">Map source</a> · pin {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}</span>
@@ -177,7 +177,7 @@ function PhotosAndPins() {
       )}
       {place && (
         <div className="mt-4 grid gap-4">
-          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/explore/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
+          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/experiences/places/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
           <div>
             <p className="text-sm font-semibold">Photos from Wikimedia Commons</p>
             <div className="mt-1 flex gap-2"><input value={photoQuery} onChange={(e) => setPhotoQuery(e.target.value)} className="field" /><button type="button" className={btn.secondary} onClick={() => run(async () => setPhotos((await api.post<{ items: Photo[] }>(`/cc/places/${place.id}/photo-search`, { q: photoQuery })).items), 'Choose a photo that really shows this place.')}>Search</button></div>

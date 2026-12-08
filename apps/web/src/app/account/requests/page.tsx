@@ -45,7 +45,7 @@ export default function RequestsPage() {
       {!data ? <Loading error={error} /> : shown.length === 0 ? (
         <EmptyNote
           text={data.items.length === 0 ? "You haven't submitted any booking requests." : tab === 'PENDING' ? 'No requests are waiting for a decision.' : 'No requests have been processed yet.'}
-          links={data.items.length === 0 ? [{ href: '/travel', label: 'See trips' }, { href: '/explore', label: 'Explore places' }] : undefined}
+          links={data.items.length === 0 ? [{ href: '/travel', label: 'See trips' }, { href: '/experiences', label: 'Explore places' }] : undefined}
         />
       ) : (
         <CardGrid>
