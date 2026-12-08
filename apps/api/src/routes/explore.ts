@@ -269,8 +269,10 @@ explorePublic.get(
     const code = str(req.query.country)?.toUpperCase();
     const country = code && /^[A-Z]{2}$/.test(code) ? code : undefined;
     const base: Prisma.PlaceWhereInput = { status: 'PUBLISHED', isDemo: false, ...(country ? { country: { code: country } } : {}) };
-    const [visits, withVideos, counts] = await Promise.all([
+    const hasOwnPhoto: Prisma.PlaceWhereInput = { AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] };
+    const [visits, featured, withVideos, counts, bannerRows] = await Promise.all([
       prisma.place.findMany({ where: { ...base, visitedAt: { not: null } }, select: PLACE_CARD_SELECT, orderBy: { visitedAt: 'desc' }, take: 12 }),
+      prisma.place.findMany({ where: { ...base, visitedAt: { not: null }, featured: true }, select: PLACE_CARD_SELECT, orderBy: { visitedAt: 'desc' }, take: 8 }),
       prisma.place.findMany({
         where: { ...base, OR: [{ NOT: { videos: '[]' } }, { AND: [{ videoUrl: { not: null } }, { NOT: { videoUrl: '' } }] }] },
         select: PLACE_CARD_SELECT,
@@ -279,7 +281,28 @@ explorePublic.get(
       }),
       // Counted like the list below it: only places with at least one photo.
       Promise.all(SECTION_KEYS.map((section) => prisma.place.count({ where: { ...base, category: { section }, OR: [{ AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] }, ...(googleEnabled() ? [{ googlePhotoCount: { gt: 0 } }] : [])] } }))),
+      // Banner media: the section's own photos (Enhakkore-visited places first), never a stock picture.
+      Promise.all(SECTION_KEYS.map((section) => prisma.place.findMany({
+        where: { ...base, category: { section }, ...hasOwnPhoto },
+        select: PLACE_CARD_SELECT,
+        orderBy: [{ visitedAt: { sort: 'desc', nulls: 'last' } }, { featured: 'desc' }, { updatedAt: 'desc' }],
+        take: 6,
+      }))),
     ]);
+    // A short muted banner video only when a real video file (not an embed) is attached to a place in the section.
+    const isFile = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url) || /res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(url);
+    const banners = SECTION_KEYS.map((key, i) => {
+      const rows = bannerRows[i]!;
+      const pick = rows[0];
+      let video: { url: string; poster: string | null; place: string; href: string } | null = null;
+      for (const row of rows) {
+        const file = parseArr(row.videos).map((v) => (v && typeof v.url === 'string' ? v.url : '')).find((u) => u && isFile(u)) ?? (row.videoUrl && isFile(row.videoUrl) ? row.videoUrl : null);
+        if (file) { const card = placeCard(row, env.apiUrl); video = { url: file, poster: card.image, place: row.name, href: card.href }; break; }
+      }
+      if (!pick) return { key, image: null, video: null, credit: null };
+      const card = placeCard(pick, env.apiUrl);
+      return { key, image: card.image, video, credit: { name: card.name, href: card.href, where: card.where, visited: !!pick.visitedAt, sponsored: pick.sponsored } };
+    });
     const videos = withVideos
       .flatMap((row) => {
         const card = placeCard(row, env.apiUrl);
@@ -296,6 +319,8 @@ explorePublic.get(
       country: country ?? null,
       sections: SECTION_KEYS.map((key, i) => ({ key, count: counts[i] })),
       visits: visits.map((row) => placeCard(row, env.apiUrl)),
+      featured: featured.map((row) => placeCard(row, env.apiUrl)),
+      banners,
       videos,
     });
   }),

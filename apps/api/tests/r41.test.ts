@@ -244,3 +244,23 @@ describe('R41 event categories', () => {
     assert.equal((await api.request('POST', '/cc/event-categories', { token: m.token, body: { name: 'Nope' } })).status, 403);
   });
 });
+
+describe('R41 Experiences banners', () => {
+  test('banner media comes from real listings: a video file when one exists, never an embed; featured visits are only visited places', async () => {
+    const venueCat = await prisma.category.findFirstOrThrow({ where: { kind: 'PLACE', section: 'VENUES' } });
+    const tz = await prisma.country.findUniqueOrThrow({ where: { code: 'TZ' } });
+    const base = { categoryId: venueCat.id, countryId: tz.id, status: 'PUBLISHED', isDemo: false } as const;
+    await prisma.place.create({ data: { ...base, name: `Hall ${stamp}`, slug: `hall-${stamp}`, coverImage: 'https://example.org/hall.jpg', videos: JSON.stringify([{ url: 'https://youtu.be/abcdefghijk', title: 'Embed' }]) } });
+    let res = await api.request('GET', '/public/xp/showcase?country=TZ');
+    let venues = res.body.banners.find((b: { key: string }) => b.key === 'VENUES');
+    assert.ok(venues.image);
+    assert.equal(venues.video, null);
+    await prisma.place.create({ data: { ...base, name: `Garden ${stamp}`, slug: `garden-${stamp}`, coverImage: 'https://example.org/garden.jpg', visitedAt: new Date(), featured: true, videos: JSON.stringify([{ url: 'https://example.org/clip.mp4', title: 'Clip' }]) } });
+    res = await api.request('GET', '/public/xp/showcase?country=TZ');
+    venues = res.body.banners.find((b: { key: string }) => b.key === 'VENUES');
+    assert.equal(venues.video.url, 'https://example.org/clip.mp4');
+    assert.equal(venues.credit.name, `Garden ${stamp}`); // visited places first
+    assert.ok(res.body.featured.every((p: { visitedAt: string | null }) => p.visitedAt));
+    assert.ok(res.body.featured.some((p: { name: string }) => p.name === `Garden ${stamp}`));
+  });
+});

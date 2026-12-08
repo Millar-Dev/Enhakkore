@@ -12,7 +12,8 @@ export const metadata: Metadata = {
 export default function ExperiencesPage() {
   return (
     <PublicShell app footer={false}>
-      <AppBar brand title="Experiences" />
+      {/* No logos in this header (R41): the page title carries it. */}
+      <AppBar title="Experiences" />
       <div className="min-h-[70svh] bg-white">
         <Suspense><ExperiencesApp /></Suspense>
       </div>

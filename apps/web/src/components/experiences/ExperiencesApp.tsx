@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
@@ -14,15 +14,16 @@ import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp'
  */
 
 const SECTIONS = [
-  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️' },
-  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️' },
-  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️' },
-  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️' },
+  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️', caption: 'Street food to fine dining', tint: 'from-[#7a2e12] to-[#d9822b]' },
+  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️', caption: 'Lodges, hotels and guesthouses', tint: 'from-[#0b1f3a] to-[#3a6ea5]' },
+  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️', caption: 'Halls, gardens and event spaces', tint: 'from-[#3b1d5c] to-[#9b5fc0]' },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️', caption: 'Parks, beaches and landmarks', tint: 'from-[#0f4a3c] to-[#4fa37f]' },
 ] as const;
 
 interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }
 interface VideoCard { url: string; title: string; poster: string | null; addedAt: string; place: { slug: string; name: string; href: string; where: string; sponsored: boolean } }
-interface Showcase { country: string | null; sections: { key: string; count: number }[]; visits: PlaceCard[]; videos: VideoCard[] }
+interface Banner { key: string; image: string | null; video: { url: string; poster: string | null; place: string; href: string } | null; credit: { name: string; href: string; where: string; visited: boolean; sponsored: boolean } | null }
+interface Showcase { country: string | null; sections: { key: string; count: number }[]; visits: PlaceCard[]; featured?: PlaceCard[]; banners?: Banner[]; videos: VideoCard[] }
 interface PlaceRow { id: string; slug: string; name: string; summary?: string | null; coverImage?: string | null; sponsored?: boolean; infoSource?: string; visitedAt?: string | null; area?: string | null; category?: { name: string } | null; city?: { name: string } | null; country?: { name: string } | null }
 interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
 
@@ -94,14 +95,14 @@ export function ExperiencesApp() {
   const count = (key: string) => show?.sections.find((s) => s.key === key)?.count;
   const allCount = show ? show.sections.reduce((n, s) => n + s.count, 0) : undefined;
   const browsing = !section && !q;
+  const featuredIds = new Set((show?.featured ?? []).map((p) => p.id));
+  const recent = (show?.visits ?? []).filter((p) => !featuredIds.has(p.id));
 
   return (
     <div className="mx-auto max-w-5xl px-4 pb-10 pt-3" data-testid="experiences">
-      <div className="flex items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-[1.6rem] font-extrabold leading-tight tracking-tight text-[#0b1f3a]">Experiences</h1>
-          <p className="text-[0.8rem] text-[#5b6577]">Places to eat, stay, gather and see — and where we’ve been.</p>
-        </div>
+      <div className="flex items-center justify-between gap-3">
+        {/* The page title is the bar above (one heading, no logos). */}
+        <p className="min-w-0 text-[0.84rem] leading-snug text-[#5b6577]">Places to eat, stay, gather and see — and where we’ve been.</p>
         <label className="shrink-0" aria-label="Country">
           <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-9 max-w-[11rem] rounded-full border border-[#d8dde6] bg-white pl-3 pr-8 text-[0.8rem] font-semibold text-[#0b1f3a]">
             <option value="">🌍 All countries</option>
@@ -130,19 +131,27 @@ export function ExperiencesApp() {
         })}
       </div>
 
-      {browsing && show && show.visits.length > 0 && (
-        <section className="mt-6" data-testid="xp-visits">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Visited by Enhakkore</h2>
-          <p className="text-[0.75rem] text-[#5b6577]">Places our team has genuinely been to.</p>
+      {browsing && (
+        <section className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-label="Categories" data-testid="xp-banners">
+          {SECTIONS.map((sec, i) => (
+            <CategoryBanner key={sec.key} section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager={i < 2} onExplore={() => set({ section: sec.key })} />
+          ))}
+        </section>
+      )}
+
+      {browsing && show && (show.featured?.length ?? 0) > 0 && (
+        <section className="mt-6" data-testid="xp-featured">
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Featured Enhakkore Visits</h2>
+          <p className="text-[0.75rem] text-[#5b6577]">Places our team has been to and recommends.</p>
           <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
-            {show.visits.map((p) => <div key={p.id} className="w-[10.5rem] shrink-0 snap-start"><Tile place={p} /></div>)}
+            {show.featured!.map((p) => <div key={p.id} className="w-[15rem] shrink-0 snap-start"><Tile place={p} wide /></div>)}
           </div>
         </section>
       )}
 
       {browsing && show && show.videos.length > 0 && (
         <section className="mt-6" data-testid="xp-videos">
-          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Latest Enhakkore videos</h2>
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Latest vlogs & videos</h2>
           <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
             {show.videos.map((v) => {
               const poster = v.poster || ytThumb(v.url);
@@ -159,6 +168,16 @@ export function ExperiencesApp() {
                 </Link>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {browsing && show && recent.length > 0 && (
+        <section className="mt-6" data-testid="xp-visits">
+          <h2 className="text-[1.05rem] font-extrabold text-[#0b1f3a]">Recently visited</h2>
+          <p className="text-[0.75rem] text-[#5b6577]">Places our team has genuinely been to, newest first.</p>
+          <div className="no-scrollbar -mx-4 mt-2 flex snap-x gap-3 overflow-x-auto px-4">
+            {recent.map((p) => <div key={p.id} className="w-[10.5rem] shrink-0 snap-start"><Tile place={p} /></div>)}
           </div>
         </section>
       )}
@@ -189,10 +208,10 @@ export function ExperiencesApp() {
   );
 }
 
-function Tile({ place }: { place: PlaceCard }) {
+function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
   return (
     <Link href={place.href} className="group block" data-testid="xp-card">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-[#eef0f4]">
+      <div className={`relative ${wide ? 'aspect-[4/3]' : 'aspect-[4/5]'} overflow-hidden rounded-xl bg-[#eef0f4]`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {place.image ? <img src={place.image} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-3xl" aria-hidden>📍</span>}
         <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
@@ -203,5 +222,61 @@ function Tile({ place }: { place: PlaceCard }) {
       <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#0b1f3a]">{place.name}</p>
       <p className="truncate text-[0.72rem] text-[#5b6577]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
     </Link>
+  );
+}
+
+type Section = (typeof SECTIONS)[number];
+
+/**
+ * A compact category banner. Its picture is a real photo from a listing in
+ * that category (credited to the place), or a short muted video when a real
+ * video file is attached to one. With neither, a plain illustrated card that
+ * says so — never presented as an Enhakkore visit.
+ */
+function CategoryBanner({ section, banner, loading, count, eager, onExplore }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean; onExplore: () => void }) {
+  const box = useRef<HTMLButtonElement>(null);
+  const [playVideo, setPlayVideo] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => {
+    if (!banner?.video || !box.current) return;
+    // No autoplay for people who asked for less motion or less data.
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+    if (reduce || saveData || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setPlayVideo(!!entry?.isIntersecting), { rootMargin: '100px' });
+    io.observe(box.current);
+    return () => io.disconnect();
+  }, [banner?.video]);
+
+  const image = !imageFailed ? banner?.image ?? banner?.video?.poster ?? null : null;
+  const generic = !loading && !image && !banner?.video;
+  return (
+    <button ref={box} type="button" onClick={onExplore} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : banner?.video && !videoFailed ? 'video' : 'photo'} className="group relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#eef0f4] text-left md:aspect-[3/4]">
+      {loading ? <span className="absolute inset-0 animate-pulse bg-[#e6e9ef]" aria-hidden /> : null}
+      {generic ? (
+        <span className={`absolute inset-0 bg-gradient-to-br ${section.tint}`} aria-hidden>
+          <span className="absolute right-2.5 top-8 text-[1.9rem] opacity-80">{section.icon}</span>
+        </span>
+      ) : null}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {image ? <img src={image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
+      {banner?.video && playVideo && !videoFailed ? (
+        <video src={banner.video.url} poster={banner.video.poster ?? undefined} muted autoPlay loop playsInline preload="metadata" onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full object-cover" aria-hidden />
+      ) : null}
+      <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" aria-hidden />
+      <span className="absolute inset-x-0 bottom-0 p-2.5">
+        <span className="block text-[0.92rem] font-extrabold leading-tight text-white">{section.label}</span>
+        <span className="mt-0.5 block truncate text-[0.7rem] text-white/85">{section.caption}{count !== undefined ? ` · ${count}` : ''}</span>
+        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[0.68rem] font-bold text-[#0b1f3a]">Explore <span aria-hidden>→</span></span>
+      </span>
+      {generic ? (
+        <span className="absolute left-2 top-2 rounded-full bg-black/35 px-2 py-0.5 text-[0.6rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration · no photos yet</span>
+      ) : banner?.credit ? (
+        <span className="absolute left-2 top-2 max-w-[85%] truncate rounded-full bg-black/40 px-2 py-0.5 text-[0.6rem] font-semibold text-white" title={banner.credit.where}>
+          {banner.video && !videoFailed && playVideo ? `Video: ${banner.video.place}` : `Photo: ${banner.credit.name}`}{banner.credit.sponsored ? ' · Paid promotion' : ''}
+        </span>
+      ) : null}
+    </button>
   );
 }
