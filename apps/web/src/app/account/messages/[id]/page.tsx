@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, clock } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock } from '@/components/chat/ChatFrame';
+import { useOutbox } from '@/lib/useOutbox';
+import { useSession } from '@/lib/session';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { Avatar } from '@/components/ui';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
@@ -12,6 +14,7 @@ import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, ReportSheet,
 
 interface Message {
   id: string;
+  clientId?: string | null;
   authorId: string;
   mine: boolean;
   kind: string;
@@ -81,19 +84,66 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const [media, setMedia] = useState<{ media: { url: string; kind: string; createdAt: string }[]; links: { url: string; createdAt: string }[] } | null>(null);
   const [live, setLive] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const sending = useRef(false);
+  const { user } = useSession();
+  const meId = user?.id;
+  const [older, setOlder] = useState(false);
+  const early = useRef<Message[]>([]);
+
+  /** Adds a message from the server once (a live event and the send reply can both bring it). */
+  const merge = useCallback((message: Message) => {
+    setThread((current) => {
+      // Not loaded yet: keep it for when the conversation arrives.
+      if (!current) { early.current.push(message); return current; }
+      if (current.items.some((m) => m.id === message.id)) return current;
+      const mine = message.authorId === meId;
+      const incoming = { ...message, mine };
+      // Their new message means they have the chat open: what came before is read (only when both allow receipts).
+      const otherReadAt = !mine && current.otherReadAt !== null ? message.createdAt : current.otherReadAt;
+      return { ...current, otherReadAt, items: [...current.items, incoming] };
+    });
+  }, [meId]);
+
+  const outbox = useOutbox<Message>(
+    `dm:${id}`,
+    (item) => api.post<Message>(`/messages/${id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, replyToId: item.replyToId ?? undefined, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) }),
+    (message) => merge({ ...message, mine: true }),
+  );
+  const settle = outbox.settle;
 
   const load = useCallback(async () => {
     try {
-      setThread(await api.get<Thread>(`/messages/${id}`));
+      const next = await api.get<Thread>(`/messages/${id}`);
+      // Keep anything that arrived while this was loading (a live message or a send just confirmed).
+      setThread((current) => {
+        const ids = new Set(next.items.map((m) => m.id));
+        const last = next.items[next.items.length - 1]?.createdAt ?? '';
+        const later = [...(current?.items ?? []), ...early.current].filter((m, i, all) => !ids.has(m.id) && m.createdAt > last && all.findIndex((x) => x.id === m.id) === i);
+        early.current = [];
+        return { ...next, items: [...next.items, ...later.map((m) => ({ ...m, mine: m.authorId === meId }))] };
+      });
+      settle(next.items.map((m) => m.clientId));
       setError(null);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not load this conversation.');
     }
-  }, [id]);
+  }, [id, settle, meId]);
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** Earlier messages, a page at a time, above what is shown. */
+  async function loadOlder() {
+    if (!thread?.items.length || older) return;
+    setOlder(true);
+    try {
+      const page = await api.get<Thread>(`/messages/${id}?before=${encodeURIComponent(thread.items[0]!.createdAt)}`);
+      setThread((current) => current ? { ...current, hasMore: page.hasMore, items: [...page.items.filter((m) => !current.items.some((c) => c.id === m.id)), ...current.items] } : current);
+    } catch {
+      setError('Could not load earlier messages.');
+    } finally {
+      setOlder(false);
+    }
+  }
 
   useEffect(() => {
     const token = getToken();
@@ -102,40 +152,35 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     socket.on('connect', () => socket.emit('conversation:join', id));
     socket.on('conversation:joined', () => setLive(true));
     socket.on('disconnect', () => setLive(false));
-    // A new message arrives: reload so it is decrypted and shaped for this viewer.
-    socket.on('message:new', (payload: { conversationId: string }) => {
-      if (payload.conversationId === id) void load();
+    // A new message arrives already shaped for members: add it in place, no reload.
+    socket.on('message:new', (payload: { conversationId: string; message?: Message }) => {
+      if (payload.conversationId !== id) return;
+      if (!payload.message) return void load();
+      merge(payload.message);
+      if (payload.message.authorId !== meId) void api.post(`/messages/${id}/read`).catch(() => undefined);
     });
     return () => {
       socket.disconnect();
     };
-  }, [id, load]);
+  }, [id, load, merge, meId]);
   useEffect(() => {
     if (live) return;
     const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
   }, [live, load]);
+  // Newest message or a new send: go to the bottom (loading earlier messages does not).
+  const lastId = thread?.items[thread.items.length - 1]?.id;
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [thread?.items.length]);
+  }, [lastId, outbox.items.length]);
 
-  async function send(kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' = 'TEXT', attachments: string[] = [], caption?: string) {
+  /** Queues the message on this device (so it shows at once) and clears the composer; it is posted in the background. */
+  function send(kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' = 'TEXT', attachments: string[] = [], caption?: string) {
     const body = kind === 'TEXT' ? text.trim() : caption ?? '';
     if (kind === 'TEXT' && !body) return;
-    if (sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    try {
-      await api.post(`/messages/${id}/messages`, { body, kind, attachments, replyToId: reply?.id });
-      if (kind === 'TEXT') setText('');
-      setReply(null);
-      await load();
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Not sent.');
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
+    outbox.enqueue({ body, kind, attachments, replyToId: reply?.id ?? null, replyPreview: reply ? reply.body || '[media]' : null });
+    if (kind === 'TEXT') setText('');
+    setReply(null);
   }
 
   async function sendFile(file: File) {
@@ -144,10 +189,11 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     try {
       const stored = await uploadFile('CHAT_MEDIA', file);
       if (!stored.url) throw new Error('upload');
-      await send(kind, [stored.url], text.trim() || file.name);
+      send(kind, [stored.url], text.trim() || file.name);
       setText('');
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The file could not be sent.');
+    } finally {
       setBusy(false);
     }
   }
@@ -197,7 +243,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : live ? 'Personal chat' : <span className="text-[#b0124a]">connecting…</span>}
         backHref="/chats"
         avatar={other ? <Avatar name={other.name} src={other.avatarUrl} size="sm" /> : undefined}
-        scrollKey={`${thread?.items.length ?? 0}-${tab}`}
+        scrollKey={`${lastId ?? ''}-${outbox.items.length}-${tab}`}
         menu={thread ? [
           ...(other?.username ? [{ label: 'View profile', href: `/u/${other.username}` }] : []),
           { label: tab === 'chat' ? 'Media, files and links' : 'Back to chat', onClick: () => {
@@ -272,7 +318,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           </div>
         ) : (
           <div className="mx-auto max-w-3xl">
-            {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
+            {thread?.hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
+            {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
             {thread?.items.map((message) => {
               const canUnsend = message.mine && !message.removed && Date.now() - new Date(message.createdAt).getTime() < thread.unsendMinutes * 60_000;
               const day = new Date(message.createdAt).toDateString();
@@ -284,7 +331,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                   {divider && <DayDivider iso={message.createdAt} />}
                   <Bubble
                     mine={message.mine}
-                    time={`${clock(message.createdAt)}${message.mine && isLast ? (seen ? ' ✓✓' : ' ✓') : ''}`}
+                    time={clock(message.createdAt)}
+                    status={message.mine && isLast && seen ? 'read' : undefined}
                     onTap={message.removed ? undefined : () => setMenu(message.id)}
                     selected={menu === message.id}
                     footer={message.reactions.length > 0 && (
@@ -300,6 +348,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                 </div>
               );
             })}
+            <PendingBubbles items={outbox.items} onRetry={outbox.retry} onDiscard={outbox.discard} />
             <div ref={end} />
           </div>
         )}

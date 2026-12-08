@@ -1,5 +1,7 @@
 'use client';
 
+import { PendingBubbles } from '@/components/chat/ChatFrame';
+import { useOutbox } from '@/lib/useOutbox';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -83,14 +85,23 @@ export default function TripGroupPage() {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [announcement, setAnnouncement] = useState(false);
-  const [sending, setSending] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const atBottomRef = useRef(true);
+  const outbox = useOutbox<MessageDto>(
+    `group:${params.id}`,
+    (item) => api.post<MessageDto>(`/conversations/${params.id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) }),
+    (message) => setMessages((current) => (current.some((m) => m.id === message.id) ? current : [...current, message])),
+  );
 
   const loadMessages = useCallback(async () => {
     const result = await api.get<{ items: MessageDto[] }>(`/conversations/${params.id}/messages?limit=80`);
-    setMessages(result.items);
+    // Keep anything that arrived while this was loading (a live message or a send just confirmed).
+    setMessages((current) => {
+      const ids = new Set(result.items.map((m) => m.id));
+      const last = result.items[result.items.length - 1]?.createdAt ?? '';
+      return [...result.items, ...current.filter((m) => !ids.has(m.id) && m.createdAt > last)];
+    });
   }, [params.id]);
 
   useEffect(() => {
@@ -197,30 +208,21 @@ export default function TripGroupPage() {
   useEffect(() => {
     if (tab !== 'chat' || !atBottomRef.current) return;
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages, tab]);
+  }, [messages, tab, outbox.items.length]);
 
-  async function send(event: React.FormEvent) {
+  /** Queues the message on this device (it shows at once) and clears the composer; it is posted in the background. */
+  function send(event: React.FormEvent) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body || sending) return;
-
-    setSending(true);
-    try {
-      const message = await api.post<MessageDto>(`/conversations/${params.id}/messages`, {
-        body,
-        kind: announcement ? 'ANNOUNCEMENT' : 'TEXT',
-      });
-      setMessages((current) => (current.some((item) => item.id === message.id) ? current : [...current, message]));
-      setDraft('');
-      atBottomRef.current = true;
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Your message did not send.');
-    } finally {
-      setSending(false);
-    }
+    if (!body) return;
+    outbox.enqueue({ body, kind: announcement ? 'ANNOUNCEMENT' : 'TEXT', attachments: [] });
+    setDraft('');
+    atBottomRef.current = true;
   }
 
   const grouped = useMemo(() => groupByDay(messages), [messages]);
+  const settle = outbox.settle;
+  useEffect(() => { settle(messages.map((m) => m.clientId)); }, [messages, settle]);
   const countdown = conversation ? daysUntil(conversation.departure.startDate) : null;
 
   if (error) {
@@ -344,7 +346,7 @@ export default function TripGroupPage() {
                 className="flex-1 space-y-5 overflow-y-auto p-4 md:p-6"
                 style={{ maxHeight: '60vh' }}
               >
-                {messages.length === 0 ? (
+                {messages.length === 0 && outbox.items.length === 0 ? (
                   <div className="flex h-full items-center justify-center py-16 text-center">
                     <div>
                       <Icon.chat size={30} className="mx-auto text-ink-faint" />
@@ -378,6 +380,7 @@ export default function TripGroupPage() {
                     </div>
                   ))
                 )}
+                <PendingBubbles items={outbox.items} onRetry={outbox.retry} onDiscard={outbox.discard} />
               </div>
 
               {notice && <p className="border-t border-line bg-sand px-4 py-2 text-[0.8125rem] text-ink-soft">{notice}</p>}
@@ -422,11 +425,11 @@ export default function TripGroupPage() {
                     />
                     <Button
                       type="submit"
-                      disabled={sending || draft.trim().length === 0}
+                      disabled={draft.trim().length === 0}
                       className="shrink-0"
                       variant={announcement ? 'impact' : 'primary'}
                     >
-                      {sending ? 'Sending…' : 'Send'}
+                      Send
                     </Button>
                   </div>
                 </form>

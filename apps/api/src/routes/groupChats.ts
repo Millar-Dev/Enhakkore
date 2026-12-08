@@ -392,6 +392,8 @@ const postSchema = z.object({
   kind: z.enum(['TEXT', 'ANNOUNCEMENT', 'IMAGE', 'VIDEO', 'VOICE', 'DOCUMENT']).default('TEXT'),
   attachments: z.array(z.string().url()).max(6).default([]),
   replyToId: z.string().min(5).optional(),
+  /** Chosen by the sender's device; a retry with the same id returns the message already stored. */
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
 });
 
 /** Slows down anyone posting faster than people can read. */
@@ -409,6 +411,12 @@ groupChatsRouter.post(
   route(async (req, res) => {
     const input = postSchema.parse(req.body);
     const { conversation, info, canPost } = await loadConversation(req.params.id, req.auth!);
+    if (input.clientId) {
+      const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+      if (already && already.userId === req.auth!.id) {
+        return res.status(200).json({ ...toMessage(already, info.organiserUserId), clientId: already.clientId, author: { ...author(already.author), isOrganizer: already.author.id === info.organiserUserId }, replayed: true });
+      }
+    }
     if (info.muted) throw ApiError.forbidden('A moderator has muted you in this group for now. You can still read it.');
     if (!canPost) throw ApiError.forbidden(info.enabled ? 'You cannot post in this group.' : 'The organiser has switched off this group chat. You can still read it.');
     if (tooFast(req.auth!.id)) throw new ApiError(429, 'You are sending messages very quickly. Wait a moment.', 'rate_limited');
@@ -422,7 +430,8 @@ groupChatsRouter.post(
     if (conversation.subjectType === 'COMMUNITY' && !info.isStaff && ['TEXT', 'ANNOUNCEMENT'].includes(input.kind) && outsideLink(input.body)) {
       throw new ApiError(422, 'Links to other websites are not allowed in communities and groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
     }
-    if (input.replyToId && !(await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, select: { id: true } }))) throw ApiError.badRequest('That message is not in this chat.');
+    const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { name: true, username: true } } } }) : null;
+    if (input.replyToId && !replyRow) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
     const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
     if (caught) {
@@ -436,11 +445,24 @@ groupChatsRouter.post(
       throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this chat.' : '.'}`, 'sexual_content');
     }
     const message = await prisma.message.create({
-      data: { conversationId: conversation.id, userId: req.auth!.id, body: input.body, kind: input.kind, attachments: JSON.stringify(input.attachments), replyToId: input.replyToId ?? null },
+      data: { conversationId: conversation.id, userId: req.auth!.id, body: input.body, kind: input.kind, attachments: JSON.stringify(input.attachments), replyToId: input.replyToId ?? null, clientId: input.clientId ?? null },
       include: { author: true },
+    }).catch(async (error) => {
+      if ((error as { code?: string }).code === 'P2002' && input.clientId) {
+        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+      }
+      throw error;
     });
-    const dto = { ...toMessage(message, info.organiserUserId), author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } };
+    const dto = {
+      ...toMessage(message, info.organiserUserId), clientId: message.clientId,
+      author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId },
+      replyTo: replyRow ? { id: replyRow.id, body: replyRow.body.slice(0, 140), author: replyRow.author.username ? `@${replyRow.author.username}` : replyRow.author.name.split(' ')[0] } : null,
+      reactions: [],
+    };
     broadcastMessage(conversation.id, dto as Parameters<typeof broadcastMessage>[1]);
+    res.status(201).json(dto);
+    // After the reply: telling every member (a community can have thousands) never holds up the sender.
+    void (async () => {
     const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, muted: false }, select: { userId: true } });
     const link = `/account/chats/${conversation.id}`;
     const recipients = members.map((m) => m.userId);
@@ -450,7 +472,7 @@ groupChatsRouter.post(
       const already = new Set((await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((r) => r.userId));
       await notifyMany(recipients.filter((id) => !already.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
     }
-    res.status(201).json(dto);
+    })().catch((error) => console.error('[group chat] notify failed', error));
   }),
 );
 

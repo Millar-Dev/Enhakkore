@@ -4,14 +4,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, clock, nameColour } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, nameColour } from '@/components/chat/ChatFrame';
+import { useOutbox } from '@/lib/useOutbox';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
 import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, MemberSheet, ReportSheet, Sheet, SheetButton, type SheetMember } from '@/components/chat/Sheets';
 
-interface Message { id: string; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
+interface Message { id: string; clientId?: string | null; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
 interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string; groupRole?: string }[]; pinned: Message[]; viewerRole?: string | null; isStaff?: boolean; roles?: Record<string, string> }
 
@@ -31,7 +32,13 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [reacting, setReacting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [older, setOlder] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  /** Adds messages from the server once (a live event and the send reply can both bring the same one). */
+  const merge = useCallback((message: Message) => {
+    setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
+  }, []);
   // A page that opened this chat directly (e.g. the predictions chat) is where Back returns.
   const [backParam, setBackParam] = useState<string | null>(null);
   useEffect(() => {
@@ -53,12 +60,24 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       .catch((caught) => setError(caught instanceof ApiError ? caught.message : 'Could not open this chat.'));
   }, [param, router]);
 
+  const messagesLoaded = useRef(false);
   const load = useCallback(async () => {
     if (!id) return;
     try {
-      const [detail, list] = await Promise.all([api.get<Chat>(`/experience-chats/${id}`), api.get<{ items: Message[] }>(`/experience-chats/${id}/messages`)]);
+      const [detail, list] = await Promise.all([api.get<Chat>(`/experience-chats/${id}`), api.get<{ items: Message[]; hasMore: boolean }>(`/experience-chats/${id}/messages`)]);
       setChat(detail);
-      setMessages(list.items);
+      // Keep earlier pages already loaded above the newest ones.
+      setMessages((current) => {
+        const fresh = new Set(list.items.map((m) => m.id));
+        const first = list.items[0]?.createdAt;
+        const last = list.items[list.items.length - 1]?.createdAt ?? '';
+        const kept = first ? current.filter((m) => !fresh.has(m.id) && m.createdAt < first) : [];
+        // Anything that arrived while this was loading (a live message or a send just confirmed).
+        const later = current.filter((m) => !fresh.has(m.id) && m.createdAt > last);
+        return [...kept, ...list.items, ...later];
+      });
+      setHasMore((h) => (messagesLoaded.current ? h : list.hasMore));
+      messagesLoaded.current = true;
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not load this chat.');
     }
@@ -66,6 +85,26 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   useEffect(() => {
     void load();
   }, [load]);
+
+  const outbox = useOutbox<Message>(
+    id ? `chat:${id}` : null,
+    async (item) => {
+      try {
+        return await api.post<Message>(`/experience-chats/${id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, replyToId: item.replyToId ?? undefined, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) });
+      } catch (caught) {
+        // Removed by the safety filter: the chat shows the warning instead, so the local copy goes.
+        if (caught instanceof ApiError && caught.code === 'sexual_content') {
+          setError(caught.message);
+          void load();
+          return { id: '', clientId: item.clientId } as Message;
+        }
+        throw caught;
+      }
+    },
+    (message) => { if (message.id) merge(message); },
+  );
+  const settle = outbox.settle;
+  useEffect(() => { settle(messages.map((m) => m.clientId)); }, [messages, settle]);
 
   useEffect(() => {
     const token = getToken();
@@ -76,12 +115,12 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     socket.on('disconnect', () => setLive(false));
     socket.on('message:new', (payload: { conversationId: string; message: Message }) => {
       if (payload.conversationId !== id) return;
-      setMessages((list) => (list.some((item) => item.id === payload.message.id) ? list : [...list, payload.message]));
+      merge(payload.message);
     });
     return () => {
       socket.disconnect();
     };
-  }, [id]);
+  }, [id, merge]);
 
   // Slow fallback poll while the live connection is down.
   useEffect(() => {
@@ -104,8 +143,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     try {
       const stored = await uploadFile('CHAT_MEDIA', file);
       if (!stored.url) throw new Error('upload');
-      const message = await api.post<Message>(`/experience-chats/${id}/messages`, { body: caption || file.name || (kind === 'VOICE' ? 'Voice message' : 'File'), kind, attachments: [stored.url] });
-      setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
+      outbox.enqueue({ body: caption || file.name || (kind === 'VOICE' ? 'Voice message' : 'File'), kind, attachments: [stored.url] });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The file could not be sent.');
       if (caught instanceof ApiError && caught.code === 'sexual_content') void load();
@@ -144,19 +182,27 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     }
   }
 
-  async function send(kind: 'TEXT' | 'ANNOUNCEMENT' = 'TEXT') {
+  /** Queues the message on this device (it shows at once) and clears the composer; it is posted in the background. */
+  function send(kind: 'TEXT' | 'ANNOUNCEMENT' = 'TEXT') {
     if (!id || !text.trim()) return;
+    outbox.enqueue({ body: text.trim(), kind, attachments: [], replyToId: reply?.id ?? null, replyPreview: reply ? `${reply.author.name}: ${reply.body}` : null });
+    setText('');
+    setReply(null);
+    setError(null);
+  }
+
+  /** Earlier messages, a page at a time, above what is shown. */
+  async function loadOlder() {
+    if (!id || !messages.length || older) return;
+    setOlder(true);
     try {
-      const message = await api.post<Message>(`/experience-chats/${id}/messages`, { body: text.trim(), kind, replyToId: reply?.id });
-      setMessages((list) => (list.some((item) => item.id === message.id) ? list : [...list, message]));
-      setText('');
-      setReply(null);
-      if (reply) void load();
-      setError(null);
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Not sent.');
-      // Removed by the safety filter: clear it and show the warning in the chat.
-      if (caught instanceof ApiError && caught.code === 'sexual_content') { setText(''); void load(); }
+      const page = await api.get<{ items: Message[]; hasMore: boolean }>(`/experience-chats/${id}/messages?before=${encodeURIComponent(messages[0]!.createdAt)}`);
+      setMessages((list) => [...page.items.filter((m) => !list.some((c) => c.id === m.id)), ...list]);
+      setHasMore(page.hasMore);
+    } catch {
+      setError('Could not load earlier messages.');
+    } finally {
+      setOlder(false);
     }
   }
 
@@ -236,7 +282,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           // eslint-disable-next-line @next/next/no-img-element
           <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
         ) : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-lg font-bold text-white" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
-        scrollKey={`${messages.length}-${tab}`}
+        scrollKey={`${messages[messages.length - 1]?.id ?? ''}-${outbox.items.length}-${tab}`}
         menu={chat ? [
           { label: 'Group details', href: chat.communitySlug ? `/chats/c/${chat.communitySlug}` : chat.href },
           { label: tab === 'chat' ? 'Shared files' : 'Back to chat', onClick: () => {
@@ -303,7 +349,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           </ul>
         ) : (
           <div className="mx-auto max-w-3xl">
-            {chat && messages.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
+            {hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
+            {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
             {messages.map((message) => {
               const mine = message.author.id === user?.id;
               const day = new Date(message.createdAt).toDateString();
@@ -346,6 +393,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 </div>
               );
             })}
+            <PendingBubbles items={outbox.items} onRetry={outbox.retry} onDiscard={outbox.discard} />
             <div ref={end} />
           </div>
         )}

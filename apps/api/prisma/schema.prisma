@@ -102,6 +102,9 @@ model User {
   blocksMade           Block[]                 @relation("BlockBlocker")
   blocksReceived       Block[]                 @relation("BlockBlocked")
   activityRequests     ActivityParticipant[]
+  activityRecaps       ActivityRecap[]
+  recapReactions       RecapReaction[]
+  recapComments        RecapComment[]
   savedItems           SavedItem[]
   pollVotes            PollVote[]
   placeReviews         PlaceReview[]
@@ -658,6 +661,8 @@ model Message {
   /// Removed automatically by the safety filter (e.g. sexual content). The body and attachments are wiped.
   moderatedAt      DateTime?
   moderationReason String?
+  /// Chosen by the sender's device so a retried send never makes a second copy.
+  clientId         String?
 
   createdAt DateTime @default(now())
 
@@ -666,6 +671,7 @@ model Message {
   reactions    MessageReaction[]
   hiddenFor    MessageHidden[]
 
+  @@unique([conversationId, clientId])
   @@index([conversationId, createdAt])
 }
 
@@ -957,14 +963,22 @@ model Category {
   featured    Boolean @default(false)
   sortOrder   Int     @default(100)
   status      String  @default("PUBLISHED")
+  /// Subcategories (events): the parent category. Top-level categories have none.
+  parentId    String?
+  coverImage  String?
+  /// Shown in Explore. A hidden category can still be chosen by staff.
+  visible     Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  parent      Category?  @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: Restrict)
+  children    Category[] @relation("CategoryChildren")
   activities  Activity[]
   places      Place[]
   experiences Experience[]
-  events      Event[]
+  events      Event[]    @relation("EventCategory")
+  subEvents   Event[]    @relation("EventSubcategory")
   tournaments Tournament[] @relation("TournamentGame")
   communities Community[]
   /// Games only: the Gaming Hub settings for this game.
@@ -976,6 +990,7 @@ model Category {
 
   @@unique([kind, slug])
   @@index([kind, status])
+  @@index([parentId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,6 +1078,7 @@ model Activity {
   country      Country?              @relation(fields: [countryId], references: [id], onDelete: SetNull)
   city         City?                 @relation(fields: [cityId], references: [id], onDelete: SetNull)
   participants ActivityParticipant[]
+  recaps       ActivityRecap[]
   sessions     ActivitySession[]
   community    Community?            @relation(fields: [communityId], references: [id], onDelete: SetNull)
 
@@ -1079,6 +1095,9 @@ model ActivityParticipant {
   /// REQUESTED | APPROVED | WAITLIST | DECLINED | CANCELLED
   status     String    @default("REQUESTED")
   decidedAt  DateTime?
+  /// Set only when attendance was verified (a checked-in pass, or the organiser confirmed it).
+  attendedAt     DateTime?
+  attendanceById String?
   createdAt  DateTime  @default(now())
 
   activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
@@ -1256,6 +1275,10 @@ model Event {
   slug                String    @unique
   title               String
   categoryId          String?
+  /// Optional subcategory; it must belong to the primary category.
+  subcategoryId       String?
+  /// JSON array of tag slugs (EVENT_TAG categories).
+  tags                String    @default("[]")
   summary             String?
   description         String
   /// ENHAKKORE | THIRD_PARTY
@@ -1288,7 +1311,8 @@ model Event {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  category      Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  category      Category?           @relation("EventCategory", fields: [categoryId], references: [id], onDelete: SetNull)
+  subcategory   Category?           @relation("EventSubcategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
   country       Country?            @relation(fields: [countryId], references: [id], onDelete: SetNull)
   city          City?               @relation(fields: [cityId], references: [id], onDelete: SetNull)
   tickets       EventTicket[]
@@ -3449,4 +3473,62 @@ model PublishReceipt {
   href        String?
   createdById String?
   createdAt   DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Activity Recaps — photos and short videos shared after an activity
+// ---------------------------------------------------------------------------
+
+model ActivityRecap {
+  id               String   @id @default(cuid())
+  activityId       String
+  userId           String
+  caption          String   @default("")
+  /// JSON array of { url, kind: IMAGE | VIDEO }.
+  media            String   @default("[]")
+  /// PUBLISHED | HIDDEN (by a moderator) | REMOVED (by the author)
+  status           String   @default("PUBLISHED")
+  /// Also shown in the activity's community, when it has one.
+  shareToCommunity Boolean  @default(true)
+  /// Chosen by the author's device so a retried publish never makes a second recap.
+  clientKey        String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  activity  Activity        @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  author    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions RecapReaction[]
+  comments  RecapComment[]
+
+  @@unique([userId, clientKey])
+  @@index([status, createdAt])
+  @@index([activityId, createdAt])
+  @@index([userId, createdAt])
+}
+
+model RecapReaction {
+  id        String   @id @default(cuid())
+  recapId   String
+  userId    String
+  emoji     String
+  createdAt DateTime @default(now())
+
+  recap ActivityRecap @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([recapId, userId, emoji])
+}
+
+model RecapComment {
+  id        String    @id @default(cuid())
+  recapId   String
+  userId    String
+  body      String
+  deletedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  recap ActivityRecap @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  author User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recapId, createdAt])
 }

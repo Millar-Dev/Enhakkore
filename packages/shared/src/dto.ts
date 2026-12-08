@@ -279,6 +279,8 @@ export interface DonationDto {
 
 export interface MessageDto {
   id: string;
+  /** The sender's own id for this message, when their device chose one. */
+  clientId?: string | null;
   body: string;
   kind: MessageKind;
   attachments: string[];

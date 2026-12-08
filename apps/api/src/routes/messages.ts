@@ -322,12 +322,23 @@ const sendSchema = z.object({
   kind: z.enum(['TEXT', 'IMAGE', 'VIDEO', 'DOCUMENT']).default('TEXT'),
   attachments: z.array(z.string().url().max(600)).max(6).default([]),
   replyToId: z.string().min(5).optional(),
+  /** Chosen by the sender's device; a retry with the same id returns the message already stored. */
+  clientId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
 });
 
 messagesRouter.post(
   '/:id/messages',
   route(async (req, res) => {
     const input = sendSchema.parse(req.body);
+    if (input.clientId) {
+      const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: req.params.id, clientId: input.clientId } }, include: { reactions: true } });
+      if (already) {
+        if (already.userId !== req.auth!.id) throw ApiError.conflict('Send it again.');
+        const replies = new Map<string, MessageRow>();
+        if (already.replyToId) { const reply = await prisma.message.findUnique({ where: { id: already.replyToId } }); if (reply) replies.set(reply.id, reply); }
+        return res.status(200).json({ ...view(already, req.auth!.id, replies), clientId: already.clientId, replayed: true });
+      }
+    }
     if (input.kind === 'TEXT' && !input.body) throw ApiError.badRequest('Write a message.');
     if (input.kind !== 'TEXT' && input.attachments.length === 0) throw ApiError.badRequest('Attach the file first.');
     const { conversation, me, other } = await loadDirect(req.params.id, req.auth!.id);
@@ -356,21 +367,30 @@ messagesRouter.post(
         attachments: input.attachments.length ? encryptText(JSON.stringify(input.attachments)) : '[]',
         encrypted: true,
         replyToId: input.replyToId ?? null,
+        clientId: input.clientId ?? null,
       },
       include: { reactions: true },
+    }).catch(async (error) => {
+      // The same send arrived twice at the same moment: return the stored one.
+      if ((error as { code?: string }).code === 'P2002' && input.clientId) {
+        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { reactions: true } });
+      }
+      throw error;
     });
-    await prisma.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: now } });
-    await prisma.conversationMember.updateMany({ where: { conversationId: conversation.id }, data: { archivedAt: null } });
-    await prisma.conversationMember.update({ where: { id: me.id }, data: { lastReadAt: now } });
+    const [, , , reply] = await Promise.all([
+      prisma.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: now } }),
+      prisma.conversationMember.updateMany({ where: { conversationId: conversation.id, archivedAt: { not: null } }, data: { archivedAt: null } }),
+      prisma.conversationMember.update({ where: { id: me.id }, data: { lastReadAt: now } }),
+      input.replyToId ? prisma.message.findUnique({ where: { id: input.replyToId } }) : Promise.resolve(null),
+    ]);
     const replies = new Map<string, MessageRow>();
-    if (input.replyToId) {
-      const reply = await prisma.message.findUnique({ where: { id: input.replyToId } });
-      if (reply) replies.set(reply.id, reply);
-    }
-    const dto = view(message, req.auth!.id, replies);
+    if (reply) replies.set(reply.id, reply);
+    const dto = { ...view(message, req.auth!.id, replies), clientId: message.clientId };
     broadcastMessage(conversation.id, { ...dto, mine: false } as never);
+    res.status(201).json(dto);
+    // After the reply: the notification never holds up the sender.
     // One notification per unread stretch: nothing more until they read the conversation.
-    if (!other.muted) {
+    if (!other.muted) void (async () => {
       const pending = conversation.requestStatus === 'PENDING';
       const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { username: true, avatarUrl: true } });
       await notify({
@@ -382,8 +402,7 @@ messagesRouter.post(
         dedupeKey: `dm:${conversation.id}:${other.lastReadAt?.getTime() ?? 0}`,
         push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },
       });
-    }
-    res.status(201).json(dto);
+    })().catch((error) => console.error('[messages] notify failed', error));
   }),
 );
 

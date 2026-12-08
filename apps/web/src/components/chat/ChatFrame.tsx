@@ -187,7 +187,7 @@ export function nameColour(name: string) {
 }
 
 /** One message bubble: mine on the right in soft pink with ticks, others on the left in white with a coloured name and their picture. */
-export function Bubble({ mine, author, authorName, avatar, time, children, onTap, onAuthorTap, selected, tone, footer }: { mine: boolean; author?: ReactNode; authorName?: string; avatar?: ReactNode; time: string; children: ReactNode; onTap?: () => void; onAuthorTap?: () => void; selected?: boolean; tone?: 'announcement'; footer?: ReactNode }) {
+export function Bubble({ mine, author, authorName, avatar, time, children, onTap, onAuthorTap, selected, tone, footer, status }: { mine: boolean; author?: ReactNode; authorName?: string; avatar?: ReactNode; time: string; children: ReactNode; onTap?: () => void; onAuthorTap?: () => void; selected?: boolean; tone?: 'announcement'; footer?: ReactNode; status?: 'sending' | 'failed' | 'read' }) {
   return (
     <div className={`mb-2 flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
       {!mine && avatar !== undefined && (onAuthorTap ? <button type="button" onClick={onAuthorTap} aria-label={`About ${authorName ?? 'this member'}`} className="mb-0.5 shrink-0 rounded-full">{avatar}</button> : <span className="mb-0.5 shrink-0">{avatar}</span>)}
@@ -206,7 +206,11 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
         <div className="whitespace-pre-line [overflow-wrap:anywhere]">{children}</div>
         <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#c2185b]' : 'text-[#8a8a8a]'}`}>
           {time}
-          {mine && <svg width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent"><path d="m1 6 3 3 6-7M6 8l1 1 6-7" /></svg>}
+          {mine && status === 'sending' && <svg data-status="sending" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-label="Sending"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg>}
+          {mine && status === 'failed' && <span data-status="failed" className="font-bold text-[#c62828]">Not sent</span>}
+          {/* One tick: stored on the server. Two: read — shown only where read receipts are really tracked. */}
+          {mine && !status && <svg data-status="sent" width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent"><path d="m1.5 6 3 3 6-7" /></svg>}
+          {mine && status === 'read' && <svg data-status="read" width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Read"><path d="m1 6 3 3 6-7M6 8l1 1 6-7" /></svg>}
         </p>
         {footer}
       </div>
@@ -225,4 +229,34 @@ export function dayLabel(iso: string) {
 }
 export function DayDivider({ iso }: { iso: string }) {
   return <p className="my-3 text-center"><span className="rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#333] shadow-sm">{dayLabel(iso)}</span></p>;
+}
+
+/**
+ * Messages still on their way from this device: shown at once with a small
+ * clock, or "Not sent" with Retry and Delete when sending failed.
+ */
+export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientId: string; body: string; kind: string; attachments: string[]; createdAt: string; status: 'sending' | 'failed'; error?: string | null; replyPreview?: string | null }[]; onRetry: (clientId: string) => void; onDiscard: (clientId: string) => void }) {
+  return (
+    <>
+      {items.map((item) => (
+        <div key={item.clientId} data-testid="pending-message" data-state={item.status}>
+          <Bubble mine time={clock(item.createdAt)} status={item.status}>
+            {item.replyPreview && <span className="mb-1 block truncate rounded-lg border-l-4 border-[#E31C5F] bg-white/50 px-2 py-1 text-xs text-[#444]">{item.replyPreview}</span>}
+            {item.attachments.length > 0 && item.kind === 'IMAGE' ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={item.attachments[0]} alt="" className="mb-1 max-h-72 max-w-full rounded-xl opacity-80" />
+            ) : item.attachments.length > 0 ? <span className="mb-1 block text-sm">{item.kind === 'VIDEO' ? '🎬' : item.kind === 'VOICE' ? '🎤' : '📄'} {item.kind.toLowerCase()}</span> : null}
+            {item.body}
+          </Bubble>
+          {item.status === 'failed' && (
+            <p className="-mt-1 mb-2 flex items-center justify-end gap-3 pr-1 text-xs">
+              <span className="text-[#c62828]">{item.error ?? 'Not sent.'}</span>
+              <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-[#E31C5F] px-3 font-bold text-white">Retry</button>
+              <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-[#555] underline">Delete</button>
+            </p>
+          )}
+        </div>
+      ))}
+    </>
+  );
 }
