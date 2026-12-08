@@ -185,17 +185,53 @@ ccExperiencesRouter.get(
   }),
 );
 
+/** Puts a staff message into the community's conversation, so members see it in Chats. */
+async function postToCommunityChat(community: { id: string; name: string }, userId: string, body: string, kind: 'TEXT' | 'ANNOUNCEMENT', attachments: string[] = []) {
+  const subject = { subjectType: 'COMMUNITY', subjectId: community.id };
+  const conv = (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ?? (await prisma.conversation.create({ data: { ...subject, title: community.name, kind: 'GROUP' } }));
+  const message = await prisma.message.create({ data: { conversationId: conv.id, userId, kind, body, attachments: JSON.stringify(attachments) } });
+  await prisma.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } });
+  return message;
+}
+
+/** One publish per composer draft: a repeated request returns what was already made. */
+async function receiptFor(kind: string, key: unknown) {
+  if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{8,80}$/.test(key)) return { key: null, existing: null };
+  const full = `${kind}:${key}`;
+  return { key: full, existing: await prisma.publishReceipt.findUnique({ where: { key: full } }) };
+}
+
 ccExperiencesRouter.post(
   '/communities/:id/announcements',
   route(async (req, res) => {
     assertPermission(req, 'communities.edit');
-    const input = z.object({ title: z.string().trim().min(3).max(160), body: z.string().trim().min(3).max(4000) }).parse(req.body);
+    const input = z.object({ title: z.string().trim().min(3).max(160), body: z.string().trim().min(3).max(4000), publishKey: z.string().optional() }).parse(req.body);
+    const receipt = await receiptFor('announcement', input.publishKey);
+    if (receipt.existing) return void res.status(200).json({ id: receipt.existing.recordId, replayed: true });
     const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
     const announcement = await prisma.communityAnnouncement.create({ data: { communityId: community.id, authorId: req.auth!.id, title: input.title, body: input.body } });
+    if (receipt.key) await prisma.publishReceipt.create({ data: { key: receipt.key, kind: 'announcement', recordId: announcement.id, createdById: req.auth!.id, href: `/experiences/communities/${community.slug}` } }).catch(() => undefined);
+    await postToCommunityChat(community, req.auth!.id, `📣 ${input.title}\n${input.body}`, 'ANNOUNCEMENT');
     const members = await prisma.communityMember.findMany({ where: { communityId: community.id, status: 'ACTIVE' }, select: { userId: true } });
     await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${community.name}: ${input.title}`, body: input.body.slice(0, 160), link: `/experiences/communities/${community.slug}` });
     await audit(req, { action: 'create', entityType: 'communities', entityId: community.id, summary: `Announcement in ${community.name}: ${input.title}` });
     res.status(201).json(announcement);
+  }),
+);
+
+/** A post from the Enhakkore team in a community's conversation (text, with optional photos or videos). */
+ccExperiencesRouter.post(
+  '/communities/:id/posts',
+  route(async (req, res) => {
+    assertPermission(req, 'communities.edit');
+    const input = z.object({ body: z.string().trim().min(1).max(4000), attachments: z.array(z.string().url().max(2000)).max(10).default([]), publishKey: z.string().optional() }).parse(req.body);
+    const receipt = await receiptFor('community-post', input.publishKey);
+    if (receipt.existing) return void res.status(200).json({ id: receipt.existing.recordId, replayed: true });
+    const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
+    const message = await postToCommunityChat(community, req.auth!.id, input.body, 'TEXT', input.attachments);
+    if (receipt.key) await prisma.publishReceipt.create({ data: { key: receipt.key, kind: 'community-post', recordId: message.id, createdById: req.auth!.id, href: `/experiences/communities/${community.slug}` } }).catch(() => undefined);
+    await audit(req, { action: 'create', entityType: 'communities', entityId: community.id, summary: `Post in ${community.name}` });
+    res.status(201).json({ id: message.id });
   }),
 );
 

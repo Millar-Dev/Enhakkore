@@ -27,16 +27,17 @@ function visible(field: FieldDef, values: Record<string, any>): boolean {
  * the action bar stays at the bottom of a phone screen, and destructive or
  * sensitive actions always ask first.
  */
-export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: string }) {
+export function ResourceForm({ resource, id, only, preset, publishKey }: { resource: ResourceDef; id?: string; only?: string[]; preset?: Record<string, any>; publishKey?: string }) {
   const router = useRouter();
   const { user } = useSession();
-  const [values, setValues] = useState<Record<string, any> | null>(id ? null : defaults(resource));
+  const [values, setValues] = useState<Record<string, any> | null>(id ? null : { ...defaults(resource), ...preset });
   const [row, setRow] = useState<Record<string, any> | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [duplicateOf, setDuplicateOf] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -76,7 +77,7 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
     setBusy(true);
     setErrors({});
     setMessage(null);
-    const body = { values: { ...values, ...override }, ...(resource.sensitive ? { confirm: true } : {}) };
+    const body = { values: { ...values, ...override }, ...(resource.sensitive ? { confirm: true } : {}), ...(!id && publishKey ? { publishKey } : {}) };
     try {
       if (id) {
         await api.patch(`/cc/r/${resource.key}/${id}`, body);
@@ -88,7 +89,10 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
         router.replace(`/admin/r/${resource.key}/${created.id}?saved=1`);
       }
     } catch (caught) {
-      if (caught instanceof ApiError) {
+      if (caught instanceof ApiError && caught.code === 'duplicate' && caught.fields.existingId) {
+        setMessage({ tone: 'error', text: caught.message });
+        setDuplicateOf(caught.fields.existingId);
+      } else if (caught instanceof ApiError) {
         setErrors(caught.fields);
         const first = Object.keys(caught.fields)[0];
         setMessage({ tone: 'error', text: first ? `${caught.message} (${Object.keys(caught.fields).length} to fix)` : caught.message });
@@ -156,7 +160,7 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
       <div className="grid gap-5 pb-28 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-5">
           {sections.map((section) => {
-            const fields = resource.fields.filter((field) => (field.section ?? 'Details') === section && field.name !== statusFieldName && visible(field, values));
+            const fields = resource.fields.filter((field) => (field.section ?? 'Details') === section && field.name !== statusFieldName && (!only || only.includes(field.name)) && visible(field, values));
             if (fields.length === 0) return null;
             return (
               <Panel key={section} title={section}>
@@ -236,7 +240,7 @@ export function ResourceForm({ resource, id }: { resource: ResourceDef; id?: str
       <div className="kb-hide fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 px-3 py-3 backdrop-blur lg:left-64">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 text-sm">
-            {message ? <span className={message.tone === 'ok' ? 'font-semibold text-safari-700' : 'font-semibold text-danger'}>{message.text}</span> : dirty ? <span className="text-warning">Unsaved changes</span> : <Link href={`/admin/r/${resource.key}`} className="text-ink-muted">← All {resource.plural.toLowerCase()}</Link>}
+            {message ? <span className={message.tone === 'ok' ? 'font-semibold text-safari-700' : 'font-semibold text-danger'}>{message.text}{duplicateOf ? <> <Link href={`/admin/r/${resource.key}/${duplicateOf}`} className="underline" data-testid="open-existing">Open the existing listing</Link></> : null}</span> : dirty ? <span className="text-warning">Unsaved changes</span> : <Link href={`/admin/r/${resource.key}`} className="text-ink-muted">← All {resource.plural.toLowerCase()}</Link>}
           </div>
           <div className="flex gap-2">
             <button type="button" className={btn.secondary} disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : id ? 'Save' : statusFieldName ? 'Save as draft' : 'Save'}</button>

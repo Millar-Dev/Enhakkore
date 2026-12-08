@@ -24,7 +24,7 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
 
   if (error instanceof ApiError) {
     // Field-level problems from the admin forms, shaped like a ZodError's.
-    if (error.code === 'validation_error' && error.details && typeof error.details === 'object') {
+    if ((error.code === 'validation_error' || error.code === 'duplicate') && error.details && typeof error.details === 'object') {
       return res.status(error.status).json({
         error: { code: error.code, message: error.message, fields: error.details },
       });

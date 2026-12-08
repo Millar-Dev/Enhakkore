@@ -29,6 +29,7 @@ export const MENU: MenuGroup[] = [
     title: 'Today',
     items: [
       { href: '/admin', label: 'Website overview', permission: '', keywords: 'dashboard home alerts' },
+      { href: '/admin/publish', label: 'Publish content (one composer for everything)', permission: '', keywords: 'publish post create compose new experience business showcase visit vlog video activity event announcement community post impact wsc travel update predictions draft' },
       { href: '/admin/enquiries', label: 'All enquiries', permission: 'enquiries.view', keywords: 'messages support contact requests' },
       { href: '/admin/enquiries?type=ROOM', label: 'Hotel enquiries', permission: 'enquiries.view', keywords: 'rooms stays accommodation booking' },
       { href: '/admin/enquiries?type=TABLE', label: 'Restaurant reservations', permission: 'enquiries.view', keywords: 'table booking dining' },

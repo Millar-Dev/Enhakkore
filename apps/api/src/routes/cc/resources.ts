@@ -205,13 +205,52 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null): 
   return record;
 }
 
+/** Same business, same place: a listing with this exact name in this city (or country) already exists. */
+async function duplicatePlace(input: Row): Promise<Row | null> {
+  const name = typeof input.name === 'string' ? input.name.trim().toLowerCase().replace(/\s+/g, ' ') : '';
+  if (!name) return null;
+  // Within a city every name is compared (case and spacing ignored); for a whole
+  // country, case variants narrow the search first.
+  const raw = String(input.name).trim().replace(/\s+/g, ' ');
+  const title = raw.toLowerCase().replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+  const where: Row = {};
+  if (input.cityId) where.cityId = String(input.cityId);
+  else {
+    if (input.countryId) where.countryId = String(input.countryId);
+    where.OR = [...new Set([raw, raw.toLowerCase(), raw.toUpperCase(), title])].map((v) => ({ name: textContains(v) }));
+  }
+  const candidates = await prisma.place.findMany({ where, select: { id: true, name: true, slug: true, status: true }, take: 5000 });
+  return candidates.find((row) => row.name.trim().toLowerCase().replace(/\s+/g, ' ') === name) ?? null;
+}
+
+const PUBLISH_KEY = /^[A-Za-z0-9_-]{8,80}$/;
+
 resourcesRouter.post(
   '/:resource',
   route(async (req, res) => {
     const resource = resolve(req);
     assertPermission(req, `${resource.permission}.create`);
     requireConfirmation(req, resource);
+    // Idempotent publishing: the composer sends one key per draft, so a double
+    // tap or a retried request returns the record already made instead of a copy.
+    const publishKey = typeof req.body?.publishKey === 'string' && PUBLISH_KEY.test(req.body.publishKey) ? `${resource.key}:${req.body.publishKey}` : null;
+    if (publishKey) {
+      const receipt = await prisma.publishReceipt.findUnique({ where: { key: publishKey } });
+      if (receipt) {
+        const existing = await delegate(resource).findUnique({ where: { id: receipt.recordId } });
+        if (existing) return void res.status(200).json({ id: existing.id, row: await adminRow(resource, existing), replayed: true });
+      }
+    }
+    if (resource.key === 'places' && req.body?.allowDuplicate !== true) {
+      const clash = await duplicatePlace((req.body?.values ?? req.body ?? {}) as Row);
+      if (clash) throw new ApiError(409, `“${clash.name}” is already listed here. Edit that listing instead of adding a copy.`, 'duplicate', { name: 'Already listed.', existingId: clash.id });
+    }
     const record = await save(req, resource, null);
+    if (publishKey) {
+      await prisma.publishReceipt
+        .create({ data: { key: publishKey, kind: resource.key, recordId: record.id, createdById: req.auth?.id ?? null, href: resource.publicPath ? resource.publicPath.replace('{slug}', record.slug ?? '').replace('{id}', record.id) : null } })
+        .catch(() => undefined);
+    }
     res.status(201).json({ id: record.id, row: await adminRow(resource, record) });
   }),
 );
