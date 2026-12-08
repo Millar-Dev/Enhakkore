@@ -13,6 +13,8 @@ interface NotifyInput {
   dedupeKey?: string | null;
   /** How the phone shows it, like a messaging app: the sender's name and profile picture. */
   push?: { title?: string; icon?: string | null };
+  /** Told how many devices accepted the push (0 when none, or when push is off or held back). */
+  onPush?: (accepted: number) => void;
 }
 
 interface Prefs {
@@ -66,8 +68,9 @@ async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<Notif
   const pushOn = recipient.prefs.channels?.push !== false;
   const essential = !optionalKey(input.type);
   if (pushOn && (essential || !inQuietHours(recipient.prefs))) {
-    await sendPush(recipient.id, { title: input.push?.title ?? input.title, body: input.body, link: input.link, tag: notificationId, icon: input.push?.icon ?? null }).catch(() => undefined);
-  }
+    const sent = await sendPush(recipient.id, { title: input.push?.title ?? input.title, body: input.body, link: input.link, tag: notificationId, icon: input.push?.icon ?? null }).catch(() => ({ accepted: 0 }));
+    input.onPush?.(sent?.accepted ?? 0);
+  } else input.onPush?.(0);
 }
 
 export async function notify(input: NotifyInput) {

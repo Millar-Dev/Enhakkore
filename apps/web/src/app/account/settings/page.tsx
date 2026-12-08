@@ -7,12 +7,6 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-const NEARBY = [
-  { value: 'OFF', label: 'Off', body: 'Nobody can discover you nearby. This is the default.' },
-  { value: 'M4', label: 'Very close (about 4 m)', body: 'Only people right next to you — the same table or queue.' },
-  { value: 'M10', label: 'Close (about 10 m)', body: 'People in the same room or a small venue.' },
-];
-
 function PrivacySwitches() {
   const [state, setState] = useState<{ readReceipts: boolean; friendLocation: boolean } | null>(null);
   useEffect(() => {
@@ -93,26 +87,7 @@ export default function SettingsPage() {
   const { user, refresh } = useSession();
   const [password, setPassword] = useState({ current: '', next: '' });
   const [pwMessage, setPwMessage] = useState<string | null>(null);
-  const [nearby, setNearby] = useState('OFF');
-  const [message, setMessage] = useState<string | null>(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (!user || ready) return;
-    setNearby(user.nearbyMode ?? 'OFF');
-    setReady(true);
-  }, [user, ready]);
-
-  async function saveNearby(mode: string) {
-    setNearby(mode);
-    try {
-      await api.put('/me/nearby', { mode });
-      setMessage(mode === 'OFF' ? 'Nearby is off.' : 'Preference saved. Nearby discovery will use it once the Enhakkore mobile app is available.');
-      void refresh();
-    } catch (caught) {
-      setMessage(caught instanceof ApiError ? caught.message : 'Could not save.');
-    }
-  }
+  const [message] = useState<string | null>(null);
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Settings">
@@ -131,18 +106,8 @@ export default function SettingsPage() {
 
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-lg font-bold text-ink">Enhakkore Nearby</h2>
-          <p className="mt-1 text-sm text-ink-muted">Meet members who are physically near you — only when both of you have switched it on. Your exact location is never shown.</p>
-          <div className="mt-4 rounded-xl border border-[#e2c47a] bg-[#fff8e6] p-3 text-sm text-ink-soft">
-            <strong>Not working yet on the website.</strong> Telling 4 metres from 10 metres needs short-range Bluetooth between phones, which web browsers do not allow. GPS is not accurate enough for this. Nearby will work in the Enhakkore mobile app; your choice here is saved for it.
-          </div>
-          <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Nearby">
-            {NEARBY.map((option) => (
-              <label key={option.value} className={`flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3 ${nearby === option.value ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
-                <input type="radio" name="nearby" value={option.value} checked={nearby === option.value} onChange={() => saveNearby(option.value)} className="mt-1" />
-                <span><span className="block text-sm font-semibold text-ink">{option.label}</span><span className="text-xs text-ink-muted">{option.body}</span></span>
-              </label>
-            ))}
-          </div>
+          <p className="mt-1 text-sm text-ink-muted">Discover members around you — only when both of you have switched it on. Off by default. Your exact location is never shown.</p>
+          <Link href="/account/nearby" className="mt-3 inline-flex h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">Nearby settings ›</Link>
         </section>
 
         <section id="security" className="scroll-mt-24 rounded-2xl border border-line bg-white p-5">

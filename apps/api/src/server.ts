@@ -7,6 +7,7 @@ import { prisma } from './lib/prisma';
 import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
 import { startJobs } from './services/jobs';
+import { startNearbyCleanup } from './services/nearby';
 import { startAutoImport } from './services/placesAutoImport';
 import { logSportsStatus } from './services/liveSports';
 import { startMatchReminders } from './services/matchReminders';
@@ -22,6 +23,8 @@ const server = http.createServer(app);
 attachRealtime(server);
 if (env.nodeEnv !== 'test') {
   startJobs();
+  // Enhakkore Nearby: positions expire within minutes; this deletes them.
+  startNearbyCleanup();
   startMatchReminders();
   startLiveFeed();
   startPredictionChecks();

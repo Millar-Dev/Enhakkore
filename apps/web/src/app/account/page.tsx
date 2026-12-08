@@ -21,6 +21,7 @@ export default function AccountHome() {
   const [applications, setApplications] = useState<Application[] | null>(null);
   const [unread, setUnread] = useState(0);
   const [pendingRequests, setPendingRequests] = useState(0);
+  const [nearby, setNearby] = useState<string | null>(null);
   useEffect(() => {
     api.get<Application[]>('/community/applications').then(setApplications).catch(() => setApplications([]));
     api
@@ -28,6 +29,11 @@ export default function AccountHome() {
       .then((data) => setUnread(data.unread ?? data.items.filter((item) => !item.read).length))
       .catch(() => undefined);
     api.get<{ counts: { pending: number } }>('/account/requests').then((data) => setPendingRequests(data.counts.pending)).catch(() => undefined);
+    // Enhakkore Nearby status for the menu: Off, Active, Paused, Invisible or Location needed.
+    api.get<{ eligible: boolean; settings: { status: string; invisible: boolean; locationPermission: string } }>('/nearby').then((n) => {
+      const st = n.settings;
+      setNearby(!n.eligible || st.status === 'OFF' ? 'Off' : st.status === 'PAUSED' ? 'Paused' : st.invisible ? 'Invisible' : st.locationPermission === 'DENIED' ? 'Location needed' : 'Active');
+    }).catch(() => undefined);
   }, []);
 
   /** The Account Centre, in groups — counts only where they are real. */
@@ -63,6 +69,12 @@ export default function AccountHome() {
       title: 'Notifications',
       items: [
         { href: '/account/notifications', label: 'My notifications', icon: '🔔', body: 'Updates, requests, activity and notification settings.', count: unread },
+      ],
+    },
+    {
+      title: 'Enhakkore Nearby',
+      items: [
+        { href: '/account/nearby', label: 'Nearby', icon: '📍', body: 'Discover members around you who also turned Nearby on.', badge: nearby ? `Nearby is ${nearby}` : undefined },
       ],
     },
     {

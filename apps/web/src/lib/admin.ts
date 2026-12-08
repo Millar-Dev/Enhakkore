@@ -112,6 +112,7 @@ export const MENU: MenuGroup[] = [
       { href: '/admin/notifications', label: 'Notification delivery', permission: 'enquiries.view', keywords: 'whatsapp email delivery sent failed' },
       { href: '/admin/settings?group=contact', label: 'Contacts & social', permission: 'settings.view', keywords: 'whatsapp phone instagram tiktok email address' },
       { href: '/admin/settings', label: 'Website settings', permission: 'settings.view', keywords: 'brand logo seo legal terms privacy navigation menu' },
+      { href: '/admin/nearby', label: 'Enhakkore Nearby', permission: 'settings.view', keywords: 'nearby location proximity radius distance safety minors notifications' },
       { href: '/admin/settings?group=legal', label: 'Policies', permission: 'settings.view', keywords: 'terms privacy cookie gaming donation partner legal' },
       { href: '/admin/security', label: 'Security & audit', permission: 'security.view', keywords: 'sessions logins history log' },
       { href: '/admin/help', label: 'Help & manual', permission: '', keywords: 'manual guide instructions how to help pdf' },

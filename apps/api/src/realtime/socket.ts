@@ -131,3 +131,8 @@ export function watchedSportsRooms(): string[] {
 export function emitSports(roomName: string, event: string, payload: unknown) {
   io?.of('/sports').to(roomName).emit(event, payload);
 }
+
+/** Sends an event to every signed-in device of one member (their personal room). Carries no location. */
+export function emitToUser(userId: string, event: string, payload: unknown) {
+  io?.to(userRoom(userId)).emit(event, payload);
+}

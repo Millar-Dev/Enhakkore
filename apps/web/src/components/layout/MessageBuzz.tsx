@@ -46,6 +46,8 @@ export function MessageBuzz() {
         if (!live) return;
         const s = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
         s.on('inbox:changed', changed);
+        // Enhakkore Nearby: a match started or ended; the Nearby card refreshes.
+        s.on('nearby:changed', () => window.dispatchEvent(new Event('enh:nearby-changed')));
         socket = s;
       }).catch(() => undefined);
     }

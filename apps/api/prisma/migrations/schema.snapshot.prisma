@@ -96,6 +96,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   adminRole            AdminRole?              @relation(fields: [adminRoleId], references: [id], onDelete: SetNull)
+  nearbyPreference     NearbyPreference?
+  nearbyLocation       NearbyLocation?
   sessions             Session[]
   connectionsSent      Connection[]            @relation("ConnectionRequester")
   connectionsReceived  Connection[]            @relation("ConnectionAddressee")
@@ -3531,4 +3533,78 @@ model RecapComment {
   author User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([recapId, createdAt])
+}
+
+/// Enhakkore Nearby: the member's own choices. Off unless they turn it on.
+model NearbyPreference {
+  userId               String   @id
+  /// OFF | ACTIVE | PAUSED
+  status               String   @default("OFF")
+  /// Invisible: not shown to anyone (and, as discovery is mutual, sees no one) until switched back.
+  invisible            Boolean  @default(false)
+  /// Check automatically while the site is open (otherwise only when Nearby is opened).
+  autoDetect           Boolean  @default(true)
+  radiusM              Int      @default(250)
+  notify               Boolean  @default(true)
+  sharedInterestAlerts Boolean  @default(true)
+  showPhoto            Boolean  @default(true)
+  showUsername         Boolean  @default(true)
+  showInterests        Boolean  @default(true)
+  consentVersion       String?
+  consentAt            DateTime?
+  /// What the browser last reported: GRANTED | DENIED | PROMPT | UNSUPPORTED | UNKNOWN
+  locationPermission   String   @default("UNKNOWN")
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// The latest position of a member with Nearby on, kept for minutes only. One row per member,
+/// overwritten on every update (no history) and deleted when it expires or Nearby is paused or off.
+/// Never returned to any member or shown to staff.
+model NearbyLocation {
+  userId    String   @id
+  lat       Float
+  lng       Float
+  accuracyM Int
+  updatedAt DateTime
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([lat, lng])
+  @@index([expiresAt])
+}
+
+/// Two members currently (or recently) within range of each other. No coordinates are kept.
+model NearbyMatch {
+  id             String    @id @default(cuid())
+  /// The pair, lower id first.
+  userAId        String
+  userBId        String
+  /// NEAR | LEFT
+  status         String    @default("NEAR")
+  /// LT250 | LT500 | LT1000 | NEARBY (when accuracy does not allow a band)
+  band           String    @default("NEARBY")
+  enteredAt      DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  leftAt         DateTime?
+  lastNotifiedAt DateTime?
+  dismissedByA   DateTime?
+  dismissedByB   DateTime?
+
+  @@unique([userAId, userBId])
+  @@index([userAId, status])
+  @@index([userBId, status])
+  @@index([status, lastSeenAt])
+}
+
+/// Daily totals for the Nearby admin page (counts only, never who or where).
+model NearbyStat {
+  day   String
+  key   String
+  count Int    @default(0)
+
+  @@id([day, key])
 }
