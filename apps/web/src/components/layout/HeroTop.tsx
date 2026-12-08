@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useState, type ReactNode } from 'react';
+import Image from 'next/image';
 import { AppBar } from './AppBar';
+
+/** Photos the image service may resize: our own files and the hosts allowed in next.config. */
+function optimisable(src: string): boolean {
+  if (src.startsWith('/')) return true;
+  try { return ['images.unsplash.com', 'res.cloudinary.com'].includes(new URL(src).hostname); } catch { return false; }
+}
 
 export interface HeroSlide {
   src: string;
@@ -51,18 +58,20 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
   return (
     <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#1a0f12] md:h-[30rem]" data-testid={testId}>
       {slides.map((slide, i) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={slide.src}
-          src={slide.src}
-          alt={i === index ? slide.alt : ''}
-          aria-hidden={i !== index}
-          loading={i === 0 ? 'eager' : 'lazy'}
-          fetchPriority={i === 0 ? 'high' : 'auto'}
-          decoding="async"
-          className={`absolute inset-y-0 left-0 h-full object-cover transition-opacity duration-1000 ${slide.shiftRight ? 'w-[140%] max-w-none md:w-full' : 'w-full'} ${i === index ? 'opacity-100' : 'opacity-0'}`}
-          style={{ objectPosition: slide.focus ?? '50% 50%' }}
-        />
+        <span key={slide.src} aria-hidden={i !== index} className={`absolute inset-y-0 left-0 transition-opacity duration-1000 ${slide.shiftRight ? 'w-[140%] md:w-full' : 'w-full'} ${i === index ? 'opacity-100' : 'opacity-0'}`}>
+          {/* Resized for the screen and served as AVIF/WebP; the first photo loads before anything else. */}
+          <Image
+            src={slide.src}
+            alt={i === index ? slide.alt : ''}
+            fill
+            priority={i === 0}
+            sizes={slide.shiftRight ? '(min-width: 768px) 100vw, 140vw' : '100vw'}
+            quality={70}
+            unoptimized={!optimisable(slide.src)}
+            className="object-cover"
+            style={{ objectPosition: slide.focus ?? '50% 50%' }}
+          />
+        </span>
       ))}
       {/* Shade for the header and the headline, then a pink glow fading into the page. */}
       <span className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-transparent" aria-hidden />

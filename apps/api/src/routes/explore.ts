@@ -15,6 +15,30 @@ import { googleEnabled } from '../services/googlePlaces';
  */
 export const explorePublic = Router();
 
+/**
+ * The same public answer for 20 seconds: Explore and Experiences are opened by
+ * many people with the same filters, and these lists read the same for every
+ * visitor (nothing here depends on who is asking). A newly published item
+ * appears within 20 seconds. Off in tests, which publish and read straight away.
+ */
+const SHARED_TTL = 20_000;
+const shared = new Map<string, { at: number; body: unknown }>();
+explorePublic.use(['/xp/explore', '/xp/showcase'], (req, res, next) => {
+  if (req.method !== 'GET' || process.env.NODE_ENV === 'test' || process.env.VITEST) return next();
+  const key = req.originalUrl;
+  const hit = shared.get(key);
+  if (hit && Date.now() - hit.at < SHARED_TTL) { res.json(hit.body); return; }
+  const send = res.json.bind(res);
+  res.json = (body: unknown) => {
+    if (res.statusCode === 200) {
+      if (shared.size > 500) shared.clear();
+      shared.set(key, { at: Date.now(), body });
+    }
+    return send(body);
+  };
+  next();
+});
+
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined);
 const ACTIVE_ACTIVITY = ['PUBLISHED', 'FULL', 'PAUSED'];
 const PAGE = 24;

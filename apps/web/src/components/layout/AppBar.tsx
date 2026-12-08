@@ -5,7 +5,6 @@ import { BackLink } from '@/components/ui/BackLink';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
-import { OriginalLogo, WscLogo } from '@/components/site/BrandLogo';
 
 /**
  * The app's top bar (Experiences, Chats): back, title, and icons for
@@ -27,12 +26,10 @@ export function AppBar({ title, back, actions, transparent = false, brand = fals
           <BackLink fallback={typeof back === 'string' ? back : '/experiences'} className={icon}><Chevron /></BackLink>
         ) : <span className="w-2" />}
         {brand ? (
-          // The two official logos together, as supplied (never redrawn).
-          <Link href="/" aria-label="Enhakkore — Explore" className="flex min-w-0 flex-1 items-center" data-testid="app-brand">
-            <span className={`flex items-center gap-2 ${hero ? 'rounded-full bg-white/90 px-3 py-1 shadow-[0_6px_18px_-8px_rgba(0,0,0,0.5)]' : ''}`}>
-            <OriginalLogo src="/partners/enhakkore-mark.webp" height={30} alt="Enhakkore" priority />
-            <span className="h-6 w-px bg-[#e3e6ec]" aria-hidden />
-            <WscLogo height={28} />
+          // The brand as plain text, so it sits on the photo or the bar with no box behind it.
+          <Link href="/" aria-label="Enhakkore | WSC — Explore" className="flex min-w-0 flex-1 items-center pl-1" data-testid="app-brand">
+            <span className={`truncate text-[1.45rem] font-black italic leading-none tracking-tight ${hero || transparent ? 'text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.45)]' : 'text-[#222]'}`}>
+              Enhakkore <span className={hero || transparent ? 'text-white/70' : 'text-[#E31C5F]'} aria-hidden>|</span> WSC
             </span>
             {title && <span className="sr-only">{title}</span>}
           </Link>

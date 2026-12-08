@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { readCache, writeCache } from '@/lib/cache';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
@@ -50,7 +51,11 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
   const effectiveCountry = country === 'ALL' ? '' : country;
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
-  useEffect(() => { void api.get<{ code: string; name: string }[]>('/public/countries').then((r) => setCountries(r.map((c) => ({ code: c.code, name: c.name })))).catch(() => undefined); }, []);
+  useEffect(() => {
+    const cached = readCache<{ code: string; name: string }[]>('countries');
+    if (cached) setCountries(cached);
+    void api.get<{ code: string; name: string }[]>('/public/countries').then((r) => { const list = r.map((c) => ({ code: c.code, name: c.name })); setCountries(list); writeCache('countries', list); }).catch(() => undefined);
+  }, []);
 
   const [show, setShow] = useState<Showcase | null>(null);
   const [items, setItems] = useState<PlaceCard[] | null>(null);
@@ -76,12 +81,20 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
     let live = true;
     setError(null);
     const c: Record<string, string> = effectiveCountry ? { country: effectiveCountry } : {};
-    void api.get<Showcase>(`/public/xp/showcase?${new URLSearchParams(c)}`).then((r) => live && setShow(r)).catch(() => live && setShow({ country: null, sections: [], visits: [], videos: [] }));
-    setItems(null);
+    // Show what this device saw last time at once; the live answer replaces it.
+    const showKey = `xp-show:${effectiveCountry}`;
+    const listQuery = new URLSearchParams({ ...c, ...(section ? { section } : {}), ...(q ? { q } : {}), pageSize: String(PAGE), page: '1', sort: 'recent' }).toString();
+    const listKey = `xp-places:${listQuery}`;
+    const seenShow = readCache<Showcase>(showKey);
+    if (seenShow) setShow(seenShow);
+    void api.get<Showcase>(`/public/xp/showcase?${new URLSearchParams(c)}`).then((r) => { if (live) setShow(r); writeCache(showKey, r); }).catch(() => { if (live && !seenShow) setShow({ country: null, sections: [], visits: [], videos: [] }); });
+    const seenList = readCache<Paged<PlaceRow>>(listKey);
+    setItems(seenList ? seenList.items.map(toCard) : null);
+    if (seenList) setTotal(seenList.total);
     setPage(1);
-    void api.get<Paged<PlaceRow>>(`/public/places?${new URLSearchParams({ ...c, ...(section ? { section } : {}), ...(q ? { q } : {}), pageSize: String(PAGE), page: '1', sort: 'recent' })}`)
-      .then((r) => { if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
-      .catch(() => { if (live) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
+    void api.get<Paged<PlaceRow>>(`/public/places?${listQuery}`)
+      .then((r) => { writeCache(listKey, r); if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
+      .catch(() => { if (live && !seenList) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
     return () => { live = false; };
   }, [effectiveCountry, section, q]);
 
