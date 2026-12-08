@@ -124,6 +124,10 @@ export const NOTIFICATION_TYPES = [
   'SYSTEM_ALERT',
   'GUILD_UPDATE',
   'MATCH_UPDATE',
+  'ACTIVITY_UPDATE',
+  'EVENT_REMINDER',
+  'TRAVEL_UPDATE',
+  'PREDICTION_UPDATE',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

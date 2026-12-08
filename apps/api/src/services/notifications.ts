@@ -1,4 +1,4 @@
-import { OPTIONAL_NOTIFICATIONS, hasPermission, notificationCategory, type NotificationType } from '@enhakkore/shared';
+import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, type NotificationType } from '@enhakkore/shared';
 import { sendPush } from './push';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -17,6 +17,7 @@ interface NotifyInput {
 
 interface Prefs {
   off?: string[];
+  v?: number;
   quietStart?: string | null;
   quietEnd?: string | null;
   channels?: { push?: boolean; email?: boolean; whatsapp?: boolean };
@@ -56,7 +57,7 @@ async function recipientsFor(userIds: string[], type: string) {
   const rows = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, notificationPrefs: true } });
   return rows
     .map((row) => ({ id: row.id, prefs: parsePrefs(row.notificationPrefs) }))
-    .filter((row) => !key || !(Array.isArray(row.prefs.off) && row.prefs.off.includes(key)));
+    .filter((row) => !key || !effectiveNotificationsOff(row.prefs).has(key));
 }
 
 async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<NotifyInput, 'userId'>, notificationId: string) {

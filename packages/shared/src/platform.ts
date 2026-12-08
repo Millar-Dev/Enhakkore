@@ -723,19 +723,39 @@ export const PROFILE_FIELDS = ['bio', 'interests', 'location', 'communities', 'a
 export const VISIBILITY_LEVELS = ['PUBLIC', 'MEMBERS', 'PRIVATE'] as const;
 
 /** Non-essential notification kinds a member can switch off. Safety, cancellation and booking notices are always sent. */
-export const OPTIONAL_NOTIFICATIONS: { key: string; label: string; types: string[] }[] = [
-  { key: 'messages', label: 'Private messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST'] },
-  { key: 'friendRequests', label: 'Friend requests and new followers', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER'] },
-  { key: 'gaming', label: 'Tournaments, guilds and matches', types: ['TOURNAMENT_UPDATE', 'GAMING_SESSION', 'GUILD_UPDATE', 'MATCH_UPDATE'] },
-  { key: 'gamingInvites', label: 'Gaming invitations', types: ['GAMING_INVITE'] },
-  { key: 'chat', label: 'Group chat messages', types: ['CHAT_MESSAGE'] },
-  { key: 'community', label: 'Communities and events', types: ['COMMUNITY_ANNOUNCEMENT', 'EVENT_CHANGE', 'HOSTED_ACTIVITY'] },
-  { key: 'studyGroups', label: 'Study groups', types: ['STUDY_GROUP', 'SESSION_REMINDER'] },
-  { key: 'invites', label: 'Invitations from members', types: ['INVITATION'] },
-  { key: 'nearby', label: 'Nearby members', types: ['NEARBY'] },
-  { key: 'impact', label: 'Impact and charity updates', types: ['IMPACT_UPDATE'] },
-  { key: 'announcements', label: 'General announcements', types: ['ANNOUNCEMENT'] },
+export const NOTIFICATION_GROUPS = ['Activities', 'Communities', 'Events', 'Chats', 'Travel', 'Impact', 'Predictions', 'Gaming', 'Other'] as const;
+
+export const OPTIONAL_NOTIFICATIONS: { key: string; label: string; types: string[]; group: (typeof NOTIFICATION_GROUPS)[number] }[] = [
+  { key: 'activities', label: 'Activities you joined or host', types: ['HOSTED_ACTIVITY', 'ACTIVITY_UPDATE'], group: 'Activities' },
+  { key: 'community', label: 'Community announcements', types: ['COMMUNITY_ANNOUNCEMENT'], group: 'Communities' },
+  { key: 'studyGroups', label: 'Study groups', types: ['STUDY_GROUP', 'SESSION_REMINDER'], group: 'Communities' },
+  { key: 'invites', label: 'Invitations from members', types: ['INVITATION'], group: 'Communities' },
+  { key: 'events', label: 'Event changes and reminders', types: ['EVENT_CHANGE', 'EVENT_REMINDER'], group: 'Events' },
+  { key: 'messages', label: 'Private messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST'], group: 'Chats' },
+  { key: 'chat', label: 'Group chat messages', types: ['CHAT_MESSAGE'], group: 'Chats' },
+  { key: 'friendRequests', label: 'Friend requests and new followers', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER'], group: 'Chats' },
+  { key: 'travel', label: 'New trips and travel updates', types: ['TRAVEL_UPDATE'], group: 'Travel' },
+  { key: 'impact', label: 'Impact and WSC updates', types: ['IMPACT_UPDATE'], group: 'Impact' },
+  { key: 'predictions', label: 'New bet slips and results', types: ['PREDICTION_UPDATE'], group: 'Predictions' },
+  { key: 'gaming', label: 'Tournaments, guilds and matches', types: ['TOURNAMENT_UPDATE', 'GAMING_SESSION', 'GUILD_UPDATE', 'MATCH_UPDATE'], group: 'Gaming' },
+  { key: 'gamingInvites', label: 'Gaming invitations', types: ['GAMING_INVITE'], group: 'Gaming' },
+  { key: 'nearby', label: 'Nearby members', types: ['NEARBY'], group: 'Other' },
+  { key: 'announcements', label: 'General announcements', types: ['ANNOUNCEMENT'], group: 'Other' },
 ];
+
+/**
+ * Before R40, “Communities and events” (key `community`) also covered event
+ * changes and hosted activities. Settings saved then (no `v: 2`) keep meaning
+ * the same: turning that off still turns off events and activities.
+ */
+export function effectiveNotificationsOff(prefs: { off?: unknown; v?: unknown }): Set<string> {
+  const off = new Set(Array.isArray(prefs.off) ? prefs.off.map(String) : []);
+  if (prefs.v !== 2 && off.has('community')) {
+    off.add('events');
+    off.add('activities');
+  }
+  return off;
+}
 
 /**
  * Essential notices (bookings, payments, trip changes, security alerts) cannot be

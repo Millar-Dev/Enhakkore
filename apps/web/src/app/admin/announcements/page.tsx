@@ -11,7 +11,7 @@ interface Row { id: string; title: string; body: string; link: string | null; ty
 interface Template { name: string; title: string; body: string; type: string }
 interface Data { items: Row[]; push: { subscriptions: number; notRecentlyConfirmed: number }; templates: Template[]; channels: Record<string, boolean> }
 
-const TYPES = [['ANNOUNCEMENT', 'Announcement'], ['IMPACT_UPDATE', 'Impact update'], ['SYSTEM_ALERT', 'System / security notice'], ['COMMUNITY_ANNOUNCEMENT', 'Community news'], ['EVENT_CHANGE', 'Event change'], ['TRIP_UPDATE', 'Trip update']];
+const TYPES = [['ANNOUNCEMENT', 'Announcement'], ['IMPACT_UPDATE', 'Impact update'], ['SYSTEM_ALERT', 'System / security notice'], ['COMMUNITY_ANNOUNCEMENT', 'Community news'], ['EVENT_CHANGE', 'Event change'], ['TRIP_UPDATE', 'Trip update (booked travellers)'], ['ACTIVITY_UPDATE', 'Activity update'], ['EVENT_REMINDER', 'Event reminder'], ['TRAVEL_UPDATE', 'New trip / travel news'], ['PREDICTION_UPDATE', 'Predictions update']];
 const AUDIENCES = [['ALL', 'All members'], ['COUNTRY', 'Members in a country'], ['CITY', 'Members in a city'], ['COMMUNITY', 'Members of a community or group (slug)'], ['ACTIVITY', 'Participants of an activity (slug)'], ['TRIP_DEPARTURE', 'Travellers on a departure (departure id)'], ['STAFF', 'The team only']];
 
 /** Announcements: write once, choose who gets it, see how many received and opened it in the app. */

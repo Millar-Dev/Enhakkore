@@ -17,7 +17,7 @@ import { notifyMany } from '../../services/notifications';
  */
 export const announcementsRouter = Router();
 
-const TYPES = ['ANNOUNCEMENT', 'IMPACT_UPDATE', 'SYSTEM_ALERT', 'COMMUNITY_ANNOUNCEMENT', 'EVENT_CHANGE', 'TRIP_UPDATE'] as const;
+const TYPES = ['ANNOUNCEMENT', 'IMPACT_UPDATE', 'SYSTEM_ALERT', 'COMMUNITY_ANNOUNCEMENT', 'EVENT_CHANGE', 'TRIP_UPDATE', 'ACTIVITY_UPDATE', 'EVENT_REMINDER', 'TRAVEL_UPDATE', 'PREDICTION_UPDATE'] as const;
 const audienceSchema = z.object({ kind: z.enum(['ALL', 'COUNTRY', 'CITY', 'COMMUNITY', 'ACTIVITY', 'TRIP_DEPARTURE', 'STAFF']), value: z.string().trim().max(120).optional() });
 
 /** Member ids for an audience. Suspended and demo accounts are never included. */

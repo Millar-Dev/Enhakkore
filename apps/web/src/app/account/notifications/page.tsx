@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { NOTIFICATION_TOPICS } from '@enhakkore/shared';
 import { NotificationSettings } from '@/components/account/NotificationSettings';
+import { PushPrompt } from '@/components/account/PushPrompt';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
@@ -120,6 +121,7 @@ export default function NotificationsPage() {
 
         {section === 'inbox' && (
           <>
+            <div className="mt-4"><PushPrompt /></div>
             <div className="mt-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist" aria-label="Filter">
               {TABS.map((item) => (
                 <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} onClick={() => setTab(item.key)} className={`chip shrink-0 ${tab === item.key ? 'chip-active' : ''}`}>

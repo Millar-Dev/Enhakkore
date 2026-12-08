@@ -98,3 +98,37 @@ describe('R40 Content Publisher', () => {
     assert.ok([401, 403].includes(r.status));
   });
 });
+
+describe('R40 Notification preferences', () => {
+  test('legacy "community" off still silences events and activities until saved again', async () => {
+    const { effectiveNotificationsOff } = await import('@enhakkore/shared');
+    assert.deepEqual([...effectiveNotificationsOff({ off: ['community'] })].sort(), ['activities', 'community', 'events']);
+    assert.deepEqual([...effectiveNotificationsOff({ off: ['community'], v: 2 })], ['community']);
+  });
+
+  test('saving per-category prefs stores v2, and a channel switch keeps them', async () => {
+    const saved = await api.request('PUT', '/me/notification-prefs', { body: { off: ['predictions', 'travel'], quietStart: '22:00', quietEnd: '06:00', channels: { push: false, email: false, whatsapp: false } }, token: member });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.v, 2);
+    const patched = await api.request('PATCH', '/me/notification-prefs/channels', { body: { push: true }, token: member });
+    assert.equal(patched.status, 200);
+    assert.deepEqual(patched.body.off, ['predictions', 'travel']);
+    assert.equal(patched.body.quietStart, '22:00');
+    assert.equal(patched.body.channels.push, true);
+    const bad = await api.request('PATCH', '/me/notification-prefs/channels', { body: { whatsapp: true }, token: member });
+    assert.equal(bad.status, 422);
+  });
+
+  test('a category the member switched off is not delivered; one left on is, once', async () => {
+    const { notifyMany } = await import('../src/services/notifications');
+    const grace = await prisma.user.findFirstOrThrow({ where: { email: ACCOUNTS.grace } });
+    const key = `r40-pred-${stamp}`;
+    await notifyMany([grace.id], { type: 'PREDICTION_UPDATE', title: 'New slip', body: 'x', dedupeKey: key });
+    assert.equal(await prisma.notification.count({ where: { userId: grace.id, dedupeKey: key } }), 0);
+    const key2 = `r40-act-${stamp}`;
+    await notifyMany([grace.id], { type: 'ACTIVITY_UPDATE', title: 'Changed', body: 'x', dedupeKey: key2 });
+    await notifyMany([grace.id], { type: 'ACTIVITY_UPDATE', title: 'Changed', body: 'x', dedupeKey: key2 });
+    assert.equal(await prisma.notification.count({ where: { userId: grace.id, dedupeKey: key2 } }), 1);
+    await api.request('PUT', '/me/notification-prefs', { body: { off: [] }, token: member });
+  });
+});

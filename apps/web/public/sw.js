@@ -38,3 +38,15 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+/*
+ * The browser replaced or expired the subscription: subscribe again with the
+ * same server key so pushes keep arriving. The app re-registers the new one
+ * with the server the next time it is opened (PushSync); the server drops the
+ * old endpoint when the push service reports it gone.
+ */
+self.addEventListener('pushsubscriptionchange', (event) => {
+  const options = event.oldSubscription && event.oldSubscription.options;
+  if (!options || !options.applicationServerKey) return;
+  event.waitUntil(self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: options.applicationServerKey }).catch(() => undefined));
+});

@@ -62,14 +62,30 @@ meRouter.put(
     const keys = OPTIONAL_NOTIFICATIONS.map((item) => item.key) as [string, ...string[]];
     const input = z
       .object({
-        off: z.array(z.enum(keys)).max(20).default([]),
+        off: z.array(z.enum(keys)).max(30).default([]),
+        v: z.literal(2).optional(),
         quietStart: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
         quietEnd: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
         channels: z.object({ push: z.boolean().default(true), email: z.boolean().default(false), whatsapp: z.boolean().default(false) }).optional(),
       })
       .parse(req.body);
-    await prisma.user.update({ where: { id: req.auth!.id }, data: { notificationPrefs: JSON.stringify(input) } });
-    res.json(input);
+    await prisma.user.update({ where: { id: req.auth!.id }, data: { notificationPrefs: JSON.stringify({ ...input, v: 2 }) } });
+    res.json({ ...input, v: 2 });
+  }),
+);
+
+/** Switch one channel on or off without touching the rest of the saved preferences. */
+meRouter.patch(
+  '/notification-prefs/channels',
+  route(async (req, res) => {
+    const input = z.object({ push: z.boolean().optional(), email: z.boolean().optional() }).strict().parse(req.body);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { notificationPrefs: true } });
+    let prefs: Record<string, unknown> = {};
+    try { prefs = JSON.parse(user.notificationPrefs ?? '{}') ?? {}; } catch { prefs = {}; }
+    const current = (prefs.channels ?? {}) as Record<string, boolean>;
+    const next = { ...prefs, channels: { push: current.push !== false, email: !!current.email, whatsapp: false, ...input } };
+    await prisma.user.update({ where: { id: req.auth!.id }, data: { notificationPrefs: JSON.stringify(next) } });
+    res.json(next);
   }),
 );
 

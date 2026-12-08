@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ESSENTIAL_NOTIFICATION_LABELS, OPTIONAL_NOTIFICATIONS } from '@enhakkore/shared';
+import { ESSENTIAL_NOTIFICATION_LABELS, NOTIFICATION_GROUPS, OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -32,8 +32,9 @@ export function NotificationSettings() {
 
   useEffect(() => {
     if (!user || ready) return;
-    const prefs = (user.notificationPrefs ?? {}) as { off?: string[]; quietStart?: string; quietEnd?: string; channels?: typeof channels };
-    setOff(prefs.off ?? []);
+    const prefs = (user.notificationPrefs ?? {}) as { off?: string[]; quietStart?: string; quietEnd?: string; channels?: typeof channels; v?: number };
+    // Older settings turned events and activities off with "community"; show what is really applied.
+    setOff([...effectiveNotificationsOff(prefs)]);
     setQuiet({ start: prefs.quietStart ?? '', end: prefs.quietEnd ?? '' });
     setChannels({ push: prefs.channels?.push !== false, email: !!prefs.channels?.email, whatsapp: !!prefs.channels?.whatsapp });
     setReady(true);
@@ -46,7 +47,7 @@ export function NotificationSettings() {
   }, []);
 
   async function save(next: { off?: string[]; quiet?: typeof quiet; channels?: typeof channels } = {}) {
-    const body = { off: next.off ?? off, quietStart: (next.quiet ?? quiet).start || null, quietEnd: (next.quiet ?? quiet).end || null, channels: next.channels ?? channels };
+    const body = { off: next.off ?? off, quietStart: (next.quiet ?? quiet).start || null, quietEnd: (next.quiet ?? quiet).end || null, channels: next.channels ?? channels, v: 2 };
     try {
       await api.put('/me/notification-prefs', body);
       setMessage('Saved.');
@@ -121,25 +122,36 @@ export function NotificationSettings() {
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="text-lg font-bold">What you are notified about</h2>
         <p className="mt-1 text-sm text-ink-muted">Always on: {ESSENTIAL_NOTIFICATION_LABELS.join(', ').toLowerCase()}.</p>
-        <ul className="mt-3 divide-y divide-line">
-          {OPTIONAL_NOTIFICATIONS.map((item) => {
-            const enabled = !off.includes(item.key);
+        <div className="mt-3 grid gap-4">
+          {NOTIFICATION_GROUPS.map((group) => {
+            const items = OPTIONAL_NOTIFICATIONS.filter((item) => item.group === group);
+            if (!items.length) return null;
             return (
-              <li key={item.key} className="flex min-h-14 items-center justify-between gap-3">
-                <span className="text-sm text-ink-soft">{item.label}</span>
-                <Switch
-                  on={enabled}
-                  label={item.label}
-                  onChange={() => {
-                    const next = enabled ? [...off, item.key] : off.filter((key) => key !== item.key);
-                    setOff(next);
-                    void save({ off: next });
-                  }}
-                />
-              </li>
+              <div key={group} data-testid={`notif-group-${group.toLowerCase()}`}>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-clay-600">{group}</h3>
+                <ul className="divide-y divide-line">
+                  {items.map((item) => {
+                    const enabled = !off.includes(item.key);
+                    return (
+                      <li key={item.key} className="flex min-h-14 items-center justify-between gap-3">
+                        <span className="text-sm text-ink-soft">{item.label}</span>
+                        <Switch
+                          on={enabled}
+                          label={item.label}
+                          onChange={() => {
+                            const next = enabled ? [...off, item.key] : off.filter((key) => key !== item.key);
+                            setOff(next);
+                            void save({ off: next });
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             );
           })}
-        </ul>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-line bg-white p-5">

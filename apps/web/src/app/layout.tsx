@@ -4,6 +4,7 @@ import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { MessageBuzz } from '@/components/layout/MessageBuzz';
+import { PushSync } from '@/components/site/PushSync';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
 import { KeyboardSafe } from '@/components/site/KeyboardSafe';
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SessionProvider>
           <OnboardingGate />
           <MessageBuzz />
+          <PushSync />
           {children}
         </SessionProvider>
         <AskSheetHost />
