@@ -47,3 +47,15 @@
   - One tick means the server stored the message.
   - Two ticks appear only where read receipts genuinely exist (DMs).
   - There is no "Delivered" state, because it isn't tracked.
+
+## R42 — Experiences photo banners and Chats
+
+- **Category photos.** `apps/api/src/services/experienceBanners.ts` picks one freely licensed photo per category (Restaurants & Cuisine, Hotels & Stays, Venues & Spaces, Places & Attractions) from Wikimedia Commons: public domain, CC0, CC BY or CC BY-SA only, at least 1600 px wide, landscape. It prefers Commons "Quality images". Each photo is downloaded once at deploy (bootstrap), converted to WebP and stored in our own file store (`public/enhakkore/experience-banners/…`). The setting `experiences.banners.v1` records the author, licence and source page, and every banner shows that credit. These are general category pictures, never labelled as Enhakkore visits. If no photo is stored, the drawn illustration is shown and labelled "Illustration".
+- **Staff endpoints.** `GET /api/cc/experience-banners`, `POST /fill`, `POST /:key/next` (skip to the next photo), `PUT /:key {url, credit}` (use your own uploaded photo). All are audited; there is no admin screen yet.
+- **Message requests.** Each request has Accept / Delete / Block / Report buttons. Accept moves the chat to Personal; Block uses `/community/blocks`, after which the sender gets a 403.
+- **Personal rows.** Rows show @username and a muted icon. Online status is not shown, because members' presence is not tracked.
+- **Realtime inbox.** Each signed-in socket joins `user:<id>`. Every stored chat message emits `inbox:changed` to the members' devices. `MessageBuzz` listens for it and refreshes the badge and the Chats inbox; the 20-second polling stays as a fallback.
+- **Typing.** Private and group chats show "typing…" (`useTyping`).
+- **Composer.** The composer sends what is in the box, then clears it, and ignores the keyboard re-inserting the last word.
+- **Group chats.** Replies and @mentions notify that person. Members who blocked the sender are not notified. Muted members are not notified.
+- **Notification centre filters.** The filters now include Predictions, and also activity, event-reminder and travel updates.

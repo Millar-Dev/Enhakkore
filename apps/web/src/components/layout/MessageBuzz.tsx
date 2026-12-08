@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { api } from '@/lib/api';
+import { REALTIME_URL, api, getToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
 /**
@@ -31,9 +31,27 @@ export function MessageBuzz() {
       }).catch(() => undefined);
     };
     check();
+    // Realtime: the server tells this member's devices when any of their chats
+    // changes, so the badge and the Chats inbox refresh at once. Polling stays as
+    // the fallback for when the socket cannot connect.
+    let socket: { disconnect: () => void } | null = null;
+    let soon: ReturnType<typeof setTimeout> | null = null;
+    const changed = () => {
+      if (soon) clearTimeout(soon);
+      soon = setTimeout(() => { check(); window.dispatchEvent(new Event('enh:inbox-changed')); }, 400);
+    };
+    const token = getToken();
+    if (token) {
+      void import('socket.io-client').then(({ io }) => {
+        if (!live) return;
+        const s = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
+        s.on('inbox:changed', changed);
+        socket = s;
+      }).catch(() => undefined);
+    }
     const timer = setInterval(check, 20_000);
     document.addEventListener('visibilitychange', check);
-    return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', check); };
+    return () => { live = false; clearInterval(timer); if (soon) clearTimeout(soon); socket?.disconnect(); document.removeEventListener('visibilitychange', check); };
   }, [status]);
   return null;
 }

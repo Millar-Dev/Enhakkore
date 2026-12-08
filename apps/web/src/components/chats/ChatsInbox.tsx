@@ -31,13 +31,17 @@ interface Row {
   section: string | null;
   tag: string;
   request?: boolean;
+  username?: string | null;
+  muted?: boolean;
+  memberId?: string;
+  conversationId?: string;
   /** Gaming chats: GUILD | TOURNAMENT | COMPETITION | MATCH | COMMUNITY | SESSION. */
   gamingKind?: string;
   subjectType?: string;
   subjectId?: string;
 }
 
-interface Direct { id: string; member: { name: string; avatarUrl: string | null }; incomingRequest: boolean; unread: number; lastMessage: { mine: boolean; preview: string; createdAt: string } | null; updatedAt: string }
+interface Direct { id: string; member: { id: string; name: string; username: string | null; avatarUrl: string | null }; muted?: boolean; incomingRequest: boolean; unread: number; lastMessage: { mine: boolean; preview: string; createdAt: string } | null; updatedAt: string }
 interface GroupChat { id: string | null; subjectType: string; subjectId: string; category: string; section: string | null; image: string | null; gaming: boolean; game: string | null; archived: boolean; title: string; unreadCount: number; lastMessage: { body: string; createdAt: string; author: { name: string } } | null }
 interface TripGroup { id: string; title: string; heroImage: string | null; unreadCount: number; lastMessage: { body: string; createdAt: string; author: { name: string } } | null }
 
@@ -120,7 +124,7 @@ export function ChatsInbox() {
         api.get<{ items: TripGroup[] }>('/conversations').catch(() => ({ items: [] as TripGroup[] })),
         api.get<{ incoming: FriendRequest[] }>('/social/friends').catch(() => null),
       ]);
-      const personal = (d: Direct, request = false): Row => ({ key: `d-${d.id}`, kind: 'PERSONAL', title: d.member.name, href: `/account/messages/${d.id}`, image: d.member.avatarUrl, initials: initialsOf(d.member.name), preview: d.lastMessage ? `${d.lastMessage.mine ? 'You: ' : ''}${d.lastMessage.preview}` : request ? 'Wants to message you' : 'Say hello', at: d.lastMessage?.createdAt ?? d.updatedAt, unread: d.unread, section: null, tag: 'Personal', request });
+      const personal = (d: Direct, request = false): Row => ({ key: `d-${d.id}`, kind: 'PERSONAL', title: d.member.name, href: `/account/messages/${d.id}`, image: d.member.avatarUrl, initials: initialsOf(d.member.name), preview: d.lastMessage ? `${d.lastMessage.mine ? 'You: ' : ''}${d.lastMessage.preview}` : request ? 'Wants to message you' : 'Say hello', at: d.lastMessage?.createdAt ?? d.updatedAt, unread: d.unread, section: null, tag: 'Personal', request, username: d.member.username, muted: !!d.muted, memberId: d.member.id, conversationId: d.id });
       const all: Row[] = [
         ...direct.items.map((d) => personal(d)),
         ...groups.items.map((g) => {
@@ -151,9 +155,13 @@ export function ChatsInbox() {
       if (friends) setFriendReqs(friends.incoming);
     };
     void load();
+    // MessageBuzz hears the server's realtime "inbox changed" and passes it on.
+    const onChange = () => void load();
+    window.addEventListener('enh:inbox-changed', onChange);
     const timer = setInterval(() => void load(), 20_000);
     return () => {
       live = false;
+      window.removeEventListener('enh:inbox-changed', onChange);
       clearInterval(timer);
     };
   }, [status]);
@@ -175,15 +183,36 @@ export function ChatsInbox() {
     } finally { setAnswering(null); }
   }
 
+  // Message requests: Accept moves the chat to Personal; Delete declines quietly; Block also stops them messaging you; Report goes to the safety team.
+  async function handleRequest(r: Row, action: 'accept' | 'delete' | 'block' | 'report') {
+    if (!r.conversationId) return;
+    if (action === 'block' && !window.confirm(`Block ${r.title}? They will not be able to message you.`)) return;
+    if (action === 'report' && !window.confirm(`Report ${r.title}'s request to the safety team? The request is removed from your list.`)) return;
+    setAnswering(r.key);
+    setReqNote('');
+    try {
+      if (action === 'report') await api.post(`/messages/${r.conversationId}/report`, { reason: 'Unwanted message request', block: false });
+      if (action === 'block' && r.memberId) await api.post('/community/blocks', { userId: r.memberId });
+      await api.post(`/messages/${r.conversationId}/respond`, { accept: action === 'accept' }).catch((error) => { if (action === 'accept') throw error; });
+      setRequests((list) => list.filter((x) => x.key !== r.key));
+      if (action === 'accept') {
+        setRows((list) => [{ ...r, request: false, tag: 'Personal' }, ...(list ?? []).filter((x) => x.key !== r.key)]);
+        setReqNote(`${r.title} is now in your Personal chats.`);
+      } else setReqNote(action === 'block' ? `${r.title} is blocked and cannot message you.` : action === 'report' ? 'Thank you. The safety team will review it.' : 'Request deleted.');
+    } catch {
+      setReqNote('That did not go through. Check your connection and try again.');
+    } finally { setAnswering(null); }
+  }
+
   const needle = q.trim().toLowerCase();
   const match = (text: string) => !needle || text.toLowerCase().includes(needle);
   // A community's own chat is its announcements channel; it is shown on the community's row, not again below.
   const announcementsOf = useMemo(() => new Map((rows ?? []).filter((r) => r.subjectType === 'COMMUNITY' && r.subjectId).map((r) => [r.subjectId!, r])), [rows]);
   const communityIds = useMemo(() => new Set((communities ?? []).map((c) => c.id)), [communities]);
-  const personalRows = (rows ?? []).filter((r) => r.kind === 'PERSONAL' && match(`${r.title} ${r.preview}`));
+  const personalRows = (rows ?? []).filter((r) => r.kind === 'PERSONAL' && match(`${r.title} ${r.username ?? ''} ${r.preview}`));
   const groupRows = (rows ?? []).filter((r) => r.kind === 'GROUP' && !(r.subjectId && communityIds.has(r.subjectId)) && (!section || r.section === section) && (section !== 'GAMING' || !gamingKind || r.gamingKind === gamingKind) && match(`${r.title} ${r.preview}`));
   const communityRows = (communities ?? []).filter((c) => !section && match(c.name));
-  const requestRows = requests.filter((r) => match(`${r.title} ${r.preview}`));
+  const requestRows = requests.filter((r) => match(`${r.title} ${r.username ?? ''} ${r.preview}`));
   const personalUnread = (rows ?? []).filter((r) => r.kind === 'PERSONAL').reduce((n, r) => n + r.unread, 0);
   const groupUnread = (rows ?? []).filter((r) => r.kind === 'GROUP').reduce((n, r) => n + r.unread, 0);
 
@@ -297,7 +326,7 @@ export function ChatsInbox() {
                 </ul>
               ) : <p className="mb-5 text-sm text-[#717171]">No friend requests right now.</p>}
               <Head title="Message requests" />
-              {requestRows.length ? <ul>{requestRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
+              {requestRows.length ? <ul>{requestRows.map((r) => <RequestRow key={r.key} r={r} busy={answering === r.key} onAct={(a) => void handleRequest(r, a)} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
             </section>
           ) : (
             <section className="px-4 pt-4 sm:px-6">
@@ -390,7 +419,11 @@ function PersonRow({ r }: { r: Row }) {
         <Thumb image={r.image} initials={r.initials} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
-            <span className="truncate text-[1rem] font-bold">{r.title}</span>
+            <span className="flex min-w-0 items-baseline gap-1.5">
+              <span className="truncate text-[1rem] font-bold">{r.title}</span>
+              {r.username && <span className="truncate text-[0.8125rem] text-[#8a8a8a]">@{r.username}</span>}
+              {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 text-[#8a8a8a]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
+            </span>
             <span className={`shrink-0 text-[0.8125rem] ${r.unread ? 'font-semibold text-[#E31C5F]' : 'text-[#8a8a8a]'}`}>{when(r.at)}</span>
           </span>
           <span className="mt-0.5 flex items-center justify-between gap-2">
@@ -399,6 +432,28 @@ function PersonRow({ r }: { r: Row }) {
           </span>
         </span>
       </Link>
+    </li>
+  );
+}
+
+function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action: 'accept' | 'delete' | 'block' | 'report') => void }) {
+  const btn = 'inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold disabled:opacity-60';
+  return (
+    <li className="border-b border-[#f1f1f1] py-3 last:border-0" data-testid="message-request">
+      <Link href={r.href} className="flex items-center gap-3">
+        <Thumb image={r.image} initials={r.initials} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8a8a8a]">@{r.username}</span>}</span>
+          <span className="block truncate text-[0.875rem] text-[#6a6a6a]">{r.preview}</span>
+        </span>
+        <span className="shrink-0 text-[0.8125rem] text-[#8a8a8a]">{when(r.at)}</span>
+      </Link>
+      <div className="mt-2.5 flex gap-2 pl-[4.25rem]">
+        <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-gradient-to-r from-[#ff3d7f] to-[#ff8a3d] text-white`}>Accept</button>
+        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f1eff2] text-[#222]`}>Delete</button>
+        <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} bg-[#f1eff2] text-[#b00020]`}>Block</button>
+        <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} bg-[#f1eff2] text-[#222]`}>Report</button>
+      </div>
     </li>
   );
 }

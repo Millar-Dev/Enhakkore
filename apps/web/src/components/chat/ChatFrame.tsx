@@ -121,7 +121,8 @@ export function Composer({
 }: {
   value: string;
   onChange: (value: string) => void;
-  onSend: () => void;
+  /** Gets the text exactly as it is in the box at the moment of sending. */
+  onSend: (text: string) => void;
   disabled?: boolean;
   placeholder?: string;
   extras?: ReactNode;
@@ -133,14 +134,31 @@ export function Composer({
   recording?: boolean;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
+  /** What was just sent, so a phone keyboard re-inserting its last word (autocorrect committing after the box was cleared) can't put it back. */
+  const justSent = useRef<{ text: string; at: number } | null>(null);
   useEffect(() => {
     const el = area.current;
     if (!el) return;
     el.style.height = 'auto';
     el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
   }, [value]);
+  const fire = () => {
+    // Read the box itself: on Android the last word can still be "composing" and missing from the state.
+    const text = area.current?.value ?? value;
+    if (!text.trim()) return;
+    justSent.current = { text: text.trim(), at: Date.now() };
+    onSend(text);
+    if (area.current) area.current.value = '';
+    onChange('');
+  };
+  const change = (next: string) => {
+    const sent = justSent.current;
+    // Within a moment of sending, a value that is only a piece of what was sent is the keyboard echoing it back.
+    if (sent && Date.now() - sent.at < 800 && next.trim() && sent.text.includes(next.trim())) { if (area.current) area.current.value = ''; onChange(''); return; }
+    onChange(next);
+  };
   return (
-    <form onSubmit={(event) => { event.preventDefault(); if (value.trim()) onSend(); }} className="mx-auto max-w-3xl">
+    <form onSubmit={(event) => { event.preventDefault(); fire(); }} className="mx-auto max-w-3xl" data-testid="composer">
       {above}
       <div className="flex items-end gap-2">
         {leading}
@@ -149,7 +167,7 @@ export function Composer({
           <textarea
             ref={area}
             value={value}
-            onChange={(event) => onChange(event.target.value)}
+            onChange={(event) => change(event.target.value)}
             rows={1}
             maxLength={2000}
             placeholder={placeholder}
@@ -159,7 +177,7 @@ export function Composer({
               // Enter sends on computers; on phones the return key adds a line, as in WhatsApp.
               if (event.key === 'Enter' && !event.shiftKey && window.matchMedia('(hover: hover)').matches) {
                 event.preventDefault();
-                if (value.trim()) onSend();
+                fire();
               }
             }}
           />
@@ -169,7 +187,8 @@ export function Composer({
             {recording ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
           </button>
         ) : (
-          <button disabled={disabled || !value.trim()} aria-label="Send" className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] disabled:opacity-40">
+          // Pressing Send keeps the keyboard open (no blur), so several messages can go one after another.
+          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
           </button>
         )}

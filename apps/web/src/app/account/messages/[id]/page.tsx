@@ -5,6 +5,7 @@ import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock } from '@/components/chat/ChatFrame';
 import { useOutbox } from '@/lib/useOutbox';
+import { useTyping } from '@/lib/useTyping';
 import { useSession } from '@/lib/session';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { Avatar } from '@/components/ui';
@@ -83,9 +84,11 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   const [tab, setTab] = useState<'chat' | 'media'>('chat');
   const [media, setMedia] = useState<{ media: { url: string; kind: string; createdAt: string }[]; links: { url: string; createdAt: string }[] } | null>(null);
   const [live, setLive] = useState(false);
+  const [sock, setSock] = useState<Socket | null>(null);
   const end = useRef<HTMLDivElement>(null);
   const { user } = useSession();
   const meId = user?.id;
+  const { typingIds, ping } = useTyping(sock, id, meId);
   const [older, setOlder] = useState(false);
   const early = useRef<Message[]>([]);
 
@@ -149,6 +152,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     const token = getToken();
     if (!token) return;
     const socket: Socket = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
+    setSock(socket);
     socket.on('connect', () => socket.emit('conversation:join', id));
     socket.on('conversation:joined', () => setLive(true));
     socket.on('disconnect', () => setLive(false));
@@ -160,6 +164,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
       if (payload.message.authorId !== meId) void api.post(`/messages/${id}/read`).catch(() => undefined);
     });
     return () => {
+      setSock(null);
       socket.disconnect();
     };
   }, [id, load, merge, meId]);
@@ -175,8 +180,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
   }, [lastId, outbox.items.length]);
 
   /** Queues the message on this device (so it shows at once) and clears the composer; it is posted in the background. */
-  function send(kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' = 'TEXT', attachments: string[] = [], caption?: string) {
-    const body = kind === 'TEXT' ? text.trim() : caption ?? '';
+  function send(kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT' = 'TEXT', attachments: string[] = [], caption?: string, raw?: string) {
+    const body = kind === 'TEXT' ? (raw ?? text).trim() : caption ?? '';
     if (kind === 'TEXT' && !body) return;
     outbox.enqueue({ body, kind, attachments, replyToId: reply?.id ?? null, replyPreview: reply ? reply.body || '[media]' : null });
     if (kind === 'TEXT') setText('');
@@ -240,7 +245,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={name}
-        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : live ? 'Personal chat' : <span className="text-[#b0124a]">connecting…</span>}
+        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : typingIds.length ? <span className="font-semibold text-[#E31C5F]" data-testid="typing">typing…</span> : live ? 'Personal chat' : <span className="text-[#b0124a]">connecting…</span>}
         backHref="/chats"
         avatar={other ? <Avatar name={other.name} src={other.avatarUrl} size="sm" /> : undefined}
         scrollKey={`${lastId ?? ''}-${outbox.items.length}-${tab}`}
@@ -277,8 +282,8 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           thread?.canSend ? (
             <Composer
               value={text}
-              onChange={setText}
-              onSend={() => void send()}
+              onChange={(v) => { setText(v); if (v) ping(); }}
+              onSend={(t) => void send('TEXT', [], undefined, t)}
               disabled={busy}
               above={<><EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />{reply && (
                 <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">

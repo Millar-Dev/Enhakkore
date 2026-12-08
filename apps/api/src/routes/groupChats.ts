@@ -6,7 +6,7 @@ import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
-import { notifyMany } from '../services/notifications';
+import { notify, notifyMany } from '../services/notifications';
 import { broadcastMessage } from '../realtime/socket';
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
@@ -430,7 +430,7 @@ groupChatsRouter.post(
     if (conversation.subjectType === 'COMMUNITY' && !info.isStaff && ['TEXT', 'ANNOUNCEMENT'].includes(input.kind) && outsideLink(input.body)) {
       throw new ApiError(422, 'Links to other websites are not allowed in communities and groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
     }
-    const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { name: true, username: true } } } }) : null;
+    const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { id: true, name: true, username: true } } } }) : null;
     if (input.replyToId && !replyRow) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
     const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
@@ -463,9 +463,23 @@ groupChatsRouter.post(
     res.status(201).json(dto);
     // After the reply: telling every member (a community can have thousands) never holds up the sender.
     void (async () => {
-    const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, muted: false }, select: { userId: true } });
+    const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, muted: false, leftAt: null }, select: { userId: true, user: { select: { username: true } } } });
+    // Someone who blocked the sender hears nothing from them.
+    const blockers = new Set((await prisma.block.findMany({ where: { blockedId: req.auth!.id, blockerId: { in: members.map((m) => m.userId) } }, select: { blockerId: true } })).map((b) => b.blockerId));
     const link = `/account/chats/${conversation.id}`;
-    const recipients = members.map((m) => m.userId);
+    const recipients = members.map((m) => m.userId).filter((id) => !blockers.has(id));
+    // Replies and @mentions reach that person even while the chat already has unread messages for them.
+    if (input.kind !== 'ANNOUNCEMENT') {
+      const named = new Set([...input.body.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1]!.toLowerCase()));
+      const direct = new Map<string, string>();
+      if (replyRow && replyRow.author.id !== req.auth!.id) direct.set(replyRow.author.id, `${dto.author.name} replied to you · ${info.title}`);
+      for (const m of members) if (m.user.username && named.has(m.user.username.toLowerCase()) && !direct.has(m.userId)) direct.set(m.userId, `${dto.author.name} mentioned you · ${info.title}`);
+      for (const [userId, title] of direct) {
+        if (!recipients.includes(userId)) continue;
+        await notify({ userId, type: 'CHAT_MESSAGE', title, body: input.body.slice(0, 120), link, dedupeKey: `chat-direct:${message.id}:${userId}`, push: { title, icon: dto.author.avatarUrl ?? null } });
+      }
+      for (const userId of direct.keys()) { const i = recipients.indexOf(userId); if (i >= 0) recipients.splice(i, 1); }
+    }
     if (input.kind === 'ANNOUNCEMENT') {
       await notifyMany(recipients, { type: 'ANNOUNCEMENT', title: `Announcement · ${info.title}`, body: input.body.slice(0, 160), link });
     } else {

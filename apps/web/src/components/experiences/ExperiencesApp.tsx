@@ -14,15 +14,15 @@ import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp'
  */
 
 const SECTIONS = [
-  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️', caption: 'Street food to fine dining', tint: 'from-[#7a2e12] to-[#d9822b]' },
-  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️', caption: 'Lodges, hotels and guesthouses', tint: 'from-[#0b1f3a] to-[#3a6ea5]' },
-  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️', caption: 'Halls, gardens and event spaces', tint: 'from-[#3b1d5c] to-[#9b5fc0]' },
-  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️', caption: 'Parks, beaches and landmarks', tint: 'from-[#0f4a3c] to-[#4fa37f]' },
+  { key: 'FOOD', label: 'Restaurants & Cuisine', icon: '🍽️', caption: 'Street food to fine dining', tint: 'from-[#7a2e12] to-[#d9822b]', accent: '#ff6b3d' },
+  { key: 'STAYS', label: 'Hotels & Stays', icon: '🛏️', caption: 'Lodges, resorts, pools and rooms', tint: 'from-[#0b1f3a] to-[#3a6ea5]', accent: '#22b8f0' },
+  { key: 'VENUES', label: 'Venues & Spaces', icon: '🏛️', caption: 'Gardens, halls and event spaces', tint: 'from-[#3b1d5c] to-[#9b5fc0]', accent: '#b26bff' },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', icon: '🗺️', caption: 'Beaches, parks and landmarks', tint: 'from-[#0f4a3c] to-[#4fa37f]', accent: '#19c58a' },
 ] as const;
 
 interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }
 interface VideoCard { url: string; title: string; poster: string | null; addedAt: string; place: { slug: string; name: string; href: string; where: string; sponsored: boolean } }
-interface Banner { key: string; image: string | null; video: { url: string; poster: string | null; place: string; href: string } | null; credit: { name: string; href: string; where: string; visited: boolean; sponsored: boolean } | null }
+interface Banner { key: string; stock?: { url: string; credit: string; source: string | null } | null; image: string | null; video: { url: string; poster: string | null; place: string; href: string } | null; credit: { name: string; href: string; where: string; visited: boolean; sponsored: boolean } | null }
 interface Showcase { country: string | null; sections: { key: string; count: number }[]; visits: PlaceCard[]; featured?: PlaceCard[]; banners?: Banner[]; videos: VideoCard[] }
 interface PlaceRow { id: string; slug: string; name: string; summary?: string | null; coverImage?: string | null; sponsored?: boolean; infoSource?: string; visitedAt?: string | null; area?: string | null; category?: { name: string } | null; city?: { name: string } | null; country?: { name: string } | null }
 interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
@@ -124,22 +124,30 @@ export function ExperiencesApp() {
           const n = s.key ? count(s.key) : allCount;
           const on = section === s.key;
           return (
-            <button key={s.key || 'all'} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${s.key || 'all'}`} onClick={() => set({ section: s.key || null })} className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[0.78rem] font-semibold ${on ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
-              {s.icon ? <span aria-hidden>{s.icon}</span> : null}{s.label}{n !== undefined ? <span className={on ? 'text-[#f3d48a]' : 'text-[#8a93a3]'}>{n}</span> : null}
+            <button key={s.key || 'all'} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${s.key || 'all'}`} onClick={() => set({ section: s.key || null })} className={`inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-[0.78rem] font-semibold ${on ? 'border-transparent bg-gradient-to-r from-[#ff3d7f] to-[#ff8a3d] text-white shadow-sm' : 'border-[#d8dde6] bg-white text-[#0b1f3a]'}`}>
+              {s.icon ? <span aria-hidden>{s.icon}</span> : null}{s.label}{n !== undefined ? <span className={on ? 'text-white/85' : 'text-[#8a93a3]'}>{n}</span> : null}
             </button>
           );
         })}
       </div>
 
-      {/* One banner for the chosen category; the chips above already list them all. */}
-      {section && !q && (() => {
+      {/* Category banners: a swipeable row on the main view, the chosen category's own banner once one is picked. */}
+      {!q && (section ? (() => {
         const sec = SECTIONS.find((s) => s.key === section)!;
         return (
           <section className="mt-4" aria-label={sec.label} data-testid="xp-banners">
-            <CategoryBanner key={sec.key} section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager />
+            <CategoryBanner section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager wide />
           </section>
         );
-      })()}
+      })() : (
+        <section className="no-scrollbar -mx-4 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-4 pb-1" aria-label="Categories" data-testid="xp-banners">
+          {SECTIONS.map((sec, i) => (
+            <div key={sec.key} className="w-[78%] max-w-[20rem] shrink-0 snap-center sm:w-[46%] md:w-[24%]">
+              <CategoryBanner section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager={i < 2} onOpen={() => set({ section: sec.key })} />
+            </div>
+          ))}
+        </section>
+      ))}
 
       {browsing && show && (show.featured?.length ?? 0) > 0 && (
         <section className="mt-6" data-testid="xp-featured">
@@ -230,52 +238,58 @@ function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
 type Section = (typeof SECTIONS)[number];
 
 /**
- * A compact category banner. Its picture is a real photo from a listing in
- * that category (credited to the place), or a short muted video when a real
- * video file is attached to one. With neither, a plain illustrated card that
- * says so — never presented as an Enhakkore visit.
+ * A large photographic category banner. Its picture is, in order: the
+ * category's own freely licensed photo (stored with us, credited to its
+ * author), a real photo from a listing in that category, or an original
+ * drawing labelled "Illustration". A short muted video plays only when a real
+ * video file is attached to a listing. Never presented as an Enhakkore visit.
  */
-function CategoryBanner({ section, banner, loading, count, eager }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean }) {
+function CategoryBanner({ section, banner, loading, count, eager, wide = false, onOpen }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean; wide?: boolean; onOpen?: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [playVideo, setPlayVideo] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
-  const [imageFailed, setImageFailed] = useState(false);
+  const [failed, setFailed] = useState<string[]>([]);
   useEffect(() => {
     if (!banner?.video || !box.current) return;
     // No autoplay for people who asked for less motion or less data.
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
     if (reduce || saveData || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver(([entry]) => setPlayVideo(!!entry?.isIntersecting), { rootMargin: '100px' });
+    const io = new IntersectionObserver(([entry]) => setPlayVideo(!!entry?.isIntersecting && entry.intersectionRatio > 0.6), { threshold: [0, 0.6, 1] });
     io.observe(box.current);
     return () => io.disconnect();
   }, [banner?.video]);
 
-  const image = !imageFailed ? banner?.image ?? banner?.video?.poster ?? null : null;
-  const generic = !loading && !image && !banner?.video;
+  const options = [banner?.stock?.url, banner?.image, banner?.video?.poster].filter((u): u is string => !!u && !failed.includes(u));
+  const image = options[0] ?? null;
+  const fromStock = !!image && image === banner?.stock?.url;
+  const generic = !loading && !image;
+  const showVideo = !!banner?.video && playVideo && !videoFailed;
+  const credit = showVideo ? `Video: ${banner!.video!.place}` : fromStock ? banner!.stock!.credit : image && banner?.credit ? `Photo: ${banner.credit.name}${banner.credit.sponsored ? ' · Paid promotion' : ''}` : null;
+  const Tag = onOpen ? 'button' : 'div';
   return (
-    <div ref={box} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : banner?.video && !videoFailed ? 'video' : 'photo'} className="group relative block aspect-[2/1] w-full overflow-hidden rounded-2xl bg-[#eef0f4] text-left md:aspect-[3/1]">
-      {loading ? <span className="absolute inset-0 animate-pulse bg-[#e6e9ef]" aria-hidden /> : null}
-      {generic ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={`/media/illustrations/${section.key.toLowerCase()}.svg`} alt="" className={`absolute inset-0 h-full w-full bg-gradient-to-br object-cover ${section.tint}`} aria-hidden />
-      ) : null}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {image ? <img src={image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
-      {banner?.video && playVideo && !videoFailed ? (
-        <video src={banner.video.url} poster={banner.video.poster ?? undefined} muted autoPlay loop playsInline preload="metadata" onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full object-cover" aria-hidden />
-      ) : null}
-      <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" aria-hidden />
-      <span className="absolute inset-x-0 bottom-0 p-2.5">
-        <span className="block text-[1.1rem] font-extrabold leading-tight text-white">{section.label}</span>
-        <span className="mt-0.5 block truncate text-[0.75rem] text-white/85">{section.caption}{count !== undefined ? ` · ${count}` : ''}</span>
-      </span>
-      {generic ? (
-        <span className="absolute left-2 top-2 rounded-full bg-black/35 px-2 py-0.5 text-[0.6rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration</span>
-      ) : banner?.credit ? (
-        <span className="absolute left-2 top-2 max-w-[85%] truncate rounded-full bg-black/40 px-2 py-0.5 text-[0.6rem] font-semibold text-white" title={banner.credit.where}>
-          {banner.video && !videoFailed && playVideo ? `Video: ${banner.video.place}` : `Photo: ${banner.credit.name}`}{banner.credit.sponsored ? ' · Paid promotion' : ''}
+    <div ref={box} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : showVideo ? 'video' : fromStock ? 'stock' : 'photo'} className={`group relative w-full overflow-hidden rounded-[1.4rem] bg-[#1b1b22] shadow-[0_10px_28px_-12px_rgba(0,0,0,0.45)] ${wide ? 'aspect-[16/10] md:aspect-[3/1]' : 'aspect-[3/4]'}`}>
+      <Tag {...(onOpen ? { type: 'button' as const, onClick: onOpen, 'aria-label': `Explore ${section.label}` } : {})} className="absolute inset-0 block h-full w-full text-left">
+        {loading ? <span className="absolute inset-0 animate-pulse bg-[#2a2a33]" aria-hidden /> : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {generic ? <img src={`/media/illustrations/${section.key.toLowerCase()}.svg`} alt="" className={`absolute inset-0 h-full w-full bg-gradient-to-br object-cover ${section.tint}`} aria-hidden /> : null}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {image ? <img src={image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} onError={() => setFailed((f) => [...f, image])} className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.05]" /> : null}
+        {showVideo ? <video src={banner!.video!.url} poster={banner!.video!.poster ?? undefined} muted autoPlay loop playsInline preload="metadata" onError={() => setVideoFailed(true)} className="absolute inset-0 h-full w-full object-cover" aria-hidden /> : null}
+        <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/10" aria-hidden />
+        <span className="absolute inset-x-0 bottom-0 p-4">
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.68rem] font-extrabold uppercase tracking-wide text-white" style={{ background: section.accent }}><span aria-hidden>{section.icon}</span>{count ? `${count} place${count === 1 ? '' : 's'}` : count === 0 ? 'No places yet' : 'Explore'}</span>
+          <span className={`block font-black leading-[1.05] tracking-tight text-white drop-shadow ${wide ? 'text-[1.6rem]' : 'text-[1.55rem]'}`}>{section.label}</span>
+          <span className="mt-1 block text-[0.82rem] font-medium text-white/90">{section.caption}</span>
+          {onOpen ? <span className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-4 text-[0.8rem] font-extrabold text-[#111]">Explore <span aria-hidden>→</span></span> : null}
         </span>
+      </Tag>
+      {generic ? (
+        <span className="pointer-events-none absolute left-3 top-3 rounded-full bg-black/40 px-2 py-0.5 text-[0.62rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration</span>
+      ) : credit ? (
+        fromStock && banner?.stock?.source && !showVideo
+          ? <a href={banner.stock.source} target="_blank" rel="noopener noreferrer" className="absolute left-3 top-3 max-w-[85%] truncate rounded-full bg-black/45 px-2 py-0.5 text-[0.6rem] font-semibold text-white/90" data-testid="xp-banner-credit">{credit}</a>
+          : <span className="pointer-events-none absolute left-3 top-3 max-w-[85%] truncate rounded-full bg-black/45 px-2 py-0.5 text-[0.6rem] font-semibold text-white/90" data-testid="xp-banner-credit">{credit}</span>
       ) : null}
     </div>
   );

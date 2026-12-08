@@ -21,6 +21,7 @@ import { PrismaClient } from '@prisma/client';
 import { retireSampleOwner } from '../src/lib/sampleOwner';
 import { ensureOwnerEverywhere } from '../src/services/ownerPresence';
 import { seedEventTaxonomy } from '../src/services/eventTaxonomy';
+import { ensureBanners } from '../src/services/experienceBanners';
 import { COUNTRIES, DEFAULT_ROLES, EXPERIENCE_CATEGORIES, EXPERIENCE_SUBCATEGORIES, EXPLORE_SECTIONS, FOOTBALL_LEAGUES, slugify } from '@enhakkore/shared';
 
 const prisma = new PrismaClient();
@@ -1057,6 +1058,8 @@ async function main() {
   await once('slips.verified.v1', async () => { await prisma.predictionPost.updateMany({ where: { kind: 'SLIP', outcome: { in: ['WON', 'LOST', 'VOID'] }, verifiedAt: null }, data: { verifiedAt: new Date() } }); }); // slips settled before verification existed stay in History
   // R41: the ten main event categories with subcategories; unused older event types are switched off (never deleted).
   await once('event-taxonomy.r41', async () => { console.log('[bootstrap] event categories:', await seedEventTaxonomy(prisma, { retireUnusedLegacy: true })); });
+  // Not run once: fills any Experiences category that has no banner photo yet. Never fails the deploy.
+  try { console.log('[bootstrap] experience banners:', JSON.stringify(await ensureBanners())); } catch (error) { console.error('[bootstrap] experience banners skipped:', error); }
   // Not run once: a fresh deploy with the variables set is how the owner is created.
   await owner();
   await retireSampleOwner(prisma);

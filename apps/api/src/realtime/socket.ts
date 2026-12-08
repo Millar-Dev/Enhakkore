@@ -56,6 +56,8 @@ export function attachRealtime(server: HttpServer) {
 
   io.on('connection', (socket) => {
     const userId = socket.data.userId as string;
+    // A personal room, so inboxes and unread badges update on every signed-in device.
+    socket.join(userRoom(userId));
 
     socket.on('conversation:join', async (conversationId: string) => {
       const membership = await prisma.conversationMember.findUnique({
@@ -86,6 +88,27 @@ export function attachRealtime(server: HttpServer) {
 /** Pushes an already-persisted message to everyone in the group. */
 export function broadcastMessage(conversationId: string, message: MessageDto) {
   io?.to(room(conversationId)).emit('message:new', { conversationId, message });
+  // Group messages carry author.id; private messages carry authorId.
+  void notifyInboxes(conversationId, message.author?.id ?? (message as { authorId?: string }).authorId ?? null);
+}
+
+/**
+ * Tells every member's devices that this chat changed, so their inbox preview,
+ * unread count and nav badge refresh without a reload. The author's own other
+ * devices hear it too (their preview changes) but carry no unread count.
+ */
+export async function notifyInboxes(conversationId: string, authorId: string | null) {
+  if (!io) return;
+  try {
+    const members = await prisma.conversationMember.findMany({ where: { conversationId, leftAt: null }, select: { userId: true } });
+    for (const { userId } of members) io.to(userRoom(userId)).emit('inbox:changed', { conversationId, mine: userId === authorId });
+  } catch (error) {
+    console.error('[realtime] inbox notify failed', error);
+  }
+}
+
+function userRoom(userId: string): string {
+  return `user:${userId}`;
 }
 
 /** Takes someone off a chat's live channel at once (they left or were removed). */

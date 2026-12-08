@@ -6,6 +6,7 @@ import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
 import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, nameColour } from '@/components/chat/ChatFrame';
 import { useOutbox } from '@/lib/useOutbox';
+import { useTyping } from '@/lib/useTyping';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, REALTIME_URL, api, getToken } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
@@ -27,11 +28,14 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [id, setId] = useState<string | null>(param === 'open' ? null : param);
   const [chat, setChat] = useState<Chat | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
+  const nameOf = (uid: string) => messages.find((m) => m.author.id === uid)?.author.name ?? null;
   const [text, setText] = useState('');
   const [reply, setReply] = useState<Message | null>(null);
   const [reacting, setReacting] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState(false);
+  const [sock, setSock] = useState<Socket | null>(null);
+  const { typingIds, ping } = useTyping(sock, id ?? null, user?.id);
   const [hasMore, setHasMore] = useState(false);
   const [older, setOlder] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -110,6 +114,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     const token = getToken();
     if (!id || !token) return;
     const socket: Socket = io(REALTIME_URL, { path: '/realtime', auth: { token }, transports: ['websocket', 'polling'] });
+    setSock(socket);
     socket.on('connect', () => socket.emit('conversation:join', id));
     socket.on('conversation:joined', () => setLive(true));
     socket.on('disconnect', () => setLive(false));
@@ -118,6 +123,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       merge(payload.message);
     });
     return () => {
+      setSock(null);
       socket.disconnect();
     };
   }, [id, merge]);
@@ -183,9 +189,10 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   }
 
   /** Queues the message on this device (it shows at once) and clears the composer; it is posted in the background. */
-  function send(kind: 'TEXT' | 'ANNOUNCEMENT' = 'TEXT') {
-    if (!id || !text.trim()) return;
-    outbox.enqueue({ body: text.trim(), kind, attachments: [], replyToId: reply?.id ?? null, replyPreview: reply ? `${reply.author.name}: ${reply.body}` : null });
+  function send(kind: 'TEXT' | 'ANNOUNCEMENT' = 'TEXT', raw?: string) {
+    const body = (raw ?? text).trim();
+    if (!id || !body) return;
+    outbox.enqueue({ body, kind, attachments: [], replyToId: reply?.id ?? null, replyPreview: reply ? `${reply.author.name}: ${reply.body}` : null });
     setText('');
     setReply(null);
     setError(null);
@@ -275,7 +282,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
-        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}</> : error ? 'Unavailable' : 'Loading…'}
+        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#E31C5F]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
         backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
         backExact={!!backParam}
         avatar={chat?.image ? (
@@ -305,8 +312,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           chat?.canPost ? (
             <Composer
               value={text}
-              onChange={setText}
-              onSend={() => void send()}
+              onChange={(v) => { setText(v); if (v) ping(); }}
+              onSend={(t) => void send('TEXT', t)}
               placeholder={recording ? 'Recording… tap ■ to send' : 'Type a message...'}
               onMic={toggleVoice}
               recording={!!recording}

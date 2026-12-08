@@ -883,9 +883,10 @@ export const NOTIFICATION_TOPICS: { key: string; label: string; types: string[] 
   { key: 'messages', label: 'Messages', types: ['DIRECT_MESSAGE', 'MESSAGE_REQUEST', 'CHAT_MESSAGE'] },
   { key: 'friends', label: 'Friend Requests', types: ['FRIEND_REQUEST', 'FRIEND_ACCEPTED', 'NEW_FOLLOWER', 'INVITATION'] },
   { key: 'gaming', label: 'Gaming', types: ['GAMING_INVITE', 'TOURNAMENT_UPDATE', 'GAMING_SESSION', 'GUILD_UPDATE', 'MATCH_UPDATE'] },
-  { key: 'trips', label: 'Trips & Bookings', types: ['BOOKING_CONFIRMED', 'PAYMENT_CONFIRMED', 'PAYMENT_FAILED', 'TRIP_REMINDER', 'TRIP_UPDATE', 'TRIP_STATUS', 'ENQUIRY_RECEIVED', 'ENQUIRY_UPDATE', 'PASS_UPDATE'] },
+  { key: 'trips', label: 'Trips & Bookings', types: ['BOOKING_CONFIRMED', 'PAYMENT_CONFIRMED', 'PAYMENT_FAILED', 'TRIP_REMINDER', 'TRIP_UPDATE', 'TRIP_STATUS', 'ENQUIRY_RECEIVED', 'ENQUIRY_UPDATE', 'PASS_UPDATE', 'TRAVEL_UPDATE'] },
   { key: 'communities', label: 'Communities', types: ['COMMUNITY_ANNOUNCEMENT', 'NEARBY'] },
   { key: 'study', label: 'Study Groups', types: ['STUDY_GROUP', 'SESSION_REMINDER'] },
-  { key: 'experiences', label: 'Experiences & Events', types: ['EVENT_CHANGE', 'REGISTRATION_RECEIVED', 'REGISTRATION_CONFIRMED', 'HOSTED_ACTIVITY', 'ORGANISER_APPROVAL', 'ORGANIZER_STATUS'] },
+  { key: 'experiences', label: 'Experiences & Events', types: ['EVENT_CHANGE', 'REGISTRATION_RECEIVED', 'REGISTRATION_CONFIRMED', 'HOSTED_ACTIVITY', 'ORGANISER_APPROVAL', 'ORGANIZER_STATUS', 'ACTIVITY_UPDATE', 'EVENT_REMINDER'] },
+  { key: 'predictions', label: 'Predictions', types: ['PREDICTION_UPDATE'] },
   { key: 'impact', label: 'Impact & Announcements', types: ['ANNOUNCEMENT', 'IMPACT_UPDATE', 'SYSTEM_ALERT', 'PARTNERSHIP_UPDATE'] },
 ];

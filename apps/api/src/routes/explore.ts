@@ -1,3 +1,4 @@
+import { readBanners, type BannerKey } from '../services/experienceBanners';
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { route } from '../lib/http';
@@ -295,17 +296,21 @@ explorePublic.get(
     ]);
     // A short muted banner video only when a real video file (not an embed) is attached to a place in the section.
     const isFile = (url: string) => /\.(mp4|webm|mov)(\?|$)/i.test(url) || /res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(url);
+    // One freely licensed category photo each (stored with us, credited), the banner's main picture.
+    const stockSet = await readBanners();
     const banners = SECTION_KEYS.map((key, i) => {
       const rows = bannerRows[i]!;
+      const s = stockSet[key as BannerKey];
+      const stock = s ? { url: s.url, credit: s.credit, source: s.source || null } : null;
       const pick = rows[0];
       let video: { url: string; poster: string | null; place: string; href: string } | null = null;
       for (const row of rows) {
         const file = parseArr(row.videos).map((v) => (v && typeof v.url === 'string' ? v.url : '')).find((u) => u && isFile(u)) ?? (row.videoUrl && isFile(row.videoUrl) ? row.videoUrl : null);
         if (file) { const card = placeCard(row, env.apiUrl); video = { url: file, poster: card.image, place: row.name, href: card.href }; break; }
       }
-      if (!pick) return { key, image: null, video: null, credit: null };
+      if (!pick) return { key, stock, image: null, video, credit: null };
       const card = placeCard(pick, env.apiUrl);
-      return { key, image: card.image, video, credit: { name: card.name, href: card.href, where: card.where, visited: !!pick.visitedAt, sponsored: pick.sponsored } };
+      return { key, stock, image: card.image, video, credit: { name: card.name, href: card.href, where: card.where, visited: !!pick.visitedAt, sponsored: pick.sponsored } };
     });
     const videos = withVideos
       .flatMap((row) => {
