@@ -2,9 +2,11 @@
 
 ## Experiences
 - Header shows the page title only (logos stay in use elsewhere).
-- Four category banners. Each uses a real photo from a place in that section
+- No category cards on the All view (the chips cover them). Picking a chip shows one
+  banner for that category. It uses a real photo from a place in that section
   (credited "Photo: {place}"), or a muted video only when a direct video file
-  is attached. With no media the card says "Illustration · no photos yet".
+  is attached. With no media it shows an original drawn scene for the category
+  (public/media/illustrations), labelled "Illustration".
 - API: `GET /xp/showcase` returns `featured` (visited and featured) and `banners`.
 
 ## Activity Recaps

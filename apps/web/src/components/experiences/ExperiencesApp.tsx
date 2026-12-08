@@ -131,13 +131,15 @@ export function ExperiencesApp() {
         })}
       </div>
 
-      {browsing && (
-        <section className="mt-4 grid grid-cols-2 gap-2.5 md:grid-cols-4" aria-label="Categories" data-testid="xp-banners">
-          {SECTIONS.map((sec, i) => (
-            <CategoryBanner key={sec.key} section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager={i < 2} onExplore={() => set({ section: sec.key })} />
-          ))}
-        </section>
-      )}
+      {/* One banner for the chosen category; the chips above already list them all. */}
+      {section && !q && (() => {
+        const sec = SECTIONS.find((s) => s.key === section)!;
+        return (
+          <section className="mt-4" aria-label={sec.label} data-testid="xp-banners">
+            <CategoryBanner key={sec.key} section={sec} banner={show?.banners?.find((b) => b.key === sec.key) ?? null} loading={!show} count={count(sec.key)} eager />
+          </section>
+        );
+      })()}
 
       {browsing && show && (show.featured?.length ?? 0) > 0 && (
         <section className="mt-6" data-testid="xp-featured">
@@ -233,8 +235,8 @@ type Section = (typeof SECTIONS)[number];
  * video file is attached to one. With neither, a plain illustrated card that
  * says so — never presented as an Enhakkore visit.
  */
-function CategoryBanner({ section, banner, loading, count, eager, onExplore }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean; onExplore: () => void }) {
-  const box = useRef<HTMLButtonElement>(null);
+function CategoryBanner({ section, banner, loading, count, eager }: { section: Section; banner: Banner | null; loading: boolean; count?: number; eager: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
   const [playVideo, setPlayVideo] = useState(false);
   const [videoFailed, setVideoFailed] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
@@ -252,12 +254,11 @@ function CategoryBanner({ section, banner, loading, count, eager, onExplore }: {
   const image = !imageFailed ? banner?.image ?? banner?.video?.poster ?? null : null;
   const generic = !loading && !image && !banner?.video;
   return (
-    <button ref={box} type="button" onClick={onExplore} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : banner?.video && !videoFailed ? 'video' : 'photo'} className="group relative block aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#eef0f4] text-left md:aspect-[3/4]">
+    <div ref={box} data-testid={`xp-banner-${section.key}`} data-media={generic ? 'generic' : banner?.video && !videoFailed ? 'video' : 'photo'} className="group relative block aspect-[2/1] w-full overflow-hidden rounded-2xl bg-[#eef0f4] text-left md:aspect-[3/1]">
       {loading ? <span className="absolute inset-0 animate-pulse bg-[#e6e9ef]" aria-hidden /> : null}
       {generic ? (
-        <span className={`absolute inset-0 bg-gradient-to-br ${section.tint}`} aria-hidden>
-          <span className="absolute right-2.5 top-8 text-[1.9rem] opacity-80">{section.icon}</span>
-        </span>
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={`/media/illustrations/${section.key.toLowerCase()}.svg`} alt="" className={`absolute inset-0 h-full w-full bg-gradient-to-br object-cover ${section.tint}`} aria-hidden />
       ) : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {image ? <img src={image} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" fetchPriority={eager ? 'high' : 'auto'} onError={() => setImageFailed(true)} className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : null}
@@ -266,17 +267,16 @@ function CategoryBanner({ section, banner, loading, count, eager, onExplore }: {
       ) : null}
       <span className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/25 to-transparent" aria-hidden />
       <span className="absolute inset-x-0 bottom-0 p-2.5">
-        <span className="block text-[0.92rem] font-extrabold leading-tight text-white">{section.label}</span>
-        <span className="mt-0.5 block truncate text-[0.7rem] text-white/85">{section.caption}{count !== undefined ? ` · ${count}` : ''}</span>
-        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[0.68rem] font-bold text-[#0b1f3a]">Explore <span aria-hidden>→</span></span>
+        <span className="block text-[1.1rem] font-extrabold leading-tight text-white">{section.label}</span>
+        <span className="mt-0.5 block truncate text-[0.75rem] text-white/85">{section.caption}{count !== undefined ? ` · ${count}` : ''}</span>
       </span>
       {generic ? (
-        <span className="absolute left-2 top-2 rounded-full bg-black/35 px-2 py-0.5 text-[0.6rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration · no photos yet</span>
+        <span className="absolute left-2 top-2 rounded-full bg-black/35 px-2 py-0.5 text-[0.6rem] font-semibold text-white" data-testid="xp-banner-generic">Illustration</span>
       ) : banner?.credit ? (
         <span className="absolute left-2 top-2 max-w-[85%] truncate rounded-full bg-black/40 px-2 py-0.5 text-[0.6rem] font-semibold text-white" title={banner.credit.where}>
           {banner.video && !videoFailed && playVideo ? `Video: ${banner.video.place}` : `Photo: ${banner.credit.name}`}{banner.credit.sponsored ? ' · Paid promotion' : ''}
         </span>
       ) : null}
-    </button>
+    </div>
   );
 }
