@@ -21,9 +21,9 @@ import { localStorage } from './local';
  * provider's own signature before the id is written to the database.
  */
 
-export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT' | 'GAMING_CARD' | 'GAMING_EVIDENCE' | 'EXPERIENCE_PHOTO' | 'PREDICTION_IMAGE';
+export type UploadKind = 'TRIP_IMAGE' | 'AVATAR' | 'VERIFICATION_DOCUMENT' | 'MEDIA_IMAGE' | 'MEDIA_VIDEO' | 'RECEIPT' | 'CHAT_FILE' | 'PAYMENT_RECEIPT' | 'CHAT_MEDIA' | 'ESPORTS_DOCUMENT' | 'GAMING_CARD' | 'GAMING_EVIDENCE' | 'EXPERIENCE_PHOTO' | 'PREDICTION_IMAGE' | 'RECAP_MEDIA';
 
-export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT', 'GAMING_CARD', 'GAMING_EVIDENCE', 'EXPERIENCE_PHOTO', 'PREDICTION_IMAGE'] as const;
+export const UPLOAD_KINDS = ['TRIP_IMAGE', 'AVATAR', 'VERIFICATION_DOCUMENT', 'MEDIA_IMAGE', 'MEDIA_VIDEO', 'RECEIPT', 'CHAT_FILE', 'PAYMENT_RECEIPT', 'CHAT_MEDIA', 'ESPORTS_DOCUMENT', 'GAMING_CARD', 'GAMING_EVIDENCE', 'EXPERIENCE_PHOTO', 'PREDICTION_IMAGE', 'RECAP_MEDIA'] as const;
 
 export interface UploadRule {
   /** Largest file accepted, in bytes. */
@@ -115,6 +115,13 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
     folder: 'enhakkore/experiences',
     visibility: 'public',
   },
+  /** Activity recap photos and short videos from participants. Public: they show on the recap. Who may post is checked when the recap is published. */
+  RECAP_MEDIA: {
+    maxBytes: 50 * 1024 * 1024,
+    accept: ['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/quicktime'],
+    folder: 'enhakkore/recaps',
+    visibility: 'public',
+  },
   /** Bet-slip screenshots, match posters and tip images in Predictions. Public: they show with the prediction. Only the predictions team and the Predictions Community admins may upload. */
   PREDICTION_IMAGE: {
     maxBytes: 10 * 1024 * 1024,
@@ -141,7 +148,7 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
 /** Cloudinary keeps images and videos apart; private files use `auto`. */
 export function resourceTypeOf(kind: UploadKind): 'image' | 'video' | 'auto' {
   if (UPLOAD_RULES[kind].visibility === 'private') return 'auto';
-  if (kind === 'CHAT_MEDIA') return 'auto';
+  if (kind === 'CHAT_MEDIA' || kind === 'RECAP_MEDIA') return 'auto';
   return kind === 'MEDIA_VIDEO' ? 'video' : 'image';
 }
 

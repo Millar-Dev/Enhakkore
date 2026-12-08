@@ -94,7 +94,7 @@ export function cloudinaryStorage(): FileStorage {
           rule.visibility === 'public' && kind === 'CHAT_MEDIA' && /^(mp4|webm|mov|ogg|oga|weba|m4a|mp3|aac|wav)$/.test(format)
             ? // Voice notes and short videos: delivered as uploaded (audio sits under Cloudinary's video type).
               cloudinary.url(claim.assetId, { resource_type: 'video', version: claim.version, secure: true, format })
-            : rule.visibility === 'public' && kind === 'MEDIA_VIDEO'
+            : rule.visibility === 'public' && (kind === 'MEDIA_VIDEO' || (kind === 'RECAP_MEDIA' && /^(mp4|webm|mov)$/.test(format)))
             ? cloudinary.url(claim.assetId, {
                 resource_type: 'video',
                 version: claim.version,

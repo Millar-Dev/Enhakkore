@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
+import { RecapFeed } from '@/components/recaps/Recaps';
 
 /**
  * Explore: the first screen. Three tabs (Activities, Communities, Events),
@@ -46,6 +47,7 @@ export function ExploreApp() {
   const q = params.get('q') ?? '';
   const from = params.get('from') ?? '';
   const whenAll = params.get('when') === 'all';
+  const view = (['upcoming', 'recaps'].includes(params.get('view') ?? '') ? params.get('view') : 'discover') as 'discover' | 'upcoming' | 'recaps';
   // The country: the address wins (shared links), then this device's choice, then Tanzania.
   const [country, setCountryState] = useState<string | null>(params.has('country') ? (params.get('country') ?? '').toUpperCase() : null);
   useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
@@ -74,9 +76,9 @@ export function ExploreApp() {
 
   const query = useMemo(() => {
     if (effectiveCountry === null) return null;
-    const s = new URLSearchParams({ tab, ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(cat ? { cat } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}), ...(from ? { from } : {}), ...(whenAll ? { when: 'all' } : {}) });
+    const s = new URLSearchParams({ tab, ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(cat ? { cat } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}), ...(from ? { from } : {}), ...(whenAll ? { when: 'all' } : {}), ...(tab === 'activities' && view === 'upcoming' ? { view } : {}) });
     return s.toString();
-  }, [tab, effectiveCountry, cat, city, q, from, whenAll]);
+  }, [tab, effectiveCountry, cat, city, q, from, whenAll, view]);
 
   // First page whenever the filters change; later pages append.
   const live = useRef(0);
@@ -148,10 +150,21 @@ export function ExploreApp() {
 
       <div className="mt-3 grid grid-cols-3 rounded-full bg-[#eef1f5] p-1" role="tablist" aria-label="Explore">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-[#0b1f3a] text-white shadow' : 'text-[#3b4658]'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-[#0b1f3a] text-white shadow' : 'text-[#3b4658]'}`}>{label}</button>
         ))}
       </div>
 
+      {tab === 'activities' && (
+        <div className="mt-2 flex gap-5 border-b border-[#e6e9ef] px-1" role="tablist" aria-label="Activities">
+          {([['discover', 'Discover'], ['upcoming', 'Upcoming'], ['recaps', 'Recaps']] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#0b1f3a] text-[#0b1f3a]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {tab === 'activities' && view === 'recaps' ? (
+        <div className="mt-3"><RecapFeed empty={<div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="recaps-empty"><p className="font-bold text-[#0b1f3a]">No recaps yet.</p><p className="mt-1 text-[0.85rem] text-[#5b6577]">After an activity, people who took part can share photos and short videos from its page.</p></div>} /></div>
+      ) : (<>
       <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Category">
         <Chip on={!cat} onClick={() => set({ cat: null })} label="All" count={data?.all} testId="explore-chip-all" />
         {(data?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => <Chip key={c.key} on={cat === c.key} onClick={() => set({ cat: c.key })} label={c.label} count={c.count} testId={`explore-chip-${c.key}`} />)}
@@ -186,6 +199,7 @@ export function ExploreApp() {
             </div>
           )}
       </div>
+      </>)}
       <SaveSync />
     </div>
   );

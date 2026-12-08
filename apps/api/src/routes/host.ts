@@ -401,7 +401,7 @@ hostRouter.get(
         id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, meetingPoint: s.meetingPoint, status: s.status, notice: s.notice, capacity: s.capacity ?? activity.capacity,
         registered: s.registrations.map((r) => ({ id: r.id, attended: r.attended || checked.has(`SESSION_REGISTRATION:${r.id}`), user: r.user })),
       })),
-      participants: participants.map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, user: p.user })),
+      participants: participants.map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, attendedAt: p.attendedAt, user: p.user })),
     });
   }),
 );

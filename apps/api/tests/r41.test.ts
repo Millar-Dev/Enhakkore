@@ -264,3 +264,91 @@ describe('R41 Experiences banners', () => {
     assert.ok(res.body.featured.some((p: { name: string }) => p.name === `Garden ${stamp}`));
   });
 });
+
+describe('R41 activity recaps', () => {
+  const img = (n: number) => `https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/r${stamp}${n}.jpg`;
+  async function activity(organiserUserId: string, extra: Record<string, unknown> = {}) {
+    counter += 1;
+    return prisma.activity.create({ data: { slug: `recap-act-${stamp}-${counter}`, title: `Recap activity ${counter}`, description: 'A real activity.', organiserName: 'Org', organiserUserId, status: 'COMPLETED', startsAt: new Date(Date.now() - 86400000), ...extra } });
+  }
+
+  test('participants post recaps linked to the activity; others cannot; a retried publish makes one recap', async () => {
+    const org = await member('rco');
+    const joined = await member('rcj');
+    const stranger = await member('rcs');
+    const act = await activity(org.id);
+    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: joined.id, status: 'APPROVED' } });
+    const before = await prisma.activity.count();
+
+    const no = await api.request('POST', '/recaps', { token: stranger.token, body: { activityId: act.id, media: [{ url: img(1), kind: 'IMAGE' }] } });
+    assert.equal(no.status, 403);
+    const outside = await api.request('POST', '/recaps', { token: joined.token, body: { activityId: act.id, media: [{ url: 'https://example.com/x.jpg', kind: 'IMAGE' }] } });
+    assert.equal(outside.status, 400);
+
+    const body = { activityId: act.id, caption: 'Great run!', media: [{ url: img(2), kind: 'IMAGE' }], clientKey: `rk${stamp}abcd` };
+    const first = await api.request('POST', '/recaps', { token: joined.token, body });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    assert.equal(first.body.activity.id, act.id);
+    assert.equal(first.body.attended, false); // signed up is not attended
+    const again = await api.request('POST', '/recaps', { token: joined.token, body });
+    assert.equal(again.body.id, first.body.id);
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id } }), 1);
+    assert.equal(await prisma.activity.count(), before); // no duplicate activity
+
+    // Organiser confirms attendance → Attended.
+    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: stranger.token, body: { userId: joined.id, attended: true } })).status, 403);
+    assert.equal((await api.request('POST', `/recaps/attendance/${act.id}`, { token: org.token, body: { userId: joined.id, attended: true } })).status, 200);
+    const list = await api.request('GET', `/recaps?activity=${act.slug}`, { token: stranger.token });
+    assert.equal(list.body.items[0].attended, true);
+  });
+
+  test('a checked-in pass also counts as attended; feed, profile visibility, reactions, comments and moderation', async () => {
+    const org = await member('rpo');
+    const att = await member('rpa');
+    const viewer = await member('rpv');
+    const act = await activity(org.id);
+    await prisma.pass.create({ data: { reference: `P${stamp}${counter}`, token: `t${stamp}${counter}xyz`, userId: att.id, subjectType: 'ACTIVITY', subjectId: act.id, listingType: 'ACTIVITY', listingId: act.id, title: act.title, holderName: 'Att', status: 'CHECKED_IN', checkedInAt: new Date() } as never });
+    const r = await api.request('POST', '/recaps', { token: att.token, body: { activityId: act.id, media: [{ url: img(3), kind: 'IMAGE' }, { url: 'https://res.cloudinary.com/demo/video/upload/v1/clip.mp4', kind: 'VIDEO' }] } });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.attended, true);
+
+    const feed = await api.request('GET', '/recaps?limit=30', { token: viewer.token });
+    assert.ok(feed.body.items.some((x: { id: string }) => x.id === r.body.id));
+
+    // Profile visibility MEMBERS (the default): visitors don't see it; members do. HIDDEN: nobody else.
+    const username = (await prisma.user.findUniqueOrThrow({ where: { id: att.id } })).username!;
+    assert.ok(!(await api.request('GET', `/recaps?user=${username}`)).body.items.length);
+    assert.equal((await api.request('GET', `/recaps?user=${username}`, { token: viewer.token })).body.items.length, 1);
+    await prisma.user.update({ where: { id: att.id }, data: { profileVisibility: 'HIDDEN' } });
+    assert.equal((await api.request('GET', `/recaps?user=${username}`, { token: viewer.token })).body.items.length, 0);
+    assert.equal((await api.request('GET', `/recaps?user=${username}`, { token: att.token })).body.items.length, 1);
+    await prisma.user.update({ where: { id: att.id }, data: { profileVisibility: 'MEMBERS' } });
+
+    const like = await api.request('POST', `/recaps/${r.body.id}/reactions`, { token: viewer.token, body: { emoji: '🔥' } });
+    assert.equal(like.body.reactions['🔥'], 1);
+    const unlike = await api.request('POST', `/recaps/${r.body.id}/reactions`, { token: viewer.token, body: { emoji: '🔥' } });
+    assert.equal(unlike.body.reactions['🔥'], undefined);
+    const c = await api.request('POST', `/recaps/${r.body.id}/comments`, { token: viewer.token, body: { body: 'Looks fun' } });
+    assert.equal(c.status, 201);
+    assert.equal((await api.request('GET', `/recaps/${r.body.id}/comments`, { token: viewer.token })).body.length, 1);
+    assert.equal((await api.request('DELETE', `/recaps/${r.body.id}`, { token: viewer.token })).status, 403);
+    assert.equal((await api.request('DELETE', `/recaps/${r.body.id}`, { token: admin })).body.status, 'HIDDEN');
+    assert.equal((await api.request('GET', `/recaps/${r.body.id}`, { token: viewer.token })).status, 404);
+  });
+
+  test('community recaps respect the community’s access and the author’s choice to share', async () => {
+    const org = await member('rmo');
+    const p = await member('rmp');
+    const outsider = await member('rmx');
+    const community = await prisma.community.create({ data: { name: `Private ${stamp}`, slug: `private-${stamp}`, accessType: 'PRIVATE', status: 'PUBLISHED' } as never });
+    const act = await activity(org.id, { communityId: community.id });
+    await prisma.activityParticipant.create({ data: { activityId: act.id, userId: p.id, status: 'APPROVED' } });
+    await api.request('POST', '/recaps', { token: p.token, body: { activityId: act.id, media: [{ url: img(4), kind: 'IMAGE' }] } });
+    await api.request('POST', '/recaps', { token: p.token, body: { activityId: act.id, shareToCommunity: false, media: [{ url: img(5), kind: 'IMAGE' }] } });
+    assert.equal((await api.request('GET', `/recaps?community=${community.slug}`, { token: outsider.token })).status, 403);
+    await prisma.communityMember.create({ data: { communityId: community.id, userId: outsider.id, status: 'ACTIVE' } as never });
+    const seen = await api.request('GET', `/recaps?community=${community.slug}`, { token: outsider.token });
+    assert.equal(seen.status, 200);
+    assert.equal(seen.body.items.length, 1);
+  });
+});

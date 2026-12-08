@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { apiGet } from '@/lib/api';
 import { ProfileActions } from '@/components/public/ProfileActions';
+import { RecapFeed } from '@/components/recaps/Recaps';
 
 interface Card {
   name: string;
@@ -55,6 +56,8 @@ export default async function PublicCard({ params }: { params: Promise<{ usernam
             <ProfileActions username={username} />
           </div>
         </article>
+        {/* Their recaps, as far as their profile visibility allows this viewer. */}
+        <div className="mt-6"><RecapFeed user={username} onlyWhenAny title="Recaps" /></div>
       </section>
     </PublicShell>
   );

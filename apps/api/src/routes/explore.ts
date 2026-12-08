@@ -193,7 +193,11 @@ explorePublic.get(
         ? await eventCards({ country: validCountry, q, from, upcoming: str(req.query.when) !== 'all' })
         : await activityCards({ country: validCountry, q, from: from ?? new Date() });
     const inCity = city ? base.filter((c) => (c.city ?? '').toLowerCase() === city.toLowerCase() || (c.where ?? '').toLowerCase().includes(city.toLowerCase())) : base;
-    const list = chip ? inCity.filter((c) => c.chip === chip) : inCity;
+    const filtered = chip ? inCity.filter((c) => c.chip === chip) : inCity;
+    // Activities → Upcoming: dated sessions only, soonest first (Discover keeps the featured order).
+    const list = tab === 'activities' && str(req.query.view) === 'upcoming'
+      ? filtered.filter((c) => c.startsAt).sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''))
+      : filtered;
 
     const count = (arr: ExploreCard[]) => arr.reduce<Record<string, number>>((m, c) => { m[c.chip] = (m[c.chip] ?? 0) + 1; return m; }, {});
     const chipCounts = count(inCity);

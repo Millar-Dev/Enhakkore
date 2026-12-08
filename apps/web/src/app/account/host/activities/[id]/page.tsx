@@ -15,7 +15,7 @@ interface Person { id: string; name: string; username: string | null; avatarUrl:
 interface Detail {
   activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; joinMode?: string; chatEnabled?: boolean };
   sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; status: string; notice: string | null; capacity: number | null; registered: { id: string; attended: boolean; user: Person }[] }[];
-  participants: { id: string; status: string; message: string | null; createdAt: string; checkedInAt: string | null; user: Person }[];
+  participants: { id: string; status: string; message: string | null; createdAt: string; checkedInAt: string | null; attendedAt?: string | null; user: Person & { id?: string } }[];
 }
 
 const when = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : '—');
@@ -189,7 +189,11 @@ export default function ManageActivityPage() {
               <ul className="mt-2 grid gap-2">
                 {data.participants.map((p) => (
                   <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3">
-                    <span className="min-w-0"><span className="block font-semibold">{who(p.user)}</span><span className="text-xs text-ink-muted">{p.status.toLowerCase()}{p.checkedInAt ? ' · checked in' : ''}{p.message ? ` · “${p.message}”` : ''}</span></span>
+                    <span className="min-w-0"><span className="block font-semibold">{who(p.user)}</span><span className="text-xs text-ink-muted">{p.status.toLowerCase()}{p.checkedInAt ? ' · checked in' : p.attendedAt ? ' · attended' : ''}{p.message ? ` · “${p.message}”` : ''}</span></span>
+                    {p.status === 'APPROVED' && !p.checkedInAt && p.user.id && (
+                      // Confirmed attendance is what shows "Attended" on this person's recaps.
+                      <button type="button" data-testid="mark-attended" className={`min-h-10 rounded-full px-4 text-sm font-semibold ${p.attendedAt ? 'bg-emerald-50 text-emerald-700' : 'border border-line'}`} onClick={() => run(() => api.post(`/recaps/attendance/${id}`, { userId: p.user.id, attended: !p.attendedAt }), p.attendedAt ? 'Attendance removed.' : `${who(p.user)} marked as attended.`)}>{p.attendedAt ? '✓ Attended' : 'Mark attended'}</button>
+                    )}
                     {(p.status === 'REQUESTED' || p.status === 'WAITLIST') && (
                       <span className="flex gap-2">
                         <button type="button" className="min-h-10 rounded-full bg-[#1f9a55] px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>

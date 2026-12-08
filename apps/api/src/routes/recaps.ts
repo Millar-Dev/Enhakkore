@@ -1,0 +1,288 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { ACTIVITY_PUBLIC_STATUSES } from '@enhakkore/shared';
+import type { Prisma } from '@prisma/client';
+import { ApiError, route } from '../lib/http';
+import { prisma } from '../lib/prisma';
+import { can, requireAuth } from '../middleware/auth';
+import { audit } from '../services/audit';
+import { sexualImages, sexualText, uploadedFile } from '../services/safety';
+
+/**
+ * Activity Recaps: photos, short videos and a caption from people who took
+ * part in an activity, always linked to that activity (never a copy of it).
+ * "Attended" is shown only when attendance was verified — a checked-in pass,
+ * or an organiser confirming it — never just because someone signed up.
+ *
+ * Where a recap shows: the feed, the activity's page, the author's profile
+ * (by their profile visibility) and the activity's community when the author
+ * shared it there and the viewer may see that community.
+ */
+export const recapsRouter = Router();
+
+export const RECAP_REACTIONS = ['❤️', '🔥', '👏', '😂', '😮'] as const;
+const PAGE = 12;
+
+const isStaffModerator = (req: Request) => can(req, 'activities.edit') || can(req, 'communities.edit');
+
+/** Profile visibility: HIDDEN shows only to the author (and moderators), MEMBERS to signed-in members, PUBLIC to all. */
+function visibleAuthors(req: Request): Prisma.ActivityRecapWhereInput {
+  if (isStaffModerator(req)) return {};
+  const me = req.auth?.id;
+  const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
+  return { OR: [{ author: { profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
+}
+
+const publicActivity: Prisma.ActivityWhereInput = { status: { in: ACTIVITY_PUBLIC_STATUSES }, isDemo: false };
+
+const INCLUDE = {
+  author: { select: { id: true, name: true, username: true, avatarUrl: true } },
+  activity: { select: { id: true, slug: true, title: true, startsAt: true, coverImage: true, organiserUserId: true, community: { select: { id: true, slug: true, name: true, accessType: true } } } },
+  reactions: { select: { emoji: true, userId: true } },
+  _count: { select: { comments: { where: { deletedAt: null } } } },
+} satisfies Prisma.ActivityRecapInclude;
+type Row = Prisma.ActivityRecapGetPayload<{ include: typeof INCLUDE }>;
+
+/** Verified attendance for these (activity, member) pairs: a checked-in pass or organiser confirmation. */
+async function attendedSet(pairs: { activityId: string; userId: string }[]): Promise<Set<string>> {
+  if (!pairs.length) return new Set();
+  const activityIds = [...new Set(pairs.map((p) => p.activityId))];
+  const userIds = [...new Set(pairs.map((p) => p.userId))];
+  const [confirmed, passes] = await Promise.all([
+    prisma.activityParticipant.findMany({ where: { activityId: { in: activityIds }, userId: { in: userIds }, attendedAt: { not: null } }, select: { activityId: true, userId: true } }),
+    prisma.pass.findMany({ where: { listingType: 'ACTIVITY', listingId: { in: activityIds }, userId: { in: userIds }, checkedInAt: { not: null } }, select: { listingId: true, userId: true } }),
+  ]);
+  return new Set([...confirmed.map((r) => `${r.activityId}|${r.userId}`), ...passes.map((r) => `${r.listingId}|${r.userId}`)]);
+}
+
+function parseMedia(raw: string): { url: string; kind: 'IMAGE' | 'VIDEO' }[] {
+  try { const list = JSON.parse(raw); return Array.isArray(list) ? list.filter((m) => m && typeof m.url === 'string') : []; } catch { return []; }
+}
+
+async function serialize(req: Request, rows: Row[]) {
+  const attended = await attendedSet(rows.map((r) => ({ activityId: r.activityId, userId: r.userId })));
+  const me = req.auth?.id;
+  return rows.map((r) => {
+    const counts: Record<string, number> = {};
+    for (const x of r.reactions) counts[x.emoji] = (counts[x.emoji] ?? 0) + 1;
+    return {
+      id: r.id,
+      caption: r.caption,
+      media: parseMedia(r.media),
+      createdAt: r.createdAt.toISOString(),
+      status: r.status,
+      attended: attended.has(`${r.activityId}|${r.userId}`),
+      author: { name: r.author.name.split(' ')[0], username: r.author.username, avatarUrl: r.author.avatarUrl },
+      activity: { id: r.activity.id, slug: r.activity.slug, title: r.activity.title, startsAt: r.activity.startsAt?.toISOString() ?? null, coverImage: r.activity.coverImage, href: `/activities/${r.activity.slug}` },
+      community: r.shareToCommunity && r.activity.community ? { slug: r.activity.community.slug, name: r.activity.community.name } : null,
+      reactions: counts,
+      mine: me ? r.reactions.filter((x) => x.userId === me).map((x) => x.emoji) : [],
+      comments: r._count.comments,
+      canDelete: !!me && (me === r.userId || isStaffModerator(req)),
+    };
+  });
+}
+
+/** Who may post a recap: an approved participant, someone whose pass was checked in, or the organiser. */
+async function eligibility(activityId: string, userId: string) {
+  const [activity, participant, pass] = await Promise.all([
+    prisma.activity.findUnique({ where: { id: activityId }, select: { id: true, status: true, isDemo: true, organiserUserId: true, createdById: true, startsAt: true } }),
+    prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId, userId } }, select: { status: true, attendedAt: true } }),
+    prisma.pass.findFirst({ where: { listingType: 'ACTIVITY', listingId: activityId, userId, status: { notIn: ['CANCELLED', 'EXPIRED'] } }, select: { checkedInAt: true } }),
+  ]);
+  if (!activity || activity.isDemo || !ACTIVITY_PUBLIC_STATUSES.includes(activity.status as (typeof ACTIVITY_PUBLIC_STATUSES)[number])) return { activity, canPost: false, attended: false, reason: 'This activity is not listed.' };
+  const organiser = activity.organiserUserId === userId || activity.createdById === userId;
+  const took = participant?.status === 'APPROVED' || !!pass;
+  const attended = !!participant?.attendedAt || !!pass?.checkedInAt;
+  if (!organiser && !took) return { activity, canPost: false, attended, reason: 'Recaps are shared by people who joined this activity.' };
+  return { activity, canPost: true, attended, reason: null as string | null };
+}
+
+const listQuery = z.object({
+  activity: z.string().max(80).optional(),
+  user: z.string().max(40).optional(),
+  community: z.string().max(120).optional(),
+  before: z.string().datetime().optional(),
+  limit: z.coerce.number().int().min(1).max(30).default(PAGE),
+});
+
+/** The recap feed, or one activity's, one member's or one community's recaps. Newest first, paged with `before`. */
+recapsRouter.get(
+  '/',
+  route(async (req, res) => {
+    const q = listQuery.parse(req.query);
+    const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] };
+    if (q.activity) {
+      const activity = await prisma.activity.findFirst({ where: { OR: [{ id: q.activity }, { slug: q.activity }] }, select: { id: true } });
+      if (!activity) throw ApiError.notFound('That activity is not listed.');
+      where.activityId = activity.id;
+    }
+    if (q.user) {
+      const user = await prisma.user.findFirst({ where: { username: q.user.toLowerCase() }, select: { id: true } });
+      if (!user) throw ApiError.notFound('That profile is not available.');
+      where.userId = user.id;
+    }
+    if (q.community) {
+      const community = await prisma.community.findFirst({ where: { OR: [{ id: q.community }, { slug: q.community }] }, select: { id: true, accessType: true } });
+      if (!community) throw ApiError.notFound('That community is not available.');
+      if (community.accessType !== 'FREE' && !isStaffModerator(req)) {
+        const member = req.auth ? await prisma.communityMember.findFirst({ where: { communityId: community.id, userId: req.auth.id, status: 'ACTIVE' }, select: { id: true } }) : null;
+        if (!member) throw ApiError.forbidden('Only members of this community can see its recaps.');
+      }
+      where.shareToCommunity = true;
+      where.activity = { ...publicActivity, communityId: community.id };
+    }
+    if (q.before) where.createdAt = { lt: new Date(q.before) };
+    const rows = await prisma.activityRecap.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: q.limit + 1 });
+    const page = rows.slice(0, q.limit);
+    res.json({ items: await serialize(req, page), hasMore: rows.length > q.limit, next: page.length ? page[page.length - 1]!.createdAt.toISOString() : null });
+  }),
+);
+
+recapsRouter.get(
+  '/eligibility/:activityId',
+  requireAuth,
+  route(async (req, res) => {
+    const { canPost, attended, reason } = await eligibility(String(req.params.activityId), req.auth!.id);
+    res.json({ canPost, attended, reason });
+  }),
+);
+
+recapsRouter.get(
+  '/:id',
+  route(async (req, res) => {
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, include: INCLUDE });
+    if (!row) throw ApiError.notFound('That recap is not available.');
+    res.json((await serialize(req, [row]))[0]);
+  }),
+);
+
+const createSchema = z.object({
+  activityId: z.string().min(5).max(60),
+  caption: z.string().trim().max(1000).default(''),
+  media: z.array(z.object({ url: z.string().url().max(1000), kind: z.enum(['IMAGE', 'VIDEO']) })).min(1, 'Add at least one photo or video.').max(10, 'Up to 10 photos and videos.'),
+  shareToCommunity: z.boolean().default(true),
+  clientKey: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(),
+});
+
+recapsRouter.post(
+  '/',
+  requireAuth,
+  route(async (req, res) => {
+    const input = createSchema.parse(req.body);
+    const me = req.auth!.id;
+    if (input.clientKey) {
+      const existing = await prisma.activityRecap.findUnique({ where: { userId_clientKey: { userId: me, clientKey: input.clientKey } }, include: INCLUDE });
+      if (existing) return res.status(200).json({ ...(await serialize(req, [existing]))[0], replayed: true });
+    }
+    const { canPost, reason } = await eligibility(input.activityId, me);
+    if (!canPost) throw ApiError.forbidden(reason ?? 'You cannot add a recap to this activity.');
+    if (input.media.filter((m) => m.kind === 'VIDEO').length > 3) throw new ApiError(422, 'Up to 3 videos per recap.', 'validation_error', { media: 'Up to 3 videos per recap.' });
+    if (input.media.some((m) => !uploadedFile(m.url, req.get('host')))) throw ApiError.badRequest('Upload photos and videos from your device.');
+    if (sexualText(input.caption)) throw new ApiError(422, 'This caption is not allowed.', 'validation_error', { caption: 'This caption is not allowed.' });
+    const images = input.media.filter((m) => m.kind === 'IMAGE').map((m) => m.url);
+    if (images.length && (await sexualImages(images)) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
+
+    const row = await prisma.activityRecap
+      .create({ data: { activityId: input.activityId, userId: me, caption: input.caption, media: JSON.stringify(input.media), shareToCommunity: input.shareToCommunity, clientKey: input.clientKey ?? null }, include: INCLUDE })
+      .catch(async (error: { code?: string }) => {
+        // The same publish arriving twice at once: return the one that won.
+        if (error?.code === 'P2002' && input.clientKey) return prisma.activityRecap.findUniqueOrThrow({ where: { userId_clientKey: { userId: me, clientKey: input.clientKey } }, include: INCLUDE });
+        throw error;
+      });
+    res.status(201).json((await serialize(req, [row]))[0]);
+  }),
+);
+
+/** The author removes their recap; a moderator hides it. Nothing is erased, so a mistaken hide can be undone. */
+recapsRouter.delete(
+  '/:id',
+  requireAuth,
+  route(async (req, res) => {
+    const row = await prisma.activityRecap.findUnique({ where: { id: String(req.params.id) } });
+    if (!row || row.status === 'REMOVED') throw ApiError.notFound('That recap is not available.');
+    const mine = row.userId === req.auth!.id;
+    if (!mine && !isStaffModerator(req)) throw ApiError.forbidden('Only the author or a moderator can remove a recap.');
+    await prisma.activityRecap.update({ where: { id: row.id }, data: { status: mine ? 'REMOVED' : 'HIDDEN' } });
+    if (!mine) await audit(req, { action: 'hide', entityType: 'activity-recaps', entityId: row.id, summary: 'Hid an activity recap' });
+    res.json({ ok: true, status: mine ? 'REMOVED' : 'HIDDEN' });
+  }),
+);
+
+recapsRouter.post(
+  '/:id/reactions',
+  requireAuth,
+  route(async (req, res) => {
+    const { emoji } = z.object({ emoji: z.enum(RECAP_REACTIONS) }).parse(req.body);
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    if (!row) throw ApiError.notFound('That recap is not available.');
+    const key = { recapId_userId_emoji: { recapId: row.id, userId: req.auth!.id, emoji } };
+    const existing = await prisma.recapReaction.findUnique({ where: key });
+    if (existing) await prisma.recapReaction.delete({ where: { id: existing.id } });
+    else await prisma.recapReaction.create({ data: { recapId: row.id, userId: req.auth!.id, emoji } }).catch((e: { code?: string }) => { if (e?.code !== 'P2002') throw e; });
+    const reactions = await prisma.recapReaction.groupBy({ by: ['emoji'], where: { recapId: row.id }, _count: { _all: true } });
+    const mine = await prisma.recapReaction.findMany({ where: { recapId: row.id, userId: req.auth!.id }, select: { emoji: true } });
+    res.json({ reactions: Object.fromEntries(reactions.map((r) => [r.emoji, r._count._all])), mine: mine.map((m) => m.emoji) });
+  }),
+);
+
+recapsRouter.get(
+  '/:id/comments',
+  route(async (req, res) => {
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    if (!row) throw ApiError.notFound('That recap is not available.');
+    const comments = await prisma.recapComment.findMany({
+      where: { recapId: row.id, deletedAt: null },
+      include: { author: { select: { id: true, name: true, username: true, avatarUrl: true } } },
+      orderBy: { createdAt: 'asc' },
+      take: 200,
+    });
+    const me = req.auth?.id;
+    res.json(comments.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: !!me && (me === c.userId || isStaffModerator(req)) })));
+  }),
+);
+
+recapsRouter.post(
+  '/:id/comments',
+  requireAuth,
+  route(async (req, res) => {
+    const { body } = z.object({ body: z.string().trim().min(1, 'Write something first.').max(1000) }).parse(req.body);
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    if (!row) throw ApiError.notFound('That recap is not available.');
+    if (sexualText(body)) throw new ApiError(422, 'This comment is not allowed.', 'validation_error', { body: 'This comment is not allowed.' });
+    const c = await prisma.recapComment.create({ data: { recapId: row.id, userId: req.auth!.id, body }, include: { author: { select: { name: true, username: true, avatarUrl: true } } } });
+    res.status(201).json({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: true });
+  }),
+);
+
+recapsRouter.delete(
+  '/:id/comments/:commentId',
+  requireAuth,
+  route(async (req, res) => {
+    const c = await prisma.recapComment.findFirst({ where: { id: String(req.params.commentId), recapId: String(req.params.id), deletedAt: null } });
+    if (!c) throw ApiError.notFound('That comment is not available.');
+    if (c.userId !== req.auth!.id && !isStaffModerator(req)) throw ApiError.forbidden('Only the author or a moderator can remove a comment.');
+    await prisma.recapComment.update({ where: { id: c.id }, data: { deletedAt: new Date() } });
+    res.json({ ok: true });
+  }),
+);
+
+/**
+ * The organiser (or the team) confirms who really attended. This is what
+ * shows "Attended" on a recap; signing up alone never does.
+ */
+recapsRouter.post(
+  '/attendance/:activityId',
+  requireAuth,
+  route(async (req, res) => {
+    const { userId, attended } = z.object({ userId: z.string().min(5).max(60), attended: z.boolean() }).parse(req.body);
+    const activity = await prisma.activity.findUnique({ where: { id: String(req.params.activityId) }, select: { id: true, title: true, organiserUserId: true, createdById: true } });
+    if (!activity) throw ApiError.notFound('That activity is not listed.');
+    if (activity.organiserUserId !== req.auth!.id && activity.createdById !== req.auth!.id && !can(req, 'activities.edit')) throw ApiError.forbidden('Only the organiser can confirm attendance.');
+    const participant = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: activity.id, userId } } });
+    if (!participant || participant.status !== 'APPROVED') throw new ApiError(422, 'Only approved participants can be marked as attended.', 'validation_error');
+    await prisma.activityParticipant.update({ where: { id: participant.id }, data: attended ? { attendedAt: new Date(), attendanceById: req.auth!.id } : { attendedAt: null, attendanceById: null } });
+    await audit(req, { action: 'update', entityType: 'activity-attendance', entityId: participant.id, summary: `${attended ? 'Confirmed' : 'Removed'} attendance for “${activity.title}”` });
+    res.json({ ok: true, attended });
+  }),
+);

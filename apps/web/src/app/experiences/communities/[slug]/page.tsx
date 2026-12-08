@@ -4,6 +4,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { CommunityView, type CommunityData } from '@/components/xp/CommunityView';
 import { LegacyCommunityPage } from '@/components/xp/LegacyCommunity';
 import { apiGet } from '@/lib/api';
+import { RecapFeed } from '@/components/recaps/Recaps';
 
 export const revalidate = 30;
 const load = (slug: string) => apiGet<CommunityData>(`/public/xp/communities/${slug}`, 30);
@@ -23,6 +24,8 @@ export default async function CommunityPage({ params }: { params: Promise<{ slug
       <AppBar back={data.parent ? data.parent.href : true} transparent />
       <div className="min-h-[70svh] bg-white text-[#222]">
         <CommunityView initial={data} />
+        {/* Recaps of this community's activities that their authors shared here (private communities: members only). */}
+        <div className="mx-auto max-w-xl px-4 pb-10"><RecapFeed community={slug} onlyWhenAny title="Recaps" /></div>
       </div>
     </PublicShell>
   );
