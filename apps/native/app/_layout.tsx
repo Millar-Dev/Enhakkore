@@ -78,6 +78,9 @@ function RootNavigator() {
           {/* Opened from the account button at the top right, on top of the tabs, as on the website. */}
           <Stack.Screen name="me" />
           <Stack.Screen name="nearby" />
+          <Stack.Screen name="account/notifications" />
+          <Stack.Screen name="account/profile" />
+          <Stack.Screen name="account/delete" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />

@@ -3,7 +3,7 @@
  * adds its own group here as it is built, always matching an endpoint that
  * already exists on the server (the server stays the source of truth).
  */
-import type { AuthResponse, PublicUser } from '@enhakkore/shared';
+import type { AuthResponse, NotificationDto, PublicUser } from '@enhakkore/shared';
 import { query, type ApiClient } from './client';
 
 export interface SessionResponse {
@@ -274,6 +274,30 @@ export interface SendInput {
   replyToId?: string;
 }
 
+/** The notification centre's tabs, as on the website. */
+export type NotificationTab = 'all' | 'unread' | 'messages' | 'requests' | 'updates' | 'archived';
+
+export interface NotificationItem extends NotificationDto {
+  category: 'MESSAGES' | 'REQUESTS' | 'UPDATES' | string;
+  archived: boolean;
+}
+
+export interface NotificationPage {
+  items: NotificationItem[];
+  unread: number;
+  counts: { unread: number; messages: number; requests: number; updates: number };
+  hasMore: boolean;
+}
+
+/** What a member can change about themselves from the app. */
+export type ProfilePatch = Partial<
+  Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale' | 'headline' | 'username'> & {
+    profileVisibility: 'MEMBERS' | 'HIDDEN';
+  }
+>;
+
+export type ProfileChannels = { push?: boolean; email?: boolean };
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -336,7 +360,15 @@ export function endpoints(client: ApiClient) {
     },
 
     me: {
-      update: (patch: Partial<Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale'>>) => client.patch<PublicUser>('/me', patch),
+      update: (patch: ProfilePatch) => client.patch<PublicUser>('/me', patch),
+      notifications: (input: { tab?: NotificationTab; q?: string; before?: string; limit?: number } = {}) =>
+        client.get<NotificationPage>(`/me/notifications${query({ ...input })}`),
+      markRead: (ids: string[] | undefined, read = true) => client.post<{ ok: true }>('/me/notifications/read', { ids, read }),
+      archiveNotifications: (ids: string[] | undefined, archive = true) => client.post<{ ok: true }>('/me/notifications/archive', { ids, archive }),
+      deleteNotifications: (ids: string[]) => client.post<{ ok: true; removed: number }>('/me/notifications/delete', { ids }),
+      usernameAvailable: (username: string) =>
+        client.get<{ username: string; available: boolean; reason: string | null }>(`/me/username-available${query({ u: username })}`),
+      setChannels: (channels: ProfileChannels) => client.patch<Record<string, unknown>>('/me/notification-prefs/channels', channels),
       registerDevice: (token: string, platform: 'IOS' | 'ANDROID', extra: { locale?: string; appVersion?: string } = {}) =>
         client.post<{ ok: true }>('/me/devices', { token, platform, ...extra }),
       removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),

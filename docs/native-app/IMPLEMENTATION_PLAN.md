@@ -316,7 +316,7 @@ except A6, which is flagged.
 backup and restore-test confirmed by the owner before deploying). A7 is built
 but switched off: the website serves no app-link files until the owner sets
 `APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` at store release.
-Phase 1 progress: Explore and Chats are built in the app; Experiences next.
+Phase 1 progress: Explore, Chats, Experiences and My Account (Account Centre menu, notifications, edit profile, delete account) are built in the app. Account items without a phone screen yet open the website in the in-app browser. Next: Nearby, then push notifications (needs the owner's Firebase/Apple keys).
 Uploads: Cloudinary connected on 9 Dec 2026; files stored before then stay
 served by the API (nothing migrated). Android preview APKs are built by
 `.github/workflows/android-preview.yml`.

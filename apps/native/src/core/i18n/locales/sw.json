@@ -77,7 +77,99 @@
     "website": "Fungua tovuti ya Enhakkore",
     "privacy": "Taarifa zako kwenye simu hii zimesimbwa na hufutwa unapotoka.",
     "languageBeta": "Beta",
-    "languageNote": "Kiingereza ndiyo lugha ya msingi. Chaguo lako huhifadhiwa kwenye akaunti yako. Maandishi ambayo bado hayajatafsiriwa huonekana kwa Kiingereza."
+    "languageNote": "Kiingereza ndiyo lugha ya msingi. Chaguo lako huhifadhiwa kwenye akaunti yako. Maandishi ambayo bado hayajatafsiriwa huonekana kwa Kiingereza.",
+    "chooseUsername": "Chagua jina la mtumiaji",
+    "groups": {
+      "bookings": "Uhifadhi na safari",
+      "gaming": "Michezo",
+      "experiences": "Matukio na vikundi",
+      "notifications": "Arifa",
+      "nearby": "Enhakkore Karibu",
+      "host": "Andaa na panga",
+      "profile": "Wasifu na mipangilio"
+    },
+    "items": {
+      "reservations": {
+        "label": "Uhifadhi wangu",
+        "body": "Maombi ya hoteli, mgahawa na ukumbi, pamoja na hali na namba ya kumbukumbu."
+      },
+      "requests": {
+        "label": "Maombi yangu ya kuhifadhi",
+        "body": "Maombi yanayosubiri uamuzi, na yaliyoshughulikiwa."
+      },
+      "trips": {
+        "label": "Safari zangu",
+        "body": "Safari ulizohifadhi zilizokubaliwa — zijazo na zilizokamilika."
+      },
+      "payments": {
+        "label": "Malipo ya safari zangu",
+        "body": "Amana, risiti, salio na hali ya malipo."
+      },
+      "passes": {
+        "label": "Pasi zangu",
+        "body": "Pasi ya Enhakkore kwa matukio, safari na uhifadhi uliothibitishwa."
+      },
+      "saved": {
+        "label": "Orodha ya matamanio",
+        "body": "Safari, maeneo, matukio na shughuli ulizohifadhi."
+      },
+      "gamingHub": {
+        "label": "Kituo cha Michezo",
+        "body": "Jumuiya za michezo, vikosi, mashindano na kadi yako ya michezo."
+      },
+      "myExperiences": {
+        "label": "Matukio yangu",
+        "body": "Matukio yajayo na yaliyopita, usajili na jumuiya."
+      },
+      "studyGroups": {
+        "label": "Vikundi vyangu vya kusoma",
+        "body": "Mazungumzo ya vikundi vyako vya kusoma, gundua na unda."
+      },
+      "notifications": {
+        "label": "Arifa zangu",
+        "body": "Taarifa, maombi, shughuli na mipangilio ya arifa."
+      },
+      "nearby": {
+        "label": "Karibu",
+        "body": "Gundua wanachama walio karibu nawe walioweka Karibu pia."
+      },
+      "host": {
+        "label": "Andaa na panga",
+        "body": "Unda na simamia shughuli, matukio, michezo na vikundi."
+      },
+      "hosting": {
+        "label": "Shughuli unazoandaa",
+        "body": "Kubali watu walioomba kujiunga."
+      },
+      "scanner": {
+        "label": "Kichanganuzi cha kuingia",
+        "body": "Ingiza watu mlangoni."
+      },
+      "publicProfile": {
+        "label": "Wasifu",
+        "body": "Kadi yako ya wasifu wa umma."
+      },
+      "editProfile": {
+        "label": "Hariri wasifu",
+        "body": "Jina, jina la mtumiaji, utangulizi na nani anaweza kukupata."
+      },
+      "privacy": {
+        "label": "Mipangilio ya faragha",
+        "body": "Nani anaona kila sehemu ya wasifu wako."
+      },
+      "settings": {
+        "label": "Mipangilio",
+        "body": "Nenosiri, vifaa na mapendeleo."
+      },
+      "help": {
+        "label": "Msaada",
+        "body": "Maswali, mawasiliano na msaada wa WhatsApp."
+      },
+      "delete": {
+        "label": "Futa akaunti yangu",
+        "body": "Futa wasifu wako na taarifa zako binafsi kabisa."
+      }
+    }
   },
   "update": {
     "title": "Sasisho linahitajika",
@@ -286,5 +378,60 @@
     "share": "Shiriki",
     "photosGoogle": "Picha: Google",
     "placeError": "Imeshindikana kupakia eneo hili. Angalia mtandao wako kisha ujaribu tena."
+  },
+  "notifications": {
+    "title": "Arifa",
+    "tabs": {
+      "all": "Zote",
+      "unread": "Hazijasomwa",
+      "messages": "Ujumbe",
+      "requests": "Maombi",
+      "updates": "Taarifa",
+      "archived": "Zilizohifadhiwa"
+    },
+    "markAllRead": "Weka zote zimesomwa",
+    "markRead": "Weka imesomwa",
+    "markUnread": "Weka haijasomwa",
+    "archive": "Hifadhi kando",
+    "unarchive": "Rudisha kwenye kikasha",
+    "delete": "Futa",
+    "more": "Vitendo zaidi",
+    "unread": "Haijasomwa",
+    "holdHint": "Bonyeza na ushikilie kwa vitendo zaidi",
+    "empty": "Hakuna arifa hapa bado.",
+    "emptyArchived": "Hakuna kilichohifadhiwa kando.",
+    "deleteArchived": "Futa zote zilizohifadhiwa",
+    "deleteArchivedConfirm": "Futa kila arifa iliyohifadhiwa kando inayoonekana hapa? Hili haliwezi kutenduliwa.",
+    "settings": "Jinsi unavyoarifiwa",
+    "channel": {
+      "push": "Arifa za papo hapo",
+      "pushNote": "Arifa kwenye vifaa ulivyoruhusu. Arifa kwenye simu hii zitakuja katika toleo lijalo la programu.",
+      "email": "Barua pepe",
+      "emailNote": "Nakala ya taarifa muhimu kwa barua pepe."
+    },
+    "essential": "Taarifa za usalama na akaunti hutumwa kila wakati."
+  },
+  "profile": {
+    "title": "Hariri wasifu",
+    "headline": "Kichwa",
+    "headlineHint": "Mstari mmoja kukuhusu, unaonyeshwa chini ya jina lako.",
+    "bio": "Utangulizi",
+    "bioCount": "{{count}} / 600",
+    "city": "Jiji",
+    "hidden": "Ficha wasifu wangu",
+    "hiddenNote": "Ikiwa imewashwa, wanachama wengine hawawezi kupata au kufungua wasifu wako.",
+    "checking": "Inakagua…",
+    "usernameRule": "Herufi 3–20, namba, nukta au mistari ya chini.",
+    "nameTooShort": "Andika angalau herufi 2.",
+    "saved": "Imehifadhiwa. Tovuti inaonyesha hivyo hivyo.",
+    "moreOnWebsite": "Picha, jalada, mapendeleo na faragha ya kila taarifa: hariri kwenye tovuti"
+  },
+  "deleteAccount": {
+    "title": "Futa akaunti yangu",
+    "what": "Hili haliwezi kutenduliwa. Mara moja tunafuta jina lako, jina la mtumiaji, barua pepe, picha, simu, wasifu na tarehe ya kuzaliwa; mahali ulipo, mipangilio ya Karibu, marafiki na vitu ulivyohifadhi; na arifa zako, vifaa na kila kipindi cha kuingia.",
+    "kept": "Kinachobaki, bila jina lako: ujumbe uliokwisha tuma unaonyeshwa kama “Mwanachama aliyefutwa”, na uhifadhi na malipo hutunzwa kwa ajili ya hesabu, kama sheria inavyotaka. Unaweza kujiunga tena baadaye kwa barua pepe ileile kama mwanachama mpya.",
+    "typeWord": "Andika {{word}} kuthibitisha",
+    "confirm": "Futa akaunti yangu kabisa",
+    "done": "Akaunti yako imefutwa. Asante kwa kuwa sehemu ya Enhakkore."
   }
 }

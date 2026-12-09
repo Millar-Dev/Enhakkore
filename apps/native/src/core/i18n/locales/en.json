@@ -77,7 +77,99 @@
     "website": "Open the Enhakkore website",
     "privacy": "Your data on this phone is encrypted and removed when you sign out.",
     "languageBeta": "Beta",
-    "languageNote": "English is the default. Your choice is saved to your account. Anything not yet translated shows in English."
+    "languageNote": "English is the default. Your choice is saved to your account. Anything not yet translated shows in English.",
+    "chooseUsername": "Choose a username",
+    "groups": {
+      "bookings": "Bookings & trips",
+      "gaming": "Gaming",
+      "experiences": "Experiences & groups",
+      "notifications": "Notifications",
+      "nearby": "Enhakkore Nearby",
+      "host": "Host & organise",
+      "profile": "Profile & settings"
+    },
+    "items": {
+      "reservations": {
+        "label": "My reservations",
+        "body": "Hotel, restaurant and venue requests, with status and reference."
+      },
+      "requests": {
+        "label": "My booking requests",
+        "body": "Requests waiting for a decision, and processed ones."
+      },
+      "trips": {
+        "label": "My trips",
+        "body": "Trips you booked that were accepted — upcoming and completed."
+      },
+      "payments": {
+        "label": "My trip payments",
+        "body": "Deposits, receipts, balances and payment status."
+      },
+      "passes": {
+        "label": "My passes",
+        "body": "Enhakkore Pass for confirmed events, trips and reservations."
+      },
+      "saved": {
+        "label": "Wishlist",
+        "body": "Saved trips, places, events and activities."
+      },
+      "gamingHub": {
+        "label": "Gaming Hub",
+        "body": "Game communities, squads, tournaments and your gaming card."
+      },
+      "myExperiences": {
+        "label": "My experiences",
+        "body": "Upcoming and past experiences, registrations and communities."
+      },
+      "studyGroups": {
+        "label": "My study groups",
+        "body": "Your study group conversations, Discover and create."
+      },
+      "notifications": {
+        "label": "My notifications",
+        "body": "Updates, requests, activity and notification settings."
+      },
+      "nearby": {
+        "label": "Nearby",
+        "body": "Discover members around you who also turned Nearby on."
+      },
+      "host": {
+        "label": "Host & organise",
+        "body": "Create and manage activities, events, gaming and groups."
+      },
+      "hosting": {
+        "label": "Activities you host",
+        "body": "Approve people who asked to join."
+      },
+      "scanner": {
+        "label": "Check-in scanner",
+        "body": "Check people in at the entrance."
+      },
+      "publicProfile": {
+        "label": "Profile",
+        "body": "Your public profile card."
+      },
+      "editProfile": {
+        "label": "Edit profile",
+        "body": "Name, username, introduction and who can find you."
+      },
+      "privacy": {
+        "label": "Privacy settings",
+        "body": "Who sees each part of your profile."
+      },
+      "settings": {
+        "label": "Settings",
+        "body": "Password, devices and preferences."
+      },
+      "help": {
+        "label": "Help & support",
+        "body": "Questions, contact and WhatsApp support."
+      },
+      "delete": {
+        "label": "Delete my account",
+        "body": "Erase your profile and personal data for good."
+      }
+    }
   },
   "update": {
     "title": "Update required",
@@ -286,5 +378,60 @@
     "share": "Share",
     "photosGoogle": "Photos: Google",
     "placeError": "Could not load this place. Check your connection and try again."
+  },
+  "notifications": {
+    "title": "Notifications",
+    "tabs": {
+      "all": "All",
+      "unread": "Unread",
+      "messages": "Messages",
+      "requests": "Requests",
+      "updates": "Updates",
+      "archived": "Archived"
+    },
+    "markAllRead": "Mark all read",
+    "markRead": "Mark as read",
+    "markUnread": "Mark as unread",
+    "archive": "Archive",
+    "unarchive": "Move back to inbox",
+    "delete": "Delete",
+    "more": "More actions",
+    "unread": "Unread",
+    "holdHint": "Press and hold for more actions",
+    "empty": "No notifications here yet.",
+    "emptyArchived": "Nothing archived.",
+    "deleteArchived": "Delete all archived",
+    "deleteArchivedConfirm": "Delete every archived notification shown here? This cannot be undone.",
+    "settings": "How you're notified",
+    "channel": {
+      "push": "Push alerts",
+      "pushNote": "Alerts on devices where you allowed them. Alerts on this phone come in a later app update.",
+      "email": "Email",
+      "emailNote": "A copy of important updates by email."
+    },
+    "essential": "Security and account notices are always sent."
+  },
+  "profile": {
+    "title": "Edit profile",
+    "headline": "Headline",
+    "headlineHint": "One line about you, shown under your name.",
+    "bio": "Introduction",
+    "bioCount": "{{count}} / 600",
+    "city": "City",
+    "hidden": "Hide my profile",
+    "hiddenNote": "When on, other members can't find or open your profile.",
+    "checking": "Checking…",
+    "usernameRule": "3–20 letters, numbers, dots or underscores.",
+    "nameTooShort": "Enter at least 2 characters.",
+    "saved": "Saved. The website shows the same.",
+    "moreOnWebsite": "Photo, cover, interests and privacy for each detail: edit on the website"
+  },
+  "deleteAccount": {
+    "title": "Delete my account",
+    "what": "This cannot be undone. Straight away we erase your name, username, email, photo, phone, bio and birthday; your location, Nearby settings, friends and saved items; and your notifications, devices and every signed-in session.",
+    "kept": "What stays, without your name on it: messages you already sent show as “Deleted member”, and bookings and payments are kept for the accounts, as the law requires. You can join again later with the same email as a new member.",
+    "typeWord": "Type {{word}} to confirm",
+    "confirm": "Delete my account for good",
+    "done": "Your account has been deleted. Thank you for being part of Enhakkore."
   }
 }

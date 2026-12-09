@@ -1,0 +1,167 @@
+import type { NotificationItem, NotificationPage, NotificationTab } from '@enhakkore/api-client';
+import type { PublicUser } from '@enhakkore/shared';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { api } from '@/core/api';
+import { WEBSITE_URL } from '@/core/config/env';
+
+/**
+ * My Account data: the same endpoints the website's Account Centre uses
+ * (/me/notifications, PATCH /me, /me/delete-account), so a change made on the
+ * phone shows on the website and the other way round.
+ */
+
+export const NOTIFICATION_TABS: readonly NotificationTab[] = ['all', 'unread', 'messages', 'requests', 'updates', 'archived'];
+export const NOTIFICATION_PAGE = 30;
+
+export const notificationsKey = (tab?: NotificationTab) => (tab ? ['me', 'notifications', tab] : ['me', 'notifications']);
+
+export function useNotifications(tab: NotificationTab) {
+  return useInfiniteQuery({
+    queryKey: notificationsKey(tab),
+    queryFn: ({ pageParam }) => api.me.notifications({ tab, limit: NOTIFICATION_PAGE, before: pageParam }),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last: NotificationPage) => nextBefore(last),
+  });
+}
+
+/** Where the next page starts: the oldest notification shown, if the server has more. */
+export function nextBefore(page: NotificationPage): string | undefined {
+  return page.hasMore && page.items.length ? page.items[page.items.length - 1]!.createdAt : undefined;
+}
+
+/** Unread counts for the menu and the tabs. Only real numbers; nothing shows until they arrive. */
+export function useUnreadCounts() {
+  return useQuery({
+    queryKey: [...notificationsKey(), 'counts'],
+    queryFn: () => api.me.notifications({ tab: 'unread', limit: 1 }).then((page) => page.counts),
+  });
+}
+
+export function countFor(tab: NotificationTab, counts: NotificationPage['counts'] | undefined): number {
+  if (!counts) return 0;
+  if (tab === 'unread') return counts.unread;
+  if (tab === 'messages' || tab === 'requests' || tab === 'updates') return counts[tab];
+  return 0;
+}
+
+/** Notifications store website paths ("/account/requests"); turn them into full addresses for openLink. */
+export function absoluteLink(link: string | null): string | null {
+  if (!link) return null;
+  if (/^https?:\/\//i.test(link)) return link;
+  if (link.startsWith('/') && !link.startsWith('//')) return `${WEBSITE_URL}${link}`;
+  return null;
+}
+
+export function iconFor(item: Pick<NotificationItem, 'category' | 'type'>): 'chatbubble-ellipses-outline' | 'mail-unread-outline' | 'notifications-outline' {
+  if (item.category === 'MESSAGES') return 'chatbubble-ellipses-outline';
+  if (item.category === 'REQUESTS') return 'mail-unread-outline';
+  return 'notifications-outline';
+}
+
+/** Push and email switches as saved on the account. Push is on and email off unless the member changed them. */
+export function channelsOf(user: PublicUser | null): { push: boolean; email: boolean } {
+  const saved = user?.notificationPrefs?.channels ?? {};
+  return { push: saved.push !== false, email: saved.email === true };
+}
+
+export const USERNAME = /^[a-z0-9_.]{3,20}$/;
+
+export interface ProfileForm {
+  name: string;
+  username: string;
+  headline: string;
+  bio: string;
+  city: string;
+  hidden: boolean;
+}
+
+export function formFrom(user: PublicUser | null): ProfileForm {
+  return {
+    name: user?.name ?? '',
+    username: user?.username ?? '',
+    headline: user?.headline ?? '',
+    bio: user?.bio ?? '',
+    city: user?.city ?? '',
+    hidden: user?.profileVisibility === 'HIDDEN',
+  };
+}
+
+/** Only what changed is sent, so saving never overwrites something edited on the website meanwhile. */
+export function changesOf(user: PublicUser | null, form: ProfileForm) {
+  const before = formFrom(user);
+  const patch: Record<string, string> = {};
+  const name = form.name.trim();
+  if (name !== before.name) patch.name = name;
+  const username = form.username.trim().toLowerCase();
+  if (username && username !== before.username) patch.username = username;
+  for (const key of ['headline', 'bio', 'city'] as const) {
+    const value = form[key].trim();
+    if (value !== before[key]) patch[key] = value;
+  }
+  if (form.hidden !== before.hidden) patch.profileVisibility = form.hidden ? 'HIDDEN' : 'MEMBERS';
+  return patch;
+}
+
+/** The Account Centre menu, in the website's groups. `app` items open a phone screen; the rest open the website. */
+export interface MenuItem {
+  key: string;
+  icon: string;
+  app?: string;
+  web?: string;
+  danger?: boolean;
+}
+
+export function menuFor(user: PublicUser | null): { key: string; items: MenuItem[] }[] {
+  return [
+    {
+      key: 'bookings',
+      items: [
+        { key: 'reservations', icon: 'restaurant-outline', web: '/account/reservations' },
+        { key: 'requests', icon: 'mail-outline', web: '/account/requests' },
+        { key: 'trips', icon: 'compass-outline', web: '/account/trips' },
+        { key: 'payments', icon: 'card-outline', web: '/account/payments' },
+        { key: 'passes', icon: 'ticket-outline', web: '/account/passes' },
+        { key: 'saved', icon: 'heart-outline', web: '/account/saved' },
+      ],
+    },
+    { key: 'gaming', items: [{ key: 'gamingHub', icon: 'game-controller-outline', web: '/experiences/gaming' }] },
+    {
+      key: 'experiences',
+      items: [
+        { key: 'myExperiences', icon: 'list-outline', web: '/account/experiences' },
+        { key: 'studyGroups', icon: 'book-outline', web: '/account/study-groups' },
+      ],
+    },
+    {
+      key: 'notifications',
+      items: [{ key: 'notifications', icon: 'notifications-outline', app: '/account/notifications' }],
+    },
+    { key: 'nearby', items: [{ key: 'nearby', icon: 'location-outline', app: '/nearby' }] },
+    {
+      key: 'host',
+      items: [
+        { key: 'host', icon: 'flag-outline', web: '/account/host' },
+        { key: 'hosting', icon: 'folder-open-outline', web: '/account/hosting' },
+        { key: 'scanner', icon: 'qr-code-outline', web: '/account/scanner' },
+      ],
+    },
+    {
+      key: 'profile',
+      items: [
+        ...(user?.username ? [{ key: 'publicProfile', icon: 'id-card-outline', web: `/u/${encodeURIComponent(user.username)}` }] : []),
+        { key: 'editProfile', icon: 'create-outline', app: '/account/profile' },
+        { key: 'privacy', icon: 'shield-checkmark-outline', web: '/account/profile#privacy' },
+        { key: 'settings', icon: 'settings-outline', web: '/account/settings' },
+        { key: 'help', icon: 'help-circle-outline', web: '/faq' },
+        { key: 'delete', icon: 'trash-outline', app: '/account/delete', danger: true },
+      ],
+    },
+  ];
+}
+
+/** The word typed to confirm, as on the website. Kept in English there and here so both accept the same. */
+export const CONFIRM_WORD = 'DELETE';
+
+export function canDelete(password: string, typed: string): boolean {
+  return password.length > 0 && typed.trim() === CONFIRM_WORD;
+}

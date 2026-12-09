@@ -35,6 +35,8 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/chats/c/:slug', app: '/communities/:slug/chat' },
   { web: '/account/messages/:id', app: '/chats/direct/:id' },
   { web: '/account/chats/:id', app: '/chats/group/:id' },
+  { web: '/account/notifications', app: '/account/notifications' },
+  { web: '/account/profile', app: '/account/profile' },
   { web: '/u/:username', app: '/members/:username' },
 ];
 

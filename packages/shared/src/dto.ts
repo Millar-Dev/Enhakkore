@@ -47,7 +47,7 @@ export interface PublicUser {
   nearbyMode?: string;
   /** Preferred interface language; "en" unless the member chose another. */
   locale?: string;
-  notificationPrefs?: { off?: string[]; quietStart?: string | null; quietEnd?: string | null };
+  notificationPrefs?: { off?: string[]; quietStart?: string | null; quietEnd?: string | null; channels?: { push?: boolean; email?: boolean; whatsapp?: boolean } };
   /** Experience sections this member is approved to organise. */
   organiserSections?: string[];
   /** Admin control centre permissions. Empty for members. */
