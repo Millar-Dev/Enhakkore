@@ -68,6 +68,39 @@ apiRouter.get(
   }),
 );
 
+/**
+ * Settings for the Enhakkore phone apps (iOS/Android). Read-only and public:
+ * it says which app versions are still supported, which sections are switched
+ * on, and whether a maintenance notice should be shown. Values come from the
+ * server environment, so a release can be steered without a store update.
+ * The website does not use this.
+ */
+const appVersionPattern = /^\d+\.\d+\.\d+$/;
+function appVersionEnv(name: string, fallback: string): string {
+  const value = process.env[name]?.trim();
+  return value && appVersionPattern.test(value) ? value : fallback;
+}
+apiRouter.get(
+  '/app/config',
+  route(async (_req, res) => {
+    const features = (process.env.APP_FEATURES ?? '')
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter((item) => /^[a-z0-9-]{1,40}$/.test(item));
+    const maintenance = process.env.APP_MAINTENANCE_MESSAGE?.trim().slice(0, 300) || null;
+    res.set('Cache-Control', 'public, max-age=300');
+    res.json({
+      minimumVersion: {
+        ios: appVersionEnv('APP_MIN_VERSION_IOS', '0.0.0'),
+        android: appVersionEnv('APP_MIN_VERSION_ANDROID', '0.0.0'),
+      },
+      latestVersion: appVersionEnv('APP_LATEST_VERSION', '0.0.0'),
+      features: [...new Set(features)],
+      maintenance,
+    });
+  }),
+);
+
 /** Public counters used by the homepage and the impact dashboard. */
 apiRouter.get(
   '/stats',

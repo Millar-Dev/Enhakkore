@@ -1,0 +1,82 @@
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client';
+import { useFonts } from 'expo-font';
+import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { CACHE_MAX_AGE, persister, queryClient } from '@/core/cache';
+import { useAppConfig } from '@/core/config/useAppConfig';
+import { initI18n } from '@/core/i18n';
+import { SessionProvider, useSession } from '@/core/session/SessionProvider';
+import { savedLanguage } from '@/core/settings/language';
+import { openStore } from '@/core/storage/store';
+import { UpdateRequired } from '@/features/account/UpdateRequired';
+import { needsOnboarding } from '@/features/onboarding/state';
+import { Banner, ThemeProvider, useTheme } from '@/ui';
+import { FONT_FILES } from '@/ui/fonts';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const [storeReady, setStoreReady] = useState(false);
+
+  useEffect(() => {
+    openStore()
+      .then(() => initI18n(savedLanguage()))
+      .catch(() => initI18n(null))
+      .finally(() => setStoreReady(true));
+  }, []);
+
+  const ready = storeReady && (fontsLoaded || !!fontError);
+  useEffect(() => {
+    if (ready) void SplashScreen.hideAsync().catch(() => undefined);
+  }, [ready]);
+  if (!ready) return null;
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE }}>
+          <SessionProvider>
+            <RootNavigator />
+          </SessionProvider>
+        </PersistQueryClientProvider>
+      </ThemeProvider>
+    </SafeAreaProvider>
+  );
+}
+
+function RootNavigator() {
+  const { status, user } = useSession();
+  const { updateRequired, maintenance } = useAppConfig();
+  const theme = useTheme();
+  useTranslation(); // re-render on language change
+
+  if (updateRequired) return <UpdateRequired />;
+  if (status === 'loading') return <View style={{ flex: 1, backgroundColor: theme.colors.background }} />;
+
+  const signedIn = status === 'signedIn';
+  const onboarding = signedIn && needsOnboarding(user);
+
+  return (
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
+      {maintenance ? <Banner message={maintenance} tone="warning" /> : null}
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+        <Stack.Protected guard={!signedIn}>
+          <Stack.Screen name="(auth)" />
+        </Stack.Protected>
+        <Stack.Protected guard={onboarding}>
+          <Stack.Screen name="onboarding" />
+        </Stack.Protected>
+        <Stack.Protected guard={signedIn && !onboarding}>
+          <Stack.Screen name="(tabs)" />
+        </Stack.Protected>
+      </Stack>
+    </View>
+  );
+}

@@ -1,0 +1,92 @@
+{
+  "common": {
+    "appName": "Enhakkore",
+    "continue": "Endelea",
+    "back": "Rudi",
+    "cancel": "Ghairi",
+    "retry": "Jaribu tena",
+    "save": "Hifadhi",
+    "loading": "Inapakia…",
+    "openWebsite": "Fungua kwenye tovuti",
+    "offline": "Huna mtandao. Unaona kilichohifadhiwa kwenye simu hii.",
+    "maintenance": "Taarifa"
+  },
+  "tabs": {
+    "explore": "Gundua",
+    "experiences": "Matukio",
+    "chats": "Gumzo",
+    "nearby": "Karibu",
+    "me": "Mimi"
+  },
+  "auth": {
+    "welcomeTitle": "Safiri mbali. Ungana zaidi.",
+    "welcomeBody": "Ingia kwenye akaunti yako ya Enhakkore, au fungua mpya kwa dakika moja.",
+    "signIn": "Ingia",
+    "signUp": "Fungua akaunti",
+    "email": "Barua pepe",
+    "password": "Nenosiri",
+    "showPassword": "Onyesha nenosiri",
+    "hidePassword": "Ficha nenosiri",
+    "forgot": "Umesahau nenosiri?",
+    "noAccount": "Mgeni Enhakkore?",
+    "haveAccount": "Una akaunti tayari?",
+    "twoFactorTitle": "Kuingia kwa hatua mbili",
+    "twoFactorBody": "Weka msimbo wa tarakimu 6 kutoka kwenye programu yako ya uthibitishaji.",
+    "code": "Msimbo wa tarakimu 6",
+    "name": "Jina lako",
+    "username": "Jina la mtumiaji",
+    "usernameHint": "Huonyeshwa kwa wanachama wengine badala ya barua pepe au simu yako.",
+    "usernameTaken": "Jina hilo la mtumiaji limeshachukuliwa.",
+    "usernameFree": "Linapatikana",
+    "country": "Nchi",
+    "dateOfBirth": "Tarehe ya kuzaliwa (MMMM-MM-SS)",
+    "dateOfBirthHint": "Hutumika kwa ulinzi wa umri tu. Haionyeshwi kwa wanachama wengine.",
+    "newPassword": "Nenosiri jipya (angalau herufi 8)",
+    "acceptTerms": "Ninakubali Masharti na Sera ya Faragha",
+    "readTerms": "Soma Masharti",
+    "resetTitle": "Badilisha nenosiri lako",
+    "resetBody": "Tutakutumia msimbo wa tarakimu 6 kwa barua pepe.",
+    "sendCode": "Tuma msimbo",
+    "resetWithCode": "Weka nenosiri jipya",
+    "codeSent": "Ikiwa akaunti ipo kwa barua pepe hiyo, msimbo unakuja. Utaisha muda wake hivi karibuni.",
+    "emailOff": "Utumaji wa barua pepe bado haujaunganishwa, kwa hiyo msimbo hauwezi kufika. Wasiliana na Enhakkore kupitia WhatsApp kwa msaada."
+  },
+  "onboarding": {
+    "title": "Unapenda nini?",
+    "body": "Chagua mambo machache unayopenda ili Enhakkore ikuonyeshe shughuli na jumuiya zinazokufaa.",
+    "pickMore": "Chagua angalau 3",
+    "done": "Maliza",
+    "skip": "Ruka kwa sasa"
+  },
+  "placeholder": {
+    "title": "{{section}} inakuja kwenye programu",
+    "body": "Tunajenga sehemu hii ndani ya programu. Hadi itakapofika, unaweza kuitumia kwenye tovuti — akaunti ileile, taarifa zilezile."
+  },
+  "me": {
+    "title": "Mimi",
+    "language": "Lugha",
+    "appearance": "Mwonekano unafuata mpangilio wa mwanga au giza wa simu yako.",
+    "signOut": "Toka",
+    "signOutConfirm": "Utoke Enhakkore kwenye simu hii?",
+    "version": "Toleo {{version}}",
+    "account": "Akaunti",
+    "website": "Fungua tovuti ya Enhakkore",
+    "privacy": "Taarifa zako kwenye simu hii zimesimbwa na hufutwa unapotoka."
+  },
+  "update": {
+    "title": "Sasisho linahitajika",
+    "body": "Toleo hili la Enhakkore halitumiki tena. Tafadhali sasisha kutoka App Store au Google Play."
+  },
+  "errors": {
+    "network_unreachable": "Imeshindikana kufikia Enhakkore. Angalia mtandao wako kisha ujaribu tena.",
+    "timeout": "Imechukua muda mrefu sana. Tafadhali jaribu tena.",
+    "rate_limited": "Majaribio mengi mno. Subiri dakika chache kisha ujaribu tena.",
+    "validation_error": "Tafadhali angalia sehemu zilizowekewa alama.",
+    "email_taken": "Tayari kuna akaunti yenye barua pepe hiyo.",
+    "username_unavailable": "Jina hilo la mtumiaji halipatikani.",
+    "two_factor_invalid": "Msimbo huo si sahihi. Angalia programu yako ya uthibitishaji.",
+    "generic": "Hitilafu imetokea. Tafadhali jaribu tena.",
+    "badCredentials": "Barua pepe na nenosiri havilingani.",
+    "sessionEnded": "Tafadhali ingia tena."
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "common": {
+    "appName": "Enhakkore",
+    "continue": "Continue",
+    "back": "Back",
+    "cancel": "Cancel",
+    "retry": "Try again",
+    "save": "Save",
+    "loading": "Loading…",
+    "openWebsite": "Open on the website",
+    "offline": "You're offline. Showing what was saved on this phone.",
+    "maintenance": "Notice"
+  },
+  "tabs": {
+    "explore": "Explore",
+    "experiences": "Experiences",
+    "chats": "Chats",
+    "nearby": "Nearby",
+    "me": "Me"
+  },
+  "auth": {
+    "welcomeTitle": "Travel further. Connect deeper.",
+    "welcomeBody": "Sign in to your Enhakkore account, or create one in a minute.",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "forgot": "Forgot your password?",
+    "noAccount": "New to Enhakkore?",
+    "haveAccount": "Already have an account?",
+    "twoFactorTitle": "Two-step sign-in",
+    "twoFactorBody": "Enter the 6-digit code from your authenticator app.",
+    "code": "6-digit code",
+    "name": "Your name",
+    "username": "Username",
+    "usernameHint": "Shown to other members instead of your email or phone.",
+    "usernameTaken": "That username is taken.",
+    "usernameFree": "Available",
+    "country": "Country",
+    "dateOfBirth": "Date of birth (YYYY-MM-DD)",
+    "dateOfBirthHint": "Used only for age protections. Never shown to other members.",
+    "newPassword": "New password (at least 8 characters)",
+    "acceptTerms": "I accept the Terms and the Privacy Policy",
+    "readTerms": "Read the Terms",
+    "resetTitle": "Reset your password",
+    "resetBody": "We'll email you a 6-digit code.",
+    "sendCode": "Send code",
+    "resetWithCode": "Set new password",
+    "codeSent": "If an account exists for that email, a code is on its way. It expires soon.",
+    "emailOff": "Email sending is not connected yet, so no code can arrive. Contact Enhakkore on WhatsApp for help."
+  },
+  "onboarding": {
+    "title": "What are you into?",
+    "body": "Pick a few interests so Enhakkore can show you the right activities and communities.",
+    "pickMore": "Pick at least 3",
+    "done": "Done",
+    "skip": "Skip for now"
+  },
+  "placeholder": {
+    "title": "{{section}} is coming to the app",
+    "body": "We're building this section natively. Until it arrives you can use it on the website — same account, same data."
+  },
+  "me": {
+    "title": "Me",
+    "language": "Language",
+    "appearance": "Appearance follows your phone's light or dark setting.",
+    "signOut": "Sign out",
+    "signOutConfirm": "Sign out of Enhakkore on this phone?",
+    "version": "Version {{version}}",
+    "account": "Account",
+    "website": "Open the Enhakkore website",
+    "privacy": "Your data on this phone is encrypted and removed when you sign out."
+  },
+  "update": {
+    "title": "Update required",
+    "body": "This version of Enhakkore is no longer supported. Please update from the App Store or Google Play."
+  },
+  "errors": {
+    "network_unreachable": "Can't reach Enhakkore. Check your connection and try again.",
+    "timeout": "That took too long. Please try again.",
+    "rate_limited": "Too many attempts. Wait a few minutes and try again.",
+    "validation_error": "Please check the highlighted fields.",
+    "email_taken": "An account with that email already exists.",
+    "username_unavailable": "That username is not available.",
+    "two_factor_invalid": "That code is not right. Check your authenticator app.",
+    "generic": "Something went wrong. Please try again.",
+    "badCredentials": "That email and password do not match.",
+    "sessionEnded": "Please sign in again."
+  }
+}

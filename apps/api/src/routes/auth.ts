@@ -8,7 +8,8 @@ import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom
 import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
-import { issueSession, requireAuth } from '../middleware/auth';
+import jwt from 'jsonwebtoken';
+import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs } from '../middleware/auth';
 import { recordLogin, sessionPayload } from '../services/sessions';
 import { audit } from '../services/audit';
 import { decryptSecret, encryptSecret, generateSecret, otpauthUrl, verifyTotp } from '../lib/totp';
@@ -355,6 +356,37 @@ authRouter.post(
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
     res.json({ ok: true });
+  }),
+);
+
+/**
+ * Renews a "keep me signed in" session, for the phone apps: a fresh token on a
+ * new session row, and the old session is closed at the same moment, so one
+ * token is never swapped for two. Only member sessions that were remembered can
+ * be renewed — team accounts keep their short sessions, and someone who chose
+ * not to stay signed in is not kept signed in. A suspended account, a revoked
+ * session or a changed password already fails requireAuth before this runs.
+ */
+authRouter.post(
+  '/session/renew',
+  credentialLimiter,
+  requireAuth,
+  route(async (req, res) => {
+    const viewer = req.auth!;
+    if (viewer.role === 'ADMIN' || viewer.role === 'STAFF') {
+      throw new ApiError(403, 'Team accounts sign in again instead of renewing.', 'renew_not_allowed');
+    }
+    const current = await prisma.session.findUnique({ where: { id: viewer.sessionId }, select: { createdAt: true, expiresAt: true } });
+    if (!current) throw ApiError.unauthorized('Please sign in again.');
+    const lifetime = current.expiresAt.getTime() - current.createdAt.getTime();
+    const wasRemembered = lifetime > sessionLifetimeMs() + 60_000 || lifetime >= REMEMBERED_SESSION_MS - 60_000;
+    if (!wasRemembered) {
+      throw new ApiError(403, 'This session was not kept signed in. Please sign in again.', 'renew_not_allowed');
+    }
+    const token = await issueSession({ id: viewer.id, role: viewer.role }, req, { remember: true });
+    await prisma.session.update({ where: { id: viewer.sessionId }, data: { revokedAt: new Date(), revokedBy: viewer.id } });
+    const payload = jwt.decode(token) as { exp?: number } | null;
+    res.json({ token, expiresAt: payload?.exp ? new Date(payload.exp * 1000).toISOString() : null });
   }),
 );
 
