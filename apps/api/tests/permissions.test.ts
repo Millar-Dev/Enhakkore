@@ -72,7 +72,7 @@ describe('permissions', () => {
         include: { members: true, departure: true },
       });
       // Groups turn read-only 30 days after the trip; keep this one current for the tests.
-      if (group.departure.endDate.getTime() < Date.now()) {
+      if (group.departure && group.tripDateId && group.departure.endDate.getTime() < Date.now()) {
         const start = new Date(Date.now() + 20 * 86400000);
         await prisma.tripDate.update({ where: { id: group.tripDateId }, data: { startDate: start, endDate: new Date(start.getTime() + 3 * 86400000) } });
       }
