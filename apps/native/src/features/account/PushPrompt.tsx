@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { enablePush, markPushAsked, pushAsked, pushPermission, pushSupported, type PushResult } from '@/core/push';
+import { enablePush, hasPushToken, markPushAsked, pushAsked, pushPermission, pushSupported, type PushResult } from '@/core/push';
 import { Button, Card, Text, useTheme } from '@/ui';
 
 /**
@@ -17,8 +17,10 @@ export function PushPrompt() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!pushSupported || pushAsked()) return;
-    void pushPermission().then((p) => setShow(p === 'undetermined')).catch(() => undefined);
+    // Older Android versions grant notifications without asking, so the card
+    // shows whenever this phone is not registered yet and not blocked.
+    if (!pushSupported || pushAsked() || hasPushToken()) return;
+    void pushPermission().then((p) => setShow(p !== 'denied')).catch(() => undefined);
   }, []);
 
   if (!show) return null;

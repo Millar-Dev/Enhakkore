@@ -14,15 +14,41 @@ import { sendIphonePush } from './apns';
  */
 interface ServiceAccount { project_id: string; client_email: string; private_key: string }
 
+/** JSON.parse, but also accepting raw line breaks inside strings (a pasted private key often has them). */
+function parseLenient(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (first) {
+    let out = '';
+    let inString = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inString && c === '\\') { out += c + (text[++i] ?? ''); continue; }
+      if (c === '"') inString = !inString;
+      if (inString && (c === '\n' || c === '\r')) { if (c === '\n') out += '\\n'; continue; }
+      out += c;
+    }
+    try { return JSON.parse(out); } catch { throw first; }
+  }
+}
+
 function account(): ServiceAccount | null {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT?.trim();
   if (!raw) return null;
+  // Tolerate the usual paste accidents: wrapping quotes, a byte-order mark.
+  const cleaned = raw.replace(/^\uFEFF/, '').replace(/^(['"])([\s\S]*)\1$/, '$2').trim();
+  let text = cleaned;
   try {
-    const text = raw.startsWith('{') ? raw : Buffer.from(raw, 'base64').toString('utf8');
-    const parsed = JSON.parse(text) as ServiceAccount;
-    return parsed.project_id && parsed.client_email && parsed.private_key ? parsed : null;
-  } catch {
-    console.error('[fcm] FIREBASE_SERVICE_ACCOUNT is not valid JSON — app notifications are off.');
+    text = cleaned.startsWith('{') ? cleaned : Buffer.from(cleaned, 'base64').toString('utf8');
+    const parsed = parseLenient(text) as ServiceAccount;
+    if (parsed.project_id && parsed.client_email && parsed.private_key) return parsed;
+    console.error('[fcm] FIREBASE_SERVICE_ACCOUNT is JSON but not a service account key (needs project_id, client_email, private_key) — app notifications are off.');
+    return null;
+  } catch (error) {
+    // Shape only, never the contents: helps spot a cut-off or doubled paste.
+    console.error(
+      `[fcm] FIREBASE_SERVICE_ACCOUNT is not valid JSON (${text.length} characters, starts with ${JSON.stringify(text.slice(0, 1))}, ends with ${JSON.stringify(text.slice(-1))}; ${(error as Error).message.replace(/".*$/, '').slice(0, 80)}) — app notifications are off.`,
+    );
     return null;
   }
 }
