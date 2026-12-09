@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
+import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
@@ -315,11 +317,36 @@ meRouter.post(
   }),
 );
 
+/** The Enhakkore iPhone/Android app registers itself for notifications. */
+meRouter.post(
+  '/devices',
+  route(async (req, res) => {
+    const input = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['IOS', 'ANDROID']) }).parse(req.body);
+    // A token belongs to one install; if someone else signed in on that phone before, it moves to this member.
+    await prisma.deviceToken.upsert({
+      where: { token: input.token },
+      create: { userId: req.auth!.id, token: input.token, platform: input.platform },
+      update: { userId: req.auth!.id, platform: input.platform, lastSeenAt: new Date() },
+    });
+    res.json({ ok: true });
+  }),
+);
+
+/** Signing out of the app stops notifications to that phone. */
+meRouter.post(
+  '/devices/remove',
+  route(async (req, res) => {
+    const { token } = z.object({ token: z.string().min(1).max(4096) }).parse(req.body);
+    await prisma.deviceToken.deleteMany({ where: { token, userId: req.auth!.id } });
+    res.json({ ok: true });
+  }),
+);
+
 /** Sends a test push to this member's devices and says honestly what the push service answered. */
 meRouter.post(
   '/push/test',
   route(async (req, res) => {
-    const devices = await prisma.pushSubscription.count({ where: { userId: req.auth!.id } });
+    const devices = (await prisma.pushSubscription.count({ where: { userId: req.auth!.id } })) + (await prisma.deviceToken.count({ where: { userId: req.auth!.id } }));
     if (devices === 0) return res.json({ devices: 0, accepted: 0, message: 'Push is not switched on for any of your devices yet.' });
     const result = await sendPush(req.auth!.id, { title: 'Enhakkore test notification', body: 'Push notifications are working on this device.', link: '/account/notifications' });
     res.json({ devices, accepted: result.accepted, message: result.accepted > 0 ? 'The push service accepted it. It should appear on your device shortly — browsers do not confirm when it is shown.' : 'The push service did not accept it. Try switching push off and on again.' });
@@ -419,6 +446,85 @@ meRouter.post(
       where: { userId: req.auth!.id, revokedAt: null, ...(others ? { id: { not: req.auth!.sessionId } } : { id: req.params.id }) },
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
+    res.json({ ok: true });
+  }),
+);
+
+/**
+ * Delete my account (App Store and Play Store require this inside the app).
+ *
+ * Confirmed with the password. Everything that identifies the person is
+ * erased at once: name, email, username, photo, phone, bio, birthday, location,
+ * two-factor secret, sessions, devices, Nearby, saved items, friends, blocks,
+ * notifications and Nia history. The sign-in email is freed, so the person can
+ * join again later with it. What other people or the law still need stays, but
+ * no longer points to anyone: messages already sent show "Deleted member", and
+ * bookings and payments are kept for the accounts. The owner account cannot
+ * delete itself (that would lock everyone out of the control centre).
+ */
+meRouter.post(
+  '/delete-account',
+  route(async (req, res) => {
+    const input = z.object({ password: z.string().min(1).max(200), confirm: z.literal('DELETE') }).parse(req.body);
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
+    const bcrypt = (await import('bcryptjs')).default;
+    if (!(await bcrypt.compare(input.password, me.passwordHash))) throw ApiError.badRequest('Your password is not correct.');
+    if (me.role === 'ADMIN' && !me.adminRoleId) throw ApiError.forbidden('The owner account cannot be deleted from the app. Hand ownership to someone else first.');
+
+    const id = me.id;
+    const randomHash = await bcrypt.hash(randomUUID() + randomUUID(), 10);
+    // Each removal stands alone: one missing table must not leave personal data behind.
+    const removals = [
+      prisma.session.deleteMany({ where: { userId: id } }),
+      prisma.pushSubscription.deleteMany({ where: { userId: id } }),
+      prisma.nearbyPreference.deleteMany({ where: { userId: id } }),
+      prisma.nearbyLocation.deleteMany({ where: { userId: id } }),
+      prisma.savedItem.deleteMany({ where: { userId: id } }),
+      prisma.notification.deleteMany({ where: { userId: id } }),
+      prisma.niaConversation.deleteMany({ where: { userId: id } }),
+      prisma.memberActivity.deleteMany({ where: { userId: id } }),
+      prisma.connection.deleteMany({ where: { OR: [{ requesterId: id }, { addresseeId: id }] } }),
+      prisma.block.deleteMany({ where: { OR: [{ blockerId: id }, { blockedId: id }] } }),
+      prisma.passwordResetToken.deleteMany({ where: { userId: id } }),
+      prisma.deviceToken.deleteMany({ where: { userId: id } }),
+    ];
+    const results = await Promise.allSettled(removals);
+    results.forEach((r) => { if (r.status === 'rejected') console.error('[delete-account] cleanup step failed', r.reason); });
+
+    await prisma.user.update({
+      where: { id },
+      data: {
+        status: 'DELETED',
+        statusReason: 'Deleted by the member',
+        email: `deleted-${id}@deleted.invalid`,
+        passwordHash: randomHash,
+        passwordChangedAt: new Date(),
+        name: 'Deleted member',
+        username: null,
+        avatarUrl: null,
+        coverImage: null,
+        phone: null,
+        bio: null,
+        headline: null,
+        city: null,
+        dateOfBirth: null,
+        interests: '[]',
+        activityPrefs: '[]',
+        gamingProfile: '{}',
+        profileFields: '{}',
+        profileVisibility: 'HIDDEN',
+        nearbyMode: 'OFF',
+        nearbyGaming: false,
+        friendLocation: false,
+        approxLat: null,
+        approxLng: null,
+        approxLocatedAt: null,
+        totpSecret: null,
+        totpEnabled: false,
+        adminRoleId: null,
+      },
+    });
+    await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account' });
     res.json({ ok: true });
   }),
 );

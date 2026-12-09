@@ -1,3 +1,4 @@
+import { sendAppPush } from './fcm';
 import webpush from 'web-push';
 import { prisma } from '../lib/prisma';
 import { env } from '../env';
@@ -49,8 +50,10 @@ export async function sendPush(userId: string, payload: { title: string; body: s
     pushTestOutbox.push({ userId, ...payload });
     return { accepted: 0 };
   }
+  // The iPhone/Android apps (if this member has them) are reached through Firebase.
+  const app = sendAppPush(userId, payload).catch(() => 0);
   const subscriptions = await prisma.pushSubscription.findMany({ where: { userId } });
-  if (subscriptions.length === 0) return { accepted: 0 };
+  if (subscriptions.length === 0) return { accepted: await app };
   const { publicKey, privateKey } = await vapidKeys();
   const subject = process.env.VAPID_SUBJECT?.trim() || `mailto:${process.env.EMAIL_FROM?.match(/<?([^<>\s]+@[^<>\s]+)>?/)?.[1] ?? 'support@enhakkore.app'}`;
   let accepted = 0;
@@ -71,5 +74,5 @@ export async function sendPush(userId: string, payload: { title: string; body: s
       }
     }),
   );
-  return { accepted };
+  return { accepted: accepted + (await app) };
 }

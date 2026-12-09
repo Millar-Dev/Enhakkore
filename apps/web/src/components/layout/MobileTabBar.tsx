@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { haptic } from '@/lib/native';
 import { api } from '@/lib/api';
 import { Icon, cx } from '@/components/ui';
 import { useSession } from '@/lib/session';
@@ -101,7 +102,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
           if (tab.chats) {
             return (
               <li key={tab.href} className="flex items-center justify-center">
-                <Link href={tab.href} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative flex h-[3.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
+                <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} aria-label={dot ? 'Chats, new messages' : 'Chats'} className={cx('relative flex h-[3.75rem] w-full min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[359px]:text-[0.5625rem] sm:text-[0.6875rem]', active ? 'text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
                   <span className={cx('relative inline-flex items-center justify-center rounded-full transition', active && 'bg-[#E31C5F] px-2.5 py-0.5 text-white shadow-[0_6px_14px_-6px_rgba(227,28,95,0.9)]')}><ChatsIcon size={22} /></span>
                   <span>Chats</span>
                   {dot && <span className="absolute right-[calc(50%-1.1rem)] top-2 h-2.5 w-2.5 rounded-full bg-[#FF385C] ring-2 ring-white" aria-hidden />}
@@ -111,7 +112,7 @@ export function MobileTabBar({ everywhere = false }: { everywhere?: boolean }) {
           }
           return (
             <li key={tab.href}>
-              <Link href={tab.href} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'mx-0.5 my-1 h-[3.25rem] rounded-2xl bg-[#ffe3ee] text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
+              <Link href={tab.href} onClick={() => haptic()} aria-current={active ? 'page' : undefined} className={cx('flex h-[3.75rem] min-w-0 flex-col items-center justify-center gap-1 text-[0.625rem] font-semibold tracking-tight max-[389px]:text-[0.5625rem] max-[389px]:tracking-tighter sm:text-[0.6875rem]', active ? 'mx-0.5 my-1 h-[3.25rem] rounded-2xl bg-[#ffe3ee] text-[#E31C5F]' : 'text-[#484848] hover:text-[#222]')}>
                 {TabIcon && <TabIcon size={22} />}
                 <span className="block max-w-full truncate">{tab.label}</span>
               </Link>

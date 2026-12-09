@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthResponse, OrganizerSummary, PublicUser, Role } from '@enhakkore/shared';
 import { ApiError, api, getToken, setToken } from './api';
+import { isNativeApp, nativeSignOut } from './native';
 
 /**
  * Client-side session.
@@ -156,12 +157,21 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signOut = useCallback(() => {
+    const clear = () => {
+      setToken(null);
+      setUser(null);
+      setOrganizer(null);
+      setStatus('anonymous');
+    };
     // End the session on the server too, so the token stops working everywhere.
-    if (getToken()) void api.post('/auth/logout').catch(() => undefined);
-    setToken(null);
-    setUser(null);
-    setOrganizer(null);
-    setStatus('anonymous');
+    const endSession = () => { if (getToken()) void api.post('/auth/logout').catch(() => undefined); };
+    if (isNativeApp()) {
+      // In the phone app: first stop notifications to this phone and Nearby in the background.
+      void nativeSignOut().catch(() => undefined).finally(() => { endSession(); clear(); });
+      return;
+    }
+    endSession();
+    clear();
   }, []);
 
   const value = useMemo<SessionState>(

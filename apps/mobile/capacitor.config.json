@@ -1,0 +1,24 @@
+{
+  "appId": "com.enhakkore.app",
+  "appName": "Enhakkore",
+  "webDir": "www",
+  "server": {
+    "url": "https://www.theenhakkore.com",
+    "cleartext": false,
+    "errorPath": "offline.html"
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "Enhakkore",
+    "backgroundColor": "#ffffff"
+  },
+  "android": {
+    "useLegacyBridge": true,
+    "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] },
+    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#E31C5F", "showSpinner": false },
+    "StatusBar": { "overlaysWebView": true, "style": "LIGHT" }
+  }
+}

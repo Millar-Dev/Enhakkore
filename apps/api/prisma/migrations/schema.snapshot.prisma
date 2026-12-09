@@ -3608,3 +3608,18 @@ model NearbyStat {
 
   @@id([day, key])
 }
+
+/// A phone running the Enhakkore iPhone or Android app, so notifications can
+/// reach it when the app is closed. The token comes from Apple/Google through
+/// Firebase Cloud Messaging; it identifies the app install, not the person.
+model DeviceToken {
+  id         String   @id @default(cuid())
+  userId     String
+  token      String   @unique
+  /// IOS | ANDROID
+  platform   String
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  @@index([userId])
+}

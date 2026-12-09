@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { AppSettingsCard } from '@/components/native/AppSettingsCard';
 
 function PrivacySwitches() {
   const [state, setState] = useState<{ readReceipts: boolean; friendLocation: boolean } | null>(null);
@@ -93,6 +94,7 @@ export default function SettingsPage() {
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Settings">
       <div className="grid max-w-2xl gap-8">
         {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+        <AppSettingsCard />
 
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-lg font-bold text-ink">Notifications</h2>

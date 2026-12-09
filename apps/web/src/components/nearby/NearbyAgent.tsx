@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { isNativeApp, startBackgroundNearby, stopBackgroundNearby } from '@/lib/native';
 import { NearbyCardView, nearbyAction, readPosition, sendPosition, type NearbyCard, type NearbyState } from './nearby';
 
 /** Pages where a floating card would cover a composer, a form or the admin. */
@@ -69,6 +70,12 @@ export function NearbyAgent() {
           if (!alive) return;
           state.current = data;
           show(data.matches);
+          // In the phone app, Nearby keeps working with the app closed while it is on and agreed to.
+          if (isNativeApp()) {
+            const st = data.settings;
+            if (data.config.enabled && st.status === 'ACTIVE' && !st.invisible && st.autoDetect && st.consentedAt) void startBackgroundNearby();
+            else void stopBackgroundNearby();
+          }
           if (await allowed()) {
             const position = await readPosition();
             const here = { lat: position.coords.latitude, lng: position.coords.longitude, at: Date.now() };

@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Enhakkore</string>
+    <string name="title_activity_main">Enhakkore</string>
+    <string name="package_name">com.enhakkore.app</string>
+    <string name="custom_url_scheme">com.enhakkore.app</string>
+    <string name="capacitor_background_geolocation_notification_channel_name">Enhakkore Nearby</string>
+</resources>

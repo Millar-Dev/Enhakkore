@@ -1,0 +1,29 @@
+{
+  "name": "@enhakkore/mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Enhakkore for iPhone and Android: the live website inside a native app, with background Nearby, app notifications, Face ID, haptics and sharing.",
+  "scripts": {
+    "add:ios": "cap add ios && node scripts/native-config.js",
+    "add:android": "cap add android && node scripts/native-config.js",
+    "sync": "cap sync && node scripts/native-config.js",
+    "open:ios": "cap open ios",
+    "open:android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "1.3.2",
+    "@capacitor/android": "8.3.8",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.3.8",
+    "@capacitor/haptics": "8.0.2",
+    "@capacitor/ios": "8.3.8",
+    "@capacitor/push-notifications": "8.1.3",
+    "@capacitor/share": "8.0.3",
+    "@capacitor/splash-screen": "8.0.2",
+    "@capacitor/status-bar": "8.0.4",
+    "@capgo/capacitor-native-biometric": "8.9.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.3.8"
+  }
+}
