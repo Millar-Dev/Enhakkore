@@ -1,0 +1,78 @@
+# Builds an installable Android preview of the phone app (apps/native).
+#
+# No accounts or keys are needed: the app is built here, signed with the
+# standard development key, and attached to the run as "enhakkore-android".
+# It talks to the live API, like the website. Not for the Play Store — a store
+# build is signed with a release key, which is set up at store release.
+#
+# Runs when the app or the shared packages change on main, or by hand from
+# Actions → Android preview → Run workflow.
+
+name: Android preview
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/native/**'
+      - 'packages/**'
+      - '.github/workflows/android-preview.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: android-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # app.config.ts reads the shared app-link list, which is a built package.
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      - name: Generate the Android project
+        working-directory: apps/native
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      # Release build: the JavaScript is bundled in, so the app runs on its own.
+      # One architecture (64-bit ARM, every current phone) keeps the build short.
+      - name: Build
+        working-directory: apps/native/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+
+      - name: Name the file
+        run: cp apps/native/android/app/build/outputs/apk/release/app-release.apk enhakkore-preview-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enhakkore-android
+          path: enhakkore-preview-${{ github.run_number }}.apk
+          retention-days: 14
