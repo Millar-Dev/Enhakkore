@@ -8,6 +8,7 @@ import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
+import { PushPrompt } from '../account/PushPrompt';
 import { Segmented } from '../explore/Chips';
 import { Avatar } from './Avatar';
 import { inboxTime } from './format';
@@ -102,7 +103,12 @@ export function InboxScreen() {
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: t.space[4], gap: t.space[1], flexGrow: 1 }}
           refreshControl={<RefreshControl refreshing={inbox.refreshing && !inbox.loading} onRefresh={() => void inbox.refresh()} tintColor={t.colors.primary} />}
-          ListHeaderComponent={inbox.error && rows.length === 0 ? <Text tone="danger">{errorMessage(inbox.error)}</Text> : undefined}
+          ListHeaderComponent={
+            <View style={{ gap: t.space[3] }}>
+              <PushPrompt />
+              {inbox.error && rows.length === 0 ? <Text tone="danger">{errorMessage(inbox.error)}</Text> : null}
+            </View>
+          }
           ListEmptyComponent={
             <Card>
               <Text variant="heading">{search ? tr('chats.noMatch') : tr(`chats.empty.${tab}.title`)}</Text>

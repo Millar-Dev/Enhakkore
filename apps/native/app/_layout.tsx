@@ -13,6 +13,7 @@ import { initI18n } from '@/core/i18n';
 import { SessionProvider, useSession } from '@/core/session/SessionProvider';
 import { savedLanguage } from '@/core/settings/language';
 import { openStore } from '@/core/storage/store';
+import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
 import { Banner, ThemeProvider, useTheme } from '@/ui';
@@ -66,6 +67,7 @@ function RootNavigator() {
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
       {maintenance ? <Banner message={maintenance} tone="warning" /> : null}
+      {signedIn && !onboarding ? <PushBridge /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />

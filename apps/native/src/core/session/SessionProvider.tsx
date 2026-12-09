@@ -10,6 +10,7 @@ import { shouldRenew } from './token';
 import { tokenStore } from './tokenStore';
 import { disconnectRealtime } from '../realtime';
 import { outbox } from '@/features/chats/outbox';
+import { disablePushHere } from '../push';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -133,6 +134,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       register: async (input) => applyAuth(await api.auth.register(input)),
       resetWithCode: async (email, code, password) => applyAuth(await api.auth.resetWithCode(email, code, password)),
       signOut: async () => {
+        // Stop notifications to this phone first, while still signed in.
+        await disablePushHere().catch(() => undefined);
         try {
           await api.auth.logout();
         } catch {

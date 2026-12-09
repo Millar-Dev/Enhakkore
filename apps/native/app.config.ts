@@ -22,6 +22,9 @@ const androidLinkData = APP_LINK_HOSTS.flatMap((host) =>
   }),
 );
 
+/** Firebase settings for Android push, provided by the owner (see docs/native-app/PUSH_SETUP.md). */
+const GOOGLE_SERVICES = process.env.GOOGLE_SERVICES_FILE || undefined;
+
 const NEARBY_LOCATION = 'Enhakkore Nearby uses your location while the app is open to show members near you as an approximate distance. Your exact location is never shown to anyone.';
 
 const config: ExpoConfig = {
@@ -44,6 +47,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.enhakkore.app',
+    ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     intentFilters: [{ action: 'VIEW', autoVerify: true, data: androidLinkData, category: ['BROWSABLE', 'DEFAULT'] }],
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: BEIGE },
     // Only what the built features use, each with its own explanation.
@@ -72,6 +76,9 @@ const config: ExpoConfig = {
         isAndroidForegroundServiceEnabled: false,
       },
     ],
+    // Phone notifications. The Android build needs the owner's Firebase file
+    // (google-services.json); without it the app works and simply has no push.
+    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#0a1a2e' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
   ],
   experiments: { typedRoutes: true },

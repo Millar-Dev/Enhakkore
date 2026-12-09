@@ -405,7 +405,7 @@
     "settings": "Jinsi unavyoarifiwa",
     "channel": {
       "push": "Arifa za papo hapo",
-      "pushNote": "Arifa kwenye vifaa ulivyoruhusu. Arifa kwenye simu hii zitakuja katika toleo lijalo la programu.",
+      "pushNote": "Arifa kwenye simu na vivinjari ulivyoruhusu.",
       "email": "Barua pepe",
       "emailNote": "Nakala ya taarifa muhimu kwa barua pepe."
     },
@@ -546,5 +546,20 @@
     "turnOffTitle": "Zima Karibu?",
     "turnOffConfirm": "Mahali ulipo kwa muda hufutwa na unaacha kuonekana kwa mtu yeyote.",
     "turnedOff": "Karibu imezimwa na mahali ulipo pamefutwa."
+  },
+  "push": {
+    "channel": "Arifa za Enhakkore",
+    "promptTitle": "Pata arifa za ujumbe mpya",
+    "promptBody": "Washa arifa kwenye simu hii kwa ujumbe, maombi na taarifa. Unaweza kubadilisha wakati wowote kwenye Akaunti Yangu → Arifa.",
+    "turnOn": "Washa",
+    "notNow": "Si sasa",
+    "thisPhone": "Arifa kwenye simu hii",
+    "thisPhoneNote": "Arifa za ujumbe, maombi na taarifa kwenye simu hii.",
+    "accountOff": "Arifa za papo hapo zimezimwa kwa akaunti yako hapo juu, kwa hivyo hakuna kinachotumwa hadi uziwashe.",
+    "result": {
+      "enabled": "Arifa zimewashwa kwa simu hii.",
+      "denied": "Arifa haziruhusiwi kwa Enhakkore kwenye simu hii. Unaweza kuziruhusu kwenye mipangilio ya simu.",
+      "unavailable": "Simu hii haiwezi kupokea arifa za Enhakkore bado. Zitaanza kufanya kazi katika toleo lijalo la programu; hakuna kingine kinachoathirika."
+    }
   }
 }

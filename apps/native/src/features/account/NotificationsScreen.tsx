@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { NotificationItem, NotificationTab } from '@enhakkore/api-client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Linking, Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
+import { disablePushHere, enablePush, hasPushToken, pushPermission, pushSupported, type PushResult } from '@/core/push';
 import { useSession } from '@/core/session/SessionProvider';
 import { inboxTime } from '@/features/chats/format';
 import { Banner, Button, OfflineBanner, Text, useTheme } from '@/ui';
@@ -242,10 +243,54 @@ function Channels() {
           />
         </View>
       ))}
+      {pushSupported ? <ThisPhone accountPushOn={pending.push ?? saved.push} /> : null}
       {problem ? <Banner message={problem} tone="danger" /> : null}
       <Text variant="caption" tone="faint">
         {t('notifications.essential')}
       </Text>
+    </View>
+  );
+}
+
+/** Notifications on this phone: asks the phone's permission and registers it with the account. */
+function ThisPhone({ accountPushOn }: { accountPushOn: boolean }) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const [on, setOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<PushResult | null>(null);
+
+  useEffect(() => {
+    void pushPermission().then((p) => setOn(p === 'granted' && hasPushToken())).catch(() => undefined);
+  }, []);
+
+  const change = async (value: boolean) => {
+    setBusy(true);
+    setResult(null);
+    if (value) {
+      const r = await enablePush().catch(() => 'unavailable' as const);
+      setResult(r);
+      setOn(r === 'enabled');
+    } else {
+      await disablePushHere();
+      setOn(false);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <View style={{ gap: theme.space[2] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3], minHeight: theme.touchTarget }}>
+        <View style={{ flex: 1 }}>
+          <Text>{t('push.thisPhone')}</Text>
+          <Text variant="caption" tone="muted">
+            {accountPushOn ? t('push.thisPhoneNote') : t('push.accountOff')}
+          </Text>
+        </View>
+        <Switch value={on} disabled={busy} onValueChange={(v) => void change(v)} accessibilityLabel={t('push.thisPhone')} />
+      </View>
+      {result && result !== 'enabled' ? <Banner message={t(`push.result.${result}`)} tone="warning" /> : null}
+      {result === 'denied' ? <Button label={t('nearby.openSettings')} variant="secondary" onPress={() => void Linking.openSettings()} /> : null}
     </View>
   );
 }

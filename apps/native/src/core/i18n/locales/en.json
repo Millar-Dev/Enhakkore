@@ -405,7 +405,7 @@
     "settings": "How you're notified",
     "channel": {
       "push": "Push alerts",
-      "pushNote": "Alerts on devices where you allowed them. Alerts on this phone come in a later app update.",
+      "pushNote": "Alerts on your phones and browsers where you allowed them.",
       "email": "Email",
       "emailNote": "A copy of important updates by email."
     },
@@ -546,5 +546,20 @@
     "turnOffTitle": "Turn off Nearby?",
     "turnOffConfirm": "Your temporary location is deleted and you stop appearing to anyone.",
     "turnedOff": "Nearby is off and your location has been deleted."
+  },
+  "push": {
+    "channel": "Enhakkore notifications",
+    "promptTitle": "Get notified about new messages",
+    "promptBody": "Turn on notifications on this phone for messages, requests and updates. You can change this any time in My Account → Notifications.",
+    "turnOn": "Turn on",
+    "notNow": "Not now",
+    "thisPhone": "Notifications on this phone",
+    "thisPhoneNote": "Alerts for messages, requests and updates on this phone.",
+    "accountOff": "Push alerts are off for your account above, so nothing is sent until you turn them on.",
+    "result": {
+      "enabled": "Notifications are on for this phone.",
+      "denied": "Notifications are not allowed for Enhakkore on this phone. You can allow them in the phone's settings.",
+      "unavailable": "This phone can't receive Enhakkore notifications yet. They will start working in an upcoming app update; nothing else is affected."
+    }
   }
 }
