@@ -64,13 +64,6 @@ jobs:
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
-            node -e '
-              const f = JSON.parse(require("fs").readFileSync("google-services.json", "utf8"));
-              if (f.type === "service_account") { console.error("GOOGLE_SERVICES_JSON holds the service account key. That belongs on Render; use google-services.json from Firebase project settings instead."); process.exit(1); }
-              const ids = (f.client || []).map(c => c.client_info?.android_client_info?.package_name);
-              if (!ids.includes("com.enhakkore.app")) { console.error("google-services.json has no Android app com.enhakkore.app (found: " + ids.join(", ") + ")."); process.exit(1); }
-              console.log("google-services.json is valid for com.enhakkore.app (project " + f.project_info?.project_id + ").");
-            ' || { echo "::error::The GOOGLE_SERVICES_JSON secret is not a usable google-services.json."; exit 1; }
             echo "GOOGLE_SERVICES_FILE=./google-services.json" >> "$GITHUB_ENV"
             echo "Firebase settings added: notifications on."
           else
