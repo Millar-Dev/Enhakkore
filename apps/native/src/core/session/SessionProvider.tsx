@@ -8,6 +8,8 @@ import { resetLanguage, syncLanguage } from '../settings/language';
 import { getStore } from '../storage/store';
 import { shouldRenew } from './token';
 import { tokenStore } from './tokenStore';
+import { disconnectRealtime } from '../realtime';
+import { outbox } from '@/features/chats/outbox';
 
 type Status = 'loading' | 'signedOut' | 'signedIn';
 
@@ -49,6 +51,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearLocal = useCallback(async () => {
+    disconnectRealtime();
+    outbox.clear();
     await tokenStore.set(null);
     setUser(null);
     await wipeCache();

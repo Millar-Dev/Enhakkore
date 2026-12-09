@@ -89,6 +89,112 @@ export interface ExploreQuery {
 /** What a heart can save from Explore (gatherings cannot be saved). */
 export type SaveType = 'ACTIVITY' | 'EVENT' | 'COMMUNITY' | 'PLACE' | 'TRIP' | 'EXPERIENCE' | 'COUNTRY' | 'CITY';
 
+/* ----------------------------------- Chats ---------------------------------- */
+
+export interface ChatPerson { id: string; name: string; username: string | null; avatarUrl: string | null }
+
+/** One private conversation in GET /messages. */
+export interface DirectSummary {
+  id: string;
+  member: ChatPerson & { available: boolean };
+  requestStatus: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  incomingRequest: boolean;
+  waitingForThem: boolean;
+  muted: boolean;
+  archived: boolean;
+  unread: number;
+  lastMessage: { mine: boolean; preview: string; createdAt: string } | null;
+  updatedAt: string;
+}
+
+/** One group chat in GET /experience-chats. `id` is null until someone opens it. */
+export interface GroupSummary {
+  id: string | null;
+  subjectType: string;
+  subjectId: string;
+  category: string;
+  section: string | null;
+  gaming: boolean;
+  image: string | null;
+  archived: boolean;
+  title: string;
+  href: string;
+  unreadCount: number;
+  lastMessage: { body: string; createdAt: string; kind?: string; author: { id: string; name: string } } | null;
+}
+
+export interface ChatReaction { emoji: string; count: number; mine: boolean }
+
+/** A private message as GET /messages/:id returns it. */
+export interface DirectMessage {
+  id: string;
+  clientId?: string | null;
+  authorId: string;
+  mine: boolean;
+  kind: string;
+  body: string;
+  attachments: string[];
+  createdAt: string;
+  removed: boolean;
+  replyTo: { id: string; authorId: string; body: string; kind: string } | null;
+  reactions: ChatReaction[];
+}
+
+export interface DirectThread {
+  id: string;
+  member: ChatPerson & { available: boolean };
+  requestStatus: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  incomingRequest: boolean;
+  canSend: boolean;
+  muted: boolean;
+  blocked: boolean;
+  otherReadAt: string | null;
+  items: DirectMessage[];
+  hasMore: boolean;
+}
+
+/** A group message as GET /experience-chats/:id/messages returns it. */
+export interface GroupMessage {
+  id: string;
+  clientId?: string | null;
+  body: string;
+  kind: string;
+  attachments: string[];
+  pinned: boolean;
+  createdAt: string;
+  author: { id: string; name: string; username?: string | null; avatarUrl: string | null; isOrganizer: boolean };
+  replyTo?: { id: string; body: string; author: string } | null;
+  reactions?: ChatReaction[];
+}
+
+export interface GroupDetails {
+  id: string;
+  subjectType: string;
+  title: string;
+  image: string | null;
+  kindLabel: string;
+  href: string;
+  canPost: boolean;
+  enabled: boolean;
+  muted: boolean;
+  memberCount: number;
+  historyUntil: string | null;
+}
+
+/**
+ * Where a page of history starts. Messages are ordered by (time, id), so
+ * `beforeId` (older) and `afterId` (catch-up) never skip or repeat a message,
+ * even when several share the same millisecond.
+ */
+export type HistoryCursor = { beforeId?: string; afterId?: string; limit?: number };
+
+export interface SendInput {
+  body: string;
+  /** Chosen on this phone. Sending again with the same id never makes a second message. */
+  clientId: string;
+  replyToId?: string;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -120,6 +226,28 @@ export function endpoints(client: ApiClient) {
       ids: () => client.get<string[]>('/community/saved/ids'),
       /** Saves, or removes if already saved. */
       toggle: (itemType: SaveType, itemId: string) => client.post<{ saved: boolean }>('/community/saved', { itemType, itemId }),
+    },
+
+    chats: {
+      /** Private conversations: "all" (the inbox) or "requests" (waiting for an answer). */
+      direct: (box: 'all' | 'requests' = 'all') =>
+        client.get<{ items: DirectSummary[]; counts: { requests: number; unread: number } }>(`/messages${query({ box })}`),
+      groups: () => client.get<{ items: GroupSummary[] }>('/experience-chats'),
+      summary: () => client.get<{ unread: number; requests: number; friendRequests?: number }>('/messages/summary'),
+
+      directThread: (id: string, cursor: HistoryCursor = {}) => client.get<DirectThread>(`/messages/${encodeURIComponent(id)}${query({ ...cursor })}`),
+      sendDirect: (id: string, input: SendInput) =>
+        client.post<DirectMessage & { replayed?: boolean }>(`/messages/${encodeURIComponent(id)}/messages`, { kind: 'TEXT', ...input }),
+      respond: (id: string, accept: boolean) => client.post<{ ok?: boolean }>(`/messages/${encodeURIComponent(id)}/respond`, { accept }),
+      markRead: (id: string) => client.post<{ ok?: boolean }>(`/messages/${encodeURIComponent(id)}/read`),
+
+      /** Opens (creating on first use) the chat for an activity, event, community… */
+      openGroup: (subjectType: string, subjectId: string) => client.post<{ id: string }>('/experience-chats/open', { subjectType, subjectId }),
+      group: (id: string) => client.get<GroupDetails>(`/experience-chats/${encodeURIComponent(id)}`),
+      groupHistory: (id: string, cursor: HistoryCursor = {}) =>
+        client.get<{ items: GroupMessage[]; hasMore: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages${query({ ...cursor })}`),
+      sendGroup: (id: string, input: SendInput) =>
+        client.post<GroupMessage & { replayed?: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages`, { kind: 'TEXT', ...input }),
     },
 
     me: {

@@ -39,7 +39,7 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
 ];
 
 /** Never claimed by the app, even if a rule above would match. */
-export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/donate', '/legal', '/.well-known'] as const;
+export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/account/chats/open', '/donate', '/legal', '/.well-known'] as const;
 
 /** Slugs, ids and usernames only: no encoded characters, no `.` or `..`. */
 const SEGMENT = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,120}$/;

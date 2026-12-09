@@ -21,6 +21,11 @@ describe('incoming links (A7)', () => {
     expect(resolveIncoming('https://evil.example/chats')).toBe('/');
     expect(resolveIncoming('enhakkore://admin/users')).toBe('/');
     expect(resolveIncoming('enhakkore://chats')).toBe('/chats');
+    // Chats screens are native now.
+    expect(resolveIncoming('https://theenhakkore.com/account/messages/abc123')).toBe('/chats/direct/abc123');
+    expect(resolveIncoming('https://theenhakkore.com/account/chats/xyz789')).toBe('/chats/group/xyz789');
+    // "Open this group's chat" needs its query string, so it stays on the website.
+    expect(resolveIncoming('https://theenhakkore.com/account/chats/open?type=ACTIVITY&id=1')).toMatch(/^\/open\?url=/);
     expect(resolveIncoming('/me?token=abc')).toBe('/me');
     expect(resolveIncoming('/whatever')).toBe('/');
   });

@@ -161,5 +161,53 @@
     "save": "Save {{title}}",
     "unsave": "Remove {{title}} from saved",
     "emptyTitleIn": "No {{what}} in {{where}} yet."
+  },
+  "chats": {
+    "title": "Chats",
+    "search": "Search chats",
+    "personal": "Personal",
+    "communities": "Communities",
+    "requests": "Requests",
+    "you": "You",
+    "unread_one": "{{count}} unread",
+    "unread_other": "{{count}} unread",
+    "wantsToMessage": "Wants to message you",
+    "noMessages": "No messages yet",
+    "sayHello": "Say hello",
+    "noMatch": "No chats match your search",
+    "accept": "Accept",
+    "decline": "Decline",
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "updating": "Updating",
+    "noMessagesYet": "No messages yet. Say hello.",
+    "requestBanner": "{{name}} wants to message you. Accept to reply; decline and they are not told.",
+    "blocked": "You can't message each other.",
+    "waiting": "Waiting for them to accept your message request.",
+    "readOnly": "You can read this chat but not post in it.",
+    "placeholder": "Message",
+    "send": "Send",
+    "sending": "Sending…",
+    "notSent": "Not sent",
+    "notSentBody": "This message was not sent.",
+    "notSentTap": "Not sent. Tap to retry",
+    "retry": "Try again",
+    "delete": "Delete",
+    "removed": "This message was removed",
+    "attachment": "Attachment (open on the website)",
+    "empty": {
+      "personal": {
+        "title": "No personal chats yet",
+        "body": "Add friends on the website and your chats appear here."
+      },
+      "groups": {
+        "title": "No group chats yet",
+        "body": "Join a community, group, activity or event and its chat appears here."
+      },
+      "requests": {
+        "title": "No message requests",
+        "body": "When someone you don't follow messages you, it waits here until you accept."
+      }
+    }
   }
 }

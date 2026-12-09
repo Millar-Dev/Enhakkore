@@ -1,4 +1,4 @@
-import { Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Text, useTheme } from '@/ui';
 
 export interface ChipItem {
@@ -50,6 +50,8 @@ export function Chips({ items, selected, onSelect, label }: { items: ChipItem[];
 /** Two or three equal choices in a pill (Activities | Communities | Events). */
 export function Segmented<K extends string>({ items, selected, onSelect, label }: { items: [K, string][]; selected: K; onSelect: (key: K) => void; label: string }) {
   const t = useTheme();
+  // Small phones (320–359 points wide): a smaller label so three words fit without touching.
+  const narrow = useWindowDimensions().width < 360;
   return (
     <ScrollView horizontal={false} scrollEnabled={false} contentContainerStyle={{ flexDirection: 'row', backgroundColor: t.colors.surfaceRaised, borderRadius: t.radius.pill, padding: 4, borderWidth: 1, borderColor: t.colors.border }} accessibilityRole="tablist" accessibilityLabel={label}>
       {items.map(([key, text]) => {
@@ -60,9 +62,9 @@ export function Segmented<K extends string>({ items, selected, onSelect, label }
             onPress={() => onSelect(key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
-            style={{ flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, backgroundColor: on ? t.colors.primary : 'transparent' }}
+            style={{ flex: 1, minHeight: 40, paddingHorizontal: narrow ? 4 : 8, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, backgroundColor: on ? t.colors.primary : 'transparent' }}
           >
-            <Text variant="label" weight="bold" style={{ color: on ? t.colors.onPrimary : t.colors.textMuted }} numberOfLines={1}>
+            <Text variant="label" weight="bold" style={[{ color: on ? t.colors.onPrimary : t.colors.textMuted }, narrow ? { fontSize: 12.5, letterSpacing: -0.2 } : null]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
               {text}
             </Text>
           </Pressable>

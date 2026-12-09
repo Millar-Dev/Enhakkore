@@ -161,5 +161,53 @@
     "save": "Hifadhi {{title}}",
     "unsave": "Ondoa {{title}} kwenye ulivyohifadhi",
     "emptyTitleIn": "Bado hakuna {{what}} katika {{where}}."
+  },
+  "chats": {
+    "title": "Gumzo",
+    "search": "Tafuta gumzo",
+    "personal": "Binafsi",
+    "communities": "Jumuiya",
+    "requests": "Maombi",
+    "you": "Wewe",
+    "unread_one": "{{count}} haijasomwa",
+    "unread_other": "{{count}} hazijasomwa",
+    "wantsToMessage": "Anataka kukutumia ujumbe",
+    "noMessages": "Bado hakuna ujumbe",
+    "sayHello": "Msalimie",
+    "noMatch": "Hakuna gumzo linalolingana",
+    "accept": "Kubali",
+    "decline": "Kataa",
+    "members_one": "Mwanachama {{count}}",
+    "members_other": "Wanachama {{count}}",
+    "updating": "Inasasisha",
+    "noMessagesYet": "Bado hakuna ujumbe. Msalimie.",
+    "requestBanner": "{{name}} anataka kukutumia ujumbe. Kubali ili ujibu; ukikataa hataambiwa.",
+    "blocked": "Hamwezi kutumiana ujumbe.",
+    "waiting": "Inasubiri akubali ombi lako la ujumbe.",
+    "readOnly": "Unaweza kusoma gumzo hili lakini huwezi kuandika.",
+    "placeholder": "Ujumbe",
+    "send": "Tuma",
+    "sending": "Inatuma…",
+    "notSent": "Haukutumwa",
+    "notSentBody": "Ujumbe huu haukutumwa.",
+    "notSentTap": "Haukutumwa. Gusa kujaribu tena",
+    "retry": "Jaribu tena",
+    "delete": "Futa",
+    "removed": "Ujumbe huu uliondolewa",
+    "attachment": "Kiambatisho (fungua kwenye tovuti)",
+    "empty": {
+      "personal": {
+        "title": "Bado huna gumzo binafsi",
+        "body": "Ongeza marafiki kwenye tovuti na gumzo zako zitaonekana hapa."
+      },
+      "groups": {
+        "title": "Bado huna gumzo za vikundi",
+        "body": "Jiunge na jumuiya, kikundi, shughuli au tukio na gumzo lake litaonekana hapa."
+      },
+      "requests": {
+        "title": "Hakuna maombi ya ujumbe",
+        "body": "Mtu usiyemfuata akikutumia ujumbe, unasubiri hapa hadi ukubali."
+      }
+    }
   }
 }
