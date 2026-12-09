@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { CACHE_MAX_AGE, persister, queryClient } from '@/core/cache';
+import { CACHE_MAX_AGE, persister, queryClient, wireAppLifecycle } from '@/core/cache';
 import { useAppConfig } from '@/core/config/useAppConfig';
 import { initI18n } from '@/core/i18n';
 import { SessionProvider, useSession } from '@/core/session/SessionProvider';
@@ -24,6 +24,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const [storeReady, setStoreReady] = useState(false);
+
+  useEffect(() => wireAppLifecycle(), []);
 
   useEffect(() => {
     openStore()

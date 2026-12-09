@@ -1,5 +1,7 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { QueryClient } from '@tanstack/react-query';
+import { focusManager, onlineManager, QueryClient } from '@tanstack/react-query';
+import { addNetworkStateListener } from 'expo-network';
+import { AppState, Platform } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
 import { getStore } from './storage/store';
 
@@ -41,4 +43,19 @@ export const persister = createAsyncStoragePersister({
 export async function wipeCache() {
   queryClient.clear();
   await persister.removeClient();
+}
+
+/**
+ * Phones have no browser "focus" or "online" events, so tell the cache when the
+ * app comes back to the front or the connection returns: anything stale is
+ * then reloaded at once instead of waiting for the next screen change.
+ */
+export function wireAppLifecycle(): () => void {
+  if (Platform.OS === 'web') return () => {};
+  const app = AppState.addEventListener('change', (state) => focusManager.setFocused(state === 'active'));
+  onlineManager.setEventListener((setOnline) => {
+    const net = addNetworkStateListener((s) => setOnline(s.isConnected !== false && s.isInternetReachable !== false));
+    return () => net.remove();
+  });
+  return () => app.remove();
 }

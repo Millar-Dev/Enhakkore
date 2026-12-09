@@ -1,6 +1,7 @@
 import type { DirectSummary, GroupSummary } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { api } from '@/core/api';
 import { watchInbox } from '@/core/realtime';
 
@@ -53,11 +54,26 @@ export const groupRow = (g: GroupSummary): InboxRow => ({
 export const byRecent = (a: InboxRow, b: InboxRow) => (b.at ?? '').localeCompare(a.at ?? '');
 
 /** The three lists of the website's Chats page, refreshed live by the server. */
+export const INBOX_BACKUP_MS = 20_000;
+
 export function useInbox() {
   const qc = useQueryClient();
-  const direct = useQuery({ queryKey: ['chats', 'direct'], queryFn: () => api.chats.direct('all') });
-  const requests = useQuery({ queryKey: ['chats', 'requests'], queryFn: () => api.chats.direct('requests') });
-  const groups = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups() });
+  const [focused, setFocused] = useState(true);
+  // Live updates come over the socket; this backup check (only while the
+  // inbox is on screen and the app is open) covers a silently dropped one.
+  const live = { staleTime: 5_000, refetchInterval: focused ? INBOX_BACKUP_MS : (false as const), refetchIntervalInBackground: false };
+  const direct = useQuery({ queryKey: ['chats', 'direct'], queryFn: () => api.chats.direct('all'), ...live });
+  const requests = useQuery({ queryKey: ['chats', 'requests'], queryFn: () => api.chats.direct('requests'), ...live });
+  const groups = useQuery({ queryKey: ['chats', 'groups'], queryFn: () => api.chats.groups(), ...live });
+
+  // Coming back to the Chats tab shows what arrived meanwhile.
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      void qc.invalidateQueries({ queryKey: ['chats'], refetchType: 'active' });
+      return () => setFocused(false);
+    }, [qc]),
+  );
 
   useEffect(
     () =>

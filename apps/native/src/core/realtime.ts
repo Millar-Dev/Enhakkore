@@ -1,3 +1,4 @@
+import { AppState } from 'react-native';
 import { io, type Socket } from 'socket.io-client';
 import { API_URL } from './config/env';
 import { tokenStore } from './session/tokenStore';
@@ -28,6 +29,11 @@ export async function connectRealtime(): Promise<Socket | null> {
   });
   // Rooms are per connection: join again after every reconnect.
   socket.on('connect', () => joined.forEach((_n, id) => socket?.emit('conversation:join', id)));
+  // Android often drops the connection while the app is in the background
+  // without telling it; reconnect as soon as the member comes back.
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active' && socket && !socket.connected) socket.connect();
+  });
   return socket;
 }
 
