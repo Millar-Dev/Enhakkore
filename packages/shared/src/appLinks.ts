@@ -33,6 +33,8 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/experiences/communities/:slug', app: '/communities/:slug' },
   { web: '/travel', app: '/travel' },
   { web: '/travel/:slug', app: '/travel/:slug' },
+  { web: '/impact', app: '/impact' },
+  { web: '/impact/:slug', app: '/impact/:slug' },
   { web: '/chats', app: '/chats' },
   { web: '/chats/c/:slug', app: '/communities/:slug/chat' },
   { web: '/account/messages/:id', app: '/chats/direct/:id' },

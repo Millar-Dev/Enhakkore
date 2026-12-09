@@ -172,8 +172,35 @@ export interface PublicSite {
   settings: {
     contact: { numbers: { display: string; digits: string; whatsapp?: boolean }[]; routing?: Record<string, string> };
     whatsapp: Record<string, string>;
+    brand?: { wscLogoUrl?: string };
+    impact?: { wscIntro?: string; donationUse?: string };
   };
 }
+
+/** One Impact project, exactly as GET /public/impact returns it. Funding totals appear only once verified funding is switched on. */
+export interface ImpactProject {
+  id: string;
+  slug: string;
+  title: string;
+  category: string;
+  status: string;
+  summary: string;
+  description: string;
+  beneficiaryGroup: string | null;
+  location: string;
+  partnerName: string | null;
+  partnerNote: string | null;
+  heroImage: string;
+  gallery: string[];
+  videoUrl: string | null;
+  beneficiaries: number | null;
+  startedAt: string | null;
+  completedAt: string | null;
+  funding?: { goal: number | null; raised: number; currency: string; contributors: number };
+}
+
+export interface ImpactUpdate { id: string; title: string; body: string; images: string[]; milestone: boolean; publishedAt: string }
+export interface ImpactProjectDetail extends ImpactProject { updates: ImpactUpdate[] }
 
 /** One card in Explore, exactly as GET /public/xp/explore returns it. */
 export interface ExploreCard {
@@ -435,6 +462,11 @@ export function endpoints(client: ApiClient) {
     travel: {
       trips: (when: 'upcoming' | 'past') => client.get<{ items: TripListing[] }>(`/public/trips${query(when === 'past' ? { when } : {})}`, { token: null }),
       trip: (slug: string) => client.get<TripDetail>(`/public/trips/${encodeURIComponent(slug)}`, { token: null }),
+    },
+
+    impact: {
+      projects: () => client.get<ImpactProject[]>('/public/impact', { token: null }),
+      project: (slug: string) => client.get<ImpactProjectDetail>(`/public/impact/${encodeURIComponent(slug)}`, { token: null }),
     },
 
     site: () => client.get<PublicSite>('/public/site', { token: null }),
