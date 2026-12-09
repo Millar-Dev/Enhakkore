@@ -22,7 +22,7 @@ jest.mock('@/core/storage/store', () => ({
   getStore: () => ({ getString: (k: string) => mockStore.get(k), set: (k: string, v: string) => mockStore.set(k, v), remove: (k: string) => mockStore.delete(k), keys: () => [...mockStore.keys()] }),
 }));
 jest.mock('@/core/links', () => ({ openLink: (...a: unknown[]) => mockOpenLink(...a) }));
-jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
+jest.mock('expo-router', () => { const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router }; });
 
 function card(id: string, extra: Partial<ExploreCard> = {}): ExploreCard {
   return {

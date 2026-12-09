@@ -75,6 +75,9 @@ function RootNavigator() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn && !onboarding}>
           <Stack.Screen name="(tabs)" />
+          {/* Opened from the account button at the top right, on top of the tabs, as on the website. */}
+          <Stack.Screen name="me" />
+          <Stack.Screen name="nearby" />
         </Stack.Protected>
       </Stack>
     </View>

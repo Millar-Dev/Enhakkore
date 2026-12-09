@@ -1,4 +1,5 @@
 import * as Linking from 'expo-linking';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, View } from 'react-native';
 import { APP_VERSION, WEBSITE_URL } from '@/core/config/env';
@@ -6,11 +7,13 @@ import { LANGUAGES } from '@/core/i18n';
 import { useSession } from '@/core/session/SessionProvider';
 import { setLanguage } from '@/core/settings/language';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
+import { BackButton } from '@/ui/AccountButton';
 
 export default function MeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const { status, user, signOut } = useSession();
+  const router = useRouter();
 
   const confirmSignOut = () =>
     Alert.alert(t('me.signOut'), t('me.signOutConfirm'), [
@@ -19,10 +22,13 @@ export default function MeScreen() {
     ]);
 
   return (
-    <Screen edges={['top']}>
-      <Text variant="title" accessibilityRole="header">
-        {t('me.title')}
-      </Text>
+    <Screen edges={['top', 'bottom']}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
+        <BackButton />
+        <Text variant="title" accessibilityRole="header">
+          {t('me.title')}
+        </Text>
+      </View>
       <Card>
         <Text variant="label" tone="muted">
           {t('me.account')}
@@ -68,6 +74,7 @@ export default function MeScreen() {
           {t('me.appearance')}
         </Text>
       </Card>
+      <Button label={t('tabs.nearby')} variant="secondary" onPress={() => router.push('/nearby')} />
       <Button label={t('me.website')} variant="secondary" onPress={() => void Linking.openURL(WEBSITE_URL)} />
       <Button label={t('me.signOut')} variant="danger" onPress={confirmSignOut} />
       <Text variant="caption" tone="faint" center>

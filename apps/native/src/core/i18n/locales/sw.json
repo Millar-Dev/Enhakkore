@@ -17,7 +17,10 @@
     "experiences": "Matukio",
     "chats": "Gumzo",
     "nearby": "Karibu",
-    "me": "Mimi"
+    "me": "Akaunti Yangu",
+    "travel": "Safari",
+    "impact": "Athari",
+    "predictions": "Utabiri"
   },
   "auth": {
     "welcomeTitle": "Safiri mbali. Ungana zaidi.",
@@ -64,7 +67,7 @@
     "body": "Tunajenga sehemu hii ndani ya programu. Hadi itakapofika, unaweza kuitumia kwenye tovuti — akaunti ileile, taarifa zilezile."
   },
   "me": {
-    "title": "Mimi",
+    "title": "Akaunti Yangu",
     "language": "Lugha",
     "appearance": "Mwonekano unafuata mpangilio wa mwanga au giza wa simu yako.",
     "signOut": "Toka",

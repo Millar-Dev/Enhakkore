@@ -17,7 +17,10 @@
     "experiences": "Experiences",
     "chats": "Chats",
     "nearby": "Nearby",
-    "me": "Me"
+    "me": "My Account",
+    "travel": "Travel",
+    "impact": "Impact",
+    "predictions": "Predictions"
   },
   "auth": {
     "welcomeTitle": "Travel further. Connect deeper.",
@@ -64,7 +67,7 @@
     "body": "We're building this section natively. Until it arrives you can use it on the website — same account, same data."
   },
   "me": {
-    "title": "Me",
+    "title": "My Account",
     "language": "Language",
     "appearance": "Appearance follows your phone's light or dark setting.",
     "signOut": "Sign out",

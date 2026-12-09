@@ -9,6 +9,7 @@ import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { AccountButton } from '@/ui/AccountButton';
 import { Chips, Segmented } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
@@ -82,7 +83,7 @@ export function ExploreScreen() {
   const header = (
     <View style={{ gap: t.space[3], paddingBottom: t.space[3] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
-        <Text variant="title" accessibilityRole="header">
+        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
           {tr('tabs.explore')}
         </Text>
         <Pressable
@@ -90,7 +91,7 @@ export function ExploreScreen() {
           accessibilityRole="button"
           accessibilityLabel={tr('explore.countryButton', { country: countryName })}
           testID="explore-country"
-          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: '60%' }}
+          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: '55%' }}
         >
           <Text>{country ? flag(country) : '🌍'}</Text>
           <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
@@ -98,6 +99,7 @@ export function ExploreScreen() {
           </Text>
           <Ionicons name="chevron-down" size={14} color={t.colors.text} />
         </Pressable>
+        <AccountButton />
       </View>
 
       <View style={{ flexDirection: 'row', gap: t.space[2] }}>
