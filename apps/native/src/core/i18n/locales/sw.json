@@ -433,5 +433,118 @@
     "typeWord": "Andika {{word}} kuthibitisha",
     "confirm": "Futa akaunti yangu kabisa",
     "done": "Akaunti yako imefutwa. Asante kwa kuwa sehemu ya Enhakkore."
+  },
+  "nearby": {
+    "title": "Enhakkore Karibu",
+    "disabled": "Enhakkore Karibu imezimwa kwenye Enhakkore kwa sasa. Mipangilio yako imehifadhiwa.",
+    "introTitle": "Gundua wanachama wa Enhakkore walio karibu nawe",
+    "introBody": "Karibu ikiwa imewashwa, Enhakkore inaweza kukuonyesha wanachama wengine walio karibu ambao pia wamewasha Karibu — hata kama hamfuatani.",
+    "intro": {
+      "only": "Ni wanachama tu waliowasha Karibu wanaoweza kukupata, na tu wakati nyote mko karibu.",
+      "distance": "Tunaonyesha umbali wa makadirio kama “Ndani ya mita 250” — kamwe si mahali halisi ulipo, njia au ulipokuwa.",
+      "kept": "Mahali ulipo hutunzwa kwa dakika chache tu, kisha hufutwa. Kuzima Karibu kunaufuta mara moja.",
+      "choose": "Unachagua kile wengine wanaona: picha, jina, jina la mtumiaji, mapendeleo. Unaweza kusitisha, kujificha au kuzima wakati wowote.",
+      "open": "Kwenye programu, Karibu hukagua tu wakati Enhakkore iko wazi kwenye skrini yako. Kamwe haikufuatilii chinichini.",
+      "age": "Wanachama walio chini ya miaka 18 hawaonyeshwi kwa watu wazima, na watu wazima hawaonyeshwi kwao."
+    },
+    "turnOn": "Washa Karibu",
+    "turnOnNote": "Kuwasha Karibu hakushiriki mahali ulipo bado — hiyo ni hatua tofauti.",
+    "turnedOn": "Karibu imewashwa. Sasa, shiriki mahali ulipo ili wanachama walio karibu wapatikane.",
+    "statusLabel": "Hali",
+    "status": {
+      "loading": "…",
+      "off": "Imezimwa",
+      "paused": "Imesitishwa",
+      "invisible": "Umejificha",
+      "needsLocation": "Mahali panahitajika",
+      "active": "Inafanya kazi"
+    },
+    "refresh": "Onyesha upya",
+    "checking": "Inakagua…",
+    "shareBody": "Shiriki mahali ulipo ili kupata wanachama walio karibu nawe. Simu yako itaomba ruhusa. Ni umbali wa makadirio tu unaoonyeshwa kwa mtu yeyote.",
+    "share": "Shiriki mahali nilipo",
+    "deniedTitle": "Ruhusa ya mahali inahitajika",
+    "deniedBody": "Simu yako hairuhusu Enhakkore kusoma mahali ulipo, kwa hivyo Karibu haiwezi kumpata mtu yeyote. Ruhusu mahali “Wakati wa kutumia programu” kwenye mipangilio ya simu kwa Enhakkore, kisha jaribu tena.",
+    "deniedNote": "Ruhusa ya mahali haikutolewa. Karibu inaihitaji kupata wanachama walio karibu nawe.",
+    "unreadable": "Mahali ulipo hapakuweza kusomwa sasa hivi. Jaribu tena baada ya muda mfupi.",
+    "openSettings": "Fungua mipangilio ya simu",
+    "tryAgain": "Nimebadilisha — jaribu tena",
+    "pausedNote": "Karibu imesitishwa. Hakuna anayeweza kukupata na mahali ulipo pamefutwa. Iwashe tena ukiwa tayari.",
+    "invisibleNote": "Hali ya kujificha imewashwa. Hakuna anayeweza kukupata na huoni wengine. Mahali ulipo pamefutwa.",
+    "empty": "Hakuna wanachama wa Enhakkore karibu sasa hivi. Acha Karibu ikiwa imewashwa na uangalie tena baadaye.",
+    "count_one": "Mwanachama 1 wa Enhakkore yuko karibu",
+    "count_other": "Wanachama {{count}} wa Enhakkore wako karibu",
+    "band": {
+      "LT250": "Ndani ya mita 250",
+      "LT500": "Ndani ya mita 500",
+      "LT1000": "Ndani ya kilomita 1",
+      "NEARBY": "Karibu"
+    },
+    "shared": "Nyote mnapenda {{list}}",
+    "interests": "Mapendeleo: {{list}}",
+    "viewProfile": "Tazama wasifu",
+    "connect": "Unganisha",
+    "dismiss": "Ondoa",
+    "block": "Zuia",
+    "report": "Ripoti",
+    "following": "Sasa unamfuata {{name}}.",
+    "blockConfirm": "Mzuie {{name}}? Hakuna kati yenu atakayemwona mwenzake kwenye Karibu, mazungumzo au jumuiya.",
+    "blocked": "{{name}} amezuiwa.",
+    "reportTitle": "Ripoti {{name}}",
+    "reportBody": "Kwa nini unaripoti? Hawataambiwa nani aliyeripoti.",
+    "reason": {
+      "harassment": "Unyanyasaji au wasiwasi wa usalama",
+      "fake": "Wasifu wa uongo",
+      "inappropriate": "Tabia isiyofaa",
+      "spam": "Barua taka au utapeli"
+    },
+    "alsoBlock": "Mzuie {{name}} pia?",
+    "reportOnly": "Ripoti tu",
+    "reportAndBlock": "Ripoti na zuia",
+    "reported": "Asante. Timu yetu itakagua ripoti.",
+    "settings": "Mipangilio ya Karibu",
+    "set": {
+      "ACTIVE": "Imewashwa",
+      "PAUSED": "Imesitishwa",
+      "OFF": "Imezimwa"
+    },
+    "distance": "Umbali wa kugundua",
+    "distanceNote": "Wanachama wawili wakichagua umbali tofauti, ule mdogo hutumika.",
+    "switch": {
+      "autoDetect": {
+        "label": "Kugundua kiotomatiki",
+        "body": "Wakati Enhakkore iko wazi kwenye skrini yako, angalia wanachama walio karibu kila dakika hivi. Imezimwa: tu unapobonyeza Onyesha upya."
+      },
+      "notify": {
+        "label": "Arifa za Karibu",
+        "body": "Pata arifa wanachama wanapokaribia. Maandishi ya skrini iliyofungwa hayamtaji mtu yeyote."
+      },
+      "sharedInterestAlerts": {
+        "label": "Arifa za mapendeleo yanayofanana",
+        "body": "Sema mtu aliye karibu anaposhiriki mapendeleo yako."
+      },
+      "showPhoto": {
+        "label": "Onyesha picha yangu",
+        "body": "Wanachama walio karibu wanaona picha yako ya wasifu."
+      },
+      "showUsername": {
+        "label": "Onyesha jina langu la mtumiaji",
+        "body": "Wanachama walio karibu wanaona @jina na wanaweza kufungua wasifu wako."
+      },
+      "showInterests": {
+        "label": "Onyesha mapendeleo yangu",
+        "body": "Wanachama walio karibu wanaona mapendeleo yako (bado inafuata faragha ya wasifu wako)."
+      },
+      "invisible": {
+        "label": "Hali ya kujificha",
+        "body": "Hifadhi mipangilio yako lakini utoweke: hakuna anayekuona na humwoni mtu."
+      }
+    },
+    "nameNote": "Jina lako linaonyeshwa kama jina la kwanza na herufi ya kwanza ya jina la mwisho. Wanachama uliowazuia hawakuoni kamwe.",
+    "turnOffAndDelete": "Zima Karibu na ufute mahali nilipo",
+    "turnOff": "Zima",
+    "turnOffTitle": "Zima Karibu?",
+    "turnOffConfirm": "Mahali ulipo kwa muda hufutwa na unaacha kuonekana kwa mtu yeyote.",
+    "turnedOff": "Karibu imezimwa na mahali ulipo pamefutwa."
   }
 }

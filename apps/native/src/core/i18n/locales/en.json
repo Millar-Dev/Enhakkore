@@ -433,5 +433,118 @@
     "typeWord": "Type {{word}} to confirm",
     "confirm": "Delete my account for good",
     "done": "Your account has been deleted. Thank you for being part of Enhakkore."
+  },
+  "nearby": {
+    "title": "Enhakkore Nearby",
+    "disabled": "Enhakkore Nearby is switched off on Enhakkore right now. Your settings are kept.",
+    "introTitle": "Discover Enhakkore members around you",
+    "introBody": "When Nearby is on, Enhakkore can show you other members who are close by and also have Nearby switched on — even if you do not follow each other.",
+    "intro": {
+      "only": "Only members who turned Nearby on can find you, and only while you are both nearby.",
+      "distance": "We show an approximate distance like “Within 250 m” — never your exact location, a route or where you have been.",
+      "kept": "Your location is kept for a few minutes only, then deleted. Turning Nearby off deletes it at once.",
+      "choose": "You choose what others see: photo, name, username, interests. You can pause, go invisible or turn it off any time.",
+      "open": "In the app, Nearby only checks while Enhakkore is open on your screen. It never tracks you in the background.",
+      "age": "Members under 18 are never shown to adults, and adults are never shown to them."
+    },
+    "turnOn": "Turn on Nearby",
+    "turnOnNote": "Turning Nearby on does not share your location yet — that is a separate step.",
+    "turnedOn": "Nearby is on. Next, share your location so members around you can be found.",
+    "statusLabel": "Status",
+    "status": {
+      "loading": "…",
+      "off": "Off",
+      "paused": "Paused",
+      "invisible": "Invisible",
+      "needsLocation": "Location needed",
+      "active": "Active"
+    },
+    "refresh": "Refresh",
+    "checking": "Checking…",
+    "shareBody": "Share your location to find members near you. Your phone will ask for permission. Only an approximate distance is ever shown to anyone.",
+    "share": "Share my location",
+    "deniedTitle": "Location permission required",
+    "deniedBody": "Your phone is not allowing Enhakkore to read your location, so Nearby cannot find anyone. Allow location “While using the app” in your phone's settings for Enhakkore, then try again.",
+    "deniedNote": "Location access was not allowed. Nearby needs it to find members around you.",
+    "unreadable": "Your location could not be read right now. Try again in a moment.",
+    "openSettings": "Open phone settings",
+    "tryAgain": "I changed it — try again",
+    "pausedNote": "Nearby is paused. Nobody can find you and your location has been deleted. Turn it back on when you are ready.",
+    "invisibleNote": "Invisible Mode is on. Nobody can find you and you do not see others. Your location has been deleted.",
+    "empty": "No Enhakkore members nearby right now. Keep Nearby on and check again later.",
+    "count_one": "1 Enhakkore member is nearby",
+    "count_other": "{{count}} Enhakkore members are nearby",
+    "band": {
+      "LT250": "Within 250 m",
+      "LT500": "Within 500 m",
+      "LT1000": "Within 1 km",
+      "NEARBY": "Nearby"
+    },
+    "shared": "You both like {{list}}",
+    "interests": "Interests: {{list}}",
+    "viewProfile": "View profile",
+    "connect": "Connect",
+    "dismiss": "Dismiss",
+    "block": "Block",
+    "report": "Report",
+    "following": "You now follow {{name}}.",
+    "blockConfirm": "Block {{name}}? Neither of you will see the other in Nearby, chats or communities.",
+    "blocked": "{{name}} is blocked.",
+    "reportTitle": "Report {{name}}",
+    "reportBody": "Why are you reporting them? They will not be told who reported them.",
+    "reason": {
+      "harassment": "Harassment or a safety concern",
+      "fake": "Fake profile",
+      "inappropriate": "Inappropriate behaviour",
+      "spam": "Spam or scam"
+    },
+    "alsoBlock": "Also block {{name}}?",
+    "reportOnly": "Report only",
+    "reportAndBlock": "Report and block",
+    "reported": "Thank you. Our team will review the report.",
+    "settings": "Nearby settings",
+    "set": {
+      "ACTIVE": "On",
+      "PAUSED": "Paused",
+      "OFF": "Off"
+    },
+    "distance": "Discovery distance",
+    "distanceNote": "When two members choose different distances, the smaller one is used.",
+    "switch": {
+      "autoDetect": {
+        "label": "Automatic detection",
+        "body": "While Enhakkore is open on your screen, check for nearby members every minute or so. Off: only when you tap Refresh."
+      },
+      "notify": {
+        "label": "Nearby notifications",
+        "body": "Get a notification when members come near. The lock-screen text never names anyone."
+      },
+      "sharedInterestAlerts": {
+        "label": "Shared-interest alerts",
+        "body": "Say when someone nearby shares your interests."
+      },
+      "showPhoto": {
+        "label": "Show my photo",
+        "body": "Members nearby see your profile photo."
+      },
+      "showUsername": {
+        "label": "Show my username",
+        "body": "Members nearby see @username and can open your profile."
+      },
+      "showInterests": {
+        "label": "Show my interests",
+        "body": "Members nearby see your interests (still follows your profile privacy)."
+      },
+      "invisible": {
+        "label": "Invisible Mode",
+        "body": "Keep your settings but disappear: nobody sees you and you see nobody."
+      }
+    },
+    "nameNote": "Your name is shown as first name and last initial. Blocked members never see you.",
+    "turnOffAndDelete": "Turn off Nearby and delete my location",
+    "turnOff": "Turn off",
+    "turnOffTitle": "Turn off Nearby?",
+    "turnOffConfirm": "Your temporary location is deleted and you stop appearing to anyone.",
+    "turnedOff": "Nearby is off and your location has been deleted."
   }
 }

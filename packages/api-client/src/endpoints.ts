@@ -298,6 +298,46 @@ export type ProfilePatch = Partial<
 
 export type ProfileChannels = { push?: boolean; email?: boolean };
 
+/** Enhakkore Nearby. Responses never contain anyone's coordinates: only distance bands. */
+export interface NearbyCard {
+  matchId: string;
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  band: 'LT250' | 'LT500' | 'LT1000' | 'NEARBY' | string;
+  sharedInterests: string[];
+  interests: string[];
+  since: string;
+}
+
+export interface NearbySettings {
+  status: 'OFF' | 'ACTIVE' | 'PAUSED';
+  invisible: boolean;
+  autoDetect: boolean;
+  radiusM: number;
+  notify: boolean;
+  sharedInterestAlerts: boolean;
+  showPhoto: boolean;
+  showUsername: boolean;
+  showInterests: boolean;
+  consentedAt: string | null;
+  locationPermission: 'GRANTED' | 'DENIED' | 'PROMPT' | 'UNSUPPORTED' | 'UNKNOWN' | string;
+  updatedAt: string | null;
+}
+
+export interface NearbyState {
+  config: { enabled: boolean; autoDetect: boolean; manualDiscovery: boolean; cards: boolean; push: boolean; radiusChoices: number[]; freshnessSec: number; minUpdateIntervalSec: number };
+  consentVersion: string;
+  eligible: boolean;
+  reason: string | null;
+  settings: NearbySettings;
+  location: { updatedAt: string; expiresAt: string } | null;
+  matches: NearbyCard[];
+}
+
+export type NearbySettingsPatch = Partial<Omit<NearbySettings, 'consentedAt' | 'updatedAt'>> & { consent?: true };
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -357,6 +397,19 @@ export function endpoints(client: ApiClient) {
         client.get<{ items: GroupMessage[]; hasMore: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages${query({ ...cursor })}`),
       sendGroup: (id: string, input: SendInput) =>
         client.post<GroupMessage & { replayed?: boolean }>(`/experience-chats/${encodeURIComponent(id)}/messages`, { kind: 'TEXT', ...input }),
+    },
+
+    nearby: {
+      state: () => client.get<NearbyState>('/nearby'),
+      save: (patch: NearbySettingsPatch) => client.put<Omit<NearbyState, 'matches'>>('/nearby/settings', patch),
+      turnOff: () => client.delete<Omit<NearbyState, 'matches'>>('/nearby'),
+      sendLocation: (lat: number, lng: number, accuracy: number) =>
+        client.post<{ stored: boolean; throttled: boolean; reason?: string; matches?: NearbyCard[] }>('/nearby/location', { lat, lng, accuracy }),
+      dismiss: (matchId: string) => client.post<{ ok: true }>(`/nearby/matches/${encodeURIComponent(matchId)}/dismiss`),
+      report: (matchId: string, reason: string, block: boolean) =>
+        client.post<{ ok: true; message: string }>(`/nearby/matches/${encodeURIComponent(matchId)}/report`, { reason, block }),
+      follow: (userId: string) => client.post<unknown>(`/social/follows/${encodeURIComponent(userId)}`),
+      block: (userId: string) => client.post<unknown>('/community/blocks', { userId }),
     },
 
     me: {

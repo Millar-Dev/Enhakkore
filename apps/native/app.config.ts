@@ -22,6 +22,8 @@ const androidLinkData = APP_LINK_HOSTS.flatMap((host) =>
   }),
 );
 
+const NEARBY_LOCATION = 'Enhakkore Nearby uses your location while the app is open to show members near you as an approximate distance. Your exact location is never shown to anyone.';
+
 const config: ExpoConfig = {
   name: 'Enhakkore',
   slug: 'enhakkore',
@@ -44,10 +46,10 @@ const config: ExpoConfig = {
     package: 'com.enhakkore.app',
     intentFilters: [{ action: 'VIEW', autoVerify: true, data: androidLinkData, category: ['BROWSABLE', 'DEFAULT'] }],
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: BEIGE },
-    // Only what Phase 0 uses. Location, notifications and camera are added
-    // with the features that need them, each with its own explanation.
-    permissions: ['USE_BIOMETRIC'],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW'],
+    // Only what the built features use, each with its own explanation.
+    // Location is for Nearby while the app is open; background location is blocked.
+    permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
+    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION'],
   },
   plugins: [
     'expo-router',
@@ -58,6 +60,18 @@ const config: ExpoConfig = {
     'expo-status-bar',
     'expo-image',
     'expo-web-browser',
+    // Nearby, only while the app is open: no background location, no foreground service.
+    [
+      'expo-location',
+      {
+        locationWhenInUsePermission: NEARBY_LOCATION,
+        locationAlwaysAndWhenInUsePermission: NEARBY_LOCATION,
+        locationAlwaysPermission: NEARBY_LOCATION,
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+        isAndroidForegroundServiceEnabled: false,
+      },
+    ],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
   ],
   experiments: { typedRoutes: true },
