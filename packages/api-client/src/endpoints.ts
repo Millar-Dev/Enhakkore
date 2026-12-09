@@ -113,6 +113,68 @@ export interface PlaceDetail {
 
 export type ExploreTab = 'activities' | 'communities' | 'events';
 
+/** One trip in GET /public/trips (the Travel list). */
+export interface TripListing {
+  slug: string;
+  title: string;
+  subtitle: string | null;
+  summary: string;
+  destinationLabel: string | null;
+  durationDays: number;
+  durationNights: number;
+  basePrice: number;
+  currency: string;
+  priceTiers: { label: string; amount: number; currency: string; note?: string }[];
+  heroImage: string;
+  isPast: boolean;
+  nextDeparture: { startDate: string; endDate: string; seatsLeft: number; bookable: boolean; price: number } | null;
+  departures: { startDate: string; endDate: string }[];
+}
+
+export interface TripDeparture {
+  id: string;
+  startDate: string;
+  endDate: string;
+  seatsLeft: number;
+  bookable: boolean;
+  price: number;
+  bookingDeadline: string | null;
+  past: boolean;
+  capacity: number;
+}
+
+/** GET /public/trips/:slug — the trip page. */
+export interface TripDetail extends Omit<TripListing, 'departures' | 'nextDeparture'> {
+  id: string;
+  description: string;
+  departureCity: string | null;
+  meetingPoint: string | null;
+  depositAmount?: number | null;
+  accommodation: string | null;
+  transport: string | null;
+  minParticipants: number | null;
+  maxParticipants?: number | null;
+  stage?: string;
+  includes: string[];
+  excludes: string[];
+  toConfirm: string[];
+  requirements: string[];
+  paymentInstructions: string | null;
+  cancellationPolicy: string | null;
+  galleryItems: { src: string; alt?: string; credit?: string }[];
+  videoUrl: string | null;
+  departures: TripDeparture[];
+  itinerary: { dayNumber: number; title: string; label: string | null; summary: string | null; accommodation: string | null; stops: { name: string; detail?: string; provisional?: boolean }[] }[];
+}
+
+/** The parts of GET /public/site the app reads (contact numbers and WhatsApp messages). */
+export interface PublicSite {
+  settings: {
+    contact: { numbers: { display: string; digits: string; whatsapp?: boolean }[]; routing?: Record<string, string> };
+    whatsapp: Record<string, string>;
+  };
+}
+
 /** One card in Explore, exactly as GET /public/xp/explore returns it. */
 export interface ExploreCard {
   type: 'ACTIVITY' | 'GATHERING' | 'EVENT' | 'COMMUNITY';
@@ -369,6 +431,13 @@ export function endpoints(client: ApiClient) {
       places: (input: PlacesQuery) => client.get<Paged<PlaceRow>>(`/public/places${query({ ...input })}`, { token: null }),
       place: (slug: string) => client.get<PlaceDetail>(`/public/places/${encodeURIComponent(slug)}`, { token: null }),
     },
+
+    travel: {
+      trips: (when: 'upcoming' | 'past') => client.get<{ items: TripListing[] }>(`/public/trips${query(when === 'past' ? { when } : {})}`, { token: null }),
+      trip: (slug: string) => client.get<TripDetail>(`/public/trips/${encodeURIComponent(slug)}`, { token: null }),
+    },
+
+    site: () => client.get<PublicSite>('/public/site', { token: null }),
 
     saved: {
       /** "TYPE:id" for everything the member has saved. */

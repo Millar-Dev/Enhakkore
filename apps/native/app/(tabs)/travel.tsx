@@ -1,7 +1,5 @@
-import { useTranslation } from 'react-i18next';
-import { SectionPlaceholder } from '@/features/sections/SectionPlaceholder';
+import { TravelScreen } from '@/features/travel/TravelScreen';
 
 export default function Screen() {
-  const { t } = useTranslation();
-  return <SectionPlaceholder section={t('tabs.travel')} path="/travel" />;
+  return <TravelScreen />;
 }

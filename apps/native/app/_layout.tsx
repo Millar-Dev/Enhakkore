@@ -88,6 +88,7 @@ function RootNavigator() {
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />
+          <Stack.Screen name="travel/[slug]" />
         </Stack.Protected>
       </Stack>
     </View>
