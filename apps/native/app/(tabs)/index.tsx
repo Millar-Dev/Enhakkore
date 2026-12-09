@@ -1,7 +1,5 @@
-import { useTranslation } from 'react-i18next';
-import { SectionPlaceholder } from '@/features/sections/SectionPlaceholder';
+import { ExploreScreen } from '@/features/explore/ExploreScreen';
 
 export default function Screen() {
-  const { t } = useTranslation();
-  return <SectionPlaceholder section={t('tabs.explore')} path="/explore" />;
+  return <ExploreScreen />;
 }

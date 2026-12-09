@@ -9,7 +9,8 @@
     "loading": "Loading…",
     "openWebsite": "Open on the website",
     "offline": "You're offline. Showing what was saved on this phone.",
-    "maintenance": "Notice"
+    "maintenance": "Notice",
+    "close": "Close"
   },
   "tabs": {
     "explore": "Explore",
@@ -90,5 +91,72 @@
     "generic": "Something went wrong. Please try again.",
     "badCredentials": "That email and password do not match.",
     "sessionEnded": "Please sign in again."
+  },
+  "explore": {
+    "tabs": {
+      "activities": "Activities",
+      "communities": "Communities",
+      "events": "Events"
+    },
+    "noun": {
+      "activities_one": "activity",
+      "activities_other": "activities",
+      "communities_one": "community",
+      "communities_other": "communities",
+      "events_one": "event",
+      "events_other": "events"
+    },
+    "type": {
+      "ACTIVITY": "Activity",
+      "EVENT": "Event",
+      "COMMUNITY": "Community",
+      "GATHERING": "Social"
+    },
+    "discover": "Discover",
+    "upcoming": "Upcoming",
+    "all": "All",
+    "category": "Category",
+    "country": "Country",
+    "countryButton": "Country: {{country}}. Change",
+    "allCountries": "All countries",
+    "searchCountries": "Search countries",
+    "searchPlaceholder": "Search {{what}}…",
+    "clearSearch": "Clear search",
+    "filters": "Filters",
+    "filtersOn_one": "Filters, {{count}} on",
+    "filtersOn_other": "Filters, {{count}} on",
+    "city": "City",
+    "allCities": "All cities",
+    "pickCountryFirst": "Pick a country first to choose a city.",
+    "fromDate": "From date",
+    "anyDate": "Any date",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "includePast": "Include past events",
+    "showResults": "Show results",
+    "clearFilters": "Clear filters",
+    "resultsFor": "Results for “{{q}}”",
+    "inCity": "In {{city}}",
+    "error": "Explore could not load. Check your connection and try again.",
+    "emptyTitle": "No {{what}} yet.",
+    "emptyBody": "Check back later.",
+    "emptyBodyCountry": "Explore another country or check back later.",
+    "seeAllCountries": "See all countries",
+    "full": "Full",
+    "ended": "Ended",
+    "closed": "Closed",
+    "open": "Open",
+    "of": "of",
+    "beFirst": "Be one of the first to join",
+    "places_one": "{{count}} place",
+    "places_other": "{{count}} places",
+    "social": "Social",
+    "official": "Official",
+    "repeats": "Repeats — see the dates",
+    "tba": "Date to be announced",
+    "worldwide": "🌍 Worldwide",
+    "save": "Save {{title}}",
+    "unsave": "Remove {{title}} from saved",
+    "emptyTitleIn": "No {{what}} in {{where}} yet."
   }
 }

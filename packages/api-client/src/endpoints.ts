@@ -30,6 +30,65 @@ export interface AppConfig {
   maintenance: string | null;
 }
 
+/* ---------------------------------- Explore --------------------------------- */
+
+export type ExploreTab = 'activities' | 'communities' | 'events';
+
+/** One card in Explore, exactly as GET /public/xp/explore returns it. */
+export interface ExploreCard {
+  type: 'ACTIVITY' | 'GATHERING' | 'EVENT' | 'COMMUNITY';
+  id: string;
+  slug: string;
+  title: string;
+  /** The website path for this item, e.g. "/activities/morning-run". */
+  href: string;
+  image: string | null;
+  summary: string | null;
+  category: string | null;
+  chip: string;
+  city: string | null;
+  country: string | null;
+  where: string | null;
+  startsAt: string | null;
+  recurring: boolean;
+  count: number;
+  countLabel: string;
+  capacity: number | null;
+  host: string | null;
+  registration: 'OPEN' | 'FULL' | 'CLOSED' | null;
+  official: boolean;
+  global: boolean;
+}
+
+export interface ExplorePage {
+  total: number;
+  all: number;
+  page: number;
+  hasMore: boolean;
+  chips: { key: string; label: string; count: number }[];
+  cities: { name: string; count: number }[];
+  items: ExploreCard[];
+}
+
+export interface ExploreQuery {
+  tab: ExploreTab;
+  /** ISO country code; omitted for every country. */
+  country?: string;
+  cat?: string;
+  city?: string;
+  q?: string;
+  /** YYYY-MM-DD */
+  from?: string;
+  /** Events: include past ones. */
+  when?: 'all';
+  /** Activities: dated sessions only, soonest first. */
+  view?: 'upcoming';
+  page?: number;
+}
+
+/** What a heart can save from Explore (gatherings cannot be saved). */
+export type SaveType = 'ACTIVITY' | 'EVENT' | 'COMMUNITY' | 'PLACE' | 'TRIP' | 'EXPERIENCE' | 'COUNTRY' | 'CITY';
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -49,6 +108,18 @@ export function endpoints(client: ApiClient) {
         client.post<AuthResponse>('/auth/reset-password/code', { email, code, password }, { token: null }),
       usernameAvailable: (username: string) =>
         client.get<{ username: string; available: boolean; reason: string | null }>(`/public/username-available${query({ u: username })}`, { token: null }),
+    },
+
+    explore: {
+      list: (input: ExploreQuery) => client.get<ExplorePage>(`/public/xp/explore${query({ ...input })}`, { token: null }),
+      countries: () => client.get<{ code: string; name: string }[]>('/public/countries', { token: null }),
+    },
+
+    saved: {
+      /** "TYPE:id" for everything the member has saved. */
+      ids: () => client.get<string[]>('/community/saved/ids'),
+      /** Saves, or removes if already saved. */
+      toggle: (itemType: SaveType, itemId: string) => client.post<{ saved: boolean }>('/community/saved', { itemType, itemId }),
     },
 
     me: {

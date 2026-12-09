@@ -26,6 +26,12 @@ export const palette = {
   beige300: '#f7ecd0',
   beige400: '#e6dcc4',
 
+  /** The logo's gold, as on the website (clay-400/600/700). */
+  gold400: '#cb9a3c',
+  gold600: '#8a6a1f',
+  gold700: '#6a5115',
+  gold200: '#e9c46a',
+
   ink: '#17212b',
   inkSoft: '#2c3a47',
   inkMuted: '#667085',
@@ -68,6 +74,11 @@ export interface ThemeColors {
   danger: string;
   dangerSurface: string;
   focus: string;
+  /** Gold accent: selected chips, badges, highlights. A fill, with onHighlight text. */
+  highlight: string;
+  onHighlight: string;
+  /** Gold text on the normal surface. */
+  highlightText: string;
 }
 
 export const themes: Record<ThemeName, ThemeColors> = {
@@ -96,6 +107,9 @@ export const themes: Record<ThemeName, ThemeColors> = {
     danger: palette.danger,
     dangerSurface: palette.dangerSoft,
     focus: palette.navy500,
+    highlight: palette.gold400,
+    onHighlight: palette.navy700,
+    highlightText: palette.gold700,
   },
   dark: {
     background: palette.navy900,
@@ -122,6 +136,9 @@ export const themes: Record<ThemeName, ThemeColors> = {
     danger: '#f97066',
     dangerSurface: '#3a1210',
     focus: palette.beige300,
+    highlight: palette.gold400,
+    onHighlight: palette.navy700,
+    highlightText: palette.gold200,
   },
 };
 

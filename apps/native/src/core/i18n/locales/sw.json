@@ -9,7 +9,8 @@
     "loading": "Inapakia…",
     "openWebsite": "Fungua kwenye tovuti",
     "offline": "Huna mtandao. Unaona kilichohifadhiwa kwenye simu hii.",
-    "maintenance": "Taarifa"
+    "maintenance": "Taarifa",
+    "close": "Funga"
   },
   "tabs": {
     "explore": "Gundua",
@@ -90,5 +91,72 @@
     "generic": "Hitilafu imetokea. Tafadhali jaribu tena.",
     "badCredentials": "Barua pepe na nenosiri havilingani.",
     "sessionEnded": "Tafadhali ingia tena."
+  },
+  "explore": {
+    "tabs": {
+      "activities": "Shughuli",
+      "communities": "Jumuiya",
+      "events": "Matukio"
+    },
+    "noun": {
+      "activities_one": "shughuli",
+      "activities_other": "shughuli",
+      "communities_one": "jumuiya",
+      "communities_other": "jumuiya",
+      "events_one": "tukio",
+      "events_other": "matukio"
+    },
+    "type": {
+      "ACTIVITY": "Shughuli",
+      "EVENT": "Tukio",
+      "COMMUNITY": "Jumuiya",
+      "GATHERING": "Burudani"
+    },
+    "discover": "Gundua",
+    "upcoming": "Zijazo",
+    "all": "Zote",
+    "category": "Aina",
+    "country": "Nchi",
+    "countryButton": "Nchi: {{country}}. Badilisha",
+    "allCountries": "Nchi zote",
+    "searchCountries": "Tafuta nchi",
+    "searchPlaceholder": "Tafuta {{what}}…",
+    "clearSearch": "Futa utafutaji",
+    "filters": "Vichujio",
+    "filtersOn_one": "Vichujio, {{count}} kimewashwa",
+    "filtersOn_other": "Vichujio, {{count}} vimewashwa",
+    "city": "Mji",
+    "allCities": "Miji yote",
+    "pickCountryFirst": "Chagua nchi kwanza ili uchague mji.",
+    "fromDate": "Kuanzia tarehe",
+    "anyDate": "Tarehe yoyote",
+    "today": "Leo",
+    "tomorrow": "Kesho",
+    "includePast": "Onyesha matukio yaliyopita",
+    "showResults": "Onyesha matokeo",
+    "clearFilters": "Ondoa vichujio",
+    "resultsFor": "Matokeo ya “{{q}}”",
+    "inCity": "Mjini {{city}}",
+    "error": "Gundua haikuweza kufunguka. Angalia mtandao wako kisha ujaribu tena.",
+    "emptyTitle": "Bado hakuna {{what}}.",
+    "emptyBody": "Rudi baadaye.",
+    "emptyBodyCountry": "Angalia nchi nyingine au rudi baadaye.",
+    "seeAllCountries": "Ona nchi zote",
+    "full": "Imejaa",
+    "ended": "Limeisha",
+    "closed": "Imefungwa",
+    "open": "Wazi",
+    "of": "kati ya",
+    "beFirst": "Kuwa miongoni mwa wa kwanza kujiunga",
+    "places_one": "Nafasi {{count}}",
+    "places_other": "Nafasi {{count}}",
+    "social": "Burudani",
+    "official": "Rasmi",
+    "repeats": "Hujirudia — angalia tarehe",
+    "tba": "Tarehe itatangazwa",
+    "worldwide": "🌍 Duniani kote",
+    "save": "Hifadhi {{title}}",
+    "unsave": "Ondoa {{title}} kwenye ulivyohifadhi",
+    "emptyTitleIn": "Bado hakuna {{what}} katika {{where}}."
   }
 }
