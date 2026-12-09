@@ -92,6 +92,7 @@ function RootNavigator() {
           <Stack.Screen name="impact/[slug]" />
           <Stack.Screen name="impact/volunteer" />
           <Stack.Screen name="impact/donate" />
+          <Stack.Screen name="predictions/match/[id]" />
         </Stack.Protected>
       </Stack>
     </View>

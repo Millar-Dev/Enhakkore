@@ -726,5 +726,40 @@
     "whereTitle": "Pesa zinakoenda",
     "whoTitle": "Nani anapokea",
     "whoBody": "Michango huenda kwenye akaunti iliyoonyeshwa na hutumika kwa kazi za jamii za Enhakkore Impact, ikiwemo WSC (We Save Children). Hurekodiwa tofauti na mapato ya biashara ya Enhakkore."
+  },
+  "predictions": {
+    "subtitle": "Utabiri wa mpira wa miguu kutoka timu ya Enhakkore",
+    "disclaimer": "18+. Utabiri ni maoni ya timu, si uhakika. Enhakkore haipokei mikeka wala dau.",
+    "won": "Imeshinda",
+    "lost": "Imepoteza",
+    "accuracy": "Usahihi",
+    "recordLabel": "Rekodi: {{won}} zimeshinda, {{lost}} zimepoteza",
+    "openChat": "Fungua gumzo la utabiri",
+    "discuss": "Jadili kwenye gumzo la utabiri",
+    "noChat": "Gumzo la utabiri bado halijafunguliwa.",
+    "tab": {
+      "today": "Leo",
+      "upcoming": "Zijazo",
+      "live": "Mubashara",
+      "results": "Matokeo"
+    },
+    "empty": {
+      "today": "Bado hakuna utabiri wa leo",
+      "upcoming": "Bado hakuna utabiri wa mechi zijazo",
+      "live": "Hakuna mechi iliyotabiriwa inayochezwa sasa",
+      "results": "Bado hakuna matokeo"
+    },
+    "emptyBody": "Timu huweka utabiri kabla ya mechi. Vuta chini kusasisha.",
+    "status": {
+      "PENDING": "Inasubiri",
+      "WON": "Imeshinda",
+      "LOST": "Imepoteza",
+      "VOID": "Imebatilishwa",
+      "POSTPONED": "Imeahirishwa",
+      "UNDER_REVIEW": "Inakaguliwa"
+    },
+    "liveNow": "Mubashara sasa",
+    "fullTime": "Mechi imeisha",
+    "ourPredictions": "Utabiri wetu"
   }
 }

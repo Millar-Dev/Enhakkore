@@ -207,6 +207,39 @@ export interface EnquiryInput {
   details?: Record<string, string>;
 }
 
+/**
+ * Predictions, as the app shows them. The API also sends odds, bookmakers and
+ * booking codes for the website; the app's types leave those out on purpose
+ * (store rules: no betting companion features), so they are never shown.
+ */
+export interface PredictionMatch {
+  id: string;
+  league: { name: string | null; logo: string | null; round: string | null };
+  home: { name: string; logo: string | null };
+  away: { name: string; logo: string | null };
+  kickoffAt: string;
+  venue: string | null;
+  status: string;
+  score: { home: number | null; away: number | null };
+}
+export type PredictionStatus = 'PENDING' | 'WON' | 'LOST' | 'VOID' | 'POSTPONED' | 'UNDER_REVIEW' | string;
+export interface PredictionPick {
+  id: string;
+  marketLabel: string;
+  label: string;
+  analysis: string | null;
+  status: PredictionStatus;
+  settledAt: string | null;
+  match: PredictionMatch | null;
+}
+export interface PredictionsFeed {
+  matches: { match: PredictionMatch; selections: PredictionPick[] }[];
+  record: { won: number; lost: number; void: number; pending: number; accuracy: number | null };
+  leagues: string[];
+}
+export interface PredictionMatchDetail { match: PredictionMatch; selections: (PredictionPick & { post: { id: string; kind: string; title: string } })[] }
+export interface PredictionsCommunity { community: { id: string; slug: string; name: string } | null; joined?: boolean }
+
 /** One Impact project, exactly as GET /public/impact returns it. Funding totals appear only once verified funding is switched on. */
 export interface ImpactProject {
   id: string;
@@ -492,6 +525,14 @@ export function endpoints(client: ApiClient) {
     travel: {
       trips: (when: 'upcoming' | 'past') => client.get<{ items: TripListing[] }>(`/public/trips${query(when === 'past' ? { when } : {})}`, { token: null }),
       trip: (slug: string) => client.get<TripDetail>(`/public/trips/${encodeURIComponent(slug)}`, { token: null }),
+    },
+
+    predictions: {
+      feed: (tab: 'today' | 'upcoming' | 'live' | 'results', league?: string) =>
+        client.get<PredictionsFeed>(`/public/predictions/feed${query({ tab, ...(league ? { league } : {}) })}`),
+      match: (id: string) => client.get<PredictionMatchDetail>(`/public/predictions/match/${encodeURIComponent(id)}`),
+      community: () => client.get<PredictionsCommunity>('/public/predictions/community'),
+      join: (slug: string) => client.post<unknown>(`/community/communities/${encodeURIComponent(slug)}/join`, {}),
     },
 
     impact: {

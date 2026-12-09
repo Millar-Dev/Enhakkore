@@ -726,5 +726,40 @@
     "whereTitle": "Where the money goes",
     "whoTitle": "Who receives it",
     "whoBody": "Donations go to the account shown and are used for Enhakkore Impact's community work, including WSC (We Save Children). They are recorded separately from Enhakkore's business income."
+  },
+  "predictions": {
+    "subtitle": "Football predictions from the Enhakkore team",
+    "disclaimer": "18+. Predictions are the team's opinion, never a guarantee. Enhakkore does not take bets.",
+    "won": "Won",
+    "lost": "Lost",
+    "accuracy": "Accuracy",
+    "recordLabel": "Record: {{won}} won, {{lost}} lost",
+    "openChat": "Open the predictions chat",
+    "discuss": "Discuss in the predictions chat",
+    "noChat": "The predictions chat isn't open yet.",
+    "tab": {
+      "today": "Today",
+      "upcoming": "Upcoming",
+      "live": "Live",
+      "results": "Results"
+    },
+    "empty": {
+      "today": "No predictions for today yet",
+      "upcoming": "No upcoming predictions yet",
+      "live": "No predicted match is live right now",
+      "results": "No results yet"
+    },
+    "emptyBody": "The team posts predictions before matches. Pull down to refresh.",
+    "status": {
+      "PENDING": "Pending",
+      "WON": "Won",
+      "LOST": "Lost",
+      "VOID": "Void",
+      "POSTPONED": "Postponed",
+      "UNDER_REVIEW": "Checking"
+    },
+    "liveNow": "Live now",
+    "fullTime": "Full time",
+    "ourPredictions": "Our predictions"
   }
 }

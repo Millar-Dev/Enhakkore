@@ -35,6 +35,10 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/travel/:slug', app: '/travel/:slug' },
   { web: '/impact', app: '/impact' },
   { web: '/impact/:slug', app: '/impact/:slug' },
+  { web: '/experiences/predictions', app: '/predictions' },
+  { web: '/experiences/predictions/match/:id', app: '/predictions/match/:id' },
+  // Bet slips (booking codes) stay on the website; in the app their links open Predictions (store rules).
+  { web: '/experiences/predictions/p/:id', app: '/predictions' },
   { web: '/chats', app: '/chats' },
   { web: '/chats/c/:slug', app: '/communities/:slug/chat' },
   { web: '/account/messages/:id', app: '/chats/direct/:id' },
