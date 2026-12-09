@@ -66,6 +66,8 @@ export function ExperiencesScreen() {
   };
   const toList = () => list.current?.scrollToOffset({ offset: 0, animated: true });
   const tileWidth = (Math.min(width, 640) - t.space[4] * 2 - t.space[3]) / 2;
+  // 320pt phones: smaller title and category names, so nothing wraps mid-word or is cut off.
+  const narrow = width < 360;
 
   const sectionHead = (title: string) => (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
@@ -80,18 +82,18 @@ export function ExperiencesScreen() {
     <View style={{ gap: t.space[4], paddingBottom: t.space[3] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <View style={{ flex: 1 }}>
-          <Text variant="title" accessibilityRole="header">{tr('tabs.experiences')}</Text>
-          <Text variant="caption" tone="muted">{tr('xp.tagline')}</Text>
+          <Text variant="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={narrow ? { fontSize: 24, lineHeight: 30 } : undefined}>{tr('tabs.experiences')}</Text>
+          <Text variant="caption" tone="muted" numberOfLines={1}>{tr('xp.tagline')}</Text>
         </View>
         <Pressable
           onPress={() => setCountrySheet(true)}
           accessibilityRole="button"
           accessibilityLabel={tr('explore.countryButton', { country: countryName })}
           testID="xp-country"
-          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: '45%' }}
+          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: narrow ? '42%' : '45%' }}
         >
           <Text>{country ? flag(country) : '🌍'}</Text>
-          <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{countryName}</Text>
+          {narrow ? null : <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{countryName}</Text>}
           <Ionicons name="chevron-down" size={14} color={t.colors.text} />
         </Pressable>
         <AccountButton />
@@ -123,7 +125,7 @@ export function ExperiencesScreen() {
           return (
             <Pressable key={key} onPress={() => setSection(on ? '' : key)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`xp-chip-${key}`} style={{ flex: 1, alignItems: 'center', gap: 4, paddingTop: 4 }}>
               <Ionicons name={ICON[key].name} size={28} color={ICON[key].color} />
-              <Text variant="label" weight="bold" numberOfLines={1} adjustsFontSizeToFit>{tr(`xp.short.${key}`)}</Text>
+              <Text variant="label" weight="bold" numberOfLines={1} adjustsFontSizeToFit style={narrow ? { fontSize: 11, letterSpacing: -0.2 } : undefined}>{tr(`xp.short.${key}`)}</Text>
               <View style={{ marginTop: 6, height: 3, width: 48, borderRadius: 2, backgroundColor: on ? t.colors.highlight : 'transparent' }} />
             </Pressable>
           );
