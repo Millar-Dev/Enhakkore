@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
+import { isStoredHere, kindOfAsset, localStorage } from './local';
 import { UPLOAD_RULES, resourceTypeOf, type FileStorage, type UploadClaim, type UploadKind, type UploadTicket } from './index';
 
 /**
@@ -119,7 +120,12 @@ export function cloudinaryStorage(): FileStorage {
       };
     },
 
-    async privateUrl(assetId: string, format: string, _baseUrl?: string) {
+    async privateUrl(assetId: string, format: string, baseUrl: string) {
+      // Files uploaded before Cloudinary was connected are still held by this
+      // API, so they keep their API link rather than a Cloudinary one.
+      if (await isStoredHere(kindOfAsset(assetId), assetId, format)) {
+        return localStorage().privateUrl(assetId, format, baseUrl);
+      }
       // A link that stops working after ten minutes. Long enough to open a
       // document, short enough that a copied link is not a lasting key.
       return cloudinary.utils.private_download_url(assetId, format, {
@@ -130,6 +136,9 @@ export function cloudinaryStorage(): FileStorage {
     },
 
     async remove(kind: UploadKind, assetId: string) {
+      // A file stored by this API before Cloudinary was connected is removed
+      // from here, exactly as it was before; nothing else is touched.
+      await localStorage().remove(kind, assetId);
       await cloudinary.uploader.destroy(assetId, {
         resource_type: kind === 'MEDIA_VIDEO' ? 'video' : 'image',
         type: UPLOAD_RULES[kind].visibility === 'private' ? 'authenticated' : 'upload',

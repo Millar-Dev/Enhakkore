@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import { env } from '../src/env';
+import { resetFileStorage } from '../src/services/storage';
 import { ACCOUNTS, type Api, prisma, startApi } from './helpers';
 
 /**
@@ -280,5 +282,57 @@ describe('verification documents', () => {
     });
     assert.equal(result.status, 422);
     assert.equal(result.body.error.code, 'upload_unverified');
+  });
+
+  test('files stored before Cloudinary was connected stay reachable after it is', async () => {
+    // Stored the way production stores them today, before any keys are added.
+    const token = await api.login(ACCOUNTS.pendingOrganizer);
+    await submitWithDocument(token);
+    const workspace = await api.request('GET', '/organizers/me', { token });
+    const documentId = workspace.body.verification.documents[0].id;
+
+    const traveller = await api.register('beforecloud');
+    const slot = await api.request('POST', '/uploads/ticket', {
+      token: traveller.token,
+      body: { kind: 'AVATAR', contentType: 'image/jpeg', bytes: 13 },
+    });
+    const form = new FormData();
+    for (const [name, value] of Object.entries(slot.body.fields as Record<string, string>)) form.append(name, value);
+    form.append('file', new Blob(['pretend-image'], { type: 'image/jpeg' }), 'me.jpg');
+    const stored = (await (await fetch(slot.body.uploadUrl, { method: 'POST', body: form })).json()) as Record<string, string>;
+    const photo = await api.request('POST', '/uploads/confirm', {
+      token: traveller.token,
+      body: { kind: 'AVATAR', assetId: stored.public_id, version: stored.version, signature: stored.signature, format: stored.format },
+    });
+    assert.equal(photo.status, 200);
+
+    // Now Cloudinary is switched on (made-up settings: nothing here talks to it).
+    const storage = env.storage as { provider: string; cloudinary: unknown };
+    const saved = { provider: storage.provider, cloudinary: storage.cloudinary };
+    storage.provider = 'cloudinary';
+    storage.cloudinary = { cloudName: 'test-cloud', apiKey: 'test-key', apiSecret: 'test-secret' };
+    resetFileStorage();
+    try {
+      const link = await api.request('GET', `/organizers/me/verification/documents/${documentId}/download`, { token });
+      assert.equal(link.status, 200);
+      assert.ok(!String(link.body.url).includes('cloudinary'), 'an old document keeps its link through this API');
+      const file = await fetch(link.body.url);
+      assert.equal(file.status, 200, 'and the old document still opens');
+      assert.equal(file.headers.get('cache-control'), 'no-store, private');
+
+      const picture = await fetch(photo.body.url);
+      assert.equal(picture.status, 200, 'an old public photo still opens');
+
+      const ticket = await api.request('POST', '/uploads/ticket', {
+        token: traveller.token,
+        body: { kind: 'AVATAR', contentType: 'image/jpeg', bytes: 1000 },
+      });
+      assert.equal(ticket.status, 200);
+      assert.equal(ticket.body.provider, 'cloudinary', 'new uploads go to Cloudinary');
+    } finally {
+      storage.provider = saved.provider;
+      storage.cloudinary = saved.cloudinary;
+      resetFileStorage();
+    }
   });
 });

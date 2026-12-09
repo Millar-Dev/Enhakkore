@@ -102,6 +102,21 @@ export async function readStored(relKey: string): Promise<{ bytes: Buffer; conte
   return row ? { bytes: Buffer.from(row.data), contentType: row.contentType } : null;
 }
 
+/** The folder in the asset id says which kind it is; private kinds share the same visibility directory. */
+export function kindOfAsset(assetId: string): UploadKind {
+  return (Object.keys(UPLOAD_RULES) as UploadKind[]).find((k) => assetId.startsWith(`${UPLOAD_RULES[k].folder}/`)) ?? 'VERIFICATION_DOCUMENT';
+}
+
+/**
+ * True when the file was stored by this API (disk or database copy) rather than
+ * by Cloudinary. Files uploaded before Cloudinary was connected live here and
+ * keep being served from here after it is.
+ */
+export async function isStoredHere(kind: UploadKind, assetId: string, format: string): Promise<boolean> {
+  const key = storedKey(kind, assetId, format);
+  return fs.existsSync(path.join(env.storage.localDir, key)) || (await hasStoredFile(key));
+}
+
 /** Resolves a private-file link back to a path on disk, or throws. */
 export function openLocalPrivateToken(value: string): { file: string; key: string; format: string } {
   const payload = openToken(value);
@@ -154,8 +169,7 @@ export function localStorage(): FileStorage {
     },
 
     async privateUrl(assetId: string, format: string, baseUrl: string) {
-      // The folder in the asset id says which kind it is; private kinds share the same visibility directory.
-      const kind = (Object.keys(UPLOAD_RULES) as UploadKind[]).find((k) => assetId.startsWith(`${UPLOAD_RULES[k].folder}/`)) ?? 'VERIFICATION_DOCUMENT';
+      const kind = kindOfAsset(assetId);
       const value = token({ kind, assetId, format }, 600);
       return `${baseUrl}/api/uploads/file/${value}`;
     },

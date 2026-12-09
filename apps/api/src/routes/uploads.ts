@@ -155,9 +155,8 @@ uploadsRouter.post(
 uploadsRouter.get(
   '/file/:token',
   route(async (req, res) => {
-    if (env.storage.provider !== 'local') {
-      throw ApiError.notFound();
-    }
+    // Served whichever provider is active: files uploaded before Cloudinary was
+    // connected stay here. The signed, short-lived token is the permission.
     const { file, key, format } = openLocalPrivateToken(req.params.token!);
     res.type(contentTypeOf(format));
     // Never let a browser or proxy keep a copy of someone's business papers.
