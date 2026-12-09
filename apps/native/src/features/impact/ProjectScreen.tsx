@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Linking, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
@@ -11,13 +11,12 @@ import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { useSite } from '../travel/data';
-import { absolute, donateUrl, fundingOf, isWsc, longDate, monthYear, useProject } from './data';
+import { absolute, fundingOf, openDonate, isWsc, longDate, monthYear, useProject } from './data';
 
 /**
  * One Impact project, as on the website's project page: photographs, the
  * summary and story, the facts the team recorded, updates, verified donations
- * (only when switched on) and the partner. Donate opens the website's donate
- * page for this project in the phone's browser.
+ * (only when switched on) and the partner. Donate: see openDonate.
  */
 export function ProjectScreen({ slug }: { slug: string }) {
   const t = useTheme();
@@ -60,7 +59,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
   const funding = fundingOf(project);
   const wscLogo = absolute(site.data?.settings.brand?.wscLogoUrl);
   const share = () => void Share.share({ message: `${project.title}\n${webUrl}`, url: webUrl, title: project.title });
-  const donate = () => void Linking.openURL(donateUrl(project.slug));
+  const donate = () => openDonate(project.slug);
   const facts = ([
     [tr('impact.fact.for'), project.beneficiaryGroup],
     [tr('impact.fact.where'), project.location],

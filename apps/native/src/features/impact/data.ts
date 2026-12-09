@@ -1,6 +1,8 @@
-import type { ImpactProject } from '@enhakkore/api-client';
+import type { ImpactProject, PaymentAccount, PublicSite } from '@enhakkore/api-client';
 import { formatMoney, progressPercent } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { Linking, Platform } from 'react-native';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 
@@ -53,3 +55,19 @@ export const isWsc = (partnerName: string | null) => /wsc|we save children/i.tes
 
 /** The website's donate page (for one project when given). */
 export const donateUrl = (slug?: string) => `${WEBSITE_URL}/donate${slug ? `?project=${encodeURIComponent(slug)}` : ''}`;
+
+/** The payment accounts the team marked for donations (Payment settings → scope "Donations"). */
+export function donationAccounts(site: PublicSite | undefined): PaymentAccount[] {
+  return (site?.paymentMethods ?? []).filter((m) => m.scopes.includes('DONATIONS'));
+}
+
+/**
+ * Donate. On Android the donation details show in the app (bank transfer and
+ * WhatsApp confirmation; Google Play's billing rule does not cover donations).
+ * On iPhone the website's donate page opens in the browser, because Apple only
+ * allows giving inside an app for approved nonprofits.
+ */
+export function openDonate(slug?: string, os: string = Platform.OS): void {
+  if (os === 'android') router.push(slug ? `/impact/donate?project=${encodeURIComponent(slug)}` : '/impact/donate');
+  else void Linking.openURL(donateUrl(slug));
+}

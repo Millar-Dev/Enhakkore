@@ -1,10 +1,9 @@
 import type { ImpactProject } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
@@ -13,16 +12,15 @@ import { AccountButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { tripWhatsApp, useSite } from '../travel/data';
-import { absolute, donateUrl, splitProjects, useProjects } from './data';
+import { absolute, openDonate, splitProjects, useProjects } from './data';
 
 const WSC_INSTAGRAM = 'https://www.instagram.com/_wsc2022';
 
 /**
  * Impact, as on the website: WSC — We Save Children — and the Enhakkore
  * Impact projects, current and completed, with real photographs only.
- * Donating opens the website's donate page in the phone's browser (app store
- * rules keep charity giving outside the app); volunteering uses the website
- * form or WhatsApp.
+ * Donate shows the donation details in the app on Android and opens the
+ * website on iPhone (see openDonate); Volunteer is a form in the app.
  */
 export function ImpactScreen() {
   const t = useTheme();
@@ -36,8 +34,8 @@ export function ImpactScreen() {
   const logo = absolute(settings?.brand?.wscLogoUrl) ?? `${WEBSITE_URL}/brand/refined/wsc-logo.png`;
   const { current, completed } = splitProjects(projects.data ?? []);
 
-  const donate = () => void Linking.openURL(donateUrl());
-  const volunteer = () => void WebBrowser.openBrowserAsync(`${WEBSITE_URL}/impact#volunteer`);
+  const donate = () => openDonate();
+  const volunteer = () => router.push('/impact/volunteer');
 
   const section = (title: string, children: ReactNode) => (
     <View style={{ gap: t.space[3] }}>

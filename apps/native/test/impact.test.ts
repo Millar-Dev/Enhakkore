@@ -1,6 +1,10 @@
 import type { ImpactProject } from '@enhakkore/api-client';
+import { router } from 'expo-router';
+import { Linking } from 'react-native';
 import { appRouteFor } from '@enhakkore/shared';
-import { absolute, donateUrl, fundingOf, isWsc, monthYear, splitProjects } from '../src/features/impact/data';
+import { absolute, donateUrl, donationAccounts, fundingOf, isWsc, monthYear, openDonate, splitProjects } from '../src/features/impact/data';
+
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 
 const base: ImpactProject = {
   id: '1', slug: 'mkuranga', title: 'Mkuranga outreach', category: 'COMMUNITY', status: 'COMPLETED', summary: 's', description: 'd',
@@ -40,5 +44,23 @@ describe('impact data', () => {
 
   it('opens website impact links in the app', () => {
     expect(appRouteFor('https://theenhakkore.com/impact/mkuranga')).toBe('/impact/mkuranga');
+  });
+});
+
+describe('donate and volunteer', () => {
+
+  it('lists only the accounts marked for donations', () => {
+    const acct = (id: string, scopes: string[]) => ({ id, name: id, kind: 'BANK', provider: null, accountName: null, accountNumber: null, extraDetails: null, instructions: null, referenceFormat: null, currencies: [], scopes, isDefault: false });
+    const site = { settings: { contact: { numbers: [] }, whatsapp: {} }, paymentMethods: [acct('trip', ['TRIPS']), acct('give', ['DONATIONS', 'TRIPS'])] };
+    expect(donationAccounts(site).map((a) => a.id)).toEqual(['give']);
+    expect(donationAccounts(undefined)).toEqual([]);
+  });
+
+  it('shows donation details in the app on Android and opens the website on iPhone', () => {
+    openDonate('mkuranga', 'android');
+    expect(router.push).toHaveBeenCalledWith('/impact/donate?project=mkuranga');
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    openDonate('mkuranga', 'ios');
+    expect(open).toHaveBeenCalledWith('https://www.theenhakkore.com/donate?project=mkuranga');
   });
 });

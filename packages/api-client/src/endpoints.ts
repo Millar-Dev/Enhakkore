@@ -173,8 +173,38 @@ export interface PublicSite {
     contact: { numbers: { display: string; digits: string; whatsapp?: boolean }[]; routing?: Record<string, string> };
     whatsapp: Record<string, string>;
     brand?: { wscLogoUrl?: string };
-    impact?: { wscIntro?: string; donationUse?: string };
+    impact?: { wscIntro?: string; donationUse?: string; donationIntro?: string; donationAccountConfirmed?: boolean };
   };
+  /** Enabled payment accounts; donation accounts carry the "DONATIONS" scope. */
+  paymentMethods?: PaymentAccount[];
+}
+
+export interface PaymentAccount {
+  id: string;
+  name: string;
+  kind: string;
+  provider: string | null;
+  accountName: string | null;
+  accountNumber: string | null;
+  extraDetails: string | null;
+  instructions: string | null;
+  referenceFormat: string | null;
+  currencies: string[];
+  scopes: string[];
+  isDefault: boolean;
+}
+
+/** An enquiry as POST /community/enquiries takes it (the same form the website sends). */
+export interface EnquiryInput {
+  type: string;
+  subjectType?: string;
+  subjectId?: string;
+  subjectTitle?: string;
+  name: string;
+  phone?: string;
+  email?: string;
+  message: string;
+  details?: Record<string, string>;
 }
 
 /** One Impact project, exactly as GET /public/impact returns it. Funding totals appear only once verified funding is switched on. */
@@ -470,6 +500,9 @@ export function endpoints(client: ApiClient) {
     },
 
     site: () => client.get<PublicSite>('/public/site', { token: null }),
+
+    /** Sends an enquiry (volunteering, trip requests…); signed in when a session exists so it shows in the Account Centre. */
+    enquiry: (input: EnquiryInput) => client.post<{ reference: string; message?: string; duplicate?: boolean }>('/community/enquiries', input),
 
     saved: {
       /** "TYPE:id" for everything the member has saved. */

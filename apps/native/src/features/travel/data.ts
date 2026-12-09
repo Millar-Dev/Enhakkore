@@ -62,7 +62,7 @@ export function extraDescription(summary: string, description: string): string {
  * enquiries to (Settings → Contacts → routing) and the trip message template.
  * Null when the site has no WhatsApp number.
  */
-export function tripWhatsApp(site: PublicSite | undefined, title: string | null, context: 'trip' | 'privateTrip' | 'general' = 'trip'): string | null {
+export function tripWhatsApp(site: PublicSite | undefined, title: string | null, context: 'trip' | 'privateTrip' | 'general' | 'donation' = 'trip'): string | null {
   const settings = site?.settings;
   const numbers = (settings?.contact.numbers ?? []).filter((n) => n.whatsapp);
   if (!numbers.length) return null;
