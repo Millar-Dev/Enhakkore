@@ -30,6 +30,85 @@ export interface AppConfig {
   maintenance: string | null;
 }
 
+/* -------------------------------- Experiences ------------------------------- */
+
+/** The four kinds of place in Experiences, as the website names them. */
+export type PlaceSection = 'FOOD' | 'STAYS' | 'VENUES' | 'ATTRACTIONS';
+
+/** A place card inside GET /public/xp/showcase. */
+export interface ShowcasePlace {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string | null;
+  image: string | null;
+  href: string;
+  category: string | null;
+  where: string;
+  sponsored: boolean;
+  submittedByBusiness: boolean;
+  visitedAt: string | null;
+}
+
+export interface ShowcaseVideo {
+  url: string;
+  title: string;
+  poster: string | null;
+  addedAt: string;
+  place: { slug: string; name: string; href: string; where: string; sponsored: boolean };
+}
+
+export interface Showcase {
+  country: string | null;
+  sections: { key: string; count: number }[];
+  visits: ShowcasePlace[];
+  featured?: ShowcasePlace[];
+  videos: ShowcaseVideo[];
+}
+
+/** One row of GET /public/places (only the fields the app reads). */
+export interface PlaceRow {
+  id: string;
+  slug: string;
+  name: string;
+  summary?: string | null;
+  coverImage?: string | null;
+  sponsored?: boolean;
+  infoSource?: string;
+  visitedAt?: string | null;
+  area?: string | null;
+  category?: { name: string } | null;
+  city?: { name: string } | null;
+  country?: { name: string } | null;
+}
+
+export interface PlacesQuery {
+  country?: string;
+  section?: PlaceSection;
+  q?: string;
+  page?: number;
+  pageSize?: number;
+  sort?: 'recent';
+}
+
+export interface Paged<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+/** GET /public/places/:slug. `place` carries the listing's own fields as stored. */
+export interface PlaceDetail {
+  place: Record<string, unknown> & { id: string; slug: string; name: string };
+  photos?: string[];
+  photoSource?: 'OWN' | 'GOOGLE' | null;
+  photoCredits?: { name: string; uri: string | null }[];
+  rating: { average: number; count: number } | null;
+  reviews: { id: string; rating: number; body: string; createdAt: string; author: { name: string; country: string | null } }[];
+  deals: (Record<string, unknown> & { id: string; title?: string; description?: string })[];
+}
+
 /* ---------------------------------- Explore --------------------------------- */
 
 export type ExploreTab = 'activities' | 'communities' | 'events';
@@ -219,6 +298,12 @@ export function endpoints(client: ApiClient) {
     explore: {
       list: (input: ExploreQuery) => client.get<ExplorePage>(`/public/xp/explore${query({ ...input })}`, { token: null }),
       countries: () => client.get<{ code: string; name: string }[]>('/public/countries', { token: null }),
+    },
+
+    experiences: {
+      showcase: (country?: string) => client.get<Showcase>(`/public/xp/showcase${query(country ? { country } : {})}`, { token: null }),
+      places: (input: PlacesQuery) => client.get<Paged<PlaceRow>>(`/public/places${query({ ...input })}`, { token: null }),
+      place: (slug: string) => client.get<PlaceDetail>(`/public/places/${encodeURIComponent(slug)}`, { token: null }),
     },
 
     saved: {

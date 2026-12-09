@@ -80,6 +80,7 @@ function RootNavigator() {
           <Stack.Screen name="nearby" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
+          <Stack.Screen name="experiences/places/[slug]" />
         </Stack.Protected>
       </Stack>
     </View>

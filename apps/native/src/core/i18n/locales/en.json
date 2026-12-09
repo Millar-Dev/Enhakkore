@@ -209,5 +209,82 @@
         "body": "When someone you don't follow messages you, it waits here until you accept."
       }
     }
+  },
+  "xp": {
+    "tagline": "Eat · Stay · Gather · Explore",
+    "searchPlaceholder": "Search restaurants, hotels, venues, attractions…",
+    "short": {
+      "FOOD": "Restaurants",
+      "STAYS": "Hotels",
+      "VENUES": "Venues",
+      "ATTRACTIONS": "Attractions"
+    },
+    "long": {
+      "FOOD": "Restaurants & Cuisine",
+      "STAYS": "Hotels & Stays",
+      "VENUES": "Venues & Spaces",
+      "ATTRACTIONS": "Places & Attractions"
+    },
+    "featured": "Featured by Enhakkore",
+    "visits": "Latest Visits & Vlogs",
+    "seeAll": "See all",
+    "allPlaces": "All Places",
+    "resultsFor": "Results for “{{q}}”",
+    "places_one": "{{count}} place",
+    "places_other": "{{count}} places",
+    "error": "Could not load places. Check your connection and try again.",
+    "empty": "No places yet.",
+    "emptyIn": "No places in {{where}} yet.",
+    "paid": "Paid promotion",
+    "visited": "Visited",
+    "visitedBy": "Visited by Enhakkore",
+    "verified": "Verified",
+    "reviews_one": "{{count}} member review",
+    "reviews_other": "{{count}} member reviews",
+    "sponsoredNote": "This business paid to be featured on Enhakkore. Our opinions on the Our Visit tab are our own.",
+    "tab": {
+      "overview": "Overview",
+      "media": "Media",
+      "visit": "Our Visit",
+      "contact": "Contact"
+    },
+    "byBusiness": "These details were provided by the business and have not been checked by Enhakkore. Confirm prices and opening hours directly.",
+    "unverified": "These details have not yet been verified. Confirm prices and opening hours directly with the place before you go.",
+    "offers": "What this place offers",
+    "hours": "Opening hours",
+    "menu": "Menu",
+    "openMenu": "Open the menu",
+    "currentOffer": "Current offer",
+    "fact": {
+      "price": "Price range",
+      "cuisine": "Cuisine",
+      "meals": "Meals",
+      "music": "Music",
+      "entry": "Entry",
+      "age": "Age limit",
+      "dress": "Dress code",
+      "events": "Events",
+      "bestTime": "Best time"
+    },
+    "memberReviews": "Member reviews",
+    "noReviews": "No reviews yet. Reviews come only from Enhakkore members and are checked before they appear.",
+    "writeReview": "Write a review on the website",
+    "stars_one": "{{count}} star",
+    "stars_other": "{{count}} stars",
+    "videos": "Videos",
+    "photos": "Photos",
+    "noMedia": "No photos or videos yet.",
+    "playVideo": "Play video",
+    "opensOutside": "Opens outside the app",
+    "visitedOn": "Visited by Enhakkore · {{date}}",
+    "noWriteUp": "The team visited on this date. A write-up hasn’t been added yet.",
+    "notVisitedTitle": "Enhakkore hasn’t visited yet",
+    "notVisitedBody": "We only show a visit when our team has genuinely been here.",
+    "website": "Website",
+    "noContact": "No contact details listed yet.",
+    "report": "Report this place on the website",
+    "share": "Share",
+    "photosGoogle": "Photos: Google",
+    "placeError": "Could not load this place. Check your connection and try again."
   }
 }

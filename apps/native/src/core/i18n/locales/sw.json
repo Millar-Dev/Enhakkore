@@ -209,5 +209,82 @@
         "body": "Mtu usiyemfuata akikutumia ujumbe, unasubiri hapa hadi ukubali."
       }
     }
+  },
+  "xp": {
+    "tagline": "Kula · Lala · Kutana · Gundua",
+    "searchPlaceholder": "Tafuta migahawa, hoteli, kumbi, vivutio…",
+    "short": {
+      "FOOD": "Migahawa",
+      "STAYS": "Hoteli",
+      "VENUES": "Kumbi",
+      "ATTRACTIONS": "Vivutio"
+    },
+    "long": {
+      "FOOD": "Migahawa na Vyakula",
+      "STAYS": "Hoteli na Malazi",
+      "VENUES": "Kumbi na Maeneo",
+      "ATTRACTIONS": "Maeneo na Vivutio"
+    },
+    "featured": "Vilivyochaguliwa na Enhakkore",
+    "visits": "Ziara na Video za Karibuni",
+    "seeAll": "Ona yote",
+    "allPlaces": "Maeneo Yote",
+    "resultsFor": "Matokeo ya “{{q}}”",
+    "places_one": "eneo {{count}}",
+    "places_other": "maeneo {{count}}",
+    "error": "Imeshindikana kupakia maeneo. Angalia mtandao wako kisha ujaribu tena.",
+    "empty": "Bado hakuna maeneo.",
+    "emptyIn": "Bado hakuna maeneo {{where}}.",
+    "paid": "Tangazo la kulipiwa",
+    "visited": "Tumetembelea",
+    "visitedBy": "Imetembelewa na Enhakkore",
+    "verified": "Imethibitishwa",
+    "reviews_one": "maoni {{count}} ya mwanachama",
+    "reviews_other": "maoni {{count}} ya wanachama",
+    "sponsoredNote": "Biashara hii imelipa ili ionyeshwe kwenye Enhakkore. Maoni yetu kwenye kichupo cha Ziara Yetu ni yetu wenyewe.",
+    "tab": {
+      "overview": "Muhtasari",
+      "media": "Picha na Video",
+      "visit": "Ziara Yetu",
+      "contact": "Mawasiliano"
+    },
+    "byBusiness": "Taarifa hizi zimetolewa na biashara yenyewe na hazijakaguliwa na Enhakkore. Thibitisha bei na saa za kufungua moja kwa moja.",
+    "unverified": "Taarifa hizi bado hazijathibitishwa. Thibitisha bei na saa za kufungua na eneo lenyewe kabla ya kwenda.",
+    "offers": "Huduma zinazopatikana",
+    "hours": "Saa za kufungua",
+    "menu": "Menyu",
+    "openMenu": "Fungua menyu",
+    "currentOffer": "Ofa ya sasa",
+    "fact": {
+      "price": "Kiwango cha bei",
+      "cuisine": "Aina ya chakula",
+      "meals": "Milo",
+      "music": "Muziki",
+      "entry": "Kiingilio",
+      "age": "Kikomo cha umri",
+      "dress": "Mavazi",
+      "events": "Matukio",
+      "bestTime": "Wakati mzuri"
+    },
+    "memberReviews": "Maoni ya wanachama",
+    "noReviews": "Bado hakuna maoni. Maoni hutoka kwa wanachama wa Enhakkore pekee na hukaguliwa kabla ya kuonekana.",
+    "writeReview": "Andika maoni kwenye tovuti",
+    "stars_one": "nyota {{count}}",
+    "stars_other": "nyota {{count}}",
+    "videos": "Video",
+    "photos": "Picha",
+    "noMedia": "Bado hakuna picha wala video.",
+    "playVideo": "Cheza video",
+    "opensOutside": "Hufunguka nje ya programu",
+    "visitedOn": "Imetembelewa na Enhakkore · {{date}}",
+    "noWriteUp": "Timu ilitembelea tarehe hii. Maelezo bado hayajaongezwa.",
+    "notVisitedTitle": "Enhakkore bado haijatembelea",
+    "notVisitedBody": "Tunaonyesha ziara tu pale timu yetu ilipofika kweli.",
+    "website": "Tovuti",
+    "noContact": "Bado hakuna mawasiliano yaliyoorodheshwa.",
+    "report": "Ripoti eneo hili kwenye tovuti",
+    "share": "Shiriki",
+    "photosGoogle": "Picha: Google",
+    "placeError": "Imeshindikana kupakia eneo hili. Angalia mtandao wako kisha ujaribu tena."
   }
 }

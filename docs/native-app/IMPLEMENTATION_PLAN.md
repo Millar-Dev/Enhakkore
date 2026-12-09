@@ -312,9 +312,14 @@ does not block Phase 1. The website text itself stays English for now.
 No change touches existing data, existing columns or existing behaviour
 except A6, which is flagged.
 
-**Status (9 Dec 2026):** A1, A2 built in Phase 0. A3, A4, A6 approved and
-built, tested, on the development branch; deploying to production waits for
-the owner to confirm a database backup (Neon). A5 and A7 not yet approved.
+**Status (9 Dec 2026):** A1–A6 built, tested and live on production (Neon
+backup and restore-test confirmed by the owner before deploying). A7 is built
+but switched off: the website serves no app-link files until the owner sets
+`APPLE_TEAM_ID` / `ANDROID_SHA256_CERT_FINGERPRINTS` at store release.
+Phase 1 progress: Explore and Chats are built in the app; Experiences next.
+Uploads: Cloudinary connected on 9 Dec 2026; files stored before then stay
+served by the API (nothing migrated). Android preview APKs are built by
+`.github/workflows/android-preview.yml`.
 A6 as built: a per-address backstop of 3,000 requests/min (public GETs exempt),
 then 300/min per signed-in member (per address for visitors); sign-in and
 reset routes 20 per 15 min per account (per address + email when signed out)
