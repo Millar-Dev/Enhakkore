@@ -2,6 +2,7 @@ import { hasPermission } from '@enhakkore/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
+import { messagePage, finishPage } from '../services/messageCursor';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { notifyMany } from '../services/notifications';
@@ -196,21 +197,19 @@ conversationsRouter.get(
     const viewer = req.auth!;
     const { conversation, organizerUserId } = await authorize(req.params.id, viewer);
 
-    const take = Math.min(100, Number(req.query.limit ?? 50) || 50);
-    const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
+    const page = await messagePage(conversation.id, req.query);
 
     // Messages from people the viewer has blocked are not shown to them.
     const blocked = (await prisma.block.findMany({ where: { blockerId: viewer.id }, select: { blockedId: true } })).map((row) => row.blockedId);
-    const messages = await prisma.message.findMany({
+    const found = await prisma.message.findMany({
       where: {
-        conversationId: conversation.id,
-        ...(before ? { createdAt: { lt: before } } : {}),
-        ...(blocked.length ? { userId: { notIn: blocked } } : {}),
+        AND: [{ conversationId: conversation.id }, page.where, ...(blocked.length ? [{ userId: { notIn: blocked } }] : [])],
       },
       include: { author: true },
-      orderBy: { createdAt: 'desc' },
-      take,
+      orderBy: page.orderBy,
+      take: page.take,
     });
+    const { rows: messages, hasMore } = finishPage(found, page);
 
     // Mark read on fetch — the unread badge should clear when the group opens.
     await prisma.conversationMember.updateMany({
@@ -219,8 +218,8 @@ conversationsRouter.get(
     });
 
     res.json({
-      items: messages.reverse().map((message) => toMessage(message, organizerUserId)),
-      hasMore: messages.length === take,
+      items: messages.map((message) => toMessage(message, organizerUserId)),
+      hasMore,
     });
   }),
 );

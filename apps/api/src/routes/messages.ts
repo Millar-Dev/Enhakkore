@@ -4,6 +4,7 @@ import { ApiError, route } from '../lib/http';
 import { decryptText, encryptText } from '../lib/crypto';
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
 import { notify } from '../services/notifications';
@@ -276,18 +277,22 @@ messagesRouter.get(
   '/:id',
   route(async (req, res) => {
     const { conversation, me, other } = await loadDirect(req.params.id, req.auth!.id);
-    const take = Math.min(100, Number(req.query.limit ?? 50) || 50);
-    const before = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
-    const rows = await prisma.message.findMany({
+    const page = await messagePage(conversation.id, req.query);
+    const found = await prisma.message.findMany({
       where: {
-        conversationId: conversation.id,
-        hiddenFor: { none: { userId: req.auth!.id } },
-        ...(me.clearedAt || before ? { createdAt: { ...(me.clearedAt ? { gt: me.clearedAt } : {}), ...(before ? { lt: before } : {}) } } : {}),
+        AND: [
+          { conversationId: conversation.id },
+          { hiddenFor: { none: { userId: req.auth!.id } } },
+          page.where,
+          // A cleared chat starts again from the moment it was cleared.
+          ...(me.clearedAt ? [{ createdAt: { gt: me.clearedAt } }] : []),
+        ],
       },
       include: { reactions: { select: { emoji: true, userId: true } } },
-      orderBy: { createdAt: 'desc' },
-      take,
+      orderBy: page.orderBy,
+      take: page.take,
     });
+    const { rows, hasMore } = finishPage(found, page);
     const replyIds = rows.map((row) => row.replyToId).filter((id): id is string => !!id);
     const replies = new Map((await prisma.message.findMany({ where: { id: { in: replyIds } } })).map((row) => [row.id, row]));
     await prisma.conversationMember.update({ where: { id: me.id }, data: { lastReadAt: new Date() } });
@@ -311,8 +316,8 @@ messagesRouter.get(
       archived: !!me.archivedAt,
       blocked,
       otherReadAt: showReceipts ? other.lastReadAt : null,
-      items: rows.reverse().map((row) => view(row, req.auth!.id, replies)),
-      hasMore: rows.length === take,
+      items: rows.map((row) => view(row, req.auth!.id, replies)),
+      hasMore,
     });
   }),
 );

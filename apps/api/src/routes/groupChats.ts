@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
@@ -347,26 +348,32 @@ groupChatsRouter.get(
   '/:id/messages',
   route(async (req, res) => {
     const { conversation, info, historyUntil } = await loadConversation(req.params.id, req.auth!);
-    const take = Math.min(100, Number(req.query.limit ?? 50) || 50);
-    const requested = typeof req.query.before === 'string' ? new Date(req.query.before) : undefined;
-    // Former members read only what was said while they were in.
-    const before = historyUntil && (!requested || requested > historyUntil) ? new Date(historyUntil.getTime() + 1) : requested;
+    const page = await messagePage(conversation.id, req.query);
     const blocked = (await prisma.block.findMany({ where: { blockerId: req.auth!.id }, select: { blockedId: true } })).map((row) => row.blockedId);
-    const messages = await prisma.message.findMany({
-      where: { conversationId: conversation.id, ...(before ? { createdAt: { lt: before } } : {}), ...(blocked.length ? { userId: { notIn: blocked } } : {}) },
+    const found = await prisma.message.findMany({
+      where: {
+        AND: [
+          { conversationId: conversation.id },
+          page.where,
+          // Former members read only what was said while they were in.
+          ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []),
+          ...(blocked.length ? [{ userId: { notIn: blocked } }] : []),
+        ],
+      },
       include: { author: true, reactions: { select: { emoji: true, userId: true } } },
-      orderBy: { createdAt: 'desc' },
-      take,
+      orderBy: page.orderBy,
+      take: page.take,
     });
+    const { rows: messages, hasMore } = finishPage(found, page);
     // Team members reading a group they are not part of: restricted, and written to the audit log.
-    if (info.isStaff && !info.isMember && !info.isOrganiser && !before) {
+    if (info.isStaff && !info.isMember && !info.isOrganiser && !page.usedCursor) {
       await audit(req, { action: 'view', entityType: 'conversations', entityId: conversation.id, summary: `Opened the group chat “${info.title}” as a team member (moderation)`, sensitive: true });
     }
     await prisma.conversationMember.updateMany({ where: { conversationId: conversation.id, userId: req.auth!.id }, data: { lastReadAt: new Date() } });
     const replyIds = messages.map((m) => m.replyToId).filter((id): id is string => !!id);
     const replies = new Map((await prisma.message.findMany({ where: { id: { in: replyIds } }, include: { author: { select: { name: true, username: true } } } })).map((m) => [m.id, m]));
     res.json({
-      items: messages.reverse().map((message) => {
+      items: messages.map((message) => {
         const reply = message.replyToId ? replies.get(message.replyToId) : null;
         const reactions = new Map<string, { emoji: string; count: number; mine: boolean }>();
         for (const r of message.reactions) {
@@ -382,7 +389,7 @@ groupChatsRouter.get(
           reactions: [...reactions.values()],
         };
       }),
-      hasMore: messages.length === take,
+      hasMore,
     });
   }),
 );
