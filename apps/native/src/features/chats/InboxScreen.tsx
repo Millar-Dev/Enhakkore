@@ -13,6 +13,7 @@ import { Segmented } from '../explore/Chips';
 import { Avatar } from './Avatar';
 import { inboxTime } from './format';
 import { type InboxRow, useInbox } from './inbox';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 type Tab = 'personal' | 'groups' | 'requests';
 
@@ -25,6 +26,7 @@ export function InboxScreen() {
   const { t: tr, i18n } = useTranslation();
   const qc = useQueryClient();
   const inbox = useInbox();
+  const pull = usePullRefresh(inbox.refresh);
   const [tab, setTab] = useState<Tab>('personal');
   const [search, setSearch] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -102,7 +104,7 @@ export function InboxScreen() {
           data={rows}
           keyExtractor={(r) => r.key}
           contentContainerStyle={{ padding: t.space[4], gap: t.space[1], flexGrow: 1 }}
-          refreshControl={<RefreshControl refreshing={inbox.refreshing && !inbox.loading} onRefresh={() => void inbox.refresh()} tintColor={t.colors.primary} />}
+          refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
           ListHeaderComponent={
             <View style={{ gap: t.space[3] }}>
               <PushPrompt />

@@ -11,6 +11,7 @@ import { AccountButton } from '@/ui/AccountButton';
 import { flag, rememberCountry, savedCountry, useCountries } from '@/features/explore/data';
 import { CountrySheet } from '@/features/explore/Sheets';
 import { SECTIONS, slugOf, toCard, usePlaces, useShowcase, youTubeThumb, type PlaceCard } from './data';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 /**
  * Experiences — the website's showcase of places: restaurants, stays, venues
@@ -42,6 +43,7 @@ export function ExperiencesScreen() {
   const countries = useCountries();
   const show = useShowcase(country);
   const places = usePlaces({ country, section, q });
+  const pull = usePullRefresh(() => Promise.all([places.refetch(), show.refetch()]));
 
   const first = places.data?.pages[0];
   const total = first?.total ?? 0;
@@ -202,7 +204,7 @@ export function ExperiencesScreen() {
         }}
         onScrollToIndexFailed={toList}
         ListFooterComponent={places.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl refreshing={(places.isRefetching && !places.isFetchingNextPage) || show.isRefetching} onRefresh={() => { void places.refetch(); void show.refetch(); }} tintColor={t.colors.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
         keyboardShouldPersistTaps="handled"
         testID="xp-list"
       />

@@ -14,6 +14,7 @@ import { Chips, Segmented } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
 import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 /**
  * Explore — the app's first screen, matching the website's Explore:
@@ -47,6 +48,7 @@ export function ExploreScreen() {
     [tab, country, cat, filters, q, view],
   );
   const explore = useExplore(query);
+  const pull = usePullRefresh(explore.refetch);
   const countries = useCountries();
   const saved = useSavedIds();
   const toggle = useToggleSaved();
@@ -200,7 +202,7 @@ export function ExploreScreen() {
           if (explore.hasNextPage && !explore.isFetchingNextPage) void explore.fetchNextPage();
         }}
         ListFooterComponent={explore.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl refreshing={explore.isRefetching && !explore.isFetchingNextPage} onRefresh={() => void explore.refetch()} tintColor={t.colors.primary} />}
+        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
         keyboardShouldPersistTaps="handled"
         testID="explore-list"
       />

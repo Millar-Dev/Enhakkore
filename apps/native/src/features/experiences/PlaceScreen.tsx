@@ -11,6 +11,7 @@ import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { Badge } from './ExperiencesScreen';
 import { hoursOf, mediaOf, offersOf, socialsOf, usePlace, whereOf, youTubeThumb } from './data';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 /**
  * One place, as on the website's place page: photos, then Overview, Media,
@@ -30,6 +31,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
   const [tab, setTab] = useState<Tab>(TABS.find((x) => x === initialTab) ?? 'overview');
   const [photoIndex, setPhotoIndex] = useState(0);
   const query = usePlace(slug);
+  const pull = usePullRefresh(query.refetch);
   const webUrl = `${WEBSITE_URL}/experiences/places/${encodeURIComponent(slug)}`;
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
 
@@ -105,7 +107,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="place-profile">
-      <ScrollView stickyHeaderIndices={[2]} refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={t.colors.primary} />}>
+      <ScrollView stickyHeaderIndices={[2]} refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}>
         {/* Photos */}
         <View style={{ width, height: width * 0.78, backgroundColor: t.colors.surfaceRaised }}>
           {photos.length ? (

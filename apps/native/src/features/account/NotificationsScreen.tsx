@@ -15,6 +15,7 @@ import { inboxTime } from '@/features/chats/format';
 import { Banner, Button, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { NOTIFICATION_TABS, absoluteLink, channelsOf, countFor, iconFor, notificationsKey, useNotifications, useUnreadCounts } from './data';
+import { usePullRefresh } from '@/ui/usePullRefresh';
 
 /**
  * Notifications, as on the website's /account/notifications: tabs, mark read,
@@ -28,6 +29,7 @@ export function NotificationsScreen() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<NotificationTab>('all');
   const list = useNotifications(tab);
+  const pull = usePullRefresh(list.refetch);
   const counts = useUnreadCounts();
   const [problem, setProblem] = useState<string | null>(null);
   const items = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
@@ -116,7 +118,7 @@ export function NotificationsScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: theme.space[5], paddingBottom: theme.space[6], flexGrow: 1 }}
         ListHeaderComponent={header}
-        refreshControl={<RefreshControl refreshing={list.isRefetching && !list.isFetchingNextPage} onRefresh={() => void list.refetch()} />}
+        refreshControl={<RefreshControl {...pull} />}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (list.hasNextPage && !list.isFetchingNextPage) void list.fetchNextPage();
