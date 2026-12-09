@@ -1,0 +1,53 @@
+import { openLink, resolveIncoming } from '@/core/links';
+
+const mockOpenBrowser = jest.fn(async () => ({ type: 'dismiss' }));
+const mockOpenURL = jest.fn(async () => true);
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: (...a: unknown[]) => mockOpenBrowser(...(a as [])) }));
+jest.mock('expo-linking', () => ({ openURL: (...a: unknown[]) => mockOpenURL(...(a as [])) }));
+
+describe('incoming links (A7)', () => {
+  test('website addresses for screens the app has open those screens', () => {
+    expect(resolveIncoming('https://theenhakkore.com/')).toBe('/');
+    expect(resolveIncoming('https://www.theenhakkore.com/chats')).toBe('/chats');
+    expect(resolveIncoming('https://theenhakkore.com/experiences?x=1')).toBe('/experiences');
+  });
+
+  test('Enhakkore pages the app cannot show yet open in the in-app browser', () => {
+    expect(resolveIncoming('https://theenhakkore.com/legal/terms')).toBe(`/open?url=${encodeURIComponent('https://theenhakkore.com/legal/terms')}`);
+    expect(resolveIncoming('https://theenhakkore.com/events/launch-night')).toMatch(/^\/open\?url=/);
+  });
+
+  test('other sites and crafted app-scheme links go to the first screen', () => {
+    expect(resolveIncoming('https://evil.example/chats')).toBe('/');
+    expect(resolveIncoming('enhakkore://admin/users')).toBe('/');
+    expect(resolveIncoming('enhakkore://chats')).toBe('/chats');
+    expect(resolveIncoming('/me?token=abc')).toBe('/me');
+    expect(resolveIncoming('/whatever')).toBe('/');
+  });
+});
+
+describe('tapped links (A7)', () => {
+  beforeEach(() => {
+    mockOpenBrowser.mockClear();
+    mockOpenURL.mockClear();
+  });
+
+  test('app screens stay in the app; web pages open in the in-app browser', async () => {
+    const push = jest.fn();
+    expect(await openLink('https://theenhakkore.com/chats', { push })).toBe('app');
+    expect(push).toHaveBeenCalledWith('/chats');
+    expect(await openLink('https://example.com/menu', { push })).toBe('browser');
+    expect(mockOpenBrowser).toHaveBeenCalledWith('https://example.com/menu');
+  });
+
+  test('phone and email go to the phone; unsafe links are refused', async () => {
+    const push = jest.fn();
+    expect(await openLink('tel:+255700000000', { push })).toBe('system');
+    expect(mockOpenURL).toHaveBeenCalledWith('tel:+255700000000');
+    for (const bad of ['javascript:alert(1)', 'file:///x', 'http://example.com', 'intent://x']) {
+      expect(await openLink(bad, { push })).toBe('refused');
+    }
+    expect(push).not.toHaveBeenCalled();
+    expect(mockOpenBrowser).not.toHaveBeenCalled();
+  });
+});

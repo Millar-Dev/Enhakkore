@@ -1,0 +1,89 @@
+import { appRouteFor, isEnhakkoreUrl, linkAction } from '@enhakkore/shared';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+
+/**
+ * Links (A7). Website addresses come in from iOS/Android (universal links /
+ * App Links) and from taps inside the app. The rules for which address goes
+ * where live in packages/shared (appLinks.ts); this file only knows which app
+ * screens exist yet.
+ *
+ * Add a pattern here when its screen is built. Until then, its address opens
+ * in the in-app browser, so a link never lands on a blank screen.
+ */
+export const READY_ROUTES: readonly string[] = ['/', '/experiences', '/chats', '/nearby', '/me'];
+
+function matches(pattern: string, path: string): boolean {
+  const want = pattern.split('/').filter(Boolean);
+  const got = path.split('/').filter(Boolean);
+  return want.length === got.length && want.every((part, i) => part.startsWith(':') || part === got[i]);
+}
+
+export function isReady(route: string): boolean {
+  return READY_ROUTES.some((pattern) => matches(pattern, route));
+}
+
+/** Where the in-app-browser fallback screen lives. */
+export const OPEN_ROUTE = '/open';
+
+/**
+ * The app path for an address the system hands the app. Anything unknown or
+ * unsafe goes to the first screen; nothing from a query string is trusted.
+ */
+export function resolveIncoming(raw: string): string {
+  let url: URL | null = null;
+  try {
+    url = new URL(raw);
+  } catch {
+    url = null;
+  }
+  // A plain app path (expo-router passes these for the app's own scheme).
+  if (!url) {
+    const path = raw.split(/[?#]/)[0] || '/';
+    return isReady(path) ? path : '/';
+  }
+  if (url.protocol === 'enhakkore:') {
+    // enhakkore://chats → "/chats". Any app or website can craft these, so
+    // only screens that exist are honoured.
+    const path = `/${url.host}${url.pathname}`.replace(/\/+$/, '') || '/';
+    return isReady(path) ? path : '/';
+  }
+  if (isEnhakkoreUrl(url)) {
+    const route = appRouteFor(url);
+    if (route && isReady(route)) return route;
+    return `${OPEN_ROUTE}?url=${encodeURIComponent(url.toString())}`;
+  }
+  return '/';
+}
+
+export interface Navigator {
+  push(href: string): void;
+}
+
+/**
+ * Opens a link a member tapped, safely:
+ * app screens in the app; other web pages in the in-app browser (the address
+ * stays visible); phone, email and maps in the phone's own apps; anything
+ * else is refused. Returns what was done.
+ */
+export async function openLink(raw: string, router: Navigator): Promise<'app' | 'browser' | 'system' | 'refused'> {
+  const action = linkAction(raw);
+  if (action === 'app') {
+    const route = appRouteFor(raw)!;
+    if (isReady(route)) {
+      router.push(route);
+      return 'app';
+    }
+    await WebBrowser.openBrowserAsync(raw);
+    return 'browser';
+  }
+  if (action === 'in-app-browser') {
+    await WebBrowser.openBrowserAsync(raw);
+    return 'browser';
+  }
+  if (action === 'system') {
+    await Linking.openURL(raw);
+    return 'system';
+  }
+  return 'refused';
+}

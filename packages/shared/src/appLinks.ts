@@ -1,0 +1,120 @@
+/**
+ * App links (change A7): which Enhakkore web addresses open inside the phone
+ * app, and where each one lands there.
+ *
+ * One list, read by both sides:
+ * - the website publishes it in /.well-known/apple-app-site-association and
+ *   /.well-known/assetlinks.json, so iOS and Android know the app may open
+ *   these addresses;
+ * - the app uses `appRouteFor` to turn an incoming address into a screen.
+ *
+ * Only member-facing pages are listed. Admin, payment, sign-in and password
+ * reset pages always stay on the website. An address the app cannot show yet
+ * is opened in the in-app browser instead, so a listed link never dead-ends.
+ */
+
+/** The website's own hosts. A link to any other host is external. */
+export const APP_LINK_HOSTS = ['theenhakkore.com', 'www.theenhakkore.com'] as const;
+
+export interface AppLinkRule {
+  /** Website path pattern; `:name` matches one segment. */
+  web: string;
+  /** App route, using the same `:name` segments. */
+  app: string;
+}
+
+/** Most specific first. */
+export const APP_LINK_RULES: readonly AppLinkRule[] = [
+  { web: '/', app: '/' },
+  { web: '/activities/:slug', app: '/activities/:slug' },
+  { web: '/events/:slug', app: '/events/:slug' },
+  { web: '/experiences', app: '/experiences' },
+  { web: '/experiences/places/:slug', app: '/experiences/places/:slug' },
+  { web: '/experiences/communities/:slug', app: '/communities/:slug' },
+  { web: '/chats', app: '/chats' },
+  { web: '/chats/c/:slug', app: '/communities/:slug/chat' },
+  { web: '/account/messages/:id', app: '/chats/direct/:id' },
+  { web: '/account/chats/:id', app: '/chats/group/:id' },
+  { web: '/u/:username', app: '/members/:username' },
+];
+
+/** Never claimed by the app, even if a rule above would match. */
+export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/donate', '/legal', '/.well-known'] as const;
+
+/** Slugs, ids and usernames only: no encoded characters, no `.` or `..`. */
+const SEGMENT = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,120}$/;
+
+function match(pattern: string, path: string): Record<string, string> | null {
+  const want = pattern.split('/').filter(Boolean);
+  const got = path.split('/').filter(Boolean);
+  if (want.length !== got.length) return null;
+  const params: Record<string, string> = {};
+  for (let i = 0; i < want.length; i++) {
+    if (want[i].startsWith(':')) {
+      if (!SEGMENT.test(got[i])) return null;
+      params[want[i].slice(1)] = got[i];
+    } else if (want[i] !== got[i]) {
+      return null;
+    }
+  }
+  return params;
+}
+
+/** Is this one of the website's own addresses (https only)? */
+export function isEnhakkoreUrl(url: URL): boolean {
+  return url.protocol === 'https:' && (APP_LINK_HOSTS as readonly string[]).includes(url.hostname.toLowerCase());
+}
+
+/**
+ * The app screen for a website address, or null when the address is not one
+ * the app opens (another site, a web-only page, or an unknown path).
+ * Query strings and fragments are dropped; nothing from them reaches a screen.
+ */
+export function appRouteFor(input: string | URL): string | null {
+  let url: URL;
+  try {
+    url = typeof input === 'string' ? new URL(input) : input;
+  } catch {
+    return null;
+  }
+  if (!isEnhakkoreUrl(url)) return null;
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  if (WEB_ONLY_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return null;
+  for (const rule of APP_LINK_RULES) {
+    const params = match(rule.web, path);
+    if (params) return rule.app.replace(/:([A-Za-z]+)/g, (_, name: string) => params[name]);
+  }
+  return null;
+}
+
+/** Paths for Apple's association file: each rule, with `*` for a segment. */
+export function appleLinkComponents(): { '/': string; comment?: string; exclude?: boolean }[] {
+  return [
+    ...WEB_ONLY_PREFIXES.map((prefix) => ({ '/': `${prefix}/*`, exclude: true })),
+    ...APP_LINK_RULES.map((rule) => ({ '/': rule.web.replace(/:[A-Za-z]+/g, '*') })),
+  ];
+}
+
+/** How a link the app does not open itself should be handled. */
+export type ExternalLinkAction = 'app' | 'in-app-browser' | 'system' | 'refuse';
+
+/**
+ * Safe handling for any link a member taps (messages, listings, profiles):
+ * - Enhakkore addresses the app knows → the app screen;
+ * - other Enhakkore addresses → the in-app browser;
+ * - other https sites → the in-app browser (the member sees the address);
+ * - phone, email, WhatsApp and maps links → the phone's own app;
+ * - anything else (javascript:, data:, file:, intent:, plain http…) → refused.
+ */
+export function linkAction(input: string): ExternalLinkAction {
+  let url: URL;
+  try {
+    url = new URL(input);
+  } catch {
+    return 'refuse';
+  }
+  if (appRouteFor(url)) return 'app';
+  if (url.protocol === 'https:') return 'in-app-browser';
+  if (['tel:', 'mailto:', 'sms:', 'whatsapp:', 'geo:', 'maps:'].includes(url.protocol)) return 'system';
+  return 'refuse';
+}
