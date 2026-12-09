@@ -1,3 +1,4 @@
+import { pushDataFields, type PushPayload } from './pushData';
 import { createPrivateKey, sign } from 'node:crypto';
 import http2 from 'node:http2';
 
@@ -52,7 +53,7 @@ function providerToken(c: Config): string {
  * the ones Apple says are no longer valid (the app was removed), so the caller
  * can forget them.
  */
-export async function sendIphonePush(tokens: string[], payload: { title: string; body: string; link?: string | null; tag?: string }): Promise<{ accepted: number; gone: string[] }> {
+export async function sendIphonePush(tokens: string[], payload: PushPayload): Promise<{ accepted: number; gone: string[] }> {
   const c = config();
   if (!c || tokens.length === 0) return { accepted: 0, gone: [] };
   let jwt: string;
@@ -60,7 +61,7 @@ export async function sendIphonePush(tokens: string[], payload: { title: string;
 
   const body = JSON.stringify({
     aps: { alert: { title: payload.title, body: payload.body }, sound: 'default', ...(payload.tag ? { 'thread-id': payload.tag } : {}) },
-    link: payload.link ?? '/account/notifications',
+    ...pushDataFields(payload),
   });
   const result = { accepted: 0, gone: [] as string[] };
   const session = http2.connect(c.host);

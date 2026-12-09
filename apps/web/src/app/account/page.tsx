@@ -103,43 +103,43 @@ export default function AccountHome() {
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       {user && (
         <>
-        {/* Phones: pink profile card, then the menu in rounded white cards. */}
-        <div className="-mx-5 -mt-5 bg-[#fff5f8] pb-6 md:hidden" data-testid="account-phone">
-          <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-[#ff2d78] via-[#E31C5F] to-[#b3124a] px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(227,28,95,0.9)]">
-            <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/15 blur-2xl" aria-hidden />
-            <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-[#ff8a3d]/40 blur-2xl" aria-hidden />
+        {/* Phones: navy profile card, then the menu in rounded white cards. */}
+        <div className="-mx-5 -mt-5 bg-cream pb-6 md:hidden" data-testid="account-phone">
+          <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(10,26,46,0.9)]">
+            <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-clay-400/20 blur-2xl" aria-hidden />
+            <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-acacia-500/50 blur-2xl" aria-hidden />
             <div className="relative flex items-center gap-4">
-              <span className="inline-block rounded-full bg-white/25 p-1 ring-2 ring-white/70"><Avatar name={user.name} src={user.avatarUrl} size="xl" /></span>
+              <span className="inline-block rounded-full bg-clay-400/20 p-1 ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xl" /></span>
               <div className="min-w-0">
                 <p className="truncate text-[1.45rem] font-black italic leading-tight">{user.name}</p>
-                {user.username ? <p className="text-sm text-white/80">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-white underline">Choose a username</Link>}
-                <span className="mt-1 inline-block rounded-full bg-white/20 px-2.5 py-0.5 text-[0.6875rem] font-bold backdrop-blur">{user.role === 'ADMIN' || user.role === 'STAFF' ? 'Team' : 'Member'}</span>
+                {user.username ? <p className="text-sm text-white/80">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-clay-400 underline">Choose a username</Link>}
+                <span className="mt-1 inline-block rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold text-acacia-700">{user.role === 'ADMIN' || user.role === 'STAFF' ? 'Team' : 'Member'}</span>
               </div>
             </div>
             {(user.role === 'ADMIN' || user.role === 'STAFF') && (
-              <Link href="/admin" className="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-white text-sm font-bold text-[#E31C5F] shadow-lg">Open the control centre <span aria-hidden>›</span></Link>
+              <Link href="/admin" className="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-clay-400 text-sm font-bold text-acacia-700 shadow-lg">Open the control centre <span aria-hidden>›</span></Link>
             )}
           </div>
           {groups.map((group) => (
             <section key={group.title} className="mx-4 mt-5">
-              <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-[#E31C5F]"><span className="h-3.5 w-1 rounded-full bg-[#ff2d78]" aria-hidden />{group.title}</h2>
-              <ul className="divide-y divide-[#fbe3ec] overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-16px_rgba(227,28,95,0.45)]">
+              <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-acacia-700"><span className="h-3.5 w-1 rounded-full bg-clay-400" aria-hidden />{group.title}</h2>
+              <ul className="divide-y divide-sand-deep overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-16px_rgba(10,26,46,0.35)]">
                 {group.items.map((item) => (
                   <li key={item.label}>
-                    <Link href={item.href} className={`flex min-h-14 items-center gap-3 px-4 text-[0.9375rem] font-semibold hover:bg-[#fff0f5] ${item.danger ? 'text-danger' : 'text-[#222]'}`}>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ffe3ee] text-lg" aria-hidden>{item.icon}</span>
+                    <Link href={item.href} className={`flex min-h-14 items-center gap-3 px-4 text-[0.9375rem] font-semibold hover:bg-clay-50 ${item.danger ? 'text-danger' : 'text-acacia-700'}`}>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-clay-100 text-lg" aria-hidden>{item.icon}</span>
                       <span className="flex-1">{item.label}</span>
-                      {item.badge ? <span className="rounded-full bg-[#ffe3ee] px-2.5 text-[0.6875rem] font-bold leading-6 text-[#E31C5F]">{item.badge}</span> : null}
-                      {item.count ? <span className="min-w-6 rounded-full bg-[#ff2d78] px-2 text-center text-xs font-bold leading-6 text-white">{item.count}</span> : null}
-                      <span className="text-[#c9a3b2]" aria-hidden>›</span>
+                      {item.badge ? <span className="rounded-full bg-clay-100 px-2.5 text-[0.6875rem] font-bold leading-6 text-clay-700">{item.badge}</span> : null}
+                      {item.count ? <span className="min-w-6 rounded-full bg-clay-400 px-2 text-center text-xs font-bold leading-6 text-acacia-700">{item.count}</span> : null}
+                      <span className="text-clay-500" aria-hidden>›</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-white px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(227,28,95,0.45)]">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#ffe3ee] text-lg" aria-hidden>↪</span> Sign out
+          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-white px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(10,26,46,0.35)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-clay-100 text-lg" aria-hidden>↪</span> Sign out
           </button>
         </div>
 
@@ -147,17 +147,17 @@ export default function AccountHome() {
           <div className="flex flex-wrap items-center gap-4">
             <Avatar name={user.name} src={user.avatarUrl} size="xl" />
             <div>
-              <h1 className="font-display text-3xl font-black italic text-[#E31C5F]">Hello, {user.name.split(' ')[0]}</h1>
+              <h1 className="font-display text-3xl font-black italic text-acacia-700">Hello, {user.name.split(' ')[0]}</h1>
               {user.username ? <p className="text-sm font-semibold text-ink-soft">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-acacia-700 underline">Choose a username</Link>}
               <p className="text-sm text-ink-muted">{[user.city, user.country].filter(Boolean).join(', ') || 'Add your city to your profile so people nearby can find you.'}</p>
             </div>
             {(user.role === 'ADMIN' || user.role === 'STAFF') && (
-              <Link href="/admin" className="ml-auto inline-flex h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Open the control centre</Link>
+              <Link href="/admin" className="ml-auto inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Open the control centre</Link>
             )}
           </div>
 
           <section>
-            <h2 className="text-sm font-bold uppercase tracking-wider text-[#E31C5F]">Your trip applications</h2>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-acacia-700">Your trip applications</h2>
             {applications === null ? (
               <p className="mt-3 text-sm text-ink-muted">Loading…</p>
             ) : applications.length === 0 ? (
@@ -178,13 +178,13 @@ export default function AccountHome() {
 
           {groups.map((group) => (
             <section key={group.title}>
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#E31C5F]">{group.title}</h2>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-acacia-700">{group.title}</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((tile) => (
                   <Link key={tile.label} href={tile.href} className="card-lift flex gap-3 rounded-xl border border-line bg-white p-5">
                     <span className="text-xl" aria-hidden>{tile.icon}</span>
                     <span>
-                      <span className="flex items-center gap-2 text-lg font-bold text-[#222]">{tile.label}{tile.badge ? <span className="rounded-full bg-[#ffe3ee] px-2 text-xs leading-5 text-[#E31C5F]">{tile.badge}</span> : null}{tile.count ? <span className="rounded-full bg-[#ffe3ee] px-2 text-xs leading-5 text-[#E31C5F]">{tile.count}</span> : null}</span>
+                      <span className="flex items-center gap-2 text-lg font-bold text-acacia-700">{tile.label}{tile.badge ? <span className="rounded-full bg-clay-100 px-2 text-xs leading-5 text-clay-700">{tile.badge}</span> : null}{tile.count ? <span className="rounded-full bg-clay-100 px-2 text-xs leading-5 text-clay-700">{tile.count}</span> : null}</span>
                       <span className="mt-1 block text-sm text-ink-muted">{tile.body}</span>
                     </span>
                   </Link>

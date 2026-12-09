@@ -71,7 +71,9 @@
     "version": "Version {{version}}",
     "account": "Account",
     "website": "Open the Enhakkore website",
-    "privacy": "Your data on this phone is encrypted and removed when you sign out."
+    "privacy": "Your data on this phone is encrypted and removed when you sign out.",
+    "languageBeta": "Beta",
+    "languageNote": "English is the default. Your choice is saved to your account. Anything not yet translated shows in English."
   },
   "update": {
     "title": "Update required",

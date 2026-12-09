@@ -18,3 +18,27 @@ describe('translations', () => {
     }
   });
 });
+
+import { APP_LANGUAGES } from '@enhakkore/shared';
+import { initI18n, i18n, LANGUAGES, resolveLanguage } from '@/core/i18n';
+
+describe('language rules', () => {
+  it('English is the default, whatever the phone is set to', () => {
+    expect(resolveLanguage(null)).toBe('en');
+    expect(resolveLanguage('')).toBe('en');
+    expect(resolveLanguage('xx')).toBe('en');
+  });
+  it('accepts regional variants of offered languages', () => {
+    expect(resolveLanguage('sw-TZ')).toBe('sw');
+  });
+  it('offers only registry languages that have a translation file, English first', () => {
+    expect(LANGUAGES[0].code).toBe('en');
+    for (const l of LANGUAGES) expect(APP_LANGUAGES.map((a) => a.code)).toContain(l.code);
+  });
+  it('shows English for any text a translation is missing', () => {
+    initI18n('sw');
+    i18n.addResource('en', 'translation', 'test.onlyInEnglish', 'Only in English');
+    expect(i18n.t('test.onlyInEnglish')).toBe('Only in English');
+    initI18n('en');
+  });
+});

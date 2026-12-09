@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { AppState } from 'react-native';
 import { api, onSessionEnded } from '../api';
 import { wipeCache } from '../cache';
+import { resetLanguage, syncLanguage } from '../settings/language';
 import { getStore } from '../storage/store';
 import { shouldRenew } from './token';
 import { tokenStore } from './tokenStore';
@@ -51,6 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     await tokenStore.set(null);
     setUser(null);
     await wipeCache();
+    resetLanguage();
     setStatus('signedOut');
   }, [setUser]);
 
@@ -59,6 +61,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       await wipeCache(); // never show one member's cached screens to another
       await tokenStore.set(result.token);
       setUser(result.user);
+      await syncLanguage(result.user.locale);
       setStatus('signedIn');
     },
     [setUser],
@@ -87,6 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const session = await api.auth.session();
       setUser(session.user);
+      void syncLanguage(session.user.locale);
       setStatus('signedIn');
       void maybeRenew();
     } catch (error) {

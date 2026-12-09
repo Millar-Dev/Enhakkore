@@ -249,6 +249,18 @@ The server is the source of truth; the phone keeps a **read cache** and an
   translated) unless a later approved feature adds translation.
 - Push text language: needs A3.
 
+**Decided (owner, 9 Dec 2026): English is the default everywhere.** Other
+languages are optional, chosen in account settings (app *Me → Language*,
+website *Settings → Language*) and saved on the account (`User.locale`, A3).
+The list of languages lives in one place, `packages/shared/src/languages.ts`
+(`APP_LANGUAGES`): each entry has a code, English and native names, text
+direction and a status (`ready` or `review` — shown as "Beta"). To add a
+language: add an entry there, add `apps/native/src/core/i18n/locales/<code>.json`
+and register it in `RESOURCES`. Missing keys fall back to English, unknown or
+unset codes resolve to English, and the app never follows the phone language
+on its own. Kiswahili is live as Beta; a native-speaker review comes later and
+does not block Phase 1. The website text itself stays English for now.
+
 ### 4.6 Design system (navy and gold)
 
 - `packages/design-tokens` generated from the website's `globals.css` values
@@ -299,6 +311,14 @@ The server is the source of truth; the phone keeps a **read cache** and an
 
 No change touches existing data, existing columns or existing behaviour
 except A6, which is flagged.
+
+**Status (9 Dec 2026):** A1, A2 built in Phase 0. A3, A4, A6 approved and
+built, tested, on the development branch; deploying to production waits for
+the owner to confirm a database backup (Neon). A5 and A7 not yet approved.
+A6 as built: a per-address backstop of 3,000 requests/min (public GETs exempt),
+then 300/min per signed-in member (per address for visitors); sign-in and
+reset routes 20 per 15 min per account (per address + email when signed out)
+under a 300 per 15 min per-address ceiling; group create/join per member.
 
 ---
 
@@ -377,13 +397,13 @@ estimates, not commitments; each phase report re-estimates the rest.
 
 | Item | Needed by | Notes |
 |---|---|---|
-| Expo account (organisation) | Phase 0 | Free tier is enough to start |
-| Apple Developer Program ($99/yr) | Phase 0 (TestFlight) | Owner as account holder |
-| Google Play Console ($25 once) | Phase 0 (internal testing) | |
+| Expo account (organisation) | Phase 0 | Free plan to start (owner decision) |
+| Apple Developer Program ($99/yr) | iOS publishing | Owner arranges when iOS publishing is ready |
+| Google Play Console ($25 once) | Phase 0 (internal testing) | **Use the owner's existing account — never create another or pay again** |
 | APNs key → Render env (`APNS_*`) | Phase 1 | Dashboard only, never in chat |
 | Firebase project + service account → Render env (`FIREBASE_SERVICE_ACCOUNT`) | Phase 1 | Dashboard only |
 | Google Maps Android SDK key (restricted) | Phase 1 | |
-| Sentry (optional) | Phase 0 | Connector needs the owner to sign in |
+| Sentry (optional) | Before the first store release | Recommended then, not now; connector needs the owner to sign in |
 | Decision on app ID | Phase 0 | `com.enhakkore.app` is used by the Capacitor project; see R3 |
 
 ---

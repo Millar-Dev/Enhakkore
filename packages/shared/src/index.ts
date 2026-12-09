@@ -13,3 +13,4 @@ export * from './topClubs';
 export * from './globalCommunities';
 export * from './predictions';
 export * from './betMarkets';
+export * from './languages';

@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import { hashPassword } from '../lib/passwords';
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { actionLimiter } from '../middleware/rateLimits';
 import { z } from 'zod';
 import { COUNTRIES, slugify } from '@enhakkore/shared';
 import { env } from '../env';
@@ -31,20 +31,9 @@ export const groupsMember = Router();
 export const groupsPublic = Router();
 
 const KINDS = ['COMMUNITY', 'STUDY_GROUP', 'GROUP'] as const;
-const createLimiter = rateLimit({
-  windowMs: 24 * 60 * 60 * 1000,
-  limit: env.isProduction ? 5 : 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'You have started several groups today. Try again tomorrow.' } },
-});
-const joinLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: env.isProduction ? 10 : 1000,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Too many attempts. Wait a few minutes and try again.' } },
-});
+// Counted per member (A6), not per network address.
+const createLimiter = actionLimiter(24 * 60 * 60 * 1000, env.isProduction ? 5 : 1000, 'You have started several groups today. Try again tomorrow.');
+const joinLimiter = actionLimiter(15 * 60 * 1000, env.isProduction ? 10 : 1000, 'Too many attempts. Wait a few minutes and try again.');
 
 const passwordRule = z.string().min(6, 'Use at least 6 characters for the group password.').max(100);
 

@@ -52,8 +52,9 @@ export function endpoints(client: ApiClient) {
     },
 
     me: {
-      update: (patch: Partial<Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests'>>) => client.patch<PublicUser>('/me', patch),
-      registerDevice: (token: string, platform: 'IOS' | 'ANDROID') => client.post<{ ok: true }>('/me/devices', { token, platform }),
+      update: (patch: Partial<Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale'>>) => client.patch<PublicUser>('/me', patch),
+      registerDevice: (token: string, platform: 'IOS' | 'ANDROID', extra: { locale?: string; appVersion?: string } = {}) =>
+        client.post<{ ok: true }>('/me/devices', { token, platform, ...extra }),
       removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),
       deleteAccount: (password: string) => client.post<{ ok: true }>('/me/delete-account', { password, confirm: 'DELETE' }),
     },

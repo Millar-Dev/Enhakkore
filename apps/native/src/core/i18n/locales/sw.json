@@ -71,7 +71,9 @@
     "version": "Toleo {{version}}",
     "account": "Akaunti",
     "website": "Fungua tovuti ya Enhakkore",
-    "privacy": "Taarifa zako kwenye simu hii zimesimbwa na hufutwa unapotoka."
+    "privacy": "Taarifa zako kwenye simu hii zimesimbwa na hufutwa unapotoka.",
+    "languageBeta": "Beta",
+    "languageNote": "Kiingereza ndiyo lugha ya msingi. Chaguo lako huhifadhiwa kwenye akaunti yako. Maandishi ambayo bado hayajatafsiriwa huonekana kwa Kiingereza."
   },
   "update": {
     "title": "Sasisho linahitajika",

@@ -300,7 +300,7 @@ conversationsRouter.post(
       );
       await notifyMany(
         recipients.filter((userId) => !alreadyNotified.has(userId)),
-        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: `${message.author.name.split(' ')[0]}: ${input.body.slice(0, 120)}`, link, push: { title: conversation.title ?? undefined, icon: message.author.avatarUrl ?? null } },
+        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: `${message.author.name.split(' ')[0]}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: message.author.avatarUrl ?? null } },
       );
     }
     })().catch((error) => console.error('[trip group] notify failed', error));

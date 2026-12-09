@@ -21,7 +21,7 @@ import type {
   CustomTripRequestDto,
   DonationDto,
 } from '@enhakkore/shared';
-import { departureStatus, money, progressPercent, seatsRemaining } from '@enhakkore/shared';
+import { departureStatus, money, progressPercent, normaliseLanguage, seatsRemaining } from '@enhakkore/shared';
 import { parseList, parseObjects } from '../lib/json';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -51,6 +51,7 @@ export function toPublicUser(user: any): PublicUser {
     coverImage: user.coverImage ?? null,
     profileFields: parseObject(user.profileFields),
     nearbyMode: user.nearbyMode ?? 'OFF',
+    locale: normaliseLanguage(user.locale),
     notificationPrefs: parseObject(user.notificationPrefs),
     dateOfBirth: user.dateOfBirth ? iso(user.dateOfBirth).slice(0, 10) : null,
   };

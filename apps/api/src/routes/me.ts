@@ -4,7 +4,7 @@ import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { NOTIFICATION_TOPICS, ADULT_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom } from '@enhakkore/shared';
+import { NOTIFICATION_TOPICS, ADULT_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -35,6 +35,8 @@ const profileSchema = z.object({
   profileFields: z.record(z.enum(PROFILE_FIELDS), z.enum(VISIBILITY_LEVELS)).optional(),
   /** Can be added once; to correct it afterwards the member contacts support (age protections depend on it). */
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  /** Preferred language (A3). Must be one Enhakkore offers; English is the default. */
+  locale: z.string().trim().refine(isSupportedLanguage, 'That language is not available yet.').optional(),
 });
 
 /** Is this username free? */
@@ -123,6 +125,7 @@ meRouter.patch(
         ...(input.username ? { username: input.username } : {}),
         ...(input.coverImage !== undefined ? { coverImage: input.coverImage || null } : {}),
         ...(input.profileFields ? { profileFields: JSON.stringify(input.profileFields) } : {}),
+        ...(input.locale ? { locale: input.locale } : {}),
         ...(dateOfBirth ? { dateOfBirth, ...((ageFrom(input.dateOfBirth!) ?? 0) < ADULT_AGE ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
       },
       include: { organizer: { select: { id: true } } },
@@ -321,12 +324,21 @@ meRouter.post(
 meRouter.post(
   '/devices',
   route(async (req, res) => {
-    const input = z.object({ token: z.string().min(20).max(4096), platform: z.enum(['IOS', 'ANDROID']) }).parse(req.body);
+    const input = z
+      .object({
+        token: z.string().min(20).max(4096),
+        platform: z.enum(['IOS', 'ANDROID']),
+        // Optional (A3): the language this phone shows and the app version, for push text and support.
+        locale: z.string().trim().refine(isSupportedLanguage).optional(),
+        appVersion: z.string().trim().regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}$/).optional(),
+      })
+      .parse(req.body);
+    const extra = { ...(input.locale ? { locale: input.locale } : {}), ...(input.appVersion ? { appVersion: input.appVersion } : {}) };
     // A token belongs to one install; if someone else signed in on that phone before, it moves to this member.
     await prisma.deviceToken.upsert({
       where: { token: input.token },
-      create: { userId: req.auth!.id, token: input.token, platform: input.platform },
-      update: { userId: req.auth!.id, platform: input.platform, lastSeenAt: new Date() },
+      create: { userId: req.auth!.id, token: input.token, platform: input.platform, ...extra },
+      update: { userId: req.auth!.id, platform: input.platform, lastSeenAt: new Date(), ...extra },
     });
     res.json({ ok: true });
   }),

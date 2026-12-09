@@ -132,6 +132,7 @@ socialRouter.post(
         title: 'New friend request',
         body: `${req.auth!.name} sent you a friend request${input.context ? ` after ${input.context}` : ''}.`,
         link: '/chats?tab=requests',
+        entityId: connection.id,
         dedupeKey: `friend-request:${connection.id}:${connection.createdAt.getTime()}`,
         push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },
       });

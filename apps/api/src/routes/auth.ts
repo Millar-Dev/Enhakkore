@@ -2,9 +2,9 @@ import { usernameProblem } from '../services/usernames';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { hashPassword, needsRehash } from '../lib/passwords';
-import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom } from '@enhakkore/shared';
+import { credentialAddressCeiling, credentialLimiter as perAccountCredentialLimiter } from '../middleware/rateLimits';
 import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
@@ -28,16 +28,9 @@ import {
 export const authRouter = Router();
 
 // Credential endpoints are the obvious brute-force target, so they get a
-// tighter budget than the rest of the API.
-const credentialLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  // Strict in production; roomy elsewhere so local work and automated tests,
-  // which sign in many times a minute, are not locked out.
-  limit: env.isProduction ? 20 : 400,
-  standardHeaders: true,
-  legacyHeaders: false,
-  message: { error: { code: 'rate_limited', message: 'Too many attempts. Try again in a few minutes.' } },
-});
+// tighter budget than the rest of the API: per address and account (see
+// middleware/rateLimits), with an overall ceiling per address.
+const credentialLimiter = [credentialAddressCeiling(), perAccountCredentialLimiter()];
 
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Tell us your name.').max(80),
@@ -235,13 +228,8 @@ authRouter.post(
 // tightest; checking and using a link get more room so a mistyped password does
 // not lock someone out. Limits are relaxed only in local development.
 function resetBudget(productionLimit: number) {
-  return rateLimit({
-    windowMs: 15 * 60 * 1000,
-    limit: env.isProduction ? productionLimit : productionLimit * 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-    message: { error: { code: 'rate_limited', message: 'Too many requests. Try again in a few minutes.' } },
-  });
+  // Per address and email (A6), so members sharing a mobile network do not lock each other out.
+  return perAccountCredentialLimiter(env.isProduction ? productionLimit : productionLimit * 20);
 }
 
 const forgotLimiter = resetBudget(5);

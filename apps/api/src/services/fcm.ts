@@ -1,3 +1,4 @@
+import { pushDataFields, type PushPayload } from './pushData';
 import { createSign } from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { sendIphonePush } from './apns';
@@ -49,7 +50,7 @@ async function accessToken(sa: ServiceAccount): Promise<string> {
 }
 
 /** Sends to every app install of this member. Returns how many Apple and Google accepted. */
-export async function sendAppPush(userId: string, payload: { title: string; body: string; link?: string | null; tag?: string }): Promise<number> {
+export async function sendAppPush(userId: string, payload: PushPayload): Promise<number> {
   const all = await prisma.deviceToken.findMany({ where: { userId } });
   if (all.length === 0) return 0;
   // iPhones: straight to Apple.
@@ -76,7 +77,7 @@ export async function sendAppPush(userId: string, payload: { title: string; body
           message: {
             token: d.token,
             notification: { title: payload.title, body: payload.body },
-            data: { link: payload.link ?? '/account/notifications', ...(payload.tag ? { tag: payload.tag } : {}) },
+            data: pushDataFields(payload),
             android: { priority: 'high', notification: { channel_id: 'enhakkore', ...(payload.tag ? { tag: payload.tag } : {}) } },
             apns: { payload: { aps: { sound: 'default', ...(payload.tag ? { 'thread-id': payload.tag } : {}) } } },
           },

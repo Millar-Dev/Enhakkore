@@ -35,6 +35,8 @@ model User {
   nearbyMode        String    @default("OFF")
   /// Notification preferences and quiet hours (JSON).
   notificationPrefs String    @default("{}")
+  /// Preferred interface language (BCP 47 code, e.g. "en", "sw"). Null means English, the default.
+  locale            String?
   email             String    @unique
   passwordHash      String
   name              String
@@ -3618,6 +3620,10 @@ model DeviceToken {
   token      String   @unique
   /// IOS | ANDROID
   platform   String
+  /// Language this device shows (for push text); null means the member's locale.
+  locale     String?
+  /// App version that registered the token, for support and forced-update checks.
+  appVersion String?
   createdAt  DateTime @default(now())
   lastSeenAt DateTime @default(now())
 

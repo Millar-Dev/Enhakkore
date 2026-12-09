@@ -15,7 +15,10 @@ import { env } from '../env';
 
 let keys: { publicKey: string; privateKey: string } | null = null;
 
-export const pushTestOutbox: { userId: string; title: string; body: string; link?: string | null; icon?: string | null }[] = [];
+export { pushDataFields, type PushData, type PushPayload } from './pushData';
+import type { PushPayload } from './pushData';
+
+export const pushTestOutbox: ({ userId: string } & PushPayload)[] = [];
 
 async function vapidKeys() {
   if (keys) return keys;
@@ -45,7 +48,7 @@ export async function publicVapidKey() {
   return (await vapidKeys()).publicKey;
 }
 
-export async function sendPush(userId: string, payload: { title: string; body: string; link?: string | null; tag?: string; icon?: string | null }) {
+export async function sendPush(userId: string, payload: PushPayload) {
   if (env.nodeEnv === 'test') {
     pushTestOutbox.push({ userId, ...payload });
     return { accepted: 0 };

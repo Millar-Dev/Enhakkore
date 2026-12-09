@@ -45,6 +45,8 @@ export interface PublicUser {
   /** Visibility of each profile field: PUBLIC | MEMBERS | PRIVATE. */
   profileFields?: Record<string, string>;
   nearbyMode?: string;
+  /** Preferred interface language; "en" unless the member chose another. */
+  locale?: string;
   notificationPrefs?: { off?: string[]; quietStart?: string | null; quietEnd?: string | null };
   /** Experience sections this member is approved to organise. */
   organiserSections?: string[];

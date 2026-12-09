@@ -10,7 +10,7 @@ import { Button, Card, Screen, Text, useTheme } from '@/ui';
 export default function MeScreen() {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const { user, signOut } = useSession();
+  const { status, user, signOut } = useSession();
 
   const confirmSignOut = () =>
     Alert.alert(t('me.signOut'), t('me.signOutConfirm'), [
@@ -42,7 +42,7 @@ export default function MeScreen() {
                 key={lang.code}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: on }}
-                onPress={() => setLanguage(lang.code)}
+                onPress={() => void setLanguage(lang.code, status === 'signedIn')}
                 style={{
                   minHeight: theme.touchTarget,
                   paddingHorizontal: theme.space[4],
@@ -54,12 +54,16 @@ export default function MeScreen() {
                 }}
               >
                 <Text variant="label" tone={on ? 'onPrimary' : 'default'}>
-                  {lang.label}
+                  {lang.nativeName}
+                  {lang.status === 'review' ? ` · ${t('me.languageBeta')}` : ''}
                 </Text>
               </Pressable>
             );
           })}
         </View>
+        <Text variant="caption" tone="faint">
+          {t('me.languageNote')}
+        </Text>
         <Text variant="caption" tone="faint">
           {t('me.appearance')}
         </Text>

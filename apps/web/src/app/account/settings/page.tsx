@@ -7,6 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AppSettingsCard } from '@/components/native/AppSettingsCard';
+import { APP_LANGUAGES, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
 
 function PrivacySwitches() {
   const [state, setState] = useState<{ readReceipts: boolean; friendLocation: boolean } | null>(null);
@@ -83,6 +84,68 @@ function DevicesSection() {
   );
 }
 
+/**
+ * The member's language, saved on their account so the app and the website
+ * agree. English is the default; more languages are added in the shared list.
+ * The website itself is written in English for now — the choice already
+ * applies in the Enhakkore app and will apply here as translations arrive.
+ */
+function LanguageSection() {
+  const { user, updateUser } = useSession();
+  const current = normaliseLanguage(user?.locale);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function choose(code: string) {
+    if (!user || code === current) return;
+    setSaving(code);
+    setNote(null);
+    try {
+      const updated = await api.patch<PublicUser>('/me', { locale: code });
+      updateUser({ ...user, ...updated, locale: code });
+      setNote('Saved.');
+    } catch (err) {
+      setNote(err instanceof ApiError ? err.message : 'Could not save your language. Please try again.');
+    } finally {
+      setSaving(null);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-line bg-white p-5" data-testid="language-settings">
+      <h2 className="text-lg font-bold text-ink">Language</h2>
+      <p className="mt-1 text-sm text-ink-muted">English is the default. Your choice is saved on your account and used in the Enhakkore app; the website is in English for now.</p>
+      <div role="radiogroup" aria-label="Language" className="mt-3 grid gap-2">
+        {APP_LANGUAGES.map((language) => {
+          const selected = language.code === current;
+          return (
+            <button
+              key={language.code}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              disabled={saving !== null}
+              onClick={() => void choose(language.code)}
+              className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-[0.9375rem] font-semibold ${selected ? 'border-clay-400 bg-clay-50 text-acacia-700' : 'border-line text-ink hover:bg-sand'}`}
+            >
+              <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${selected ? 'border-clay-400' : 'border-line-strong'}`} aria-hidden>
+                {selected ? <span className="h-2.5 w-2.5 rounded-full bg-clay-400" /> : null}
+              </span>
+              <span className="flex-1">
+                {language.nativeName}
+                {language.nativeName !== language.englishName ? <span className="ml-1 font-normal text-ink-muted">· {language.englishName}</span> : null}
+              </span>
+              {language.status === 'review' ? <span className="rounded-full bg-clay-100 px-2 text-[0.6875rem] font-bold leading-5 text-clay-700">Beta</span> : null}
+              {saving === language.code ? <span className="text-xs text-ink-muted">Saving…</span> : null}
+            </button>
+          );
+        })}
+      </div>
+      {note && <p role="status" className="mt-2 text-sm text-ink-muted">{note}</p>}
+    </section>
+  );
+}
+
 /** Notifications, privacy, devices, Enhakkore Nearby and password. */
 export default function SettingsPage() {
   const { user, refresh } = useSession();
@@ -95,6 +158,8 @@ export default function SettingsPage() {
       <div className="grid max-w-2xl gap-8">
         {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
         <AppSettingsCard />
+
+        <LanguageSection />
 
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-lg font-bold text-ink">Notifications</h2>

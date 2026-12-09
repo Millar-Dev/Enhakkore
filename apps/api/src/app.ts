@@ -5,11 +5,11 @@ import { contentTypeOf } from './services/storage/db';
 import { readStored } from './services/storage/local';
 import express from 'express';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
 import morgan from 'morgan';
 import { env } from './env';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { optionalAuth } from './middleware/auth';
+import { addressBackstop, perMemberLimiter } from './middleware/rateLimits';
 import { apiRouter } from './routes';
 
 const LIVE_PATH = /^\/sports\/(live|match\/|local\/|s\/[a-z-]+\/(live|games)|schedule|fixtures)/;
@@ -37,22 +37,12 @@ export function createApp() {
     app.use(morgan('dev'));
   }
 
-  app.use(
-    rateLimit({
-      windowMs: 60 * 1000,
-      limit: 300,
-      standardHeaders: true,
-      legacyHeaders: false,
-      message: { error: { code: 'rate_limited', message: 'Slow down a moment and try again.' } },
-      // Public read-only pages are fetched by the website's own servers (a few shared addresses
-      // for every visitor), so they are not counted here; sign-in, uploads and writes keep their limits.
-      skip: (req) => req.method === 'GET' && req.path.startsWith('/api/public/'),
-    }),
-  );
+  // Rate limits (A6): a generous per-address backstop before any token is
+  // checked, then each signed-in member's own budget once we know who it is.
+  app.use(addressBackstop());
 
-  // Resolves the viewer once, for every route. Routes that require a session
-  // add requireAuth on top; the rest can simply read req.auth when present.
   app.use(optionalAuth);
+  app.use(perMemberLimiter());
 
   // Files held on local disk while no Cloudinary account is configured. Only
   // the public half is served this way; verification documents live in a

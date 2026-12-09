@@ -1,39 +1,44 @@
-import { getLocales } from 'expo-localization';
+import { APP_LANGUAGES, DEFAULT_LANGUAGE, normaliseLanguage, type LanguageInfo } from '@enhakkore/shared';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import sw from './locales/sw.json';
 
 /**
- * Languages the app ships. English is the source; Swahili follows it key for
- * key (checked by a test). Add a language by adding its file here — screens
- * never hard-code text.
+ * The app's languages.
+ *
+ * - English is the default and the source text. It is used until a member
+ *   chooses another language in Me → Language; that choice is saved on their
+ *   account (API `locale`), so it follows them to the website and other phones.
+ * - Which languages exist is decided once, in `@enhakkore/shared` (APP_LANGUAGES).
+ *   This app offers those that have a translation file below.
+ * - A translation file may be incomplete: any missing text shows in English.
+ *
+ * Adding a language: add it to APP_LANGUAGES, add `locales/<code>.json` (start
+ * by copying en.json), and register it in RESOURCES. Nothing else changes.
  */
-export const LANGUAGES = [
-  { code: 'en', label: 'English' },
-  { code: 'sw', label: 'Kiswahili' },
-] as const;
-export type LanguageCode = (typeof LANGUAGES)[number]['code'];
+const RESOURCES: Record<string, Record<string, unknown>> = { en, sw };
 
-const SUPPORTED = LANGUAGES.map((l) => l.code) as string[];
+/** Languages a member can pick in this app, English first. */
+export const LANGUAGES: readonly LanguageInfo[] = APP_LANGUAGES.filter((l) => RESOURCES[l.code]);
+export type LanguageCode = string;
 
-export function deviceLanguage(): LanguageCode {
-  for (const locale of getLocales()) {
-    const code = locale.languageCode ?? '';
-    if (SUPPORTED.includes(code)) return code as LanguageCode;
-  }
-  return 'en';
+/** A saved or account language → one this app can show; anything else → English. */
+export function resolveLanguage(code: string | null | undefined): LanguageCode {
+  const normalised = normaliseLanguage(code);
+  return RESOURCES[normalised] ? normalised : DEFAULT_LANGUAGE;
 }
 
 export function initI18n(saved?: string | null) {
-  const lng = saved && SUPPORTED.includes(saved) ? saved : deviceLanguage();
+  const lng = resolveLanguage(saved);
   if (!i18n.isInitialized) {
     void i18n.use(initReactI18next).init({
-      resources: { en: { translation: en }, sw: { translation: sw } },
+      resources: Object.fromEntries(Object.entries(RESOURCES).map(([code, translation]) => [code, { translation }])),
       lng,
-      fallbackLng: 'en',
+      fallbackLng: DEFAULT_LANGUAGE,
       interpolation: { escapeValue: false },
       returnNull: false,
+      returnEmptyString: false, // an empty translation also falls back to English
     });
   } else if (i18n.language !== lng) {
     void i18n.changeLanguage(lng);
