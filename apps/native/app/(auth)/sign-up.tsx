@@ -1,11 +1,9 @@
 import { ApiError } from '@enhakkore/api-client';
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { api } from '@/core/api';
-import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage, fieldErrors } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { CountryField } from '@/features/auth/CountryField';
@@ -130,7 +128,7 @@ export default function SignUpScreen() {
         </View>
         <Text style={{ flex: 1 }}>{t('auth.acceptTerms')}</Text>
       </Pressable>
-      <Button label={t('auth.readTerms')} variant="ghost" onPress={() => void Linking.openURL(`${WEBSITE_URL}/legal/terms`)} />
+      <Button label={t('auth.readTerms')} variant="ghost" onPress={() => router.push('/legal/terms')} />
       {error ? <Text tone="danger" accessibilityLiveRegion="polite">{error}</Text> : null}
       <Button label={t('auth.signUp')} onPress={submit} loading={busy} disabled={!valid} />
       <Button label={t('auth.haveAccount')} variant="ghost" onPress={() => router.back()} />

@@ -168,6 +168,10 @@
       "delete": {
         "label": "Futa akaunti yangu",
         "body": "Futa wasifu wako na taarifa zako binafsi kabisa."
+      },
+      "legal": {
+        "label": "Sera na masharti",
+        "body": "Masharti, sera ya faragha na kanuni za jumuiya."
       }
     }
   },
@@ -761,5 +765,50 @@
     "liveNow": "Mubashara sasa",
     "fullTime": "Mechi imeisha",
     "ourPredictions": "Utabiri wetu"
+  },
+  "settings": {
+    "title": "Mipangilio",
+    "privacy": "Faragha",
+    "readReceipts": {
+      "label": "Alama ya kusomwa kwenye ujumbe binafsi",
+      "body": "Wengine wanaona \"Imeonekana\" ukisoma ujumbe wao. Ukizima hii, hutaona yao pia."
+    },
+    "friendLocation": {
+      "label": "Waonyeshe marafiki umbali wangu wa takriban",
+      "body": "Marafiki uliowakubali wanaona kiwango cha umbali (kwa mfano \"km 1–2\") ukiwa umeshiriki mahali ulipo hivi karibuni. Kamwe si mahali halisi. Imezimwa mwanzoni."
+    },
+    "profilePrivacy": "Nani anaona taarifa za wasifu wako: Hariri wasifu",
+    "blocked": "Waliozuiwa",
+    "noBlocked": "Hujamzuia mtu yeyote.",
+    "unblock": "Ondoa kizuizi",
+    "devices": "Vifaa vilivyoingia",
+    "thisDevice": "kifaa hiki",
+    "lastActive": "Mara ya mwisho {{when}}",
+    "signOutDevice": "Toka",
+    "signOutOthers": "Toka kwenye vifaa vingine vyote",
+    "device": {
+      "app": "Programu ya Enhakkore",
+      "iphone": "iPhone / iPad",
+      "android": "Android",
+      "windows": "Windows",
+      "mac": "Mac",
+      "browser": "Kivinjari",
+      "unknown": "Kifaa kisichojulikana"
+    },
+    "security": "Nenosiri na usalama",
+    "passwordBody": "Badilisha nenosiri lako kwenye tovuti. Inafunguka hapa ndani ya programu.",
+    "changePassword": "Badilisha nenosiri",
+    "policies": "Sera na masharti"
+  },
+  "legal": {
+    "title": "Kituo cha Sera",
+    "intro": "Masharti na sera za Enhakkore, sawa na zilizo kwenye tovuti. Ziko kwa Kiingereza.",
+    "version": "Toleo {{version}} · {{group}}",
+    "draftTitle": "Rasimu, inasubiri ukaguzi wa kisheria",
+    "draftBody": "Sera hii ni rasimu kwa lugha rahisi. Bado haijakaguliwa na mwanasheria. Kama kuna jambo hapa linalohusu uamuzi unaofanya, tafadhali uliza timu ya Enhakkore.",
+    "ask": "Uliza WhatsApp",
+    "error": "Sera hii haikupakia. Angalia mtandao wako ujaribu tena.",
+    "empty": "Sera hii inaandikwa.",
+    "notFound": "Sera hiyo haipo."
   }
 }

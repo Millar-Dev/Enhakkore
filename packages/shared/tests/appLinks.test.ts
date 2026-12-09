@@ -9,6 +9,7 @@ test('member pages on the website open the matching app screen', () => {
   assert.equal(appRouteFor('https://theenhakkore.com/experiences/communities/arusha-runners'), '/communities/arusha-runners');
   assert.equal(appRouteFor('https://theenhakkore.com/account/messages/ckabc123'), '/chats/direct/ckabc123');
   assert.equal(appRouteFor('https://theenhakkore.com/u/amani?ref=x#top'), '/members/amani', 'query and fragment never reach a screen');
+  assert.equal(appRouteFor('https://theenhakkore.com/legal/terms'), '/legal/terms', 'the Policy Centre is in the app');
 });
 
 test('web-only pages, other sites and unsafe addresses are never opened as app screens', () => {
@@ -17,7 +18,6 @@ test('web-only pages, other sites and unsafe addresses are never opened as app s
     'https://theenhakkore.com/admin/users',
     'https://theenhakkore.com/reset-password/abc',
     'https://theenhakkore.com/account/payments/1',
-    'https://theenhakkore.com/legal/terms',
     'http://theenhakkore.com/activities/x',
     'https://theenhakkore.com.evil.example/activities/x',
     'https://evil.example/https://theenhakkore.com/',
@@ -31,7 +31,7 @@ test('web-only pages, other sites and unsafe addresses are never opened as app s
 
 test('tapped links are handled safely', () => {
   assert.equal(linkAction('https://theenhakkore.com/events/launch'), 'app');
-  assert.equal(linkAction('https://theenhakkore.com/legal/terms'), 'in-app-browser');
+  assert.equal(linkAction('https://theenhakkore.com/donate'), 'in-app-browser');
   assert.equal(linkAction('https://example.com/menu'), 'in-app-browser');
   assert.equal(linkAction('tel:+255700000000'), 'system');
   assert.equal(linkAction('mailto:hello@example.com'), 'system');

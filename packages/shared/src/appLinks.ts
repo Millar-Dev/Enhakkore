@@ -45,11 +45,14 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/account/chats/:id', app: '/chats/group/:id' },
   { web: '/account/notifications', app: '/account/notifications' },
   { web: '/account/profile', app: '/account/profile' },
+  { web: '/account/settings', app: '/account/settings' },
+  { web: '/legal', app: '/legal' },
+  { web: '/legal/:doc', app: '/legal/:doc' },
   { web: '/u/:username', app: '/members/:username' },
 ];
 
 /** Never claimed by the app, even if a rule above would match. */
-export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/account/chats/open', '/donate', '/legal', '/.well-known'] as const;
+export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/account/chats/open', '/donate', '/.well-known'] as const;
 
 /** Slugs, ids and usernames only: no encoded characters, no `.` or `..`. */
 const SEGMENT = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,120}$/;

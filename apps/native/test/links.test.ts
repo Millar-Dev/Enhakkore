@@ -13,7 +13,7 @@ describe('incoming links (A7)', () => {
   });
 
   test('Enhakkore pages the app cannot show yet open in the in-app browser', () => {
-    expect(resolveIncoming('https://theenhakkore.com/legal/terms')).toBe(`/open?url=${encodeURIComponent('https://theenhakkore.com/legal/terms')}`);
+    expect(resolveIncoming('https://theenhakkore.com/donate')).toBe(`/open?url=${encodeURIComponent('https://theenhakkore.com/donate')}`);
     expect(resolveIncoming('https://theenhakkore.com/events/launch-night')).toMatch(/^\/open\?url=/);
   });
 

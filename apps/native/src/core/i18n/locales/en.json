@@ -168,6 +168,10 @@
       "delete": {
         "label": "Delete my account",
         "body": "Erase your profile and personal data for good."
+      },
+      "legal": {
+        "label": "Policies & terms",
+        "body": "Terms, privacy policy and community rules."
       }
     }
   },
@@ -761,5 +765,50 @@
     "liveNow": "Live now",
     "fullTime": "Full time",
     "ourPredictions": "Our predictions"
+  },
+  "settings": {
+    "title": "Settings",
+    "privacy": "Privacy",
+    "readReceipts": {
+      "label": "Read receipts in private messages",
+      "body": "Others see \"Seen\" when you have read their message. If you switch this off, you won't see theirs either."
+    },
+    "friendLocation": {
+      "label": "Show friends my approximate distance",
+      "body": "Accepted friends see a distance band (for example \"1–2 km\") when you've shared your location recently. Never your exact location. Off by default."
+    },
+    "profilePrivacy": "Who sees your profile details: Edit profile",
+    "blocked": "Blocked members",
+    "noBlocked": "You haven't blocked anyone.",
+    "unblock": "Unblock",
+    "devices": "Signed-in devices",
+    "thisDevice": "this device",
+    "lastActive": "Last active {{when}}",
+    "signOutDevice": "Sign out",
+    "signOutOthers": "Sign out all other devices",
+    "device": {
+      "app": "Enhakkore app",
+      "iphone": "iPhone / iPad",
+      "android": "Android",
+      "windows": "Windows",
+      "mac": "Mac",
+      "browser": "Browser",
+      "unknown": "Unknown device"
+    },
+    "security": "Password & security",
+    "passwordBody": "Change your password on the website. It opens here in the app.",
+    "changePassword": "Change password",
+    "policies": "Policies & terms"
+  },
+  "legal": {
+    "title": "Policy Centre",
+    "intro": "Enhakkore's terms and policies, the same as on the website. They are in English.",
+    "version": "Version {{version}} · {{group}}",
+    "draftTitle": "Draft, awaiting legal review",
+    "draftBody": "This policy is a plain-language draft. It has not been reviewed by a lawyer yet. If anything here matters to a decision you are making, please ask the Enhakkore team.",
+    "ask": "Ask on WhatsApp",
+    "error": "This policy couldn't load. Check your connection and try again.",
+    "empty": "This policy is being written.",
+    "notFound": "That policy doesn't exist."
   }
 }

@@ -74,6 +74,9 @@ function RootNavigator() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
+        {/* The Policy Centre is readable signed in or out (sign-up links to it). */}
+        <Stack.Screen name="legal/index" />
+        <Stack.Screen name="legal/[doc]" />
         <Stack.Protected guard={onboarding}>
           <Stack.Screen name="onboarding" />
         </Stack.Protected>
@@ -85,6 +88,7 @@ function RootNavigator() {
           <Stack.Screen name="account/notifications" />
           <Stack.Screen name="account/profile" />
           <Stack.Screen name="account/delete" />
+          <Stack.Screen name="account/settings" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />

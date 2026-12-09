@@ -240,6 +240,11 @@ export interface PredictionsFeed {
 export interface PredictionMatchDetail { match: PredictionMatch; selections: (PredictionPick & { post: { id: string; kind: string; title: string } })[] }
 export interface PredictionsCommunity { community: { id: string; slug: string; name: string } | null; joined?: boolean }
 
+/** Settings → Privacy switches (GET/PUT /social/me; only these two are used by the app). */
+export interface PrivacySwitches { readReceipts: boolean; friendLocation: boolean }
+export interface BlockedMember { userId: string; name: string; createdAt: string }
+export interface SignedInDevice { id: string; userAgent: string | null; createdAt: string; lastSeenAt: string; current: boolean }
+
 /** One Impact project, exactly as GET /public/impact returns it. Funding totals appear only once verified funding is switched on. */
 export interface ImpactProject {
   id: string;
@@ -525,6 +530,16 @@ export function endpoints(client: ApiClient) {
     travel: {
       trips: (when: 'upcoming' | 'past') => client.get<{ items: TripListing[] }>(`/public/trips${query(when === 'past' ? { when } : {})}`, { token: null }),
       trip: (slug: string) => client.get<TripDetail>(`/public/trips/${encodeURIComponent(slug)}`, { token: null }),
+    },
+
+    settings: {
+      privacy: () => client.get<PrivacySwitches>('/social/me'),
+      setPrivacy: (patch: Partial<PrivacySwitches>) => client.put<unknown>('/social/me', patch),
+      blocked: () => client.get<BlockedMember[]>('/community/blocks'),
+      unblock: (userId: string) => client.delete<unknown>(`/community/blocks/${encodeURIComponent(userId)}`),
+      devices: () => client.get<{ items: SignedInDevice[] }>('/me/sessions'),
+      /** Signs out one other device, or every other device with "others". */
+      signOutDevice: (id: string) => client.post<unknown>(`/me/sessions/${encodeURIComponent(id)}/revoke`, {}),
     },
 
     predictions: {
