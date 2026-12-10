@@ -109,6 +109,47 @@ export interface PlaceDetail {
   deals: (Record<string, unknown> & { id: string; title?: string; description?: string })[];
 }
 
+/* -------------------------------- Communities -------------------------------- */
+
+/** A community or group tile, as /public/xp/communities/:slug returns it. */
+export interface CommunityTile {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string | null;
+  image: string | null;
+  logo?: string | null;
+  official: boolean;
+  accessType?: string;
+  chatEnabled?: boolean;
+  featured: boolean;
+  category: string | null;
+  section: string | null;
+  country: string | null;
+  region?: string | null;
+  members: number;
+  groups: number;
+  href: string;
+  mine?: boolean;
+  kind?: string;
+  institution?: string | null;
+}
+
+/** GET /public/xp/communities/:slug: the same data the website's community page shows. */
+export interface CommunityDetail {
+  community: CommunityTile & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string; noGroups?: boolean };
+  parent: CommunityTile | null;
+  club: { name: string; slug: string; logoUrl: string | null; verified: boolean } | null;
+  groups: (CommunityTile & { mine: boolean })[];
+  announcements: { id: string; title: string; body: string; createdAt: string }[];
+  team: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[];
+  activities: { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null; host: string | null; joined: number; capacity: number | null }[];
+  viewer: { isMember: boolean; status: string | null; role: string | null; inParent: boolean; canManage: boolean; canModerate: boolean; isStaff: boolean } | null;
+}
+
+export interface CommunityPerson { id: string; name: string; username: string | null; avatarUrl: string | null; city?: string | null; role: string }
+export interface JoinResult { joined: boolean; status?: string; message?: string; chatId?: string | null }
+
 /* ---------------------------------- Explore --------------------------------- */
 
 export type ExploreTab = 'activities' | 'communities' | 'events';
@@ -558,6 +599,14 @@ export function endpoints(client: ApiClient) {
     site: () => client.get<PublicSite>('/public/site', { token: null }),
 
     /** Sends an enquiry (volunteering, trip requests…); signed in when a session exists so it shows in the Account Centre. */
+    communities: {
+      get: (slug: string) => client.get<CommunityDetail>(`/public/xp/communities/${encodeURIComponent(slug)}`),
+      join: (slug: string) => client.post<JoinResult>(`/community/xp/communities/${encodeURIComponent(slug)}/join`, {}),
+      leave: (slug: string) => client.post<unknown>(`/community/xp/communities/${encodeURIComponent(slug)}/leave`, {}),
+      people: (slug: string) => client.get<{ items: CommunityPerson[] }>(`/community/xp/communities/${encodeURIComponent(slug)}/people`),
+      notifications: (slug: string) => client.get<{ on: boolean }>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`),
+      setNotifications: (slug: string, on: boolean) => client.post<unknown>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`, { on }),
+    },
     enquiry: (input: EnquiryInput) => client.post<{ reference: string; message?: string; duplicate?: boolean }>('/community/enquiries', input),
 
     saved: {

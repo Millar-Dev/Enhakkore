@@ -11,7 +11,7 @@ import * as WebBrowser from 'expo-web-browser';
  * Add a pattern here when its screen is built. Until then, its address opens
  * in the in-app browser, so a link never lands on a blank screen.
  */
-export const READY_ROUTES: readonly string[] = ['/', '/experiences', '/chats', '/travel', '/impact', '/predictions', '/nearby', '/me', '/chats/direct/:id', '/chats/group/:id', '/experiences/places/:slug', '/travel/:slug', '/impact/:slug', '/predictions/match/:id', '/account/notifications', '/account/profile', '/account/settings', '/legal', '/legal/:doc', '/account/delete'];
+export const READY_ROUTES: readonly string[] = ['/', '/experiences', '/chats', '/travel', '/impact', '/predictions', '/nearby', '/me', '/chats/direct/:id', '/chats/group/:id', '/experiences/places/:slug', '/travel/:slug', '/impact/:slug', '/communities/:slug', '/predictions/match/:id', '/account/notifications', '/account/profile', '/account/settings', '/legal', '/legal/:doc', '/account/delete'];
 
 function matches(pattern: string, path: string): boolean {
   const want = pattern.split('/').filter(Boolean);
