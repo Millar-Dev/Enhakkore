@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { CACHE_MAX_AGE, persister, queryClient, wireAppLifecycle } from '@/core/cache';
+import { CACHE_MAX_AGE, persister, queryClient, shouldPersistQuery, wireAppLifecycle } from '@/core/cache';
 import { useAppConfig } from '@/core/config/useAppConfig';
 import { initI18n } from '@/core/i18n';
 import { SessionProvider, useSession } from '@/core/session/SessionProvider';
@@ -43,7 +43,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE }}>
+        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
           <SessionProvider>
             <RootNavigator />
           </SessionProvider>

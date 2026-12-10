@@ -1,8 +1,9 @@
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
-import { focusManager, onlineManager, QueryClient } from '@tanstack/react-query';
+import { defaultShouldDehydrateQuery, focusManager, onlineManager, type Query, QueryClient } from '@tanstack/react-query';
 import { addNetworkStateListener } from 'expo-network';
 import { AppState, Platform } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
+import { wipeChatHistory } from './storage/chatDb';
 import { getStore } from './storage/store';
 
 /**
@@ -43,6 +44,16 @@ export const persister = createAsyncStoragePersister({
 export async function wipeCache() {
   queryClient.clear();
   await persister.removeClient();
+  await wipeChatHistory();
+}
+
+/**
+ * Chat threads are kept in their own encrypted database (chatDb), not in the
+ * cache file: a long chat would otherwise be rewritten with every save.
+ */
+export function shouldPersistQuery(query: Query): boolean {
+  if (query.queryKey[0] === 'chats' && query.queryKey[1] === 'thread') return false;
+  return defaultShouldDehydrateQuery(query);
 }
 
 /**

@@ -7,6 +7,7 @@ import { api } from '@/core/api';
 import { useOnline } from '@/core/net/useOnline';
 import { watchConversation } from '@/core/realtime';
 import { useSession } from '@/core/session/SessionProvider';
+import { loadOlderLocal, loadThread, saveThread } from '@/core/storage/chatDb';
 import {
   type ChatMessage,
   fromDirect,
@@ -27,6 +28,8 @@ interface Stored {
   messages: ChatMessage[];
   /** Older messages exist on the server that are not on the phone yet. */
   hasMore: boolean;
+  /** Older messages are kept on the phone but not loaded into this screen yet. */
+  localMore?: boolean;
 }
 
 const MAX_CATCH_UP_PAGES = 20;
@@ -57,7 +60,22 @@ export function useThread(kind: ThreadKind, id: string) {
   const key = threadKey(kind, id);
   const thread = `${kind}:${id}`;
 
-  const stored = useQuery<Stored>({ queryKey: key, queryFn: () => qc.getQueryData<Stored>(key) ?? { messages: [], hasMore: true }, staleTime: Infinity, gcTime: Infinity });
+  /**
+   * The chat as kept on the phone (encrypted SQLite), read once when the screen
+   * opens. Anything that arrived meanwhile (a live message) is merged in.
+   */
+  const readStored = useCallback(async (): Promise<Stored> => {
+    const inMemory = qc.getQueryData<Stored>(key);
+    if (inMemory) return inMemory;
+    const local = await loadThread(thread);
+    const now = qc.getQueryData<Stored>(key);
+    if (!local) return now ?? { messages: [], hasMore: true };
+    return now ? { messages: mergeMessages(local.messages, now.messages), hasMore: local.hasMore, localMore: local.localMore } : local;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qc, thread]);
+  const stored = useQuery<Stored>({ queryKey: key, queryFn: readStored, staleTime: Infinity, gcTime: Infinity });
+  /** Waits for the phone's copy before syncing, so a sync never races the read. */
+  const ready = useCallback(() => qc.ensureQueryData<Stored>({ queryKey: key, queryFn: readStored }), [qc, readStored]); // eslint-disable-line react-hooks/exhaustive-deps
   const info = useQuery({
     queryKey: infoKey(kind, id),
     queryFn: async (): Promise<DirectThread | GroupDetails> => (kind === 'direct' ? api.chats.directThread(id, { limit: 1 }) : api.chats.group(id)),
@@ -90,6 +108,7 @@ export function useThread(kind: ThreadKind, id: string) {
     busy.current = true;
     setLoading(true);
     try {
+      await ready();
       const current = qc.getQueryData<Stored>(key);
       let after = current ? newestStored(current.messages) : null;
       if (!after) await refreshLatest();
@@ -111,14 +130,21 @@ export function useThread(kind: ThreadKind, id: string) {
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, meId, refreshLatest, update, qc]);
+  }, [kind, id, meId, refreshLatest, update, qc, ready]);
 
   const loadOlder = useCallback(async () => {
     const current = qc.getQueryData<Stored>(key);
     const oldest = current ? oldestStored(current.messages) : null;
-    if (!oldest || !current?.hasMore || loadingOlder) return;
+    if (!oldest || !(current?.hasMore || current?.localMore) || loadingOlder) return;
     setLoadingOlder(true);
     try {
+      // Older messages already on the phone come first: instant and offline.
+      if (current.localMore) {
+        const local = await loadOlderLocal(thread, oldest);
+        update((s) => ({ ...s, messages: mergeMessages(s.messages, local.messages), localMore: local.more }));
+        if (local.messages.length > 0) return;
+      }
+      if (!current.hasMore) return;
       const page = await fetchPage(kind, id, meId, { beforeId: oldest.id });
       update((s) => ({ messages: mergeMessages(s.messages, page.items), hasMore: page.hasMore }));
     } catch (e) {
@@ -127,7 +153,7 @@ export function useThread(kind: ThreadKind, id: string) {
       setLoadingOlder(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, id, meId, update, loadingOlder, qc]);
+  }, [kind, id, meId, update, loadingOlder, qc, thread]);
 
   /* ----------------------------- sending ----------------------------- */
 
@@ -199,6 +225,26 @@ export function useThread(kind: ThreadKind, id: string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kind, id]);
 
+  /* ---------------------- keeping it on the phone ---------------------- */
+
+  // Changes are written shortly after they happen (one row per new or changed
+  // message), and straight away when the chat is closed.
+  const latest = useRef<Stored | undefined>(undefined);
+  useEffect(() => {
+    const data = stored.data;
+    if (!data) return;
+    latest.current = data;
+    const timer = setTimeout(() => void saveThread(thread, data.messages, data.hasMore), 400);
+    return () => clearTimeout(timer);
+  }, [stored.data, thread]);
+  useEffect(
+    () => () => {
+      const data = latest.current;
+      if (data) void saveThread(thread, data.messages, data.hasMore);
+    },
+    [thread],
+  );
+
   const wasOnline = useRef(online);
   useEffect(() => {
     if (online && !wasOnline.current) void catchUp().then(flush);
@@ -217,7 +263,7 @@ export function useThread(kind: ThreadKind, id: string) {
     messages,
     info: info.data ?? null,
     infoError: info.error,
-    hasMore: stored.data?.hasMore ?? true,
+    hasMore: (stored.data?.hasMore || stored.data?.localMore) ?? true,
     loading: loading && (stored.data?.messages.length ?? 0) === 0,
     refreshing: loading,
     loadingOlder,

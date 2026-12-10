@@ -93,6 +93,8 @@ const config: ExpoConfig = {
     'expo-status-bar',
     'expo-image',
     'expo-web-browser',
+    // Chat history kept on the phone is encrypted (SQLCipher); the key lives in the Keychain/Keystore.
+    ['expo-sqlite', { useSQLCipher: true }],
     // Nearby, only while the app is open: no background location, no foreground service.
     [
       'expo-location',
