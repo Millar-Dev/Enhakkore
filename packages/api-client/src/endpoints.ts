@@ -861,6 +861,29 @@ export interface NiaConversation {
   messages: { id: string; role: 'USER' | 'NIA'; content: string; results: NiaResult[]; createdAt: string }[];
 }
 
+/* --------------------------- Managing a community -------------------------- */
+
+export type CommunityRole = 'OWNER' | 'ADMIN' | 'MODERATOR' | 'MEMBER';
+export type RoleChange = 'ADMIN' | 'MODERATOR' | 'MEMBER' | 'REMOVE';
+
+/** A member as the community's managers see them. */
+export interface ManagedMember {
+  userId: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  role: CommunityRole | string;
+  status: 'ACTIVE' | 'PENDING' | 'DECLINED' | string;
+  joinedAt: string;
+}
+
+export interface JoinRequest {
+  userId: string;
+  message: string | null;
+  requestedAt: string;
+  member: { name: string; avatarUrl: string | null; city: string | null };
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -931,6 +954,17 @@ export function endpoints(client: ApiClient) {
       people: (slug: string) => client.get<{ items: CommunityPerson[] }>(`/community/xp/communities/${encodeURIComponent(slug)}/people`),
       notifications: (slug: string) => client.get<{ on: boolean }>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`),
       setNotifications: (slug: string, on: boolean) => client.post<unknown>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`, { on }),
+
+      /* For owners, admins and moderators; the server checks every change. */
+      members: (slug: string) => client.get<{ items: ManagedMember[] }>(`/community/xp/communities/${encodeURIComponent(slug)}/members`),
+      setRole: (slug: string, userId: string, role: RoleChange) => client.post<{ ok: true }>(`/community/xp/communities/${encodeURIComponent(slug)}/roles`, { userId, role }),
+      /** Adds a member by username, like "Add participant". */
+      addMember: (slug: string, username: string) => client.post<{ userId: string; name: string }>(`/community/xp/communities/${encodeURIComponent(slug)}/add`, { username }),
+      announce: (slug: string, input: { title: string; body: string }) => client.post<{ id: string }>(`/community/xp/communities/${encodeURIComponent(slug)}/announcements`, input),
+      setChat: (slug: string, enabled: boolean) => client.post<{ chatEnabled: boolean }>(`/community/xp/communities/${encodeURIComponent(slug)}/chat`, { enabled }),
+      requests: (slug: string) => client.get<{ items: JoinRequest[] }>(`/community/groups/${encodeURIComponent(slug)}/requests`),
+      answerRequest: (slug: string, userId: string, accept: boolean) =>
+        client.post<{ ok: true; status: string }>(`/community/groups/${encodeURIComponent(slug)}/requests/${encodeURIComponent(userId)}`, { accept }),
     },
     activities: {
       get: (slug: string) => client.get<ActivityDetail>(`/public/activities/${encodeURIComponent(slug)}`),

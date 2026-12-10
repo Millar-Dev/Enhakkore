@@ -911,7 +911,8 @@
     "joinedCount_one": "👥 {{count}} joined",
     "joinedCount_other": "👥 {{count}} joined",
     "findMember": "Find a member",
-    "noMembers": "No members to show."
+    "noMembers": "No members to show.",
+    "manage": "Manage community"
   },
   "happening": {
     "about": "About",
@@ -1176,5 +1177,52 @@
     "clearTitle": "Delete all chats?",
     "clearBody": "This removes every saved chat with Nia. It can't be undone.",
     "cleared": "All chats deleted."
+  },
+  "manage": {
+    "title": "Manage",
+    "member": "Member",
+    "notAllowed": "Only the owner, admins and moderators can manage this community.",
+    "requests": "Join requests",
+    "noRequests": "No one is waiting to join.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "accepted": "{{name}} is now a member.",
+    "declined": "Request from {{name}} declined.",
+    "announce": "Post an announcement",
+    "announceTitle": "Title",
+    "announceBody": "What do members need to know?",
+    "announceHelp": "It appears in the community chat for every member.",
+    "announceTooShort": "Add a title and message of at least 3 characters.",
+    "announced": "Announcement posted.",
+    "post": "Post",
+    "chat": "Members can chat",
+    "chatHelp": "When off, members cannot chat. Announcements still reach them.",
+    "chatOn": "Chat is on for members.",
+    "chatOff": "Chat is off for members.",
+    "add": "Add someone",
+    "username": "Username",
+    "addButton": "Add",
+    "addHelp": "They are added straight away and get a notification.",
+    "added": "{{name}} was added.",
+    "members": "Members",
+    "filter": "Search members",
+    "changeRole": "Change role for {{name}}",
+    "roleChanged": "{{name}} is now {{role}}.",
+    "removed": "{{name}} was removed.",
+    "removeTitle": "Remove {{name}}?",
+    "removeBody": "They leave the community and its chat. They can ask to join again later.",
+    "moreOnWeb": "Change pictures and other settings on the website",
+    "to": {
+      "ADMIN": "Make admin",
+      "MODERATOR": "Make moderator",
+      "MEMBER": "Make regular member",
+      "REMOVE": "Remove from community"
+    },
+    "roleName": {
+      "ADMIN": "an admin",
+      "MODERATOR": "a moderator",
+      "MEMBER": "a regular member",
+      "REMOVE": "removed"
+    }
   }
 }

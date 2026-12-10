@@ -219,9 +219,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
           </View>
           {note ? <Text weight="semibold" style={{ color: t.colors.primary }} accessibilityLiveRegion="polite">{note}</Text> : null}
           {v?.canManage || v?.canModerate ? (
-            <Pressable onPress={() => router.push(webPage as never)} accessibilityRole="link">
-              <Text tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('community.manageOnWeb')}</Text>
-            </Pressable>
+            <Button label={tr('community.manage')} variant="secondary" full={false} onPress={() => router.push(`/communities/${encodeURIComponent(slug)}/manage` as never)} testID="community-manage" />
           ) : null}
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" contentContainerStyle={{ gap: t.space[1] }} style={{ marginHorizontal: -t.space[4], paddingHorizontal: t.space[4], borderBottomWidth: 1, borderBottomColor: t.colors.border }}>

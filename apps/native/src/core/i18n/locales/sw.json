@@ -911,7 +911,8 @@
     "joinedCount_one": "👥 {{count}} amejiunga",
     "joinedCount_other": "👥 {{count}} wamejiunga",
     "findMember": "Tafuta mwanachama",
-    "noMembers": "Hakuna wanachama wa kuonyesha."
+    "noMembers": "Hakuna wanachama wa kuonyesha.",
+    "manage": "Simamia jumuiya"
   },
   "happening": {
     "about": "Kuhusu",
@@ -1176,5 +1177,52 @@
     "clearTitle": "Kufuta gumzo zote?",
     "clearBody": "Hii inaondoa kila gumzo lililohifadhiwa na Nia. Haiwezi kurudishwa.",
     "cleared": "Gumzo zote zimefutwa."
+  },
+  "manage": {
+    "title": "Simamia",
+    "member": "Mwanachama",
+    "notAllowed": "Mmiliki, wasimamizi na wasaidizi pekee ndio wanaweza kusimamia jumuiya hii.",
+    "requests": "Maombi ya kujiunga",
+    "noRequests": "Hakuna anayesubiri kujiunga.",
+    "accept": "Kubali",
+    "decline": "Kataa",
+    "accepted": "{{name}} sasa ni mwanachama.",
+    "declined": "Ombi la {{name}} limekataliwa.",
+    "announce": "Tuma tangazo",
+    "announceTitle": "Kichwa",
+    "announceBody": "Wanachama wanahitaji kujua nini?",
+    "announceHelp": "Litaonekana kwenye gumzo la jumuiya kwa kila mwanachama.",
+    "announceTooShort": "Weka kichwa na ujumbe wa angalau herufi 3.",
+    "announced": "Tangazo limetumwa.",
+    "post": "Tuma",
+    "chat": "Wanachama wanaweza kuzungumza",
+    "chatHelp": "Ikizimwa, wanachama hawawezi kuzungumza. Matangazo bado yanawafikia.",
+    "chatOn": "Gumzo limewashwa kwa wanachama.",
+    "chatOff": "Gumzo limezimwa kwa wanachama.",
+    "add": "Ongeza mtu",
+    "username": "Jina la mtumiaji",
+    "addButton": "Ongeza",
+    "addHelp": "Anaongezwa moja kwa moja na kupata arifa.",
+    "added": "{{name}} ameongezwa.",
+    "members": "Wanachama",
+    "filter": "Tafuta wanachama",
+    "changeRole": "Badilisha nafasi ya {{name}}",
+    "roleChanged": "{{name}} sasa ni {{role}}.",
+    "removed": "{{name}} ameondolewa.",
+    "removeTitle": "Mwondoe {{name}}?",
+    "removeBody": "Ataondoka kwenye jumuiya na gumzo lake. Anaweza kuomba kujiunga tena baadaye.",
+    "moreOnWeb": "Badilisha picha na mipangilio mingine kwenye tovuti",
+    "to": {
+      "ADMIN": "Mfanye msimamizi",
+      "MODERATOR": "Mfanye msaidizi",
+      "MEMBER": "Mfanye mwanachama wa kawaida",
+      "REMOVE": "Mwondoe kwenye jumuiya"
+    },
+    "roleName": {
+      "ADMIN": "msimamizi",
+      "MODERATOR": "msaidizi",
+      "MEMBER": "mwanachama wa kawaida",
+      "REMOVE": "ameondolewa"
+    }
   }
 }
