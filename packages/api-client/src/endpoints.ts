@@ -581,6 +581,14 @@ export function endpoints(client: ApiClient) {
       markRead: (id: string) => client.post<{ ok?: boolean }>(`/messages/${encodeURIComponent(id)}/read`),
 
       /** Opens (creating on first use) the chat for an activity, event, community… */
+      /** Report a private chat, or one message in it; `block` also blocks the other member. */
+      reportDirect: (threadId: string, input: { messageId?: string; reason: string; block: boolean }) =>
+        client.post<{ ok: true; message: string }>(`/messages/${encodeURIComponent(threadId)}/report`, input),
+      /** Report one message in a group, community or activity chat. */
+      reportGroup: (chatId: string, messageId: string, reason: string) =>
+        client.post<{ reported: true }>(`/experience-chats/${encodeURIComponent(chatId)}/messages/${encodeURIComponent(messageId)}/report`, { reason }),
+      /** Block a member: no messages or contact either way. Undone in Settings → Blocked. */
+      block: (userId: string) => client.post<unknown>('/community/blocks', { userId }),
       openGroup: (subjectType: string, subjectId: string) => client.post<{ id: string }>('/experience-chats/open', { subjectType, subjectId }),
       group: (id: string) => client.get<GroupDetails>(`/experience-chats/${encodeURIComponent(id)}`),
       groupHistory: (id: string, cursor: HistoryCursor = {}) =>

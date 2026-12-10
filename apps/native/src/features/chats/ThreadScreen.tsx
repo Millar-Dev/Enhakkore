@@ -1,16 +1,18 @@
 import type { DirectThread, GroupDetails } from '@enhakkore/api-client';
 import { useQueryClient } from '@tanstack/react-query';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
-import { Button, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, OfflineBanner, ReportSheet, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from './Avatar';
 import type { ChatMessage } from './engine';
 import { bubbleTime } from './format';
+import { CHAT_REPORT_REASONS, canReport } from './safety';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 
 /**
@@ -25,6 +27,8 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const chat = useThread(kind, id);
   const [draft, setDraft] = useState('');
   const [answering, setAnswering] = useState(false);
+  /** What is being reported: one message, or (private chats) the whole conversation. */
+  const [reporting, setReporting] = useState<{ message: ChatMessage | null } | null>(null);
 
   const direct = kind === 'direct' ? (chat.info as DirectThread | null) : null;
   const group = kind === 'group' ? (chat.info as GroupDetails | null) : null;
@@ -61,6 +65,61 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
       { text: tr('chats.retry'), onPress: () => chat.retry(m.clientId!) },
     ]);
 
+  const reasons = useMemo(() => CHAT_REPORT_REASONS.map((key) => ({ key, label: tr(`report.reason.${key}`), sendAs: tr(`report.reason.${key}`, { lng: 'en' }) })), [tr]);
+
+  const blockMember = (userId: string, name: string) =>
+    Alert.alert(tr('report.blockTitle', { name }), tr('report.blockBody'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      {
+        text: tr('report.block'),
+        style: 'destructive',
+        onPress: () =>
+          void api.chats
+            .block(userId)
+            .then(async () => {
+              await qc.invalidateQueries({ queryKey: infoKey(kind, id) });
+              await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
+              Alert.alert(tr('report.blockedTitle', { name }), tr('report.blockedBody'));
+            })
+            .catch((error) => Alert.alert(tr('report.block'), errorMessage(error))),
+      },
+    ]);
+
+  // Long-press on someone else's message: report it, or (group chats) block its author.
+  const onMessageActions = (m: ChatMessage) => {
+    const name = m.authorName ?? direct?.member.name ?? '';
+    Alert.alert(name || tr('report.message'), undefined, [
+      { text: tr('report.reportMessage'), onPress: () => setReporting({ message: m }) },
+      ...(kind === 'group' && name ? [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(m.authorId, name) }] : []),
+      { text: tr('common.cancel'), style: 'cancel' as const },
+    ]);
+  };
+
+  // Header menu in a private chat: report or block the other member.
+  const onThreadMenu = () => {
+    if (!direct) return;
+    const name = direct.member.name;
+    Alert.alert(name, undefined, [
+      { text: tr('report.reportName', { name }), onPress: () => setReporting({ message: null }) },
+      ...(direct.blocked ? [] : [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(direct.member.id, name) }]),
+      { text: tr('common.cancel'), style: 'cancel' as const },
+    ]);
+  };
+
+  const sendReport = async (reason: string, alsoBlock: boolean) => {
+    const message = reporting?.message ?? null;
+    if (kind === 'direct') {
+      await api.chats.reportDirect(id, { ...(message ? { messageId: message.id } : {}), reason, block: alsoBlock });
+      if (alsoBlock) {
+        await qc.invalidateQueries({ queryKey: infoKey(kind, id) });
+        await qc.invalidateQueries({ queryKey: ['settings', 'blocked'] });
+      }
+    } else if (message) {
+      await api.chats.reportGroup(id, message.id, reason);
+    }
+    Alert.alert(tr('report.thanksTitle'), tr('report.thanksBody'));
+  };
+
   const submit = () => {
     if (!draft.trim()) return;
     chat.send(draft);
@@ -87,6 +146,11 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           ) : null}
         </View>
         {chat.refreshing && chat.messages.length ? <ActivityIndicator size="small" color={t.colors.primary} accessibilityLabel={tr('chats.updating')} /> : null}
+        {direct ? (
+          <Pressable onPress={onThreadMenu} accessibilityRole="button" accessibilityLabel={tr('report.menu')} hitSlop={8} testID="chat-menu" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+            <Ionicons name="ellipsis-vertical" size={20} color={t.colors.text} />
+          </Pressable>
+        ) : null}
       </View>
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -111,7 +175,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             renderItem={({ item, index }) => {
               const older = data[index + 1];
               const showName = kind === 'group' && !item.mine && older?.authorId !== item.authorId;
-              return <Bubble message={item} showName={showName} locale={i18n.language} onFailed={() => onFailed(item)} />;
+              return <Bubble message={item} showName={showName} locale={i18n.language} onFailed={() => onFailed(item)} onActions={canReport(item) ? () => onMessageActions(item) : undefined} />;
             }}
           />
         )}
@@ -162,11 +226,21 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           </View>
         )}
       </KeyboardAvoidingView>
+
+      <ReportSheet
+        visible={!!reporting}
+        title={reporting?.message ? tr('report.reportMessage') : tr('report.reportName', { name: title })}
+        body={tr('report.body')}
+        reasons={reasons}
+        blockName={kind === 'direct' && !direct?.blocked ? title : null}
+        onSubmit={sendReport}
+        onClose={() => setReporting(null)}
+      />
     </SafeAreaView>
   );
 }
 
-function Bubble({ message: m, showName, locale, onFailed }: { message: ChatMessage; showName: boolean; locale: string; onFailed: () => void }) {
+function Bubble({ message: m, showName, locale, onFailed, onActions }: { message: ChatMessage; showName: boolean; locale: string; onFailed: () => void; onActions?: () => void }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const status = m.state === 'sending' ? tr('chats.sending') : m.state === 'failed' ? tr('chats.notSentTap') : bubbleTime(m.createdAt, locale);
@@ -208,7 +282,14 @@ function Bubble({ message: m, showName, locale, onFailed }: { message: ChatMessa
       </Text>
     </View>
   );
-  if (m.state !== 'failed') return bubble;
+  if (m.state !== 'failed') {
+    if (!onActions) return bubble;
+    return (
+      <Pressable onLongPress={onActions} delayLongPress={350} accessibilityHint={tr('report.hint')} accessibilityActions={[{ name: 'longpress', label: tr('report.reportMessage') }]} onAccessibilityAction={onActions}>
+        {bubble}
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={onFailed} accessibilityRole="button" accessibilityLabel={`${body}. ${tr('chats.notSentTap')}`}>
       {bubble}

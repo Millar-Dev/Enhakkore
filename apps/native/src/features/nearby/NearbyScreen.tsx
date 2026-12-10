@@ -9,7 +9,7 @@ import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
 import { Avatar } from '@/features/chats/Avatar';
-import { Banner, Button, Card, Screen, Text, useTheme } from '@/ui';
+import { Banner, Button, Card, ReportSheet, Screen, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { REPORT_REASONS, SWITCHES, bandKey, radiusKey, statusOf } from './data';
 import { NEARBY_KEY, useNearby } from './useNearby';
@@ -264,18 +264,16 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
       { text: t('common.cancel'), style: 'cancel' },
       { text: t('nearby.block'), style: 'destructive', onPress: () => void act(() => api.nearby.block(card.userId), t('nearby.blocked', { name: card.name }), true, card) },
     ]);
-  const report = (card: NearbyCard) =>
-    Alert.alert(t('nearby.reportTitle', { name: card.name }), t('nearby.reportBody'), [
-      ...REPORT_REASONS.map((r) => ({
-        text: t(`nearby.reason.${r}`),
-        onPress: () =>
-          Alert.alert(t('nearby.alsoBlock', { name: card.name }), undefined, [
-            { text: t('nearby.reportOnly'), onPress: () => void act(() => api.nearby.report(card.matchId, t(`nearby.reason.${r}`, { lng: 'en' }), false), t('nearby.reported'), true, card) },
-            { text: t('nearby.reportAndBlock'), style: 'destructive', onPress: () => void act(() => api.nearby.report(card.matchId, t(`nearby.reason.${r}`, { lng: 'en' }), true), t('nearby.reported'), true, card) },
-          ]),
-      })),
-      { text: t('common.cancel'), style: 'cancel' },
-    ]);
+  // A sheet, not an alert: Android alerts show at most three buttons, which cut the reasons short.
+  const [reporting, setReporting] = useState<NearbyCard | null>(null);
+  const report = (card: NearbyCard) => setReporting(card);
+  const reasons = REPORT_REASONS.map((r) => ({ key: r, label: t(`nearby.reason.${r}`), sendAs: t(`nearby.reason.${r}`, { lng: 'en' }) }));
+  const sendReport = async (reason: string, alsoBlock: boolean) => {
+    const card = reporting!;
+    await api.nearby.report(card.matchId, reason, alsoBlock);
+    drop(card);
+    onNote({ tone: 'info', text: t('nearby.reported') });
+  };
 
   if (!cards.length) {
     return (
@@ -320,6 +318,15 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
           </View>
         </Card>
       ))}
+      <ReportSheet
+        visible={!!reporting}
+        title={t('nearby.reportTitle', { name: reporting?.name ?? '' })}
+        body={t('nearby.reportBody')}
+        reasons={reasons}
+        blockName={reporting?.name ?? null}
+        onSubmit={sendReport}
+        onClose={() => setReporting(null)}
+      />
     </View>
   );
 }

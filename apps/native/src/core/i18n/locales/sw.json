@@ -810,5 +810,30 @@
     "error": "Sera hii haikupakia. Angalia mtandao wako ujaribu tena.",
     "empty": "Sera hii inaandikwa.",
     "notFound": "Sera hiyo haipo."
+  },
+  "report": {
+    "menu": "Chaguo zaidi",
+    "message": "Ujumbe",
+    "hint": "Bonyeza na ushikilie kwa chaguo, kama kuripoti",
+    "reportMessage": "Ripoti ujumbe",
+    "reportName": "Ripoti {{name}}",
+    "body": "Kwa nini unaripoti hili? Mtu huyo hataambiwa nani amemripoti. Timu yetu ya usalama hukagua kila ripoti.",
+    "reason": {
+      "spam": "Barua taka au utapeli",
+      "harassment": "Unyanyasaji",
+      "sexual": "Maudhui ya ngono",
+      "hate": "Chuki au vurugu",
+      "fake": "Akaunti ya uongo"
+    },
+    "alsoBlock": "Mzuie {{name}} pia",
+    "send": "Tuma ripoti",
+    "thanksTitle": "Asante",
+    "thanksBody": "Timu yetu ya usalama itakagua.",
+    "block": "Zuia",
+    "blockName": "Zuia {{name}}",
+    "blockTitle": "Umzuie {{name}}?",
+    "blockBody": "Hamtaona jumbe za kila mmoja wala kuwasiliana. Unaweza kumwondolea kizuizi kwenye Mipangilio.",
+    "blockedTitle": "{{name}} amezuiwa",
+    "blockedBody": "Unaweza kumwondolea kizuizi kwenye Akaunti Yangu → Mipangilio."
   }
 }

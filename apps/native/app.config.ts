@@ -44,6 +44,35 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: false,
       NSFaceIDUsageDescription: 'Use Face ID to unlock Enhakkore when you turn on the app lock.',
     },
+    // Apple privacy manifest, from the app's real data flows (docs/native-app/STORE_SUBMISSION.md).
+    // No tracking, no ads, no third-party analytics. Everything listed is linked to
+    // the member's account and used only to run the app.
+    privacyManifests: {
+      NSPrivacyTracking: false,
+      NSPrivacyTrackingDomains: [],
+      NSPrivacyCollectedDataTypes: [
+        'Name',
+        'EmailAddress',
+        'PhoneNumber',
+        'PreciseLocation',
+        'EmailsOrTextMessages',
+        'OtherUserContent',
+        'UserID',
+        'OtherDataTypes',
+      ].map((type) => ({
+        NSPrivacyCollectedDataType: `NSPrivacyCollectedDataType${type}`,
+        NSPrivacyCollectedDataTypeLinked: true,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      })),
+      // Reasons for the system APIs the app and React Native use.
+      NSPrivacyAccessedAPITypes: [
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategorySystemBootTime', NSPrivacyAccessedAPITypeReasons: ['35F9.1'] },
+        { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryDiskSpace', NSPrivacyAccessedAPITypeReasons: ['E174.1'] },
+      ],
+    },
   },
   android: {
     package: 'com.enhakkore.app',

@@ -810,5 +810,30 @@
     "error": "This policy couldn't load. Check your connection and try again.",
     "empty": "This policy is being written.",
     "notFound": "That policy doesn't exist."
+  },
+  "report": {
+    "menu": "More options",
+    "message": "Message",
+    "hint": "Press and hold for options, such as reporting",
+    "reportMessage": "Report message",
+    "reportName": "Report {{name}}",
+    "body": "Why are you reporting this? The person will not be told who reported them. Our safety team reviews every report.",
+    "reason": {
+      "spam": "Spam or scam",
+      "harassment": "Harassment",
+      "sexual": "Sexual content",
+      "hate": "Hate or violence",
+      "fake": "Fake account"
+    },
+    "alsoBlock": "Also block {{name}}",
+    "send": "Send report",
+    "thanksTitle": "Thank you",
+    "thanksBody": "Our safety team will review it.",
+    "block": "Block",
+    "blockName": "Block {{name}}",
+    "blockTitle": "Block {{name}}?",
+    "blockBody": "You will not see each other's messages or be able to contact each other. You can unblock them in Settings.",
+    "blockedTitle": "{{name}} is blocked",
+    "blockedBody": "You can unblock them in My Account → Settings."
   }
 }
