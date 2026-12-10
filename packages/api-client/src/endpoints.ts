@@ -226,6 +226,49 @@ export interface EventDetail {
 
 export type ReportTarget = 'USER' | 'ACTIVITY' | 'PLACE' | 'EVENT' | 'STORY' | 'REVIEW' | 'COMMUNITY' | 'MESSAGE' | 'TRIP';
 
+/* ---------------------------------- Recaps ---------------------------------- */
+
+export const RECAP_REACTIONS = ['❤️', '🔥', '👏', '😂', '😮'] as const;
+export type RecapReaction = (typeof RECAP_REACTIONS)[number];
+
+/** An activity recap: photos or short videos from someone who took part. */
+export interface Recap {
+  id: string;
+  caption: string;
+  media: { url: string; kind: 'IMAGE' | 'VIDEO' }[];
+  createdAt: string;
+  status: string;
+  /** Verified by a checked-in pass or the organiser; never just signing up. */
+  attended: boolean;
+  author: { name: string; username: string | null; avatarUrl: string | null };
+  activity: { id: string; slug: string; title: string; startsAt: string | null; coverImage: string | null; href: string };
+  community: { slug: string; name: string } | null;
+  reactions: Record<string, number>;
+  mine: string[];
+  comments: number;
+  canDelete: boolean;
+}
+
+export interface RecapPage {
+  items: Recap[];
+  hasMore: boolean;
+  next: string | null;
+}
+
+export interface RecapFilter {
+  activity?: string;
+  user?: string;
+  community?: string;
+}
+
+export interface RecapComment {
+  id: string;
+  body: string;
+  createdAt: string;
+  author: { name: string; username: string | null; avatarUrl: string | null };
+  canDelete: boolean;
+}
+
 /* ---------------------------------- Members --------------------------------- */
 
 /** GET /public/u/:username: only what the member shows to everyone (never phone or email). */
@@ -753,6 +796,17 @@ export function endpoints(client: ApiClient) {
     },
     /** Report a listing or a member to the community team (as the website's Report button). */
     report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
+    /** Activity recaps, the same feed and actions as the website. */
+    recaps: {
+      list: (filter: RecapFilter & { before?: string; limit?: number } = {}) => client.get<RecapPage>(`/recaps${query({ ...filter })}`),
+      get: (id: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}`),
+      eligibility: (activityId: string) => client.get<{ canPost: boolean; attended: boolean; reason: string | null }>(`/recaps/eligibility/${encodeURIComponent(activityId)}`),
+      react: (id: string, emoji: RecapReaction) => client.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${encodeURIComponent(id)}/reactions`, { emoji }),
+      remove: (id: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}`),
+      comments: (id: string) => client.get<RecapComment[]>(`/recaps/${encodeURIComponent(id)}/comments`),
+      comment: (id: string, body: string) => client.post<RecapComment>(`/recaps/${encodeURIComponent(id)}/comments`, { body }),
+      removeComment: (id: string, commentId: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`),
+    },
     members: {
       card: (username: string) => client.get<MemberCard>(`/public/u/${encodeURIComponent(username)}`),
       /** Signed-in lookup by id (used by follower notifications, which link to /members/:id). */

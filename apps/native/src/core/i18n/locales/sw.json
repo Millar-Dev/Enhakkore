@@ -10,7 +10,8 @@
     "openWebsite": "Fungua kwenye tovuti",
     "offline": "Huna mtandao. Unaona kilichohifadhiwa kwenye simu hii.",
     "maintenance": "Taarifa",
-    "close": "Funga"
+    "close": "Funga",
+    "share": "Shiriki"
   },
   "tabs": {
     "explore": "Gundua",
@@ -1008,5 +1009,38 @@
     "emptyRequests": "Hakuna maombi ya urafiki kwa sasa.",
     "emptyFollowing": "Bado humfuati mtu yeyote.",
     "emptyFollowers": "Bado hakuna anayekufuata."
+  },
+  "recaps": {
+    "title": "Kumbukumbu",
+    "one": "Kumbukumbu",
+    "share": "Shiriki kumbukumbu",
+    "shareOnWeb": "Hufungua shughuli kwenye tovuti, ambapo unachagua picha na video fupi.",
+    "attendedLater": "“Alihudhuria” huonekana mwandaaji akithibitisha ulikuwepo au pasi yako ikiskaniwa.",
+    "attended": "Alihudhuria",
+    "attendedHint": "Mahudhurio yamethibitishwa kwa kuskani pasi au na mwandaaji",
+    "react": "Jibu kwa {{emoji}}",
+    "reactError": "Imeshindikana. Jaribu tena.",
+    "commentsCount_one": "Maoni {{count}}",
+    "commentsCount_other": "Maoni {{count}}",
+    "comments": "Maoni",
+    "noComments": "Bado hakuna maoni.",
+    "addComment": "Andika maoni",
+    "post": "Tuma",
+    "removeComment": "Ondoa",
+    "removeTitle": "Ondoa kumbukumbu hii?",
+    "removeBody": "Haitaonekana tena kwenye shughuli, wasifu wako wala kwenye orodha.",
+    "remove": "Ondoa",
+    "shareText": "Kumbukumbu ya {{name}} ya {{title}}",
+    "playVideo": "Cheza video",
+    "more": "Onyesha kumbukumbu zaidi",
+    "error": "Imeshindikana kupakia kumbukumbu. Angalia mtandao ujaribu tena.",
+    "emptyTitle": "Bado hakuna kumbukumbu.",
+    "emptyBody": "Baada ya shughuli, walioshiriki wanaweza kushiriki picha na video fupi kutoka ukurasa wake.",
+    "ago": {
+      "now": "Sasa hivi",
+      "minutes": "dk {{count}}",
+      "hours": "saa {{count}}",
+      "days": "siku {{count}}"
+    }
   }
 }

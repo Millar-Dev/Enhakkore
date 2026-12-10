@@ -15,6 +15,7 @@ import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
 import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { RecapFeed } from '../recaps/RecapFeed';
 
 /**
  * Explore — the app's first screen, matching the website's Explore:
@@ -26,7 +27,7 @@ export function ExploreScreen() {
   const { t: tr } = useTranslation();
   const { status } = useSession();
   const [tab, setTab] = useState<ExploreTab>('activities');
-  const [view, setView] = useState<'discover' | 'upcoming'>('discover');
+  const [view, setView] = useState<'discover' | 'upcoming' | 'recaps'>('discover');
   const [country, setCountry] = useState(savedCountry);
   const [cat, setCat] = useState('');
   const [search, setSearch] = useState('');
@@ -47,6 +48,7 @@ export function ExploreScreen() {
     }),
     [tab, country, cat, filters, q, view],
   );
+  const showRecaps = tab === 'activities' && view === 'recaps';
   const explore = useExplore(query);
   const pull = usePullRefresh(explore.refetch);
   const countries = useCountries();
@@ -147,22 +149,24 @@ export function ExploreScreen() {
       />
 
       {tab === 'activities' ? (
-        <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }]} />
+        <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming' | 'recaps')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, { key: 'recaps', label: tr('recaps.title') }]} />
       ) : null}
 
+      {showRecaps ? null : (
       <Chips
         label={tr('explore.category')}
         selected={cat}
         onSelect={setCat}
         items={[{ key: '', label: tr('explore.all'), count: first?.all }, ...(first?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => ({ key: c.key, label: c.label, count: c.count }))]}
       />
+      )}
 
       {q || filters.city ? (
         <Text variant="caption" tone="muted">
           {[q ? tr('explore.resultsFor', { q }) : '', filters.city ? tr('explore.inCity', { city: filters.city }) : ''].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
-      {first && items.length ? (
+      {first && items.length && !showRecaps ? (
         <Text variant="caption" weight="semibold" tone="muted" testID="explore-count">
           {`${first.total} ${noun} · ${countryName}`}
         </Text>
@@ -190,6 +194,9 @@ export function ExploreScreen() {
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
+      {showRecaps ? (
+        <RecapFeed header={header} />
+      ) : (
       <FlatList
         data={items}
         keyExtractor={(c) => `${c.type}:${c.id}`}
@@ -206,6 +213,7 @@ export function ExploreScreen() {
         keyboardShouldPersistTaps="handled"
         testID="explore-list"
       />
+      )}
       <CountrySheet visible={sheet === 'country'} countries={countries.data ?? []} selected={country} onPick={chooseCountry} onClose={() => setSheet(null)} />
       <FiltersSheet
         visible={sheet === 'filters'}

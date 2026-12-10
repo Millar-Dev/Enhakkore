@@ -14,6 +14,7 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { CHAT_REPORT_REASONS } from '../chats/safety';
 import { absolute } from '../impact/data';
+import { RecapsSection } from '../recaps/RecapsSection';
 import { canOpenChat, followLabelKey, friendState, loadMember } from './data';
 
 /**
@@ -262,6 +263,11 @@ export function MemberScreen({ username }: { username: string }) {
               </View>
             </View>
           )}
+          {c.username && !r?.blocked ? (
+            <View style={{ marginTop: t.space[4] }}>
+              <RecapsSection filter={{ user: c.username }} title={tr('recaps.title')} />
+            </View>
+          ) : null}
         </View>
       </ScrollView>
       <ReportSheet

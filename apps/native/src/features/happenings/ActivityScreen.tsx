@@ -17,6 +17,7 @@ import { absolute } from '../impact/data';
 import { activityEnded, activityKey, inZone, joinState, mapsUrl, placeLabel, priceLabel, useActivity } from './data';
 import { Fact, Hero, ReportLink, Section } from './parts';
 import { memberPath } from '../members/data';
+import { ActivityRecaps } from '../recaps/RecapsSection';
 
 /**
  * Activity details, as on the website: picture, what, when, where, who is
@@ -201,6 +202,7 @@ export function ActivityScreen({ slug }: { slug: string }) {
               </View>
             </Section>
           ) : null}
+          <ActivityRecaps activityId={a.id} webUrl={webUrl} />
           <Pressable onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}` as never)} accessibilityRole="link">
             <Text tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('happening.sessionsOnWeb')}</Text>
           </Pressable>

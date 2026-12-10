@@ -10,6 +10,7 @@ test('member pages on the website open the matching app screen', () => {
   assert.equal(appRouteFor('https://theenhakkore.com/account/messages/ckabc123'), '/chats/direct/ckabc123');
   assert.equal(appRouteFor('https://theenhakkore.com/u/amani?ref=x#top'), '/members/amani', 'query and fragment never reach a screen');
   assert.equal(appRouteFor('https://theenhakkore.com/members/cm123abc'), '/members/cm123abc', 'follower notifications link to the member id');
+  assert.equal(appRouteFor('https://theenhakkore.com/recaps/rc123abc'), '/recaps/rc123abc', 'shared recap links open the recap');
   assert.equal(appRouteFor('https://theenhakkore.com/legal/terms'), '/legal/terms', 'the Policy Centre is in the app');
 });
 

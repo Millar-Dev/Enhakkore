@@ -10,7 +10,8 @@
     "openWebsite": "Open on the website",
     "offline": "You're offline. Showing what was saved on this phone.",
     "maintenance": "Notice",
-    "close": "Close"
+    "close": "Close",
+    "share": "Share"
   },
   "tabs": {
     "explore": "Explore",
@@ -1008,5 +1009,38 @@
     "emptyRequests": "No friend requests right now.",
     "emptyFollowing": "You are not following anyone yet.",
     "emptyFollowers": "No one follows you yet."
+  },
+  "recaps": {
+    "title": "Recaps",
+    "one": "Recap",
+    "share": "Share a recap",
+    "shareOnWeb": "Opens the activity on the website, where you pick photos and short videos.",
+    "attendedLater": "“Attended” appears once the organiser confirms you were there or your pass is checked in.",
+    "attended": "Attended",
+    "attendedHint": "Attendance verified by check-in or the organiser",
+    "react": "React with {{emoji}}",
+    "reactError": "Could not react. Try again.",
+    "commentsCount_one": "{{count}} comment",
+    "commentsCount_other": "{{count}} comments",
+    "comments": "Comments",
+    "noComments": "No comments yet.",
+    "addComment": "Add a comment",
+    "post": "Post",
+    "removeComment": "Remove",
+    "removeTitle": "Remove this recap?",
+    "removeBody": "It will no longer show on the activity, your profile or the feed.",
+    "remove": "Remove",
+    "shareText": "{{name}}’s recap of {{title}}",
+    "playVideo": "Play video",
+    "more": "Show more recaps",
+    "error": "Could not load recaps. Check your connection and try again.",
+    "emptyTitle": "No recaps yet.",
+    "emptyBody": "After an activity, people who took part can share photos and short videos from its page.",
+    "ago": {
+      "now": "Just now",
+      "minutes": "{{count}}m",
+      "hours": "{{count}}h",
+      "days": "{{count}}d"
+    }
   }
 }
