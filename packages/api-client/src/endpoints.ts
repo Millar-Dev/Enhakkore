@@ -150,6 +150,82 @@ export interface CommunityDetail {
 export interface CommunityPerson { id: string; name: string; username: string | null; avatarUrl: string | null; city?: string | null; role: string }
 export interface JoinResult { joined: boolean; status?: string; message?: string; chatId?: string | null }
 
+/* ---------------------------- Activities and events --------------------------- */
+
+interface Ref { id?: string; name: string; slug?: string; icon?: string | null }
+
+/** An activity as GET /public/activities/:slug returns it (only the fields the app shows). */
+export interface ActivityListing {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  coverImage: string | null;
+  gallery?: string[];
+  category?: Ref | null;
+  city?: Ref | null;
+  country?: Ref | null;
+  status: string;
+  startsAt: string | null;
+  endsAt: string | null;
+  timezone?: string;
+  recurrence?: string | null;
+  meetingPoint?: string | null;
+  capacity?: number | null;
+  price?: number | null;
+  currency?: string | null;
+  joinMode?: string;
+  chatEnabled?: boolean;
+  requirements?: string | null;
+  equipment?: string | null;
+  eligibility?: string | null;
+  rules?: string | null;
+  cancellationTerms?: string | null;
+  organiserName?: string | null;
+}
+
+export interface ActivityDetail {
+  activity: ActivityListing;
+  approvedCount: number;
+  viewer: { requestStatus: string | null; isOrganiser: boolean; onlineDetails: string | null } | null;
+  host?: { group: { name: string; slug: string; parent: { name: string; slug: string } | null } | null; organiser: { name: string; username: string | null; avatarUrl: string | null } | null };
+}
+
+export interface ActivityJoinResult { status: 'APPROVED' | 'WAITLIST' | 'REQUESTED' | string; joined: boolean; message?: string; chatId?: string | null }
+
+/** An event as GET /public/events/:slug returns it (only the fields the app shows). */
+export interface EventDetail {
+  id: string;
+  slug: string;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  coverImage?: string | null;
+  poster?: string | null;
+  gallery?: string[];
+  category?: Ref | null;
+  city?: Ref | null;
+  country?: Ref | null;
+  status: string;
+  startsAt: string;
+  endsAt: string | null;
+  timezone?: string;
+  venue?: string | null;
+  address?: string | null;
+  dressCode?: string | null;
+  ageRestriction?: string | null;
+  remaining?: number | null;
+  host?: string;
+  hostName?: string | null;
+  registrationMode?: string;
+  externalUrl?: string | null;
+  chatEnabled?: boolean;
+  tickets?: { id: string; name: string; description: string | null; price: number; currency: string; remaining: number | null }[];
+}
+
+export type ReportTarget = 'USER' | 'ACTIVITY' | 'PLACE' | 'EVENT' | 'STORY' | 'REVIEW' | 'COMMUNITY' | 'MESSAGE' | 'TRIP';
+
 /* ---------------------------------- Explore --------------------------------- */
 
 export type ExploreTab = 'activities' | 'communities' | 'events';
@@ -607,6 +683,16 @@ export function endpoints(client: ApiClient) {
       notifications: (slug: string) => client.get<{ on: boolean }>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`),
       setNotifications: (slug: string, on: boolean) => client.post<unknown>(`/community/xp/communities/${encodeURIComponent(slug)}/notifications`, { on }),
     },
+    activities: {
+      get: (slug: string) => client.get<ActivityDetail>(`/public/activities/${encodeURIComponent(slug)}`),
+      join: (slug: string) => client.post<ActivityJoinResult>(`/community/activities/${encodeURIComponent(slug)}/join`, {}),
+      leave: (slug: string) => client.post<{ ok: true }>(`/community/activities/${encodeURIComponent(slug)}/leave`, {}),
+    },
+    events: {
+      get: (slug: string) => client.get<EventDetail>(`/public/events/${encodeURIComponent(slug)}`),
+    },
+    /** Report a listing or a member to the community team (as the website's Report button). */
+    report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
     enquiry: (input: EnquiryInput) => client.post<{ reference: string; message?: string; duplicate?: boolean }>('/community/enquiries', input),
 
     saved: {
