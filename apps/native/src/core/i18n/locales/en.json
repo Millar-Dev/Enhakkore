@@ -178,6 +178,10 @@
       "legal": {
         "label": "Policies & terms",
         "body": "Terms, privacy policy and community rules."
+      },
+      "nia": {
+        "label": "Ask Nia",
+        "body": "Enhakkore's assistant: find activities, events and groups, or where things are in your account"
       }
     }
   },
@@ -1117,5 +1121,60 @@
       "admin": "admin",
       "moderator": "moderator"
     }
+  },
+  "nia": {
+    "ask": "Ask Nia",
+    "subtitle": "Enhakkore's assistant",
+    "newChat": "New chat",
+    "history": "Chat history",
+    "historyTitle": "Nia history",
+    "hello": "Hello! I'm Nia. Tell me what you're looking for — for example \"jogging groups in Dar es Salaam\", \"events this month\" or \"where are my trip payments?\" — and I'll search Enhakkore for you.",
+    "searchOnly": "Right now I answer with Enhakkore search results only.",
+    "historyOffNote": "History is off: this chat won't be saved.",
+    "tryAsking": "Try asking",
+    "suggest": {
+      "groups": "Jogging groups near me",
+      "events": "Events this month",
+      "payments": "Where are my trip payments?"
+    },
+    "placeholder": "Ask Nia…",
+    "send": "Send",
+    "thinking": "Nia is looking…",
+    "failedRetry": "Not sent. Tap to try again.",
+    "off": "Nia is switched off at the moment. Please try again later.",
+    "left_one": "{{count}} question left today",
+    "left_other": "{{count}} questions left today",
+    "limitReached": "You've reached today's limit. Try again tomorrow.",
+    "confirmTitle": "Confirm",
+    "confirm": "Yes",
+    "saved": "Saved {{title}} to your wishlist.",
+    "unsaved": "Removed {{title}} from your wishlist.",
+    "type": {
+      "activity": "Activity",
+      "event": "Event",
+      "experience": "Experience",
+      "gamingSession": "Gaming session",
+      "place": "Place",
+      "tournament": "Tournament",
+      "trip": "Trip",
+      "studyGroup": "Study group",
+      "community": "Community"
+    },
+    "keepHistory": "Keep chat history",
+    "keepHistoryHelp": "When off, Nia stores nothing but a daily question count.",
+    "historyOn": "History is on.",
+    "historyOff": "History is off. New chats won't be saved.",
+    "historyOffTitle": "Turn history off?",
+    "historyOffBody": "New chats won't be saved. Do you also want to delete the chats already saved?",
+    "keepChats": "Keep saved chats",
+    "deleteChats": "Delete them",
+    "noHistory": "No saved chats yet.",
+    "rename": "Rename chat",
+    "deleteOne": "Delete this chat?",
+    "delete": "Delete",
+    "clear": "Delete all chats",
+    "clearTitle": "Delete all chats?",
+    "clearBody": "This removes every saved chat with Nia. It can't be undone.",
+    "cleared": "All chats deleted."
   }
 }

@@ -159,6 +159,7 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
         { key: 'privacy', icon: 'shield-checkmark-outline', web: '/account/profile#privacy' },
         { key: 'settings', icon: 'settings-outline', app: '/account/settings' },
         { key: 'legal', icon: 'document-text-outline', app: '/legal' },
+        { key: 'nia', icon: 'sparkles-outline', app: '/nia' },
         { key: 'help', icon: 'help-circle-outline', web: '/faq' },
         { key: 'delete', icon: 'trash-outline', app: '/account/delete', danger: true },
       ],

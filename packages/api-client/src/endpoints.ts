@@ -802,6 +802,65 @@ export interface GroupJoinResult {
   chatId?: string;
 }
 
+/* ----------------------------------- Nia ----------------------------------- */
+
+export interface NiaConfig {
+  enabled: boolean;
+  text: boolean;
+  voice: boolean;
+  /** False when answers come from Enhakkore search only (no AI model connected). */
+  aiConnected: boolean;
+  categories: { key: string; label: string }[];
+  /** Whether the member's conversations are kept. */
+  history: boolean;
+  dailyLimit: number;
+  usedToday: number;
+}
+
+export interface NiaResult {
+  type: string;
+  id: string;
+  title: string;
+  subtitle: string | null;
+  link: string;
+  image: string | null;
+  /** A reversible action Nia offers; the member confirms it. */
+  action?: { kind: 'SAVE' | 'JOIN_GROUP'; itemType?: string; itemId?: string; slug?: string; label: string } | null;
+}
+
+export interface NiaGuide {
+  title: string;
+  link: string;
+  help: string;
+}
+
+export interface NiaTurn {
+  role: 'USER' | 'NIA';
+  content: string;
+}
+
+export interface NiaAnswer {
+  conversationId: string | null;
+  reply: string;
+  results: NiaResult[];
+  guide: NiaGuide[];
+  ai: boolean;
+  usedToday: number | null;
+  dailyLimit: number | null;
+}
+
+export interface NiaConversationSummary {
+  id: string;
+  title: string;
+  updatedAt: string;
+}
+
+export interface NiaConversation {
+  id: string;
+  title: string;
+  messages: { id: string; role: 'USER' | 'NIA'; content: string; results: NiaResult[]; createdAt: string }[];
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -884,6 +943,20 @@ export function endpoints(client: ApiClient) {
     /** Report a listing or a member to the community team (as the website's Report button). */
     report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
     /** Activity recaps, the same feed and actions as the website. */
+    nia: {
+      config: () => client.get<NiaConfig>('/nia/config'),
+      /** `history` carries the recent turns when the conversation is not stored. */
+      ask: (message: string, conversationId: string | null, history: NiaTurn[] = []) =>
+        client.post<NiaAnswer>('/nia/ask', { message, conversationId, history }),
+      conversations: () => client.get<{ items: NiaConversationSummary[] }>('/nia/conversations'),
+      conversation: (id: string) => client.get<NiaConversation>(`/nia/conversations/${encodeURIComponent(id)}`),
+      rename: (id: string, title: string) => client.patch<{ ok: true }>(`/nia/conversations/${encodeURIComponent(id)}`, { title }),
+      remove: (id: string) => client.delete<{ ok: true }>(`/nia/conversations/${encodeURIComponent(id)}`),
+      clear: () => client.delete<{ ok: true; removed: number }>('/nia/conversations'),
+      /** Off stops saving; `deleteExisting` also removes what is stored. */
+      setHistory: (enabled: boolean, deleteExisting = false) => client.put<{ ok: true; history: boolean }>('/nia/history', { enabled, deleteExisting }),
+    },
+
     studyGroups: {
       /** The member's study groups with their chat's last message and unread count. */
       mine: (q?: string) => client.get<{ items: StudyGroupInboxItem[] }>(`/community/groups/inbox${query({ kind: 'STUDY_GROUP', q: q || undefined })}`),

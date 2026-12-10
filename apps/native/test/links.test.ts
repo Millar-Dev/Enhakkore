@@ -20,6 +20,7 @@ describe('incoming links (A7)', () => {
     expect(resolveIncoming('https://theenhakkore.com/u/amani')).toBe('/members/amani');
     expect(resolveIncoming('https://theenhakkore.com/account/study-groups')).toBe('/study-groups');
     expect(resolveIncoming('https://theenhakkore.com/experiences/study-groups')).toBe('/study-groups');
+    expect(resolveIncoming('https://theenhakkore.com/nia')).toBe('/nia');
   });
 
   test('other sites and crafted app-scheme links go to the first screen', () => {

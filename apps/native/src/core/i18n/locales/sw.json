@@ -178,6 +178,10 @@
       "legal": {
         "label": "Sera na masharti",
         "body": "Masharti, sera ya faragha na kanuni za jumuiya."
+      },
+      "nia": {
+        "label": "Muulize Nia",
+        "body": "Msaidizi wa Enhakkore: tafuta shughuli, matukio na vikundi, au mahali vitu vilipo kwenye akaunti yako"
       }
     }
   },
@@ -1117,5 +1121,60 @@
       "admin": "msimamizi",
       "moderator": "msimamizi msaidizi"
     }
+  },
+  "nia": {
+    "ask": "Muulize Nia",
+    "subtitle": "Msaidizi wa Enhakkore",
+    "newChat": "Gumzo jipya",
+    "history": "Historia ya gumzo",
+    "historyTitle": "Historia ya Nia",
+    "hello": "Habari! Mimi ni Nia. Niambie unachotafuta — kwa mfano \"vikundi vya kukimbia Dar es Salaam\", \"matukio ya mwezi huu\" au \"malipo ya safari yangu yako wapi?\" — nami nitakutafutia kwenye Enhakkore.",
+    "searchOnly": "Kwa sasa najibu kwa matokeo ya utafutaji wa Enhakkore pekee.",
+    "historyOffNote": "Historia imezimwa: gumzo hili halitahifadhiwa.",
+    "tryAsking": "Jaribu kuuliza",
+    "suggest": {
+      "groups": "Vikundi vya kukimbia karibu nami",
+      "events": "Matukio ya mwezi huu",
+      "payments": "Malipo ya safari yangu yako wapi?"
+    },
+    "placeholder": "Muulize Nia…",
+    "send": "Tuma",
+    "thinking": "Nia anatafuta…",
+    "failedRetry": "Haikutumwa. Gusa kujaribu tena.",
+    "off": "Nia amezimwa kwa sasa. Tafadhali jaribu tena baadaye.",
+    "left_one": "Swali {{count}} limebaki leo",
+    "left_other": "Maswali {{count}} yamebaki leo",
+    "limitReached": "Umefikia kikomo cha leo. Jaribu tena kesho.",
+    "confirmTitle": "Thibitisha",
+    "confirm": "Ndiyo",
+    "saved": "{{title}} imehifadhiwa kwenye orodha yako.",
+    "unsaved": "{{title}} imeondolewa kwenye orodha yako.",
+    "type": {
+      "activity": "Shughuli",
+      "event": "Tukio",
+      "experience": "Uzoefu",
+      "gamingSession": "Kipindi cha michezo",
+      "place": "Mahali",
+      "tournament": "Mashindano",
+      "trip": "Safari",
+      "studyGroup": "Kikundi cha kujisomea",
+      "community": "Jumuiya"
+    },
+    "keepHistory": "Hifadhi historia ya gumzo",
+    "keepHistoryHelp": "Ikizimwa, Nia hahifadhi chochote isipokuwa idadi ya maswali kwa siku.",
+    "historyOn": "Historia imewashwa.",
+    "historyOff": "Historia imezimwa. Gumzo jipya halitahifadhiwa.",
+    "historyOffTitle": "Kuzima historia?",
+    "historyOffBody": "Gumzo jipya halitahifadhiwa. Je, ungependa pia kufuta gumzo zilizohifadhiwa tayari?",
+    "keepChats": "Baki na gumzo zilizohifadhiwa",
+    "deleteChats": "Zifute",
+    "noHistory": "Bado hakuna gumzo zilizohifadhiwa.",
+    "rename": "Badilisha jina la gumzo",
+    "deleteOne": "Kufuta gumzo hili?",
+    "delete": "Futa",
+    "clear": "Futa gumzo zote",
+    "clearTitle": "Kufuta gumzo zote?",
+    "clearBody": "Hii inaondoa kila gumzo lililohifadhiwa na Nia. Haiwezi kurudishwa.",
+    "cleared": "Gumzo zote zimefutwa."
   }
 }

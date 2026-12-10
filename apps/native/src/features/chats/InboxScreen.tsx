@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -76,6 +77,9 @@ export function InboxScreen() {
           <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
             {tr('chats.title')}
           </Text>
+          <Pressable onPress={() => router.push('/nia')} accessibilityRole="button" accessibilityLabel={tr('nia.ask')} hitSlop={8} style={{ marginRight: t.space[3] }}>
+            <Ionicons name="sparkles-outline" size={24} color={t.colors.primary} />
+          </Pressable>
           <AccountButton />
         </View>
         <TextInput
