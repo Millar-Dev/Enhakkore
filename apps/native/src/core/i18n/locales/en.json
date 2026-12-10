@@ -963,5 +963,25 @@
     "tickets": "Tickets",
     "tookPlace": "Has taken place",
     "whatsapp": "WhatsApp"
+  },
+  "member": {
+    "since": "Member since {{date}}",
+    "editProfile": "Edit my profile",
+    "follow": "Follow",
+    "following": "Following",
+    "followBack": "Follow back",
+    "addFriend": "Add friend",
+    "requestSent": "Friend request sent",
+    "acceptFriend": "Accept friend request",
+    "friends": "✓ Friends",
+    "friendRequestSent": "Friend request sent.",
+    "nowFriends": "You are now friends.",
+    "message": "Message",
+    "messageRule": "You can message friends, or members who follow you back.",
+    "blocked": "Member blocked. They can no longer message you.",
+    "youBlocked": "You blocked this member.",
+    "unblock": "Unblock",
+    "unblocked": "Member unblocked.",
+    "reported": "Thanks. Our team will review this report."
   }
 }

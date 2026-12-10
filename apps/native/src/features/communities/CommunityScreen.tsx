@@ -17,6 +17,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { type CommunityTab, accessKey, communityKey, firstTab, joinLabelKey, slugFromHref, sortGroups, tabsFor, useCommunity } from './data';
+import { memberPath } from '../members/data';
 
 type Group = CommunityDetail['groups'][number];
 
@@ -386,15 +387,21 @@ function PersonRow({ name, username, avatarUrl, role, city }: { name: string; us
   const t = useTheme();
   const { t: tr } = useTranslation();
   const label = ['OWNER', 'ADMIN', 'MODERATOR'].includes(role) ? tr(`community.role.${role}`) : null;
+  const path = memberPath(username);
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[1] }}>
+    <Pressable
+      disabled={!path}
+      onPress={() => path && router.push(path)}
+      accessibilityRole={path ? 'link' : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[1] }}
+    >
       <Avatar name={name} uri={absolute(avatarUrl)} size={40} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text weight="semibold" numberOfLines={1}>{name}</Text>
         {username || city ? <Text variant="caption" tone="muted" numberOfLines={1}>{[username ? `@${username}` : null, city].filter(Boolean).join(' · ')}</Text> : null}
       </View>
       {label ? <Badge label={label} /> : null}
-    </View>
+    </Pressable>
   );
 }
 

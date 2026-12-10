@@ -16,6 +16,7 @@ import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { activityEnded, activityKey, inZone, joinState, mapsUrl, placeLabel, priceLabel, useActivity } from './data';
 import { Fact, Hero, ReportLink, Section } from './parts';
+import { memberPath } from '../members/data';
 
 /**
  * Activity details, as on the website: picture, what, when, where, who is
@@ -161,7 +162,13 @@ export function ActivityScreen({ slug }: { slug: string }) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
                 {host.organiser?.avatarUrl ? <Image source={{ uri: absolute(host.organiser.avatarUrl)! }} style={{ width: 48, height: 48, borderRadius: 24 }} /> : <Avatar name={host.organiser?.name ?? host.group?.name ?? 'E'} uri={null} size={48} />}
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text weight="bold">{host.organiser ? (host.organiser.username ? `@${host.organiser.username}` : host.organiser.name) : a.organiserName ?? 'Enhakkore'}</Text>
+                  {host.organiser?.username ? (
+                    <Pressable onPress={() => router.push(memberPath(host.organiser!.username)!)} accessibilityRole="link">
+                      <Text weight="bold" style={{ textDecorationLine: 'underline' }}>{`@${host.organiser.username}`}</Text>
+                    </Pressable>
+                  ) : (
+                    <Text weight="bold">{host.organiser ? host.organiser.name : a.organiserName ?? 'Enhakkore'}</Text>
+                  )}
                   {host.group ? (
                     <Pressable onPress={() => openGroup(host.group!.slug)} accessibilityRole="link">
                       <Text tone="muted" numberOfLines={1} style={{ textDecorationLine: 'underline' }}>{tr('happening.hostedBy', { name: host.group.name })}</Text>

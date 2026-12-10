@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { router } from 'expo-router';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -14,6 +15,7 @@ import type { ChatMessage } from './engine';
 import { bubbleTime } from './format';
 import { CHAT_REPORT_REASONS, canReport } from './safety';
 import { type ThreadKind, infoKey, useThread } from './useThread';
+import { memberPath } from '../members/data';
 
 /**
  * One conversation: a private chat or a group/community/activity chat. Opens
@@ -34,6 +36,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const group = kind === 'group' ? (chat.info as GroupDetails | null) : null;
   const title = direct?.member.name ?? group?.title ?? '';
   const image = direct?.member.avatarUrl ?? group?.image ?? null;
+  const profilePath = memberPath(direct?.member.username);
   const subtitle = direct ? (direct.member.username ? `@${direct.member.username}` : '') : group ? tr('chats.members', { count: group.memberCount }) : '';
   const pendingRequest = !!direct && direct.requestStatus === 'PENDING' && direct.incomingRequest;
   const canSend = direct ? direct.canSend : group ? group.canPost : true;
@@ -134,6 +137,12 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
       <OfflineBanner />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
         <BackButton />
+        <Pressable
+          disabled={!profilePath}
+          onPress={() => profilePath && router.push(profilePath)}
+          accessibilityRole={profilePath ? 'link' : undefined}
+          style={{ flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}
+        >
         {title ? <Avatar name={title} uri={image} size={38} /> : null}
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text weight="bold" numberOfLines={1} accessibilityRole="header">
@@ -145,6 +154,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             </Text>
           ) : null}
         </View>
+        </Pressable>
         {chat.refreshing && chat.messages.length ? <ActivityIndicator size="small" color={t.colors.primary} accessibilityLabel={tr('chats.updating')} /> : null}
         {direct ? (
           <Pressable onPress={onThreadMenu} accessibilityRole="button" accessibilityLabel={tr('report.menu')} hitSlop={8} testID="chat-menu" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>

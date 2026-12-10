@@ -963,5 +963,25 @@
     "tickets": "Tiketi",
     "tookPlace": "Imeshafanyika",
     "whatsapp": "WhatsApp"
+  },
+  "member": {
+    "since": "Mwanachama tangu {{date}}",
+    "editProfile": "Hariri wasifu wangu",
+    "follow": "Fuata",
+    "following": "Unamfuata",
+    "followBack": "Mfuate pia",
+    "addFriend": "Ongeza rafiki",
+    "requestSent": "Ombi la urafiki limetumwa",
+    "acceptFriend": "Kubali ombi la urafiki",
+    "friends": "✓ Marafiki",
+    "friendRequestSent": "Ombi la urafiki limetumwa.",
+    "nowFriends": "Sasa ni marafiki.",
+    "message": "Tuma ujumbe",
+    "messageRule": "Unaweza kuwatumia ujumbe marafiki, au wanachama wanaokufuata pia.",
+    "blocked": "Mwanachama amezuiwa. Hawezi kukutumia ujumbe tena.",
+    "youBlocked": "Umemzuia mwanachama huyu.",
+    "unblock": "Ondoa kizuizi",
+    "unblocked": "Kizuizi kimeondolewa.",
+    "reported": "Asante. Timu yetu itakagua ripoti hii."
   }
 }

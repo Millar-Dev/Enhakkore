@@ -226,6 +226,34 @@ export interface EventDetail {
 
 export type ReportTarget = 'USER' | 'ACTIVITY' | 'PLACE' | 'EVENT' | 'STORY' | 'REVIEW' | 'COMMUNITY' | 'MESSAGE' | 'TRIP';
 
+/* ---------------------------------- Members --------------------------------- */
+
+/** GET /public/u/:username: only what the member shows to everyone (never phone or email). */
+export interface MemberCard {
+  id?: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  coverImage: string | null;
+  country: string | null;
+  city: string | null;
+  headline: string | null;
+  bio: string | null;
+  interests: string[];
+  memberSince: string;
+}
+
+/** GET /social/relationship/:userId: how the viewer and the member are connected. */
+export interface Relationship {
+  following: boolean;
+  followsYou: boolean;
+  friend: boolean;
+  friendRequest: { id: string; incoming: boolean } | null;
+  blocked: boolean;
+  canMessage: boolean;
+  conversation: { id: string } | null;
+}
+
 /* ---------------------------------- Explore --------------------------------- */
 
 export type ExploreTab = 'activities' | 'communities' | 'events';
@@ -693,6 +721,16 @@ export function endpoints(client: ApiClient) {
     },
     /** Report a listing or a member to the community team (as the website's Report button). */
     report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
+    members: {
+      card: (username: string) => client.get<MemberCard>(`/public/u/${encodeURIComponent(username)}`),
+      relationship: (userId: string) => client.get<Relationship>(`/social/relationship/${encodeURIComponent(userId)}`),
+      follow: (userId: string) => client.post<unknown>(`/social/follows/${encodeURIComponent(userId)}`),
+      unfollow: (userId: string) => client.delete<unknown>(`/social/follows/${encodeURIComponent(userId)}`),
+      addFriend: (userId: string) => client.post<unknown>('/social/friends', { userId }),
+      acceptFriend: (requestId: string) => client.post<unknown>(`/social/friends/${encodeURIComponent(requestId)}/respond`, { accept: true }),
+      /** Opens (or starts) the private conversation with a member. */
+      message: (userId: string) => client.post<{ id: string }>('/messages/start', { userId }),
+    },
     enquiry: (input: EnquiryInput) => client.post<{ reference: string; message?: string; duplicate?: boolean }>('/community/enquiries', input),
 
     saved: {

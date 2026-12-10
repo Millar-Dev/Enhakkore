@@ -14,7 +14,10 @@ describe('incoming links (A7)', () => {
 
   test('Enhakkore pages the app cannot show yet open in the in-app browser', () => {
     expect(resolveIncoming('https://theenhakkore.com/donate')).toBe(`/open?url=${encodeURIComponent('https://theenhakkore.com/donate')}`);
-    expect(resolveIncoming('https://theenhakkore.com/u/amani')).toMatch(/^\/open\?url=/);
+  });
+
+  test('member links open the member profile screen', () => {
+    expect(resolveIncoming('https://theenhakkore.com/u/amani')).toBe('/members/amani');
   });
 
   test('other sites and crafted app-scheme links go to the first screen', () => {
