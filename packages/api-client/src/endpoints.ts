@@ -715,6 +715,93 @@ export interface NearbyState {
 
 export type NearbySettingsPatch = Partial<Omit<NearbySettings, 'consentedAt' | 'updatedAt'>> & { consent?: true };
 
+/* ------------------------------- Study groups ------------------------------ */
+
+/** One of the member's groups, from /community/groups/inbox. */
+export interface StudyGroupInboxItem {
+  id: string;
+  slug: string;
+  name: string;
+  kind: string;
+  subject: string | null;
+  coverImage: string | null;
+  private: boolean;
+  role: 'ADMIN' | 'MODERATOR' | 'MEMBER' | string;
+  memberCount: number;
+  conversationId: string | null;
+  lastMessage: { preview: string; author: string; createdAt: string } | null;
+  unread: number;
+  updatedAt: string;
+}
+
+/** A study group card in the public directory. */
+export interface StudyGroupCard {
+  id: string;
+  slug: string;
+  name: string;
+  summary?: string | null;
+  coverImage?: string | null;
+  memberCount?: number;
+  accessType?: string;
+  subject?: string | null;
+  topic?: string | null;
+  institution?: string | null;
+  city?: { name: string } | null;
+  country?: { name: string } | null;
+}
+
+export interface StudyGroupDetail {
+  community: StudyGroupCard & {
+    kind?: string;
+    description?: string | null;
+    rules?: string | null;
+    mode?: 'IN_PERSON' | 'ONLINE' | 'BOTH' | string | null;
+    schedule?: string | null;
+    chatEnabled?: boolean;
+    hasPassword?: boolean;
+    restricted?: boolean;
+  };
+  locked: boolean;
+  announcements: { id: string; title: string; body: string; createdAt: string }[];
+  organisers: { name: string; role: string }[];
+  members: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[];
+  viewer: { isMember: boolean; status: 'ACTIVE' | 'PENDING' | 'DECLINED' | string | null; role: string | null } | null;
+}
+
+export type RsvpStatus = 'GOING' | 'MAYBE' | 'NOT_GOING';
+
+export interface StudySession {
+  id: string;
+  title: string;
+  description: string | null;
+  mode: 'ONLINE' | 'PHYSICAL' | 'HYBRID';
+  startsAt: string;
+  endsAt: string | null;
+  location: string | null;
+  link: string | null;
+  going: number;
+  maybe: number;
+  myRsvp: RsvpStatus | null;
+}
+
+export interface StudyResource {
+  id: string;
+  kind: 'NOTE' | 'FILE' | 'LINK';
+  title: string;
+  body: string | null;
+  url: string | null;
+  createdAt: string;
+  mine: boolean;
+  author: string;
+}
+
+export interface GroupJoinResult {
+  joined: boolean;
+  status: 'ACTIVE' | 'PENDING';
+  message?: string;
+  chatId?: string;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -797,6 +884,26 @@ export function endpoints(client: ApiClient) {
     /** Report a listing or a member to the community team (as the website's Report button). */
     report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
     /** Activity recaps, the same feed and actions as the website. */
+    studyGroups: {
+      /** The member's study groups with their chat's last message and unread count. */
+      mine: (q?: string) => client.get<{ items: StudyGroupInboxItem[] }>(`/community/groups/inbox${query({ kind: 'STUDY_GROUP', q: q || undefined })}`),
+      discover: (q?: string) => client.get<{ items: StudyGroupCard[] }>(`/public/communities${query({ kind: 'STUDY_GROUP', q: q || undefined })}`),
+      /** Private groups return only their basics (locked) to non-members. */
+      get: (slug: string) => client.get<StudyGroupDetail>(`/public/communities/${encodeURIComponent(slug)}`),
+      /** Open groups: in at once. Approval groups: a request. Private groups: the password. */
+      join: (slug: string, input: { password?: string; message?: string } = {}) =>
+        client.post<GroupJoinResult>(`/community/groups/${encodeURIComponent(slug)}/join`, input),
+      leave: (slug: string) => client.post<{ joined: false }>(`/community/communities/${encodeURIComponent(slug)}/leave`),
+      sessions: (slug: string) => client.get<{ items: StudySession[] }>(`/community/groups/${encodeURIComponent(slug)}/sessions`),
+      rsvp: (slug: string, sessionId: string, status: RsvpStatus) =>
+        client.post<{ ok: true; status: RsvpStatus }>(`/community/groups/${encodeURIComponent(slug)}/sessions/${encodeURIComponent(sessionId)}/rsvp`, { status }),
+      resources: (slug: string) => client.get<{ items: StudyResource[] }>(`/community/groups/${encodeURIComponent(slug)}/resources`),
+      /** A note or a link (files are shared from the website). */
+      addResource: (slug: string, input: { kind: 'NOTE' | 'LINK'; title: string; body?: string; url?: string }) =>
+        client.post<{ id: string }>(`/community/groups/${encodeURIComponent(slug)}/resources`, input),
+      removeResource: (slug: string, id: string) => client.delete<{ ok: true }>(`/community/groups/${encodeURIComponent(slug)}/resources/${encodeURIComponent(id)}`),
+    },
+
     recaps: {
       list: (filter: RecapFilter & { before?: string; limit?: number } = {}) => client.get<RecapPage>(`/recaps${query({ ...filter })}`),
       get: (id: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}`),

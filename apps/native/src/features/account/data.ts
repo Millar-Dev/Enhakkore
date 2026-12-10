@@ -129,7 +129,7 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
       key: 'experiences',
       items: [
         { key: 'myExperiences', icon: 'list-outline', web: '/account/experiences' },
-        { key: 'studyGroups', icon: 'book-outline', web: '/account/study-groups' },
+        { key: 'studyGroups', icon: 'book-outline', web: '/account/study-groups', app: '/study-groups' },
       ],
     },
     {

@@ -11,7 +11,8 @@
     "offline": "Huna mtandao. Unaona kilichohifadhiwa kwenye simu hii.",
     "maintenance": "Taarifa",
     "close": "Funga",
-    "share": "Shiriki"
+    "share": "Shiriki",
+    "clear": "Futa"
   },
   "tabs": {
     "explore": "Gundua",
@@ -1041,6 +1042,80 @@
       "minutes": "dk {{count}}",
       "hours": "saa {{count}}",
       "days": "siku {{count}}"
+    }
+  },
+  "studyGroups": {
+    "title": "Vikundi vya kujisomea",
+    "start": "Anzisha kikundi cha kujisomea",
+    "search": "Tafuta kwa somo, mada au jina",
+    "tab": {
+      "mine": "Vikundi vyangu",
+      "discover": "Gundua"
+    },
+    "members_one": "Mwanachama {{count}}",
+    "members_other": "Wanachama {{count}}",
+    "unread_one": "Ujumbe {{count}} haujasomwa",
+    "unread_other": "Jumbe {{count}} hazijasomwa",
+    "about": "Kuhusu {{name}}",
+    "about2": "Kuhusu",
+    "noneMine": "Bado hujajiunga na kikundi cha kujisomea.",
+    "noMatch": "Hakuna kikundi kinacholingana.",
+    "findGroup": "Tafuta kikundi",
+    "mode": {
+      "inPerson": "Ana kwa ana",
+      "online": "Mtandaoni",
+      "both": "Ana kwa ana na mtandaoni"
+    },
+    "private": "Binafsi",
+    "approval": "Wasimamizi huidhinisha wanachama",
+    "join": "Jiunge",
+    "request": "Omba kujiunga",
+    "requestMessage": "Andika ujumbe mfupi kwa wasimamizi (si lazima)",
+    "joinWithPassword": "Jiunge kwa nenosiri",
+    "passwordHint": "Kikundi hiki ni binafsi. Muulize mwanachama nenosiri au kiungo cha mwaliko.",
+    "passwordTitle": "Nenosiri la kikundi",
+    "password": "Nenosiri",
+    "joined": "Umejiunga.",
+    "requestSent": "Ombi limetumwa. Utaarifiwa msimamizi akilikubali.",
+    "pending": "Ombi lako la kujiunga liko kwa wasimamizi wa kikundi.",
+    "inviteOnly": "Kikundi hiki binafsi kinajiunga kwa kiungo cha mwaliko kutoka kwa mwanachama.",
+    "closed": "Kikundi hiki hakipokei wanachama wapya kwa sasa.",
+    "locked": "Vipindi, nyenzo na wanachama vinaonekana kwa wanachama tu.",
+    "openChat": "Fungua gumzo la kikundi",
+    "manage": "Simamia kikundi kwenye tovuti",
+    "leave": "Ondoka kwenye kikundi",
+    "leaveTitle": "Uondoke {{name}}?",
+    "leaveBody": "Hutapokea tena jumbe zake. Unaweza kujiunga tena baadaye.",
+    "left": "Umeondoka kwenye kikundi.",
+    "sessions": "Vipindi vijavyo",
+    "noSessions": "Bado hakuna vipindi vilivyopangwa.",
+    "joinOnline": "Jiunge mtandaoni",
+    "goingCount": "{{going}} watahudhuria · {{maybe}} labda",
+    "rsvp": {
+      "GOING": "Nitahudhuria",
+      "MAYBE": "Labda",
+      "NOT_GOING": "Sitaweza"
+    },
+    "resources": "Maandishi na viungo",
+    "noResources": "Bado hakuna kilichoshirikiwa.",
+    "addNote": "Ongeza andiko",
+    "addLink": "Ongeza kiungo",
+    "resourceTitle": "Kichwa",
+    "noteBody": "Andika andiko",
+    "linkUrl": "Bandika kiungo (https://…)",
+    "share": "Shiriki",
+    "needTitle": "Weka kichwa.",
+    "needLink": "Bandika kiungo sahihi cha tovuti.",
+    "needNote": "Andika andiko.",
+    "openFile": "Fungua faili",
+    "removeResource": "Uondoe hiki?",
+    "remove": "Ondoa",
+    "announcements": "Matangazo",
+    "rules": "Kanuni za kikundi",
+    "organisers": "Waandaaji",
+    "role": {
+      "admin": "msimamizi",
+      "moderator": "msimamizi msaidizi"
     }
   }
 }

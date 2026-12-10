@@ -51,6 +51,8 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/u/:username', app: '/members/:username' },
   { web: '/members/:id', app: '/members/:id' },
   { web: '/recaps/:id', app: '/recaps/:id' },
+  { web: '/account/study-groups', app: '/study-groups' },
+  { web: '/experiences/study-groups', app: '/study-groups' },
 ];
 
 /** Never claimed by the app, even if a rule above would match. */

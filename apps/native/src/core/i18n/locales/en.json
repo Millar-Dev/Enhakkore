@@ -11,7 +11,8 @@
     "offline": "You're offline. Showing what was saved on this phone.",
     "maintenance": "Notice",
     "close": "Close",
-    "share": "Share"
+    "share": "Share",
+    "clear": "Clear"
   },
   "tabs": {
     "explore": "Explore",
@@ -1041,6 +1042,80 @@
       "minutes": "{{count}}m",
       "hours": "{{count}}h",
       "days": "{{count}}d"
+    }
+  },
+  "studyGroups": {
+    "title": "Study groups",
+    "start": "Start a study group",
+    "search": "Search by subject, topic or name",
+    "tab": {
+      "mine": "My groups",
+      "discover": "Discover"
+    },
+    "members_one": "{{count}} member",
+    "members_other": "{{count}} members",
+    "unread_one": "{{count}} unread message",
+    "unread_other": "{{count}} unread messages",
+    "about": "About {{name}}",
+    "about2": "About",
+    "noneMine": "You haven't joined a study group yet.",
+    "noMatch": "No study groups match.",
+    "findGroup": "Find a study group",
+    "mode": {
+      "inPerson": "In person",
+      "online": "Online",
+      "both": "In person & online"
+    },
+    "private": "Private",
+    "approval": "Admins approve members",
+    "join": "Join",
+    "request": "Request to join",
+    "requestMessage": "Add a short message for the admins (optional)",
+    "joinWithPassword": "Join with password",
+    "passwordHint": "This group is private. Ask a member for the password or an invitation link.",
+    "passwordTitle": "Group password",
+    "password": "Password",
+    "joined": "You have joined.",
+    "requestSent": "Request sent. You'll be notified when an admin accepts it.",
+    "pending": "Your request to join is with the group admins.",
+    "inviteOnly": "This private group is joined with an invitation link from a member.",
+    "closed": "This group isn't accepting new members at the moment.",
+    "locked": "Sessions, resources and members are visible to members only.",
+    "openChat": "Open group chat",
+    "manage": "Manage group on the website",
+    "leave": "Leave group",
+    "leaveTitle": "Leave {{name}}?",
+    "leaveBody": "You'll stop getting its messages. You can join again later.",
+    "left": "You have left the group.",
+    "sessions": "Upcoming sessions",
+    "noSessions": "No sessions planned yet.",
+    "joinOnline": "Join online",
+    "goingCount": "{{going}} going · {{maybe}} maybe",
+    "rsvp": {
+      "GOING": "Going",
+      "MAYBE": "Maybe",
+      "NOT_GOING": "Can't go"
+    },
+    "resources": "Notes & links",
+    "noResources": "Nothing shared yet.",
+    "addNote": "Add a note",
+    "addLink": "Add a link",
+    "resourceTitle": "Title",
+    "noteBody": "Write the note",
+    "linkUrl": "Paste the link (https://…)",
+    "share": "Share",
+    "needTitle": "Give it a title.",
+    "needLink": "Paste a valid web link.",
+    "needNote": "Write the note.",
+    "openFile": "Open file",
+    "removeResource": "Remove this?",
+    "remove": "Remove",
+    "announcements": "Announcements",
+    "rules": "Group rules",
+    "organisers": "Organisers",
+    "role": {
+      "admin": "admin",
+      "moderator": "moderator"
     }
   }
 }

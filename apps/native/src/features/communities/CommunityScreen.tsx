@@ -47,12 +47,12 @@ export function CommunityScreen({ slug }: { slug: string }) {
   const v = data?.viewer ?? null;
   const notify = useQuery({ queryKey: ['community', slug, 'notify'], queryFn: () => api.communities.notifications(slug), enabled: !!v?.isMember });
 
-  // Study groups keep their full page on the website (resources, sessions, passwords).
   // (openLink would bring the address straight back to this screen, so the website is opened directly.)
   const webPage = `${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}`;
+  // Study groups have their own page (sessions, resources, group password).
   useEffect(() => {
-    if (c?.kind === 'STUDY_GROUP') router.replace(webPage as never);
-  }, [c?.kind, webPage]);
+    if (c?.kind === 'STUDY_GROUP') router.replace(`/study-groups/${encodeURIComponent(slug)}`);
+  }, [c?.kind, slug]);
 
   const circle = (icon: 'chevron-back' | 'share-outline', label: string, onPress: () => void) => (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={8} style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>

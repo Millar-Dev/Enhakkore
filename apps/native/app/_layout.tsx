@@ -97,6 +97,8 @@ function RootNavigator() {
           <Stack.Screen name="communities/[slug]" />
           <Stack.Screen name="members/[username]" />
           <Stack.Screen name="recaps/[id]" />
+          <Stack.Screen name="study-groups/index" />
+          <Stack.Screen name="study-groups/[slug]" />
           <Stack.Screen name="activities/[slug]" />
           <Stack.Screen name="events/[slug]" />
           <Stack.Screen name="impact/[slug]" />
