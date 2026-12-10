@@ -14,8 +14,8 @@ the questionnaires and screenshots of real content. They are marked **Owner**.
 | Item | Where |
 | --- | --- |
 | App icon (1024), Android adaptive icon, splash screen | `apps/native/assets/brand/` (made from copies of the official logo) |
-| Google Play icon, 512 × 512 | `apps/native/store/android/play-icon-512.png` |
-| Google Play feature graphic, 1024 × 500 | `apps/native/store/android/feature-graphic-1024x500.png` (the official logo on navy, no added claims) |
+| Google Play icon, 512 × 512 | `apps/native/store/google-play/play-icon-512.png` |
+| Google Play feature graphic, 1024 × 500 | `apps/native/store/google-play/feature-graphic-1024x500.png` (the official logo on navy, no added claims) |
 | iOS privacy manifest | `apps/native/app.config.ts` → `ios.privacyManifests` (see section 4) |
 | Permission texts | `app.config.ts`: Face ID (app lock), location while the app is open (Nearby). Background location, microphone and overlay are blocked. |
 | Account deletion in the app | My Account → Delete account |
