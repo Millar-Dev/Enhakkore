@@ -86,6 +86,21 @@ describe('groups and their chats', () => {
     assert.match(note?.link ?? '', /\/account\/chats\//);
   });
 
+  test('the owner of a community can answer join requests too', async () => {
+    const creator = await member('ownerapprover');
+    const asker = await member('ownerasker');
+    const created = await api.request('POST', '/community/groups', { token: creator.token, body: group(`Owned Club ${stamp}`, { joinMode: 'APPROVAL' }) });
+    assert.equal(created.status, 201);
+    const g = await prisma.community.findUniqueOrThrow({ where: { slug: created.body.slug } });
+    await prisma.communityMember.updateMany({ where: { communityId: g.id, userId: creator.id }, data: { role: 'OWNER' } });
+    await api.request('POST', `/community/groups/${created.body.slug}/join`, { token: asker.token, body: { message: 'Hello' } });
+    const list = await api.request('GET', `/community/groups/${created.body.slug}/requests`, { token: creator.token });
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    assert.equal(list.body.items.length, 1);
+    const accepted = await api.request('POST', `/community/groups/${created.body.slug}/requests/${asker.id}`, { token: creator.token, body: { accept: true } });
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+  });
+
   test('the old “apply to start a community” route now publishes straight away', async () => {
     const m = await member('applier');
     const applied = await api.request('POST', '/community/communities/apply', { token: m.token, body: { name: `Old Flow ${stamp}`, summary: 'A community started from the older form.', description: 'Started from the older form, live straight away.' } });

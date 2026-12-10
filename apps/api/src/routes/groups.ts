@@ -99,7 +99,8 @@ async function manager(slug: string, auth: AuthUser, needAdmin = false) {
   const me = await membershipOf(group.id, auth.id);
   const role = me?.status === 'ACTIVE' ? me.role : null;
   const staff = isStaffFor(auth);
-  if (!(staff || role === 'ADMIN' || (!needAdmin && role === 'MODERATOR'))) {
+  // The owner outranks the admins, so they can do everything an admin can.
+  if (!(staff || role === 'OWNER' || role === 'ADMIN' || (!needAdmin && role === 'MODERATOR'))) {
     throw ApiError.forbidden(needAdmin ? 'Only the group admin can do that.' : 'Only the group’s admin and moderators can do that.');
   }
   return { group, role, staff };
