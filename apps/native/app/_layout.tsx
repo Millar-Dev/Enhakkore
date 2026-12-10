@@ -89,6 +89,7 @@ function RootNavigator() {
           <Stack.Screen name="account/profile" />
           <Stack.Screen name="account/delete" />
           <Stack.Screen name="account/settings" />
+          <Stack.Screen name="account/friends" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />

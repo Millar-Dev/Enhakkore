@@ -243,6 +243,38 @@ export interface MemberCard {
   memberSince: string;
 }
 
+/** A member as listed by /social/friends and /social/follows. */
+export interface SocialPerson {
+  id: string;
+  name: string;
+  username: string | null;
+  avatarUrl: string | null;
+  city: string | null;
+  country: string | null;
+  headline: string | null;
+}
+
+export interface FriendRow {
+  id: string;
+  status: 'PENDING' | 'ACCEPTED';
+  since: string;
+  member: SocialPerson;
+  distance: string | null;
+}
+
+/** GET /social/friends */
+export interface FriendsList {
+  friends: FriendRow[];
+  incoming: FriendRow[];
+  outgoing: FriendRow[];
+}
+
+/** GET /social/follows: `mutual` means you follow each other. */
+export interface FollowsList {
+  following: (SocialPerson & { mutual: boolean })[];
+  followers: (SocialPerson & { mutual: boolean })[];
+}
+
 /** GET /social/relationship/:userId: how the viewer and the member are connected. */
 export interface Relationship {
   following: boolean;
@@ -723,6 +755,13 @@ export function endpoints(client: ApiClient) {
     report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
     members: {
       card: (username: string) => client.get<MemberCard>(`/public/u/${encodeURIComponent(username)}`),
+      /** Signed-in lookup by id (used by follower notifications, which link to /members/:id). */
+      byId: (id: string) => client.get<MemberCard>(`/community/members/${encodeURIComponent(id)}`),
+      friends: () => client.get<FriendsList>('/social/friends'),
+      follows: () => client.get<FollowsList>('/social/follows'),
+      declineFriend: (requestId: string) => client.post<unknown>(`/social/friends/${encodeURIComponent(requestId)}/respond`, { accept: false }),
+      /** Remove a friend, or cancel a request you sent. */
+      removeFriend: (connectionId: string) => client.delete<unknown>(`/social/friends/${encodeURIComponent(connectionId)}`),
       relationship: (userId: string) => client.get<Relationship>(`/social/relationship/${encodeURIComponent(userId)}`),
       follow: (userId: string) => client.post<unknown>(`/social/follows/${encodeURIComponent(userId)}`),
       unfollow: (userId: string) => client.delete<unknown>(`/social/follows/${encodeURIComponent(userId)}`),

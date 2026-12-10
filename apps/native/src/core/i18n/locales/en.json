@@ -129,6 +129,10 @@
         "label": "My notifications",
         "body": "Updates, requests, activity and notification settings."
       },
+      "friends": {
+        "label": "Friends & followers",
+        "body": "Friends, friend requests, who you follow and who follows you."
+      },
       "nearby": {
         "label": "Nearby",
         "body": "Discover members around you who also turned Nearby on."
@@ -983,5 +987,26 @@
     "unblock": "Unblock",
     "unblocked": "Member unblocked.",
     "reported": "Thanks. Our team will review this report."
+  },
+  "friends": {
+    "title": "Friends & followers",
+    "tab": {
+      "friends": "Friends",
+      "requests": "Requests",
+      "following": "Following",
+      "followers": "Followers"
+    },
+    "incoming": "Asked to be your friend",
+    "outgoing": "Requests you sent",
+    "accept": "Accept",
+    "decline": "Decline",
+    "cancel": "Cancel request",
+    "mutual": "Follows you back",
+    "unfollowHint": "Stops following this member",
+    "distance": "About {{band}} away",
+    "emptyFriends": "No friends yet. Open a member's profile and tap Add friend.",
+    "emptyRequests": "No friend requests right now.",
+    "emptyFollowing": "You are not following anyone yet.",
+    "emptyFollowers": "No one follows you yet."
   }
 }

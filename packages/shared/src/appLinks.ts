@@ -49,6 +49,7 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/legal', app: '/legal' },
   { web: '/legal/:doc', app: '/legal/:doc' },
   { web: '/u/:username', app: '/members/:username' },
+  { web: '/members/:id', app: '/members/:id' },
 ];
 
 /** Never claimed by the app, even if a rule above would match. */

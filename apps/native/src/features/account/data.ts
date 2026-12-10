@@ -136,7 +136,13 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
       key: 'notifications',
       items: [{ key: 'notifications', icon: 'notifications-outline', app: '/account/notifications' }],
     },
-    { key: 'nearby', items: [{ key: 'nearby', icon: 'location-outline', app: '/nearby' }] },
+    {
+      key: 'nearby',
+      items: [
+        { key: 'friends', icon: 'people-outline', app: '/account/friends' },
+        { key: 'nearby', icon: 'location-outline', app: '/nearby' },
+      ],
+    },
     {
       key: 'host',
       items: [
@@ -148,7 +154,7 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
     {
       key: 'profile',
       items: [
-        ...(user?.username ? [{ key: 'publicProfile', icon: 'id-card-outline', web: `/u/${encodeURIComponent(user.username)}` }] : []),
+        ...(user?.username ? [{ key: 'publicProfile', icon: 'id-card-outline', app: `/members/${encodeURIComponent(user.username)}` }] : []),
         { key: 'editProfile', icon: 'create-outline', app: '/account/profile' },
         { key: 'privacy', icon: 'shield-checkmark-outline', web: '/account/profile#privacy' },
         { key: 'settings', icon: 'settings-outline', app: '/account/settings' },

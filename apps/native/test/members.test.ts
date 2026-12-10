@@ -1,7 +1,9 @@
 import type { Relationship } from '@enhakkore/api-client';
 import en from '../src/core/i18n/locales/en.json';
 import sw from '../src/core/i18n/locales/sw.json';
-import { canOpenChat, followLabelKey, friendState, memberPath } from '../src/features/members/data';
+import { ApiError } from '@enhakkore/api-client';
+import { api } from '../src/core/api';
+import { FRIENDS_TABS, canOpenChat, followLabelKey, friendState, loadMember, memberPath, personLine } from '../src/features/members/data';
 
 const base: Relationship = { following: false, followsYou: false, friend: false, friendRequest: null, blocked: false, canMessage: false, conversation: null } as Relationship;
 
@@ -32,5 +34,32 @@ describe('member profile', () => {
 
   test('every member text exists in English and Swahili', () => {
     expect(Object.keys(sw.member).sort()).toEqual(Object.keys(en.member).sort());
+  });
+
+  test('second line shows username and place', () => {
+    expect(personLine({ username: 'amani', city: 'Arusha', country: 'TZ' })).toBe('@amani · Arusha');
+    expect(personLine({ username: null, city: null, country: 'TZ' })).toBe('TZ');
+    expect(personLine({ username: null, city: null })).toBe('');
+  });
+
+  test('a member id (from follower notifications) falls back to the signed-in lookup', async () => {
+    const card = { name: 'Amani', username: 'amani', avatarUrl: null, coverImage: null, country: null, city: null, headline: null, bio: null, interests: [], memberSince: '2026-01-01' };
+    const byUsername = jest.spyOn(api.members, 'card').mockRejectedValue(new ApiError(404, 'not_found', 'That profile is not available.'));
+    const byId = jest.spyOn(api.members, 'byId').mockResolvedValue({ ...card, id: 'cm1' });
+    await expect(loadMember('cm1', true)).resolves.toMatchObject({ id: 'cm1' });
+    expect(byId).toHaveBeenCalledWith('cm1');
+    byId.mockClear();
+    await expect(loadMember('cm1', false)).rejects.toBeInstanceOf(ApiError);
+    expect(byId).not.toHaveBeenCalled();
+    byUsername.mockRestore();
+    byId.mockRestore();
+  });
+
+  test('friends tabs have English and Swahili names', () => {
+    for (const tab of FRIENDS_TABS) {
+      expect(en.friends.tab[tab]).toBeTruthy();
+      expect(sw.friends.tab[tab]).toBeTruthy();
+    }
+    expect(Object.keys(sw.friends).sort()).toEqual(Object.keys(en.friends).sort());
   });
 });
