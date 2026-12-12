@@ -304,7 +304,7 @@ votingAdmin.get(
   requirePermission('voting.view'),
   route(async (_req, res) => {
     const rows = await prisma.votingCampaign.findMany({ orderBy: [{ createdAt: 'desc' }], include: { country: { select: { name: true, code: true } }, _count: { select: { candidates: true, votes: true } } } });
-    res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, organiserName: c.organiserName, category: c.category, status: c.status, phase: phaseOf(c), opensAt: c.opensAt, closesAt: c.closesAt, country: c.country, candidates: c._count.candidates, votes: c._count.votes, verifiedAt: c.verifiedAt, resultsPublishedAt: c.resultsPublishedAt, featured: c.featured })) });
+    res.json({ items: rows.map((c) => ({ id: c.id, slug: c.slug, title: c.title, coverImage: c.coverImage, organiserName: c.organiserName, category: c.category, status: c.status, phase: phaseOf(c), opensAt: c.opensAt, closesAt: c.closesAt, country: c.country, candidates: c._count.candidates, votes: c._count.votes, verifiedAt: c.verifiedAt, resultsPublishedAt: c.resultsPublishedAt, featured: c.featured })) });
   }),
 );
 

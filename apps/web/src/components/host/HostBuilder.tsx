@@ -20,6 +20,7 @@ import { ApiError, api } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
+import { AutoText, CoverProgress, DAY_NAMES, DayStrip, Field, INK, MONTHS, Row, Segmented, Sheet, Toggle, addMinutes, hours, input, nice, pad, pill, shrink, textarea, ymd } from '@/components/ui/canvas';
 
 /* ==========================================================================
    Universal Hosting Builder — creation canvas
@@ -47,8 +48,6 @@ interface Place { cityId: string; cityName: string; countryId: string; venue: st
 interface ManagedGroup { id: string; name: string; role: string }
 
 const DAYS = [['Mon', 1], ['Tue', 2], ['Wed', 3], ['Thu', 4], ['Fri', 5], ['Sat', 6], ['Sun', 0]] as const;
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const LOCAL_KEY = 'enh.host.local.v1';
 const PLACES_KEY = 'enh.host.places';
 
@@ -94,41 +93,11 @@ type SetForm = <K extends keyof Form>(key: K, value: Form[K]) => void;
 type SheetId = 'kind' | 'when' | 'where' | 'join' | 'host' | 'media' | 'requirements' | 'options' | 'tags' | 'trip' | 'add' | `field:${string}`;
 
 /* ------------------------------ Small styles ------------------------------ */
-const INK = 'text-[#101828]';
-const input = 'h-12 w-full rounded-xl border border-[#e4e7ec] bg-white px-3.5 text-[0.95rem] text-[#101828] outline-none transition placeholder:text-[#98a2b3] focus:border-[#101828] focus:ring-4 focus:ring-[#101828]/5';
-const textarea = `${input} h-auto min-h-[5.5rem] py-3`;
-const pill = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full px-3.5 text-[0.85rem] font-semibold transition active:scale-[0.97] ${on ? 'bg-[#101828] text-white' : 'bg-[#f2f4f7] text-[#344054] hover:bg-[#e9ecf1]'}`;
-
-const pad = (n: number) => String(n).padStart(2, '0');
-const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const nice = (date: string) => { if (!date) return ''; const d = new Date(`${date}T12:00:00`); return `${DAY_NAMES[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-const addMinutes = (time: string, minutes: number) => { const [h, m] = time.split(':').map(Number); const t = ((h * 60 + m + minutes) % 1440 + 1440) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; };
-const hours = (minutes: number) => (minutes % 60 === 0 ? `${minutes / 60} h` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`);
-
 function readLocal<T>(key: string, fallback: T): T {
   try { const raw = window.localStorage.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
 }
 function writeLocal(key: string, value: unknown) {
   try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode */ }
-}
-
-/** Phones take 4000 px photos; send at most 1600 px. Falls back to the original (e.g. HEIC, which the server converts). */
-async function shrink(file: File): Promise<File> {
-  if (!file.type.startsWith('image/') || file.type === 'image/gif' || file.size < 350_000) return file;
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-    if (!blob || blob.size >= file.size) return file;
-    return new File([blob], `${file.name.replace(/\.[^.]+$/, '') || 'cover'}.jpg`, { type: 'image/jpeg' });
-  } catch {
-    return file;
-  }
 }
 
 function fieldSummary(fd: HostField, value: unknown): string {
@@ -896,133 +865,6 @@ export function HostBuilder() {
 
 function Page({ children }: { children: React.ReactNode }) {
   return <div className="min-h-[100dvh] bg-white">{children}</div>;
-}
-
-function CoverProgress({ cover, onRetry }: { cover: { progress: number; error: string | null }; onRetry: () => void }) {
-  return (
-    <span className="absolute inset-0 grid place-items-center bg-white/85 p-4 text-center backdrop-blur-sm" onClick={(e) => e.stopPropagation()}>
-      {cover.error ? (
-        <span>
-          <span className="block text-[0.88rem] font-semibold text-[#b42318]">{cover.error}</span>
-          <span role="button" tabIndex={0} onClick={onRetry} onKeyDown={(e) => e.key === 'Enter' && onRetry()} className="mt-2 inline-flex h-10 items-center rounded-full bg-[#101828] px-4 text-[0.82rem] font-semibold text-white">Try again</span>
-        </span>
-      ) : (
-        <span className="w-2/3">
-          <span className={`block text-[0.85rem] font-semibold ${INK}`}>Uploading… {Math.round(cover.progress * 100)}%</span>
-          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#eaecf0]"><span className="block h-full rounded-full bg-[#101828] transition-all" style={{ width: `${Math.max(4, cover.progress * 100)}%` }} /></span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-function AutoText({ value, onChange, placeholder, className, maxLength, ariaLabel, refEl, testId }: { value: string; onChange: (v: string) => void; placeholder: string; className: string; maxLength: number; ariaLabel: string; refEl: React.RefObject<HTMLTextAreaElement | null>; testId: string }) {
-  useEffect(() => {
-    const el = refEl.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = `${el.scrollHeight}px`;
-  }, [value, refEl]);
-  return <textarea ref={refEl} rows={1} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={maxLength} aria-label={ariaLabel} className={className} data-testid={testId} />;
-}
-
-function Row({ icon, title, empty, sub, onClick, badge, testId }: { icon: string; title: string; empty?: string; sub?: string; onClick: () => void; badge?: string; testId?: string }) {
-  const filled = !!title;
-  return (
-    <li>
-      <button type="button" onClick={onClick} data-testid={testId} className="flex min-h-[4rem] w-full items-center gap-3.5 py-3 text-left">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f2f4f7] text-[1.05rem] text-[#344054]" aria-hidden>{icon}</span>
-        <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[0.95rem] font-semibold ${filled ? INK : 'text-[#475467]'}`}>{filled ? title : empty}</span>
-          {sub && <span className="block truncate text-[0.8rem] text-[#667085]">{sub}</span>}
-        </span>
-        {badge && <span className="shrink-0 rounded-full bg-[#fef0c7] px-2 py-0.5 text-[0.68rem] font-semibold text-[#93370d]">{badge}</span>}
-        <span className="text-[#98a2b3]" aria-hidden>›</span>
-      </button>
-    </li>
-  );
-}
-
-function Sheet({ title, onClose, children, footer }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode }) {
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', key);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', key); document.body.style.overflow = overflow; };
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title} data-testid="host-sheet">
-      <div className="absolute inset-0 bg-[#101828]/45" onClick={onClose} style={{ animation: 'hbIn .18s ease-out' }} />
-      <div className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[22px] bg-white shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[22px] max-md:[animation:hbUp_.24s_cubic-bezier(.2,.8,.2,1)] md:[animation:hbSide_.24s_cubic-bezier(.2,.8,.2,1)]">
-        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#d0d5dd] md:hidden" aria-hidden />
-        <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-3">
-          <h2 className={`text-[1.1rem] font-bold ${INK}`}>{title}</h2>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-[#667085] hover:bg-[#f2f4f7]" aria-label="Close">✕</button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">{children}</div>
-        <div className="shrink-0 border-t border-[#f2f4f7] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-          {footer ?? <button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">Done</button>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: React.ReactNode }) {
-  return (
-    <label className="grid gap-1.5">
-      <span className={`text-[0.85rem] font-semibold ${INK}`}>{label}</span>
-      {children}
-      {hint && <span className="text-[0.78rem] text-[#667085]">{hint}</span>}
-      {error && <span className="text-[0.78rem] font-semibold text-[#b42318]">{error}</span>}
-    </label>
-  );
-}
-
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex rounded-full bg-[#f2f4f7] p-1" role="radiogroup">
-      {options.map(([v, label]) => (
-        <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`h-10 min-w-0 flex-1 truncate rounded-full px-2 text-[0.82rem] font-semibold transition ${value === v ? 'bg-white text-[#101828] shadow-sm' : 'text-[#667085]'}`}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
-function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center gap-3 text-left">
-      <span className="min-w-0 flex-1"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{label}</span>{hint && <span className="block text-[0.78rem] text-[#667085]">{hint}</span>}</span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#0b1f3a]' : 'bg-[#d0d5dd]'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.4rem]' : 'left-0.5'}`} /></span>
-    </button>
-  );
-}
-
-function DayStrip({ value, onPick, from, label }: { value: string; onPick: (d: string) => void; from?: string; label: string }) {
-  const days = useMemo(() => {
-    const start = from ? new Date(`${from}T12:00:00`) : new Date();
-    return Array.from({ length: 45 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return d; });
-  }, [from]);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' }); }, []);
-  return (
-    <div ref={ref} className="no-scrollbar -mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1" role="group" aria-label={label}>
-      {days.map((d, i) => {
-        const key = ymd(d);
-        const on = key === value;
-        return (
-          <button key={key} type="button" aria-pressed={on} aria-label={nice(key)} onClick={() => onPick(key)}
-            className={`flex h-[4.25rem] w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-2xl transition ${on ? 'bg-[#101828] text-white' : 'bg-[#f2f4f7] text-[#344054]'}`}>
-            <span className={`text-[0.68rem] font-semibold ${on ? 'text-white/70' : 'text-[#667085]'}`}>{i === 0 && !from ? 'Today' : DAY_NAMES[d.getDay()]}</span>
-            <span className="text-[1.1rem] font-bold leading-tight">{d.getDate()}</span>
-            <span className={`text-[0.62rem] ${on ? 'text-white/70' : 'text-[#98a2b3]'}`}>{MONTHS[d.getMonth()]}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 const TIMES = ['06:00', '07:00', '09:00', '12:00', '15:00', '17:00', '18:00', '19:00', '20:00', '21:00'];
