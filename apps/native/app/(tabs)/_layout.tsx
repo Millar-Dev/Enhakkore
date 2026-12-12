@@ -5,6 +5,7 @@ import { Pressable, Text, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePrefetchPredictions } from '@/features/predictions/data';
 import { usePrefetchTrips } from '@/features/travel/data';
+import { useWarmTabs } from '@/features/warmup';
 import { useTheme } from '@/ui';
 import { ChatsIcon, CompassIcon, HeartIcon, PinIcon, PlaneIcon, TargetIcon } from '@/ui/TabIcons';
 
@@ -28,6 +29,7 @@ export default function TabsLayout() {
   const insets = useSafeAreaInsets();
   usePrefetchTrips();
   usePrefetchPredictions();
+  useWarmTabs();
   // As on the website: 10px labels, 9px and tighter on narrow phones, so all six names fit.
   const { width } = useWindowDimensions();
   const labelSize = width < 390 ? 9 : 10;

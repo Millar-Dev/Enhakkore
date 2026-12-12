@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { GamingCommunityCard, GamingGameTile, GamingGuildCard, GamingLeaderRow, GamingMatchCard, GamingSessionCard, GamingTournamentCard } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
@@ -39,7 +40,7 @@ function Thumb({ uri, size = 56, round }: { uri: string | null | undefined; size
   const t = useTheme();
   const src = absolute(uri);
   return src ? (
-    <Image source={{ uri: src }} style={{ width: size, height: size, borderRadius: round ? size / 2 : 12 }} contentFit="cover" accessibilityIgnoresInvertColors />
+    <Image source={{ uri: sized(src, size) }} style={{ width: size, height: size, borderRadius: round ? size / 2 : 12 }} contentFit="cover" accessibilityIgnoresInvertColors />
   ) : (
     <View style={{ width: size, height: size, borderRadius: round ? size / 2 : 12, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
       <Ionicons name="game-controller-outline" size={size * 0.45} color="#f3d48a" />

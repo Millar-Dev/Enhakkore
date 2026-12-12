@@ -1,5 +1,6 @@
 import type { TripListing } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState, type ReactElement } from 'react';
@@ -106,7 +107,7 @@ function TripCard({ trip, locale }: { trip: TripListing; locale: string }) {
       style={({ pressed }) => ({ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
     >
       <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceRaised }}>
-        {trip.heroImage ? <Image source={{ uri: trip.heroImage }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
+        {trip.heroImage ? <Image source={{ uri: sized(trip.heroImage, 430) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
         <Badge label={trip.isPast ? tr('travel.completedTrip') : tr('travel.groupTrip')} style={{ position: 'absolute', left: 12, top: 12 }} />
       </View>
       <View style={{ padding: t.space[4], gap: 6 }}>

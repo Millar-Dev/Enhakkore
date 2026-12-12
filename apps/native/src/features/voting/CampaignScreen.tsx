@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@enhakkore/api-client';
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -280,7 +281,7 @@ function Avatar({ c, size }: { c: Candidate; size: number }) {
   const t = useTheme();
   return (
     <View style={{ width: size, height: size, borderRadius: size / 4, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-      {c.photo ? <Image source={{ uri: c.photo }} style={{ width: size, height: size }} contentFit="cover" recyclingKey={c.id} /> : <Text weight="bold" tone="muted" style={{ fontSize: size / 2.6 }}>{c.name.slice(0, 1)}</Text>}
+      {c.photo ? <Image source={{ uri: sized(c.photo, size) }} style={{ width: size, height: size }} contentFit="cover" recyclingKey={c.id} /> : <Text weight="bold" tone="muted" style={{ fontSize: size / 2.6 }}>{c.name.slice(0, 1)}</Text>}
     </View>
   );
 }

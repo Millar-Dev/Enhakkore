@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { CommunityDetail } from '@enhakkore/api-client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -177,7 +178,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
     <View style={{ flex: 1, backgroundColor: t.colors.background }} testID="community-page">
       <ScrollView refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />} contentContainerStyle={{ paddingBottom: t.space[8] }} keyboardShouldPersistTaps="handled">
         <View style={{ width, height: width * 0.56, backgroundColor: t.colors.header }}>
-          {cover ? <Image source={{ uri: cover }} style={{ width, height: width * 0.56 }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
+          {cover ? <Image source={{ uri: sized(cover, width) }} style={{ width, height: width * 0.56 }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors /> : null}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
             {back}
             {circle('share-outline', tr('community.invite'), share)}
@@ -186,7 +187,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
 
         <View style={{ marginTop: -16, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: t.colors.background, padding: t.space[4], paddingTop: t.space[5], gap: t.space[3] }}>
           <OfflineBanner />
-          {logo ? <Image source={{ uri: logo }} style={{ width: 72, height: 72, borderRadius: 16, marginTop: -52, borderWidth: 3, borderColor: t.colors.background, backgroundColor: t.colors.surface }} contentFit="cover" /> : null}
+          {logo ? <Image source={{ uri: sized(logo, 72) }} style={{ width: 72, height: 72, borderRadius: 16, marginTop: -52, borderWidth: 3, borderColor: t.colors.background, backgroundColor: t.colors.surface }} contentFit="cover" /> : null}
           {data.parent ? (
             <Pressable onPress={() => openTile(data.parent!.href)} accessibilityRole="link">
               <Text tone="muted" weight="semibold">{tr('community.partOf', { name: data.parent.name })}</Text>
@@ -279,7 +280,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
                 {data.activities.map((a) => (
                   <Pressable key={a.id} onPress={() => void openLink(`${WEBSITE_URL}${a.href}`, router)} accessibilityRole="link" style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
                     <View style={{ width: 88, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                      {a.image ? <Image source={{ uri: absolute(a.image)! }} style={{ width: 88, height: 72 }} contentFit="cover" /> : null}
+                      {a.image ? <Image source={{ uri: sized(absolute(a.image)!, 88) }} style={{ width: 88, height: 72 }} contentFit="cover" /> : null}
                     </View>
                     <View style={{ flex: 1, gap: 2 }}>
                       <Text weight="bold" numberOfLines={2}>{a.title}</Text>
@@ -338,7 +339,7 @@ function GroupRow({ g, joining, onJoin, onOpen }: { g: Group; joining: boolean; 
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
       <Pressable onPress={onOpen} accessibilityRole="link" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <View style={{ width: 52, height: 52, borderRadius: 14, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-          {logo ? <Image source={{ uri: logo }} style={{ width: 52, height: 52 }} contentFit="cover" /> : <Ionicons name="people-outline" size={24} color={t.colors.textMuted} />}
+          {logo ? <Image source={{ uri: sized(logo, 52) }} style={{ width: 52, height: 52 }} contentFit="cover" /> : <Ionicons name="people-outline" size={24} color={t.colors.textMuted} />}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text weight="bold" numberOfLines={1}>{g.official ? `${g.name} ✓` : g.name}</Text>

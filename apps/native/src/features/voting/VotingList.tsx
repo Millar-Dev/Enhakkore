@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -78,7 +79,7 @@ function CampaignRow({ c }: { c: CampaignCard }) {
   return (
     <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 20, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
       <View style={{ aspectRatio: 2.2, backgroundColor: '#0b1f3a', alignItems: 'center', justifyContent: 'center' }}>
-        {c.coverImage ? <Image source={{ uri: c.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 40 }}>🗳️</Text>}
+        {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 430) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 40 }}>🗳️</Text>}
         <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.bg }}>
           <Text variant="caption" weight="bold" style={{ color: colors.fg }}>{tr(`voting.phase.${c.phase}`)}</Text>
         </View>

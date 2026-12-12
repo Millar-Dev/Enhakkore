@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -100,7 +101,7 @@ export function BookingCard({ image, title, lines, state, tone, note, onPress, t
   const body = (
     <Card style={{ padding: 0, overflow: 'hidden' }}>
       <View style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3] }}>
-        {uri ? <Image source={{ uri }} style={{ width: 72, height: 72, borderRadius: 10, backgroundColor: t.colors.border }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
+        {uri ? <Image source={{ uri: sized(uri, 72) }} style={{ width: 72, height: 72, borderRadius: 10, backgroundColor: t.colors.border }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
         <View style={{ flex: 1, gap: 3 }}>
           <Text weight="semibold" numberOfLines={2}>{title}</Text>
           {lines.filter(Boolean).map((line, i) => (

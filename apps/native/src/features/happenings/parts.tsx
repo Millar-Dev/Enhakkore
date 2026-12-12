@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ReportTarget, SaveType } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,7 @@ export function Hero({ image, title, shareUrl, save }: { image: string | null; t
   );
   return (
     <View style={{ width, height: width * 0.66, backgroundColor: t.colors.header }}>
-      {image ? <Image source={{ uri: image }} style={{ width, height: width * 0.66 }} contentFit="cover" transition={150} accessibilityLabel={title} /> : null}
+      {image ? <Image source={{ uri: sized(image, width) }} style={{ width, height: width * 0.66 }} contentFit="cover" transition={150} accessibilityLabel={title} /> : null}
       <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', gap: t.space[2], paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
         {circle('chevron-back', tr('common.back'), () => (router.canGoBack() ? router.back() : router.replace('/')))}
         <View style={{ flex: 1 }} />

@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { PlaceSection } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -149,7 +150,7 @@ export function ExperiencesScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
             {reel.map((r) => (
               <Pressable key={r.key} onPress={() => r.slug && openPlace(r.slug, r.video ? 'media' : undefined)} disabled={!r.slug} accessibilityRole="link" accessibilityLabel={r.label} style={{ width: 150, aspectRatio: 16 / 10.5, borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                {r.image ? <Image source={{ uri: r.image }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text>📍</Text></View>}
+                {r.image ? <Image source={{ uri: sized(r.image, 150) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text>📍</Text></View>}
                 {r.video ? (
                   <View style={{ position: 'absolute', right: 8, top: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: 2, borderColor: 'white', alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="play" size={13} color="white" />
@@ -228,7 +229,7 @@ function FeaturedCard({ place, width }: { place: PlaceCard; width: number }) {
   const { t: tr } = useTranslation();
   return (
     <Pressable onPress={() => openPlace(place.slug)} accessibilityRole="link" accessibilityLabel={[place.name, place.category, place.where].filter(Boolean).join('. ')} testID="xp-card" style={{ width, aspectRatio: 16 / 8.4, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1b1b22' }}>
-      {place.image ? <Image source={{ uri: place.image }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
+      {place.image ? <Image source={{ uri: sized(place.image, width) }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: '35%', backgroundColor: 'rgba(0,0,0,0.45)' }} />
       {place.sponsored ? <Badge label={tr('xp.paid')} gold style={{ position: 'absolute', left: 12, top: 12 }} /> : null}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], gap: 4 }}>
@@ -257,7 +258,7 @@ function Tile({ place, width }: { place: PlaceCard; width: number }) {
   return (
     <Pressable onPress={() => openPlace(place.slug)} accessibilityRole="link" accessibilityLabel={[place.name, place.category, place.where].filter(Boolean).join('. ')} testID="xp-card" style={({ pressed }) => ({ width, opacity: pressed ? 0.85 : 1 })}>
       <View style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-        {place.image ? <Image source={{ uri: place.image }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text variant="title">📍</Text></View>}
+        {place.image ? <Image source={{ uri: sized(place.image, width) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text variant="title">📍</Text></View>}
         <View style={{ position: 'absolute', left: 6, top: 6, gap: 4 }}>
           {place.visitedAt ? <Badge label={`★ ${tr('xp.visited')}`} /> : null}
           {place.sponsored ? <Badge label={tr('xp.paid')} gold /> : null}

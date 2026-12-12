@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -133,7 +134,7 @@ export function HostHomeScreen() {
               return (
                 <Pressable key={d.id} onPress={() => router.push({ pathname: '/host/new', params: { draft: d.id } } as never)} onLongPress={() => remove(d)} accessibilityRole="button" accessibilityHint={tr('host.home.draftHint')} testID={`host-draft-${d.id}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                   <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>
-                    {d.data.coverImage ? <Image source={{ uri: d.data.coverImage }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>{opt?.icon ?? '📝'}</Text>}
+                    {d.data.coverImage ? <Image source={{ uri: sized(d.data.coverImage, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : <Text style={{ fontSize: 20 }}>{opt?.icon ?? '📝'}</Text>}
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text weight="semibold" numberOfLines={1}>{d.title || tr('host.untitled')}</Text>
@@ -156,7 +157,7 @@ export function HostHomeScreen() {
             mine.data.map((m) => (
               <Pressable key={`${m.type}-${m.id}`} onPress={() => router.push(m.url as never)} accessibilityRole="link" testID={`host-mine-${m.slug}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: t.space[3], borderRadius: 18, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border }}>
                 <View style={{ width: 44, height: 44, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                  {m.image ? <Image source={{ uri: m.image }} style={{ width: 44, height: 44 }} contentFit="cover" /> : null}
+                  {m.image ? <Image source={{ uri: sized(m.image, 44) }} style={{ width: 44, height: 44 }} contentFit="cover" /> : null}
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text weight="semibold" numberOfLines={1}>{m.title}</Text>

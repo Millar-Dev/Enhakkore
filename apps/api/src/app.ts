@@ -3,6 +3,7 @@ import compression from 'compression';
 import cors from 'cors';
 import { contentTypeOf } from './services/storage/db';
 import { readStored } from './services/storage/local';
+import { fileCache, resizeTo, sizedWidth, type CachedFile } from './services/storage/sized';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -48,6 +49,27 @@ export function createApp() {
   // the public half is served this way; verification documents live in a
   // separate directory that is never mounted, and are released one request at a
   // time by a route that checks who is asking.
+  // Smaller copies for cards and lists (`?w=640`), served before the full-size files.
+  app.get('/uploads/*', async (req, res, next) => {
+    try {
+      const rel = decodeURIComponent(req.path.replace(/^\/uploads\//, ''));
+      const width = sizedWidth(req.query.w, rel);
+      if (!width) return next();
+      const key = `${rel}@${width}`;
+      let file = fileCache.get(key);
+      if (!file) {
+        const original = await readOriginal(rel);
+        if (!original) return next();
+        file = await resizeTo(original.bytes, width);
+        fileCache.set(key, file);
+      }
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.type(file.contentType);
+      res.send(file.bytes);
+    } catch (error) {
+      next(error);
+    }
+  });
   if (env.storage.provider === 'local') {
     const publicDir = `${env.storage.localDir}/public`;
     fs.mkdirSync(publicDir, { recursive: true });
@@ -58,10 +80,10 @@ export function createApp() {
   app.get('/uploads/*', async (req, res, next) => {
     try {
       const rel = decodeURIComponent(req.path.replace(/^\/uploads\//, ''));
-      const stored = await readStored(`public/${rel}`);
+      const stored = await readOriginal(rel);
       if (!stored) return next();
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-      res.type(stored.contentType || contentTypeOf(rel.split('.').pop() ?? ''));
+      res.type(stored.contentType);
       res.send(stored.bytes);
     } catch (error) {
       next(error);
@@ -88,4 +110,18 @@ export function createApp() {
   app.use(errorHandler);
 
   return app;
+}
+
+/**
+ * A public upload's full-size bytes: from memory when recently served, else
+ * from disk or the database copy (kept in memory for the next request).
+ */
+async function readOriginal(rel: string): Promise<CachedFile | null> {
+  const cached = fileCache.get(rel);
+  if (cached) return cached;
+  const stored = await readStored(`public/${rel}`);
+  if (!stored) return null;
+  const file = { bytes: stored.bytes, contentType: stored.contentType || contentTypeOf(rel.split('.').pop() ?? '') };
+  fileCache.set(rel, file);
+  return file;
 }

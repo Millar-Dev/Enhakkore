@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ExploreCard } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { useTranslation } from 'react-i18next';
 import { Pressable, View } from 'react-native';
 import { Text, useTheme } from '@/ui';
@@ -53,7 +54,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
       >
         <View style={{ width: 84, height: 92, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {card.image ? (
-            <Image source={{ uri: card.image }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
+            <Image source={{ uri: sized(card.image, 84) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
           ) : (
             <Text variant="title" weight="bold" style={{ color: t.colors.highlight }} accessible={false}>
               {(category || card.title).trim().charAt(0).toUpperCase()}

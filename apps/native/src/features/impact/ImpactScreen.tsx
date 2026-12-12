@@ -1,5 +1,6 @@
 import type { ImpactProject } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
+import { sized } from '@/core/images';
 import { router } from 'expo-router';
 import { type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -139,7 +140,7 @@ function ProjectCard({ project }: { project: ImpactProject }) {
       style={({ pressed }) => ({ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
     >
       <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceRaised }}>
-        {image ? <Image source={{ uri: image }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
+        {image ? <Image source={{ uri: sized(image, 430) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
         <Badge label={done ? tr('impact.completed') : tr(`impact.category.${project.category}`, { defaultValue: tr('impact.category.COMMUNITY') })} style={{ position: 'absolute', left: 12, top: 12 }} />
       </View>
       <View style={{ padding: t.space[4], gap: 6 }}>
