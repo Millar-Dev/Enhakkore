@@ -16,6 +16,8 @@ import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
 import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, usePrefetchTabs, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
+import { HostBanner } from '../host/HostBanner';
+import { VotingList } from '../voting/VotingList';
 
 /**
  * Explore — the app's first screen, matching the website's Explore:
@@ -28,6 +30,7 @@ export function ExploreScreen() {
   const { status } = useSession();
   const [tab, setTab] = useState<ExploreTab>('activities');
   const [view, setView] = useState<'discover' | 'upcoming' | 'recaps'>('discover');
+  const [eventsView, setEventsView] = useState<'all' | 'voting'>('all');
   const [country, setCountry] = useState(savedCountry);
   const [cat, setCat] = useState('');
   const [search, setSearch] = useState('');
@@ -49,6 +52,7 @@ export function ExploreScreen() {
     [tab, country, cat, filters, q, view],
   );
   const showRecaps = tab === 'activities' && view === 'recaps';
+  const showVoting = tab === 'events' && eventsView === 'voting';
   const explore = useExplore(query);
   usePrefetchTabs(country);
   const pull = usePullRefresh(explore.refetch);
@@ -152,8 +156,12 @@ export function ExploreScreen() {
       {tab === 'activities' ? (
         <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming' | 'recaps')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, { key: 'recaps', label: tr('recaps.title') }]} />
       ) : null}
+      {tab === 'events' ? (
+        <Chips label={tr('explore.tabs.events')} selected={eventsView} onSelect={(v) => setEventsView(v as 'all' | 'voting')} items={[{ key: 'all', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }]} />
+      ) : null}
+      {tab !== 'communities' && !showVoting && !showRecaps ? <HostBanner kind={tab === 'events' ? 'event' : 'activity'} /> : null}
 
-      {showRecaps ? null : (
+      {showRecaps || showVoting ? null : (
       <Chips
         label={tr('explore.category')}
         selected={cat}
@@ -167,7 +175,7 @@ export function ExploreScreen() {
           {[q ? tr('explore.resultsFor', { q }) : '', filters.city ? tr('explore.inCity', { city: filters.city }) : ''].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
-      {first && items.length && !showRecaps ? (
+      {first && items.length && !showRecaps && !showVoting ? (
         <Text variant="caption" weight="semibold" tone="muted" testID="explore-count">
           {`${first.total} ${noun} · ${countryName}`}
         </Text>
@@ -197,6 +205,8 @@ export function ExploreScreen() {
       <OfflineBanner />
       {showRecaps ? (
         <RecapFeed header={header} />
+      ) : showVoting ? (
+        <VotingList header={header} q={q} country={country} />
       ) : (
       <FlatList
         data={items}

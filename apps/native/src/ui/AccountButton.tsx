@@ -24,13 +24,13 @@ export function AccountButton() {
 }
 
 /** Back to the previous screen, or to Explore when opened from a link. */
-export function BackButton() {
+export function BackButton({ onPress }: { onPress?: () => void } = {}) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   return (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+      onPress={onPress ?? (() => (router.canGoBack() ? router.back() : router.replace('/')))}
       accessibilityRole="button"
       accessibilityLabel={t('common.back')}
       testID="back-button"

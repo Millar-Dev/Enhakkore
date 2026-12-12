@@ -9,6 +9,9 @@ describe('incoming links (A7)', () => {
   test('website addresses for screens the app has open those screens', () => {
     expect(resolveIncoming('https://theenhakkore.com/')).toBe('/');
     expect(resolveIncoming('https://www.theenhakkore.com/chats')).toBe('/chats');
+    expect(resolveIncoming('https://www.theenhakkore.com/host')).toBe('/host');
+    expect(resolveIncoming('https://theenhakkore.com/voting/miss-dar-2026')).toBe('/voting/miss-dar-2026');
+    expect(resolveIncoming('enhakkore://voting/miss-dar-2026')).toBe('/voting/miss-dar-2026');
     expect(resolveIncoming('https://theenhakkore.com/experiences?x=1')).toBe('/experiences');
   });
 
