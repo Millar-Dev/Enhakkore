@@ -56,6 +56,7 @@ const config: ExpoConfig = {
         'PhoneNumber',
         'PreciseLocation',
         'EmailsOrTextMessages',
+        'PhotosorVideos',
         'OtherUserContent',
         'UserID',
         'OtherDataTypes',
@@ -82,7 +83,7 @@ const config: ExpoConfig = {
     // Only what the built features use, each with its own explanation.
     // Location is for Nearby while the app is open; background location is blocked.
     permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
-    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION'],
+    blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.WRITE_EXTERNAL_STORAGE'],
   },
   plugins: [
     'expo-router',
@@ -93,6 +94,15 @@ const config: ExpoConfig = {
     'expo-status-bar',
     'expo-image',
     'expo-web-browser',
+    // Recaps: photos and videos are chosen from the library only. No camera, no microphone.
+    [
+      'expo-image-picker',
+      {
+        photosPermission: 'Choose photos and short videos to share in an activity recap.',
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
     // Chat history kept on the phone is encrypted (SQLCipher); the key lives in the Keychain/Keystore.
     ['expo-sqlite', { useSQLCipher: true }],
     // Nearby, only while the app is open: no background location, no foreground service.

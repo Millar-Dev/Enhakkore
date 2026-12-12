@@ -1020,7 +1020,6 @@
     "title": "Kumbukumbu",
     "one": "Kumbukumbu",
     "share": "Shiriki kumbukumbu",
-    "shareOnWeb": "Hufungua shughuli kwenye tovuti, ambapo unachagua picha na video fupi.",
     "attendedLater": "“Alihudhuria” huonekana mwandaaji akithibitisha ulikuwepo au pasi yako ikiskaniwa.",
     "attended": "Alihudhuria",
     "attendedHint": "Mahudhurio yamethibitishwa kwa kuskani pasi au na mwandaaji",
@@ -1047,6 +1046,26 @@
       "minutes": "dk {{count}}",
       "hours": "saa {{count}}",
       "days": "siku {{count}}"
+    },
+    "compose": {
+      "add": "Ongeza",
+      "caption": "Ilikuwaje?",
+      "shareToCommunity": "Onyesha pia kwenye jumuiya ya shughuli hii",
+      "post": "Tuma kumbukumbu",
+      "uploading": "Inapakia…",
+      "limits": "Hadi picha na video fupi {{items}}, kati yake video {{videos}}, MB 50 kila moja.",
+      "someFailed": "Baadhi ya faili hazikupakiwa. Gusa moja ujaribu tena, au uiondoe.",
+      "retryOne": "Jaribu kupakia hii tena",
+      "removeOne": "Ondoa",
+      "kept": "Kumbukumbu yako imehifadhiwa hapa, unaweza kujaribu tena.",
+      "notAllowed": "Walioshiriki katika shughuli hii pekee ndio wanaweza kushiriki kumbukumbu.",
+      "rules": "Shiriki picha na video zako mwenyewe tu, na za watu walio radhi kuonekana.",
+      "problem": {
+        "tooMany": "{{name}}: kumbukumbu moja inabeba hadi picha na video {{max}}.",
+        "tooManyVideos": "{{name}}: hadi video {{max}} kwa kumbukumbu moja.",
+        "tooBig": "{{name}} ina zaidi ya MB 50. Ikate iwe klipu fupi.",
+        "badType": "{{name}}: aina hii ya video haiwezi kupakiwa. Tumia MP4 au MOV."
+      }
     }
   },
   "studyGroups": {

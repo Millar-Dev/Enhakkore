@@ -884,6 +884,39 @@ export interface JoinRequest {
   member: { name: string; avatarUrl: string | null; city: string | null };
 }
 
+/** Permission to upload one file: where to send it and the fields to send with it. */
+export interface UploadTicket {
+  provider: 'cloudinary' | 'local';
+  uploadUrl: string;
+  fields: Record<string, string>;
+  assetId: string;
+  maxBytes: number;
+  accept: string[];
+}
+/** What the storage provider replied, reported back so the API can check it. */
+export interface UploadClaim {
+  kind: string;
+  assetId: string;
+  version: string;
+  signature: string;
+  format?: string;
+  bytes?: number;
+}
+export interface StoredUpload {
+  assetId: string;
+  url: string | null;
+  format: string;
+  bytes: number;
+}
+export interface NewRecap {
+  activityId: string;
+  caption: string;
+  media: { url: string; kind: 'IMAGE' | 'VIDEO' }[];
+  shareToCommunity: boolean;
+  /** The same key on a retry keeps one recap, however many times it is sent. */
+  clientKey: string;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -1011,7 +1044,13 @@ export function endpoints(client: ApiClient) {
       removeResource: (slug: string, id: string) => client.delete<{ ok: true }>(`/community/groups/${encodeURIComponent(slug)}/resources/${encodeURIComponent(id)}`),
     },
 
+    /** Uploading a file: ask for a ticket, send the file to the ticket's address, then confirm. */
+    uploads: {
+      ticket: (kind: string, contentType: string, bytes: number) => client.post<UploadTicket>('/uploads/ticket', { kind, contentType, bytes }),
+      confirm: (claim: UploadClaim) => client.post<StoredUpload>('/uploads/confirm', claim),
+    },
     recaps: {
+      create: (input: NewRecap) => client.post<Recap & { replayed?: boolean }>('/recaps', input, { timeoutMs: 60_000 }),
       list: (filter: RecapFilter & { before?: string; limit?: number } = {}) => client.get<RecapPage>(`/recaps${query({ ...filter })}`),
       get: (id: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}`),
       eligibility: (activityId: string) => client.get<{ canPost: boolean; attended: boolean; reason: string | null }>(`/recaps/eligibility/${encodeURIComponent(activityId)}`),

@@ -202,7 +202,7 @@ export function ActivityScreen({ slug }: { slug: string }) {
               </View>
             </Section>
           ) : null}
-          <ActivityRecaps activityId={a.id} webUrl={webUrl} />
+          <ActivityRecaps activityId={a.id} title={a.title} />
           <Pressable onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}` as never)} accessibilityRole="link">
             <Text tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('happening.sessionsOnWeb')}</Text>
           </Pressable>

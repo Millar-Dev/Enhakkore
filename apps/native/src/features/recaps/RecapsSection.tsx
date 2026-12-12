@@ -4,7 +4,6 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, View } from 'react-native';
 import { api } from '@/core/api';
-import { OPEN_ROUTE } from '@/core/links';
 import { Button, Text, useTheme } from '@/ui';
 import { RecapCard } from './RecapCard';
 import { flattenRecaps, useRecaps } from './data';
@@ -37,17 +36,17 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
 /**
  * Recaps on an activity's page. People the server says may post (approved
  * participants, checked-in pass holders, the organiser) get "Share a recap",
- * which opens the website's form to pick photos and videos.
+ * which opens the composer in the app.
  */
-export function ActivityRecaps({ activityId, webUrl }: { activityId: string; webUrl: string }) {
-  const t = useTheme();
+export function ActivityRecaps({ activityId, title }: { activityId: string; title?: string }) {
   const { t: tr } = useTranslation();
   const can = useQuery({ queryKey: ['recaps', 'eligibility', activityId], queryFn: () => api.recaps.eligibility(activityId) });
   const action = can.data?.canPost ? (
-    <View style={{ gap: t.space[1] }}>
-      <Button label={`📸 ${tr('recaps.share')}`} onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}` as never)} testID="recap-start" />
-      <Text variant="caption" tone="muted">{can.data.attended ? tr('recaps.shareOnWeb') : `${tr('recaps.shareOnWeb')} ${tr('recaps.attendedLater')}`}</Text>
-    </View>
+    <Button
+      label={`📸 ${tr('recaps.share')}`}
+      onPress={() => router.push(`/recaps/new?activity=${encodeURIComponent(activityId)}${title ? `&title=${encodeURIComponent(title)}` : ''}` as never)}
+      testID="recap-start"
+    />
   ) : undefined;
   return <RecapsSection filter={{ activity: activityId }} title={tr('recaps.title')} showActivity={false} action={action} />;
 }

@@ -110,9 +110,10 @@ What the app sends to the server (checked in the code):
 | Precise location | Nearby, only after consent, only while the app is open | Optional | One row per member, rounded to about 11 m, deleted after a few minutes; no history. Other members see only a distance band. |
 | Push token, app version, language | When notifications are allowed | Optional | Until sign-out or the token changes |
 | Reports, blocks, follows, volunteer enquiries | When you use them | Optional | Until the account is deleted |
+| Photos and videos | Posting an activity recap: only the files the member picks from their library (photos are resized and sent as JPEG) | Optional | Until the member removes the recap or deletes the account |
 
-Not collected by the app: contacts, photos or files (the app has no upload yet),
-microphone, camera, health, payment details, browsing history, advertising IDs,
+Not collected by the app: contacts, other files, the photo library as a whole
+(only the photos and videos a member picks for a recap), microphone, camera, health, payment details, browsing history, advertising IDs,
 crash or analytics SDKs. No tracking and no ads.
 
 ### Apple: App Privacy ("nutrition label")
@@ -121,19 +122,21 @@ crash or analytics SDKs. No tracking and no ads.
 - **Data linked to you** (purpose: App Functionality only):
   - Contact info: name, email address, phone number.
   - Location: precise location.
-  - User content: emails or text messages (chats), other user content.
+  - User content: emails or text messages (chats), photos or videos (recaps), other user content.
   - Identifiers: user ID.
   - Other data: date of birth.
 - **Data not linked to you:** none.
 
-These match `ios.privacyManifests` in `app.config.ts`. Apple counts some
+These match `ios.privacyManifests` in `app.config.ts` (including
+`PhotosorVideos`, added with recap posting). Apple counts some
 identifiers differently, so the owner may decide the push token is a device ID.
 If so, add `DeviceID` to the manifest and to the label.
 
 ### Google Play: Data safety
 
 - **Collected:** personal info (name, email, phone, user IDs, other info: date of
-  birth); location (precise, optional); messages (other in-app messages); app
+  birth); location (precise, optional); messages (other in-app messages); photos
+  and videos (optional, only those picked for a recap); app
   info (none); device or other IDs (the push token, for notifications).
 - **Shared with third parties:** no. Push messages go through Apple and Google
   push services, which work as service providers, and Play does not count that as

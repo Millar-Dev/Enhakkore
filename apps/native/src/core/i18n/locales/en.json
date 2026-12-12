@@ -1020,7 +1020,6 @@
     "title": "Recaps",
     "one": "Recap",
     "share": "Share a recap",
-    "shareOnWeb": "Opens the activity on the website, where you pick photos and short videos.",
     "attendedLater": "“Attended” appears once the organiser confirms you were there or your pass is checked in.",
     "attended": "Attended",
     "attendedHint": "Attendance verified by check-in or the organiser",
@@ -1047,6 +1046,26 @@
       "minutes": "{{count}}m",
       "hours": "{{count}}h",
       "days": "{{count}}d"
+    },
+    "compose": {
+      "add": "Add",
+      "caption": "How was it?",
+      "shareToCommunity": "Also show in the activity’s community",
+      "post": "Post recap",
+      "uploading": "Uploading…",
+      "limits": "Up to {{items}} photos and short videos, {{videos}} of them videos, 50 MB each.",
+      "someFailed": "Some files did not upload. Tap one to try again, or remove it.",
+      "retryOne": "Try this upload again",
+      "removeOne": "Remove",
+      "kept": "Your recap is kept here, so you can try again.",
+      "notAllowed": "Only people who took part in this activity can share a recap.",
+      "rules": "Share only your own photos and videos, and only of people who are happy to be in them.",
+      "problem": {
+        "tooMany": "{{name}}: a recap holds up to {{max}} photos and videos.",
+        "tooManyVideos": "{{name}}: up to {{max}} videos per recap.",
+        "tooBig": "{{name}} is over 50 MB. Trim it to a short clip.",
+        "badType": "{{name}}: this kind of video cannot be uploaded. Use MP4 or MOV."
+      }
     }
   },
   "studyGroups": {
