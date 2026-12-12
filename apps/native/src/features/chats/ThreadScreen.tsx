@@ -1,10 +1,11 @@
-import type { DirectThread, GroupDetails } from '@enhakkore/api-client';
-import { useQueryClient } from '@tanstack/react-query';
+import type { DirectSummary, DirectThread, GroupDetails, GroupSummary } from '@enhakkore/api-client';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -34,8 +35,10 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
 
   const direct = kind === 'direct' ? (chat.info as DirectThread | null) : null;
   const group = kind === 'group' ? (chat.info as GroupDetails | null) : null;
-  const title = direct?.member.name ?? group?.title ?? '';
-  const image = direct?.member.avatarUrl ?? group?.image ?? null;
+  // Until the chat's details arrive, the header shows what the inbox already knows.
+  const known = useMemo(() => inboxKnows(qc, kind, id), [qc, kind, id]);
+  const title = direct?.member.name ?? group?.title ?? known?.title ?? '';
+  const image = direct?.member.avatarUrl ?? group?.image ?? known?.image ?? null;
   const profilePath = memberPath(direct?.member.username);
   const subtitle = direct ? (direct.member.username ? `@${direct.member.username}` : '') : group ? tr('chats.members', { count: group.memberCount }) : '';
   const pendingRequest = !!direct && direct.requestStatus === 'PENDING' && direct.incomingRequest;
@@ -163,12 +166,18 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         ) : null}
       </View>
 
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         {chat.loading ? (
-          <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          // Fills the space so the type bar stays at the bottom while the chat loads.
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+            <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+          </View>
         ) : (
           <FlatList
             inverted
+            style={{ flex: 1 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
             data={data}
             keyExtractor={(m) => m.id}
             contentContainerStyle={{ padding: t.space[3], gap: 6, flexGrow: 1 }}
@@ -305,4 +314,14 @@ function Bubble({ message: m, showName, locale, onFailed, onActions }: { message
       {bubble}
     </Pressable>
   );
+}
+
+/** Name and picture of a chat from the inbox lists already on the phone. */
+function inboxKnows(qc: QueryClient, kind: ThreadKind, id: string): { title: string; image: string | null } | null {
+  if (kind === 'direct') {
+    const d = qc.getQueryData<{ items: DirectSummary[] }>(['chats', 'direct'])?.items.find((x) => x.id === id);
+    return d ? { title: d.member.name, image: d.member.avatarUrl } : null;
+  }
+  const g = qc.getQueryData<{ items: GroupSummary[] }>(['chats', 'groups'])?.items.find((x) => x.id === id);
+  return g ? { title: g.title, image: g.image } : null;
 }

@@ -39,3 +39,4 @@ jest.mock('expo-location', () => ({
   requestForegroundPermissionsAsync: jest.fn(async () => ({ status: 'denied', canAskAgain: false })),
   getCurrentPositionAsync: jest.fn(),
 }));
+jest.mock('react-native-keyboard-controller', () => require('react-native-keyboard-controller/jest'));

@@ -4,7 +4,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -117,7 +118,7 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
       ) : !can.data?.canPost ? (
         <Card style={{ margin: t.space[4] }}><Text>{can.data?.reason ?? (can.error ? errorMessage(can.error) : tr('recaps.compose.notAllowed'))}</Text></Card>
       ) : (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
               {items.map((i) => (

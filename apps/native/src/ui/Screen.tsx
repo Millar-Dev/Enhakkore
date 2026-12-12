@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { OfflineBanner } from './Banner';
 import { useTheme } from './theme';
@@ -28,7 +29,7 @@ export function Screen({ children, scroll = true, edges = ['top', 'bottom'], key
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: t.colors.background }}>
       <OfflineBanner />
       {keyboard ? (
-        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
           {body}
         </KeyboardAvoidingView>
       ) : (

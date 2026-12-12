@@ -1,5 +1,5 @@
 import type { DirectThread, GroupDetails } from '@enhakkore/api-client';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
@@ -285,4 +285,24 @@ function outboxSnapshot(thread: string) {
   if (last && last.raw === raw) return last.items;
   snapshots.set(thread, { raw, items });
   return items;
+}
+
+/**
+ * Loads the newest page of a chat in the background (from the inbox), so
+ * tapping it opens with messages already there, as on WhatsApp. Chats already
+ * on the phone are left alone; the chat screen catches those up itself.
+ */
+export async function prefetchThread(qc: QueryClient, kind: ThreadKind, id: string, meId: string | null): Promise<void> {
+  const key = threadKey(kind, id);
+  if (qc.getQueryData<Stored>(key)) return;
+  const thread = `${kind}:${id}`;
+  const local = await loadThread(thread);
+  if (local && local.messages.length) return;
+  const page = await fetchPage(kind, id, meId, {});
+  // The chat may have been opened meanwhile: never overwrite what it holds.
+  if (qc.getQueryData<Stored>(key)) return;
+  const stored: Stored = { messages: page.items, hasMore: page.hasMore };
+  qc.setQueryData<Stored>(key, stored);
+  if (page.info && !qc.getQueryData(infoKey(kind, id))) qc.setQueryData(infoKey(kind, id), page.info);
+  await saveThread(thread, page.items, page.hasMore);
 }

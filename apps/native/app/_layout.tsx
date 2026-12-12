@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CACHE_MAX_AGE, persister, queryClient, shouldPersistQuery, wireAppLifecycle } from '@/core/cache';
 import { useAppConfig } from '@/core/config/useAppConfig';
@@ -42,6 +43,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      <KeyboardProvider>
       <ThemeProvider>
         <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
           <SessionProvider>
@@ -49,6 +51,7 @@ export default function RootLayout() {
           </SessionProvider>
         </PersistQueryClientProvider>
       </ThemeProvider>
+      </KeyboardProvider>
     </SafeAreaProvider>
   );
 }

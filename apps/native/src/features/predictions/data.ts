@@ -1,5 +1,6 @@
 import type { PredictionMatch, PredictionStatus } from '@enhakkore/api-client';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { api } from '@/core/api';
 
 /**
@@ -12,13 +13,26 @@ import { api } from '@/core/api';
 export type PredictionsTab = 'today' | 'upcoming' | 'live' | 'results';
 export const PREDICTION_TABS: readonly PredictionsTab[] = ['today', 'upcoming', 'live', 'results'];
 
+const feedOptions = (tab: PredictionsTab, league?: string) => ({
+  queryKey: ['predictions', 'feed', tab, league ?? ''],
+  queryFn: () => api.predictions.feed(tab, league),
+  // Shown from the phone straight away and refreshed quietly after 2 minutes.
+  staleTime: tab === 'live' ? 30_000 : 2 * 60_000,
+  // Live scores move; other tabs change when the team posts or settles.
+  refetchInterval: tab === 'live' ? 60_000 : (false as const),
+});
+
 export function useFeed(tab: PredictionsTab, league?: string) {
-  return useQuery({
-    queryKey: ['predictions', 'feed', tab, league ?? ''],
-    queryFn: () => api.predictions.feed(tab, league),
-    // Live scores move; other tabs change when the team posts or settles.
-    refetchInterval: tab === 'live' ? 60_000 : false,
-  });
+  return useQuery(feedOptions(tab, league));
+}
+
+/** Loads today's predictions in the background soon after the app opens, so the tab is ready. */
+export function usePrefetchPredictions() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const handle = setTimeout(() => void client.prefetchQuery(feedOptions('today')), 3500);
+    return () => clearTimeout(handle);
+  }, [client]);
 }
 
 export function useMatch(id: string) {

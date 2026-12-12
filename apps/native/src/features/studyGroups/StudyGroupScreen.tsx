@@ -5,7 +5,8 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, Share, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
@@ -306,7 +307,7 @@ function PasswordModal({ visible, busy, error, onClose, onSubmit }: { visible: b
   const [pw, setPw] = useState('');
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: t.space[4], backgroundColor: 'rgba(0,0,0,0.5)' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'center', padding: t.space[4], backgroundColor: 'rgba(0,0,0,0.5)' }}>
         <Card style={{ gap: t.space[3] }}>
           <Text variant="heading">{tr('studyGroups.passwordTitle')}</Text>
           <TextInput

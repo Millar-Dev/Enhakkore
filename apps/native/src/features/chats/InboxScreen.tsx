@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,8 +15,13 @@ import { Avatar } from './Avatar';
 import { inboxTime } from './format';
 import { type InboxRow, useInbox } from './inbox';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { useSession } from '@/core/session/SessionProvider';
+import { prefetchThread } from './useThread';
 
 type Tab = 'personal' | 'groups' | 'requests';
+
+/** How many of the newest chats in each list are loaded ahead of a tap. */
+const PREFETCH_TOP = 6;
 
 /**
  * Chats, as on the website: Personal chats, Communities (group, community and
@@ -65,6 +70,26 @@ export function InboxScreen() {
       setBusy(null);
     }
   };
+
+  // Load the top chats in the background so they open instantly.
+  const { user } = useSession();
+  const meId = user?.id ?? null;
+  const prefetched = useRef(new Set<string>());
+  useEffect(() => {
+    if (!meId) return;
+    const top = [...inbox.personal.slice(0, PREFETCH_TOP), ...inbox.groups.slice(0, PREFETCH_TOP)].filter((r) => r.id && !prefetched.current.has(r.key));
+    if (!top.length) return;
+    const timer = setTimeout(() => {
+      void (async () => {
+        // One after another, so the server is never flooded.
+        for (const row of top) {
+          prefetched.current.add(row.key);
+          await prefetchThread(qc, row.kind, row.id!, meId).catch(() => undefined);
+        }
+      })();
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [inbox.personal, inbox.groups, meId, qc]);
 
   const counts = { personal: unreadOf(inbox.personal), groups: unreadOf(inbox.groups), requests: inbox.requests.length };
   const label = (key: Tab, text: string) => (counts[key] ? `${text} (${counts[key]})` : text);

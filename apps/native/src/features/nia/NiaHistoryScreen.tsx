@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, RefreshControl, ScrollView, Switch, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
@@ -132,7 +133,7 @@ function RenameModal({ conversation, onClose, onSave }: { conversation: NiaConve
   const clean = title.trim();
   return (
     <Modal visible={!!conversation} transparent animationType="fade" onRequestClose={onClose} onShow={() => setTitle(conversation?.title ?? '')}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, justifyContent: 'center', padding: t.space[4], backgroundColor: 'rgba(0,0,0,0.5)' }}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'center', padding: t.space[4], backgroundColor: 'rgba(0,0,0,0.5)' }}>
         <Card style={{ gap: t.space[3] }}>
           <Text variant="heading">{tr('nia.rename')}</Text>
           <TextInput
