@@ -62,7 +62,10 @@ describe('sized images', () => {
       fs.writeFileSync(file, photo);
       api = await startApi();
     });
-    after(() => fs.rmSync(path.dirname(file), { recursive: true, force: true }));
+    after(async () => {
+      fs.rmSync(path.dirname(file), { recursive: true, force: true });
+      await api.close();
+    });
 
     async function get(url: string) {
       const res = await fetch(`${api.base.replace(/\/api$/, '')}${url}`);
