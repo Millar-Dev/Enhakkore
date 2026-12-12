@@ -651,7 +651,8 @@ publicRouter.get(
   route(async (req, res) => {
     const rows = await prisma.trip.findMany({
       where: { ...LIVE.trip, ...geoWhere(req) },
-      include: TRIP_PUBLIC_INCLUDE,
+      // The list cards never show the day-by-day itinerary; only the trip page loads it.
+      include: { country: true, city: true, departures: TRIP_PUBLIC_INCLUDE.departures },
       orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
       take: 100,
     });

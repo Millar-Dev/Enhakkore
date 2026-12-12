@@ -19,7 +19,7 @@ export const explorePublic = Router();
  * The same public answer for 20 seconds: Explore and Experiences are opened by
  * many people with the same filters, and these lists read the same for every
  * visitor (nothing here depends on who is asking). A newly published item
- * appears within 20 seconds. Off in tests, which publish and read straight away.
+ * appears within about a minute (see the full-list cache below). Off in tests, which publish and read straight away.
  */
 const SHARED_TTL = 20_000;
 const shared = new Map<string, { at: number; body: unknown }>();
@@ -199,6 +199,26 @@ async function communityCards(o: { country?: string; city?: string; q?: string }
   }));
 }
 
+/**
+ * The full list behind one tab and country, kept for a minute. Every chip,
+ * city and page of that list reads the same rows, so turning pages or picking
+ * a chip no longer reloads (and recounts the members of) every community.
+ * Off in tests, which publish and read straight away.
+ */
+const BASE_TTL = 60_000;
+const bases = new Map<string, { at: number; rows: Promise<ExploreCard[]> }>();
+function baseList(key: string, load: () => Promise<ExploreCard[]>): Promise<ExploreCard[]> {
+  if (process.env.NODE_ENV === 'test' || process.env.VITEST) return load();
+  const hit = bases.get(key);
+  if (hit && Date.now() - hit.at < BASE_TTL) return hit.rows;
+  if (bases.size > 200) bases.clear();
+  const rows = load();
+  bases.set(key, { at: Date.now(), rows });
+  // A failed load is not kept: the next request tries again.
+  rows.catch(() => { if (bases.get(key)?.rows === rows) bases.delete(key); });
+  return rows;
+}
+
 explorePublic.get(
   '/xp/explore',
   route(async (req, res) => {
@@ -212,11 +232,13 @@ explorePublic.get(
     const page = Math.max(1, Number(req.query.page) || 1);
 
     // The full list for this country (before the city, chip and page) gives the chips' and cities' counts.
-    const base = tab === 'communities'
-      ? await communityCards({ country: validCountry, q })
-      : tab === 'events'
-        ? await eventCards({ country: validCountry, q, from, upcoming: str(req.query.when) !== 'all' })
-        : await activityCards({ country: validCountry, q, from: from ?? new Date() });
+    const upcoming = str(req.query.when) !== 'all';
+    const base = await baseList(`${tab}|${validCountry ?? ''}|${q ?? ''}|${from?.toISOString() ?? ''}|${tab === 'events' && !upcoming ? 'all' : ''}`, () =>
+      tab === 'communities'
+        ? communityCards({ country: validCountry, q })
+        : tab === 'events'
+          ? eventCards({ country: validCountry, q, from, upcoming })
+          : activityCards({ country: validCountry, q, from: from ?? new Date() }));
     const inCity = city ? base.filter((c) => (c.city ?? '').toLowerCase() === city.toLowerCase() || (c.where ?? '').toLowerCase().includes(city.toLowerCase())) : base;
     const filtered = chip ? inCity.filter((c) => c.chip === chip) : inCity;
     // Activities → Upcoming: dated sessions only, soonest first (Discover keeps the featured order).

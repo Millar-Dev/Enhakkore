@@ -1,7 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { PublicSite, TripDeparture, TripListing } from '@enhakkore/api-client';
 import { DEFAULT_SETTINGS, TRIP_STAGE_LABELS, fillMessage, formatMoney, whatsappLink } from '@enhakkore/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { api } from '@/core/api';
 
 /**
@@ -14,12 +15,28 @@ import { api } from '@/core/api';
 export type TravelTab = 'upcoming' | 'completed';
 export const TRAVEL_TABS: readonly TravelTab[] = ['upcoming', 'completed'];
 
+const tripsOptions = (tab: TravelTab) => ({
+  queryKey: ['travel', 'trips', tab],
+  queryFn: () => api.travel.trips(tab === 'completed' ? 'past' : 'upcoming'),
+  // Fresh for 2 minutes (seats change); the last list shows at once while it reloads.
+  staleTime: 2 * 60_000,
+});
+
+/** Loads the upcoming trips quietly soon after the app opens, so the Travel tab opens on a list, not a spinner. */
+export function usePrefetchTrips() {
+  const client = useQueryClient();
+  useEffect(() => {
+    const handle = setTimeout(() => void client.prefetchQuery(tripsOptions('upcoming')), 2500);
+    return () => clearTimeout(handle);
+  }, [client]);
+}
+
 export function useTrips(tab: TravelTab) {
-  return useQuery({ queryKey: ['travel', 'trips', tab], queryFn: () => api.travel.trips(tab === 'completed' ? 'past' : 'upcoming') });
+  return useQuery(tripsOptions(tab));
 }
 
 export function useTrip(slug: string) {
-  return useQuery({ queryKey: ['travel', 'trip', slug], queryFn: () => api.travel.trip(slug) });
+  return useQuery({ queryKey: ['travel', 'trip', slug], queryFn: () => api.travel.trip(slug), staleTime: 2 * 60_000 });
 }
 
 export function useSite() {

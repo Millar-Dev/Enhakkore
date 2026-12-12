@@ -1,5 +1,6 @@
 import type { ExploreCard, ExplorePage, ExploreQuery, SaveType } from '@enhakkore/api-client';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { api } from '@/core/api';
 import { getStore } from '@/core/storage/store';
 import { useSession } from '@/core/session/SessionProvider';
@@ -43,14 +44,35 @@ export const flag = (code: string) =>
 
 export type ExploreFilters = Omit<ExploreQuery, 'page'>;
 
+/** Lists stay fresh for 5 minutes; pull down to reload sooner. */
+export const LIST_STALE = 5 * 60_000;
+
+const exploreOptions = (filters: ExploreFilters) => ({
+  queryKey: ['explore', filters],
+  queryFn: ({ pageParam }: { pageParam: number }) => api.explore.list({ ...filters, page: pageParam }),
+  initialPageParam: 1,
+  getNextPageParam: (last: ExplorePage) => (last.hasMore ? last.page + 1 : undefined),
+  staleTime: LIST_STALE,
+});
+
 export function useExplore(filters: ExploreFilters) {
-  return useInfiniteQuery({
-    queryKey: ['explore', filters],
-    queryFn: ({ pageParam }) => api.explore.list({ ...filters, page: pageParam }),
-    initialPageParam: 1,
-    getNextPageParam: (last: ExplorePage) => (last.hasMore ? last.page + 1 : undefined),
-    staleTime: 60_000,
-  });
+  return useInfiniteQuery(exploreOptions(filters));
+}
+
+/**
+ * Loads the first page of the other tabs (same country) quietly, so switching
+ * to Communities or Events shows the list at once instead of a spinner.
+ */
+export function usePrefetchTabs(country: string) {
+  const client = useQueryClient();
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      for (const tab of ['activities', 'communities', 'events'] as const) {
+        void client.prefetchInfiniteQuery(exploreOptions({ tab, ...(country ? { country } : {}) }));
+      }
+    }, 1500);
+    return () => clearTimeout(handle);
+  }, [client, country]);
 }
 
 export function useCountries() {

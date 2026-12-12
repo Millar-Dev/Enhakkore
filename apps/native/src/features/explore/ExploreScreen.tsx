@@ -13,7 +13,7 @@ import { AccountButton } from '@/ui/AccountButton';
 import { Chips, Segmented } from './Chips';
 import { ExploreCardView } from './ExploreCardView';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
-import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
+import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, usePrefetchTabs, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
 
@@ -50,6 +50,7 @@ export function ExploreScreen() {
   );
   const showRecaps = tab === 'activities' && view === 'recaps';
   const explore = useExplore(query);
+  usePrefetchTabs(country);
   const pull = usePullRefresh(explore.refetch);
   const countries = useCountries();
   const saved = useSavedIds();
