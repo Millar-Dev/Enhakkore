@@ -132,6 +132,17 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       </div>
       <div className="mx-auto max-w-5xl px-4">
 
+      <Link href="/host" data-testid="explore-host-banner" className="group mt-3 flex items-center gap-3 rounded-2xl bg-[#0b1f3a] px-3.5 py-2.5 text-white shadow-[0_14px_30px_-20px_rgba(11,31,58,0.9)] transition active:scale-[0.99]">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#c9a24a] to-[#e4c77f] text-[#0b1f3a]" aria-hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.88rem] font-bold leading-tight">Create &amp; host</span>
+          <span className="block truncate text-[0.72rem] text-white/65">Activities, events and trips — live in minutes</span>
+        </span>
+        <svg className="shrink-0 text-[#c9a24a] transition group-hover:translate-x-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+      </Link>
+
       {filters && (
         <div className="mt-2 grid gap-2 rounded-2xl border border-[#e6e9ef] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
           <label className="text-[0.72rem] font-semibold text-[#5b6577]">City

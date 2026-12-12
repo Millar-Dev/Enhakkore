@@ -6,9 +6,9 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 
 /** Create New: exactly six categories. Gaming opens its two kinds. Each goes to the one real form for that record. */
 const OPTIONS = [
-  { key: 'activities', icon: '🏃', title: 'Activities', body: 'Jogging, hiking, meet-ups — one-time, recurring or ongoing.', href: '/account/host/new/activity' },
-  { key: 'events', icon: '📅', title: 'Events', body: 'Workshops, festivals, seminars and social evenings.', href: '/account/host/new/activity?kind=event' },
-  { key: 'trips', icon: '🚌', title: 'Trips & Tours', body: 'Safaris, excursions and group travel — proposed to the travel team.', href: '/experiences/host?section=travel' },
+  { key: 'activities', icon: '🏃', title: 'Activities', body: 'Jogging, hiking, meet-ups — one-time, recurring or ongoing.', href: '/host?group=ACTIVITY' },
+  { key: 'events', icon: '📅', title: 'Events', body: 'Workshops, festivals, seminars and social evenings.', href: '/host?group=EVENT' },
+  { key: 'trips', icon: '🚌', title: 'Trips & Tours', body: 'Safaris, excursions and group travel — proposed to the travel team.', href: '/host?group=TRAVEL' },
   { key: 'gaming', icon: '🎮', title: 'Gaming', body: 'Sessions and tournaments (casual or competitive).', href: '' },
   { key: 'study', icon: '📚', title: 'Study Groups', body: 'Academic and professional learning groups.', href: '/experiences/study-groups/new' },
   { key: 'groups', icon: '👥', title: 'Communities & Groups', body: 'Interest communities or organised groups.', href: '' },
