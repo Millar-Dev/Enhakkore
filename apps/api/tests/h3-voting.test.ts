@@ -80,6 +80,9 @@ describe('H3 voting', () => {
     assert.equal(found.candidates, 3);
     assert.equal(found.phase, 'OPEN');
     assert.equal(JSON.stringify(list.body).includes('"votes"'), false, 'no vote counts in the list');
+    // A worldwide campaign also shows when a country is chosen.
+    const inTz = await api.request('GET', `/voting?country=TZ&q=${encodeURIComponent(`asha runners ${stamp}`)}`);
+    assert.ok(inTz.body.open.some((x: any) => x.id === c.id), 'worldwide campaign shows under a country');
   });
 
   test('one vote per account: signed in only, duplicates refused, also when sent together', async () => {

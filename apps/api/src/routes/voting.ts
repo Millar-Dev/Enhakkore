@@ -126,11 +126,12 @@ votingRouter.get(
     const now = new Date();
     const where = {
       status: { in: PUBLIC_STATUSES },
-      ...(/^[A-Z]{2}$/.test(country) ? { country: { code: country } } : {}),
       ...(category ? { category } : {}),
-      ...(q
-        ? { OR: [{ title: textContains(q) }, { organiserName: textContains(q) }, { candidates: { some: { status: 'ACTIVE', OR: [{ name: textContains(q) }, { number: q }] } } }] }
-        : {}),
+      AND: [
+        // A country shows its own campaigns plus worldwide ones (no country set).
+        ...(/^[A-Z]{2}$/.test(country) ? [{ OR: [{ country: { code: country } }, { countryId: null }] }] : []),
+        ...(q ? [{ OR: [{ title: textContains(q) }, { organiserName: textContains(q) }, { candidates: { some: { status: 'ACTIVE', OR: [{ name: textContains(q) }, { number: q }] } } }] }] : []),
+      ],
     };
     const rows = await prisma.votingCampaign.findMany({ where, select: cardSelect, orderBy: [{ featured: 'desc' }, { closesAt: 'asc' }], take: 120 });
     const items = rows.map(card);
