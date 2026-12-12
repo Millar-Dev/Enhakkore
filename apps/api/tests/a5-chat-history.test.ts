@@ -21,6 +21,9 @@ async function member(tag: string) {
   return { token: r.body.token as string, id: r.body.user.id as string };
 }
 
+// Time of the first burst of messages; later bursts are 1 s apart.
+let base = 0;
+
 before(async () => {
   api = await startApi();
   const a = await member('a');
@@ -38,7 +41,7 @@ before(async () => {
   });
   conversationId = conversation.id;
   // 23 messages in five bursts; every message in a burst has the same timestamp.
-  const base = Date.now() - 60_000;
+  base = Date.now() - 60_000;
   for (let i = 0; i < 23; i++) {
     const row = await prisma.message.create({
       data: { conversationId, userId: i % 2 ? b.id : a.id, body: `m${i}`, createdAt: new Date(base + Math.floor(i / 5) * 1000) },
@@ -107,7 +110,7 @@ describe('A5 gap-free chat history', () => {
   });
 
   test('the original date parameter still works for the website', async () => {
-    const r = await api.request('GET', `/messages/${conversationId}?limit=50&before=${encodeURIComponent(new Date(Date.now() - 59_500).toISOString())}`, { token: tokenA });
+    const r = await api.request('GET', `/messages/${conversationId}?limit=50&before=${encodeURIComponent(new Date(base + 500).toISOString())}`, { token: tokenA });
     assert.equal(r.status, 200);
     assert.deepEqual(ids(r.body), sentIds.slice(0, 5));
   });
