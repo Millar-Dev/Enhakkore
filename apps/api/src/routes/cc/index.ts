@@ -19,6 +19,8 @@ import { groupsAdminRouter } from './groupsAdmin';
 import { eventCategoriesRouter } from './eventCategories';
 import { experienceBannersRouter } from './experienceBanners';
 import { nearbyAdminRouter } from './nearby';
+import { builderAdminRouter } from './builderAdmin';
+import { moderationRouter } from './moderation';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -34,5 +36,7 @@ controlCentreRouter.use(groupsAdminRouter);
 controlCentreRouter.use(eventCategoriesRouter);
 controlCentreRouter.use(experienceBannersRouter);
 controlCentreRouter.use(nearbyAdminRouter);
+controlCentreRouter.use(builderAdminRouter);
+controlCentreRouter.use(moderationRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

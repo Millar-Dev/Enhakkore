@@ -3,9 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
+import { Choices, fail, useCached, useToast } from '@/components/admin/kit';
 import { AutoText, CoverProgress, DayStrip, INK, Row, Sheet, Toggle, input, nice, pad, pill, shrink, textarea, ymd } from '@/components/ui/canvas';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
-import { ApiError, api } from '@/lib/api';
+import { api } from '@/lib/api';
 import { readCache, writeCache } from '@/lib/cache';
 import { uploadFile } from '@/lib/upload';
 
@@ -46,7 +47,6 @@ const toIso = (date: string, time: string) => new Date(`${date}T${time || '00:00
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 const whenLong = (date: string, time: string) => `${nice(date)} · ${time}`;
 const plusDays = (date: string, days: number) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + days); return ymd(d); };
-const fail = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Check your connection and try again.');
 
 function blankDraft(): Draft {
   const now = new Date();
@@ -59,33 +59,10 @@ function draftOf(c: Campaign): Draft {
 }
 
 /** Shows this device's last copy at once; the live copy replaces it quietly. */
-function useCached<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(() => (path ? readCache<T>(`adm:${path}`) : null));
-  const [error, setError] = useState<string | null>(null);
-  const live = useRef(0);
-  const reload = useCallback(async () => {
-    if (!path) return;
-    const id = ++live.current;
-    try { const r = await api.get<T>(path); writeCache(`adm:${path}`, r); if (live.current === id) { setData(r); setError(null); } } catch (e) { if (live.current === id) setError(fail(e)); }
-  }, [path]);
-  useEffect(() => { if (path) { setData(readCache<T>(`adm:${path}`)); void reload(); } }, [path, reload]);
-  return { data, error, reload, setData };
-}
-
 function useCountries() {
   const [list, setList] = useState<Country[]>(() => readCache<Country[]>('adm:countries') ?? []);
   useEffect(() => { void api.get<Country[]>('/public/countries').then((r) => { setList(r); writeCache('adm:countries', r); }).catch(() => undefined); }, []);
   return list;
-}
-
-function Toast({ text, tone }: { text: string; tone: 'ok' | 'bad' }) {
-  return <div role="status" className={`fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-[0.88rem] font-semibold text-white shadow-xl md:bottom-8 ${tone === 'ok' ? 'bg-[#0b1f3a]' : 'bg-[#b42318]'}`} style={{ animation: 'hbIn .2s ease-out' }} data-testid="voting-admin-toast">{text}</div>;
-}
-function useToast() {
-  const [t, setT] = useState<{ text: string; tone: 'ok' | 'bad' } | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const show = useCallback((text: string, tone: 'ok' | 'bad' = 'ok') => { setT({ text, tone }); clearTimeout(timer.current); timer.current = setTimeout(() => setT(null), 3200); }, []);
-  return { node: t ? <Toast {...t} /> : null, show };
 }
 
 const STATUS_STYLE: Record<string, string> = { DRAFT: 'bg-[#f2f4f7] text-[#344054]', PUBLISHED: 'bg-[#e8f8ee] text-[#0b6b3a]', PAUSED: 'bg-[#fff4dc] text-[#8a5a00]', CLOSED: 'bg-[#eaf1ff] text-[#1d4ed8]', ARCHIVED: 'bg-[#eef0f4] text-[#667085]' };
@@ -99,7 +76,7 @@ type View = { kind: 'list' } | { kind: 'edit'; draft: Draft } | { kind: 'manage'
 /** Voting Management: a gallery of campaigns, a creation canvas, and a manage screen that walks through each step. */
 export default function VotingAdminPage() {
   const [view, setView] = useState<View>({ kind: 'list' });
-  const toast = useToast();
+  const toast = useToast('voting-admin-toast');
   return (
     <AdminShell title="Voting campaigns" permission="voting.view">
       <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
@@ -288,20 +265,6 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
           <input className={`${input} mt-4`} placeholder="Or type your own" maxLength={60} onKeyDown={(e) => { if (e.key === 'Enter' && e.currentTarget.value.trim().length >= 2) { patch({ category: e.currentTarget.value.trim() }); e.currentTarget.value = ''; } }} onBlur={(e) => { if (e.currentTarget.value.trim().length >= 2) patch({ category: e.currentTarget.value.trim() }); }} />
         </Sheet>
       )}
-    </div>
-  );
-}
-
-function Choices({ value, options, onPick, testId }: { value: string; options: { key: string; icon: string; title: string; text: string }[]; onPick: (k: string) => void; testId: string }) {
-  return (
-    <div className="grid gap-2" role="radiogroup">
-      {options.map((o) => (
-        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onPick(o.key)} data-testid={`${testId}-${o.key}`} className={`flex items-start gap-3 rounded-2xl p-4 text-left ring-1 transition active:scale-[0.99] ${value === o.key ? 'bg-[#0b1f3a] text-white ring-[#0b1f3a]' : 'bg-white ring-[#eaecf0] hover:ring-[#98a2b3]'}`}>
-          <span className="text-2xl" aria-hidden>{o.icon}</span>
-          <span className="min-w-0 flex-1"><span className="block text-[0.95rem] font-bold">{o.title}</span><span className={`mt-0.5 block text-[0.8rem] ${value === o.key ? 'text-white/75' : 'text-[#667085]'}`}>{o.text}</span></span>
-          <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full ring-2 ${value === o.key ? 'bg-[#ff2d78] ring-[#ff2d78]' : 'ring-[#d0d5dd]'}`} aria-hidden>{value === o.key && <span className="h-2 w-2 rounded-full bg-white" />}</span>
-        </button>
-      ))}
     </div>
   );
 }

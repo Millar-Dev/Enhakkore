@@ -78,7 +78,7 @@ hostRouter.get(
         id: a.id, slug: a.slug, title: a.title, status: a.status, scheduleType: a.scheduleType, coverImage: a.coverImage,
         startsAt: next?.startsAt ?? a.startsAt, nextSessionId: next?.id ?? null, nextSessionRegistered: next?._count.registrations ?? null,
         capacity: a.capacity, approved, waiting, waitlist: a.participants.filter((p) => p.status === 'WAITLIST').length, checkedIn: attendance.get(a.id) ?? 0,
-        verification: a.verification, reviewNotes: ['PENDING_REVIEW', 'CHANGES_REQUESTED', 'REJECTED'].includes(a.status) ? a.reviewNotes : null,
+        verification: a.verification, reviewNotes: ['PENDING_REVIEW', 'CHANGES_REQUESTED', 'REJECTED', 'DRAFT', 'SUSPENDED', 'ARCHIVED'].includes(a.status) ? a.reviewNotes : null,
       };
     });
     res.json({

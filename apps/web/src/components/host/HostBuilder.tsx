@@ -213,6 +213,12 @@ export function HostBuilder() {
   }, [country]);
 
   const option = useMemo(() => config?.options.find((o) => o.key === f.optionKey) ?? null, [config, f.optionKey]);
+  // The team's visibility setting for this kind: keep the join choice within it.
+  useEffect(() => {
+    if (!option || option.destination === 'TRAVEL') return;
+    if (option.visibility === 'PRIVATE' && f.joinMode !== 'INVITE') set('joinMode', 'INVITE');
+    else if (option.visibility === 'PUBLIC' && f.joinMode === 'INVITE') set('joinMode', 'OPEN');
+  }, [option, f.joinMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const destination: Destination | null = option ? option.destination : null;
   const isTrip = destination === 'TRAVEL';
   const isEvent = destination === 'EVENT';
@@ -758,7 +764,7 @@ export function HostBuilder() {
           }}
           onClose={() => setSheet(null)} />
       )}
-      {sheet === 'join' && <JoinSheet f={f} set={set} isTrip={isTrip} adultsOnly={!!option.adultsOnly} paidRefusal={paidRefusal} decision={decision} errors={errors} onClose={() => setSheet(null)} />}
+      {sheet === 'join' && <JoinSheet f={f} set={set} isTrip={isTrip} visibility={option.visibility ?? 'ANY'} adultsOnly={!!option.adultsOnly} paidRefusal={paidRefusal} decision={decision} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'host' && <HostSheet f={f} set={set} isTrip={isTrip} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'media' && (
         <Sheet title="Photos & video" onClose={() => setSheet(null)}>
@@ -1097,7 +1103,7 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
   );
 }
 
-function JoinSheet({ f, set, isTrip, adultsOnly, paidRefusal, decision, errors, onClose }: { f: Form; set: SetForm; isTrip: boolean; adultsOnly: boolean; paidRefusal: string | null; decision: ReturnType<typeof hostDecision> | null; errors: Record<string, string>; onClose: () => void }) {
+function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decision, errors, onClose }: { f: Form; set: SetForm; isTrip: boolean; visibility: 'ANY' | 'PUBLIC' | 'PRIVATE'; adultsOnly: boolean; paidRefusal: string | null; decision: ReturnType<typeof hostDecision> | null; errors: Record<string, string>; onClose: () => void }) {
   const [more, setMore] = useState(!!(f.minParticipants || f.ageRestriction || f.eligibility));
   const cap = f.capacity ? Number(f.capacity) : 0;
   return (
@@ -1120,7 +1126,7 @@ function JoinSheet({ f, set, isTrip, adultsOnly, paidRefusal, decision, errors, 
           <>
             <div className="grid gap-2">
               <p className={`text-[0.85rem] font-semibold ${INK}`}>Who can join</p>
-              {([['OPEN', 'Anyone', 'They’re in as soon as they join'], ['APPROVAL', 'By request', 'You approve each person'], ['INVITE', 'Invite only', 'Hidden from Explore — share a private link']] as const).map(([v, t, d]) => (
+              {([['OPEN', 'Anyone', 'They’re in as soon as they join'], ['APPROVAL', 'By request', 'You approve each person'], ['INVITE', 'Invite only', 'Hidden from Explore — share a private link']] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true)).map(([v, t, d]) => (
                 <button key={v} type="button" role="radio" aria-checked={f.joinMode === v} onClick={() => set('joinMode', v)} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition ${f.joinMode === v ? 'border-[#101828] bg-[#f9fafb]' : 'border-[#eaecf0]'}`}>
                   <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${f.joinMode === v ? 'border-[#101828]' : 'border-[#d0d5dd]'}`}>{f.joinMode === v && <span className="h-2.5 w-2.5 rounded-full bg-[#101828]" />}</span>
                   <span className="min-w-0"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{t}</span><span className="block text-[0.78rem] text-[#667085]">{d}</span></span>

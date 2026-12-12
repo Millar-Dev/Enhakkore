@@ -1,52 +1,208 @@
 'use client';
 
-import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
-import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
+import { useMemo, useState } from 'react';
+import { AdminShell } from '@/components/admin/AdminShell';
+import { ago, fail, useCached, useToast } from '@/components/admin/kit';
+import { INK } from '@/components/ui/canvas';
+import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { api } from '@/lib/api';
-import { useApi } from '@/lib/useApi';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-export default function ModerationPage() {
-  const reviews = useApi<any[]>('/cc/reviews?status=PENDING');
-  const reports = useApi<any[]>('/cc/reports?status=OPEN');
+type Tab = 'all' | 'listings' | 'reports' | 'applications' | 'campaigns' | 'placeReviews' | 'history';
+interface Listing { kind: 'ACTIVITY' | 'EVENT' | 'TRIP'; id: string; title: string; image: string | null; url: string; adminUrl: string; startsAt: string | null; waitingSince: string; host: { name: string; username: string | null } | null; where: string | null; paid: boolean | null; capacity: number | null; visibility: string | null }
+interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; target: { title: string; status: string | null; url: string; actionable: boolean } | null }
+interface Queue {
+  listings: Listing[];
+  reports: Report[];
+  placeReviews: { id: string; rating: number; body: string; createdAt: string; place: { name: string; slug: string }; user: { name: string } }[];
+  applications: { id: string; legalName: string; city: string | null; country: string | null; categories: string[]; status: string; createdAt: string }[];
+  campaigns: { id: string; title: string; image: string | null; status: string; step: string; waitingSince: string; adminUrl: string }[];
+  counts: Record<'listings' | 'reports' | 'placeReviews' | 'applications' | 'campaigns', number>;
+}
+
+/** A listing photo that falls back to its icon when the image cannot load. */
+function Thumb({ src, icon, className }: { src: string | null; icon: string; className: string }) {
+  const [broken, setBroken] = useState(false);
+  return <span className={`grid shrink-0 place-items-center overflow-hidden ${className}`}>{src && !broken ? <img src={src} alt="" className="h-full w-full object-cover" onError={() => setBroken(true)} /> : icon}</span>;
+}
+
+const KIND = { ACTIVITY: { icon: '⚡', word: 'Activity' }, EVENT: { icon: '🎟️', word: 'Event' }, TRIP: { icon: '✈️', word: 'Trip' } } as const;
+const TABS: { key: Tab; label: string }[] = [
+  { key: 'all', label: 'Everything' }, { key: 'listings', label: 'Listings' }, { key: 'reports', label: 'Reports' },
+  { key: 'applications', label: 'Organisers' }, { key: 'campaigns', label: 'Voting' }, { key: 'placeReviews', label: 'Place reviews' }, { key: 'history', label: 'History' },
+];
+
+/** The review queue: everything waiting on the team, in one place, oldest first. */
+export default function ReviewQueuePage() {
+  const queue = useCached<Queue>('/cc/moderation/queue');
+  const toast = useToast('queue-toast');
+  const [tab, setTab] = useState<Tab>('all');
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const total = queue.data ? Object.values(queue.data.counts).reduce((a, b) => a + b, 0) - gone.size : null;
+  const hide = (id: string) => setGone((s) => new Set(s).add(id));
+
+  const act = async (id: string, run: () => Promise<unknown>, ok: string) => {
+    hide(id);
+    try { await run(); toast.show(ok); void queue.reload().then(() => setGone((s) => { const n = new Set(s); n.delete(id); return n; })); }
+    catch (e) { setGone((s) => { const n = new Set(s); n.delete(id); return n; }); toast.show(fail(e), 'bad'); void queue.reload(); }
+  };
+
+  const decide = async (l: Listing, action: 'approve' | 'reject' | 'changes') => {
+    let note: string | null = null;
+    if (action !== 'approve') {
+      note = await askText(action === 'changes' ? 'What should the host change? They see this note.' : 'Why is it not approved? The host sees this note.');
+      if (!note?.trim()) return;
+    }
+    await act(l.id, () => api.post(`/cc/moderation/listings/${l.kind.toLowerCase()}/${l.id}`, { action, note: note ?? undefined }), action === 'approve' ? `${l.title} is live.` : action === 'changes' ? 'Sent back to the host with your note.' : 'Not approved. The host was told.');
+  };
+
+  const closeReport = async (r: Report, status: 'RESOLVED' | 'DISMISSED', listingAction?: 'suspend' | 'remove') => {
+    if (listingAction === 'remove' && !(await askConfirm(`Remove “${r.target?.title}”? It is archived (kept for the record) and hidden everywhere.`))) return;
+    const note = await askText(listingAction ? `Why ${listingAction === 'suspend' ? 'suspend' : 'remove'} it? Kept in the history and shown to the host.` : status === 'DISMISSED' ? 'Why dismiss it? (kept in the history)' : 'What was done? (kept in the history)');
+    if (!note?.trim()) return;
+    await act(r.id, () => api.post(`/cc/moderation/reports/${r.id}`, { status, note, listingAction }), listingAction ? `Report closed and listing ${listingAction === 'suspend' ? 'suspended' : 'removed'}.` : 'Report closed.');
+  };
+
+  const show = (k: Tab) => tab === 'all' || tab === k;
+  const d = queue.data;
+  const listings = d?.listings.filter((x) => !gone.has(x.id)) ?? [];
+  const reports = d?.reports.filter((x) => !gone.has(x.id)) ?? [];
+  const placeReviews = d?.placeReviews.filter((x) => !gone.has(x.id)) ?? [];
+  const empty = d && total === 0 && tab !== 'history';
+
   return (
-    <AdminShell title="Reviews & reports" permission="reviews.view">
-      <div className="grid gap-5">
-        <Panel title="Safety & content reports">
-          {!reports.data ? <p className="text-sm text-ink-muted">Loading…</p> : reports.data.length === 0 ? <p className="text-sm text-ink-muted">No open reports.</p> : (
-            <ul className="divide-y divide-line text-sm">
-              {reports.data.map((row) => (
-                <li key={row.id} className="grid gap-2 py-3">
-                  <p className="font-semibold">{row.reason} <span className="text-xs font-normal text-ink-muted">· {row.targetType.toLowerCase()} · reported by {row.reporter?.name ?? 'a member'} · {new Date(row.createdAt).toLocaleDateString('en-GB')}</span></p>
-                  {row.details && <p className="text-ink-soft">{row.details}</p>}
-                  {row.targetUser && <p className="text-xs">About: <Link className="underline" href={`/admin/members?id=${row.targetUser.id}`}>{row.targetUser.name}</Link> ({row.targetUser.status})</p>}
-                  <div className="flex flex-wrap gap-2">
-                    {['REVIEWING', 'RESOLVED', 'DISMISSED'].map((status) => <button key={status} className={btn.secondary} onClick={async () => { const resolution = status === 'REVIEWING' ? undefined : (await askText('What was done? (kept for the record)')) ?? undefined; await api.post(`/cc/reports/${row.id}`, { status, resolution }); await reports.reload(); }}>{status.toLowerCase()}</button>)}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <Panel title="Place reviews waiting">
-          {!reviews.data ? <p className="text-sm text-ink-muted">Loading…</p> : reviews.data.length === 0 ? <p className="text-sm text-ink-muted">Nothing to check.</p> : (
-            <ul className="divide-y divide-line text-sm">
-              {reviews.data.map((row) => (
-                <li key={row.id} className="grid gap-2 py-3">
-                  <p className="font-semibold">{'★'.repeat(row.rating)} · {row.place.name} <span className="text-xs font-normal text-ink-muted">by {row.user.name}</span> <StatusPill status={row.status} /></p>
-                  <p className="text-ink-soft">{row.body}</p>
-                  <div className="flex gap-2">
-                    <button className={btn.green} onClick={async () => { await api.post(`/cc/reviews/${row.id}`, { status: 'PUBLISHED' }); await reviews.reload(); }}>Publish</button>
-                    <button className={btn.secondary} onClick={async () => { await api.post(`/cc/reviews/${row.id}`, { status: 'HIDDEN' }); await reviews.reload(); }}>Hide</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
+    <AdminShell title="Review queue" permission="">
+      <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
+      <div className="mx-auto grid max-w-3xl gap-4" data-testid="queue">
+        <section className="rounded-[22px] bg-[#0b1f3a] p-5 text-white md:p-6">
+          <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#ff8fb6]">Review queue</p>
+          <h1 className="mt-1 text-[1.5rem] font-bold leading-tight" data-testid="queue-total">{total === null ? 'Loading…' : total === 0 ? 'All clear ✨' : `${total} waiting on the team`}</h1>
+          <p className="mt-1 text-[0.85rem] text-white/70">Listings sent for review, reports, organiser applications and voting steps. Oldest first. Every decision is kept in the history.</p>
+        </section>
+
+        <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" aria-label="Filter">
+          {TABS.map((t) => {
+            const n = t.key === 'all' || t.key === 'history' ? null : t.key === 'listings' ? listings.length : t.key === 'reports' ? reports.length : t.key === 'placeReviews' ? placeReviews.length : d?.counts[t.key] ?? 0;
+            return (
+              <button key={t.key} type="button" onClick={() => setTab(t.key)} data-testid={`queue-tab-${t.key}`}
+                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#0b1f3a] text-white' : 'bg-white text-[#344054] ring-1 ring-[#eaecf0]'}`}>
+                {t.label}{n ? <span className={`rounded-full px-1.5 text-[0.7rem] ${tab === t.key ? 'bg-[#ff2d78] text-white' : 'bg-[#fde8f0] text-[#b4235a]'}`}>{n}</span> : null}
+              </button>
+            );
+          })}
+        </nav>
+
+        {queue.error && !d && <p className="rounded-2xl bg-[#fef3f2] px-4 py-3 text-[0.88rem] text-[#b42318]">{queue.error}</p>}
+        {!d && !queue.error && <div className="grid gap-3">{[0, 1, 2].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#f2f4f7]" />)}</div>}
+        {empty && <div className="grid place-items-center rounded-[22px] bg-white px-6 py-14 text-center ring-1 ring-[#eaecf0]" data-testid="queue-empty"><span className="text-4xl">🎉</span><p className={`mt-2 text-[1rem] font-bold ${INK}`}>Nothing waiting</p><p className="text-[0.85rem] text-[#667085]">New listings that need a check, reports and applications appear here.</p></div>}
+
+        {tab === 'history' && <History />}
+
+        {d && show('listings') && listings.map((l, i) => (
+          <article key={l.id} className="overflow-hidden rounded-[20px] bg-white ring-1 ring-[#eaecf0]" style={{ animation: `vaRise .3s ease-out ${Math.min(i, 8) * 30}ms both` }} data-testid="queue-listing">
+            <div className="flex gap-3 p-4">
+              <Thumb src={l.image} icon={KIND[l.kind].icon} className="h-20 w-20 rounded-2xl bg-[#f2f4f7] text-3xl" />
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[#667085]"><span>{KIND[l.kind].icon} {KIND[l.kind].word}</span><span>·</span><span>waiting {ago(l.waitingSince)}</span></p>
+                <h3 className={`mt-0.5 line-clamp-2 text-[1rem] font-bold leading-snug ${INK}`}>{l.title}</h3>
+                <p className="mt-0.5 truncate text-[0.8rem] text-[#475467]">{[l.host ? `by ${l.host.name}${l.host.username ? ` @${l.host.username}` : ''}` : null, l.where, l.startsAt ? new Date(l.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : null].filter(Boolean).join(' · ')}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {l.paid && <span className="rounded-full bg-[#fff4dc] px-2 py-0.5 text-[0.66rem] font-bold text-[#8a5a00]">Paid</span>}
+                  {l.capacity ? <span className="rounded-full bg-[#f2f4f7] px-2 py-0.5 text-[0.66rem] font-bold text-[#344054]">{l.capacity} places</span> : null}
+                  {l.visibility === 'PRIVATE' && <span className="rounded-full bg-[#eef0f4] px-2 py-0.5 text-[0.66rem] font-bold text-[#344054]">Private</span>}
+                  <Link href={l.adminUrl} className="rounded-full px-2 py-0.5 text-[0.7rem] font-semibold text-[#1d4ed8] underline-offset-2 hover:underline">Full details</Link>
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-[#f2f4f7] p-3">
+              <button type="button" onClick={() => decide(l, 'approve')} className="h-11 rounded-full bg-[#0b1f3a] text-[0.9rem] font-semibold text-white active:scale-[0.98]" data-testid="queue-approve">Approve</button>
+              <button type="button" onClick={() => decide(l, 'changes')} className="h-11 rounded-full px-4 text-[0.85rem] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]" data-testid="queue-changes">Changes</button>
+              <button type="button" onClick={() => decide(l, 'reject')} className="h-11 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]" data-testid="queue-reject">Reject</button>
+            </div>
+          </article>
+        ))}
+
+        {d && show('reports') && reports.map((r) => (
+          <article key={r.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#eaecf0]" style={{ animation: 'vaRise .3s ease-out both' }} data-testid="queue-report">
+            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b42318]">🚩 Report · {r.targetType.toLowerCase().replace(/_/g, ' ')} · {ago(r.createdAt)}</p>
+            <h3 className={`mt-0.5 text-[1rem] font-bold ${INK}`}>{r.reason}</h3>
+            {r.details && <p className="mt-1 text-[0.85rem] text-[#475467]">{r.details}</p>}
+            <p className="mt-1 text-[0.78rem] text-[#667085]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#1d4ed8]">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''} · </> : null}reported by {r.reporter?.name ?? 'a member'}</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" onClick={() => closeReport(r, 'RESOLVED')} className="h-10 rounded-full bg-[#0b1f3a] px-4 text-[0.85rem] font-semibold text-white" data-testid="queue-resolve">Resolved</button>
+              {r.target?.actionable && r.target.status !== 'SUSPENDED' && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'suspend')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#8a5a00] ring-1 ring-[#fedf89]" data-testid="queue-suspend">Suspend listing</button>}
+              {r.target?.actionable && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'remove')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]">Remove listing</button>}
+              <button type="button" onClick={() => closeReport(r, 'DISMISSED')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#475467] ring-1 ring-[#eaecf0]" data-testid="queue-dismiss">Dismiss</button>
+            </div>
+          </article>
+        ))}
+
+        {d && show('applications') && d.applications.map((a) => (
+          <Link key={a.id} href="/admin/organisers" className="flex items-center gap-3 rounded-[20px] bg-white p-4 ring-1 ring-[#eaecf0] transition hover:shadow-md" data-testid="queue-application">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#eaf1ff] text-2xl">🪪</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.7rem] font-bold uppercase tracking-wide text-[#1d4ed8]">Organiser application · {a.status.toLowerCase().replace(/_/g, ' ')} · {ago(a.createdAt)}</span>
+              <span className={`block truncate text-[1rem] font-bold ${INK}`}>{a.legalName}</span>
+              <span className="block truncate text-[0.8rem] text-[#475467]">{[a.city, a.country].filter(Boolean).join(', ')}{a.categories.length ? ` · ${a.categories.map((c) => c.toLowerCase()).join(', ')}` : ''}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-[#0b1f3a] px-3 py-1.5 text-[0.78rem] font-semibold text-white">Review</span>
+          </Link>
+        ))}
+
+        {d && show('campaigns') && d.campaigns.map((c) => (
+          <Link key={c.id} href={c.adminUrl} className="flex items-center gap-3 rounded-[20px] bg-white p-4 ring-1 ring-[#eaecf0] transition hover:shadow-md" data-testid="queue-campaign">
+            <Thumb src={c.image} icon="🗳️" className="h-12 w-12 rounded-2xl bg-[#fde8f0] text-2xl" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.7rem] font-bold uppercase tracking-wide text-[#b4235a]">Voting · {c.status.toLowerCase()} · {ago(c.waitingSince)}</span>
+              <span className={`block truncate text-[1rem] font-bold ${INK}`}>{c.title}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-[#0b1f3a] px-3 py-1.5 text-[0.78rem] font-semibold text-white">{c.step}</span>
+          </Link>
+        ))}
+
+        {d && show('placeReviews') && placeReviews.map((r) => (
+          <article key={r.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#eaecf0]" data-testid="queue-place-review">
+            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#667085]">⭐ Place review · {ago(r.createdAt)}</p>
+            <h3 className={`mt-0.5 text-[0.98rem] font-bold ${INK}`}>{'★'.repeat(r.rating)}<span className="text-[#d0d5dd]">{'★'.repeat(5 - r.rating)}</span> · {r.place.name}</h3>
+            <p className="mt-1 text-[0.85rem] text-[#475467]">{r.body}</p>
+            <p className="mt-1 text-[0.78rem] text-[#667085]">by {r.user.name}</p>
+            <div className="mt-3 flex gap-2">
+              <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'PUBLISHED' }), 'Review published.')} className="h-10 rounded-full bg-[#0b1f3a] px-4 text-[0.85rem] font-semibold text-white">Publish</button>
+              <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'HIDDEN' }), 'Review hidden.')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#475467] ring-1 ring-[#eaecf0]">Hide</button>
+            </div>
+          </article>
+        ))}
+
+        {d && tab !== 'all' && tab !== 'history' && !empty && (tab === 'listings' ? !listings.length : tab === 'reports' ? !reports.length : tab === 'placeReviews' ? !placeReviews.length : !d[tab].length) && (
+          <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#667085] ring-1 ring-[#eaecf0]">Nothing here right now.</p>
+        )}
       </div>
+      {toast.node}
     </AdminShell>
+  );
+}
+
+const HISTORY_ICON: Record<string, string> = { ACTIVITY: '⚡', EVENT: '🎟️', TRIP: '✈️', REPORT: '🚩', APPLICATION: '🪪' };
+
+function History() {
+  const h = useCached<{ items: { id: string; actorName: string; entityType: string; summary: string; createdAt: string }[] }>('/cc/moderation/history');
+  const items = useMemo(() => h.data?.items ?? [], [h.data]);
+  if (!h.data) return h.error ? <p className="rounded-2xl bg-[#fef3f2] px-4 py-3 text-[0.88rem] text-[#b42318]">{h.error}</p> : <div className="h-40 animate-pulse rounded-2xl bg-[#f2f4f7]" />;
+  if (!items.length) return <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#667085] ring-1 ring-[#eaecf0]">No decisions yet.</p>;
+  return (
+    <ol className="relative grid gap-0 rounded-[20px] bg-white p-4 ring-1 ring-[#eaecf0]" data-testid="queue-history">
+      {items.map((it, i) => (
+        <li key={it.id} className="relative flex gap-3 pb-4 last:pb-0">
+          {i < items.length - 1 && <span className="absolute left-[1.05rem] top-9 h-[calc(100%-1.75rem)] w-px bg-[#eaecf0]" aria-hidden />}
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f2f4f7] text-base">{HISTORY_ICON[it.entityType] ?? '📝'}</span>
+          <span className="min-w-0 flex-1 pt-0.5">
+            <span className={`block text-[0.88rem] font-semibold ${INK}`}>{it.summary}</span>
+            <span className="block text-[0.75rem] text-[#667085]">{it.actorName} · {ago(it.createdAt)}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

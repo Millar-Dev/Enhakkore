@@ -1,0 +1,256 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { ApiError, route } from '../../lib/http';
+import { prisma } from '../../lib/prisma';
+import { assertPermission, can } from '../../middleware/auth';
+import { audit } from '../../services/audit';
+import { notify } from '../../services/notifications';
+
+/**
+ * Admin → Review queue. One place for everything waiting on the team:
+ * listings sent for review by the hosting builder (activities, events, trips),
+ * open reports, place reviews, organiser applications and voting campaigns
+ * that need an administrator's step. Nothing new is stored: each item is read
+ * from the table that already holds it, and each decision is written back
+ * there, logged in the audit trail (the moderation history) and told to the
+ * host. Every action checks the permission for that kind of content, so a
+ * team member cannot do here what they could not do elsewhere. Listings are
+ * never deleted: "remove" archives them.
+ */
+export const moderationRouter = Router();
+
+type Kind = 'ACTIVITY' | 'EVENT' | 'TRIP';
+const MODULE: Record<Kind, string> = { ACTIVITY: 'activities', EVENT: 'events', TRIP: 'trips' };
+const WORD: Record<Kind, string> = { ACTIVITY: 'activity', EVENT: 'event', TRIP: 'trip' };
+const PATH: Record<Kind, string> = { ACTIVITY: '/activities/', EVENT: '/events/', TRIP: '/trips/' };
+const LIMIT = 60;
+
+/* ---------------------------------- Read ---------------------------------- */
+
+async function names(ids: (string | null | undefined)[]) {
+  const clean = [...new Set(ids.filter((id): id is string => !!id))];
+  if (!clean.length) return new Map<string, { id: string; name: string; username: string | null }>();
+  const rows = await prisma.user.findMany({ where: { id: { in: clean } }, select: { id: true, name: true, username: true } });
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+async function pendingListings(req: Request) {
+  const [activities, events, trips] = await Promise.all([
+    can(req, 'activities.view')
+      ? prisma.activity.findMany({ where: { status: 'PENDING_REVIEW' }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, slug: true, title: true, coverImage: true, startsAt: true, updatedAt: true, organiserUserId: true, createdById: true, builderKey: true, price: true, currency: true, capacity: true, visibility: true, city: { select: { name: true } }, country: { select: { name: true } } } })
+      : [],
+    can(req, 'events.view')
+      ? prisma.event.findMany({ where: { status: 'PENDING_REVIEW' }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, slug: true, title: true, poster: true, startsAt: true, updatedAt: true, createdById: true, builderKey: true, visibility: true } })
+      : [],
+    can(req, 'trips.view')
+      ? prisma.trip.findMany({ where: { status: 'PENDING_REVIEW' }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, slug: true, title: true, heroImage: true, updatedAt: true, organizer: { select: { userId: true, companyName: true } } } })
+      : [],
+  ]);
+  const people = await names([...activities.map((a) => a.organiserUserId ?? a.createdById), ...events.map((e) => e.createdById), ...trips.map((t) => t.organizer?.userId)]);
+  const host = (id: string | null | undefined) => (id ? people.get(id) ?? null : null);
+  return [
+    ...activities.map((a) => ({ kind: 'ACTIVITY' as const, id: a.id, title: a.title, image: a.coverImage, url: `/activities/${a.slug}`, adminUrl: `/admin/r/activities/${a.id}`, startsAt: a.startsAt, waitingSince: a.updatedAt, host: host(a.organiserUserId ?? a.createdById), builderKey: a.builderKey, where: [a.city?.name, a.country?.name].filter(Boolean).join(', ') || null, paid: (a.price ?? 0) > 0, capacity: a.capacity, visibility: a.visibility })),
+    ...events.map((e) => ({ kind: 'EVENT' as const, id: e.id, title: e.title, image: e.poster, url: `/events/${e.slug}`, adminUrl: `/admin/r/events/${e.id}`, startsAt: e.startsAt, waitingSince: e.updatedAt, host: host(e.createdById), builderKey: e.builderKey, where: null, paid: null, capacity: null, visibility: e.visibility })),
+    ...trips.map((t) => ({ kind: 'TRIP' as const, id: t.id, title: t.title, image: t.heroImage || null, url: `/trips/${t.slug}`, adminUrl: `/admin/r/trips/${t.id}`, startsAt: null, waitingSince: t.updatedAt, host: host(t.organizer?.userId) ?? (t.organizer ? { id: '', name: t.organizer.companyName, username: null } : null), builderKey: null, where: null, paid: null, capacity: null, visibility: null })),
+  ].sort((a, b) => +new Date(a.waitingSince) - +new Date(b.waitingSince));
+}
+
+async function openReports(req: Request) {
+  if (!can(req, 'reviews.view')) return [];
+  const rows = await prisma.report.findMany({ where: { status: { in: ['OPEN', 'REVIEWING'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT });
+  const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
+  const [people, activities, events] = await Promise.all([
+    names([...rows.map((r) => r.reporterId), ...ids('USER')]),
+    prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, status: true } }),
+    prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, status: true } }),
+  ]);
+  return rows.map((r) => {
+    const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
+    const user = r.targetType === 'USER' ? people.get(r.targetId) ?? null : null;
+    return {
+      id: r.id, reason: r.reason, details: r.details, status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
+      reporter: r.reporterId ? people.get(r.reporterId) ?? null : null,
+      target: listing
+        ? { title: listing.title, status: listing.status, url: `${PATH[r.targetType as Kind]}${listing.slug}`, actionable: true }
+        : user ? { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false } : null,
+    };
+  });
+}
+
+moderationRouter.get(
+  '/moderation/queue',
+  route(async (req, res) => {
+    if (!['activities.view', 'events.view', 'trips.view', 'reviews.view', 'experiences.view', 'voting.view'].some((p) => can(req, p))) assertPermission(req, 'reviews.view');
+    const [listings, reports, placeReviews, applications, campaigns] = await Promise.all([
+      pendingListings(req),
+      openReports(req),
+      can(req, 'reviews.view')
+        ? prisma.placeReview.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: LIMIT, select: { id: true, rating: true, body: true, createdAt: true, place: { select: { name: true, slug: true } }, user: { select: { name: true } } } })
+        : [],
+      can(req, 'experiences.view')
+        ? prisma.organiserApplication.findMany({ where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT, select: { id: true, legalName: true, city: true, country: true, categories: true, status: true, createdAt: true } })
+        : [],
+      can(req, 'voting.view') ? votingSteps() : [],
+    ]);
+    res.json({
+      listings,
+      reports,
+      placeReviews,
+      applications: applications.map((a) => ({ ...a, categories: safeList(a.categories) })),
+      campaigns,
+      counts: { listings: listings.length, reports: reports.length, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
+    });
+  }),
+);
+
+/** Voting campaigns waiting for an administrator: drafts to check and publish, closed campaigns to verify or publish results for. */
+async function votingSteps() {
+  const rows = await prisma.votingCampaign.findMany({ where: { status: { in: ['DRAFT', 'CLOSED'] } }, orderBy: { updatedAt: 'asc' }, take: LIMIT, select: { id: true, title: true, coverImage: true, status: true, updatedAt: true } });
+  if (!rows.length) return [];
+  const audits = await prisma.votingAudit.findMany({ where: { campaignId: { in: rows.map((r) => r.id) }, action: { in: ['RESULTS_VERIFIED', 'RESULTS_PUBLISHED'] } }, select: { campaignId: true, action: true } });
+  return rows.flatMap((r) => {
+    const done = new Set(audits.filter((a) => a.campaignId === r.id).map((a) => a.action));
+    if (r.status === 'CLOSED' && done.has('RESULTS_PUBLISHED')) return [];
+    const step = r.status === 'DRAFT' ? 'Check and publish' : done.has('RESULTS_VERIFIED') ? 'Publish results' : 'Verify results';
+    return [{ id: r.id, title: r.title, image: r.coverImage, status: r.status, step, waitingSince: r.updatedAt, adminUrl: `/admin/voting?id=${r.id}` }];
+  });
+}
+
+function safeList(value: string): string[] {
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
+/* --------------------------------- Decide --------------------------------- */
+
+const ACTIONS = ['approve', 'reject', 'changes', 'suspend', 'restore', 'remove'] as const;
+type Action = (typeof ACTIONS)[number];
+
+/** Allowed starting states and the resulting state for each decision. */
+const RULES: Record<Action, { from: string[]; to: string; permission: 'publish' | 'delete'; note: boolean }> = {
+  approve: { from: ['PENDING_REVIEW'], to: 'PUBLISHED', permission: 'publish', note: false },
+  reject: { from: ['PENDING_REVIEW'], to: 'REJECTED', permission: 'publish', note: true },
+  changes: { from: ['PENDING_REVIEW'], to: 'DRAFT', permission: 'publish', note: true },
+  suspend: { from: ['PUBLISHED', 'FULL', 'PAUSED', 'SOLD_OUT'], to: 'SUSPENDED', permission: 'publish', note: true },
+  restore: { from: ['SUSPENDED'], to: 'PUBLISHED', permission: 'publish', note: false },
+  remove: { from: ['PENDING_REVIEW', 'PUBLISHED', 'FULL', 'PAUSED', 'SOLD_OUT', 'SUSPENDED', 'REJECTED', 'DRAFT'], to: 'ARCHIVED', permission: 'delete', note: true },
+};
+
+const MESSAGE: Record<Action, (title: string, word: string) => { title: string; body: string }> = {
+  approve: (t, w) => ({ title: `Your ${w} is live`, body: `${t} was approved and is now listed.` }),
+  reject: (t, w) => ({ title: `Your ${w} was not approved`, body: `${t} was not approved.` }),
+  changes: (t, w) => ({ title: `Changes needed on your ${w}`, body: `${t} needs a few changes before it can go live. It is back in your drafts.` }),
+  suspend: (t, w) => ({ title: `Your ${w} was suspended`, body: `${t} is hidden while the team looks into it.` }),
+  restore: (t, w) => ({ title: `Your ${w} is back`, body: `${t} is listed again.` }),
+  remove: (t, w) => ({ title: `Your ${w} was removed`, body: `${t} was removed by the Enhakkore team.` }),
+};
+
+const decideSchema = z.object({ action: z.enum(ACTIONS), note: z.string().trim().max(2000).nullish() });
+
+async function loadListing(kind: Kind, id: string) {
+  if (kind === 'ACTIVITY') {
+    const a = await prisma.activity.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, organiserUserId: true, createdById: true } });
+    return a ? { ...a, owner: a.organiserUserId ?? a.createdById } : null;
+  }
+  if (kind === 'EVENT') {
+    const e = await prisma.event.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, createdById: true } });
+    return e ? { ...e, owner: e.createdById } : null;
+  }
+  const t = await prisma.trip.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, organizer: { select: { userId: true } } } });
+  return t ? { ...t, owner: t.organizer?.userId ?? null } : null;
+}
+
+/** Applies one decision to one listing. Exported for the report flow below. */
+async function decide(req: Request, kind: Kind, id: string, action: Action, note: string | null) {
+  const rule = RULES[action];
+  assertPermission(req, `${MODULE[kind]}.${rule.permission}`);
+  if (rule.note && !note) throw ApiError.unprocessable(action === 'changes' ? 'Say what needs to change. The host sees this note.' : 'Add a short reason. It is kept in the moderation history and shown to the host.');
+  const listing = await loadListing(kind, id);
+  if (!listing) throw ApiError.notFound(`That ${WORD[kind]} was not found.`);
+  if (!rule.from.includes(listing.status)) throw ApiError.conflict(`This ${WORD[kind]} is ${listing.status.toLowerCase().replace(/_/g, ' ')} and cannot be ${action === 'changes' ? 'sent back for changes' : `${action}d`}. Refresh the queue.`, 'wrong_state');
+  const data: Record<string, unknown> = { status: rule.to };
+  if (rule.to === 'PUBLISHED' && !listing.publishedAt) data.publishedAt = new Date();
+  if (note) data.reviewNotes = note;
+  else if (action === 'approve') data.reviewNotes = null;
+  // Only change it if nobody else decided first.
+  const where = { id: listing.id, status: listing.status };
+  const changed =
+    kind === 'ACTIVITY' ? await prisma.activity.updateMany({ where, data })
+    : kind === 'EVENT' ? await prisma.event.updateMany({ where, data })
+    : await prisma.trip.updateMany({ where, data });
+  if (!changed.count) throw ApiError.conflict('Someone else decided this a moment ago. Refresh the queue.', 'wrong_state');
+  await audit(req, {
+    action: 'moderation',
+    entityType: kind,
+    entityId: listing.id,
+    summary: `${listing.title}: ${action}${note ? ` — ${note}` : ''}`.slice(0, 500),
+    before: { status: listing.status },
+    after: { status: rule.to, note },
+  });
+  if (listing.owner) {
+    const m = MESSAGE[action](listing.title, WORD[kind]);
+    await notify({ userId: listing.owner, type: kind === 'TRIP' ? 'TRIP_STATUS' : 'HOSTED_ACTIVITY', title: m.title, body: note ? `${m.body} Note from the team: ${note}` : m.body, link: action === 'changes' || action === 'remove' || action === 'reject' ? '/host' : `${PATH[kind]}${listing.slug}`, entityId: listing.id }).catch(() => null);
+  }
+  return { id: listing.id, kind, status: rule.to };
+}
+
+moderationRouter.post(
+  '/moderation/listings/:kind/:id',
+  route(async (req, res) => {
+    const kind = String(req.params.kind).toUpperCase() as Kind;
+    if (!(kind in MODULE)) throw ApiError.badRequest('Unknown kind of listing.');
+    const input = decideSchema.parse(req.body);
+    res.json(await decide(req, kind, req.params.id, input.action, input.note || null));
+  }),
+);
+
+/** Close a report, optionally acting on the listing it is about in the same step. */
+moderationRouter.post(
+  '/moderation/reports/:id',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.edit');
+    const input = z.object({
+      status: z.enum(['REVIEWING', 'RESOLVED', 'DISMISSED']),
+      note: z.string().trim().max(2000).optional().or(z.literal('')),
+      listingAction: z.enum(['suspend', 'remove']).optional(),
+    }).parse(req.body);
+    const report = await prisma.report.findUnique({ where: { id: req.params.id } });
+    if (!report) throw ApiError.notFound('That report was not found.');
+    if (['RESOLVED', 'DISMISSED'].includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
+    if (input.status !== 'REVIEWING' && !input.note) throw ApiError.unprocessable('Say what was done. It is kept in the moderation history.');
+    let listing: { status: string } | null = null;
+    if (input.listingAction) {
+      if (report.targetType !== 'ACTIVITY' && report.targetType !== 'EVENT') throw ApiError.badRequest('Only activities and events can be suspended or removed from a report.');
+      listing = await decide(req, report.targetType, report.targetId, input.listingAction, input.note || null);
+    }
+    const row = await prisma.report.update({ where: { id: report.id }, data: { status: input.status, resolution: input.note || report.resolution, handledById: req.auth!.id } });
+    await audit(req, { action: 'moderation', entityType: 'REPORT', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} (${report.reason}): ${input.status.toLowerCase()}${input.listingAction ? ` + ${input.listingAction}` : ''}${input.note ? ` — ${input.note}` : ''}`.slice(0, 500), before: { status: report.status }, after: { status: row.status } });
+    res.json({ id: row.id, status: row.status, listing });
+  }),
+);
+
+/* --------------------------------- History -------------------------------- */
+
+moderationRouter.get(
+  '/moderation/history',
+  route(async (req, res) => {
+    if (!['activities.view', 'events.view', 'trips.view', 'reviews.view', 'experiences.view'].some((p) => can(req, p))) assertPermission(req, 'reviews.view');
+    const kind = typeof req.query.kind === 'string' ? req.query.kind.toUpperCase() : '';
+    const entityId = typeof req.query.id === 'string' ? req.query.id : undefined;
+    const rows = await prisma.auditLog.findMany({
+      where: {
+        OR: [{ action: 'moderation' }, { action: 'organiser_application.review' }],
+        ...(kind ? { entityType: kind === 'APPLICATION' ? 'OrganiserApplication' : kind } : {}),
+        ...(entityId ? { entityId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      select: { id: true, actorName: true, entityType: true, entityId: true, summary: true, createdAt: true },
+    });
+    res.json({ items: rows.map((r) => ({ ...r, actorName: r.actorName?.replace(/\s*\([^)]*@[^)]*\)\s*$/, '') ?? 'System', entityType: r.entityType === 'OrganiserApplication' ? 'APPLICATION' : r.entityType })) });
+  }),
+);

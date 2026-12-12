@@ -51,6 +51,87 @@ export interface HostOption {
   official?: boolean;
   /** Business or commercial: always checked by the team unless staff publish it. */
   commercial?: boolean;
+  /** Admin setting: who may host it (default: the built-in rules). */
+  hosts?: HostAudience;
+  /** Admin setting: the host must be at least this old. */
+  minAge?: number | null;
+  /** Admin setting: the team checks every listing of this kind first. */
+  alwaysReview?: boolean;
+  /** Admin setting: public and private, public only, or private (link) only. */
+  visibility?: HostVisibility;
+  /** Added by an administrator (not part of the built-in list). */
+  custom?: boolean;
+}
+
+/* ------------------------- Admin builder settings ------------------------- */
+
+export const HOST_AUDIENCES = ['ANYONE', 'ORGANISERS', 'STAFF'] as const;
+export type HostAudience = (typeof HOST_AUDIENCES)[number];
+export const HOST_VISIBILITIES = ['ANY', 'PUBLIC', 'PRIVATE'] as const;
+export type HostVisibility = (typeof HOST_VISIBILITIES)[number];
+export const HOST_FIELD_TYPES: HostFieldType[] = ['text', 'textarea', 'number', 'select', 'chips', 'list', 'toggle'];
+
+/** What an administrator changes for one kind of listing. Unset keeps the built-in value. */
+export interface HostOptionSettings {
+  enabled?: boolean;
+  label?: string;
+  icon?: string;
+  blurb?: string;
+  hosts?: HostAudience;
+  minAge?: number | null;
+  alwaysReview?: boolean;
+  visibility?: HostVisibility;
+  /** Replaces the extra fields (empty or unset: the category's or the built-in ones). */
+  fields?: HostField[] | null;
+  sortOrder?: number;
+}
+
+/** A kind of listing an administrator added, filed under an existing category. */
+export interface CustomHostOption {
+  key: string;
+  label: string;
+  icon: string;
+  blurb: string;
+  destination: HostDestination;
+  /** Activities and events: the category slug it files under. */
+  categorySlug?: string;
+  tripType?: HostOption['tripType'];
+  module?: HostModule;
+}
+
+export interface BuilderSettings {
+  options: Record<string, HostOptionSettings>;
+  custom: CustomHostOption[];
+}
+
+export const EMPTY_BUILDER_SETTINGS: BuilderSettings = { options: {}, custom: [] };
+
+/** The built-in kinds plus the admin's own, with the admin's settings applied. Disabled ones are kept (enabled: false) so admins can see them. */
+export function builderOptions(settings: BuilderSettings | null | undefined): (HostOption & { enabled: boolean; sortOrder: number; fieldsOverride: HostField[] | null })[] {
+  const s = settings ?? EMPTY_BUILDER_SETTINGS;
+  const custom: HostOption[] = (s.custom ?? []).map((c) => ({
+    key: c.key, label: c.label, icon: c.icon, blurb: c.blurb, destination: c.destination,
+    categorySlugs: c.categorySlug ? [c.categorySlug] : undefined,
+    tripType: c.destination === 'TRAVEL' ? c.tripType ?? 'GROUP' : undefined,
+    module: c.module ?? (c.destination === 'TRAVEL' ? 'trip' : undefined),
+    custom: true,
+  }));
+  return [...HOST_OPTIONS, ...custom].map((option, index) => {
+    const o = s.options?.[option.key] ?? {};
+    return {
+      ...option,
+      label: o.label?.trim() || option.label,
+      icon: o.icon?.trim() || option.icon,
+      blurb: o.blurb?.trim() ?? option.blurb,
+      hosts: o.hosts ?? option.hosts,
+      minAge: o.minAge ?? option.minAge ?? null,
+      alwaysReview: o.alwaysReview ?? option.alwaysReview ?? false,
+      visibility: o.visibility ?? option.visibility ?? 'ANY',
+      enabled: o.enabled !== false,
+      sortOrder: o.sortOrder ?? index,
+      fieldsOverride: o.fields && o.fields.length ? o.fields : null,
+    };
+  }).sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 const LEVELS = ['All levels', 'Beginner', 'Intermediate', 'Advanced'];
@@ -247,6 +328,20 @@ export const LARGE_EVENT = 100;
  * this for every publish; the builder runs it to explain the outcome early.
  */
 export function hostDecision(option: HostOption, ctx: HostContext, req: HostRequest): HostDecision {
+  const staff = option.destination === 'EVENT' ? ctx.canPublishEvents : option.destination === 'ACTIVITY' ? ctx.canPublishActivities : false;
+  if (option.hosts === 'STAFF' && !staff) return { allowed: false, reason: `${option.label} listings are published by the Enhakkore team only.` };
+  if (option.hosts === 'ORGANISERS' && !staff && !ctx.verifiedOrganizer && !ctx.approvedOrganiser) {
+    return { allowed: false, reason: `${option.label} listings are published by approved organisers. Apply as an organiser to host them.`, apply: 'ORGANISER' };
+  }
+  if (option.minAge && ctx.age !== null && ctx.age < option.minAge) return { allowed: false, reason: `${option.label} can only be hosted by members aged ${option.minAge} or over.` };
+  const decision = baseDecision(option, ctx, req);
+  if (!decision.allowed || decision.review) return decision;
+  if (option.alwaysReview) return { allowed: true, review: true, why: `Every ${option.label.toLowerCase()} listing is checked by the team before it goes live.` };
+  if (option.minAge && ctx.age === null && !staff) return { allowed: true, review: true, why: `Add your date of birth to your profile to publish this straight away (hosts must be ${option.minAge}+). Until then the team checks it first.` };
+  return decision;
+}
+
+function baseDecision(option: HostOption, ctx: HostContext, req: HostRequest): HostDecision {
   const large = (limit: number) => (req.capacity ?? 0) > limit;
   if (option.destination === 'TRAVEL') {
     if (!ctx.verifiedOrganizer) return { allowed: false, reason: 'Trips are published by verified travel organisers. Apply as a travel organiser to host trips.', apply: 'TRAVEL' };

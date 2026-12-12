@@ -3,7 +3,6 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import {
   HOST_GROUPS,
-  HOST_OPTIONS,
   type HostContext,
   type HostDestination,
   type HostField,
@@ -11,7 +10,6 @@ import {
   cleanDetails,
   fieldsFor,
   hostDecision,
-  hostOption,
   missingDetails,
   otherOption,
   slugify,
@@ -22,6 +20,7 @@ import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { can, requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
+import { allBuilderOptions } from '../services/builderSettings';
 import { notifyStaff } from '../services/notifications';
 import { announceNew, describeRepeat, sessionDates } from './host';
 import { organiserSections } from './hosting';
@@ -73,8 +72,10 @@ export async function hostContext(req: Request): Promise<HostContext & { organiz
 }
 
 /** Categories the options file under, with the admin's builder settings. */
-async function builderCategories() {
-  const slugs = [...new Set(HOST_OPTIONS.flatMap((o) => o.categorySlugs ?? []))];
+type BuilderOption = Awaited<ReturnType<typeof allBuilderOptions>>[number];
+
+async function builderCategories(options: HostOption[]) {
+  const slugs = [...new Set(options.flatMap((o) => o.categorySlugs ?? []))];
   const rows = await prisma.category.findMany({
     where: { slug: { in: slugs }, kind: { in: ['ACTIVITY', 'EVENT'] } },
     select: { id: true, kind: true, slug: true, parentId: true, builderFields: true, requiresReview: true, hostable: true, status: true },
@@ -108,15 +109,18 @@ function configuredFields(row: CategoryRow | null): HostField[] | null {
 hostBuilderRouter.get(
   '/config',
   route(async (req, res) => {
+    const all = await allBuilderOptions();
     const [ctx, rows, destinations] = await Promise.all([
       hostContext(req),
-      builderCategories(),
+      builderCategories(all),
       prisma.destination.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true, country: true, region: true }, take: 300 }),
     ]);
-    const options = HOST_OPTIONS.flatMap((option) => {
+    const options = all.flatMap(({ enabled, sortOrder: _sortOrder, fieldsOverride, ...option }) => {
+      if (!enabled) return [];
       const row = categoryFor(option, rows);
       if (row && (!row.hostable || row.status !== 'PUBLISHED')) return [];
-      return [{ ...option, categoryId: row?.id ?? null, alwaysReviewed: !!row?.requiresReview, fields: fieldsFor(option, configuredFields(row)) }];
+      if (option.custom && option.destination !== 'TRAVEL' && !row) return [];
+      return [{ ...option, categoryId: row?.id ?? null, alwaysReviewed: !!row?.requiresReview || !!option.alwaysReview, fields: fieldsFor(option, fieldsOverride ?? configuredFields(row)) }];
     });
     const { organizerId: _organizerId, ...context } = ctx;
     res.json({ groups: HOST_GROUPS, options, context, destinations: ctx.verifiedOrganizer ? destinations : [] });
@@ -142,9 +146,9 @@ function draftOut(row: { id: string; optionKey: string; destination: string; tit
   return { id: row.id, optionKey: row.optionKey, destination: row.destination, title: row.title, data, publishedType: row.publishedType, publishedId: row.publishedId, updatedAt: row.updatedAt, createdAt: row.createdAt };
 }
 
-function validOption(key: string, destination: string) {
+async function validOption(key: string, destination: string) {
   if (key === 'other') return true;
-  const option = hostOption(key);
+  const option = (await allBuilderOptions()).find((o) => o.key === key);
   return !!option && option.destination === destination;
 }
 
@@ -170,7 +174,7 @@ hostBuilderRouter.post(
   draftLimiter,
   route(async (req, res) => {
     const input = draftSchema.parse(req.body);
-    if (!validOption(input.optionKey, input.destination)) throw ApiError.badRequest('Choose what you want to host.');
+    if (!(await validOption(input.optionKey, input.destination))) throw ApiError.badRequest('Choose what you want to host.');
     const data = JSON.stringify(input.data);
     if (data.length > MAX_DRAFT_BYTES) throw ApiError.unprocessable('This draft is too large. Shorten the description or lists.');
     const count = await prisma.hostDraft.count({ where: { userId: req.auth!.id, publishedId: null } });
@@ -185,7 +189,7 @@ hostBuilderRouter.put(
   draftLimiter,
   route(async (req, res) => {
     const input = draftSchema.parse(req.body);
-    if (!validOption(input.optionKey, input.destination)) throw ApiError.badRequest('Choose what you want to host.');
+    if (!(await validOption(input.optionKey, input.destination))) throw ApiError.badRequest('Choose what you want to host.');
     const data = JSON.stringify(input.data);
     if (data.length > MAX_DRAFT_BYTES) throw ApiError.unprocessable('This draft is too large. Shorten the description or lists.');
     const found = await prisma.hostDraft.findFirst({ where: { id: req.params.id, userId: req.auth!.id } });
@@ -335,10 +339,14 @@ hostBuilderRouter.post(
     const userId = req.auth!.id;
 
     // What is being hosted, and where it is published.
-    const base = input.optionKey === 'other' ? (input.destination ? otherOption(input.destination as HostDestination) : null) : hostOption(input.optionKey);
+    const all = await allBuilderOptions();
+    const chosen: BuilderOption | null = input.optionKey === 'other' ? null : all.find((o) => o.key === input.optionKey) ?? null;
+    const base: HostOption | null = input.optionKey === 'other' ? (input.destination ? otherOption(input.destination as HostDestination) : null) : chosen;
     if (!base) throw ApiError.badRequest('Choose what you want to host.');
-    const rows = await builderCategories();
+    if (chosen && !chosen.enabled) throw ApiError.unprocessable('That kind of listing is not open for hosting right now.');
+    const rows = await builderCategories([base]);
     const category = categoryFor(base, rows);
+    if (chosen?.custom && base.destination !== 'TRAVEL' && !category) throw ApiError.unprocessable('That kind of listing is not open for hosting right now.');
     if (category && (!category.hostable || category.status !== 'PUBLISHED')) throw ApiError.unprocessable('That kind of listing is not open for hosting right now.');
 
     // The draft must be the member's own and not already published (no double publishing).
@@ -353,7 +361,7 @@ hostBuilderRouter.post(
     if (!decision.allowed) throw ApiError.forbidden(decision.reason);
 
     // Extra fields: only the chosen kind's, cleaned; required ones must be there.
-    const fields = fieldsFor(base, configuredFields(category));
+    const fields = fieldsFor(base, chosen?.fieldsOverride ?? configuredFields(category));
     const details = cleanDetails(fields, input.details);
     const missing = missingDetails(fields, details);
     if (missing.length) throw ApiError.unprocessable(`Fill in: ${missing.map((f) => f.label).join(', ')}.`);
@@ -375,9 +383,11 @@ hostBuilderRouter.post(
     if (!input.host.organiserPhone) input.host.organiserPhone = user.phone ?? '';
 
     const review = decision.review || !!category?.requiresReview;
+    if (base.visibility === 'PUBLIC' && input.participation.joinMode === 'INVITE') throw ApiError.unprocessable(`${base.label} listings must be public. Choose "Anyone can join" or "You approve each person".`);
+    if (base.visibility === 'PRIVATE' && base.destination !== 'TRAVEL' && input.participation.joinMode !== 'INVITE') throw ApiError.unprocessable(`${base.label} listings are private. Choose "Invite only".`);
     const privateListing = input.participation.joinMode === 'INVITE';
     const visibility = privateListing ? 'PRIVATE' : 'PUBLIC';
-    const ageRestriction = base.adultsOnly ? '18+' : input.participation.ageRestriction || null;
+    const ageRestriction = base.adultsOnly ? '18+' : base.minAge ? input.participation.ageRestriction || `${base.minAge}+` : input.participation.ageRestriction || null;
     const why = decision.review ? decision.why : category?.requiresReview ? 'Listings in this category are checked by the team before they go live.' : undefined;
 
     let result: { type: HostDestination; id: string; slug: string; status: string; url: string };
