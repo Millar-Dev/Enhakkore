@@ -173,6 +173,20 @@ async function loadConversation(id: string, viewer: AuthUser) {
   return { conversation, subjectType, info, canPost, canModerate, historyUntil: null as Date | null };
 }
 
+/** Runs `work` over `list`, at most `limit` at a time, and returns the results in the list's order. */
+async function inBatches<T, R>(list: T[], work: (item: T) => Promise<R>, limit = 6): Promise<R[]> {
+  const results = new Array<R>(list.length);
+  let next = 0;
+  const runners = Array.from({ length: Math.min(limit, list.length) }, async () => {
+    while (next < list.length) {
+      const index = next++;
+      results[index] = await work(list[index]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+
 /** Group chats the viewer can open: every listing they take part in that has chat switched on. */
 groupChatsRouter.get(
   '/',
@@ -218,11 +232,12 @@ groupChatsRouter.get(
     const only = typeof req.query.type === 'string' ? req.query.type.toUpperCase() : '';
     const seen = new Set(subjects.map((x) => `${x.subjectType}:${x.subjectId}`));
 
-    const items = [];
-    for (const subject of subjects) {
+    // Each chat needs a few lookups; doing them a handful at a time instead of one after another
+    // keeps the list quick for members of many groups. Results keep the same order.
+    const current = await inBatches(subjects, async (subject) => {
       const info = await access(subject.subjectType, subject.subjectId, req.auth!);
-      if (!info) continue;
-      if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) continue;
+      if (!info) return null;
+      if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
       let conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } });
       // Tournament and team chats exist for everyone in them from the start.
       if (!conversation && (subject.subjectType === 'TOURNAMENT' || subject.subjectType === 'GAMING_GROUP' || subject.subjectType === 'GAMING_SESSION')) {
@@ -233,17 +248,18 @@ groupChatsRouter.get(
       const unreadCount = conversation
         ? await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: userId }, ...(membership?.lastReadAt ? { createdAt: { gt: membership.lastReadAt } } : {}) } })
         : 0;
-      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
-    }
-    for (const row of formerRows) {
+      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
+    });
+    const former = await inBatches(formerRows, async (row) => {
       const subject = { subjectType: row.conversation.subjectType as Subject, subjectId: row.conversation.subjectId! };
-      if (!subject.subjectId || seen.has(`${subject.subjectType}:${subject.subjectId}`) || !SUBJECTS.includes(subject.subjectType)) continue;
+      if (!subject.subjectId || seen.has(`${subject.subjectType}:${subject.subjectId}`) || !SUBJECTS.includes(subject.subjectType)) return null;
       const info = await access(subject.subjectType, subject.subjectId, req.auth!);
-      if (!info || (info.isMember && info.enabled)) continue;
-      if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) continue;
+      if (!info || (info.isMember && info.enabled)) return null;
+      if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
       const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: row.leftAt! } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
-      items.push({ ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null });
-    }
+      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
+    });
+    const items = [...current, ...former].filter((item): item is NonNullable<typeof item> => item !== null);
     items.sort((a, b) => (b.lastMessage?.createdAt ?? '').localeCompare(a.lastMessage?.createdAt ?? ''));
     res.json({ items });
   }),
