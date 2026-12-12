@@ -488,6 +488,7 @@ export const PERMISSION_MODULES = [
   { key: 'messages', label: 'Private messages & group chats (restricted, audited)' },
   { key: 'nia', label: 'Nia AI settings' },
   { key: 'predictions', label: 'Sports predictions, bet slips & results' },
+  { key: 'voting', label: 'Voting campaigns, candidates & results' },
 ] as const;
 export type PermissionModule = (typeof PERMISSION_MODULES)[number]['key'];
 

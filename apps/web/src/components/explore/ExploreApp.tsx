@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
+import { VotingDiscovery } from '@/components/voting/VotingDiscovery';
 import { HeroTop, pagePhoto } from '@/components/layout/HeroTop';
 
 /**
@@ -50,6 +51,8 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const from = params.get('from') ?? '';
   const whenAll = params.get('when') === 'all';
   const view = (['upcoming', 'recaps'].includes(params.get('view') ?? '') ? params.get('view') : 'discover') as 'discover' | 'upcoming' | 'recaps';
+  // Events → Voting: campaigns live in their own tab, never mixed into the event list.
+  const voting = tab === 'events' && params.get('view') === 'voting';
   // The country: the address wins (shared links), then this device's choice, then Tanzania.
   const [country, setCountryState] = useState<string | null>(params.has('country') ? (params.get('country') ?? '').toUpperCase() : null);
   useEffect(() => { if (country === null) setCountryState(readCountry()); }, [country]);
@@ -81,10 +84,10 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
   const effectiveCountry = country === 'ALL' ? '' : country;
 
   const query = useMemo(() => {
-    if (effectiveCountry === null) return null;
+    if (effectiveCountry === null || voting) return null;
     const s = new URLSearchParams({ tab, ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(cat ? { cat } : {}), ...(city ? { city } : {}), ...(q ? { q } : {}), ...(from ? { from } : {}), ...(whenAll ? { when: 'all' } : {}), ...(tab === 'activities' && view === 'upcoming' ? { view } : {}) });
     return s.toString();
-  }, [tab, effectiveCountry, cat, city, q, from, whenAll, view]);
+  }, [tab, effectiveCountry, cat, city, q, from, whenAll, view, voting]);
 
   // First page whenever the filters change; later pages append.
   const live = useRef(0);
@@ -105,7 +108,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
 
   const countryName = effectiveCountry ? countries.find((c) => c.code === effectiveCountry)?.name ?? effectiveCountry : 'All countries';
   const filterCount = [city, from, whenAll ? 'x' : ''].filter(Boolean).length;
-  const noun = tab === 'activities' ? 'activities' : tab === 'communities' ? 'communities' : 'events';
+  const noun = voting ? 'campaigns or candidates' : tab === 'activities' ? 'activities' : tab === 'communities' ? 'communities' : 'events';
 
   return (
     <div className="pb-10" data-testid="explore">
@@ -124,10 +127,10 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
           <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#0b1f3a] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
         </label>
-        <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] ${filters || filterCount ? 'border-[#ff2d78] bg-[#ff2d78] text-white' : 'border-[#eceef3] bg-white text-[#0b1f3a]'}`}>
+        {!voting && <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] ${filters || filterCount ? 'border-[#ff2d78] bg-[#ff2d78] text-white' : 'border-[#eceef3] bg-white text-[#0b1f3a]'}`}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#0b1f3a] text-[0.65rem] font-bold text-white">{filterCount}</span> : null}
-        </button>
+        </button>}
       </form>
       </div>
       <div className="mx-auto max-w-5xl px-4">
@@ -143,7 +146,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         <svg className="shrink-0 text-[#c9a24a] transition group-hover:translate-x-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </Link>
 
-      {filters && (
+      {filters && !voting && (
         <div className="mt-2 grid gap-2 rounded-2xl border border-[#e6e9ef] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
           <label className="text-[0.72rem] font-semibold text-[#5b6577]">City
             <Select value={city} onChange={(e) => set({ city: e.target.value || null })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#d8dde6] px-3 text-sm text-[#0b1f3a]">
@@ -179,7 +182,15 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         </div>
       )}
 
-      {tab === 'activities' && view === 'recaps' ? (
+      {tab === 'events' && (
+        <div className="mt-2 flex gap-5 border-b border-[#e6e9ef] px-1" role="tablist" aria-label="Events">
+          {([['all', 'All Events'], ['voting', 'Voting']] as const).map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={(k === 'voting') === voting} data-testid={`events-view-${k}`} onClick={() => set({ view: k === 'voting' ? 'voting' : null, cat: null })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${(k === 'voting') === voting ? 'border-[#ff2d78] text-[#0b1f3a]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
+          ))}
+        </div>
+      )}
+
+      {voting ? <VotingDiscovery q={q} country={effectiveCountry ?? ''} /> : tab === 'activities' && view === 'recaps' ? (
         <div className="mt-3"><RecapFeed empty={<div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="recaps-empty"><p className="font-bold text-[#0b1f3a]">No recaps yet.</p><p className="mt-1 text-[0.85rem] text-[#5b6577]">After an activity, people who took part can share photos and short videos from its page.</p></div>} /></div>
       ) : (<>
       <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Category">

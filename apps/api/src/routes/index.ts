@@ -43,6 +43,7 @@ import { centreRouter } from './centre';
 import { discoverPublic } from './discover';
 import { hostRouter } from './host';
 import { hostBuilderRouter } from './hostBuilder';
+import { votingAdmin, votingRouter } from './voting';
 import { mapsPublic } from './maps';
 import { predictionsAdmin, predictionsMember, predictionsPublic } from './predictions';
 
@@ -175,4 +176,6 @@ apiRouter.use('/public', mapsPublic);
 apiRouter.use('/public', predictionsPublic);
 apiRouter.use('/community', predictionsMember);
 apiRouter.use('/cc', predictionsAdmin);
+apiRouter.use('/voting', votingRouter);
+apiRouter.use('/cc', votingAdmin);
 apiRouter.use('/cc', controlCentreRouter);
