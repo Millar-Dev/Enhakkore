@@ -100,7 +100,7 @@ async function upcomingRecords(o: DiscoverOptions) {
     o.section === 'EVENTS' || o.section === 'NIGHTLIFE'
       ? []
       : prisma.activity.findMany({
-          where: { status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...(hasCat ? { category: cat } : {}), ...countryWhere(o.country), ...(q ? { title: textContains(q) } : {}) },
+          where: { visibility: 'PUBLIC', status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...(hasCat ? { category: cat } : {}), ...countryWhere(o.country), ...(q ? { title: textContains(q) } : {}) },
           include: { category: true, city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } },
           orderBy: { startsAt: 'asc' },
           take: 60,
@@ -108,7 +108,7 @@ async function upcomingRecords(o: DiscoverOptions) {
     o.section && o.section !== 'EVENTS' && o.section !== 'ENTERTAINMENT' && o.section !== 'ARTS'
       ? []
       : prisma.event.findMany({
-          where: { status: { in: ['PUBLISHED', 'SOLD_OUT'] }, isDemo: false, startsAt: { gte: now }, ...(hasCat ? { category: cat } : {}), ...countryWhere(o.country), ...(q ? { title: textContains(q) } : {}) },
+          where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, isDemo: false, startsAt: { gte: now }, ...(hasCat ? { category: cat } : {}), ...countryWhere(o.country), ...(q ? { title: textContains(q) } : {}) },
           include: { category: true, city: true, country: true, _count: { select: { registrations: { where: { status: 'CONFIRMED' } } } } },
           orderBy: { startsAt: 'asc' },
           take: 60,
@@ -362,7 +362,7 @@ xpPublic.get(
       prisma.communityAnnouncement.findMany({ where: { communityId: row.parentId && row.kind === 'GROUP' ? { in: [row.id] } : row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 30 }),
       req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: row.id, userId: req.auth.id } } }) : null,
-      prisma.activity.findMany({ where: { communityId: row.kind === 'COMMUNITY' ? { in: [row.id, ...groups.map((g) => g.id)] } : row.id, status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: new Date() } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, include: { city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: { startsAt: 'asc' }, take: 20 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', communityId: row.kind === 'COMMUNITY' ? { in: [row.id, ...groups.map((g) => g.id)] } : row.id, status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: new Date() } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, include: { city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: { startsAt: 'asc' }, take: 20 }),
       row.clubId ? prisma.club.findUnique({ where: { id: row.clubId }, select: { name: true, slug: true, logoUrl: true, verified: true } }) : null,
     ]);
     const parentMembership = req.auth && parent ? await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: req.auth.id } } }) : null;
@@ -1414,7 +1414,7 @@ xpPublic.get(
       and.push({ OR: [{ organiserUserId: { in: follows.map((f) => f.followingId) } }, { communityId: { in: groups.map((g) => g.communityId) } }] });
     }
     const rows = await prisma.activity.findMany({
-      where: { AND: and },
+      where: { visibility: 'PUBLIC', AND: and },
       include: { category: { select: { name: true, slug: true } }, city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } },
       orderBy: [{ startsAt: 'asc' }],
       skip: (page - 1) * pageSize,

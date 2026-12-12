@@ -15,6 +15,7 @@ import {
   isValidTimeZone,
   weekendWindow,
 } from '@enhakkore/shared';
+import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -252,6 +253,25 @@ function dateRange(req: Request, field: string): Row | undefined {
   };
 }
 
+/** Builder fields that are safe on public pages. Private locations never are. */
+function builderPublic(out: Row, row: Row): void {
+  if (row.builderKey !== undefined) out.builderKey = row.builderKey ?? null;
+  if (row.details !== undefined) {
+    try { out.details = row.details ? JSON.parse(row.details) : {}; } catch { out.details = {}; }
+  }
+  if (row.visibility !== undefined) out.visibility = row.visibility;
+  if (row.region !== undefined) out.region = row.region ?? null;
+  if (row.venue !== undefined && out.venue === undefined) out.venue = row.venue ?? null;
+  if (row.minParticipants !== undefined) out.minParticipants = row.minParticipants ?? null;
+  if (row.registrationDeadline !== undefined) out.registrationDeadline = row.registrationDeadline ?? null;
+  if (row.attendeesVisible !== undefined) out.attendeesVisible = row.attendeesVisible;
+  out.hasPrivateLocation = !!row.privateLocation;
+  delete out.privateLocation;
+  delete out.coHostIds;
+  delete out.createdById;
+  delete out.reviewNotes;
+}
+
 export function toActivity(row: Row): Row {
   const out = toPublic(ACTIVITY_RESOURCE, row);
   out.spacesLeft = row.capacity === null ? null : Math.max(0, row.capacity - row.spotsTaken);
@@ -259,6 +279,7 @@ export function toActivity(row: Row): Row {
   out.joinMode = row.joinMode ?? 'INSTANT';
   out.chatEnabled = !!row.chatEnabled;
   delete out.organiserUserId;
+  builderPublic(out, row);
   return out;
 }
 
@@ -266,7 +287,7 @@ publicRouter.get(
   '/activities',
   route(async (req, res) => {
     const page = pageParams(req.query as Record<string, unknown>, 24, 60);
-    const and: Row[] = [{ status: { in: ACTIVITY_PUBLIC_STATUSES } }, geoWhere(req), activityWhen(req)];
+    const and: Row[] = [{ visibility: 'PUBLIC' }, { status: { in: ACTIVITY_PUBLIC_STATUSES } }, geoWhere(req), activityWhen(req)];
     const mode = str(req.query.mode);
     if (mode) and.push({ mode });
     const level = str(req.query.level);
@@ -305,11 +326,13 @@ publicRouter.get(
     let viewer: Row | null = null;
     if (req.auth) {
       const request = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: row.id, userId: req.auth.id } } });
+      const going = request?.status === 'APPROVED' || row.organiserUserId === req.auth.id || can(req, 'activities.view');
       viewer = {
         requestStatus: request?.status ?? null,
         isOrganiser: row.organiserUserId === req.auth.id,
-        // Joining details only reach the people who are going.
-        onlineDetails: request?.status === 'APPROVED' || row.organiserUserId === req.auth.id ? row.onlineDetails : null,
+        // Joining details and private meeting points only reach the people who are going.
+        onlineDetails: going ? row.onlineDetails : null,
+        privateLocation: going ? row.privateLocation ?? null : null,
       };
     }
     const approved = await prisma.activityParticipant.count({ where: { activityId: row.id, status: 'APPROVED' } });
@@ -480,6 +503,7 @@ publicRouter.get(
 export function toEvent(row: Row): Row {
   const out = toPublic(EVENT_RESOURCE, row);
   delete out.managerId;
+  builderPublic(out, row);
   if (row.subcategory !== undefined) out.subcategory = row.subcategory ? { name: row.subcategory.name, slug: row.subcategory.slug } : null;
   if (row.tickets) {
     out.tickets = row.tickets
@@ -525,7 +549,7 @@ publicRouter.get(
     const page = pageParams(req.query as Record<string, unknown>, 24, 60);
     const now = new Date();
     const when = str(req.query.when) ?? 'upcoming';
-    const and: Row[] = [{ status: { in: EVENT_PUBLIC_STATUSES } }, geoWhere(req)];
+    const and: Row[] = [{ visibility: 'PUBLIC' }, { status: { in: EVENT_PUBLIC_STATUSES } }, geoWhere(req)];
     if (when === 'upcoming') and.push({ OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] });
     if (when === 'past') and.push({ OR: [{ status: 'COMPLETED' }, { AND: [{ startsAt: { lt: now } }, { OR: [{ endsAt: null }, { endsAt: { lt: now } }] }] }] });
     const host = str(req.query.host);
@@ -557,7 +581,15 @@ publicRouter.get(
       include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
     });
     if (!row) throw ApiError.notFound('That event is not listed.');
-    res.json(toEvent(row));
+    const event = toEvent(row);
+    if (row.privateLocation && req.auth) {
+      const allowed =
+        row.createdById === req.auth.id ||
+        can(req, 'events.view') ||
+        !!(await prisma.eventRegistration.findFirst({ where: { eventId: row.id, userId: req.auth.id, status: 'CONFIRMED' }, select: { id: true } }));
+      if (allowed) event.privateLocation = row.privateLocation;
+    }
+    res.json(event);
   }),
 );
 
@@ -813,16 +845,16 @@ publicRouter.get(
     const cityWhere = city ? { cityId: city.id } : {};
 
     const [weekendActivities, weekendEvents, weekendExperiences, activities, events, experiences, places, trips, stories, projects, catering, newest] = await Promise.all([
-      prisma.activity.findMany({ where: { status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
-      prisma.event.findMany({ where: { status: { in: ['PUBLISHED', 'SOLD_OUT'] }, startsAt: { lte: end }, OR: [{ startsAt: { gte: start } }, { endsAt: { gte: start } }], ...cityWhere }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 8 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
+      prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, startsAt: { lte: end }, OR: [{ startsAt: { gte: start } }, { endsAt: { gte: start } }], ...cityWhere }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 8 }),
       prisma.experience.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, take: 6 }),
       prisma.activity.findMany({
-        where: { status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
+        where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
         include: GEO,
         orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
         take: 8,
       }),
-      prisma.event.findMany({ where: { status: { in: ['PUBLISHED', 'SOLD_OUT'] }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 6 }),
+      prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 6 }),
       prisma.experience.findMany({ where: { status: 'PUBLISHED' }, include: GEO, orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }], take: 6 }),
       prisma.place.findMany({ where: { status: 'PUBLISHED' }, include: GEO, orderBy: [{ sponsored: 'desc' }, { featured: 'desc' }, { updatedAt: 'desc' }], take: 8 }),
       prisma.trip.findMany({ where: LIVE.trip, include: TRIP_PUBLIC_INCLUDE, take: 40 }),
@@ -830,9 +862,9 @@ publicRouter.get(
       prisma.impactProject.findMany({ where: { isDemo: false, status: { in: ['ACTIVE', 'COMPLETED', 'FUNDED'] } }, orderBy: [{ featured: 'desc' }, { updatedAt: 'desc' }], take: 3 }),
       prisma.cateringPackage.findMany({ where: { status: 'PUBLISHED' }, orderBy: { sortOrder: 'asc' }, take: 3 }),
       Promise.all([
-        prisma.activity.findMany({ where: { status: { in: ['PUBLISHED', 'FULL'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
+        prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
         prisma.place.findMany({ where: { status: 'PUBLISHED', publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { name: true, slug: true, publishedAt: true, coverImage: true } }),
-        prisma.event.findMany({ where: { status: { in: ['PUBLISHED', 'SOLD_OUT'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, poster: true } }),
+        prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, poster: true } }),
         prisma.experience.findMany({ where: { status: 'PUBLISHED', publishedAt: { not: null } }, orderBy: { publishedAt: 'desc' }, take: 4, select: { title: true, slug: true, publishedAt: true, coverImage: true } }),
       ]),
     ]);
@@ -952,10 +984,10 @@ publicRouter.get(
     const take = 12;
     const now = new Date();
     const [activities, places, experiences, events, trips, tournaments, communities, cities, countries] = await Promise.all([
-      want('activity') ? prisma.activity.findMany({ where: { AND: [{ status: { in: ACTIVITY_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'platformName']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
+      want('activity') ? prisma.activity.findMany({ where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: ACTIVITY_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'platformName']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
       want('place') ? prisma.place.findMany({ where: { AND: [{ status: 'PUBLISHED' }, loc, text(['name', 'summary', 'area'])] }, include: GEO, take }) : [],
       want('experience') ? prisma.experience.findMany({ where: { AND: [{ status: 'PUBLISHED' }, loc, text(['title', 'summary'])] }, include: GEO, take }) : [],
-      want('event') ? prisma.event.findMany({ where: { AND: [{ status: { in: EVENT_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'venue']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
+      want('event') ? prisma.event.findMany({ where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: EVENT_PUBLIC_STATUSES } }, loc, text(['title', 'summary', 'venue']), dateRangeWhere('startsAt')] }, include: GEO, take }) : [],
       want('trip')
         ? prisma.trip.findMany({
             where: {
@@ -1005,7 +1037,7 @@ publicRouter.get(
     const take = 4;
     const [trips, activities, places, tournaments, cities, categories, games] = await Promise.all([
       prisma.trip.findMany({ where: { ...LIVE.trip, title: textContains(q) }, select: { title: true, slug: true }, take }),
-      prisma.activity.findMany({ where: { status: { in: ['PUBLISHED', 'FULL'] }, title: textContains(q) }, select: { title: true, slug: true }, take }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, title: textContains(q) }, select: { title: true, slug: true }, take }),
       prisma.place.findMany({ where: { status: 'PUBLISHED', name: textContains(q) }, select: { name: true, slug: true }, take }),
       prisma.tournament.findMany({ where: { status: { in: TOURNAMENT_SEARCH_STATUSES }, OR: [{ title: textContains(q) }, { game: { name: textContains(q) } }] }, select: { title: true, slug: true }, take }),
       prisma.city.findMany({ where: { status: 'PUBLISHED', name: textContains(q) }, include: { country: true }, take }),

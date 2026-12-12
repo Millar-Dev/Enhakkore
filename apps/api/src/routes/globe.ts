@@ -40,8 +40,8 @@ globePublic.get(
   route(async (_req, res) => {
     const now = new Date();
     const [activities, events, experiences, trips, places, tournaments, communities, projects] = await Promise.all([
-      prisma.activity.findMany({ where: { ...LIVE.activity, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 300 }),
-      prisma.event.findMany({ where: { ...LIVE.event, startsAt: { gte: now } }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 200 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', ...LIVE.activity, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 300 }),
+      prisma.event.findMany({ where: { visibility: 'PUBLIC', ...LIVE.event, startsAt: { gte: now } }, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 200 }),
       prisma.experience.findMany({ where: LIVE.experience, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 200 }),
       prisma.trip.findMany({ where: LIVE.trip, include: { ...GEO, departures: { where: { startDate: { gte: now } }, orderBy: { startDate: 'asc' }, take: 1 } }, take: 100 }),
       prisma.place.findMany({ where: LIVE.place, include: { ...GEO, category: { select: { name: true, section: true } } }, take: 500 }),

@@ -954,7 +954,7 @@ hubMember.get(
       const rows = await prisma.gamingSession.findMany({ where: { status: { in: ['OPEN', 'FULL'] }, startsAt: { gte: new Date() }, mode: 'PHYSICAL', ...(game ? { game: textContains(game.name) } : {}), ...(place ? { location: place } : {}) }, orderBy: { startsAt: 'asc' }, take: 60 });
       return res.json({ items: rows.map((s) => ({ slug: s.slug, title: s.title, game: s.game, startsAt: s.startsAt, location: s.location, capacity: s.capacity, status: s.status, href: `/experiences/gaming/sessions/${s.slug}` })) });
     }
-    const rows = await prisma.event.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: new Date() }, ...(me.city ? { city: { name: place } } : {}), OR: [{ category: { kind: 'GAME' } }, { title: textContains('gaming') }, { title: textContains('esports') }, { title: textContains('tournament') }] }, orderBy: { startsAt: 'asc' }, take: 40, select: { slug: true, title: true, startsAt: true, venue: true } });
+    const rows = await prisma.event.findMany({ where: { visibility: 'PUBLIC', status: 'PUBLISHED', startsAt: { gte: new Date() }, ...(me.city ? { city: { name: place } } : {}), OR: [{ category: { kind: 'GAME' } }, { title: textContains('gaming') }, { title: textContains('esports') }, { title: textContains('tournament') }] }, orderBy: { startsAt: 'asc' }, take: 40, select: { slug: true, title: true, startsAt: true, venue: true } });
     return res.json({ items: rows.map((e) => ({ slug: e.slug, title: e.title, startsAt: e.startsAt, location: e.venue, href: `/events/${e.slug}` })) });
   }),
 );

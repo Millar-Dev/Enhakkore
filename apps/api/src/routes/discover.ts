@@ -93,7 +93,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
   const [activities, events, trips, groups, tournaments, sessions, places] = await Promise.all([
     want('activity')
       ? prisma.activity.findMany({
-          where: { AND: [{ status: { in: f.openOnly ? ['PUBLISHED'] : ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED' && s !== 'COMPLETED') } }, { OR: [{ endsAt: null, startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, { endsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, anyOf(['title', 'summary', 'description']), dated('startsAt'), f.mode === 'online' ? { mode: 'ONLINE' } : f.mode === 'in_person' ? { mode: { not: 'ONLINE' } } : {}, f.price === 'free' ? { OR: [{ price: null }, { price: 0 }] } : f.price === 'paid' ? { price: { gt: 0 } } : {}] },
+          where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: f.openOnly ? ['PUBLISHED'] : ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'CANCELLED' && s !== 'COMPLETED') } }, { OR: [{ endsAt: null, startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, { endsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, anyOf(['title', 'summary', 'description']), dated('startsAt'), f.mode === 'online' ? { mode: 'ONLINE' } : f.mode === 'in_person' ? { mode: { not: 'ONLINE' } } : {}, f.price === 'free' ? { OR: [{ price: null }, { price: 0 }] } : f.price === 'paid' ? { price: { gt: 0 } } : {}] },
           include: { ...geo, category: { select: { name: true } }, sessions: { where: { startsAt: { gte: now }, status: { not: 'CANCELLED' } }, orderBy: { startsAt: 'asc' }, take: 1 } },
           orderBy: { startsAt: 'asc' },
           take,
@@ -101,7 +101,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
       : [],
     want('event')
       ? prisma.event.findMany({
-          where: { AND: [{ status: { in: f.openOnly ? ['PUBLISHED'] : EVENT_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED' && s !== 'CANCELLED') } }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, anyOf(['title', 'summary', 'description', 'venue']), dated('startsAt'), f.mode === 'online' ? { id: '__none__' } : {}] },
+          where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: f.openOnly ? ['PUBLISHED'] : EVENT_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED' && s !== 'CANCELLED') } }, { startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) } }, anyOf(['title', 'summary', 'description', 'venue']), dated('startsAt'), f.mode === 'online' ? { id: '__none__' } : {}] },
           include: { ...geo, category: { select: { name: true } }, tickets: { where: { active: true }, select: { price: true, currency: true, capacity: true, sold: true } }, _count: { select: { registrations: { where: { status: { in: ['CONFIRMED', 'PENDING_PAYMENT'] } } } } } },
           orderBy: { startsAt: 'asc' },
           take,

@@ -123,8 +123,8 @@ export async function trendingItems(limit: number) {
   const now = new Date();
   const [places, activities, events, trips, tournaments, experiences] = await Promise.all([
     prisma.place.findMany({ where: { ...LIVE.place, isDemo: false }, include: GEO, take: 200 }),
-    prisma.activity.findMany({ where: { isDemo: false, status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: GEO, take: 200 }),
-    prisma.event.findMany({ where: { isDemo: false, status: { in: ['PUBLISHED'] }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, include: GEO, take: 200 }),
+    prisma.activity.findMany({ where: { visibility: 'PUBLIC', isDemo: false, status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, include: GEO, take: 200 }),
+    prisma.event.findMany({ where: { visibility: 'PUBLIC', isDemo: false, status: { in: ['PUBLISHED'] }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, include: GEO, take: 200 }),
     prisma.trip.findMany({ where: LIVE.trip, include: TRIP_PUBLIC_INCLUDE, take: 50 }),
     prisma.tournament.findMany({ where: { isDemo: false, status: { in: ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS'] } }, include: TOURNAMENT_INCLUDE, take: 100 }),
     prisma.experience.findMany({ where: { ...LIVE.experience, isDemo: false }, include: GEO, take: 200 }),
@@ -167,13 +167,13 @@ async function sectionContent(section: string | undefined, req: { query: Record<
   const includeTournaments = !section || section === 'GAMING';
   const [activities, events, communities, tournaments] = await Promise.all([
     prisma.activity.findMany({
-      where: { AND: [{ status: { in: ['PUBLISHED', 'FULL'] } }, { OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, categoryFilter, location, activityText] },
+      where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: ['PUBLISHED', 'FULL'] } }, { OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] }, categoryFilter, location, activityText] },
       include: GEO,
       orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
       take: 60,
     }),
     prisma.event.findMany({
-      where: { AND: [{ status: { in: ['PUBLISHED', 'SOLD_OUT'] } }, { OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, categoryFilter, location, eventText] },
+      where: { AND: [{ visibility: 'PUBLIC' }, { status: { in: ['PUBLISHED', 'SOLD_OUT'] } }, { OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }, categoryFilter, location, eventText] },
       include: { ...GEO, tickets: true },
       orderBy: { startsAt: 'asc' },
       take: 60,
@@ -219,8 +219,8 @@ experiencesPublic.get(
     const counts = await Promise.all(
       EXPERIENCE_SECTIONS.map(async (section) => {
         const [activities, events, communities] = await Promise.all([
-          prisma.activity.count({ where: { status: { in: ['PUBLISHED', 'FULL'] }, category: { section: section.key } } }),
-          prisma.event.count({ where: { status: { in: EVENT_PUBLIC_STATUSES }, category: { section: section.key } } }),
+          prisma.activity.count({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, category: { section: section.key } } }),
+          prisma.event.count({ where: { visibility: 'PUBLIC', status: { in: EVENT_PUBLIC_STATUSES }, category: { section: section.key } } }),
           prisma.community.count({ where: { status: 'PUBLISHED', category: { section: section.key } } }),
         ]);
         const tournaments = section.key === 'GAMING' ? await prisma.tournament.count({ where: { status: { in: TOURNAMENT_PUBLIC_STATUSES } } }) : 0;
@@ -377,7 +377,7 @@ experiencesPublic.get(
     const [announcements, activities, membership] = await Promise.all([
       prisma.communityAnnouncement.findMany({ where: { communityId: row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.activity.findMany({
-        where: { communityId: row.id, status: { in: ACTIVITY_PUBLIC_STATUSES }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
+        where: { visibility: 'PUBLIC', communityId: row.id, status: { in: ACTIVITY_PUBLIC_STATUSES }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
         include: GEO,
         orderBy: { startsAt: 'asc' },
         take: 20,

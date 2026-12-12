@@ -698,7 +698,7 @@ communityRouter.get(
         take: 6,
       }),
       prisma.communityMember.findMany({ where: { userId: user.id, status: 'ACTIVE', community: { status: 'PUBLISHED' } }, select: { community: { select: { name: true, slug: true } } }, take: 20 }),
-      prisma.activity.findMany({ where: { organiserUserId: user.id, status: { in: ['PUBLISHED', 'FULL', 'COMPLETED'] } }, select: { title: true, slug: true }, take: 12 }),
+      prisma.activity.findMany({ where: { organiserUserId: user.id, visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL', 'COMPLETED'] } }, select: { title: true, slug: true }, take: 12 }),
     ]);
     const card = memberCard(user, user.id === req.auth!.id ? 'SELF' : 'MEMBERS');
     res.json({

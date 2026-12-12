@@ -278,7 +278,7 @@ hostRouter.post(
   }),
 );
 
-function describeRepeat(every?: string, days?: number[]) {
+export function describeRepeat(every?: string, days?: number[]) {
   const names = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
   const list = (days ?? []).map((d) => names[d]).join(', ');
   if (every === 'WEEKLY') return `Every week on ${list}`;
@@ -287,7 +287,7 @@ function describeRepeat(every?: string, days?: number[]) {
   return 'On selected dates';
 }
 
-async function announceNew(activity: { id: string; slug: string; title: string; organiserUserId: string | null; createdById: string | null }, status: string) {
+export async function announceNew(activity: { id: string; slug: string; title: string; organiserUserId: string | null; createdById: string | null }, status: string) {
   await notifyStaff('activities.view', {
     type: 'HOSTED_ACTIVITY',
     title: status === 'PUBLISHED' ? `New activity published: ${activity.title}` : `Activity waiting for review: ${activity.title}`,

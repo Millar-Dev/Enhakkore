@@ -116,8 +116,8 @@ export async function searchPlatform(query: string, categories: string[], limit 
     on('places') ? prisma.place.findMany({ where: { status: 'PUBLISHED', ...anyOf(['name', 'summary', 'description']) }, include: { city: true }, take: 20 }) : [],
     on('experiences') ? prisma.experience.findMany({ where: { status: 'PUBLISHED', ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
     on('trips') ? prisma.trip.findMany({ where: { status: 'PUBLISHED', organizer: { slug: ENHAKKORE_ORGANIZER_SLUG }, ...anyOf(['title', 'summary', 'description']) }, take: 10 }) : [],
-    on('events') ? prisma.event.findMany({ where: { status: { in: EVENT_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
-    on('activities') ? prisma.activity.findMany({ where: { status: { in: ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
+    on('events') ? prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: EVENT_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
+    on('activities') ? prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ACTIVITY_PUBLIC_STATUSES.filter((s) => s !== 'COMPLETED') }, ...anyOf(['title', 'summary', 'description']) }, take: 15 }) : [],
     on('communities') || on('study_groups')
       ? prisma.community.findMany({ where: { status: 'PUBLISHED', kind: { in: [...(on('communities') ? ['COMMUNITY'] : []), ...(on('study_groups') ? ['STUDY_GROUP'] : [])] }, ...anyOf(['name', 'summary', 'description', 'subject', 'topic', 'course', 'tags']) }, take: 25 })
       : [],

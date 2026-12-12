@@ -103,7 +103,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
   const q = o.q ? { OR: [{ title: textContains(o.q) }, { summary: textContains(o.q) }] } : {};
   const [activities, gatherings] = await Promise.all([
     prisma.activity.findMany({
-      where: { status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: o.from } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...country, ...city, ...q },
+      where: { visibility: 'PUBLIC', status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: o.from } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...country, ...city, ...q },
       include: { category: { select: { name: true, experienceSection: true } }, city: { select: { name: true } }, country: { select: { name: true, code: true } }, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } },
       orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
       take: 300,
@@ -149,7 +149,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
 async function eventCards(o: { country?: string; city?: string; q?: string; from: Date | null; upcoming: boolean }) {
   const now = new Date();
   const rows = await prisma.event.findMany({
-    where: {
+    where: { visibility: 'PUBLIC',
       status: { in: ['PUBLISHED', 'SOLD_OUT'] }, isDemo: false,
       ...(o.from ? { startsAt: { gte: o.from } } : o.upcoming ? { startsAt: { gte: now } } : {}),
       ...(o.country ? { country: { code: o.country } } : {}), ...(o.city ? { city: { name: textContains(o.city) } } : {}),

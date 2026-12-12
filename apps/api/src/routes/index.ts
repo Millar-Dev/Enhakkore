@@ -42,6 +42,7 @@ import { recapsRouter } from './recaps';
 import { centreRouter } from './centre';
 import { discoverPublic } from './discover';
 import { hostRouter } from './host';
+import { hostBuilderRouter } from './hostBuilder';
 import { mapsPublic } from './maps';
 import { predictionsAdmin, predictionsMember, predictionsPublic } from './predictions';
 
@@ -167,6 +168,8 @@ apiRouter.use('/community', xpMember);
 apiRouter.use('/cc', xpAdmin);
 apiRouter.use('/account', centreRouter);
 apiRouter.use('/public', discoverPublic);
+// Before /host so the builder's paths are matched first.
+apiRouter.use('/host/builder', hostBuilderRouter);
 apiRouter.use('/host', hostRouter);
 apiRouter.use('/public', mapsPublic);
 apiRouter.use('/public', predictionsPublic);

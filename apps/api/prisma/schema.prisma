@@ -132,15 +132,16 @@ model User {
   following            Follow[]                @relation("FollowFollower")
   followers            Follow[]                @relation("FollowFollowing")
   gamingProfiles       GamingProfile[]
+  wishlists            Wishlist[]
+  gatheringsHosted     Gathering[]             @relation("GatheringHost")
+  gatheringRsvps       GatheringRsvp[]
+  communitySuggestions CommunitySuggestion[]
+  moderationStrikes    ModerationStrike[]
+  hostDrafts           HostDraft[]
 
   @@index([role])
   @@index([status])
   @@index([country, city])
-  wishlists Wishlist[]
-  gatheringsHosted    Gathering[]              @relation("GatheringHost")
-  gatheringRsvps      GatheringRsvp[]
-  communitySuggestions CommunitySuggestion[]
-  moderationStrikes ModerationStrike[]
 }
 
 /// A pending "forgot password" link.
@@ -648,20 +649,20 @@ model ConversationMember {
 }
 
 model Message {
-  id             String    @id @default(cuid())
-  conversationId String
-  userId         String
-  body           String
+  id               String    @id @default(cuid())
+  conversationId   String
+  userId           String
+  body             String
   /// TEXT | ANNOUNCEMENT | SYSTEM | IMAGE
-  kind           String    @default("TEXT")
+  kind             String    @default("TEXT")
   /// JSON array of attachment URLs.
-  attachments    String    @default("[]")
-  pinned         Boolean   @default(false)
-  replyToId      String?
+  attachments      String    @default("[]")
+  pinned           Boolean   @default(false)
+  replyToId        String?
   /// Unsent by its author: the body is wiped and the message shows as removed.
-  deletedAt      DateTime?
+  deletedAt        DateTime?
   /// Body is encrypted at rest (AES-256-GCM, server key). Private messages only.
-  encrypted      Boolean   @default(false)
+  encrypted        Boolean   @default(false)
   /// Removed automatically by the safety filter (e.g. sexual content). The body and attachments are wiped.
   moderatedAt      DateTime?
   moderationReason String?
@@ -889,22 +890,23 @@ model Country {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  cities      City[]
-  trips       Trip[]
-  activities  Activity[]
-  places      Place[]
-  experiences Experience[]
-  events      Event[]
-  stories     Story[]
-  deals       Deal[]
-  polls       Poll[]
-  challenges  Challenge[]
-  communities Community[]
-  tournaments Tournament[]
-  gatherings  Gathering[]
-  clubs       Club[]
-  leagues     League[]
-  suggestions CommunitySuggestion[]
+  cities          City[]
+  trips           Trip[]
+  activities      Activity[]
+  places          Place[]
+  experiences     Experience[]
+  events          Event[]
+  stories         Story[]
+  deals           Deal[]
+  polls           Poll[]
+  challenges      Challenge[]
+  communities     Community[]
+  tournaments     Tournament[]
+  gatherings      Gathering[]
+  clubs           Club[]
+  leagues         League[]
+  suggestions     CommunitySuggestion[]
+  votingCampaigns VotingCampaign[]      @relation("VotingCountry")
 
   @@index([status])
 }
@@ -950,41 +952,47 @@ model City {
 /// Editable categories for every part of the site. `group` gathers related
 /// ones ("Sports", "Console gaming") without a fixed hierarchy.
 model Category {
-  id          String  @id @default(cuid())
+  id                String  @id @default(cuid())
   /// ACTIVITY | PLACE | EXPERIENCE | EVENT | INTEREST
-  kind        String
-  name        String
-  slug        String
-  group       String?
+  kind              String
+  name              String
+  slug              String
+  group             String?
   /// Which part of the site lists it: for ACTIVITY/EVENT categories one of the
   /// eight Experiences sections, for PLACE categories one of the Explore sections.
-  section     String?
+  section           String?
   /// The six Experiences categories: SPORTS | ENTERTAINMENT | ARTS | LEARNING | EVENTS | NIGHTLIFE.
   experienceSection String?
-  description String?
-  icon        String?
+  description       String?
+  icon              String?
   /// Shown as a main category rather than inside a list.
-  featured    Boolean @default(false)
-  sortOrder   Int     @default(100)
-  status      String  @default("PUBLISHED")
+  featured          Boolean @default(false)
+  sortOrder         Int     @default(100)
+  status            String  @default("PUBLISHED")
   /// Subcategories (events): the parent category. Top-level categories have none.
-  parentId    String?
-  coverImage  String?
+  parentId          String?
+  coverImage        String?
   /// Shown in Explore. A hidden category can still be chosen by staff.
-  visible     Boolean @default(true)
+  visible           Boolean @default(true)
+  /// Universal Hosting Builder: extra fields for listings in this category (JSON array of HostField). Empty: the built-in fields.
+  builderFields     String  @default("[]")
+  /// Builder: always checked by the team before publishing, whoever hosts it.
+  requiresReview    Boolean @default(false)
+  /// Builder: offered when hosting (an admin can hide a category from the builder).
+  hostable          Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  parent      Category?  @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: Restrict)
-  children    Category[] @relation("CategoryChildren")
-  activities  Activity[]
-  places      Place[]
-  experiences Experience[]
-  events      Event[]    @relation("EventCategory")
-  subEvents   Event[]    @relation("EventSubcategory")
-  tournaments Tournament[] @relation("TournamentGame")
-  communities Community[]
+  parent            Category?          @relation("CategoryChildren", fields: [parentId], references: [id], onDelete: Restrict)
+  children          Category[]         @relation("CategoryChildren")
+  activities        Activity[]
+  places            Place[]
+  experiences       Experience[]
+  events            Event[]            @relation("EventCategory")
+  subEvents         Event[]            @relation("EventSubcategory")
+  tournaments       Tournament[]       @relation("TournamentGame")
+  communities       Community[]
   /// Games only: the Gaming Hub settings for this game.
   gameConfig        GameConfig?
   gamingProfiles    GamingProfile[]
@@ -1073,10 +1081,28 @@ model Activity {
   /// Example content for testing and layout. Shown with a DEMO label, never as real.
   isDemo      Boolean @default(false)
 
-  createdById String?
-  publishedAt DateTime?
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  /// Universal Hosting Builder: which kind was chosen (e.g. "running", "conference").
+  builderKey       String?
+  /// Answers to the kind's extra fields (distance, speakers…), JSON object.
+  details          String    @default("{}")
+  /// PUBLIC (listed) | PRIVATE (only people with the link; never listed).
+  visibility       String    @default("PUBLIC")
+  /// Exact meeting place, shown only to approved participants and the host.
+  privateLocation  String?
+  /// State or region, as written by the host.
+  region           String?
+  venue            String?
+  minParticipants  Int?
+  /// INDIVIDUAL | COMMUNITY | CLUB | ORGANISATION
+  hostType         String    @default("INDIVIDUAL")
+  /// JSON array of co-host user ids.
+  coHostIds        String    @default("[]")
+  /// Whether participants can see who else is going.
+  attendeesVisible Boolean   @default(true)
+  createdById      String?
+  publishedAt      DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   category     Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   country      Country?              @relation(fields: [countryId], references: [id], onDelete: SetNull)
@@ -1092,17 +1118,17 @@ model Activity {
 }
 
 model ActivityParticipant {
-  id         String    @id @default(cuid())
-  activityId String
-  userId     String
-  message    String?
+  id             String    @id @default(cuid())
+  activityId     String
+  userId         String
+  message        String?
   /// REQUESTED | APPROVED | WAITLIST | DECLINED | CANCELLED
-  status     String    @default("REQUESTED")
-  decidedAt  DateTime?
+  status         String    @default("REQUESTED")
+  decidedAt      DateTime?
   /// Set only when attendance was verified (a checked-in pass, or the organiser confirmed it).
   attendedAt     DateTime?
   attendanceById String?
-  createdAt  DateTime  @default(now())
+  createdAt      DateTime  @default(now())
 
   activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1160,10 +1186,10 @@ model Place {
   enquiryKind String  @default("PLACE")
 
   coverImage String?
-  gallery    String  @default("[]")
+  gallery    String    @default("[]")
   videoUrl   String?
   /// Enhakkore's own videos and vlogs of this place: JSON array of { url, title, poster?, addedAt }.
-  videos     String  @default("[]")
+  videos     String    @default("[]")
   /// Set only when the Enhakkore team really visited ("Visited by Enhakkore").
   visitedAt  DateTime?
   /// What the team saw and thought on that visit (Our Visit tab).
@@ -1179,23 +1205,23 @@ model Place {
   googlePlaceId    String?
   googlePhotoCount Int       @default(0)
   googleCheckedAt  DateTime?
-  infoSource     String    @default("UNVERIFIED")
-  lastVerifiedAt DateTime?
+  infoSource       String    @default("UNVERIFIED")
+  lastVerifiedAt   DateTime?
   /// Where publicly researched details came from, and when they were checked.
-  sourceUrl      String?
+  sourceUrl        String?
   /// Photo credit and licence, shown under the picture (e.g. "Photo: Jane Doe, CC BY-SA 4.0, via Wikimedia Commons").
-  imageCredit    String?
+  imageCredit      String?
   /// OpenStreetMap object this place was imported from, e.g. "node/123456". Prevents importing it twice.
-  osmRef         String?   @unique
-  researchedAt   DateTime?
-  sponsored      Boolean   @default(false)
-  hiddenGem      Boolean   @default(false)
-  featured       Boolean   @default(false)
+  osmRef           String?   @unique
+  researchedAt     DateTime?
+  sponsored        Boolean   @default(false)
+  hiddenGem        Boolean   @default(false)
+  featured         Boolean   @default(false)
   /// Example content for testing and layout. Shown with a DEMO label, never as real.
-  isDemo         Boolean   @default(false)
+  isDemo           Boolean   @default(false)
   /// A partner account allowed to edit this listing.
-  managerId      String?
-  status         String    @default("DRAFT")
+  managerId        String?
+  status           String    @default("DRAFT")
 
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -1273,43 +1299,61 @@ model Experience {
 }
 
 model Event {
-  id                  String    @id @default(cuid())
-  verification        String    @default("NONE")
-  chatEnabled         Boolean   @default(false)
-  slug                String    @unique
-  title               String
-  categoryId          String?
+  id                   String    @id @default(cuid())
+  verification         String    @default("NONE")
+  chatEnabled          Boolean   @default(false)
+  slug                 String    @unique
+  title                String
+  categoryId           String?
   /// Optional subcategory; it must belong to the primary category.
-  subcategoryId       String?
+  subcategoryId        String?
   /// JSON array of tag slugs (EVENT_TAG categories).
-  tags                String    @default("[]")
-  summary             String?
-  description         String
+  tags                 String    @default("[]")
+  summary              String?
+  description          String
   /// ENHAKKORE | THIRD_PARTY
-  host                String    @default("ENHAKKORE")
-  hostName            String?
-  countryId           String?
-  cityId              String?
-  venue               String?
-  address             String?
-  startsAt            DateTime
-  endsAt              DateTime?
-  timezone            String    @default("Africa/Dar_es_Salaam")
+  host                 String    @default("ENHAKKORE")
+  hostName             String?
+  countryId            String?
+  cityId               String?
+  venue                String?
+  address              String?
+  startsAt             DateTime
+  endsAt               DateTime?
+  timezone             String    @default("Africa/Dar_es_Salaam")
   /// ENHAKKORE | EXTERNAL | INFO_ONLY
-  registrationMode    String    @default("ENHAKKORE")
-  externalUrl         String?
-  capacity            Int?
-  paymentInstructions String?
-  ageRestriction      String?
-  dressCode           String?
-  managerId           String?
-  poster              String?
-  gallery             String    @default("[]")
-  videoUrl            String?
-  featured            Boolean   @default(false)
+  registrationMode     String    @default("ENHAKKORE")
+  externalUrl          String?
+  capacity             Int?
+  paymentInstructions  String?
+  ageRestriction       String?
+  dressCode            String?
+  managerId            String?
+  poster               String?
+  gallery              String    @default("[]")
+  videoUrl             String?
+  featured             Boolean   @default(false)
   /// Example content for testing and layout. Shown with a DEMO label, never as real.
-  isDemo              Boolean   @default(false)
-  status              String    @default("DRAFT")
+  isDemo               Boolean   @default(false)
+  status               String    @default("DRAFT")
+  /// Universal Hosting Builder: which kind was chosen (e.g. "conference").
+  builderKey           String?
+  /// Answers to the kind's extra fields (agenda, speakers…), JSON object.
+  details              String    @default("{}")
+  /// PUBLIC (listed) | PRIVATE (only people with the link; never listed).
+  visibility           String    @default("PUBLIC")
+  /// Shown only to people with a confirmed registration and the host.
+  privateLocation      String?
+  region               String?
+  /// The member who created it in the builder (they manage it).
+  createdById          String?
+  reviewNotes          String?
+  registrationDeadline DateTime?
+  /// INSTANT | APPROVAL
+  joinMode             String    @default("INSTANT")
+  /// JSON array of co-host user ids.
+  coHostIds            String    @default("[]")
+  attendeesVisible     Boolean   @default(true)
 
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
@@ -1412,36 +1456,36 @@ model CateringPackage {
 // ---------------------------------------------------------------------------
 
 model Enquiry {
-  id            String    @id @default(cuid())
-  reference     String    @unique
+  id             String    @id @default(cuid())
+  reference      String    @unique
   /// See ENQUIRY_TYPES in @enhakkore/shared.
-  type          String    @default("GENERAL")
-  subjectType   String?
-  subjectId     String?
-  subjectTitle  String?
-  userId        String?
-  name          String
-  phone         String?
-  email         String?
-  startDate     DateTime?
-  endDate       DateTime?
-  people        Int?
-  message       String
+  type           String    @default("GENERAL")
+  subjectType    String?
+  subjectId      String?
+  subjectTitle   String?
+  userId         String?
+  name           String
+  phone          String?
+  email          String?
+  startDate      DateTime?
+  endDate        DateTime?
+  people         Int?
+  message        String
   /// JSON object of extra answers (dietary needs, location…).
-  details       String    @default("{}")
+  details        String    @default("{}")
   /// See ENQUIRY_STATUSES in @enhakkore/shared.
-  status        String    @default("NEW")
+  status         String    @default("NEW")
   /// Automatic WhatsApp notice to the team: NOT_REQUIRED | NOT_CONFIGURED | SENT | FAILED
-  notifyStatus  String    @default("NOT_REQUIRED")
-  notifyError   String?
-  internalNotes String?
-  handledById   String?
+  notifyStatus   String    @default("NOT_REQUIRED")
+  notifyError    String?
+  internalNotes  String?
+  handledById    String?
   /// Accept / decline decision: who, when and why (Account Centre "Processed").
   decidedAt      DateTime?
   decidedById    String?
   decisionReason String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
   @@index([status, createdAt])
   @@index([type])
@@ -2551,24 +2595,24 @@ model GamingSessionPlayer {
 
 /// Guilds contain squads; teams stand alone.
 model GamingGroup {
-  id          String   @id @default(cuid())
-  slug        String   @unique
+  id           String    @id @default(cuid())
+  slug         String    @unique
   /// GUILD | SQUAD | TEAM
-  kind        String
-  parentId    String?
-  name        String
-  game        String?
-  description String?
-  ownerId     String
+  kind         String
+  parentId     String?
+  name         String
+  game         String?
+  description  String?
+  ownerId      String
   /// INSTANT: public groups are joined at once. APPROVAL: the owner or a captain accepts each request.
-  joinMode    String   @default("INSTANT")
+  joinMode     String    @default("INSTANT")
   /// PUBLIC (anyone may join or ask) | INVITE (invitation only)
-  privacy     String   @default("PUBLIC")
+  privacy      String    @default("PUBLIC")
   /// ACTIVE | SUSPENDED
-  status      String   @default("ACTIVE")
+  status       String    @default("ACTIVE")
   /// Verified guilds: an existing in-game guild, registered by its Leader or an authorised Elder and approved by the team.
   /// NONE for member-made squads, teams and older guilds; VERIFIED once approved.
-  verification String   @default("NONE")
+  verification String    @default("NONE")
   /// The game in the directory (a GAME category). Older groups keep the free-text `game` only.
   gameId       String?
   /// The guild's own ID inside the game.
@@ -2586,8 +2630,8 @@ model GamingGroup {
   verifiedAt   DateTime?
   /// Shareable join link code (the Leader can turn it off or make a new one). Joining with it skips approval.
   inviteCode   String?   @unique
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   parent   GamingGroup?            @relation("GuildSquads", fields: [parentId], references: [id], onDelete: SetNull)
   children GamingGroup[]           @relation("GuildSquads")
@@ -2600,14 +2644,14 @@ model GamingGroup {
 }
 
 model GamingGroupMember {
-  id       String   @id @default(cuid())
-  groupId  String
-  userId   String
+  id            String    @id @default(cuid())
+  groupId       String
+  userId        String
   /// OWNER (shown as Guild Leader for guilds) | CAPTAIN (Elder) | MEMBER
-  role     String   @default("MEMBER")
+  role          String    @default("MEMBER")
   /// ACTIVE | PENDING (asked to join) | INVITED | DECLINED | LEFT | REMOVED | TRANSFERRED
-  status   String   @default("ACTIVE")
-  joinedAt DateTime @default(now())
+  status        String    @default("ACTIVE")
+  joinedAt      DateTime  @default(now())
   /// Elders: what the Leader allowed them to do (JSON): REQUESTS, MEMBERS, COMPETITIONS, INVITE.
   permissions   String    @default("[]")
   /// "<userId>:<gameId>" while ACTIVE in a verified guild: one active guild per member per game.
@@ -2748,21 +2792,21 @@ model NiaUsage {
 
 /// A team announcement sent to members as in-app notifications (and push where members allow it).
 model Announcement {
-  id          String    @id @default(cuid())
-  title       String
-  body        String
-  link        String?
+  id            String    @id @default(cuid())
+  title         String
+  body          String
+  link          String?
   /// Notification type it is sent as, e.g. ANNOUNCEMENT, IMPACT_UPDATE, SYSTEM_ALERT.
-  type        String    @default("ANNOUNCEMENT")
+  type          String    @default("ANNOUNCEMENT")
   /// JSON: { kind: ALL | COUNTRY | CITY | COMMUNITY | ACTIVITY | ROLE, value? }
-  audience    String    @default("{\"kind\":\"ALL\"}")
+  audience      String    @default("{\"kind\":\"ALL\"}")
   audienceLabel String?
   /// SENT | WITHDRAWN
-  status      String    @default("SENT")
-  recipients  Int       @default(0)
-  createdById String
-  createdAt   DateTime  @default(now())
-  withdrawnAt DateTime?
+  status        String    @default("SENT")
+  recipients    Int       @default(0)
+  createdById   String
+  createdAt     DateTime  @default(now())
+  withdrawnAt   DateTime?
 
   @@index([createdAt])
 }
@@ -2939,24 +2983,24 @@ model GameMatchRoster {
 
 /// A member's idea for a new main community. Never creates one by itself: the team reviews it.
 model CommunitySuggestion {
-  id          String    @id @default(cuid())
-  userId      String
+  id           String    @id @default(cuid())
+  userId       String
   /// SPORTS | ENTERTAINMENT | ARTS | LEARNING | EVENTS | NIGHTLIFE
-  section     String
-  interest    String
-  name        String
-  countryId   String?
-  reason      String
-  details     String?
+  section      String
+  interest     String
+  name         String
+  countryId    String?
+  reason       String
+  details      String?
   /// Name + country, normalised: the same idea is not filed twice.
-  dedupeKey   String
+  dedupeKey    String
   /// PENDING | ACCEPTED | REJECTED | DUPLICATE
-  status      String    @default("PENDING")
-  communityId String?
-  reviewNote  String?
+  status       String    @default("PENDING")
+  communityId  String?
+  reviewNote   String?
   reviewedById String?
-  reviewedAt  DateTime?
-  createdAt   DateTime  @default(now())
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
 
   user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   country Country? @relation(fields: [countryId], references: [id], onDelete: SetNull)
@@ -3067,11 +3111,11 @@ model Gathering {
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
-  host     User              @relation("GatheringHost", fields: [hostId], references: [id], onDelete: Cascade)
-  country  Country?          @relation(fields: [countryId], references: [id], onDelete: SetNull)
-  city     City?             @relation(fields: [cityId], references: [id], onDelete: SetNull)
-  rsvps    GatheringRsvp[]
-  updates  GatheringUpdate[]
+  host    User              @relation("GatheringHost", fields: [hostId], references: [id], onDelete: Cascade)
+  country Country?          @relation(fields: [countryId], references: [id], onDelete: SetNull)
+  city    City?             @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  rsvps   GatheringRsvp[]
+  updates GatheringUpdate[]
 
   @@index([status, startsAt])
   @@index([visibility, status])
@@ -3176,7 +3220,7 @@ model SportsCompetitionTeam {
   logoUrl       String?
   createdAt     DateTime @default(now())
 
-  competition SportsCompetition       @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  competition SportsCompetition        @relation(fields: [competitionId], references: [id], onDelete: Cascade)
   homeMatches SportsCompetitionMatch[] @relation("HomeTeam")
   awayMatches SportsCompetitionMatch[] @relation("AwayTeam")
 
@@ -3184,7 +3228,7 @@ model SportsCompetitionTeam {
 }
 
 model SportsCompetitionMatch {
-  id            String    @id @default(cuid())
+  id            String   @id @default(cuid())
   competitionId String
   homeTeamId    String
   awayTeamId    String
@@ -3194,9 +3238,9 @@ model SportsCompetitionMatch {
   homeScore     Int?
   awayScore     Int?
   /// SCHEDULED | LIVE | FINISHED | POSTPONED | CANCELLED
-  status        String    @default("SCHEDULED")
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  status        String   @default("SCHEDULED")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
   competition SportsCompetition     @relation(fields: [competitionId], references: [id], onDelete: Cascade)
   homeTeam    SportsCompetitionTeam @relation("HomeTeam", fields: [homeTeamId], references: [id], onDelete: Cascade)
@@ -3206,7 +3250,9 @@ model SportsCompetitionMatch {
   @@index([kickoffAt])
 }
 
-/** "Remind me" on a match: a notification shortly before kick-off. */
+/**
+ * "Remind me" on a match: a notification shortly before kick-off.
+ */
 model MatchReminder {
   id        String    @id @default(cuid())
   userId    String
@@ -3229,10 +3275,10 @@ model MatchReminder {
 
 /**
  * One published piece of predictions content:
- *  - SLIP: a bet slip made on a bookmaker (BetPawa, SportyBet) and uploaded as
- *    a screenshot with its booking codes;
- *  - PREDICTION: selections built on Enhakkore from real fixtures;
- *  - TIP: a time-sensitive tip in the Predictions Community (Live Odds & Tips).
+ * - SLIP: a bet slip made on a bookmaker (BetPawa, SportyBet) and uploaded as
+ * a screenshot with its booking codes;
+ * - PREDICTION: selections built on Enhakkore from real fixtures;
+ * - TIP: a time-sensitive tip in the Predictions Community (Live Odds & Tips).
  * Booking codes are typed in by the team, never generated.
  */
 model PredictionPost {
@@ -3290,7 +3336,9 @@ model PredictionPost {
   @@index([kind, status, validUntil])
 }
 
-/** A real fixture, as the sports data provider described it when it was picked (kept up to date by the result checks). */
+/**
+ * A real fixture, as the sports data provider described it when it was picked (kept up to date by the result checks).
+ */
 model PredictionMatch {
   id            String    @id @default(cuid())
   /// THESPORTSDB | MANUAL
@@ -3324,7 +3372,9 @@ model PredictionMatch {
   @@index([kickoffAt])
 }
 
-/** One selection (a market and a pick). Each has its own result. */
+/**
+ * One selection (a market and a pick). Each has its own result.
+ */
 model PredictionSelection {
   id             String    @id @default(cuid())
   postId         String
@@ -3404,7 +3454,9 @@ model PredictionSettlement {
   @@index([kind, state])
 }
 
-/** Odds history for a selection: every value it has had and when it was checked. */
+/**
+ * Odds history for a selection: every value it has had and when it was checked.
+ */
 model PredictionOdds {
   id          String   @id @default(cuid())
   selectionId String
@@ -3531,33 +3583,33 @@ model RecapComment {
   deletedAt DateTime?
   createdAt DateTime  @default(now())
 
-  recap ActivityRecap @relation(fields: [recapId], references: [id], onDelete: Cascade)
-  author User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recap  ActivityRecap @relation(fields: [recapId], references: [id], onDelete: Cascade)
+  author User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([recapId, createdAt])
 }
 
 /// Enhakkore Nearby: the member's own choices. Off unless they turn it on.
 model NearbyPreference {
-  userId               String   @id
+  userId               String    @id
   /// OFF | ACTIVE | PAUSED
-  status               String   @default("OFF")
+  status               String    @default("OFF")
   /// Invisible: not shown to anyone (and, as discovery is mutual, sees no one) until switched back.
-  invisible            Boolean  @default(false)
+  invisible            Boolean   @default(false)
   /// Check automatically while the site is open (otherwise only when Nearby is opened).
-  autoDetect           Boolean  @default(true)
-  radiusM              Int      @default(250)
-  notify               Boolean  @default(true)
-  sharedInterestAlerts Boolean  @default(true)
-  showPhoto            Boolean  @default(true)
-  showUsername         Boolean  @default(true)
-  showInterests        Boolean  @default(true)
+  autoDetect           Boolean   @default(true)
+  radiusM              Int       @default(250)
+  notify               Boolean   @default(true)
+  sharedInterestAlerts Boolean   @default(true)
+  showPhoto            Boolean   @default(true)
+  showUsername         Boolean   @default(true)
+  showInterests        Boolean   @default(true)
   consentVersion       String?
   consentAt            DateTime?
   /// What the browser last reported: GRANTED | DENIED | PROMPT | UNSUPPORTED | UNKNOWN
-  locationPermission   String   @default("UNKNOWN")
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  locationPermission   String    @default("UNKNOWN")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -3628,4 +3680,142 @@ model DeviceToken {
   lastSeenAt DateTime @default(now())
 
   @@index([userId])
+}
+
+/// A listing being built in the Universal Hosting Builder, saved as the member types.
+model HostDraft {
+  id            String   @id @default(cuid())
+  userId        String
+  /// HostOption key (e.g. "running") or "other".
+  optionKey     String
+  /// ACTIVITY | EVENT | TRAVEL
+  destination   String
+  title         String   @default("")
+  /// Everything entered so far (JSON object).
+  data          String   @default("{}")
+  /// Set once published: what it became.
+  publishedType String?
+  publishedId   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, updatedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Voting (Explore › Events › Voting). Created only by authorised staff.
+// Votes are never edited or deleted: a correction voids a vote with a reason,
+// who did it and when, and every staff action is in VotingAudit.
+// ---------------------------------------------------------------------------
+
+model VotingCampaign {
+  id                 String    @id @default(cuid())
+  slug               String    @unique
+  title              String
+  summary            String?
+  description        String
+  rules              String
+  coverImage         String?
+  /// Who runs the competition (e.g. the organising committee).
+  organiserName      String
+  countryId          String?
+  /// e.g. Pageant, People's Choice, Awards, Recognition, Leadership.
+  category           String    @default("Awards")
+  /// DRAFT | PUBLISHED | PAUSED | CLOSED | ARCHIVED. Voting is open while PUBLISHED and between opensAt and closesAt.
+  status             String    @default("DRAFT")
+  opensAt            DateTime
+  closesAt           DateTime
+  /// ONE_PER_ACCOUNT | ONE_PER_CANDIDATE | ALLOWANCE
+  voteRule           String    @default("ONE_PER_ACCOUNT")
+  /// ALLOWANCE: votes each member may cast (in total, or per day when allowanceDaily).
+  allowance          Int       @default(1)
+  allowanceDaily     Boolean   @default(false)
+  /// Members of this country only (null: any country).
+  eligibleCountryId  String?
+  minAge             Int?
+  /// HIDDEN_UNTIL_CLOSE | LIVE | AFTER_VERIFICATION
+  resultsVisibility  String    @default("AFTER_VERIFICATION")
+  /// Set when an authorised admin verified the final count.
+  verifiedAt         DateTime?
+  verifiedById       String?
+  /// Set when the final results were published.
+  resultsPublishedAt DateTime?
+  featured           Boolean   @default(false)
+  createdById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  country    Country?          @relation("VotingCountry", fields: [countryId], references: [id], onDelete: SetNull)
+  candidates VotingCandidate[]
+  votes      Vote[]
+  audit      VotingAudit[]
+
+  @@index([status, closesAt])
+}
+
+model VotingCandidate {
+  id         String   @id @default(cuid())
+  campaignId String
+  /// Candidate number shown to voters (unique within the campaign).
+  number     String
+  name       String
+  photo      String?
+  bio        String?
+  /// e.g. a region, a category of the award.
+  category   String?
+  /// Optional profile facts (JSON object of label → text).
+  details    String   @default("{}")
+  /// ACTIVE | WITHDRAWN
+  status     String   @default("ACTIVE")
+  sortOrder  Int      @default(100)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  campaign VotingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  votes    Vote[]
+
+  @@unique([campaignId, number])
+  @@index([campaignId, status])
+}
+
+model Vote {
+  id          String    @id @default(cuid())
+  campaignId  String
+  candidateId String
+  userId      String
+  /// The campaign's rule turned into one key per allowed vote, unique per campaign, so two requests can never both count.
+  slotKey     String
+  /// COUNTED | VOIDED
+  status      String    @default("COUNTED")
+  voidReason  String?
+  voidedById  String?
+  voidedAt    DateTime?
+  /// Hashed request fingerprint for fraud review (never the raw address).
+  ipHash      String?
+  createdAt   DateTime  @default(now())
+
+  // Restrict: a campaign or candidate with votes can never be deleted, only archived or withdrawn.
+  campaign  VotingCampaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  candidate VotingCandidate @relation(fields: [candidateId], references: [id], onDelete: Restrict)
+
+  @@unique([campaignId, slotKey])
+  @@index([campaignId, candidateId, status])
+  @@index([campaignId, userId])
+  @@index([campaignId, ipHash])
+}
+
+model VotingAudit {
+  id         String   @id @default(cuid())
+  campaignId String
+  actorId    String?
+  action     String
+  /// JSON details of the change.
+  detail     String   @default("{}")
+  createdAt  DateTime @default(now())
+
+  campaign VotingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId, createdAt])
 }
