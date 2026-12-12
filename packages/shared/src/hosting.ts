@@ -119,6 +119,7 @@ export const HOST_MODULES = {
   concert: [
     { key: 'performers', label: 'Performers', type: 'list', placeholder: 'Artist or band' },
     { key: 'programme', label: 'Programme', type: 'list', placeholder: 'e.g. 20:00 Gates open' },
+    { key: 'ticketTypes', label: 'Ticket categories', type: 'list', placeholder: 'e.g. Regular, VIP — with prices', help: 'Shown on the listing. Payment still follows the price and payment steps you set.' },
     { key: 'entry', label: 'Entry requirements', type: 'text', placeholder: 'e.g. 18+ with ID' },
   ],
   ceremony: [
@@ -141,6 +142,9 @@ export const HOST_MODULES = {
     { key: 'access', label: 'Who may attend', type: 'text', placeholder: 'e.g. Open to the public' },
   ],
   trip: [
+    { key: 'itinerary', label: 'Itinerary', type: 'list', placeholder: 'e.g. Day 1 — Arrive, sunset game drive' },
+    { key: 'transport', label: 'Transport', type: 'text', placeholder: 'e.g. 4x4 safari vehicle from Arusha' },
+    { key: 'accommodation', label: 'Accommodation', type: 'text', placeholder: 'e.g. Tented camp, shared rooms' },
     { key: 'includes', label: 'Included', type: 'list', placeholder: 'e.g. Transport, park fees, lunch' },
     { key: 'excludes', label: 'Not included', type: 'list', placeholder: 'e.g. Tips, drinks' },
     { key: 'difficulty', label: 'Difficulty', type: 'chips', options: DIFFICULTY },
@@ -203,9 +207,11 @@ export function otherOption(destination: HostDestination): HostOption {
 }
 
 /** The extra fields for an option: the admin's configuration for its category, else the built-in module. */
+export const CUSTOM_INFO_FIELD: HostField = { key: 'goodToKnow', label: 'Good to know', type: 'textarea', placeholder: 'Anything else people should know', help: 'Free text, shown on the listing.' };
+
 export function fieldsFor(option: HostOption, configured?: HostField[] | null): HostField[] {
-  if (configured && configured.length) return configured;
-  return option.module ? [...HOST_MODULES[option.module]] : [];
+  const base = configured && configured.length ? configured : option.module ? [...HOST_MODULES[option.module]] : [];
+  return base.some((f) => f.key === CUSTOM_INFO_FIELD.key) ? base : [...base, CUSTOM_INFO_FIELD];
 }
 
 /* --------------------------------- Rules ---------------------------------- */

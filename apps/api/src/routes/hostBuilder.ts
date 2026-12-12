@@ -267,7 +267,8 @@ export const listingSchema = z
       hostType: z.enum(['INDIVIDUAL', 'COMMUNITY', 'CLUB', 'ORGANISATION']).default('INDIVIDUAL'),
       communityId: optional(z.string().max(60)),
       displayName: optional(z.string().trim().max(120)),
-      organiserPhone: z.string().trim().min(7, 'A phone or WhatsApp number for the Enhakkore team (never shown publicly).').max(30),
+      /** Optional: only the Enhakkore team sees it. Falls back to the phone on the member's profile. */
+      organiserPhone: optional(z.string().trim().min(7, 'Enter a full phone or WhatsApp number, or leave it empty.').max(30)),
       coHostUsernames: z.array(z.string().trim().min(2).max(40)).max(5).default([]),
     }),
     settings: z
@@ -370,7 +371,8 @@ hostBuilderRouter.post(
       if (!role && !owns) throw ApiError.forbidden('You can only host for a community or group you manage.');
     }
     const coHostIds = await coHosts(input.host.coHostUsernames, userId);
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phone: true } });
+    if (!input.host.organiserPhone) input.host.organiserPhone = user.phone ?? '';
 
     const review = decision.review || !!category?.requiresReview;
     const privateListing = input.participation.joinMode === 'INVITE';
@@ -459,7 +461,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
         price: p.price > 0 ? p.price : null,
         currency: p.currency,
         organiserName: input.host.displayName || c.userName,
-        organiserPhone: input.host.organiserPhone,
+        organiserPhone: input.host.organiserPhone || null,
         organiserUserId: c.userId,
         source: 'COMMUNITY',
         status,

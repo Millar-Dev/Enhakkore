@@ -121,6 +121,31 @@ describe('H1 hosting builder', () => {
     assert.equal(host.body.viewer.privateLocation, 'Behind the blue kiosk, gate 3');
   });
 
+  test('a phone number is optional: the profile number is used, and it is never public', async () => {
+    const m = await member();
+    await prisma.user.update({ where: { id: m.id }, data: { phone: '+255711222333' } });
+    const body = await withDetails(m.token, listing('running', { title: `No phone run ${stamp}`, host: { organiserPhone: undefined } }));
+    delete body.host.organiserPhone;
+    const r = await api.request('POST', '/host/builder/publish', { token: m.token, body });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    const row = await prisma.activity.findUniqueOrThrow({ where: { id: r.body.id } });
+    assert.equal(row.organiserPhone, '+255711222333');
+    const anon = await api.request('GET', `/public/activities/${r.body.slug}`);
+    assert.ok(!JSON.stringify(anon.body).includes('711222333'), 'phone is not exposed publicly');
+
+    // No phone anywhere still publishes.
+    const bare = await member();
+    const body2 = await withDetails(bare.token, listing('running', { title: `Bare run ${stamp}`, host: {} }));
+    delete body2.host.organiserPhone;
+    const r2 = await api.request('POST', '/host/builder/publish', { token: bare.token, body: body2 });
+    assert.equal(r2.status, 201, JSON.stringify(r2.body));
+
+    // A number that is given must be a full one.
+    const short = await withDetails(bare.token, listing('running', { title: `Short phone ${stamp}`, host: { organiserPhone: '123' } }));
+    const r3 = await api.request('POST', '/host/builder/publish', { token: bare.token, body: short });
+    assert.equal(r3.status, 422);
+  });
+
   test('a recurring activity is one listing with separate sessions', async () => {
     const m = await member();
     const body = await withDetails(
