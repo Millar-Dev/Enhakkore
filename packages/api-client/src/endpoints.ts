@@ -990,6 +990,47 @@ export interface MemberPass {
   image?: string | null;
 }
 
+/** A trip booking made by application, as its owner sees it. */
+export interface TripApplication {
+  reference: string;
+  status: 'APPLIED' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'CANCELLED' | 'REFUNDED' | string;
+  paymentStatus: string;
+  travellers: { fullName: string }[];
+  priceTier: string | null;
+  totalAmount: number;
+  amountPaid: number;
+  currency: string;
+  createdAt: string;
+  cancelReason: string | null;
+  trip: { title: string; slug: string; heroImage: string | null; cancellationPolicy: string | null };
+  departure: { startDate: string; endDate: string };
+  /** The departure's private group, once the booking is confirmed. */
+  groupId: string | null;
+}
+export interface TripPaymentSummary { total: number; deposit: number | null; balanceAfterDeposit: number | null; paid: number; outstanding: number; depositOutstanding: number | null; currency: string }
+export interface PaymentMethodInfo { name: string; kind: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null; referenceFormat: string | null; currencies: string[] }
+export interface PaymentReceiptRow { reference: string; amount: number; currency: string; methodName: string; transactionRef: string | null; status: 'SUBMITTED' | 'UNDER_VERIFICATION' | 'APPROVED' | 'REJECTED' | string; reviewNote: string | null; createdAt: string }
+/** How to pay for a trip booking, and the receipts already sent. */
+export interface TripPaymentInfo {
+  reference: string;
+  status: string;
+  paymentStatus: string;
+  paymentStatusLabel: string;
+  summary: TripPaymentSummary;
+  mobileMoney: { available: boolean; provider: string; note: string | null };
+  methods: PaymentMethodInfo[];
+  receipts: PaymentReceiptRow[];
+}
+export interface NewReceipt {
+  amount: number;
+  methodName: string;
+  payerPhone?: string;
+  transactionRef?: string;
+  fileAssetId?: string;
+  fileFormat?: string;
+  acceptedTerms: true;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -1122,6 +1163,11 @@ export function endpoints(client: ApiClient) {
       reservations: () => client.get<{ items: ReservationRow[] }>('/account/reservations'),
       requests: () => client.get<{ items: BookingRequestRow[]; counts: { pending: number; processed: number } }>('/account/requests'),
       trips: () => client.get<{ items: MyTripRow[] }>('/account/trips'),
+      application: (reference: string) => client.get<TripApplication>(`/community/applications/${encodeURIComponent(reference)}`),
+      payment: (reference: string) => client.get<TripPaymentInfo>(`/community/applications/${encodeURIComponent(reference)}/payment`),
+      sendReceipt: (reference: string, input: NewReceipt) =>
+        client.post<{ reference: string; status: string; paymentStatus: string }>(`/community/applications/${encodeURIComponent(reference)}/receipts`, input),
+      withdraw: (reference: string) => client.post<{ ok: true }>(`/community/applications/${encodeURIComponent(reference)}/withdraw`),
     },
     passes: {
       mine: () => client.get<{ items: MemberPass[] }>('/passes/mine'),

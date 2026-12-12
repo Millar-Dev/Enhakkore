@@ -1334,6 +1334,91 @@
         "active": "No active passes.",
         "history": "No past passes yet."
       }
+    },
+    "trip": {
+      "title": "Trip booking",
+      "step": {
+        "APPLIED": "Applied",
+        "PENDING_PAYMENT": "Accepted",
+        "CONFIRMED": "Confirmed"
+      },
+      "status": {
+        "APPLIED": "Application received",
+        "PENDING_PAYMENT": "Accepted · awaiting payment",
+        "CONFIRMED": "Confirmed",
+        "COMPLETED": "Completed",
+        "DECLINED": "Declined",
+        "CANCELLED": "Cancelled",
+        "REFUNDED": "Refunded"
+      },
+      "explain": {
+        "APPLIED": "Your places are held. Pay the deposit (or the full price) by one of the methods below and send your receipt. Your place is confirmed once the team verifies it.",
+        "PENDING_PAYMENT": "Approved. Pay by one of the methods below and send your receipt. Your booking is confirmed once the payment is verified.",
+        "CONFIRMED": "You are confirmed. Your departure's private group is open to you.",
+        "COMPLETED": "This trip is complete. Thank you for travelling with us."
+      },
+      "closed": "This booking is closed.",
+      "remaining": "Remaining balance: {{amount}}",
+      "openGroup": "Open the trip group",
+      "travellers": "Travellers",
+      "price": "Price: {{tier}}",
+      "cancellation": "Cancellation and refunds",
+      "withdraw": "Withdraw application",
+      "withdrawTitle": "Withdraw this application?",
+      "withdrawBody": "Your places will be released."
+    },
+    "pay": {
+      "title": "Payment",
+      "price": "Trip price",
+      "deposit": "Booking deposit (part of the price)",
+      "afterDeposit": "Balance after the deposit",
+      "verified": "Verified so far",
+      "remaining": "Remaining balance",
+      "depositNote": "The deposit is taken off the trip price, it is not an extra charge. Your place is confirmed once the deposit is verified.",
+      "status": {
+        "AWAITING_PAYMENT": "Awaiting payment",
+        "RECEIPT_SUBMITTED": "Receipt submitted",
+        "UNDER_VERIFICATION": "Under verification",
+        "APPROVED": "Payment approved",
+        "REJECTED": "Payment rejected",
+        "REFUNDED": "Refunded",
+        "CANCELLED": "Cancelled"
+      },
+      "howTo": "Pay with your mobile-money app or bank using these details, then send the receipt below.",
+      "accountName": "Name: {{name}}",
+      "useReference": "Use your booking reference {{ref}} as the payment reference where possible.",
+      "noMethods": "The team has not published payment details yet. Please wait for them to contact you.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copyLabel": "Copy {{value}}",
+      "formTitle": "Send a payment receipt",
+      "amount": "Amount paid ({{currency}})",
+      "paidWith": "Paid with",
+      "other": "Other",
+      "transactionRef": "Transaction ID (from your payment message)",
+      "payerPhone": "Phone number you paid from",
+      "addPhoto": "Add a receipt photo or screenshot",
+      "changePhoto": "Change the photo",
+      "uploading": "Uploading… {{percent}}%",
+      "attached": "Receipt photo attached.",
+      "private": "Kept private: only you and the team who verify payments can open it.",
+      "terms": "I have read the trip's booking and cancellation terms. I understand my place is confirmed only after the team verifies this payment.",
+      "pendingNote": "You already have a receipt waiting to be checked. Send another only for a separate payment.",
+      "send": "Send receipt for verification",
+      "sent": "Receipt sent. The team will check that the money arrived. Your place is confirmed only after they approve it, and you will get a notification.",
+      "problem": {
+        "amount": "Enter the amount you paid, in whole numbers.",
+        "method": "Choose how you paid.",
+        "proof": "Add a receipt photo or type the transaction ID from your payment message.",
+        "terms": "Please accept the booking and cancellation terms."
+      },
+      "yourReceipts": "Your receipts",
+      "receipt": {
+        "SUBMITTED": "Receipt submitted",
+        "UNDER_VERIFICATION": "Under verification",
+        "APPROVED": "Payment approved",
+        "REJECTED": "Payment rejected"
+      }
     }
   }
 }

@@ -111,9 +111,10 @@ What the app sends to the server (checked in the code):
 | Push token, app version, language | When notifications are allowed | Optional | Until sign-out or the token changes |
 | Reports, blocks, follows, volunteer enquiries | When you use them | Optional | Until the account is deleted |
 | Photos and videos | Posting an activity recap: only the files the member picks from their library (photos are resized and sent as JPEG) | Optional | Until the member removes the recap or deletes the account |
+| Trip payment receipts | Reporting a payment for a trip booking: amount, how it was paid, the transaction ID, the phone it was paid from (optional) and a receipt photo the member picks (optional). Private: only the member and the team who verify payments can open the photo. The app takes no payment itself. | Only to report a payment | Kept with the booking's payment records |
 
 Not collected by the app: contacts, other files, the photo library as a whole
-(only the photos and videos a member picks for a recap), microphone, camera, health, payment details, browsing history, advertising IDs,
+(only the photos and videos a member picks for a recap or as a receipt), microphone, camera, health, card or bank details, browsing history, advertising IDs,
 crash or analytics SDKs. No tracking and no ads.
 
 ### Apple: App Privacy ("nutrition label")
@@ -122,13 +123,14 @@ crash or analytics SDKs. No tracking and no ads.
 - **Data linked to you** (purpose: App Functionality only):
   - Contact info: name, email address, phone number.
   - Location: precise location.
-  - User content: emails or text messages (chats), photos or videos (recaps), other user content.
+  - User content: emails or text messages (chats), photos or videos (recaps, payment receipts), other user content.
+  - Purchases: purchase history (trip payment receipts the member reports).
   - Identifiers: user ID.
   - Other data: date of birth.
 - **Data not linked to you:** none.
 
 These match `ios.privacyManifests` in `app.config.ts` (including
-`PhotosorVideos`, added with recap posting). Apple counts some
+`PhotosorVideos`, added with recap posting, and `PurchaseHistory`, added with trip receipts). Apple counts some
 identifiers differently, so the owner may decide the push token is a device ID.
 If so, add `DeviceID` to the manifest and to the label.
 
@@ -136,7 +138,8 @@ If so, add `DeviceID` to the manifest and to the label.
 
 - **Collected:** personal info (name, email, phone, user IDs, other info: date of
   birth); location (precise, optional); messages (other in-app messages); photos
-  and videos (optional, only those picked for a recap); app
+  and videos (optional, only those picked for a recap or as a receipt); financial
+  info: purchase history (trip payment receipts the member reports); app
   info (none); device or other IDs (the push token, for notifications).
 - **Shared with third parties:** no. Push messages go through Apple and Google
   push services, which work as service providers, and Play does not count that as
@@ -196,6 +199,14 @@ The facts to answer with:
 the reviewers. Type its email and password only into the sign-in fields of
 App Store Connect and Play Console. Never put them in chat, in the repository or
 in this file.
+
+**Trip payments in the app:** the app never takes a payment. A traveller pays
+for a trip outside the app (mobile money or bank, to the team's published
+accounts) and then reports it with the amount, transaction ID and an optional
+receipt photo, which the team verifies by hand. Trips are services used outside
+the app, so Apple's in-app purchase rule (3.1.1) does not apply (3.1.3(e)
+"Goods and services outside of the app"), and Google Play Billing is not
+required for physical services. Mention this in the review notes.
 
 **Owner check before iOS review:** Apple treats donations to non-profits under
 guideline 3.2.1(vi) and 3.2.2. Confirm that WSC's registration status matches how

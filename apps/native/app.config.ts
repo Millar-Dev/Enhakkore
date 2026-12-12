@@ -57,6 +57,7 @@ const config: ExpoConfig = {
         'PreciseLocation',
         'EmailsOrTextMessages',
         'PhotosorVideos',
+        'PurchaseHistory',
         'OtherUserContent',
         'UserID',
         'OtherDataTypes',

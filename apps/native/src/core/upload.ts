@@ -1,4 +1,4 @@
-import { ApiError, type UploadTicket } from '@enhakkore/api-client';
+import { ApiError, type StoredUpload, type UploadTicket } from '@enhakkore/api-client';
 import { api } from './api';
 
 /**
@@ -58,10 +58,11 @@ function send(ticket: UploadTicket, file: LocalFile, onProgress?: (fraction: num
   });
 }
 
-export async function uploadFile(kind: string, file: LocalFile, onProgress?: (fraction: number) => void): Promise<Uploaded> {
+/** Uploads a file and returns what the API stored. Private files (receipts) come back with no public address. */
+export async function storeFile(kind: string, file: LocalFile, onProgress?: (fraction: number) => void): Promise<StoredUpload> {
   const ticket = await api.uploads.ticket(kind, file.type, file.size);
   const result = await send(ticket, file, onProgress);
-  const stored = await api.uploads.confirm({
+  return api.uploads.confirm({
     kind,
     assetId: String(result.public_id ?? ticket.assetId),
     version: String(result.version ?? ''),
@@ -69,6 +70,11 @@ export async function uploadFile(kind: string, file: LocalFile, onProgress?: (fr
     format: typeof result.format === 'string' ? result.format : undefined,
     bytes: typeof result.bytes === 'number' ? result.bytes : file.size,
   });
+}
+
+/** Uploads a public file (recap photos and videos) and returns its address. */
+export async function uploadFile(kind: string, file: LocalFile, onProgress?: (fraction: number) => void): Promise<Uploaded> {
+  const stored = await storeFile(kind, file, onProgress);
   if (!stored.url) throw new ApiError(0, 'upload_failed', 'That upload did not return an address. Try again.');
   return { url: stored.url, bytes: stored.bytes };
 }

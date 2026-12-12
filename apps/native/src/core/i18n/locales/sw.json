@@ -1334,6 +1334,91 @@
         "active": "Hakuna pasi hai.",
         "history": "Bado hakuna pasi zilizopita."
       }
+    },
+    "trip": {
+      "title": "Uhifadhi wa safari",
+      "step": {
+        "APPLIED": "Imeombwa",
+        "PENDING_PAYMENT": "Imekubaliwa",
+        "CONFIRMED": "Imethibitishwa"
+      },
+      "status": {
+        "APPLIED": "Ombi limepokelewa",
+        "PENDING_PAYMENT": "Imekubaliwa · inasubiri malipo",
+        "CONFIRMED": "Imethibitishwa",
+        "COMPLETED": "Imekamilika",
+        "DECLINED": "Imekataliwa",
+        "CANCELLED": "Imeghairiwa",
+        "REFUNDED": "Imerejeshewa pesa"
+      },
+      "explain": {
+        "APPLIED": "Nafasi zako zimeshikiliwa. Lipa amana (au bei kamili) kwa mojawapo ya njia zilizo hapa chini na utume risiti yako. Nafasi yako inathibitishwa timu ikishahakiki.",
+        "PENDING_PAYMENT": "Imekubaliwa. Lipa kwa mojawapo ya njia zilizo hapa chini na utume risiti yako. Uhifadhi wako unathibitishwa malipo yakishahakikiwa.",
+        "CONFIRMED": "Umethibitishwa. Kikundi binafsi cha safari yako kiko wazi kwako.",
+        "COMPLETED": "Safari hii imekamilika. Asante kwa kusafiri nasi."
+      },
+      "closed": "Uhifadhi huu umefungwa.",
+      "remaining": "Salio lililobaki: {{amount}}",
+      "openGroup": "Fungua kikundi cha safari",
+      "travellers": "Wasafiri",
+      "price": "Bei: {{tier}}",
+      "cancellation": "Kughairi na kurejesha pesa",
+      "withdraw": "Ondoa ombi",
+      "withdrawTitle": "Uondoe ombi hili?",
+      "withdrawBody": "Nafasi zako zitaachiliwa."
+    },
+    "pay": {
+      "title": "Malipo",
+      "price": "Bei ya safari",
+      "deposit": "Amana ya uhifadhi (sehemu ya bei)",
+      "afterDeposit": "Salio baada ya amana",
+      "verified": "Yaliyohakikiwa hadi sasa",
+      "remaining": "Salio lililobaki",
+      "depositNote": "Amana inatolewa kwenye bei ya safari, si gharama ya ziada. Nafasi yako inathibitishwa amana ikishahakikiwa.",
+      "status": {
+        "AWAITING_PAYMENT": "Inasubiri malipo",
+        "RECEIPT_SUBMITTED": "Risiti imetumwa",
+        "UNDER_VERIFICATION": "Inahakikiwa",
+        "APPROVED": "Malipo yamekubaliwa",
+        "REJECTED": "Malipo yamekataliwa",
+        "REFUNDED": "Imerejeshewa pesa",
+        "CANCELLED": "Imeghairiwa"
+      },
+      "howTo": "Lipa kwa programu yako ya pesa kwa simu au benki ukitumia maelezo haya, kisha utume risiti hapa chini.",
+      "accountName": "Jina: {{name}}",
+      "useReference": "Tumia namba ya uhifadhi {{ref}} kama kumbukumbu ya malipo inapowezekana.",
+      "noMethods": "Timu bado haijaweka maelezo ya malipo. Tafadhali subiri wawasiliane nawe.",
+      "copy": "Nakili",
+      "copied": "Imenakiliwa",
+      "copyLabel": "Nakili {{value}}",
+      "formTitle": "Tuma risiti ya malipo",
+      "amount": "Kiasi ulicholipa ({{currency}})",
+      "paidWith": "Ulilipa kwa",
+      "other": "Nyingine",
+      "transactionRef": "Namba ya muamala (kutoka ujumbe wa malipo)",
+      "payerPhone": "Namba ya simu uliyolipia",
+      "addPhoto": "Ongeza picha au picha ya skrini ya risiti",
+      "changePhoto": "Badilisha picha",
+      "uploading": "Inapakia… {{percent}}%",
+      "attached": "Picha ya risiti imeambatishwa.",
+      "private": "Ni siri: ni wewe tu na timu inayohakiki malipo wanaoweza kuifungua.",
+      "terms": "Nimesoma masharti ya uhifadhi na kughairi ya safari. Ninaelewa nafasi yangu inathibitishwa tu timu ikishahakiki malipo haya.",
+      "pendingNote": "Tayari una risiti inayosubiri kuhakikiwa. Tuma nyingine kwa malipo tofauti tu.",
+      "send": "Tuma risiti ihakikiwe",
+      "sent": "Risiti imetumwa. Timu itahakiki kwamba pesa zimefika. Nafasi yako inathibitishwa tu wakishakubali, na utapata taarifa.",
+      "problem": {
+        "amount": "Andika kiasi ulicholipa, kwa namba kamili.",
+        "method": "Chagua ulivyolipa.",
+        "proof": "Ongeza picha ya risiti au andika namba ya muamala kutoka ujumbe wa malipo.",
+        "terms": "Tafadhali kubali masharti ya uhifadhi na kughairi."
+      },
+      "yourReceipts": "Risiti zako",
+      "receipt": {
+        "SUBMITTED": "Risiti imetumwa",
+        "UNDER_VERIFICATION": "Inahakikiwa",
+        "APPROVED": "Malipo yamekubaliwa",
+        "REJECTED": "Malipo yamekataliwa"
+      }
     }
   }
 }

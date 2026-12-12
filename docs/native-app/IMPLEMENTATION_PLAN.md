@@ -393,7 +393,15 @@ Progress:
   drawn on the phone (pure-JS `qrcode` core + `react-native-svg`, no new
   native module) and opens offline from the saved list. Payments stay on the
   website (`/account/payments` is still web-only).
-- Next: receipt upload, trip booking/application, Wallet passes, organiser
+- **Step 2 — Trip booking and receipts (done).** `/account/applications/:reference`
+  opens in the app (from My trips, notifications and shared links): progress,
+  travellers, what is paid and owed, the team's payment details with copy
+  buttons, sending a receipt (amount, method, transaction ID, optional photo
+  uploaded privately as `PAYMENT_RECEIPT`), receipts sent with their review
+  state, and withdrawing an application. Same API and rules as the website; no
+  API change. The app takes no payment. `/account/payments` (the overview) is
+  still web-only. Store answers now include purchase history.
+- Next: trip booking/application from the trip page, Wallet passes, organiser
   scanner.
 
 ### Phase 4 — Gaming and Sports Predictions (≈4–6 weeks)
