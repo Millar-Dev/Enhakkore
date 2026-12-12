@@ -11,12 +11,19 @@ import sharp from 'sharp';
  * endless variations. Recently served files (originals read from the database
  * and resized copies) are kept in memory up to a fixed budget, so a popular
  * photo is not fetched from the database or resized again on every request.
+ *
+ * Resizing costs processor time, and the API runs on a small server. Only one
+ * photo is resized at a time; when several are already waiting, the caller is
+ * told to send the full-size file this once (see `resizeTo`), so a page full
+ * of new photos never slows down everything else the API is doing.
  */
-export const SIZED_WIDTHS = [160, 320, 480, 640, 960, 1280] as const;
+export const SIZED_WIDTHS = [160, 320, 480, 640, 960, 1280, 1920] as const;
 
 const RESIZABLE = /\.(webp|jpe?g|png|avif)$/i;
 const MEMORY_BUDGET = 48 * 1024 * 1024;
 const MAX_ENTRY = 2 * 1024 * 1024;
+const MAX_RESIZING = 1;
+const MAX_WAITING = 6;
 
 /** The offered width closest above the one asked for, or null when none applies. */
 export function sizedWidth(raw: unknown, file: string): number | null {
@@ -48,11 +55,7 @@ export class ByteCache {
 
   set(key: string, value: CachedFile) {
     if (value.bytes.length > this.maxEntry) return;
-    const old = this.map.get(key);
-    if (old) {
-      this.used -= old.bytes.length;
-      this.map.delete(key);
-    }
+    this.drop(key);
     this.map.set(key, value);
     this.used += value.bytes.length;
     for (const [k, v] of this.map) {
@@ -62,6 +65,18 @@ export class ByteCache {
     }
   }
 
+  /** Forgets every entry whose key starts with `prefix` (a file and all its sized copies). */
+  forget(prefix: string) {
+    for (const key of [...this.map.keys()]) if (key.startsWith(prefix)) this.drop(key);
+  }
+
+  private drop(key: string) {
+    const old = this.map.get(key);
+    if (!old) return;
+    this.used -= old.bytes.length;
+    this.map.delete(key);
+  }
+
   get size() {
     return this.used;
   }
@@ -69,12 +84,38 @@ export class ByteCache {
 
 export const fileCache = new ByteCache();
 
-/** Resizes a photo to fit the width (never enlarging) and returns WebP. */
-export async function resizeTo(bytes: Buffer, width: number): Promise<CachedFile> {
-  const out = await sharp(bytes, { failOn: 'none' })
-    .rotate()
-    .resize({ width, withoutEnlargement: true })
-    .webp({ quality: 78 })
-    .toBuffer();
-  return { bytes: out, contentType: 'image/webp' };
+/**
+ * Called whenever a stored file is written or deleted (keys as stored, e.g.
+ * `public/enhakkore/club-logos/x.webp`), so a replaced or removed photo is
+ * never served from memory afterwards.
+ */
+export function forgetStored(keyOrPrefix: string) {
+  if (keyOrPrefix.startsWith('public/')) fileCache.forget(keyOrPrefix.slice('public/'.length));
+}
+
+let resizing = 0;
+const waiting: Array<() => void> = [];
+
+/**
+ * Resizes a photo to fit the width (never enlarging) and returns WebP, or
+ * null when the server is already busy resizing others: the caller then sends
+ * the full-size file this once, without caching it as the small copy.
+ */
+export async function resizeTo(bytes: Buffer, width: number): Promise<CachedFile | null> {
+  if (resizing >= MAX_RESIZING) {
+    if (waiting.length >= MAX_WAITING) return null;
+    await new Promise<void>((resolve) => waiting.push(resolve));
+  }
+  resizing += 1;
+  try {
+    const out = await sharp(bytes, { failOn: 'none' })
+      .rotate()
+      .resize({ width, withoutEnlargement: true })
+      .webp({ quality: 78, effort: 2 })
+      .toBuffer();
+    return { bytes: out, contentType: 'image/webp' };
+  } finally {
+    resizing -= 1;
+    waiting.shift()?.();
+  }
 }

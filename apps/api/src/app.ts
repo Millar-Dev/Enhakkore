@@ -60,7 +60,15 @@ export function createApp() {
       if (!file) {
         const original = await readOriginal(rel);
         if (!original) return next();
-        file = await resizeTo(original.bytes, width);
+        const small = await resizeTo(original.bytes, width);
+        if (!small) {
+          // Busy resizing others: send the full photo now, but let the phone or
+          // browser keep it only briefly, so it asks for the small copy again.
+          res.setHeader('Cache-Control', 'public, max-age=60');
+          res.type(original.contentType);
+          return res.send(original.bytes);
+        }
+        file = small;
         fileCache.set(key, file);
       }
       res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');

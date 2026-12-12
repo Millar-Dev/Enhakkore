@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { decodeBmp, decodeIco } from './legacyImage';
 import { prisma } from '../../lib/prisma';
+import { forgetStored } from './sized';
 
 /**
  * Files kept in the database.
@@ -66,6 +67,8 @@ export function contentTypeOf(format: string) {
 export async function putStoredFile(key: string, input: Buffer, contentType: string) {
   const bytes = new Uint8Array(input);
   await prisma.storedFile.upsert({ where: { key }, create: { key, data: bytes, size: bytes.length, contentType }, update: { data: bytes, size: bytes.length, contentType } });
+  // A replaced file (same name) must not be served from memory as the old one.
+  forgetStored(key);
 }
 
 export async function getStoredFile(key: string) {
@@ -78,4 +81,5 @@ export async function hasStoredFile(key: string) {
 
 export async function deleteStoredFiles(prefix: string) {
   await prisma.storedFile.deleteMany({ where: { key: { startsWith: prefix } } });
+  forgetStored(prefix);
 }
