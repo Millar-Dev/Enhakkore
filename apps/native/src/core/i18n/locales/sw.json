@@ -813,7 +813,9 @@
     "tab": {
       "live": "Mubashara",
       "fixtures": "Ratiba na Matokeo",
-      "tables": "Misimamo"
+      "tables": "Misimamo",
+      "teams": "Timu",
+      "leagues": "Ligi"
     },
     "updatesEveryMinute": "Inasasishwa kila dakika.",
     "noLive": "Hakuna mechi inayoendelea kwa sasa katika mashindano yanayofuatiliwa.",
@@ -839,7 +841,51 @@
     },
     "unavailableTitle": "Matokeo ya moja kwa moja hayapatikani kwa sasa",
     "unavailableReason": "Huduma ya takwimu za michezo bado haijaunganishwa.",
-    "unavailableBody": "Hakuna matokeo wala ratiba zinazoonyeshwa hadi takwimu halisi zipatikane."
+    "unavailableBody": "Hakuna matokeo wala ratiba zinazoonyeshwa hadi takwimu halisi zipatikane.",
+    "search": "Tafuta timu na ligi",
+    "searchPlaceholder": "Tafuta timu na ligi",
+    "clearSearch": "Futa utafutaji",
+    "searchMore": "Andika angalau herufi 3 kutafuta timu.",
+    "noResults": "Hakuna timu wala ligi iliyopatikana.",
+    "noTeams": "Bado hakuna timu zilizoorodheshwa kwa ligi hii.",
+    "openMatch": "Inafungua mechi",
+    "season": "Msimu {{season}}",
+    "founded": "Ilianzishwa {{year}}",
+    "age": "Miaka {{age}}",
+    "leagueTab": {
+      "table": "Msimamo",
+      "fixtures": "Ratiba",
+      "results": "Matokeo",
+      "teams": "Timu"
+    },
+    "teamTab": {
+      "fixtures": "Ratiba",
+      "results": "Matokeo",
+      "squad": "Kikosi"
+    },
+    "matchTab": {
+      "summary": "Muhtasari",
+      "lineups": "Vikosi",
+      "stats": "Takwimu",
+      "h2h": "Walivyokutana",
+      "form": "Mwenendo",
+      "table": "Msimamo"
+    },
+    "noUpcoming": "Bado hakuna mechi zijazo zilizochapishwa.",
+    "noResultsYet": "Bado hakuna matokeo.",
+    "noSquad": "Bado hakuna kikosi kilichochapishwa.",
+    "otherPlayers": "Wachezaji",
+    "match": "Mechi",
+    "updatesLive": "Inasasishwa kila sekunde 30",
+    "events": "Matukio ya mechi",
+    "noEvents": "Bado hakuna matukio ya mechi yaliyochapishwa.",
+    "notStarted": "Mechi bado haijaanza.",
+    "matchInfo": "Taarifa za mechi",
+    "referee": "Mwamuzi",
+    "spectators": "Watazamaji",
+    "substitutes": "Wachezaji wa akiba",
+    "coach": "Kocha",
+    "noH2h": "Hakuna mikutano ya awali iliyopatikana."
   },
   "settings": {
     "title": "Mipangilio",

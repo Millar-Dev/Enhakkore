@@ -123,6 +123,9 @@ function RootNavigator() {
           <Stack.Screen name="impact/volunteer" />
           <Stack.Screen name="impact/donate" />
           <Stack.Screen name="predictions/match/[id]" />
+          <Stack.Screen name="clubs/league/[slug]" />
+          <Stack.Screen name="clubs/team/[id]" />
+          <Stack.Screen name="clubs/match/[id]" />
           <Stack.Screen name="host/index" />
           <Stack.Screen name="host/new" />
           <Stack.Screen name="voting/[slug]" />

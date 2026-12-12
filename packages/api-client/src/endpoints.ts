@@ -479,6 +479,34 @@ export interface SportsFixture {
 }
 export interface SportsStandingRow { rank: number; team: { id: number | string; name: string; logo: string | null }; played: number; won: number; drawn: number; lost: number; goalDifference: number; points: number; form: string | null }
 export type SportsAnswer<T> = ({ available: true } & T) | SportsUnavailable;
+export interface SportsTeamRef { id: number | string; name: string; logo: string | null }
+export interface SportsLeagueOverview {
+  league: { slug: string; name: string; shortName?: string | null; country?: string | null; logo: string | null; seasonLabel?: string | null; season?: number | string | null };
+  upcoming: SportsFixture[];
+  results: SportsFixture[];
+  teams: SportsTeamRef[];
+  standings: { name: string; rows: SportsStandingRow[] }[];
+}
+export interface SportsTeamPage {
+  team: { id: number | string; name: string; logo: string | null; country: string | null; founded: number | null; venue: string | null };
+  competitions: { id: number | string; name: string; logo: string | null; slug: string | null }[];
+  upcoming: SportsFixture[];
+  results: SportsFixture[];
+  squad: { id: number | string; name: string; age: number | null; number: number | null; position: string; photo: string | null }[];
+}
+export interface SportsMatchEvent { minute: number | null; extra: number | null; teamId: number | string; team: string; player: string | null; assist: string | null; type: string; detail: string }
+export interface SportsLineupPlayer { name: string; number: number | null; pos: string | null; photo: string | null }
+export interface SportsMatchPage {
+  sport?: string;
+  fixture: SportsFixture;
+  events: SportsMatchEvent[];
+  lineups: { teamId: number | string; team: string; logo: string | null; formation: string | null; coach: string | null; startXI: SportsLineupPlayer[]; substitutes: SportsLineupPlayer[] }[];
+  statistics: { teamId: number | string; team: string; items: { type: string; value: number | string | null }[] }[];
+  h2h: SportsFixture[];
+  form: { home: SportsFixture[]; away: SportsFixture[] };
+  table: { name: string; rows: SportsStandingRow[] }[];
+  info: { referee: string | null; spectators: number | null; season: string | null; city: string | null };
+}
 
 /** Settings → Privacy switches (GET/PUT /social/me; only these two are used by the app). */
 export interface PrivacySwitches { readReceipts: boolean; friendLocation: boolean }
@@ -1288,6 +1316,10 @@ export function endpoints(client: ApiClient) {
         client.get<SportsAnswer<{ date: string; items: SportsFixture[] }>>(`/public/sports/fixtures${query({ date, ...(league ? { league } : {}) })}`),
       standings: (slug: string) =>
         client.get<SportsAnswer<{ groups: { name: string; rows: SportsStandingRow[] }[] }>>(`/public/sports/standings/${encodeURIComponent(slug)}`),
+      league: (slug: string) => client.get<SportsAnswer<SportsLeagueOverview>>(`/public/sports/leagues/${encodeURIComponent(slug)}`),
+      team: (id: string | number) => client.get<SportsAnswer<SportsTeamPage>>(`/public/sports/teams/${encodeURIComponent(String(id))}`),
+      search: (q: string) => client.get<SportsAnswer<{ teams: (SportsTeamRef & { country: string | null })[] }>>(`/public/sports/search${query({ q })}`),
+      match: (id: string | number) => client.get<SportsAnswer<SportsMatchPage>>(`/public/sports/match/${encodeURIComponent(String(id))}`),
     },
 
     impact: {

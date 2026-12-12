@@ -10,8 +10,8 @@ import { api } from '@/core/api';
  * and the screen says so too; nothing is invented.
  */
 
-export type ClubsTab = 'live' | 'fixtures' | 'tables';
-export const CLUBS_TABS: readonly ClubsTab[] = ['live', 'fixtures', 'tables'];
+export type ClubsTab = 'live' | 'fixtures' | 'tables' | 'teams' | 'leagues';
+export const CLUBS_TABS: readonly ClubsTab[] = ['live', 'fixtures', 'tables', 'teams', 'leagues'];
 
 export function useLeagues() {
   return useQuery({ queryKey: ['sports', 'leagues'], queryFn: api.sports.leagues, staleTime: 30 * 60_000 });
@@ -33,6 +33,53 @@ export function useFixtures(date: string, league: string, isToday: boolean) {
 
 export function useStandings(slug: string) {
   return useQuery({ queryKey: ['sports', 'standings', slug], queryFn: () => api.sports.standings(slug), enabled: !!slug, staleTime: 15 * 60_000 });
+}
+
+export function useLeague(slug: string) {
+  return useQuery({ queryKey: ['sports', 'league', slug], queryFn: () => api.sports.league(slug), enabled: !!slug, staleTime: 10 * 60_000 });
+}
+
+export function useTeam(id: string) {
+  return useQuery({ queryKey: ['sports', 'team', id], queryFn: () => api.sports.team(id), enabled: !!id, staleTime: 10 * 60_000 });
+}
+
+/** Team search, from three letters on. */
+export function useTeamSearch(q: string) {
+  const term = q.trim();
+  return useQuery({ queryKey: ['sports', 'search', term.toLowerCase()], queryFn: () => api.sports.search(term), enabled: term.length >= 3, staleTime: 60 * 60_000 });
+}
+
+/** One match in detail; refreshed every 30 seconds while it is being played. */
+export function useMatchDetail(id: string) {
+  return useQuery({
+    queryKey: ['sports', 'match', id],
+    queryFn: () => api.sports.match(id),
+    enabled: !!id,
+    staleTime: 30_000,
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      return d && d.available && d.fixture.live ? 30_000 : false;
+    },
+  });
+}
+
+/** A match page exists only for the data service's own numeric match ids. */
+export const hasMatchPage = (f: Pick<SportsFixture, 'id'>) => /^[1-9]\d*$/.test(String(f.id));
+
+/** The search box finds teams (from the data service) and followed leagues (by name). */
+export function matchLeagues<L extends { name: string; shortName: string | null; country: string | null }>(leagues: L[], q: string): L[] {
+  const term = q.trim().toLowerCase();
+  if (term.length < 2) return [];
+  return leagues.filter((l) => [l.name, l.shortName, l.country].some((v) => v?.toLowerCase().includes(term)));
+}
+
+/** "Goal", "Card"… → an emoji for the match timeline. */
+export function eventIcon(type: string, detail: string): string {
+  if (/goal/i.test(type)) return /own/i.test(detail) ? '⚽️ (OG)' : /pen/i.test(detail) ? '⚽️ (P)' : '⚽️';
+  if (/card/i.test(type)) return /red/i.test(detail) ? '🟥' : '🟨';
+  if (/sub/i.test(type)) return '🔁';
+  if (/var/i.test(type)) return '📺';
+  return '•';
 }
 
 /** "2026-12-12" for the phone's own calendar day. */

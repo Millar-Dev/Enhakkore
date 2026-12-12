@@ -813,7 +813,9 @@
     "tab": {
       "live": "Live",
       "fixtures": "Fixtures & Results",
-      "tables": "Tables"
+      "tables": "Tables",
+      "teams": "Teams",
+      "leagues": "Leagues"
     },
     "updatesEveryMinute": "Updates every minute.",
     "noLive": "No live matches in the followed competitions right now.",
@@ -839,7 +841,51 @@
     },
     "unavailableTitle": "Live scores aren't available right now",
     "unavailableReason": "The live sports data service is not connected yet.",
-    "unavailableBody": "No scores or fixtures are shown until real data is available."
+    "unavailableBody": "No scores or fixtures are shown until real data is available.",
+    "search": "Search teams and leagues",
+    "searchPlaceholder": "Search teams and leagues",
+    "clearSearch": "Clear search",
+    "searchMore": "Type at least 3 letters to search teams.",
+    "noResults": "No teams or leagues found.",
+    "noTeams": "No teams listed for this league yet.",
+    "openMatch": "Opens the match",
+    "season": "Season {{season}}",
+    "founded": "Founded {{year}}",
+    "age": "{{age}} yrs",
+    "leagueTab": {
+      "table": "Table",
+      "fixtures": "Fixtures",
+      "results": "Results",
+      "teams": "Teams"
+    },
+    "teamTab": {
+      "fixtures": "Fixtures",
+      "results": "Results",
+      "squad": "Squad"
+    },
+    "matchTab": {
+      "summary": "Summary",
+      "lineups": "Lineups",
+      "stats": "Stats",
+      "h2h": "Head to head",
+      "form": "Form",
+      "table": "Table"
+    },
+    "noUpcoming": "No upcoming matches published yet.",
+    "noResultsYet": "No results yet.",
+    "noSquad": "No squad published yet.",
+    "otherPlayers": "Players",
+    "match": "Match",
+    "updatesLive": "Updates every 30 seconds",
+    "events": "Match events",
+    "noEvents": "No match events published yet.",
+    "notStarted": "The match hasn't started yet.",
+    "matchInfo": "Match info",
+    "referee": "Referee",
+    "spectators": "Spectators",
+    "substitutes": "Substitutes",
+    "coach": "Coach",
+    "noH2h": "No earlier meetings found."
   },
   "settings": {
     "title": "Settings",
