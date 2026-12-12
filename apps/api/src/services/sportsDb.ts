@@ -17,6 +17,7 @@ let http: Fetch = (...args) => fetch(...args);
 export function setSportsDbFetch(next: Fetch | null) {
   http = next ?? ((...args) => fetch(...args));
   cache.clear();
+  inflight.clear();
   sent.length = 0;
   leagueIds = null;
 }
@@ -33,9 +34,37 @@ function allowance() {
   return sent.length < 90;
 }
 
+/**
+ * How long an expired answer may still be shown while a fresh one is fetched
+ * in the background: a day's list, a table or a team for up to 24 times its
+ * freshness; live data (scores, the match minute) for two minutes at most.
+ */
+export const staleLimitSeconds = (ttl: number) => (ttl >= 300 ? ttl * 24 : 120);
+const inflight = new Map<string, Promise<unknown>>();
+
 async function fetchJson<T>(url: string, cacheKey: string, ttl: number, headers: Record<string, string> = {}): Promise<T> {
   const hit = cache.get(cacheKey);
-  if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  const age = hit ? (Date.now() - hit.at) / 1000 : Infinity;
+  if (hit && age < hit.ttl) return hit.value as T;
+  // Expired but recent enough: answer now, refresh quietly (one refresh per address at a time).
+  if (hit && age < staleLimitSeconds(hit.ttl)) {
+    if (!inflight.has(cacheKey) && allowance()) void load<T>(url, cacheKey, ttl, headers).catch(() => undefined);
+    return hit.value as T;
+  }
+  return load<T>(url, cacheKey, ttl, headers);
+}
+
+/** One request per address at a time: callers asking together share it. */
+function load<T>(url: string, cacheKey: string, ttl: number, headers: Record<string, string>): Promise<T> {
+  const running = inflight.get(cacheKey);
+  if (running) return running as Promise<T>;
+  const p = request<T>(url, cacheKey, ttl, headers).finally(() => inflight.delete(cacheKey));
+  inflight.set(cacheKey, p);
+  return p;
+}
+
+async function request<T>(url: string, cacheKey: string, ttl: number, headers: Record<string, string>): Promise<T> {
+  const hit = cache.get(cacheKey);
   if (!allowance()) {
     if (hit) return hit.value as T;
     throw new SportsDbUnavailable('The live sports plan’s request allowance is used up for now. Try again shortly.');
@@ -216,6 +245,24 @@ async function eventsOnUtcDay(sport: string, day: string) {
   const ttl = day === today ? 30 : day < today ? 3600 : 600;
   const r = await v1<{ events?: SdbEvent[] | null }>(`eventsday.php?d=${day}&s=${encodeURIComponent(sport)}`, ttl);
   return r.events ?? [];
+}
+
+/**
+ * Keeps the days Teams & Clubs offers (three days back to three ahead) loaded,
+ * so moving between days answers from memory. Eight requests every 10 minutes,
+ * far inside the plan's 100 a minute; expired days refresh in the background.
+ */
+export async function warmFixtureDays(now = new Date()) {
+  const today = now.toISOString().slice(0, 10);
+  const days = Array.from({ length: 8 }, (_, i) => shiftDay(today, i - 4));
+  await Promise.all(days.map((d) => eventsOnUtcDay('Soccer', d).catch(() => [])));
+}
+let warming: NodeJS.Timeout | null = null;
+export function startFixtureWarmup() {
+  if (warming || !paidSportsDbKey()) return;
+  setTimeout(() => void warmFixtureDays(), 20_000).unref();
+  warming = setInterval(() => void warmFixtureDays(), 10 * 60_000);
+  warming.unref();
 }
 
 /** Every event on a local (EAT) day: that UTC day plus the evening before. */

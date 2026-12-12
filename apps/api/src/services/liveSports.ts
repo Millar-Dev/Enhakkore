@@ -131,7 +131,11 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
  * count against the plan): logged so a missing or paused key shows in the logs.
  */
 export async function logSportsStatus() {
-  if (usingSportsDb()) { console.log('[sports] live scores, fixtures and standings from TheSportsDB (paid key)'); return; }
+  if (usingSportsDb()) {
+    console.log('[sports] live scores, fixtures and standings from TheSportsDB (paid key)');
+    sdb.startFixtureWarmup();
+    return;
+  }
   if (!process.env.API_FOOTBALL_KEY) { console.warn('[sports] API_FOOTBALL_KEY is not set: Teams & Clubs has no live data.'); return; }
   try {
     const r = await http(`${BASE}/status`, { headers: { 'x-apisports-key': process.env.API_FOOTBALL_KEY!, Accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });

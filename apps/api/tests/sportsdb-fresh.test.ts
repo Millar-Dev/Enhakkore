@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { after, afterEach, before, describe, test } from 'node:test';
+import { fixturesOn, setSportsDbFetch, staleLimitSeconds, warmFixtureDays } from '../src/services/sportsDb';
+
+/**
+ * Sports answers stay quick: an expired day list is answered at once and
+ * refreshed in the background, live data is never shown more than two minutes
+ * old, callers asking together share one request, and the days Teams & Clubs
+ * offers are kept loaded.
+ */
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const utcToday = new Date().toISOString().slice(0, 10);
+const shift = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const pastDay = shift(utcToday, -10);
+
+let version = 1;
+let dayCalls: string[] = [];
+let waiting: (() => void)[] = [];
+const realNow = Date.now;
+let offset = 0;
+
+function event(day: string) {
+  return { idEvent: '9001', idLeague: '4328', strLeague: 'English Premier League', idHomeTeam: '1', idAwayTeam: '2', strHomeTeam: `Home v${version}`, strAwayTeam: 'Away', intHomeScore: '1', intAwayScore: '0', strTimestamp: `${day}T12:00:00`, strStatus: 'FT' };
+}
+
+before(() => {
+  process.env.THESPORTSDB_KEY = 'sdbkey';
+  Date.now = () => realNow() + offset;
+});
+afterEach(() => {
+  offset = 0;
+  dayCalls = [];
+  waiting = [];
+});
+after(() => {
+  Date.now = realNow;
+  delete process.env.THESPORTSDB_KEY;
+  setSportsDbFetch(null);
+});
+
+function useFeed({ slow = false } = {}) {
+  setSportsDbFetch(async (url) => {
+    const u = String(url);
+    if (u.includes('all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }] });
+    if (u.includes('eventsday.php')) {
+      const day = /d=(\d{4}-\d{2}-\d{2})/.exec(u)![1]!;
+      dayCalls.push(day);
+      if (slow) await new Promise<void>((resolve) => waiting.push(resolve));
+      return json({ events: [event(day)] });
+    }
+    return json({});
+  });
+}
+const homeName = async (day: string) => (await fixturesOn(day))[0]?.home.name;
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+describe('sports answers stay quick', () => {
+  test('how long an expired answer may still be shown', () => {
+    assert.equal(staleLimitSeconds(3600), 86_400);
+    assert.equal(staleLimitSeconds(600), 14_400);
+    assert.equal(staleLimitSeconds(30), 120);
+    assert.equal(staleLimitSeconds(15), 120);
+  });
+
+  test('an expired past day is answered at once and refreshed in the background', async () => {
+    version = 1;
+    useFeed();
+    assert.equal(await homeName(pastDay), 'Home v1');
+    const first = dayCalls.length;
+    // Within the hour: from memory, no request.
+    offset = 30 * 60_000;
+    assert.equal(await homeName(pastDay), 'Home v1');
+    assert.equal(dayCalls.length, first);
+    // Two hours on: the saved day comes back at once, a fresh copy is fetched behind it.
+    version = 2;
+    offset = 2 * 3600_000;
+    assert.equal(await homeName(pastDay), 'Home v1');
+    await settle();
+    assert.ok(dayCalls.length > first, 'refreshed in the background');
+    assert.equal(await homeName(pastDay), 'Home v2');
+  });
+
+  test('today is never shown more than two minutes old: after that the request waits for fresh scores', async () => {
+    version = 1;
+    useFeed();
+    const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
+    assert.equal(await homeName(today), 'Home v1');
+    version = 2;
+    offset = 60_000; // expired (30 s) but within two minutes: saved copy, refresh behind it
+    assert.equal(await homeName(today), 'Home v1');
+    await settle();
+    version = 3;
+    offset = 10 * 60_000; // long expired: wait for the service
+    assert.equal(await homeName(today), 'Home v3');
+  });
+
+  test('callers asking for the same day together share one request', async () => {
+    version = 1;
+    useFeed({ slow: true });
+    const day = shift(utcToday, -20);
+    const both = Promise.all([homeName(day), homeName(day)]);
+    await settle();
+    const asked = dayCalls.filter((d) => d === day).length;
+    assert.equal(asked, 1);
+    while (waiting.length) {
+      for (const r of waiting.splice(0)) r();
+      await settle();
+    }
+    assert.deepEqual(await both, ['Home v1', 'Home v1']);
+  });
+
+  test('the offered days are kept loaded: eight days, and nothing again while fresh', async () => {
+    useFeed();
+    await warmFixtureDays();
+    const expected = Array.from({ length: 8 }, (_, i) => shift(utcToday, i - 4));
+    assert.deepEqual([...new Set(dayCalls)].sort(), expected);
+    const before = dayCalls.length;
+    offset = 20_000;
+    await warmFixtureDays();
+    assert.equal(dayCalls.length, before, 'fresh days are not asked for again');
+  });
+});
