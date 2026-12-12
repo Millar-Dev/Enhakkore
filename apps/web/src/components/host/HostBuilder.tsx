@@ -17,6 +17,7 @@ import {
 import { ImageUpload } from '@/components/uploads/ImageUpload';
 import { SearchSelect, searchWorldCities, type SearchOption } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
+import { readCache, writeCache } from '@/lib/cache';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 
@@ -193,13 +194,26 @@ export function HostBuilder() {
   }, []);
 
   /* ---------------------------- Load everything ---------------------------- */
+  // Show what this device saw last time at once, then refresh quietly in the background.
   useEffect(() => {
-    if (status !== 'authenticated') return;
-    api.get<Config>('/host/builder/config').then(setConfig).catch(() => setLoadError('The builder could not load. Check your connection and try again.'));
-    api.get<{ items: Draft[] }>('/host/builder/drafts').then((r) => setDrafts(r.items.filter((d) => !d.publishedId))).catch(() => undefined);
-    api.get<Country[]>('/public/countries').then(setCountries).catch(() => undefined);
+    if (status !== 'authenticated' || !user?.id) return;
+    const configKey = `host-config:${user.id}`;
+    const draftsKey = `host-drafts:${user.id}`;
+    const seenConfig = readCache<Config>(configKey);
+    const seenDrafts = readCache<Draft[]>(draftsKey);
+    const seenCountries = readCache<Country[]>('host-countries');
+    if (seenConfig) setConfig(seenConfig);
+    if (seenDrafts) setDrafts(seenDrafts);
+    if (seenCountries) setCountries(seenCountries);
+    api.get<Config>('/host/builder/config')
+      .then((c) => { setConfig(c); writeCache(configKey, c); })
+      .catch(() => { if (!seenConfig) setLoadError('The builder could not load. Check your connection and try again.'); });
+    api.get<{ items: Draft[] }>('/host/builder/drafts')
+      .then((r) => { const open = r.items.filter((d) => !d.publishedId); setDrafts(open); writeCache(draftsKey, open); })
+      .catch(() => undefined);
+    api.get<Country[]>('/public/countries').then((c) => { setCountries(c); writeCache('host-countries', c); }).catch(() => undefined);
     setLocalDraft(readLocal(LOCAL_KEY, null));
-  }, [status]);
+  }, [status, user?.id]);
 
   // Start from ?kind=running or resume ?draft=…
   useEffect(() => {
@@ -223,7 +237,10 @@ export function HostBuilder() {
   const country = countries.find((c) => c.id === f.countryId);
   useEffect(() => {
     if (!country) return setCities([]);
-    api.get<{ cities: City[] }>(`/public/countries/${country.slug}`).then((d) => setCities(d.cities)).catch(() => setCities([]));
+    const key = `host-cities:${country.slug}`;
+    const seen = readCache<City[]>(key);
+    setCities(seen ?? []);
+    api.get<{ cities: City[] }>(`/public/countries/${country.slug}`).then((d) => { setCities(d.cities); writeCache(key, d.cities); }).catch(() => undefined);
   }, [country]);
 
   const option = useMemo(() => config?.options.find((o) => o.key === f.optionKey) ?? null, [config, f.optionKey]);
@@ -266,7 +283,7 @@ export function HostBuilder() {
   }
   async function discardDraft(id: string) {
     await api.delete(`/host/builder/drafts/${id}`).catch(() => undefined);
-    setDrafts((cur) => cur.filter((d) => d.id !== id));
+    setDrafts((cur) => { const next = cur.filter((d) => d.id !== id); if (user?.id) writeCache(`host-drafts:${user.id}`, next); return next; });
     if (localDraft?.draftId === id) { writeLocal(LOCAL_KEY, null); setLocalDraft(null); }
   }
 
@@ -470,7 +487,7 @@ export function HostBuilder() {
       setLocalDraft(null);
       setPublished(result);
       setPreview(null);
-      setDrafts((cur) => cur.filter((d) => d.id !== draftRef.current));
+      setDrafts((cur) => { const next = cur.filter((d) => d.id !== draftRef.current); if (user?.id) writeCache(`host-drafts:${user.id}`, next); return next; });
       window.scrollTo({ top: 0 });
     } catch (caught) {
       if (caught instanceof ApiError) {
