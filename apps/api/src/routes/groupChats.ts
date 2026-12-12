@@ -113,9 +113,18 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
     try { const list = JSON.parse(g.photos) as string[]; cover = list[g.coverIndex] ?? list[0] ?? null; } catch { /* no photo */ }
     return { title: g.title, href: `/experiences/nightlife/${g.slug}`, enabled: g.chatEnabled && g.status === 'PUBLISHED', isMember: rsvp?.status === 'GOING', isOrganiser: g.hostId === viewer.id, isStaff, organiserUserId: g.hostId, category: 'INVITE', section: 'NIGHTLIFE', image: cover };
   }
-  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: { name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, parentId: true, defaultKey: true, category: { select: { kind: true, name: true, section: true } } } });
+  const community = await prisma.community.findUnique({ where: { id: subjectId }, select: COMMUNITY_SELECT });
   if (!community) return null;
   const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: subjectId, userId: viewer.id } } });
+  return communityAccess(community, member, viewer, isStaff);
+}
+
+const COMMUNITY_SELECT = { id: true, name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, parentId: true, defaultKey: true, category: { select: { kind: true, name: true, section: true } } } as const;
+type CommunityRow = NonNullable<Awaited<ReturnType<typeof prisma.community.findUnique<{ where: { id: string }; select: typeof COMMUNITY_SELECT }>>>>;
+type CommunityMemberRow = { status: string; role: string; mutedUntil: Date | null } | null;
+
+/** What a member may do in a community chat, from rows already loaded (shared by one chat and the chat list). */
+async function communityAccess(community: CommunityRow, member: CommunityMemberRow, viewer: AuthUser, isStaff: boolean): Promise<Access> {
   // The predictions team (Predictions Manager role) runs the Predictions Community chat and its groups.
   if (!isStaff && hasPermission(viewer.permissions, 'predictions.edit') && viewer.scope !== 'OWN') {
     const parentKey = community.parentId ? (await prisma.community.findUnique({ where: { id: community.parentId }, select: { defaultKey: true } }))?.defaultKey : null;
@@ -174,7 +183,7 @@ async function loadConversation(id: string, viewer: AuthUser) {
 }
 
 /** Runs `work` over `list`, at most `limit` at a time, and returns the results in the list's order. */
-async function inBatches<T, R>(list: T[], work: (item: T) => Promise<R>, limit = 6): Promise<R[]> {
+async function inBatches<T, R>(list: T[], work: (item: T) => Promise<R>, limit: number): Promise<R[]> {
   const results = new Array<R>(list.length);
   let next = 0;
   const runners = Array.from({ length: Math.min(limit, list.length) }, async () => {
@@ -234,20 +243,79 @@ groupChatsRouter.get(
 
     // Each chat needs a few lookups; doing them a handful at a time instead of one after another
     // keeps the list quick for members of many groups. Results keep the same order.
-    const current = await inBatches(subjects, async (subject) => {
-      const info = await access(subject.subjectType, subject.subjectId, req.auth!);
-      if (!info) return null;
-      if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
-      let conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } });
-      // Tournament and team chats exist for everyone in them from the start.
-      if (!conversation && (subject.subjectType === 'TOURNAMENT' || subject.subjectType === 'GAMING_GROUP' || subject.subjectType === 'GAMING_SESSION')) {
-        conversation = await prisma.conversation.create({ data: { ...subject, title: info.title } }).catch(async () => prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } }));
-      }
-      const membership = conversation ? await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId } } }) : null;
-      const last = conversation ? await prisma.message.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' }, include: { author: true } }) : null;
-      const unreadCount = conversation
-        ? await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: userId }, ...(membership?.lastReadAt ? { createdAt: { gt: membership.lastReadAt } } : {}) } })
-        : 0;
+    // Load everything for the list in a few combined lookups rather than several per chat:
+    // with many communities, one-by-one lookups kept the database busy for seconds.
+    const viewer = req.auth!;
+    const infos = new Map<string, Access | null>();
+    const key = (s: { subjectType: string; subjectId: string }) => `${s.subjectType}:${s.subjectId}`;
+    const communityIds = subjects.filter((x) => x.subjectType === 'COMMUNITY').map((x) => x.subjectId);
+    if (communityIds.length) {
+      const [rows, members] = await Promise.all([
+        prisma.community.findMany({ where: { id: { in: communityIds } }, select: COMMUNITY_SELECT }),
+        prisma.communityMember.findMany({ where: { userId, communityId: { in: communityIds } }, select: { communityId: true, status: true, role: true, mutedUntil: true } }),
+      ]);
+      const memberOf = new Map(members.map((m) => [m.communityId, m]));
+      const communityStaff = hasPermission(viewer.permissions, `${MODULE.COMMUNITY}.edit`) && viewer.scope !== 'OWN';
+      for (const row of rows) infos.set(`COMMUNITY:${row.id}`, await communityAccess(row, memberOf.get(row.id) ?? null, viewer, communityStaff));
+      for (const id of communityIds) if (!infos.has(`COMMUNITY:${id}`)) infos.set(`COMMUNITY:${id}`, null);
+    }
+    // Activities, events, gaming and invitations are usually few; looked up two at a time.
+    await inBatches(subjects.filter((x) => !infos.has(key(x))), async (subject) => {
+      infos.set(key(subject), await access(subject.subjectType, subject.subjectId, viewer));
+    }, 2);
+
+    const visible = subjects.filter((subject) => {
+      const info = infos.get(key(subject));
+      return !!info && !(only && info.category !== only && !(only === 'GAMING' && info.gaming));
+    });
+    const bySubject = new Map<string, { id: string }>();
+    const types = [...new Set(visible.map((x) => x.subjectType))];
+    if (types.length) {
+      const conversations = await prisma.conversation.findMany({
+        where: { OR: types.map((t) => ({ subjectType: t, subjectId: { in: visible.filter((x) => x.subjectType === t).map((x) => x.subjectId) } })) },
+        select: { id: true, subjectType: true, subjectId: true },
+      });
+      for (const c of conversations) bySubject.set(`${c.subjectType}:${c.subjectId}`, c);
+    }
+    // Tournament and team chats exist for everyone in them from the start.
+    for (const subject of visible) {
+      if (bySubject.has(key(subject)) || !(subject.subjectType === 'TOURNAMENT' || subject.subjectType === 'GAMING_GROUP' || subject.subjectType === 'GAMING_SESSION')) continue;
+      const created = await prisma.conversation
+        .create({ data: { ...subject, title: infos.get(key(subject))!.title }, select: { id: true } })
+        .catch(async () => prisma.conversation.findUnique({ where: { subjectType_subjectId: subject }, select: { id: true } }));
+      if (created) bySubject.set(key(subject), created);
+    }
+    const ids = [...bySubject.values()].map((c) => c.id);
+    const [memberships, latest] = ids.length
+      ? await Promise.all([
+          prisma.conversationMember.findMany({ where: { userId, conversationId: { in: ids } }, select: { conversationId: true, lastReadAt: true } }),
+          prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: ids } }, _max: { createdAt: true } }),
+        ])
+      : [[], []];
+    const lastReadOf = new Map(memberships.map((m) => [m.conversationId, m.lastReadAt]));
+    const withMessages = latest.filter((l) => l._max.createdAt);
+    const lastRows = withMessages.length
+      ? await prisma.message.findMany({ where: { OR: withMessages.map((l) => ({ conversationId: l.conversationId, createdAt: l._max.createdAt! })) }, include: { author: true }, orderBy: { id: 'desc' } })
+      : [];
+    const lastOf = new Map<string, (typeof lastRows)[number]>();
+    for (const m of lastRows) if (!lastOf.has(m.conversationId)) lastOf.set(m.conversationId, m);
+    // Unread: nothing newer than the last read means none; never opened means every message from others.
+    const unread = new Map<string, number>();
+    const neverRead = withMessages.filter((l) => !lastReadOf.get(l.conversationId)).map((l) => l.conversationId);
+    if (neverRead.length) {
+      const counts = await prisma.message.groupBy({ by: ['conversationId'], where: { conversationId: { in: neverRead }, userId: { not: userId } }, _count: { _all: true } });
+      for (const c of counts) unread.set(c.conversationId, c._count._all);
+    }
+    const sinceRead = withMessages.filter((l) => { const read = lastReadOf.get(l.conversationId); return !!read && l._max.createdAt! > read; });
+    await inBatches(sinceRead, async (l) => {
+      unread.set(l.conversationId, await prisma.message.count({ where: { conversationId: l.conversationId, userId: { not: userId }, createdAt: { gt: lastReadOf.get(l.conversationId)! } } }));
+    }, 2);
+
+    const current = visible.map((subject) => {
+      const info = infos.get(key(subject))!;
+      const conversation = bySubject.get(key(subject)) ?? null;
+      const last = conversation ? lastOf.get(conversation.id) ?? null : null;
+      const unreadCount = conversation ? unread.get(conversation.id) ?? 0 : 0;
       return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
     });
     const former = await inBatches(formerRows, async (row) => {
@@ -258,7 +326,7 @@ groupChatsRouter.get(
       if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
       const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: row.leftAt! } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
       return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
-    });
+    }, 2);
     const items = [...current, ...former].filter((item): item is NonNullable<typeof item> => item !== null);
     items.sort((a, b) => (b.lastMessage?.createdAt ?? '').localeCompare(a.lastMessage?.createdAt ?? ''));
     res.json({ items });
