@@ -804,7 +804,42 @@
     },
     "liveNow": "Mubashara sasa",
     "fullTime": "Mechi imeisha",
-    "ourPredictions": "Utabiri wetu"
+    "ourPredictions": "Utabiri wetu",
+    "section": "Utabiri"
+  },
+  "clubs": {
+    "title": "Timu na Vilabu",
+    "subtitle": "Matokeo ya moja kwa moja, ratiba, matokeo na misimamo ya ligi",
+    "tab": {
+      "live": "Mubashara",
+      "fixtures": "Ratiba na Matokeo",
+      "tables": "Misimamo"
+    },
+    "updatesEveryMinute": "Inasasishwa kila dakika.",
+    "noLive": "Hakuna mechi inayoendelea kwa sasa katika mashindano yanayofuatiliwa.",
+    "today": "Leo",
+    "yesterday": "Jana",
+    "tomorrow": "Kesho",
+    "day": "Siku",
+    "competition": "Mashindano",
+    "allCompetitions": "Mashindano yote",
+    "league": "Ligi",
+    "noMatches": "Hakuna mechi siku hii.",
+    "noMatchesLeague": "Hakuna mechi za mashindano haya siku hii.",
+    "noLeagues": "Bado hakuna ligi za kuonyesha.",
+    "noTable": "Bado hakuna msimamo uliochapishwa kwa ligi hii.",
+    "team": "Timu",
+    "col": {
+      "played": "M",
+      "won": "S",
+      "drawn": "Sa",
+      "lost": "F",
+      "gd": "TG",
+      "points": "Pts"
+    },
+    "unavailableTitle": "Matokeo ya moja kwa moja hayapatikani kwa sasa",
+    "unavailableReason": "Huduma ya takwimu za michezo bado haijaunganishwa.",
+    "unavailableBody": "Hakuna matokeo wala ratiba zinazoonyeshwa hadi takwimu halisi zipatikane."
   },
   "settings": {
     "title": "Mipangilio",

@@ -460,6 +460,26 @@ export interface PredictionsFeed {
 export interface PredictionMatchDetail { match: PredictionMatch; selections: (PredictionPick & { post: { id: string; kind: string; title: string } })[] }
 export interface PredictionsCommunity { community: { id: string; slug: string; name: string } | null; joined?: boolean }
 
+/** Teams & Clubs (live sports data). When the data service is not connected or fails, the API answers available:false with a reason; nothing is invented. */
+export interface SportsUnavailable { available: false; connected?: boolean; reason?: string }
+export interface SportsLeague { slug: string; name: string; shortName: string | null; level: string; country: string | null; logo: string | null }
+export interface SportsFixture {
+  id: number | string;
+  date: string;
+  status: string;
+  statusText: string;
+  minute: number | null;
+  live: boolean;
+  finished: boolean;
+  league: { id: number | string; name: string; logo: string | null; slug: string | null; round: string | null };
+  home: { id: number | string; name: string; logo: string | null };
+  away: { id: number | string; name: string; logo: string | null };
+  score: { home: number | string | null; away: number | string | null };
+  venue: string | null;
+}
+export interface SportsStandingRow { rank: number; team: { id: number | string; name: string; logo: string | null }; played: number; won: number; drawn: number; lost: number; goalDifference: number; points: number; form: string | null }
+export type SportsAnswer<T> = ({ available: true } & T) | SportsUnavailable;
+
 /** Settings → Privacy switches (GET/PUT /social/me; only these two are used by the app). */
 export interface PrivacySwitches { readReceipts: boolean; friendLocation: boolean }
 export interface BlockedMember { userId: string; name: string; createdAt: string }
@@ -1258,6 +1278,16 @@ export function endpoints(client: ApiClient) {
       match: (id: string) => client.get<PredictionMatchDetail>(`/public/predictions/match/${encodeURIComponent(id)}`),
       community: () => client.get<PredictionsCommunity>('/public/predictions/community'),
       join: (slug: string) => client.post<unknown>(`/community/communities/${encodeURIComponent(slug)}/join`, {}),
+    },
+
+    /** Teams & Clubs: live scores, fixtures and results by day, league tables. Public and read-only. */
+    sports: {
+      leagues: () => client.get<{ available: boolean; connected?: boolean; items: SportsLeague[] }>('/public/sports/leagues'),
+      live: () => client.get<SportsAnswer<{ items: SportsFixture[] }>>('/public/sports/live'),
+      fixtures: (date: string, league?: string) =>
+        client.get<SportsAnswer<{ date: string; items: SportsFixture[] }>>(`/public/sports/fixtures${query({ date, ...(league ? { league } : {}) })}`),
+      standings: (slug: string) =>
+        client.get<SportsAnswer<{ groups: { name: string; rows: SportsStandingRow[] }[] }>>(`/public/sports/standings/${encodeURIComponent(slug)}`),
     },
 
     impact: {

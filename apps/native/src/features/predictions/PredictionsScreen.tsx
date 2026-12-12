@@ -11,6 +11,7 @@ import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Segmented } from '../explore/Chips';
+import { ClubsView } from './ClubsView';
 import { PREDICTION_TABS, kickoff, useCommunity, useFeed, type PredictionsTab } from './data';
 import { StatusPill, Teams } from './parts';
 
@@ -18,10 +19,13 @@ import { StatusPill, Teams } from './parts';
  * Predictions (store-safe): the team's football predictions by match, with
  * Today, Upcoming, Live and Results, the team's record, and the predictions
  * chat. Odds, bookmakers and booking codes stay on the website only.
+ * Teams & Clubs (live scores, fixtures and results, league tables) sits
+ * beside it behind the section switch.
  */
 export function PredictionsScreen() {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
+  const [section, setSection] = useState<'predictions' | 'clubs'>('predictions');
   const [tab, setTab] = useState<PredictionsTab>('today');
   const feed = useFeed(tab);
   const pull = usePullRefresh(feed.refetch);
@@ -29,15 +33,36 @@ export function PredictionsScreen() {
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
   const record = feed.data?.record;
 
-  const header = (
-    <View style={{ gap: t.space[3], marginBottom: t.space[2] }}>
+  // Title and the Predictions | Teams & Clubs switch, the same in both sections.
+  const top = (
+    <View style={{ gap: t.space[3] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View style={{ flex: 1 }}>
           <Text variant="title" accessibilityRole="header">{tr('tabs.predictions')}</Text>
-          <Text tone="muted">{tr('predictions.subtitle')}</Text>
+          <Text tone="muted">{section === 'clubs' ? tr('clubs.subtitle') : tr('predictions.subtitle')}</Text>
         </View>
         <AccountButton />
       </View>
+      <Segmented
+        items={[['predictions', tr('predictions.section')], ['clubs', tr('clubs.title')]]}
+        selected={section}
+        onSelect={setSection}
+        label={tr('tabs.predictions')}
+      />
+    </View>
+  );
+
+  if (section === 'clubs')
+    return (
+      <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
+        <OfflineBanner />
+        <ClubsView header={top} />
+      </SafeAreaView>
+    );
+
+  const header = (
+    <View style={{ gap: t.space[3], marginBottom: t.space[2] }}>
+      {top}
       <View style={{ borderRadius: 12, padding: t.space[3], backgroundColor: 'rgba(217,180,106,0.16)' }}>
         <Text variant="caption">{tr('predictions.disclaimer')}</Text>
       </View>

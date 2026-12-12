@@ -804,7 +804,42 @@
     },
     "liveNow": "Live now",
     "fullTime": "Full time",
-    "ourPredictions": "Our predictions"
+    "ourPredictions": "Our predictions",
+    "section": "Predictions"
+  },
+  "clubs": {
+    "title": "Teams & Clubs",
+    "subtitle": "Live scores, fixtures, results and league tables",
+    "tab": {
+      "live": "Live",
+      "fixtures": "Fixtures & Results",
+      "tables": "Tables"
+    },
+    "updatesEveryMinute": "Updates every minute.",
+    "noLive": "No live matches in the followed competitions right now.",
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "tomorrow": "Tomorrow",
+    "day": "Day",
+    "competition": "Competition",
+    "allCompetitions": "All competitions",
+    "league": "League",
+    "noMatches": "No matches on this day.",
+    "noMatchesLeague": "No matches in this competition on this day.",
+    "noLeagues": "No leagues to show yet.",
+    "noTable": "No table published for this league yet.",
+    "team": "Team",
+    "col": {
+      "played": "P",
+      "won": "W",
+      "drawn": "D",
+      "lost": "L",
+      "gd": "GD",
+      "points": "Pts"
+    },
+    "unavailableTitle": "Live scores aren't available right now",
+    "unavailableReason": "The live sports data service is not connected yet.",
+    "unavailableBody": "No scores or fixtures are shown until real data is available."
   },
   "settings": {
     "title": "Settings",
