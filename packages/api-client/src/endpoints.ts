@@ -1029,6 +1029,131 @@ export interface QueuedScan {
   scannedAt: string;
 }
 
+/* ---------------------------------- Gaming --------------------------------- */
+
+export interface GamingGameTile {
+  id: string;
+  name: string;
+  slug: string;
+  group: string | null;
+  coverImage: string | null;
+  supportsGuilds: boolean;
+  featured?: boolean;
+  enabled?: boolean;
+  players?: number;
+  guilds?: number;
+}
+export interface GamingGuildCard {
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  verified: boolean;
+  game: { name: string; slug: string } | null;
+  modes: string[];
+  members: number;
+  foundedOn: string | null;
+  recruiting: boolean;
+  city: string | null;
+  country: string | null;
+  points: number | null;
+  position: number | null;
+}
+export interface GamingMatchSide {
+  name: string;
+  slug?: string;
+  logoUrl?: string | null;
+  avatarUrl?: string | null;
+}
+export interface GamingMatchCard {
+  id: string;
+  kind: 'PLAYER' | 'GUILD';
+  status: string;
+  game: { name: string; slug: string } | null;
+  modeLabel: string | null;
+  scheduledAt: string | null;
+  home: GamingMatchSide | null;
+  away: GamingMatchSide | null;
+  published: boolean;
+  streamUrl: string | null;
+  resultStatus: string;
+  homeScore: number | null;
+  awayScore: number | null;
+}
+export interface GamingCommunityCard {
+  slug: string;
+  name: string;
+  summary: string | null;
+  coverImage: string | null;
+  members: number;
+  groups?: number;
+  official?: boolean;
+  joinMode?: 'APPROVAL' | 'INSTANT' | string;
+  place?: string | null;
+  game: { name: string; slug: string; group?: string | null } | null;
+}
+export interface GamingSessionCard {
+  slug: string;
+  title: string;
+  game?: string;
+  platform: string;
+  startsAt: string;
+  capacity: number;
+  players: number;
+  mode?: string;
+}
+export interface GamingTournamentCard {
+  slug: string;
+  title: string;
+  game?: { name: string; slug: string } | null;
+  category: string;
+  format?: string;
+  status: string;
+  startsAt: string | null;
+  coverImage: string | null;
+  entries: number;
+  slots: number | null;
+}
+export interface GamingLeaderRow {
+  position: number;
+  points: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  guild: { name: string; slug: string; logoUrl?: string | null; game?: { name: string } | null };
+}
+/** Tournaments and leaderboards open when the gaming communities reach the threshold. */
+export interface GamingUnlock {
+  members: number;
+  threshold: number;
+  unlocked: boolean;
+}
+export interface GamingHub {
+  stats: { players: number; verifiedGuilds: number };
+  unlock?: GamingUnlock;
+  games: GamingGameTile[];
+  tournaments: GamingTournamentCard[];
+  guilds: GamingGuildCard[];
+  communities: GamingCommunityCard[];
+  guildMatches: GamingMatchCard[];
+  sessions: GamingSessionCard[];
+  leaderboard: GamingLeaderRow[];
+}
+export interface GamingGame {
+  game: GamingGameTile & { description: string | null; modes: { key: string; label: string }[]; playerIdLabel: string; players: number };
+  tournaments: GamingTournamentCard[];
+  guilds: GamingGuildCard[];
+  communities: GamingCommunityCard[];
+  guildMatches: GamingMatchCard[];
+  sessions: GamingSessionCard[];
+  leaderboard: GamingLeaderRow[];
+}
+export interface GamingCommunities {
+  game: { name: string; slug: string; id: string } | null;
+  genres: string[];
+  unlock?: GamingUnlock;
+  items: GamingCommunityCard[];
+}
+
 /** A trip booking made by application, as its owner sees it. */
 export interface TripApplication {
   reference: string;
@@ -1221,6 +1346,15 @@ export function endpoints(client: ApiClient) {
     passes: {
       mine: () => client.get<{ items: MemberPass[] }>('/passes/mine'),
       get: (reference: string) => client.get<MemberPass>(`/passes/mine/${encodeURIComponent(reference)}`),
+    },
+    /** The Gaming Hub's public pages, the same as the website's. */
+    gaming: {
+      hub: () => client.get<GamingHub>('/public/gaming/hub', { token: null }),
+      game: (slug: string) => client.get<GamingGame>(`/public/gaming/games/${encodeURIComponent(slug)}`, { token: null }),
+      communities: (filters: { game?: string; genre?: string; q?: string } = {}) => {
+        const qs = Object.entries(filters).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v as string)}`).join('&');
+        return client.get<GamingCommunities>(`/public/gaming/communities${qs ? `?${qs}` : ''}`, { token: null });
+      },
     },
     /** The check-in scanner, for staff and for approved organisers of their own listings. */
     scanner: {

@@ -124,7 +124,7 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
         { key: 'saved', icon: 'heart-outline', web: '/account/saved' },
       ],
     },
-    { key: 'gaming', items: [{ key: 'gamingHub', icon: 'game-controller-outline', web: '/experiences/gaming' }] },
+    { key: 'gaming', items: [{ key: 'gamingHub', icon: 'game-controller-outline', web: '/experiences/gaming', app: '/gaming' }] },
     {
       key: 'experiences',
       items: [

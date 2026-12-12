@@ -432,6 +432,25 @@ Gaming Hub, guilds, tournaments, match finder, leaderboards; predictions,
 tips, bet-slip codes, history, live scores. **Gate:** store-policy review
 (R8) before build starts.
 
+Progress:
+
+- **Gate (passed).** The R8 review was done on 9 Dec 2026 and the owner chose
+  store-safe Predictions (built in Phase 1: picks, analysis, results, live
+  score, record, chat; no odds, bookmakers, stakes or booking codes in the
+  app). Gaming has no entry fees or betting; tournaments are free to enter.
+- **Step 1 — Gaming Hub (done).** `/gaming` (from My Account → Gaming Hub and
+  from `/experiences/gaming` links): communities first, the three tiles with
+  Tournaments and Leaderboard locked until the server's member threshold (the
+  same `unlock` as the website), more links, game communities with genres,
+  popular games, verified guilds, guild challenges, sessions, and tournaments
+  and the leaderboard once unlocked. `/gaming/communities` (search, genre,
+  per game) and `/gaming/games/:slug` (one game's communities, guilds,
+  challenges, sessions, tournaments, leaderboard). Communities open the app's
+  community screen. Same public endpoints as the website; no API change.
+  Guilds, tournaments, match finder, sessions, leaderboards and the gaming
+  profile open the website for now.
+- Next: gaming profile and cards, guilds, match finder and challenges.
+
 ### Phase 5 — Impact, organiser tools, platform extras (≈4–6 weeks)
 
 Impact and donations (store rules for donations checked first), Host &
