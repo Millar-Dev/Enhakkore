@@ -90,6 +90,11 @@ function RootNavigator() {
           <Stack.Screen name="account/delete" />
           <Stack.Screen name="account/settings" />
           <Stack.Screen name="account/friends" />
+          <Stack.Screen name="account/trips" />
+          <Stack.Screen name="account/reservations" />
+          <Stack.Screen name="account/requests" />
+          <Stack.Screen name="account/passes/index" />
+          <Stack.Screen name="account/passes/[reference]" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />

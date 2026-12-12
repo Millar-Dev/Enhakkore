@@ -1243,5 +1243,97 @@
       "MEMBER": "a regular member",
       "REMOVE": "removed"
     }
+  },
+  "bookings": {
+    "tab": {
+      "upcoming": "Upcoming",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "active": "Active",
+      "history": "History",
+      "pending": "Pending",
+      "processed": "Answered"
+    },
+    "state": {
+      "PENDING": "Pending",
+      "CONFIRMED": "Confirmed",
+      "ACCEPTED": "Accepted",
+      "DECLINED": "Declined",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Completed",
+      "CLOSED": "Closed",
+      "VALID": "Valid",
+      "CHECKED_IN": "Checked in",
+      "EXPIRED": "Expired",
+      "AWAITING_PAYMENT": "Accepted · awaiting payment"
+    },
+    "kind": {
+      "ROOM": "Hotel / stay",
+      "TABLE": "Restaurant table",
+      "VENUE": "Venue",
+      "PLACE": "Place",
+      "TRIP": "Trip request",
+      "PRIVATE_TRIP": "Private trip",
+      "EVENT_PLAN": "Event planning",
+      "EXPERIENCE": "Experience",
+      "EVENT": "Event",
+      "ACTIVITY": "Activity",
+      "CATERING": "Catering",
+      "PRIVATE_CHEF": "Private chef",
+      "TRIP_APPLICATION": "Trip request",
+      "CUSTOM_TRIP": "Custom trip request"
+    },
+    "travellers_one": "{{count}} traveller",
+    "travellers_other": "{{count}} travellers",
+    "guests_one": "{{count}} guest",
+    "guests_other": "{{count}} guests",
+    "people_one": "{{count}} person",
+    "people_other": "{{count}} people",
+    "reference": "Ref {{ref}}",
+    "sent": "Sent {{date}}",
+    "outstanding": "{{amount}} still to pay",
+    "trips": {
+      "title": "My trips",
+      "payOrReceipt": "Pay or upload receipt",
+      "details": "Trip details",
+      "empty": {
+        "upcoming": "No upcoming trips yet.",
+        "completed": "No completed trips yet.",
+        "cancelled": "No cancelled trips."
+      }
+    },
+    "reservations": {
+      "title": "Reservations",
+      "empty": {
+        "active": "No active reservations.",
+        "history": "No past reservations yet."
+      }
+    },
+    "requests": {
+      "title": "My requests",
+      "seeTrips": "See my trips",
+      "seeReservations": "See my reservations",
+      "empty": {
+        "pending": "No requests waiting for an answer.",
+        "processed": "No answered requests yet."
+      }
+    },
+    "passes": {
+      "title": "My passes",
+      "one": "Pass",
+      "qrLabel": "QR code for {{title}}",
+      "manual": "This pass is checked by name at the entrance. Show this screen.",
+      "why": {
+        "CANCELLED": "This pass was cancelled.",
+        "EXPIRED": "This pass has expired.",
+        "CHECKED_IN": "This pass has already been used."
+      },
+      "checkedInAt": "Checked in {{time}}",
+      "howTo": "Show this code at the entrance. It works without internet once opened.",
+      "empty": {
+        "active": "No active passes.",
+        "history": "No past passes yet."
+      }
+    }
   }
 }

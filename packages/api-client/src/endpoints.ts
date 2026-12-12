@@ -917,6 +917,79 @@ export interface NewRecap {
   clientKey: string;
 }
 
+/** One hotel, restaurant, venue or place reservation (Account Centre → My Reservations). */
+export interface ReservationRow {
+  reference: string;
+  type: 'ROOM' | 'TABLE' | 'VENUE' | 'PLACE' | string;
+  typeLabel: string;
+  title: string;
+  image: string | null;
+  location: string | null;
+  listingHref: string | null;
+  startDate: string | null;
+  endDate: string | null;
+  time: string | null;
+  guests: number | null;
+  state: 'PENDING' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED' | 'COMPLETED' | string;
+  statusLabel: string;
+  decisionReason: string | null;
+  createdAt: string;
+}
+/** One booking request: a trip application, an enquiry or a custom trip request. */
+export interface BookingRequestRow {
+  id: string;
+  reference: string | null;
+  kind: string;
+  kindLabel: string;
+  title: string;
+  image: string | null;
+  location: string | null;
+  submittedAt: string;
+  requestedStart: string | null;
+  requestedEnd: string | null;
+  people: number | null;
+  state: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'CLOSED' | string;
+  stateLabel: string;
+  statusDetail?: string;
+  decidedAt: string | null;
+  decisionReason: string | null;
+  result: { label: string; href: string } | null;
+  href: string;
+}
+/** One accepted trip booking (Account Centre → My Trips). */
+export interface MyTripRow {
+  reference: string;
+  title: string;
+  image: string | null;
+  destination: string | null;
+  startDate: string;
+  endDate: string;
+  travellers: number;
+  status: string;
+  statusLabel: string;
+  phase: 'UPCOMING' | 'COMPLETED' | 'CANCELLED';
+  outstanding: number;
+  currency: string;
+  href: string;
+  tripHref: string;
+}
+/** A pass the member holds: shown at the door as a QR code, or checked by name. */
+export interface MemberPass {
+  id: string;
+  reference: string;
+  title: string;
+  holderName: string;
+  startsAt: string | null;
+  location: string | null;
+  listingType: string;
+  status: 'VALID' | 'CHECKED_IN' | 'CANCELLED' | 'EXPIRED' | string;
+  checkedInAt: string | null;
+  /** The text to draw as a QR code; null when the pass is not valid or is checked by name. */
+  qrValue: string | null;
+  verification: 'QR' | 'MANUAL';
+  image?: string | null;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -1044,6 +1117,16 @@ export function endpoints(client: ApiClient) {
       removeResource: (slug: string, id: string) => client.delete<{ ok: true }>(`/community/groups/${encodeURIComponent(slug)}/resources/${encodeURIComponent(id)}`),
     },
 
+    /** The member's bookings, as on the website's Account Centre. */
+    bookings: {
+      reservations: () => client.get<{ items: ReservationRow[] }>('/account/reservations'),
+      requests: () => client.get<{ items: BookingRequestRow[]; counts: { pending: number; processed: number } }>('/account/requests'),
+      trips: () => client.get<{ items: MyTripRow[] }>('/account/trips'),
+    },
+    passes: {
+      mine: () => client.get<{ items: MemberPass[] }>('/passes/mine'),
+      get: (reference: string) => client.get<MemberPass>(`/passes/mine/${encodeURIComponent(reference)}`),
+    },
     /** Uploading a file: ask for a ticket, send the file to the ticket's address, then confirm. */
     uploads: {
       ticket: (kind: string, contentType: string, bytes: number) => client.post<UploadTicket>('/uploads/ticket', { kind, contentType, bytes }),

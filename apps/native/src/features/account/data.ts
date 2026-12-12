@@ -116,11 +116,11 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
     {
       key: 'bookings',
       items: [
-        { key: 'reservations', icon: 'restaurant-outline', web: '/account/reservations' },
-        { key: 'requests', icon: 'mail-outline', web: '/account/requests' },
-        { key: 'trips', icon: 'compass-outline', web: '/account/trips' },
+        { key: 'reservations', icon: 'restaurant-outline', app: '/account/reservations', web: '/account/reservations' },
+        { key: 'requests', icon: 'mail-outline', app: '/account/requests', web: '/account/requests' },
+        { key: 'trips', icon: 'compass-outline', app: '/account/trips', web: '/account/trips' },
         { key: 'payments', icon: 'card-outline', web: '/account/payments' },
-        { key: 'passes', icon: 'ticket-outline', web: '/account/passes' },
+        { key: 'passes', icon: 'ticket-outline', app: '/account/passes', web: '/account/passes' },
         { key: 'saved', icon: 'heart-outline', web: '/account/saved' },
       ],
     },

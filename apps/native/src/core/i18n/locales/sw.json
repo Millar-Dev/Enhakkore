@@ -1243,5 +1243,97 @@
       "MEMBER": "mwanachama wa kawaida",
       "REMOVE": "ameondolewa"
     }
+  },
+  "bookings": {
+    "tab": {
+      "upcoming": "Zijazo",
+      "completed": "Zilizokamilika",
+      "cancelled": "Zilizoghairiwa",
+      "active": "Hai",
+      "history": "Historia",
+      "pending": "Zinasubiri",
+      "processed": "Zimejibiwa"
+    },
+    "state": {
+      "PENDING": "Inasubiri",
+      "CONFIRMED": "Imethibitishwa",
+      "ACCEPTED": "Imekubaliwa",
+      "DECLINED": "Imekataliwa",
+      "CANCELLED": "Imeghairiwa",
+      "COMPLETED": "Imekamilika",
+      "CLOSED": "Imefungwa",
+      "VALID": "Halali",
+      "CHECKED_IN": "Ameingia",
+      "EXPIRED": "Imeisha muda",
+      "AWAITING_PAYMENT": "Imekubaliwa · inasubiri malipo"
+    },
+    "kind": {
+      "ROOM": "Hoteli / malazi",
+      "TABLE": "Meza ya mgahawa",
+      "VENUE": "Ukumbi",
+      "PLACE": "Mahali",
+      "TRIP": "Ombi la safari",
+      "PRIVATE_TRIP": "Safari binafsi",
+      "EVENT_PLAN": "Kupanga tukio",
+      "EXPERIENCE": "Uzoefu",
+      "EVENT": "Tukio",
+      "ACTIVITY": "Shughuli",
+      "CATERING": "Huduma ya chakula",
+      "PRIVATE_CHEF": "Mpishi binafsi",
+      "TRIP_APPLICATION": "Ombi la safari",
+      "CUSTOM_TRIP": "Ombi la safari maalum"
+    },
+    "travellers_one": "Msafiri {{count}}",
+    "travellers_other": "Wasafiri {{count}}",
+    "guests_one": "Mgeni {{count}}",
+    "guests_other": "Wageni {{count}}",
+    "people_one": "Mtu {{count}}",
+    "people_other": "Watu {{count}}",
+    "reference": "Kumb. {{ref}}",
+    "sent": "Imetumwa {{date}}",
+    "outstanding": "{{amount}} bado kulipwa",
+    "trips": {
+      "title": "Safari zangu",
+      "payOrReceipt": "Lipa au pakia risiti",
+      "details": "Maelezo ya safari",
+      "empty": {
+        "upcoming": "Bado huna safari zijazo.",
+        "completed": "Bado huna safari zilizokamilika.",
+        "cancelled": "Hakuna safari zilizoghairiwa."
+      }
+    },
+    "reservations": {
+      "title": "Uhifadhi",
+      "empty": {
+        "active": "Hakuna uhifadhi hai.",
+        "history": "Bado hakuna uhifadhi uliopita."
+      }
+    },
+    "requests": {
+      "title": "Maombi yangu",
+      "seeTrips": "Tazama safari zangu",
+      "seeReservations": "Tazama uhifadhi wangu",
+      "empty": {
+        "pending": "Hakuna maombi yanayosubiri jibu.",
+        "processed": "Bado hakuna maombi yaliyojibiwa."
+      }
+    },
+    "passes": {
+      "title": "Pasi zangu",
+      "one": "Pasi",
+      "qrLabel": "Msimbo wa QR wa {{title}}",
+      "manual": "Pasi hii inakaguliwa kwa jina mlangoni. Onyesha skrini hii.",
+      "why": {
+        "CANCELLED": "Pasi hii imeghairiwa.",
+        "EXPIRED": "Muda wa pasi hii umeisha.",
+        "CHECKED_IN": "Pasi hii imeshatumika."
+      },
+      "checkedInAt": "Aliingia {{time}}",
+      "howTo": "Onyesha msimbo huu mlangoni. Unafanya kazi bila intaneti ukishaufungua.",
+      "empty": {
+        "active": "Hakuna pasi hai.",
+        "history": "Bado hakuna pasi zilizopita."
+      }
+    }
   }
 }

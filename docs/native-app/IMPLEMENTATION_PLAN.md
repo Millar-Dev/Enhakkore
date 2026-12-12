@@ -383,6 +383,19 @@ Nia assistant, SQLite chat history, community management, recap posting.
 Trips, reservations, booking requests, deposits and receipt upload, payment
 statuses, passes with Apple Wallet / Google Wallet, organiser scanner (camera).
 
+Progress:
+
+- **Step 1 — My bookings (done).** My trips, Reservations, My requests and
+  My passes open in the app from the Account menu and from shared links
+  (`/account/trips`, `/account/reservations`, `/account/requests`,
+  `/account/passes[/:reference]`). They read the same Account Centre and
+  `/passes/mine` endpoints as the website; no API change. A valid QR pass is
+  drawn on the phone (pure-JS `qrcode` core + `react-native-svg`, no new
+  native module) and opens offline from the saved list. Payments stay on the
+  website (`/account/payments` is still web-only).
+- Next: receipt upload, trip booking/application, Wallet passes, organiser
+  scanner.
+
 ### Phase 4 — Gaming and Sports Predictions (≈4–6 weeks)
 
 Gaming Hub, guilds, tournaments, match finder, leaderboards; predictions,
