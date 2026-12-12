@@ -56,6 +56,7 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/account/requests', app: '/account/requests' },
   { web: '/account/passes', app: '/account/passes' },
   { web: '/account/passes/:reference', app: '/account/passes/:reference' },
+  { web: '/account/scanner', app: '/account/scanner' },
   { web: '/account/applications/:reference', app: '/account/applications/:reference' },
   { web: '/account/study-groups', app: '/study-groups' },
   { web: '/experiences/study-groups', app: '/study-groups' },

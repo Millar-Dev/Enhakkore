@@ -1450,5 +1450,56 @@
         "REJECTED": "Malipo yamekataliwa"
       }
     }
+  },
+  "scanner": {
+    "title": "Kichanganuzi cha kuingia",
+    "change": "Badilisha",
+    "choose": "Chagua unachowaingiza watu. Hapa yanaonekana tu matangazo unayosimamia yenye ukaguzi wa kuingia.",
+    "empty": "Hakuna cha kuchanganua. Ukiandaa shughuli au tukio lenye ukaguzi wa QR au wa majina, au ukiwa kwenye timu yake, litaonekana hapa.",
+    "kind": {
+      "EVENT": "Tukio",
+      "ACTIVITY": "Shughuli",
+      "TRIP": "Safari",
+      "PLACE": "Mahali"
+    },
+    "counts": "{{done}} kati ya {{total}} wameingia",
+    "waiting": "{{count}} zinasubiri kusawazishwa",
+    "camera": {
+      "start": "Changanua kwa kamera",
+      "stop": "Zima kamera",
+      "denied": "Ruhusa ya kamera imekataliwa. Iruhusu kwenye mipangilio ya simu, au andika namba ya pasi hapa chini.",
+      "settings": "Fungua mipangilio"
+    },
+    "reference": "Namba ya pasi",
+    "check": "Kagua",
+    "result": {
+      "VALID": "Halali, ameingia",
+      "ALREADY_CHECKED_IN": "Ameshaingia",
+      "CANCELLED": "Imeghairiwa",
+      "EXPIRED": "Imeisha muda",
+      "NOT_FOUND": "Haipatikani",
+      "REVIEW": "Inahitaji ukaguzi"
+    },
+    "provisional": "(ya muda)",
+    "firstIn": "Aliingia kwanza {{when}}",
+    "review": "Namba iliyoandikwa ya pasi yenye QR: thibitisha utambulisho wa mtu, kisha mwingize.",
+    "confirmIdentity": "Utambulisho umethibitishwa, mwingize",
+    "find": "Tafuta mtu kwenye orodha",
+    "findLabel": "Jina, @jina la mtumiaji au namba",
+    "search": "Tafuta",
+    "checkIn": "Mwingize",
+    "offline": {
+      "toggle": "Nje ya mtandao",
+      "explain": "Matokeo ya nje ya mtandao ni ya muda: yanathibitishwa unaposawazisha. Orodha kwenye simu hii ina namba za pasi na majina mafupi tu (hakuna QR) na inaisha baada ya saa 12.",
+      "download": "Pakua orodha ya nje ya mtandao",
+      "refresh": "Onyesha upya orodha",
+      "sync": "Sawazisha",
+      "syncCount": "Sawazisha {{count}}",
+      "listInfo": "Orodha ya {{count}} · imepakuliwa {{from}} · inaisha {{until}}",
+      "needList": "Pakua orodha mpya kwanza (orodha zinaisha baada ya saa 12).",
+      "synced": "Uingiaji {{count}} wa nje ya mtandao umesawazishwa na kuthibitishwa.",
+      "syncedConflicts": "Uingiaji {{count}} umesawazishwa. {{conflicts}} haukukubalika (ameshaingia mahali pengine, au umebadilika).",
+      "syncFailed": "Bado haijasawazishwa. Jaribu tena ukiwa mtandaoni."
+    }
   }
 }

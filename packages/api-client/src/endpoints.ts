@@ -990,6 +990,45 @@ export interface MemberPass {
   image?: string | null;
 }
 
+/** A listing the signed-in member may check people in for (organiser or team). */
+export interface ScannableListing {
+  type: 'EVENT' | 'ACTIVITY' | 'TRIP' | 'PLACE';
+  id: string;
+  title: string;
+  startsAt: string | null;
+  verification: string;
+}
+/** What the scanner sees about a pass: no phone, email or identity details. */
+export interface ScannedPass {
+  id: string;
+  reference: string;
+  holderName: string;
+  username: string | null;
+  title: string;
+  startsAt: string | null;
+  status: string;
+  checkedInAt: string | null;
+}
+export type ScanResult = 'VALID' | 'ALREADY_CHECKED_IN' | 'CANCELLED' | 'EXPIRED' | 'NOT_FOUND' | 'REVIEW';
+export interface ScanOutcome {
+  result: ScanResult;
+  pass: ScannedPass | null;
+}
+/** A signed, 12-hour list for checking people in without signal: hashed tokens and short names only. */
+export interface OfflineBundle {
+  listingType: string;
+  listingId: string;
+  salt: string;
+  issuedAt: string;
+  expiresAt: string;
+  entries: { h: string; ref: string; name: string; status: string }[];
+  signature: string;
+}
+export interface QueuedScan {
+  code: string;
+  scannedAt: string;
+}
+
 /** A trip booking made by application, as its owner sees it. */
 export interface TripApplication {
   reference: string;
@@ -1182,6 +1221,19 @@ export function endpoints(client: ApiClient) {
     passes: {
       mine: () => client.get<{ items: MemberPass[] }>('/passes/mine'),
       get: (reference: string) => client.get<MemberPass>(`/passes/mine/${encodeURIComponent(reference)}`),
+    },
+    /** The check-in scanner, for staff and for approved organisers of their own listings. */
+    scanner: {
+      listings: () => client.get<{ items: ScannableListing[] }>('/passes/scannable'),
+      verify: (input: { listingType: string; listingId: string; code: string; checkIn?: boolean }) => client.post<ScanOutcome>('/passes/verify', input),
+      checkIn: (passId: string) => client.post<ScanOutcome>(`/passes/${encodeURIComponent(passId)}/check-in`),
+      attendees: (type: string, id: string, q = '') =>
+        client.get<{ counts: { total: number; checkedIn: number; cancelled: number }; items: ScannedPass[] }>(
+          `/passes/listing/${encodeURIComponent(type)}/${encodeURIComponent(id)}${q ? `?q=${encodeURIComponent(q)}` : ''}`,
+        ),
+      offline: (type: string, id: string) => client.get<OfflineBundle>(`/passes/listing/${encodeURIComponent(type)}/${encodeURIComponent(id)}/offline`),
+      sync: (input: { listingType: string; listingId: string; scans: QueuedScan[] }) =>
+        client.post<{ results: (ScanOutcome & { code: string; scannedAt: string })[] }>('/passes/offline-sync', input),
     },
     /** Uploading a file: ask for a ticket, send the file to the ticket's address, then confirm. */
     uploads: {

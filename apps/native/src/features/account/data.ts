@@ -148,7 +148,7 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
       items: [
         { key: 'host', icon: 'flag-outline', web: '/account/host' },
         { key: 'hosting', icon: 'folder-open-outline', web: '/account/hosting' },
-        { key: 'scanner', icon: 'qr-code-outline', web: '/account/scanner' },
+        { key: 'scanner', icon: 'qr-code-outline', web: '/account/scanner', app: '/account/scanner' },
       ],
     },
     {

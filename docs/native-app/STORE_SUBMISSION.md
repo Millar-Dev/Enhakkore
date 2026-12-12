@@ -17,7 +17,7 @@ the questionnaires and screenshots of real content. They are marked **Owner**.
 | Google Play icon, 512 × 512 | `apps/native/store/google-play/play-icon-512.png` |
 | Google Play feature graphic, 1024 × 500 | `apps/native/store/google-play/feature-graphic-1024x500.png` (the official logo on navy, no added claims) |
 | iOS privacy manifest | `apps/native/app.config.ts` → `ios.privacyManifests` (see section 4) |
-| Permission texts | `app.config.ts`: Face ID (app lock), location while the app is open (Nearby). Background location, microphone and overlay are blocked. |
+| Permission texts | `app.config.ts`: Face ID (app lock), location while the app is open (Nearby), camera (organisers' check-in scanner reads pass QR codes only). Background location, microphone and overlay are blocked. |
 | Account deletion in the app | My Account → Delete account |
 | Account deletion on the web (Google Play asks for this link) | https://theenhakkore.com/account/delete |
 | Privacy policy link | https://theenhakkore.com/legal/privacy |
@@ -114,8 +114,14 @@ What the app sends to the server (checked in the code):
 | Trip payment receipts | Reporting a payment for a trip booking: amount, how it was paid, the transaction ID, the phone it was paid from (optional) and a receipt photo the member picks (optional). Private: only the member and the team who verify payments can open the photo. The app takes no payment itself. | Only to report a payment | Kept with the booking's payment records |
 
 Not collected by the app: contacts, other files, the photo library as a whole
-(only the photos and videos a member picks for a recap or as a receipt), microphone, camera, health, card or bank details, browsing history, advertising IDs,
+(only the photos and videos a member picks for a recap or as a receipt), microphone, health, card or bank details, browsing history, advertising IDs,
 crash or analytics SDKs. No tracking and no ads.
+
+The camera is used only by the check-in scanner (organisers and staff at the
+door): it reads a pass's QR code on the phone. No photo or video is taken, kept
+or sent; only the code read is checked with the server, and each check is logged
+against the pass as on the website. It is not "collected" camera data for the
+Apple or Google forms, but say in the review notes what the camera is for.
 
 ### Apple: App Privacy ("nutrition label")
 
@@ -207,6 +213,12 @@ receipt photo, which the team verifies by hand. Trips are services used outside
 the app, so Apple's in-app purchase rule (3.1.1) does not apply (3.1.3(e)
 "Goods and services outside of the app"), and Google Play Billing is not
 required for physical services. Mention this in the review notes.
+
+**Camera (check-in scanner):** only members who organise an activity, event or
+trip with check-in switched on (or are on its team) see anything to scan; the
+camera opens only after they tap "Scan with camera". For the reviewer to see it
+working, the reviewer account needs a listing with QR check-in and at least one
+pass; otherwise the screen explains that there is nothing to scan.
 
 **Owner check before iOS review:** Apple treats donations to non-profits under
 guideline 3.2.1(vi) and 3.2.2. Confirm that WSC's registration status matches how

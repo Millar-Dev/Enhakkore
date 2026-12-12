@@ -409,7 +409,22 @@ Progress:
   charged) and then opens the booking page to pay and send the receipt. If the
   member already applied for that date, the form offers that application. No
   API change.
-- Next: Wallet passes, organiser scanner.
+- **Step 4 — Check-in scanner (done).** `/account/scanner` opens in the app
+  from the Account menu and from shared links: the listings the member may
+  check people in for (`/passes/scannable`), then camera scanning of pass QR
+  codes (`expo-camera`, QR only, no photo kept), typed references with the
+  identity check for a typed QR pass, a search of the attendee list with manual
+  check-in, live counts, and offline mode — the signed 12-hour list is kept on
+  the phone (MMKV), QR codes are matched by the same salted SHA-256 hash the
+  server uses (`expo-crypto`), valid check-ins wait on the phone and are
+  synced to `/passes/offline-sync`. Same endpoints and rules as the website;
+  no API change. Haptic feedback per result. The camera permission text names
+  the scanner; the microphone stays blocked.
+- Next: Wallet passes. They need owner accounts first: Apple Wallet needs a
+  Pass Type ID and its signing certificate from the Apple Developer account;
+  Google Wallet needs a Google Wallet issuer account and a service account.
+  Until then the QR pass in My passes works offline and is what the scanner
+  reads.
 
 ### Phase 4 — Gaming and Sports Predictions (≈4–6 weeks)
 

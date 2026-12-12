@@ -26,6 +26,7 @@ const androidLinkData = APP_LINK_HOSTS.flatMap((host) =>
 const GOOGLE_SERVICES = process.env.GOOGLE_SERVICES_FILE || undefined;
 
 const NEARBY_LOCATION = 'Enhakkore Nearby uses your location while the app is open to show members near you as an approximate distance. Your exact location is never shown to anyone.';
+const SCAN_CAMERA = 'Scan the QR code on a pass to check people in at an activity, event or trip you organise.';
 
 const config: ExpoConfig = {
   name: 'Enhakkore',
@@ -83,7 +84,7 @@ const config: ExpoConfig = {
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: BEIGE },
     // Only what the built features use, each with its own explanation.
     // Location is for Nearby while the app is open; background location is blocked.
-    permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION'],
+    permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA'],
     blockedPermissions: ['android.permission.RECORD_AUDIO', 'android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.ACCESS_BACKGROUND_LOCATION', 'android.permission.WRITE_EXTERNAL_STORAGE'],
   },
   plugins: [
@@ -95,15 +96,20 @@ const config: ExpoConfig = {
     'expo-status-bar',
     'expo-image',
     'expo-web-browser',
-    // Recaps: photos and videos are chosen from the library only. No camera, no microphone.
+    // Recaps and receipts: photos and videos are chosen from the library only, never taken with the
+    // picker. The camera text is the scanner's (below): setting it to false here would block the
+    // camera permission on Android for the whole app, scanner included. No microphone.
     [
       'expo-image-picker',
       {
         photosPermission: 'Choose photos and short videos to share in an activity recap.',
-        cameraPermission: false,
+        cameraPermission: SCAN_CAMERA,
         microphonePermission: false,
       },
     ],
+    // Check-in scanner for organisers: the camera only reads pass QR codes. No photo or video is
+    // kept or sent, and there is no microphone.
+    ['expo-camera', { cameraPermission: SCAN_CAMERA, microphonePermission: false, recordAudioAndroid: false }],
     // Chat history kept on the phone is encrypted (SQLCipher); the key lives in the Keychain/Keystore.
     ['expo-sqlite', { useSQLCipher: true }],
     // Nearby, only while the app is open: no background location, no foreground service.

@@ -95,6 +95,7 @@ function RootNavigator() {
           <Stack.Screen name="account/requests" />
           <Stack.Screen name="account/passes/index" />
           <Stack.Screen name="account/passes/[reference]" />
+          <Stack.Screen name="account/scanner" />
           <Stack.Screen name="account/applications/[reference]" />
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />

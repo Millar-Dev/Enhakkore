@@ -1450,5 +1450,56 @@
         "REJECTED": "Payment rejected"
       }
     }
+  },
+  "scanner": {
+    "title": "Check-in scanner",
+    "change": "Change",
+    "choose": "Choose what you are checking people in for. Only listings you manage, with check-in switched on, appear here.",
+    "empty": "Nothing to scan for. When you organise an activity or event with QR or manual check-in, or you are on the team for one, it appears here.",
+    "kind": {
+      "EVENT": "Event",
+      "ACTIVITY": "Activity",
+      "TRIP": "Trip",
+      "PLACE": "Place"
+    },
+    "counts": "{{done}} of {{total}} checked in",
+    "waiting": "{{count}} waiting to sync",
+    "camera": {
+      "start": "Scan with camera",
+      "stop": "Stop camera",
+      "denied": "Camera permission was refused. Allow it in the phone's settings, or type the reference below.",
+      "settings": "Open settings"
+    },
+    "reference": "Pass reference",
+    "check": "Check",
+    "result": {
+      "VALID": "Valid, checked in",
+      "ALREADY_CHECKED_IN": "Already checked in",
+      "CANCELLED": "Cancelled",
+      "EXPIRED": "Expired",
+      "NOT_FOUND": "Not found",
+      "REVIEW": "Needs review"
+    },
+    "provisional": "(provisional)",
+    "firstIn": "First checked in {{when}}",
+    "review": "A typed reference for a QR pass: confirm the person's identity, then check them in.",
+    "confirmIdentity": "Identity confirmed, check in",
+    "find": "Find someone on the list",
+    "findLabel": "Name, @username or reference",
+    "search": "Search",
+    "checkIn": "Check in",
+    "offline": {
+      "toggle": "Offline",
+      "explain": "Offline results are provisional: they are confirmed when you sync. The list on this phone holds pass references and short names only (no QR codes) and expires after 12 hours.",
+      "download": "Download offline list",
+      "refresh": "Refresh offline list",
+      "sync": "Sync",
+      "syncCount": "Sync {{count}}",
+      "listInfo": "List of {{count}} · downloaded {{from}} · expires {{until}}",
+      "needList": "Download a fresh offline list first (lists expire after 12 hours).",
+      "synced": "{{count}} offline check-ins synced and confirmed.",
+      "syncedConflicts": "{{count}} offline check-ins synced. {{conflicts}} did not hold (already checked in elsewhere, or changed).",
+      "syncFailed": "Not synced yet. Try again when connected."
+    }
   }
 }
