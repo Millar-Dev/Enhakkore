@@ -56,20 +56,53 @@ export function markPushAsked(): void {
   }
 }
 
-async function register(): Promise<PushResult> {
-  await ensureChannel();
-  let token: string;
+const SENT_KEY = 'enhakkore.push.sent';
+/** The server's copy is refreshed at most once a day when nothing changed. */
+const RESEND_AFTER_MS = 24 * 60 * 60 * 1000;
+let inFlight: Promise<PushResult> | null = null;
+
+/** Whether this token was already sent to the server recently. */
+function recentlySent(token: string): boolean {
   try {
-    token = (await Notifications.getDevicePushTokenAsync()).data as string;
+    const store = getStore();
+    const sentAt = Number(store.getString(SENT_KEY) ?? 0);
+    return store.getString(TOKEN_KEY) === token && Date.now() - sentAt < RESEND_AFTER_MS;
   } catch {
-    return 'unavailable';
+    return false;
   }
+}
+
+/**
+ * Sends one token to the server. Never asks the phone for its token: on Android,
+ * asking for the token also announces it as "new", which would call this again.
+ */
+export async function sendToken(token: string, force = false): Promise<PushResult> {
   if (!token) return 'unavailable';
+  if (!force && recentlySent(token)) return 'enabled';
   await api.me.registerDevice(token, Platform.OS === 'ios' ? 'IOS' : 'ANDROID', { locale: currentLanguage(), appVersion: APP_VERSION });
   const old = getStore().getString(TOKEN_KEY);
   getStore().set(TOKEN_KEY, token);
+  getStore().set(SENT_KEY, String(Date.now()));
   if (old && old !== token) await api.me.removeDevice(old).catch(() => undefined);
   return 'enabled';
+}
+
+async function register(force = false): Promise<PushResult> {
+  // One at a time: overlapping calls share the same answer.
+  if (inFlight) return inFlight;
+  inFlight = (async () => {
+    await ensureChannel();
+    let token: string;
+    try {
+      token = (await Notifications.getDevicePushTokenAsync()).data as string;
+    } catch {
+      return 'unavailable' as const;
+    }
+    return sendToken(token, force);
+  })().finally(() => {
+    inFlight = null;
+  });
+  return inFlight;
 }
 
 /** Ask (in context) and register. */
@@ -80,7 +113,7 @@ export async function enablePush(): Promise<PushResult> {
   const current = await Notifications.getPermissionsAsync();
   const granted = current.granted || (await Notifications.requestPermissionsAsync()).granted;
   if (!granted) return 'denied';
-  return register();
+  return register(true);
 }
 
 /** On each start while signed in: keep the server's copy of the token current, without asking. */
@@ -102,6 +135,7 @@ export async function disablePushHere(): Promise<void> {
   await api.me.removeDevice(token).catch(() => undefined);
   try {
     getStore().remove(TOKEN_KEY);
+    getStore().remove(SENT_KEY);
   } catch {
     /* already gone */
   }

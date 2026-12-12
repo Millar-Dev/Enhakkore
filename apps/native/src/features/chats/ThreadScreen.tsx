@@ -172,6 +172,14 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
             <ActivityIndicator color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
           </View>
+        ) : data.length === 0 ? (
+          // Outside the list: an inverted list flips (and on Android mirrors) what it shows when empty.
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: t.space[6], gap: t.space[3] }}>
+            <Text tone="muted" center>
+              {chat.error ? errorMessage(chat.error) : tr('chats.noMessagesYet')}
+            </Text>
+            {chat.error ? <Button label={tr('common.retry')} variant="secondary" full={false} onPress={() => void chat.refresh()} /> : null}
+          </View>
         ) : (
           <FlatList
             inverted
@@ -184,13 +192,6 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             onEndReached={() => void chat.loadOlder()}
             onEndReachedThreshold={0.3}
             ListFooterComponent={chat.loadingOlder ? <ActivityIndicator color={t.colors.primary} /> : undefined}
-            ListEmptyComponent={
-              <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: t.space[6], transform: [{ scaleY: -1 }] }}>
-                <Text tone="muted" center>
-                  {chat.error && !chat.messages.length ? errorMessage(chat.error) : tr('chats.noMessagesYet')}
-                </Text>
-              </View>
-            }
             renderItem={({ item, index }) => {
               const older = data[index + 1];
               const showName = kind === 'group' && !item.mine && older?.authorId !== item.authorId;

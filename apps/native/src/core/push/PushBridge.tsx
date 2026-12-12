@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import { useUnreadCounts } from '@/features/account/data';
 import { api } from '../api';
 import { openLink } from '../links';
-import { pushSupported, syncPush } from '.';
+import { pushSupported, sendToken, syncPush } from '.';
 import { pushNotificationId, pushTarget } from './route';
 
 Notifications.setNotificationHandler({
@@ -48,7 +48,10 @@ export function PushBridge() {
       void qc.invalidateQueries({ queryKey: ['me', 'notifications'] });
       void qc.invalidateQueries({ queryKey: ['chats'] });
     });
-    const token = Notifications.addPushTokenListener(() => void syncPush());
+    // The new token comes with the event; asking the phone again would announce it again (a loop on Android).
+    const token = Notifications.addPushTokenListener((event) => {
+      if (typeof event.data === 'string') void sendToken(event.data).catch(() => undefined);
+    });
     return () => {
       tap.remove();
       arrive.remove();

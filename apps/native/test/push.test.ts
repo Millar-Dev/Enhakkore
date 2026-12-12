@@ -1,7 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { api } from '@/core/api';
-import { disablePushHere, enablePush, hasPushToken, pushAsked } from '@/core/push';
+import { disablePushHere, enablePush, hasPushToken, pushAsked, sendToken, syncPush } from '@/core/push';
 import { pushNotificationId, pushTarget } from '@/core/push/route';
 import { memoryStore, setStoreForTests } from '@/core/storage/store';
 
@@ -55,3 +55,28 @@ describe('Turning push on and off', () => {
     expect(api.me.registerDevice).not.toHaveBeenCalled();
   });
 });
+
+describe('Keeping the server copy current without flooding it', () => {
+  test('the same token is sent once, however often the phone announces it', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    await syncPush();
+    // Android announces the token again every time it is asked for; each announcement calls sendToken.
+    for (let i = 0; i < 20; i++) await sendToken('device-token-1');
+    await syncPush();
+    expect(api.me.registerDevice).toHaveBeenCalledTimes(1);
+  });
+
+  test('overlapping starts share one request', async () => {
+    N.getPermissionsAsync.mockResolvedValue({ granted: true, canAskAgain: true } as never);
+    await Promise.all([syncPush(), syncPush(), syncPush(), syncPush()]);
+    expect(api.me.registerDevice).toHaveBeenCalledTimes(1);
+  });
+
+  test('a new token is sent and the old one removed', async () => {
+    await sendToken('device-token-1');
+    await sendToken('device-token-2');
+    expect(api.me.registerDevice).toHaveBeenCalledTimes(2);
+    expect(api.me.removeDevice).toHaveBeenCalledWith('device-token-1');
+  });
+});
+
