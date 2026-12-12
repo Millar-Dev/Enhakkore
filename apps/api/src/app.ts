@@ -3,6 +3,7 @@ import compression from 'compression';
 import cors from 'cors';
 import { contentTypeOf } from './services/storage/db';
 import { readStored } from './services/storage/local';
+import { slowRequestLog } from './services/timing';
 import { fileCache, resizeTo, sizedWidth, type CachedFile } from './services/storage/sized';
 import express from 'express';
 import helmet from 'helmet';
@@ -37,6 +38,8 @@ export function createApp() {
   if (!env.isProduction && env.nodeEnv !== 'test') {
     app.use(morgan('dev'));
   }
+  // In production, only slow requests are logged (address and time, nothing personal).
+  if (env.isProduction) app.use(slowRequestLog());
 
   // Rate limits (A6): a generous per-address backstop before any token is
   // checked, then each signed-in member's own budget once we know who it is.

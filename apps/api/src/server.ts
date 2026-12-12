@@ -10,6 +10,7 @@ import { startJobs } from './services/jobs';
 import { startNearbyCleanup } from './services/nearby';
 import { startAutoImport } from './services/placesAutoImport';
 import { logSportsStatus } from './services/liveSports';
+import { logDatabaseRoundTrip } from './services/timing';
 import { startMatchReminders } from './services/matchReminders';
 import { startLiveFeed } from './services/liveFeed';
 import { startTopClubs } from './services/worldClubs';
@@ -46,11 +47,15 @@ function keepAwake() {
   const base = process.env.RENDER_EXTERNAL_URL;
   if (!base || process.env.KEEP_AWAKE === 'off') return;
   const ping = () => void fetch(`${base.replace(/\/+$/, '')}/api/health`, { headers: { 'user-agent': 'Enhakkore-keep-awake' }, signal: AbortSignal.timeout(30_000) }).catch(() => undefined);
-  setInterval(ping, 10 * 60_000).unref();
+  setInterval(() => {
+    ping();
+    void logDatabaseRoundTrip();
+  }, 10 * 60_000).unref();
 }
 
 server.listen(env.port, () => {
   if (env.nodeEnv === 'production') keepAwake();
+  if (env.nodeEnv === 'production') void logDatabaseRoundTrip();
   if (env.nodeEnv === 'production') void logSportsStatus();
   const gateway = paymentGateway();
   console.log(`\n  ENHAKKORE API  ·  http://localhost:${env.port}/api`);
