@@ -92,6 +92,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setStatus('signedOut');
       return;
     }
+    // Open straight away with the saved profile; the check below runs in the background and
+    // still signs the member out if the server says the session has ended.
+    const saved = readCachedUser();
+    if (saved) {
+      setUserState((current) => current ?? saved);
+      setStatus((current) => (current === 'loading' ? 'signedIn' : current));
+    }
     try {
       const session = await api.auth.session();
       setUser(session.user);
