@@ -401,8 +401,15 @@ Progress:
   state, and withdrawing an application. Same API and rules as the website; no
   API change. The app takes no payment. `/account/payments` (the overview) is
   still web-only. Store answers now include purchase history.
-- Next: trip booking/application from the trip page, Wallet passes, organiser
-  scanner.
+- **Step 3 — Join Trip in the app (done).** The trip page's Join Trip button
+  opens `/travel/:slug/apply`: date (bookable departures only), price tier,
+  travellers (up to ten, never more than the places left), phone, notes, the
+  total with the deposit split, and the terms. It posts to the same
+  `/community/trips/apply` as the website (places held at once, nothing
+  charged) and then opens the booking page to pay and send the receipt. If the
+  member already applied for that date, the form offers that application. No
+  API change.
+- Next: Wallet passes, organiser scanner.
 
 ### Phase 4 — Gaming and Sports Predictions (≈4–6 weeks)
 

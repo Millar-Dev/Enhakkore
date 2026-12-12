@@ -99,7 +99,8 @@ function RootNavigator() {
           <Stack.Screen name="chats/direct/[id]" />
           <Stack.Screen name="chats/group/[id]" />
           <Stack.Screen name="experiences/places/[slug]" />
-          <Stack.Screen name="travel/[slug]" />
+          <Stack.Screen name="travel/[slug]/index" />
+          <Stack.Screen name="travel/[slug]/apply" />
           <Stack.Screen name="communities/[slug]" />
           <Stack.Screen name="communities/[slug]/manage" />
           <Stack.Screen name="members/[username]" />

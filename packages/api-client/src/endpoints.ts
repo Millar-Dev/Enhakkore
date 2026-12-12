@@ -1031,6 +1031,15 @@ export interface NewReceipt {
   acceptedTerms: true;
 }
 
+/** Applying for places on a departure (POST /community/trips/apply). */
+export interface TripApplicationInput {
+  departureId: string;
+  travellers: { fullName: string; notes?: string }[];
+  priceTier: string | null;
+  contactPhone: string;
+  notes?: string;
+}
+
 export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
@@ -1066,6 +1075,7 @@ export function endpoints(client: ApiClient) {
     travel: {
       trips: (when: 'upcoming' | 'past') => client.get<{ items: TripListing[] }>(`/public/trips${query(when === 'past' ? { when } : {})}`, { token: null }),
       trip: (slug: string) => client.get<TripDetail>(`/public/trips/${encodeURIComponent(slug)}`, { token: null }),
+      apply: (input: TripApplicationInput) => client.post<{ reference: string }>('/community/trips/apply', input),
     },
 
     settings: {

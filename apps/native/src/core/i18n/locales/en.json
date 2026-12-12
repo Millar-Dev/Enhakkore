@@ -647,7 +647,37 @@
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "nights_one": "{{count}} night",
-    "nights_other": "{{count}} nights"
+    "nights_other": "{{count}} nights",
+    "apply": {
+      "title": "Join Trip",
+      "notOpen": "Applications are not open for this trip right now. Message us on WhatsApp to hear about the next date.",
+      "date": "Date",
+      "placesLeft_one": "{{count}} place left",
+      "placesLeft_other": "{{count}} places left",
+      "price": "Price",
+      "standard": "Standard · {{amount}}",
+      "travellers": "Travellers",
+      "travellerName": "Full name, traveller {{n}}",
+      "removeTraveller": "Remove traveller {{n}}",
+      "addTraveller": "+ Add a traveller",
+      "phone": "Your phone / WhatsApp",
+      "notes": "Anything we should know (dietary needs, medical, questions)",
+      "deposit_one": "Deposit to secure your place",
+      "deposit_other": "Deposit to secure the places",
+      "balance": "Balance after the deposit",
+      "depositNote": "The deposit is taken off the price, never charged on top.",
+      "terms": "I accept the trip's booking and cancellation terms shown on the trip page.",
+      "send": "Join Trip, continue to payment",
+      "next": "Next you choose how to pay. Your places are held, but the booking is confirmed only once the team verifies your payment.",
+      "openExisting": "Open my application",
+      "problem": {
+        "date": "Choose a date.",
+        "name": "Enter each traveller's full name.",
+        "seats": "There are not enough places left on this date for everyone.",
+        "phone": "Enter a phone number we can reach you on.",
+        "terms": "Please accept the booking and cancellation terms."
+      }
+    }
   },
   "impact": {
     "subtitle": "WSC · We Save Children, an Enhakkore Impact initiative",

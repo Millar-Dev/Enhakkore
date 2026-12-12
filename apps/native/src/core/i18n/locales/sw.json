@@ -647,7 +647,37 @@
     "days_one": "Siku {{count}}",
     "days_other": "Siku {{count}}",
     "nights_one": "Usiku {{count}}",
-    "nights_other": "Usiku {{count}}"
+    "nights_other": "Usiku {{count}}",
+    "apply": {
+      "title": "Jiunge na safari",
+      "notOpen": "Maombi ya safari hii hayajafunguliwa kwa sasa. Tutumie ujumbe WhatsApp ujulishwe tarehe ijayo.",
+      "date": "Tarehe",
+      "placesLeft_one": "Nafasi {{count}} imebaki",
+      "placesLeft_other": "Nafasi {{count}} zimebaki",
+      "price": "Bei",
+      "standard": "Kawaida · {{amount}}",
+      "travellers": "Wasafiri",
+      "travellerName": "Jina kamili, msafiri {{n}}",
+      "removeTraveller": "Ondoa msafiri {{n}}",
+      "addTraveller": "+ Ongeza msafiri",
+      "phone": "Simu yako / WhatsApp",
+      "notes": "Chochote tunachopaswa kujua (chakula, afya, maswali)",
+      "deposit_one": "Amana ya kushikilia nafasi yako",
+      "deposit_other": "Amana ya kushikilia nafasi",
+      "balance": "Salio baada ya amana",
+      "depositNote": "Amana inatolewa kwenye bei, haiongezwi juu yake.",
+      "terms": "Ninakubali masharti ya uhifadhi na kughairi ya safari yaliyo kwenye ukurasa wa safari.",
+      "send": "Jiunge na safari, endelea kwenye malipo",
+      "next": "Kisha utachagua jinsi ya kulipa. Nafasi zako zimeshikiliwa, lakini uhifadhi unathibitishwa tu timu ikishahakiki malipo yako.",
+      "openExisting": "Fungua ombi langu",
+      "problem": {
+        "date": "Chagua tarehe.",
+        "name": "Andika jina kamili la kila msafiri.",
+        "seats": "Hakuna nafasi za kutosha kwa wote kwenye tarehe hii.",
+        "phone": "Andika namba ya simu tunayoweza kukupata.",
+        "terms": "Tafadhali kubali masharti ya uhifadhi na kughairi."
+      }
+    }
   },
   "impact": {
     "subtitle": "WSC · We Save Children, mpango wa Enhakkore Impact",

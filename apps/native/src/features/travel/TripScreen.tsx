@@ -1,7 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
@@ -15,9 +14,8 @@ import { extraDescription, tripLength, leadPrice, money, stageLabel, tripDates, 
 
 /**
  * One trip, as on the website's trip page: photos, the key facts, then
- * Overview, Itinerary, Package and Dates. Applying for a place ("Join Trip")
- * and the payment details open the website page in the in-app browser, so the
- * team's application and payment checks stay exactly as they are.
+ * Overview, Itinerary, Package and Dates. "Join Trip" opens the in-app
+ * application form; paying and sending the receipt follow on the booking page.
  */
 
 type Tab = 'overview' | 'itinerary' | 'package' | 'dates';
@@ -67,7 +65,7 @@ export function TripScreen({ slug }: { slug: string }) {
   const stage = stageLabel(trip.stage);
   const length = tripLength(tr, trip.durationDays, trip.durationNights);
   const share = () => void Share.share({ message: `${trip.title}\n${webUrl}`, url: webUrl, title: trip.title });
-  const join = () => void WebBrowser.openBrowserAsync(`${webUrl}#join`);
+  const join = () => router.push(`/travel/${encodeURIComponent(slug)}/apply` as never);
   const extra = extraDescription(trip.summary, trip.description);
   const facts = ([
     [tr('travel.fact.departsFrom'), trip.departureCity],
