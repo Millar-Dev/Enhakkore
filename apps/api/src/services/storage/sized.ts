@@ -84,6 +84,23 @@ export class ByteCache {
 
 export const fileCache = new ByteCache();
 
+/** Runs the given work at most `n` at a time; the rest wait their turn, in order. */
+export function limitTo(n: number) {
+  let running = 0;
+  const queue: Array<() => void> = [];
+  return async function limited<T>(work: () => Promise<T>): Promise<T> {
+    if (running >= n) await new Promise<void>((resolve) => queue.push(resolve));
+    else running += 1;
+    try {
+      return await work();
+    } finally {
+      const next = queue.shift();
+      if (next) next(); // the slot passes straight to the next in line
+      else running -= 1;
+    }
+  };
+}
+
 /**
  * Called whenever a stored file is written or deleted (keys as stored, e.g.
  * `public/enhakkore/club-logos/x.webp`), so a replaced or removed photo is

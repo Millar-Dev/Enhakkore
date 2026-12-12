@@ -8,7 +8,8 @@ import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notifyStaff } from '../services/notifications';
-import { allLeagues, fixturesOn, sportsConnected, type Fixture } from '../services/liveSports';
+import { fixturesOn, sportsConnected, type Fixture } from '../services/liveSports';
+import { leaguesList } from '../services/leaguesList';
 import { emitSports } from '../realtime/socket';
 
 /**
@@ -71,7 +72,7 @@ localSportsPublic.get(
     let provider: { slug: string; name: string; country: string | null; logo: string | null; level: string }[] = [];
     if (type === 'all' || type === 'cups') {
       const cups = FOOTBALL_LEAGUES.filter((l) => l.level === 'CUP');
-      const info = sportsConnected() ? await allLeagues().catch(() => []) : [];
+      const info = sportsConnected() ? await leaguesList().catch(() => []) : [];
       provider = cups.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase())).map((c) => ({ slug: c.slug, name: c.name, country: c.country, level: c.level, logo: info.find((i) => i.slug === c.slug)?.logo ?? null }));
     }
     res.json({ connected: sportsConnected(), provider: provider.map((p) => ({ source: 'PROVIDER', ...p, kindLabel: 'Knockout Cup', href: `/experiences/sports/clubs/${p.slug}` })), local: local.map(compCard) });

@@ -1,8 +1,9 @@
 import { Router } from 'express';
 import { FOOTBALL_LEAGUES, SCORE_SPORTS } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
-import { allLeagues, fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
+import { fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
 import { liveSpacingMs } from '../services/liveFeed';
+import { leaguesList } from '../services/leaguesList';
 
 /**
  * Teams & Clubs — live sporting information (scores, fixtures, results,
@@ -31,8 +32,7 @@ sportsPublic.get(
   '/sports/leagues',
   route(async (_req, res) => {
     if (!sportsConnected()) return res.json({ available: false, connected: false, items: FOOTBALL_LEAGUES.map((l) => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, logo: null })) });
-    const items = await allLeagues();
-    res.json({ available: true, connected: true, items });
+    res.json({ available: true, connected: true, items: await leaguesList() });
   }),
 );
 sportsPublic.get('/sports/live', guarded(async () => ({ items: await liveFixtures() })));
