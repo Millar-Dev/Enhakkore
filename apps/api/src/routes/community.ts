@@ -18,7 +18,7 @@ import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat } from '../services/subjectChat';
-import { ageGroup, assertCanConnect, discoverableWhere } from '../services/ageSafety';
+import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -648,13 +648,15 @@ communityRouter.get(
   '/members',
   requireAuth,
   route(async (req, res) => {
+    // Age safety: a valid date of birth is needed to search for people (403 dob_required otherwise).
+    const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const and: Record<string, unknown>[] = [
       { status: 'ACTIVE', isDemo: false, role: { in: ['TRAVELER', 'ORGANIZER', 'STAFF', 'ADMIN'] } },
       { profileVisibility: { not: 'HIDDEN' } },
       { id: { notIn: [req.auth!.id, ...hidden] } },
-      // Age safety: adults never find minors in people search; teens only their own band.
-      discoverableWhere(ageGroup((await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }))?.dateOfBirth)),
+      // Age safety: only the viewer's own category, never members without a valid date of birth.
+      discoverableWhere(group),
     ];
     const country = typeof req.query.country === 'string' && req.query.country ? req.query.country : null;
     if (country) and.push({ country: textContains(country) });
@@ -1065,12 +1067,15 @@ communityRouter.post(
     const target = await inviteTarget(input.subjectType, input.subjectId);
     if (!target) throw ApiError.notFound('That listing is not available.');
     const usernames = [...new Set(input.usernames.map((u) => u.replace(/^@/, '')))];
-    const users = await prisma.user.findMany({ where: { username: { in: usernames }, status: 'ACTIVE' }, select: { id: true, username: true } });
+    const users = await prisma.user.findMany({ where: { username: { in: usernames }, status: 'ACTIVE' }, select: { id: true, username: true, dateOfBirth: true } });
     const blocks = await prisma.block.findMany({ where: { OR: [{ blockerId: req.auth!.id }, { blockedId: req.auth!.id }] }, select: { blockerId: true, blockedId: true } });
     const avoid = new Set(blocks.flatMap((b) => [b.blockerId, b.blockedId]));
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { username: true, name: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { username: true, name: true, dateOfBirth: true } });
     const from = me.username ? `@${me.username}` : me.name.split(' ')[0];
-    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id));
+    // Age safety: a personal invitation names the sender, so it only reaches the same age category
+    // (skipped silently, like members who switched invitations off).
+    const mine = ageGroup(me.dateOfBirth);
+    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && canPrivatelyInteract(mine, ageGroup(u.dateOfBirth)));
     for (const user of recipients) {
       await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
@@ -1107,9 +1112,11 @@ communityRouter.get(
   route(async (req, res) => {
     const q = String(req.query.q ?? '').trim().replace(/^@/, '').toLowerCase();
     if (q.length < 2) return res.json({ items: [] });
+    // Age safety: the username picker is a people search too — own category only.
+    const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const rows = await prisma.user.findMany({
-      where: { username: { startsWith: q }, status: 'ACTIVE', isDemo: false, id: { notIn: [req.auth!.id, ...hidden] } },
+      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, id: { notIn: [req.auth!.id, ...hidden] } },
       select: { username: true, name: true, avatarUrl: true },
       take: 8,
       orderBy: { username: 'asc' },

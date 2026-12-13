@@ -17,7 +17,7 @@ import {
   isAdult,
   toGrid,
 } from '../services/social';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere } from '../services/ageSafety';
+import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -280,11 +280,11 @@ socialRouter.get(
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
     const game = typeof req.query.game === 'string' ? req.query.game.trim().slice(0, 60) : '';
     const blocked = await blockedSet(req.auth!.id);
-    const viewer = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
+    // Age safety: a valid date of birth is needed; results are the viewer's own category only.
+    const group = await discoveryGroupOf(req.auth!.id);
     const rows = await prisma.user.findMany({
       where: {
-        // Age safety: adults never find minors; teens only find their own band.
-        AND: [discoverableWhere(ageGroup(viewer?.dateOfBirth))],
+        AND: [discoverableWhere(group)],
         status: 'ACTIVE',
         id: { notIn: [req.auth!.id, ...blocked] },
         profileVisibility: { not: 'HIDDEN' },

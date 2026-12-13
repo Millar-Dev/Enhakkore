@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
 import { CommunityTile, type CommunityTileData } from '@/components/xp/XpUI';
@@ -87,6 +87,7 @@ export function ChatsInbox() {
   const [gamingKind, setGamingKind] = useState('');
   const [q, setQ] = useState('');
   const [found, setFound] = useState<Found[] | null>(null);
+  const [searchNote, setSearchNote] = useState<string | null>(null);
   const [person, setPerson] = useState<SheetMember | null>(null);
   // Find anyone on Enhakkore by name or @username, worldwide (people who hide their profile are not listed).
   useEffect(() => {
@@ -94,7 +95,10 @@ export function ChatsInbox() {
     if (term.length < 2) { setFound(null); return; }
     let live = true;
     const t = setTimeout(() => {
-      api.get<{ items: Found[] }>(`/social/players?q=${encodeURIComponent(term)}`).then((r) => live && setFound(r.items)).catch(() => live && setFound([]));
+      api.get<{ items: Found[] }>(`/social/players?q=${encodeURIComponent(term)}`)
+        .then((r) => { if (live) { setSearchNote(null); setFound(r.items); } })
+        // Without a valid date of birth the server refuses people search (age safety) and says why.
+        .catch((e) => { if (live) { setSearchNote(e instanceof ApiError && e.code === 'dob_required' ? e.message : null); setFound([]); } });
     }, 300);
     return () => { live = false; clearTimeout(t); };
   }, [q]);
@@ -294,6 +298,8 @@ export function ChatsInbox() {
                         </li>
                       ))}
                     </ul>
+                  ) : searchNote ? (
+                    <p className="py-4 text-center text-sm text-[#5d6474]">{searchNote} <a href="/account/profile" className="font-semibold underline">Open my profile</a></p>
                   ) : <p className="py-4 text-center text-sm text-[#5d6474]">No one found with that name or username.</p>}
                 </div>
               )}
