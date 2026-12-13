@@ -1,188 +1,109 @@
-# Enhakkore Nearby — age safety policy
+# Enhakkore — age safety policy
 
-Status: **approved by the owner, 13 Dec 2026. Being built on the development branch. Not in production.**
+Status: **approved by the owner on 13 Dec 2026, revised the same day to two age categories. Built on the development branch. Not in production.**
 It replaces decision D2 ("exclude under-18s") in `PHASE0_AUDIT_AND_PLAN.md`.
 
-**Goal.** Young gamers, sports players and community members can use Enhakkore, including Nearby. Adults can never find minors, or start private contact with them, through any Enhakkore surface.
+**Goal.** Minors keep every feature, Nearby included, inside an environment made of their own age category. Members of one category can never find, privately contact or be matched with members of the other, through any Enhakkore surface.
 
-Every rule below is enforced in the API, inside its database queries. The website and the app only reflect the rules.
+Every rule is enforced in the API: in database queries, in the checks made when something is written, in notifications and in realtime events. The website and the app only show the result. The category always comes from the date of birth stored on the server. A category sent by a client is ignored.
 
-Enhakkore is **not a dating platform**. There are no dating features, romantic matching or dating intentions for anyone, at any age (see "Product direction" in the plan).
-
----
-
-## 1. Owner decisions (final)
-
-| # | Decision |
-|---|---|
-| 1 | **Existing adult–minor friendships are preserved.** The friendship records are never deleted, automatically or otherwise. Between such a pair, Enhakkore disables: private direct messages (old messages stay readable), location sharing, and new adult–minor connection requests. |
-| 2 | **No date of birth = age unknown.** Unknown-age members are their own group, not minors and not adults. Until they add a date of birth they get no Nearby discovery. They also get no new connections or private interactions with minors. Today a date of birth is self-declared; real age verification is a later step (see 5). |
-| 3 | **Minors are hidden from adult People Nearby searches and recommendations.** They keep full access to gaming groups, communities and other moderated group spaces, including mixed-age ones. Adult-to-minor private connections are not allowed. |
-| 4 | **Age bands.** Ages 13–15 and 16–17 are separate groups. Under-13s get no Nearby social discovery and no private connection features. |
+Enhakkore is **not a dating platform**. There are no dating features, romantic matching or dating intentions for anyone, at any age.
 
 ---
 
-## 2. Age groups
+## 1. The two categories
 
-The group is computed from the date of birth each time a query runs. It is never stored, so a member moves group on their birthday automatically.
-
-| Group | Ages | Sees in Nearby | Can connect or DM privately with |
+| Category | Age | Sees in Nearby, search and directories | Can send friend requests, DM, receive friend gaming invites |
 |---|---|---|---|
-| `ADULT` | 18+ | adults only | adults; unknown age (existing rules) |
-| `TEEN_OLDER` | 16–17 | 16–17 only | 16–17 only |
-| `TEEN_YOUNG` | 13–15 | 13–15 only | 13–15 only |
-| `UNDER13` | under 13 | no Nearby | none (group spaces only) |
-| `UNKNOWN` | no date of birth | no Nearby | adults only (existing rules); never minors |
+| `UNDER16` | 13, 14, 15 | under-16s only | under-16s only |
+| `SIXTEEN_PLUS` | **16** and older | 16+ only (plus members with no date of birth in search) | 16+ and members with no date of birth |
+| `UNKNOWN` | no date of birth stored | not in Nearby | 16+ only; **never** under-16s |
 
-Sign-up already requires age 13+. The `UNDER13` group is a safety net, for example if an admin corrects a date of birth.
+- **Age 16 belongs to `SIXTEEN_PLUS`.** A member moves category on their 16th birthday. Tests check the day before and the day itself.
+- The category is computed from the date of birth whenever it is needed and is never stored, so it cannot go stale.
+- Sign-up requires age 13+. An account under 13 (for example after an admin correction) can still use group spaces but cannot use Nearby.
+- There are no other age groups. Age 18 remains only as a content label on items such as nightlife events (`minAge`), not as a social category.
 
-**Admin setting.** `minorPolicy` takes `AGE_GROUPS` (the default) or `DISABLED`. `DISABLED` is a kill switch that removes every under-18 from Nearby at once. It is stored in the existing `nearby.config.v1` setting.
+## 2. Owner decisions (final)
 
----
-
-## 3. Audit of relationships and messaging (done before implementation)
-
-The goal of this audit was to make sure the rules do not break legitimate community and gaming participation.
-
-### How age works today
-| Area | Today | File |
-|---|---|---|
-| Age source | Date of birth, self-declared at sign-up (13+). Set once; afterwards only support can change it. Never shown to others. | `routes/auth.ts:53-56`, `routes/me.ts:105-109` |
-| Age helpers | Only adult / minor. `isMinor(null)` is false, so unknown age counts as an adult. | `services/social.ts:38-45`, `shared/platform.ts:867` |
-| Profile visibility | Under-18s start HIDDEN, but can switch to MEMBERS | `auth.ts:91`, `me.ts:32,129` |
-| Nearby | Under-18s and unknown age excluded (`minorPolicy: DISABLED`) | `services/nearby.ts:99-108` |
-| Starting a DM | Blocked → unavailable; friends → open; either side under 18 → friends only; mutual follow → request | `routes/messages.ts:103-117` |
-| Sending in an existing DM | Checks blocks only | `routes/messages.ts:43, 334` |
-| Gaming nearby | Adults only | `gaming.ts:1041`, `gamingHub.ts:924-939`, `social.ts:332` |
-| Content age labels | `minAge`/`ageRestriction` on Trip, Event, Tournament, Gathering, VotingCampaign. None on Activity or Community. | `schema.prisma` |
-| Group chats | Mixed ages. Sexual content is removed automatically with a warning; reporting and moderators. | `conversations.ts`, `groupChats.ts` |
-
-### Gaps found
-- **G1:** adult↔minor friend requests are allowed on `POST /social/friends` and `POST /community/connections`. Once accepted, the pair can send DMs, which gets around the "minors: friends only" rule.
-- **G2:** minors can make their profile visible to members.
-- **G3:** unknown age counts as an adult for messaging.
-- **G4:** a date of birth is self-declared, with no verification.
-
-### What changes and what stays
-| Path | Change |
-|---|---|
-| `POST /messages/start` | Refuse adult↔minor and unknown↔minor, even when the pair are friends. |
-| Sending in an existing DIRECT chat | Adult↔minor and unknown↔minor become read-only. History is kept and nothing is deleted. |
-| `canMessage` (`social.ts:256`) | Applies the same age rule. |
-| `POST /social/friends`, `POST /community/connections` | Refuse adult↔minor and unknown↔minor. Teens connect only within their own band. |
-| Accepting an old pending adult↔minor request | Refused. The row is left as it is. |
-| Friend location band (`social.ts:82-92`) | Not shown for adult↔minor or unknown↔minor pairs. |
-| Gaming "invite friends" (`gaming.ts:1067`) | A friend invitation opens a small private chat, so it goes only to friends the inviter may message privately. Mixed-age play continues through gaming groups and communities. |
-| Tournament invites to friends | **Kept.** A notification that points to a public, moderated tournament. |
-| Community, group, gaming, tournament and trip group chats | **Kept, all ages.** Existing moderation stays. |
-| Follows | **Kept.** Following gives no private channel and no location. |
-| People search (`/social/players`, `/community/members`, gaming group invite search) | Adults and unknown age never see minors; teens see only their own band. |
-| Existing Connection, Conversation and Message rows | **Untouched.** Tests check that row counts stay the same. |
+1. **Existing friendships across the categories are preserved.** Nothing is deleted. Between such a pair Enhakkore turns off: new direct messages and reactions (history stays readable), typing signals, location sharing and friend gaming invitations.
+2. **No date of birth = unknown.** No Nearby until a date of birth is added; never any private contact with under-16s.
+3. **Minors are not removed from Nearby.** It works for them with mutual opt-in, approximate distance only ("within 2 km") and only with other under-16s. There is no global switch that turns Nearby off for all minors.
+4. **Admins can suspend Nearby for one account** and restore it later. Every action is audited.
+5. **Mixed-age community and group chats stay.** Sharing a group never opens private messaging.
 
 ---
 
-## 4. Rules, surface by surface
+## 3. Rules, surface by surface
 
-Every list query filters by the viewer's group **in the database `where` clause**, using date-of-birth ranges computed from today, not after fetching. Every action checks both members' groups again when it is written.
+**Nearby**
+- Mutual opt-in: a member appears only while their own Nearby is on, visible and not suspended.
+- The candidate query itself filters by the viewer's category (a date-of-birth range in the `where` clause). Stored match rows are re-checked by category when the list is read.
+- Under-16s see other under-16s only as "within 2 km". 16+ members see bands of 250 m / 500 m / 1 km / 2 km. No response ever contains coordinates or metres.
+- Under-16s may choose friendship, gaming, sports and fitness, activities, shared interests, learning, exploring and communities. Networking and travel companions are 16+ only.
+- Notifications ("someone is nearby", naming no one) and the realtime `nearby:changed` event are sent only for same-category matches.
 
-**People Nearby**
-- Candidates come only from the viewer's own group. Adults never receive a minor's row, and minors never receive an adult's row.
-- Unknown age and under-13s are not eligible to appear or to browse.
-- Teens' intentions are limited to: friendship, gaming, sports and fitness, activities, shared interests, learning, exploring and communities. Networking and travel companions are for adults only.
-- **Teens' location:** other teens see only "within 2 km". There are no 250 m, 500 m or 1 km bands and no "just arrived nearby" alerts.
-- No member ever sees coordinates or metres.
-- Teens start with Nearby off and must turn it on themselves. Their card shows display name or username, avatar and interests only.
-- Invisible members can browse, but cannot send connection requests or start contact until they are visible.
+**Friend and connection requests** (`POST /social/friends`, `POST /community/connections`, and accepting either)
+- Refused across categories and for unknown ↔ under-16, with the neutral message "You can't send a request to this member." An old pending cross-category request cannot be accepted and is left as it is.
 
-**Connection requests (Nearby and everywhere)**
-- These follow the table in section 3. The refusal message is neutral: "You can't send a request to this member."
+**People search and player directories** (`/social/players`, `/community/members`, gaming group invite search, Gaming Hub `/players`, Match Finder, gaming Nearby players)
+- Filtered by category inside the query. A Match Finder challenge to a player in the other category returns "That player is not available."
 
-**QR Handshake**
-- Redeeming a code checks both members' groups. It works only within the same group, and adults with unknown age are treated as in section 2.
-- Adult↔minor is refused before any profile data is returned.
+**Private messaging**
+- Starting a chat, sending, accepting a message request and reacting are refused across categories and for unknown ↔ under-16, even between friends. An existing chat opens read-only with its history. Typing signals are not relayed in such a chat.
 
-**Around You**
-- Minors see activities, communities, sports, gaming and events open to their age.
-- Excluded for minors: nightlife invitations (`Gathering`), and any event, trip or tournament whose `minAge` is above their age.
-- An optional `minAge` is added to `Activity` and `Community`. It is nullable, so nothing that exists today changes.
+**Gaming invitations**
+- "Invite friends" reaches only same-category friends; naming another friend is refused. Nearby invitations reach only the same category within 2 km. An outside invitation link cannot be accepted by someone in the other category.
 
-**Bumped Into (future, behind a feature flag)**
-- Same group only, both members opted in, no location history. Built on the same group functions.
+**Group spaces**: community, group, gaming group, tournament and trip chats stay open to all ages, with the existing moderation (automatic removal of sexual content, reports, moderators).
 
-**Recommendations**
-- Any "people you may know" or suggested-people list applies the same group filter as People Nearby.
-
-**Profile visibility (G2)**
-- Minors' profiles stay out of adult people search and recommendations. Inside shared communities and gaming groups they appear as members, as they do today.
+**Privacy defaults**: new under-16 accounts start with a hidden profile and gaming Nearby off.
 
 ---
 
-## 5. Age assurance (G4)
-- A new report reason: **"This member may be under 18."** A member reported for it is removed from adult discovery until an admin reviews the report.
-- An admin can correct a date of birth. Every correction is written to the audit log.
-- Real age verification is a future step, needed for "appropriately verified" age. Until then, a date of birth is self-declared and the rules above treat it as true.
+## 4. Admin controls (Control Centre → Nearby)
+
+- **Find an account** by name, username or email, or list suspended accounts. Shows the category, whether a date of birth exists and the Nearby status, with the note "Dates of birth are entered by members and are not verified."
+- **Suspend Nearby** for one account, with a reason (permission `members.edit`). Their card disappears at once and their stored position is deleted. They cannot turn Nearby on again until restored.
+- **Restore Nearby.** Nearby is left off; the member turns it on themselves.
+- **Correct a date of birth** (owner/admin role only, reason required). Nearby is switched off for that member. The audit log records the category change, for example `UNDER16 → SIXTEEN_PLUS`, but not the dates.
+- The earlier `minorPolicy` kill switch is removed. A value saved in production is ignored.
+
+## 5. Age assurance
+- A date of birth is self-declared and set once by the member; afterwards only an admin can change it. The system never claims an age is verified (`ageVerified: false` in admin responses).
+- Real age verification and a "this member may be under 16" report reason are future steps.
 
 ---
 
-## 6. Implementation (development branch)
-- **`packages/shared`:**
-  - `ageGroup(dob, now)` and `ageGroupDobRange(group, now)`
-  - `canPrivatelyInteract(a, b)`
-  - intention lists per group, with no dating
-- **`apps/api/src/services/ageSafety.ts` (new):**
-  - `dobWhere(group)` for Prisma `where` clauses
-  - `assertCanConnect(a, b)` and `assertCanDirectMessage(a, b)`
-  - These are used by Nearby, the friend and connection routes, the Handshake, Around You, messages, `canMessage`, friend location and gaming invites.
-- **`services/nearby.ts`:**
-  - `eligibility()` allows teens under `AGE_GROUPS`, and their Nearby visibility no longer requires a public profile
-  - candidates are matched by group inside the query
-  - teens get the coarse band
-  - the radius goes to 2 km
-- **Migration:** adds `minAge Int?` to `Activity` and `Community`. Additive only.
-- **Admin:**
-  - the `minorPolicy` switch
-  - the new report reason
-  - date-of-birth correction (audited)
+## 6. Database migration
 
-## 7. Tests (automated, SQLite and PostgreSQL)
-1. A 14-year-old sees only 13–15 nearby. A 16-year-old sees only 16–17. An adult sees only adults.
-2. An adult's list never contains a minor, whatever the filters, cursor or radius, and the same holds in reverse.
-3. A member moves group on their 16th and 18th birthdays (the test sets the clock).
-4. Unknown age and under-13s get no Nearby (403) and appear in nobody's list.
-5. A teen appears to other teens only as "within 2 km". No response anywhere contains lat/lng or metres.
-6. Adult→minor and minor→adult friend requests are refused on both endpoints, and so is unknown↔minor. 15→14 is allowed. 17→14 is refused.
-7. An existing adult↔minor friendship stays in the database. Starting a DM between them is refused. Sending in their existing chat is refused, and the history is still readable. No friend location is shown between them.
-8. Community and gaming group chats still work for a mixed-age group, and a minor can post.
-9. Gaming "invite friends" is not sent to adult↔minor pairs; same-band friends still receive it.
-10. Adult↔minor Handshake redemption is refused before any profile data is returned.
-11. Around You for a minor excludes nightlife and `minAge`-gated items.
-12. A "may be under 18" report removes that member from adult discovery.
-13. The `DISABLED` kill switch removes all under-18s from Nearby immediately.
-14. Data is preserved: no user, connection, conversation or message row is deleted or changed by the migration or by the new rules (row counts are checked before and after).
-15. Settings never accept a dating intention, at any age.
+One migration, additive only: `20261213153546_nearby_account_suspension`
 
----
+```sql
+ALTER TABLE "NearbyPreference" ADD COLUMN "suspendedAt" TIMESTAMP(3),
+  ADD COLUMN "suspendedById" TEXT, ADD COLUMN "suspendedReason" TEXT;
+```
 
-## 8. Build status (development branch, 13 Dec 2026)
+Three nullable columns with no default on the existing `NearbyPreference` table. Existing rows get NULL (= not suspended); no row is changed or deleted. In PostgreSQL, adding nullable columns without a default is a metadata-only change with no table rewrite. Rollback: the columns can stay; the current production code ignores them.
 
-**Built and tested:**
-- shared age groups and the private-interaction rule
-- Nearby: same-group matching inside the database query, 2 km radius and band, teens shown only as "within 2 km" with no arrival alerts, unknown age and under-13 excluded, the admin kill switch
-- friend and connection requests on both routes, including accepting old pending requests
-- people search: `/social/players`, `/community/members` and gaming group invite search
-- direct messages: start, send, accept a request and reactions; existing adult–minor chats are read-only with history kept
-- friend location band
-- gaming friend invitations
-- website and app chat screens explain a read-only age-restricted chat
+## 7. Automated tests
+`apps/api/tests/r45-age-safety.test.ts` (16 tests) and `r43-nearby.test.ts`, run on SQLite and PostgreSQL:
+- category boundaries (15 the day before the 16th birthday, 16+ on the day); who may interact; no dating intention
+- Nearby: under-16 ↔ under-16 and 16 ↔ 30 discover each other; no cross-discovery; no cross-category match rows; under-16s see only "within 2 km"; no coordinates
+- off, paused and invisible members are not discoverable
+- request manipulation: extra `ageGroup`/`dateOfBirth` fields and query parameters are ignored; a member cannot change their date of birth; a forged match row reveals nothing
+- notifications: none across categories, still sent within the under-16 category, naming no one
+- realtime: `nearby:changed` never crosses categories; typing is not relayed in a restricted chat
+- unknown age and under-13 cannot use Nearby
+- admin: suspend/restore (members refused, card disappears, position deleted, cannot re-enable, audited); date-of-birth correction (category follows, Nearby off, audit without dates, members refused)
+- friend requests on both routes in all combinations, including an old pending request
+- people search both ways; relationship flags
+- existing cross-category friendship: rows unchanged, read-only chat with history, no reactions, no location
+- unknown age cannot start a chat with an under-16
+- mixed-age community chat works and does not open DMs
+- gaming friend invites, their notifications and outside links stay within one category
 
-**Not built yet (later phases):**
-- People Nearby ranking and intentions settings
-- invisible browsing
-- QR Handshake
-- Around You and the `minAge` column on Activity and Community (needs a migration)
-- the "may be under 18" report reason
-- admin date-of-birth correction
-- Bumped Into
+Older tests updated for the new split: `r8` (messaging and gaming Nearby now use a 15-year-old) and `r12` (Match Finder).
 
-**Before production:** the owner confirms a verified Neon backup and approves the release. If production has a saved Nearby setting with `minorPolicy: DISABLED`, teens stay out of Nearby until the owner switches to age groups in the admin page.
-
+## 8. Not built yet
+QR Handshake, Around You with `minAge` on Activity/Community, the "may be under 16" report reason, People Nearby ranking and intention settings screens, invisible browsing UI, Bumped Into, real age verification.

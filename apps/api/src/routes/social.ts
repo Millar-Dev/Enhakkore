@@ -345,8 +345,8 @@ socialRouter.put(
       })
       .parse(req.body);
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
-    if (input.nearbyGaming && !isAdult(me.dateOfBirth)) {
-      throw ApiError.forbidden(me.dateOfBirth ? 'Nearby gaming invitations are for members aged 18 and over.' : 'Add your date of birth in your profile first — nearby invitations are for members aged 18 and over.');
+    if (input.nearbyGaming && !me.dateOfBirth) {
+      throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
     }
     await prisma.user.update({
       where: { id: req.auth!.id },

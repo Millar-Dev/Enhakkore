@@ -138,10 +138,10 @@ describe('1D private messages', () => {
     assert.ok(await prisma.auditLog.findFirst({ where: { entityType: 'private_messages', entityId: mine.id } }), 'opening is audited');
   });
 
-  test('friends can message straight away; under-18s only their friends', async () => {
+  test('friends can message straight away; under-16s cannot be messaged by 16+ members', async () => {
     const a = await member('fra');
     const b = await member('frb');
-    const teen = await member('frteen', `${new Date().getUTCFullYear() - 16}-03-03`);
+    const teen = await member('frteen', `${new Date().getUTCFullYear() - 15}-01-01`); // 15 all year
     const req1 = await api.request('POST', '/social/friends', { token: a.token, body: { userId: b.id } });
     assert.equal(req1.status, 201);
     const incoming = await api.request('GET', '/social/friends', { token: b.token });
@@ -347,18 +347,18 @@ describe('1G gaming', () => {
     assert.equal(detail.body.group.squads.length, 1);
   });
 
-  test('nearby invitations: adults within 2 km only, atomic slots, declines never shown, no coordinates, temporary chat', async () => {
+  test('nearby invitations: same age category within 2 km only, atomic slots, declines never shown, no coordinates, temporary chat', async () => {
     const requester = await member('nreq');
     const near1 = await member('near1');
     const near2 = await member('near2');
     const near3 = await member('near3');
     const far = await member('far');
-    const teen = await member('nteen', `${new Date().getUTCFullYear() - 16}-01-01`);
+    const teen = await member('nteen', `${new Date().getUTCFullYear() - 15}-01-01`); // 15: under 16
     // Mlimani City area (-6.774, 39.229); far = Arusha.
     const spots: [typeof requester, number, number][] = [[requester, -6.774, 39.229], [near1, -6.776, 39.231], [near2, -6.78, 39.235], [near3, -6.77, 39.225], [far, -3.387, 36.683], [teen, -6.775, 39.23]];
     for (const [who] of spots.slice(1)) {
       const optIn = await api.request('PUT', '/social/me', { token: who.token, body: { nearbyGaming: true } });
-      assert.equal(optIn.status, who === teen ? 403 : 200);
+      assert.equal(optIn.status, 200, 'minors may opt in; they are only matched within their own category');
     }
     for (const [who, lat, lng] of spots) await api.request('POST', '/social/location', { token: who.token, body: { lat, lng } });
     const stored = await prisma.user.findUniqueOrThrow({ where: { id: near1.id } });
@@ -372,7 +372,7 @@ describe('1G gaming', () => {
     assert.equal(created.body.notified, undefined, 'the number of nearby people is not disclosed');
     const id = created.body.id;
     const recipients = (await prisma.gameInviteRecipient.findMany({ where: { inviteId: id } })).map((r) => r.userId).sort();
-    assert.deepEqual(recipients, [near1.id, near2.id, near3.id].sort(), 'adults within 2 km only');
+    assert.deepEqual(recipients, [near1.id, near2.id, near3.id].sort(), 'same category within 2 km only (the opted-in 15-year-old next door is not invited)');
     const notification = await prisma.notification.findFirstOrThrow({ where: { userId: near1.id, type: 'GAMING_INVITE' } });
     assert.equal(notification.link, `/gaming/invites/${id}`, 'opens the invitation page directly');
     assert.equal((await api.request('GET', `/gaming/invites/${id}`, { token: far.token })).status, 404);

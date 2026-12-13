@@ -24,7 +24,7 @@ The headline: **a working Nearby already exists** (backend, website, Capacitor s
 ### 1.2 Existing reusable functionality
 **Nearby (backend)** — `apps/api/src/routes/nearby.ts`, `services/nearby.ts`, admin `routes/cc/nearby.ts`
 - `GET /nearby`, `PUT /nearby/settings` (consent + eligibility), `DELETE /nearby` (off + delete), `POST /nearby/location` (12/min), `GET /nearby/matches`, `POST /nearby/matches/:id/dismiss`, `POST /nearby/matches/:id/report` (+ optional block).
-- Distance **bands only** to clients (LT250/LT500/LT1000), radius hysteresis, freshness 120 s, accuracy filter, speed sanity check, cooldown 30 min, 6 notifications/day, `minorPolicy` (DISABLED / MINORS_ONLY).
+- Distance **bands only** to clients (LT250/LT500/LT1000), radius hysteresis, freshness 120 s, accuracy filter, speed sanity check, cooldown 30 min, 6 notifications/day, `minorPolicy` (DISABLED / MINORS_ONLY) at the time of this audit; since replaced by the two age categories in `AGE_SAFETY_POLICY.md`.
 - Cleanup job every 60 s: expired locations deleted, matches closed, LEFT matches purged after 24 h, stats after 90 days. **One location row per member, no history.**
 - Realtime `nearby:changed` over socket.io; push through the existing notification service.
 
@@ -60,8 +60,8 @@ The headline: **a working Nearby already exists** (backend, website, Capacitor s
 6. **Handshake** (QR contact exchange) — not present.
 7. **Around You** filtered by proximity — recommendations exist (`discover.ts`, `xp.ts`, `experiences.ts`) but by interests/city, not distance.
 8. **Nearby destination** in navigation (today it lives under My Account).
-9. **Age-group safeguards** (13–15, 16–17, 18+; see `AGE_SAFETY_POLICY.md`).
-10. Admin: abuse metrics, QR failure monitoring, minor-policy kill switch.
+9. **Age-category safeguards**: two categories, under 16 and 16+ (see `AGE_SAFETY_POLICY.md`).
+10. Admin: abuse metrics, QR failure monitoring, per-account Nearby suspension (no global minor switch).
 11. Bumped Into — design only (flag off).
 
 ### 1.4 Duplication to avoid

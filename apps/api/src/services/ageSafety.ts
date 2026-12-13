@@ -5,8 +5,9 @@ import { prisma } from '../lib/prisma';
 /**
  * Age safety (docs/nearby/AGE_SAFETY_POLICY.md).
  *
- *  - Teens (13–15, 16–17) only have private relationships within their own band.
- *  - Under-13s have none. Unknown age (no date of birth) never with a minor.
+ *  - Two categories, from the stored date of birth: under 16, and 16 and above.
+ *  - Private relationships only within the same category. Unknown age (no date
+ *    of birth) never with an under-16.
  *  - Existing records are never deleted: an existing adult–minor friendship
  *    stays, but direct messages, location sharing and new requests between
  *    them are refused here.
@@ -32,15 +33,13 @@ export function dobWhere(group: AgeGroup, at = new Date()) {
 }
 
 /**
- * Prisma `where` for "members this viewer may find in people search and
- * recommendations": teens see their own band, adults and unknown age see no
- * minors. Under-13s see no one.
+ * Prisma `where` for "members this viewer may find in people search, player
+ * directories and recommendations": under-16s see only under-16s; 16+ and
+ * unknown age see 16+ and unknown age, never an under-16.
  */
 export function discoverableWhere(viewer: AgeGroup, at = new Date()) {
-  if (viewer === 'TEEN_YOUNG' || viewer === 'TEEN_OLDER') return dobWhere(viewer, at);
-  if (viewer === 'UNDER13') return { id: '__nobody__' };
-  // Adults and unknown age: adults or unknown age, never a minor.
-  return { OR: [dobWhere('ADULT', at), { dateOfBirth: null }] };
+  if (viewer === 'UNDER16') return dobWhere('UNDER16', at);
+  return { OR: [dobWhere('SIXTEEN_PLUS', at), { dateOfBirth: null }] };
 }
 
 export async function groupsOf(a: string, b: string): Promise<[AgeGroup, AgeGroup]> {
@@ -57,6 +56,7 @@ export async function mayPrivatelyInteract(a: string, b: string) {
 /** A neutral refusal that does not reveal the other member's age. */
 export const CONNECT_REFUSED = "You can't send a request to this member.";
 export const MESSAGE_REFUSED = "You can't message this member privately. You can still talk in the groups and communities you share.";
+export const INVITE_REFUSED = "You can't join this invitation.";
 
 export async function assertCanConnect(a: string, b: string) {
   if (!(await mayPrivatelyInteract(a, b))) throw ApiError.forbidden(CONNECT_REFUSED);

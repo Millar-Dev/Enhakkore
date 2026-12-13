@@ -116,7 +116,7 @@ async function canStart(meId: string, otherId: string) {
   const friends = await areFriends(meId, otherId);
   if (friends) return { status: 'ACCEPTED' as const };
   if (isMinorGroup(mine) || isMinorGroup(theirs)) {
-    throw ApiError.forbidden('Members under 18 can only message their friends. Send a friend request first.');
+    throw ApiError.forbidden('Members under 16 can only message their friends. Send a friend request first.');
   }
   if (await mutualFollow(meId, otherId)) return { status: 'PENDING' as const };
   throw ApiError.forbidden('You can message your friends, or members who follow you back. Follow them, or send a friend request.');
