@@ -886,9 +886,11 @@ export function ageFrom(dateOfBirth: string | Date | null | undefined, at = new 
  */
 export type AgeGroup = 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
 export const AGE_SAFETY_SPLIT = 16;
+/** Oldest age accepted as a real date of birth; anything older, or in the future, counts as no valid date of birth. */
+export const MAX_VALID_AGE = 120;
 export function ageGroup(dateOfBirth: string | Date | null | undefined, at = new Date()): AgeGroup {
   const age = ageFrom(dateOfBirth, at);
-  if (age === null) return 'UNKNOWN';
+  if (age === null || age < 0 || age > MAX_VALID_AGE) return 'UNKNOWN';
   return age < AGE_SAFETY_SPLIT ? 'UNDER16' : 'SIXTEEN_PLUS';
 }
 export const isMinorGroup = (g: AgeGroup) => g === 'UNDER16';
@@ -905,8 +907,12 @@ export function canPrivatelyInteract(a: AgeGroup, b: AgeGroup): boolean {
 /** Date-of-birth bounds for a category: born after `bornAfter` (exclusive) and/or on or before `bornOnOrBefore`. */
 export function ageGroupDobRange(group: Exclude<AgeGroup, 'UNKNOWN'>, at = new Date()): { bornAfter?: Date; bornOnOrBefore?: Date } {
   // Someone is 16 or older when born on or before the same calendar day 16 years ago.
-  const sixteenYearsAgo = new Date(Date.UTC(at.getUTCFullYear() - AGE_SAFETY_SPLIT, at.getUTCMonth(), at.getUTCDate(), 23, 59, 59, 999));
-  return group === 'SIXTEEN_PLUS' ? { bornOnOrBefore: sixteenYearsAgo } : { bornAfter: sixteenYearsAgo };
+  const dayEnd = (yearsAgo: number) => new Date(Date.UTC(at.getUTCFullYear() - yearsAgo, at.getUTCMonth(), at.getUTCDate(), 23, 59, 59, 999));
+  const sixteenYearsAgo = dayEnd(AGE_SAFETY_SPLIT);
+  // Valid dates only: not in the future, and no older than MAX_VALID_AGE (matches ageGroup()).
+  return group === 'SIXTEEN_PLUS'
+    ? { bornAfter: dayEnd(MAX_VALID_AGE + 1), bornOnOrBefore: sixteenYearsAgo }
+    : { bornAfter: sixteenYearsAgo, bornOnOrBefore: dayEnd(0) };
 }
 
 /**

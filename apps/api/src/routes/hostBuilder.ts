@@ -20,6 +20,7 @@ import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { can, requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
+import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
 import { notifyStaff } from '../services/notifications';
 import { announceNew, describeRepeat, sessionDates } from './host';
@@ -325,9 +326,13 @@ const STATUS_MESSAGE = {
 async function coHosts(usernames: string[], hostId: string): Promise<string[]> {
   if (!usernames.length) return [];
   const clean = [...new Set(usernames.map((u) => u.replace(/^@/, '').toLowerCase()))];
-  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId } }, select: { id: true, username: true } });
+  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId } }, select: { id: true, username: true, dateOfBirth: true } });
   const missing = clean.filter((u) => !rows.some((r) => r.username?.toLowerCase() === u));
   if (missing.length) throw ApiError.unprocessable(`We could not find ${missing.map((m) => `@${m}`).join(', ')}. Check the usernames of your co-hosts.`);
+  // Age safety: co-hosting is a private working relationship, so only within the same age category.
+  const host = await prisma.user.findUnique({ where: { id: hostId }, select: { dateOfBirth: true } });
+  const refused = rows.filter((r) => !canPrivatelyInteract(ageGroup(host?.dateOfBirth ?? null), ageGroup(r.dateOfBirth)));
+  if (refused.length) throw ApiError.unprocessable(`${refused.map((r) => `@${r.username}`).join(', ')} can't be added as a co-host.`);
   return rows.map((r) => r.id);
 }
 

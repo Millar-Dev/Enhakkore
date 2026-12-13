@@ -32,14 +32,30 @@ export function dobWhere(group: AgeGroup, at = new Date()) {
   };
 }
 
+/** Shown when a member without a valid date of birth opens a discovery feature. */
+export const DOB_REQUIRED = 'Add your date of birth in your profile to find people. Enhakkore uses it to match you only with members in your age group.';
+
+/** The viewer's category for discovery features; refuses (403 dob_required) without a valid date of birth. */
+export function knownGroup(dateOfBirth: Date | string | null | undefined): Exclude<AgeGroup, 'UNKNOWN'> {
+  const group = ageGroup(dateOfBirth ?? null);
+  if (group === 'UNKNOWN') throw new ApiError(403, DOB_REQUIRED, 'dob_required');
+  return group;
+}
+
+export async function discoveryGroupOf(userId: string) {
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
+  return knownGroup(me?.dateOfBirth);
+}
+
 /**
  * Prisma `where` for "members this viewer may find in people search, player
- * directories and recommendations": under-16s see only under-16s; 16+ and
- * unknown age see 16+ and unknown age, never an under-16.
+ * directories and recommendations": exactly the viewer's own category, and
+ * only members with a valid date of birth. A viewer without one finds nobody
+ * (routes refuse them first with knownGroup()).
  */
 export function discoverableWhere(viewer: AgeGroup, at = new Date()) {
-  if (viewer === 'UNDER16') return dobWhere('UNDER16', at);
-  return { OR: [dobWhere('SIXTEEN_PLUS', at), { dateOfBirth: null }] };
+  if (viewer === 'UNKNOWN') return { id: { in: [] as string[] } };
+  return dobWhere(viewer, at);
 }
 
 export async function groupsOf(a: string, b: string): Promise<[AgeGroup, AgeGroup]> {

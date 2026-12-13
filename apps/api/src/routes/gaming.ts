@@ -26,7 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds } from '../services/social';
-import { INVITE_REFUSED, ageGroup, canPrivatelyInteract, discoverableWhere, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
+import { INVITE_REFUSED, ageGroup, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -880,8 +880,8 @@ gamingMember.get(
     const group = await groupFor(req.params.slug);
     await requireAuthority(group, req.auth!.id, 'INVITE');
     const blocked = await blockedSet(req.auth!.id);
-    // Age safety: search results never show minors to adults, or other bands to teens.
-    const seen = discoverableWhere(ageGroup((await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }))?.dateOfBirth));
+    // Age safety: own category only; a valid date of birth is needed to search.
+    const seen = discoverableWhere(await discoveryGroupOf(req.auth!.id));
     const users = await prisma.user.findMany({
       where: { AND: [seen], status: 'ACTIVE', id: { not: req.auth!.id, notIn: [...blocked] }, profileVisibility: { not: 'HIDDEN' }, OR: [{ username: textContains(q.toLowerCase()) }, { name: textContains(q) }] },
       select: { id: true, name: true, username: true, avatarUrl: true },

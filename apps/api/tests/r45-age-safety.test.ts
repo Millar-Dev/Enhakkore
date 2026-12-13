@@ -162,8 +162,8 @@ describe('Nearby: minors can use it, within their own category only', () => {
     assert.deepEqual(await seen(adult, '?ageGroup=UNDER16&group=UNDER16&radius=99999'), []);
     assert.deepEqual(await seen(minor, '?ageGroup=SIXTEEN_PLUS'), []);
     // A member cannot rewrite their own date of birth once it is saved.
-    const changed = await api.request('PUT', '/me', { token: minor.token, body: { dateOfBirth: '1990-01-01' } });
-    assert.ok(changed.status >= 400, `date of birth change refused (${changed.status})`);
+    const changed = await api.request('PATCH', '/me', { token: minor.token, body: { dateOfBirth: '1990-01-01' } });
+    assert.equal(changed.status, 400, 'a saved date of birth cannot be changed by the member');
     assert.equal(ageGroup((await prisma.user.findUniqueOrThrow({ where: { id: minor.id } })).dateOfBirth), 'UNDER16');
     // Forging a match row for another member's card does not reveal them.
     const match = await prisma.nearbyMatch.create({ data: { userAId: minor.id < adult.id ? minor.id : adult.id, userBId: minor.id < adult.id ? adult.id : minor.id, band: 'LT250' } });
@@ -399,5 +399,102 @@ describe('group spaces and gaming', () => {
     assert.ok(token, JSON.stringify(ext.body));
     assert.equal((await api.request('POST', `/gaming/invites/${ext.body.id}/accept`, { token: teen.token, body: { token } })).status, 403);
     assert.equal((await api.request('POST', `/gaming/invites/${ext.body.id}/accept`, { token: s16.token, body: { token } })).status, 200);
+  });
+});
+
+describe('members without a valid date of birth', () => {
+  test('never appear in people search, player directories or the username picker, for any category', async () => {
+    const unknown = await member('ka', null);
+    const ancient = await member('kb', null);
+    await prisma.user.update({ where: { id: ancient.id }, data: { dateOfBirth: new Date('1850-01-01') } }); // not a valid date of birth
+    const adult = await member('kc', 30);
+    const minor = await member('kd', 14);
+    for (const viewer of [adult, minor]) {
+      for (const route of ['/social/players', '/community/members']) {
+        const r = await api.request('GET', `${route}?q=${stamp}`, { token: viewer.token });
+        assert.equal(r.status, 200);
+        const ids = ((Array.isArray(r.body) ? r.body : r.body.items) as { id: string }[]).map((i) => i.id);
+        assert.ok(!ids.includes(unknown.id) && !ids.includes(ancient.id), `${route}: no member without a valid date of birth`);
+      }
+      const picker = await api.request('GET', '/community/usernames?q=k', { token: viewer.token });
+      const names = (picker.body.items as { username: string }[]).map((i) => i.username);
+      assert.ok(!names.includes(unknown.username) && !names.includes(ancient.username));
+    }
+    const picker = await api.request('GET', `/community/usernames?q=${minor.username.slice(0, 4)}`, { token: adult.token });
+    assert.ok(!(picker.body.items as { username: string }[]).some((i) => i.username === minor.username), 'the username picker never shows an under-16 to 16+');
+  });
+
+  test('must add a valid date of birth before using discovery features', async () => {
+    const unknown = await member('ke', null);
+    const ancient = await member('kf', null);
+    await prisma.user.update({ where: { id: ancient.id }, data: { dateOfBirth: new Date('1850-01-01') } });
+    const game = await prisma.category.findFirstOrThrow({ where: { kind: 'GAME', slug: 'efootball' } });
+    for (const who of [unknown, ancient]) {
+      for (const path of ['/social/players?q=ab', '/community/members', '/community/usernames?q=ab', `/gaming/players?game=${game.slug}`]) {
+        const r = await api.request('GET', path, { token: who.token });
+        assert.equal(r.status, 403, `${path} → ${r.status}`);
+        assert.equal(r.body.error.code, 'dob_required');
+      }
+      assert.equal((await nearbyOn(who)).status, 403, 'no Nearby either');
+    }
+    // Once a valid date of birth is added, discovery opens (own category only).
+    assert.equal((await api.request('PATCH', '/me', { token: unknown.token, body: { dateOfBirth: dobFor(20).toISOString().slice(0, 10) } })).status, 200);
+    assert.equal((await api.request('GET', '/social/players?q=ab', { token: unknown.token })).status, 200);
+  });
+});
+
+describe('privacy defaults and existing settings', () => {
+  const signUp = async (prefix: string, age: number) => {
+    counter += 1;
+    const r = await api.request('POST', '/auth/register', {
+      body: { name: `${prefix} Person`, email: `${prefix}-${stamp}-${counter}@test.local`, password: 'TestPass-123', acceptedTerms: true, country: 'Tanzania', dateOfBirth: dobFor(age).toISOString().slice(0, 10), username: `${prefix}_${stamp}${counter}`.toLowerCase().slice(0, 20) },
+    });
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    return prisma.user.findUniqueOrThrow({ where: { id: r.body.user.id } });
+  };
+
+  test('new accounts aged 13–17 start private; 18+ unchanged; the category split stays at 16', async () => {
+    for (const age of [13, 15, 16, 17]) assert.equal((await signUp(`pv${age}`, age)).profileVisibility, 'HIDDEN', `age ${age}`);
+    const adult = await signUp('pv18', 18);
+    assert.equal(adult.profileVisibility, 'MEMBERS');
+    assert.equal(ageGroup((await signUp('pvx16', 16)).dateOfBirth), 'SIXTEEN_PLUS', 'a private 16-year-old is still in the 16+ category');
+  });
+
+  test('a 16–17-year-old can change their own privacy setting', async () => {
+    const teen = await signUp('pvc', 17);
+    const login = await api.request('POST', '/auth/login', { body: { email: teen.email, password: 'TestPass-123' } });
+    const r = await api.request('PATCH', '/me', { token: login.body.token, body: { profileVisibility: 'MEMBERS' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: teen.id } })).profileVisibility, 'MEMBERS');
+  });
+
+  test('existing members keep their visibility; nothing is made public', async () => {
+    const hidden = await member('ex1', 30);
+    await prisma.user.update({ where: { id: hidden.id }, data: { profileVisibility: 'HIDDEN' } });
+    const open = await member('ex2', null);
+    // A 17-year-old adding a date of birth later keeps their setting (no change is needed for safety).
+    assert.equal((await api.request('PATCH', '/me', { token: open.token, body: { dateOfBirth: dobFor(17).toISOString().slice(0, 10) } })).status, 200);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: open.id } })).profileVisibility, 'MEMBERS');
+    // An under-16 adding one is made private (a safety rule), never the reverse.
+    const kid = await member('ex3', null);
+    await api.request('PATCH', '/me', { token: kid.token, body: { dateOfBirth: dobFor(14).toISOString().slice(0, 10) } });
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: kid.id } })).profileVisibility, 'HIDDEN');
+    // The age-safety rules themselves never touch anyone's visibility.
+    await nearbyOn(hidden);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: hidden.id } })).profileVisibility, 'HIDDEN');
+  });
+});
+
+describe('personal invitations', () => {
+  test('invitations by username only reach the same category', async () => {
+    const adult = await member('ia', 30);
+    const minor = await member('ib', 14);
+    const adult2 = await member('ic', 22);
+    const activity = await prisma.activity.findFirstOrThrow({ where: { status: { in: ['PUBLISHED', 'FULL'] } } });
+    const r = await api.request('POST', '/community/invites', { token: adult.token, body: { subjectType: 'ACTIVITY', subjectId: activity.id, usernames: [minor.username, adult2.username] } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.sent, 1);
+    assert.equal(await prisma.notification.count({ where: { userId: minor.id, type: 'INVITATION' } }), 0, 'the under-16 is not told');
+    assert.equal(await prisma.notification.count({ where: { userId: adult2.id, type: 'INVITATION' } }), 1);
   });
 });

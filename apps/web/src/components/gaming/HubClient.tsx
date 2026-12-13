@@ -438,8 +438,10 @@ export function MatchFinder() {
       const d = await api.get<{ items: GamingCardData[]; game: { modes: { key: string; label: string }[] } }>(`/gaming/players?game=${game}&q=${encodeURIComponent(filters.q)}&country=${encodeURIComponent(filters.country)}&city=${encodeURIComponent(filters.city)}`);
       setPlayers(d.items);
       setModes(d.game.modes);
-    } catch {
+    } catch (e) {
       setPlayers([]);
+      // Age safety: without a valid date of birth the server refuses player search and says why.
+      if (e instanceof ApiError && e.code === 'dob_required') setNotice(e.message);
     }
   }, [game, filters, status]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
