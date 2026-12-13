@@ -263,7 +263,8 @@ export async function evaluate(userId: string, config?: NearbyConfig, group?: Ne
     const theirOk = eligibility(theirUser, config);
     if (!theirOk.ok || theirOk.group !== group) continue;
     const d = distanceM(me.lat, me.lng, loc.lat, loc.lng);
-    const radius = Math.min(myPref.radiusM, theirPref.radiusM, config.maxRadiusM);
+    // Under-16s: always the full 2 km, whatever distance is saved, so a match never narrows where another child is.
+    const radius = isUnder16(group) ? config.maxRadiusM : Math.min(myPref.radiusM, theirPref.radiusM, config.maxRadiusM);
     const accurate = me.accuracyM <= config.maxAccuracyM && loc.accuracyM <= config.maxAccuracyM;
     const match = matchOf.get(other);
     const wasNear = match?.status === 'NEAR';

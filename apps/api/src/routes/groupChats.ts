@@ -13,6 +13,7 @@ import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -565,6 +566,13 @@ groupChatsRouter.post(
       const direct = new Map<string, string>();
       if (replyRow && replyRow.author.id !== req.auth!.id) direct.set(replyRow.author.id, `${dto.author.name} replied to you · ${info.title}`);
       for (const m of members) if (m.user.username && named.has(m.user.username.toLowerCase()) && !direct.has(m.userId)) direct.set(m.userId, `${dto.author.name} mentioned you · ${info.title}`);
+      // Age safety: a personal "mentioned you / replied to you" alert never crosses age categories;
+      // those members get the ordinary group notice instead.
+      if (direct.size) {
+        const ages = await prisma.user.findMany({ where: { id: { in: [req.auth!.id, ...direct.keys()] } }, select: { id: true, dateOfBirth: true } });
+        const senderGroup = ageGroup(ages.find((a) => a.id === req.auth!.id)?.dateOfBirth ?? null);
+        for (const a of ages) if (a.id !== req.auth!.id && !canPrivatelyInteract(senderGroup, ageGroup(a.dateOfBirth))) direct.delete(a.id);
+      }
       for (const [userId, title] of direct) {
         if (!recipients.includes(userId)) continue;
         await notify({ userId, type: 'CHAT_MESSAGE', title, body: input.body.slice(0, 120), link, entityId: conversation.id, dedupeKey: `chat-direct:${message.id}:${userId}`, push: { title, icon: dto.author.avatarUrl ?? null } });

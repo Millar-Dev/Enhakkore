@@ -332,7 +332,7 @@ async function coHosts(usernames: string[], hostId: string): Promise<string[]> {
   // Age safety: co-hosting is a private working relationship, so only within the same age category.
   const host = await prisma.user.findUnique({ where: { id: hostId }, select: { dateOfBirth: true } });
   const refused = rows.filter((r) => !canPrivatelyInteract(ageGroup(host?.dateOfBirth ?? null), ageGroup(r.dateOfBirth)));
-  if (refused.length) throw ApiError.unprocessable(`${refused.map((r) => `@${r.username}`).join(', ')} can't be added as a co-host.`);
+  if (refused.length) throw ApiError.unprocessable(`We could not add ${refused.map((r) => `@${r.username}`).join(', ')} as a co-host.`);
   return rows.map((r) => r.id);
 }
 

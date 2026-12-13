@@ -23,6 +23,7 @@ import { writeJsonSetting } from '../lib/json';
 import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
+import { discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Experiences, restructured: six categories, one shared discovery engine,
@@ -570,6 +571,9 @@ xpMember.post(
     if (!person) throw ApiError.notFound('No member has that username.');
     const blocked = await prisma.block.findFirst({ where: { OR: [{ blockerId: person.id, blockedId: req.auth!.id }, { blockerId: req.auth!.id, blockedId: person.id }] } }).catch(() => null);
     if (blocked) throw ApiError.forbidden('You cannot add this member.');
+    // Age safety: adding someone without their consent puts both in one chat, which in a small group is
+    // private contact. Only within the same age category; anyone else can join through the group's page.
+    if (!(await staffIn(req.auth, c)) && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.forbidden('You cannot add this member. Share the group link so they can join themselves.');
     await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: person.id } }, create: { communityId: c.id, userId: person.id, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
     // In a group, they are also in its community.
     if (c.parentId) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.parentId, userId: person.id } }, create: { communityId: c.parentId, userId: person.id, status: 'ACTIVE' }, update: {} });
@@ -1447,7 +1451,10 @@ xpMember.get(
       const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
       if (me?.status !== 'ACTIVE' && !(await staffIn(req.auth, c))) throw ApiError.forbidden('Members only.');
     }
-    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
+    // Age safety: the member list is a people directory — own category only, valid date of birth only.
+    // A viewer without one is asked to add it (403 dob_required). Managers use /members for moderation.
+    const group = await discoveryGroupOf(req.auth!.id);
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
     const hiddenOwners = await hiddenOwnerIds();
     res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) || r.user.id === req.auth!.id).map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.city, role: r.role })) });
   }),

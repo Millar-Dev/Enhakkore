@@ -348,7 +348,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
       setPeople(r.items);
     }
   }, [status, manager, slug]);
-  useEffect(() => { void load().catch(() => setPeople([])); }, [load]);
+  useEffect(() => { void load().catch((e) => { setPeople([]); if (e instanceof ApiError && e.code === 'dob_required') setNote(e.message); }); }, [load]);
   if (status !== 'authenticated') return <p className="text-sm text-[#232838]"><Link href={`/signin?next=/experiences/communities/${slug}`} className="font-semibold underline">Sign in</Link> to see members.</p>;
   const act = async (userId: string, role: string, done: string) => {
     setNote('');

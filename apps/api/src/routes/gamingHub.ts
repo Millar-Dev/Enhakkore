@@ -908,7 +908,7 @@ hubPublic.get(
 
 /**
  * Nearby Finder. Opt-in only: players appear only if they switched on
- * "nearby gaming", are adults and shared an approximate position in the last
+ * "nearby gaming", are in the viewer's age category and shared an approximate position in the last
  * two hours; others see a distance band and their city, never a position.
  * Guilds, sessions and events are matched by the viewer's own city.
  */
@@ -924,7 +924,9 @@ hubMember.get(
       if (!me.nearbyGaming) return res.json({ items: [], needs: 'opt_in' });
       const fresh = me.approxLocatedAt && Date.now() - me.approxLocatedAt.getTime() < 2 * 3600_000 && me.approxLat !== null && me.approxLng !== null;
       if (!fresh) return res.json({ items: [], needs: 'location' });
-      const radius = Math.min(50, Math.max(1, Number(req.query.km) || 10));
+      // Age safety: under-16s get the same rule as Nearby — within 2 km only, never a finer distance or order.
+      const under16 = ageGroup(me.dateOfBirth) === 'UNDER16';
+      const radius = under16 ? 2 : Math.min(50, Math.max(1, Number(req.query.km) || 10));
       const box = radius / 111 + 0.01;
       const blocked = await blockedSet(me.id);
       const rows = await prisma.user.findMany({
@@ -938,9 +940,9 @@ hubMember.get(
         .filter((u) => !blocked.has(u.id) && ageGroup(u.dateOfBirth) === ageGroup(me.dateOfBirth))
         .map((u) => ({ u, km: distanceKm(me.approxLat!, me.approxLng!, u.approxLat!, u.approxLng!) }))
         .filter((x) => x.km <= radius)
-        .sort((a, b) => a.km - b.km)
+        .sort((a, b) => (under16 ? a.u.username?.localeCompare(b.u.username ?? '') ?? 0 : a.km - b.km))
         .slice(0, 60)
-        .map(({ u, km }) => ({ id: u.id, name: u.name.split(' ')[0], username: u.username, avatarUrl: u.avatarUrl, city: u.city, distance: distanceBand(km), games: u.gamingProfiles.map((p) => ({ name: p.game.name, slug: p.game.slug, gameUsername: p.gameUsername })) }));
+        .map(({ u, km }) => ({ id: u.id, name: u.name.split(' ')[0], username: u.username, avatarUrl: u.avatarUrl, city: u.city, distance: under16 ? 'Within 2 km' : distanceBand(km), games: u.gamingProfiles.map((p) => ({ name: p.game.name, slug: p.game.slug, gameUsername: p.gameUsername })) }));
       return res.json({ items });
     }
     if (!me.city && !me.country) return res.json({ items: [], needs: 'city' });

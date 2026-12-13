@@ -498,3 +498,85 @@ describe('personal invitations', () => {
     assert.equal(await prisma.notification.count({ where: { userId: adult2.id, type: 'INVITATION' } }), 1);
   });
 });
+
+describe('security review fixes', () => {
+  test('a group admin cannot add a member of the other category; same category still works', async () => {
+    const adult = await member('sa', 30);
+    const minor = await member('sb', 14);
+    const adult2 = await member('sc', 25);
+    const created = await api.request('POST', '/community/groups', {
+      token: adult.token,
+      body: { kind: 'COMMUNITY', name: `Small Group ${stamp}`, description: 'A small group made by one member for testing adds.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000997' },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    const slug = created.body.slug;
+    const add = (u: M) => api.request('POST', `/community/xp/communities/${slug}/add`, { token: adult.token, body: { username: u.username } });
+    assert.equal((await add(minor)).status, 403);
+    assert.equal(await prisma.communityMember.count({ where: { userId: minor.id, community: { slug } } }), 0);
+    assert.equal((await add(adult2)).status, 201);
+  });
+
+  test('community member lists show only the viewer’s category, and need a valid date of birth', async () => {
+    const adult = await member('sd', 30);
+    const minor = await member('se', 14);
+    const unknown = await member('sf', null);
+    const created = await api.request('POST', '/community/groups', {
+      token: adult.token,
+      body: { kind: 'COMMUNITY', name: `Directory ${stamp}`, description: 'A community for testing the member directory filter.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000996' },
+    });
+    const slug = created.body.slug;
+    for (const who of [minor, unknown]) await api.request('POST', `/community/xp/communities/${slug}/join`, { token: who.token, body: {} });
+    assert.equal(await prisma.communityMember.count({ where: { userId: { in: [minor.id, unknown.id] }, community: { slug } } }), 2, 'both really joined');
+    const list = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: adult.token });
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    const ids = (list.body.items as { id: string }[]).map((i) => i.id);
+    assert.ok(!ids.includes(minor.id) && !ids.includes(unknown.id), 'no under-16s and no unknown age in an adult’s view');
+    const byMinor = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: minor.token });
+    assert.ok(!(byMinor.body.items as { id: string }[]).some((i) => i.id === adult.id), 'no adults in an under-16’s view');
+    const byUnknown = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: unknown.token });
+    assert.equal(byUnknown.status, 403);
+    assert.equal(byUnknown.body.error.code, 'dob_required');
+  });
+
+  test('gaming group invitations, follows and two-player sessions stay within one category', async () => {
+    const adult = await member('sg', 30);
+    const minor = await member('sh', 14);
+    const minor2 = await member('si', 15);
+    const guild = await api.request('POST', '/gaming/groups', { token: adult.token, body: { kind: 'GUILD', name: `Guild ${stamp}x`, game: 'Free Fire' } });
+    assert.equal(guild.status, 201, JSON.stringify(guild.body));
+    assert.equal((await api.request('POST', `/gaming/groups/${guild.body.slug}/invite`, { token: adult.token, body: { username: minor.username } })).status, 404);
+    assert.equal(await prisma.notification.count({ where: { userId: minor.id, type: 'INVITATION' } }), 0);
+    assert.equal((await api.request('POST', `/social/follows/${minor.id}`, { token: adult.token })).status, 404, 'no cross-category follow');
+    assert.equal(await prisma.notification.count({ where: { userId: minor.id, type: 'NEW_FOLLOWER' } }), 0);
+    assert.equal((await api.request('POST', `/social/follows/${minor2.id}`, { token: minor.token })).status, 201, 'same category can follow');
+    const session = await api.request('POST', '/gaming/sessions', { token: adult.token, body: { title: 'One on one', game: 'eFootball', platform: 'Mobile', mode: 'ONLINE', startsAt: new Date(Date.now() + 3600_000).toISOString(), capacity: 2, onlinePlatform: 'Room code on joining' } });
+    assert.equal(session.status, 201, JSON.stringify(session.body));
+    assert.equal((await api.request('POST', `/gaming/sessions/${session.body.slug}/join`, { token: minor.token })).status, 404, 'a two-player session is private contact');
+  });
+
+  test('under-16 Nearby is always "within 2 km": a saved smaller distance is ignored', async () => {
+    const a = await member('sj', 14);
+    const b = await member('sk', 15);
+    for (const m of [a, b]) assert.equal((await nearbyOn(m, { radiusM: 250 })).status, 200);
+    const state = await api.request('GET', '/nearby', { token: a.token });
+    assert.deepEqual(state.body.config.radiusChoices, [2000]);
+    assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } })).radiusM, 2000);
+    await prisma.nearbyPreference.updateMany({ where: { userId: { in: [a.id, b.id] } }, data: { radiusM: 250 } }); // an older saved value
+    await move(a, at(0));
+    await move(b, at(1500));
+    assert.deepEqual((await seen(a)).map((x) => x.userId), [b.id], '1.5 km apart still matches: 2 km, never 250 m');
+  });
+
+  test('Gaming Hub nearby players: under-16s only see "Within 2 km"', async () => {
+    const a = await member('sl', 14);
+    const b = await member('sm', 15);
+    const near = { approxLat: BASE.lat, approxLng: BASE.lng, approxLocatedAt: new Date(), nearbyGaming: true, profileVisibility: 'MEMBERS' };
+    await prisma.user.update({ where: { id: a.id }, data: near });
+    await prisma.user.update({ where: { id: b.id }, data: { ...near, approxLat: BASE.lat + 0.004 } });
+    const r = await api.request('GET', '/gaming/nearby?tab=players&km=50', { token: a.token });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    const row = (r.body.items as { id: string; distance: string }[]).find((i) => i.id === b.id);
+    assert.ok(row, JSON.stringify(r.body));
+    assert.equal(row.distance, 'Within 2 km');
+  });
+});

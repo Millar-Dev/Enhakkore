@@ -281,7 +281,10 @@ gamingMember.post(
     const tournament = await prisma.tournament.findFirst({ where: { slug: req.params.slug, status: 'REGISTRATION_OPEN' } });
     if (!tournament) throw ApiError.notFound('That tournament is not open for registration.');
     const friends = new Set(await friendIds(req.auth!.id));
-    const targets = userIds.filter((id) => friends.has(id));
+    // Age safety: an existing friendship across age categories stays, but carries no personal invitations.
+    const people = await prisma.user.findMany({ where: { id: { in: [req.auth!.id, ...userIds.filter((id) => friends.has(id))] } }, select: { id: true, dateOfBirth: true } });
+    const myGroup = ageGroup(people.find((p) => p.id === req.auth!.id)?.dateOfBirth ?? null);
+    const targets = people.filter((p) => p.id !== req.auth!.id && canPrivatelyInteract(myGroup, ageGroup(p.dateOfBirth))).map((p) => p.id);
     for (const userId of targets) {
       await notify({ userId, type: 'TOURNAMENT_UPDATE', title: `${req.auth!.name} invited you to a tournament`, body: tournament.title, link: `/experiences/gaming/${tournament.slug}`, dedupeKey: `tournament-invite:${tournament.id}:${req.auth!.id}` });
     }
@@ -583,6 +586,8 @@ gamingMember.post(
     const row = await prisma.gamingSession.findUnique({ where: { slug: req.params.slug }, include: { _count: { select: { players: true } } } });
     if (!row || row.status !== 'OPEN') throw ApiError.conflict('This session is not open.');
     if ((await blockedSet(req.auth!.id)).has(row.organiserId)) throw ApiError.notFound('That session is not available.');
+    // Age safety: a two-player session is effectively a private chat, so only within the same age category.
+    if (row.capacity <= 2 && !(await mayPrivatelyInteract(req.auth!.id, row.organiserId))) throw ApiError.notFound('That session is not available.');
     try {
       await prisma.gamingSessionPlayer.create({ data: { sessionId: row.id, userId: req.auth!.id } });
     } catch (error) {
@@ -860,6 +865,8 @@ gamingMember.post(
     if (user.id === req.auth!.id) throw ApiError.badRequest('You are already here.');
     const [mine, theirs] = await Promise.all([blockedSet(req.auth!.id), blockedSet(user.id)]);
     if (mine.has(user.id) || theirs.has(req.auth!.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
+    // Age safety: a named invitation (and a small team chat) only within the same age category.
+    if (!(await mayPrivatelyInteract(req.auth!.id, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: user.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', name: playerName(user) });
     if (existing?.status === 'INVITED') return res.json({ status: 'INVITED', name: playerName(user) });

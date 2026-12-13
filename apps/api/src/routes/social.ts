@@ -17,7 +17,7 @@ import {
   isAdult,
   toGrid,
 } from '../services/social';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
+import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -222,6 +222,9 @@ socialRouter.post(
     const target = await findTarget({ userId: req.params.userId });
     if (target.id === req.auth!.id) throw ApiError.badRequest('That is you.');
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
+    // Age safety: following sends a personal notification and can lead to a message request,
+    // so it stays within one age category (existing follows are kept).
+    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw ApiError.notFound('That member is not available.');
     const existing = await prisma.follow.findUnique({ where: { followerId_followingId: { followerId: req.auth!.id, followingId: target.id } } });
     if (!existing) {
       await prisma.follow.create({ data: { followerId: req.auth!.id, followingId: target.id } });
