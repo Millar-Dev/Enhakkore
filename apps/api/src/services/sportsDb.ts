@@ -349,10 +349,18 @@ function grouped(rows: StandingRow[], fallback: string) {
   return [...by.entries()].map(([name, list]) => ({ name, rows: list.sort((a, b) => a.rank - b.rank) }));
 }
 
+/** A league table; an empty answer means the league has none (cups, many smaller leagues), not a failure. */
+function tableOf(id: number, season: string) {
+  return v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${id}&s=${encodeURIComponent(season)}`, 900).catch((e: unknown) => {
+    if (e instanceof SportsDbUnavailable && /empty answer/.test(e.message)) return { table: [] as SdbTableRow[] };
+    throw e;
+  });
+}
+
 export async function standings(slug: string) {
   const l = await leagueInfo(slug);
   if (!l.id || !l.seasonLabel) return { league: l, groups: [] as { name: string; rows: StandingRow[] }[] };
-  const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${l.id}&s=${encodeURIComponent(l.seasonLabel)}`, 900);
+  const r = await tableOf(l.id, l.seasonLabel);
   return { league: l, groups: grouped(tableRows(r.table ?? []), l.name) };
 }
 
@@ -549,7 +557,7 @@ export async function sportStandings(sport: string, slug: string) {
   if (!l) return { groups: [] };
   const row = await leagueRow(l.id).catch(() => null);
   if (!row?.strCurrentSeason) return { groups: [] };
-  const r = await v1<{ table?: SdbTableRow[] | null }>(`lookuptable.php?l=${l.id}&s=${encodeURIComponent(row.strCurrentSeason)}`, 900);
+  const r = await tableOf(l.id, row.strCurrentSeason);
   return { groups: grouped(tableRows(r.table ?? []), l.name).map((g) => ({ name: g.name, rows: g.rows.map((x) => ({ rank: x.rank, team: x.team, played: x.played, won: x.won, drawn: x.drawn, lost: x.lost, goalDifference: x.goalDifference, points: x.points, form: x.form })) })) };
 }
 

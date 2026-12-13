@@ -41,7 +41,8 @@ sportsPublic.get(
   '/sports/leagues/:slug',
   guarded(async (req) => {
     if (!FOOTBALL_LEAGUES.some((l) => l.slug === req.params.slug)) throw ApiError.notFound('That competition is not followed.');
-    const [overview, table] = await Promise.all([leagueOverview(req.params.slug), standings(req.params.slug)]);
+    // A table that cannot be read leaves the fixtures, results and teams on the page.
+    const [overview, table] = await Promise.all([leagueOverview(req.params.slug), standings(req.params.slug).catch(() => ({ groups: [] }))]);
     return { ...overview, standings: table.groups };
   }),
 );

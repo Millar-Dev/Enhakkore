@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { leagueInfo, setSportsDbFetch } from '../src/services/sportsDb';
+import { leagueInfo, leagueOverview, setSportsDbFetch, standings } from '../src/services/sportsDb';
 
 /**
  * A followed league missing from TheSportsDB's full league list is found
@@ -20,6 +20,8 @@ function serve(countryLeagues: { idLeague: string; strLeague: string }[]) {
     if (u.includes('search_all_leagues.php')) return json({ countries: null });
     if (u.includes('lookupteam.php?id=139753')) return json({ teams: [{ idTeam: '139753', strTeam: 'Simba', idLeague: '6666', strLeague: 'Some Tanzanian Name' }] });
     if (u.includes('lookupleague.php?id=5555')) return json({ leagues: [{ idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara', strCurrentSeason: '2026-2027', strBadge: 'tz.png' }] });
+    if (u.includes('lookuptable.php')) return new Response('', { status: 200 });
+    if (u.includes('eventsnextleague.php?id=5555')) return json({ events: [{ idEvent: '77', idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara', idHomeTeam: '139753', idAwayTeam: '2', strHomeTeam: 'Simba', strAwayTeam: 'Young Africans', strTimestamp: '2026-12-20T13:00:00', strStatus: 'NS' }] });
     if (u.includes('lookupleague.php?id=6666')) return json({ leagues: [{ idLeague: '6666', strLeague: 'Some Tanzanian Name', strCurrentSeason: '2026-2027' }] });
     return json({});
   });
@@ -51,5 +53,14 @@ describe('finding followed leagues TheSportsDB names differently', { concurrency
     await leagueInfo('tanzania-premier-league');
     await leagueInfo('premier-league');
     assert.equal(urls.filter((u) => u.includes('search_all_leagues')).length, first);
+  });
+
+  test('a league with no table still shows its fixtures', async () => {
+    serve([{ idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara' }]);
+    const table = await standings('tanzania-premier-league');
+    assert.deepEqual(table.groups, []);
+    const page = await leagueOverview('tanzania-premier-league');
+    assert.equal(page.upcoming.length, 1);
+    assert.equal(page.upcoming[0]!.home.name, 'Simba');
   });
 });
