@@ -9,6 +9,7 @@ import { NativeAgent } from '@/components/native/NativeAgent';
 import { PushSync } from '@/components/site/PushSync';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
+import { BrandIntro } from '@/components/site/BrandIntro';
 import { KeyboardSafe } from '@/components/site/KeyboardSafe';
 import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
@@ -70,8 +71,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${manrope.variable} ${instrument.variable} ${rajdhani.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrument.variable} ${rajdhani.variable}`}>
       <body>
+        {/* First, so it covers the page from the very first paint. */}
+        <BrandIntro />
         {/* Keyboard users reach the content without walking the whole nav. */}
         <a
           href="#main"
