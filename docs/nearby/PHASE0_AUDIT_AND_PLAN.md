@@ -1,6 +1,10 @@
 # Enhakkore Nearby — Phase 0: audit and implementation plan
 
-Status: **plan only — no production code has changed.** Audited at commit `9d754a2` (dev branch), 13 Dec 2026.
+Status: **plan — updated 13 Dec 2026 with the owner's decisions.** See *Product direction* below and `AGE_SAFETY_POLICY.md`. Audited at commit `9d754a2` (dev branch), 13 Dec 2026.
+
+## Product direction (permanent)
+
+Enhakkore Nearby is a **community and friendship** feature: making friends, gaming partners and teams, sports and fitness partners, people with shared interests, networking, nearby communities and activities, connecting through shared experiences. **Enhakkore is not a dating platform.** There are no dating features, romantic matching, dating intentions or categories, dating-style profiles or dating language anywhere in the product. This is not a setting. Nearby must feel safe and welcoming to young people, with the age protections in `AGE_SAFETY_POLICY.md`.
 
 The headline: **a working Nearby already exists** (backend, website, Capacitor shell, Expo app; shipped in migration `20261208190558_nearby`, tested in `apps/api/tests/r43-nearby.test.ts`). The brief is therefore delivered by **extending** it, not by building a second system.
 
@@ -49,15 +53,15 @@ The headline: **a working Nearby already exists** (backend, website, Capacitor s
 
 ### 1.3 Missing functionality (gap list)
 1. **People list** (manual browsing with filters and pagination) — today Nearby only produces pairwise "matches" and a floating card.
-2. **Intentions** (friendship, dating, networking, …) and compatibility rules.
+2. **Intentions** (friendship, gaming, sports and fitness, activities, shared interests, networking, exploring places, learning, travel companions, communities) and compatibility rules. No dating.
 3. **Ranking engine** with configurable weights and "why you're seeing this".
 4. **2 km radius** and a `1–2 km` band.
 5. **Connection request flow from Nearby** — today "Connect" on the Nearby card is a *follow*; the friend-request flow (`Connection`) exists but isn't wired into Nearby; no cooldown after decline; no "hide profile".
 6. **Handshake** (QR contact exchange) — not present.
 7. **Around You** filtered by proximity — recommendations exist (`discover.ts`, `xp.ts`, `experiences.ts`) but by interests/city, not distance.
 8. **Nearby destination** in navigation (today it lives under My Account).
-9. **Dating safeguards** (18+ both sides, dating only shown to adults who opted into dating).
-10. Admin: abuse metrics, QR failure monitoring, intention/dating switches.
+9. **Age-group safeguards** (13–15, 16–17, 18+; see `AGE_SAFETY_POLICY.md`).
+10. Admin: abuse metrics, QR failure monitoring, minor-policy kill switch.
 11. Bumped Into — design only (flag off).
 
 ### 1.4 Duplication to avoid
@@ -72,7 +76,7 @@ The headline: **a working Nearby already exists** (backend, website, Capacitor s
 | R1 | Capacitor shell already asks for **background location** — conflicts with the brief's "no background permission in the first release" and Play Store policy scrutiny | High (policy) | Decision D1 |
 | R2 | Trilateration: a stalker moving around could narrow down a person from band changes | Medium | Bands only (never metres), server-side jitter on band boundaries, minimum 250 m band, rate-limit location updates (exists: 12/min) and discovery queries, block on report |
 | R3 | Invisible browsers seeing others without being seen | Medium | Decision D3 |
-| R4 | Adult–minor contact | High | Minors excluded from Nearby at launch (existing `minorPolicy: DISABLED`), dating adults-only both sides, existing DM rule kept |
+| R4 | Adult–minor contact | High | Age groups enforced in queries; no adult–minor connections, private chats or location sharing (`AGE_SAFETY_POLICY.md`) |
 | R5 | QR replay / screenshot forwarding | Medium | 60 s single-use tokens, hash stored, redeemer must be signed in, both approve |
 | R6 | Mass unsolicited requests | Medium | Per-day request cap, cooldown after decline, pending-request cap, report → auto-throttle |
 | R7 | Admin access to coordinates | Medium | Admin sees aggregates only; no coordinate endpoints; reads audited |
@@ -87,7 +91,6 @@ No existing table is replaced or dropped. One migration via `npm run migration:n
 **Extend `NearbyPreference`** (new nullable/defaulted columns)
 - `mode` String default `MANUAL` — `MANUAL` (browse only) | `DISCOVERABLE` | `AUTO` (discoverable + suggestions); existing `status` keeps OFF/ACTIVE/PAUSED, `invisible` keeps invisible browsing
 - `intentions` String (JSON array) default `["FRIENDSHIP"]`
-- `datingEnabled` Boolean default false (only settable by adults)
 
 **Extend `Connection`**
 - `source` String? — `NEARBY` | `HANDSHAKE` | `PROFILE` | `COMMUNITY`
@@ -113,7 +116,7 @@ Notification dedupe reuses `Notification.dedupeKey`; rate counters reuse `Nearby
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/nearby` | existing; adds `mode`, `intentions`, `discoveryStatus` (active / paused / limited by permission) |
-| PUT | `/nearby/settings` | existing; adds mode, intentions, datingEnabled (adult check) |
+| PUT | `/nearby/settings` | existing; adds mode, intentions (no dating; intentions limited for under-18s) |
 | POST | `/nearby/pause`, `/nearby/resume` | thin wrappers over status |
 | DELETE | `/nearby` | existing — off + delete location |
 | POST | `/nearby/location` | existing (12/min) |
@@ -131,7 +134,7 @@ Notification dedupe reuses `Notification.dedupeKey`; rate counters reuse `Nearby
 | GET | `/cc/nearby/metrics` | **new** — aggregates only |
 
 **Ranking (server, `services/nearbyRank.ts`)**
-Eligibility first: Nearby ACTIVE + not paused + fresh location + not blocked/hidden either way + account ACTIVE + age rules + visibility rules + intention compatibility (dating only between two adults who both chose dating).
+Eligibility first: Nearby ACTIVE + not paused + fresh location + not blocked/hidden either way + account ACTIVE + age rules + visibility rules + same age group (`AGE_SAFETY_POLICY.md`) + intention compatibility.
 Score (weights in `nearby.config`): shared interests 25 · compatible intentions 25 · community/activity overlap 20 · proximity band 15 · profile completeness 10 · freshness 5. No sensitive attributes, looks or popularity. Each card gets up to two reasons ("3 shared interests", "Both in Dar Runners"). Cursor pagination, dismissed/hidden suppression.
 
 ---
@@ -144,7 +147,7 @@ Score (weights in `nearby.config`): shared interests 25 · compatible intentions
 - en/sw strings for every new label.
 
 ## 6. Threat model checklist (tests will cover)
-Opt-out deletes location · pause hides immediately · invisible not returned · stale location excluded · 2 km boundary · block both ways · hidden profiles · duplicate/concurrent requests (unique pair + transaction) · decline cooldown · QR expiry (61 s) · QR replay (second redeem fails) · self-redeem rejected · one-sided approval shares nothing · adult/minor exclusion · dating only adult↔adult both opted in · no coordinates or metres in any response · admin metrics contain no coordinates · rate limits · notification dedupe.
+Opt-out deletes location · pause hides immediately · invisible not returned · stale location excluded · 2 km boundary · block both ways · hidden profiles · duplicate/concurrent requests (unique pair + transaction) · decline cooldown · QR expiry (61 s) · QR replay (second redeem fails) · self-redeem rejected · one-sided approval shares nothing · age-group isolation (13–15 / 16–17 / 18+) · no adult↔minor or unknown↔minor connection, DM or location share · existing adult↔minor friendships preserved (row counts unchanged) · under-13 and unknown age get no Nearby · no coordinates or metres in any response · admin metrics contain no coordinates · rate limits · notification dedupe.
 
 ## 7. Release plan
 | Phase | Scope | Ships to |
@@ -168,8 +171,8 @@ Each phase: API tests on SQLite + Postgres, website build, app typecheck/bundle,
 - `apps/native/src/features/nearby/**`, `app/nearby.tsx`, i18n `en.json`/`sw.json`
 - `docs/native-app/IMPLEMENTATION_PLAN.md` (Supabase correction)
 
-## 9. Decisions needed from the owner
-- **D1 — Background location in the Capacitor shell** (already live): keep, or turn off for the first release as the brief asks? Recommendation: turn off; Phase 4 revisits.
-- **D2 — Minors in Nearby:** keep them excluded entirely at launch (current setting), or allow a minors-only Nearby? Recommendation: excluded.
-- **D3 — Invisible browsing:** allow browsing while invisible (others can't see you), or require being discoverable to see others? Recommendation: allow, but invisible users can't send connection requests until they become visible.
-- **D4 — Production backup:** confirm you can take a Neon backup/branch before the Phase 1 migration goes live.
+## 9. Owner decisions (recorded)
+- **D1 — Background location:** OFF for the first release (done on dev: `33086f6`).
+- **D2 — Minors:** age-group Nearby per `AGE_SAFETY_POLICY.md` (replaces exclusion).
+- **D3 — Invisible browsing:** allowed; invisible members cannot send connection requests or start contact until visible.
+- **D4 — Production backup:** a verified Neon backup/branch before any database change reaches production (owner takes it; Claude has no Neon access).
