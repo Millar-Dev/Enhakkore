@@ -4,13 +4,14 @@ import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { NOTIFICATION_TOPICS, AGE_SAFETY_SPLIT, MINIMUM_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
+import { NOTIFICATION_TOPICS, AGE_SAFETY_SPLIT, MAX_VALID_AGE, MINIMUM_AGE, ageGroup, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
+import { withdraw } from '../services/nearby';
 import { refreshRatings } from '../services/stats';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
@@ -101,14 +102,24 @@ meRouter.patch(
       const problem = await usernameProblem(input.username, req.auth!.id);
       if (problem) throw ApiError.conflict(problem, 'username_unavailable');
     }
+    // Members may set or change their own date of birth at any time (owner decision, 13 Dec 2026).
+    // The age category always follows the saved date on the server. Each change is audited with
+    // the category before and after (never the dates). A change of category switches Nearby and
+    // gaming Nearby off and removes the member's Nearby cards, so they rejoin in the right group.
     let dateOfBirth: Date | undefined;
+    let categoryChange: { before: string; after: string } | null = null;
+    let previousDob: Date | null = null;
     if (input.dateOfBirth) {
       const current = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
-      if (current.dateOfBirth) throw ApiError.badRequest('Your date of birth is already saved. Contact support to correct it.');
+      previousDob = current.dateOfBirth;
       const age = ageFrom(input.dateOfBirth);
-      if (age === null || age < 0 || age > 120) throw ApiError.badRequest('Enter a real date of birth.');
+      if (age === null || age < 0 || age > MAX_VALID_AGE) throw ApiError.badRequest('Enter a real date of birth.');
       if (age < MINIMUM_AGE) throw ApiError.badRequest(`Enhakkore is for members aged ${MINIMUM_AGE} and over.`);
       dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
+      if (current.dateOfBirth && current.dateOfBirth.getTime() === dateOfBirth.getTime()) dateOfBirth = undefined;
+      else if (current.dateOfBirth && ageGroup(current.dateOfBirth) !== ageGroup(dateOfBirth)) {
+        categoryChange = { before: ageGroup(current.dateOfBirth), after: ageGroup(dateOfBirth) };
+      }
     }
     const user = await prisma.user.update({
       where: { id: req.auth!.id },
@@ -127,10 +138,25 @@ meRouter.patch(
         ...(input.coverImage !== undefined ? { coverImage: input.coverImage || null } : {}),
         ...(input.profileFields ? { profileFields: JSON.stringify(input.profileFields) } : {}),
         ...(input.locale ? { locale: input.locale } : {}),
-        ...(dateOfBirth ? { dateOfBirth, ...((ageFrom(input.dateOfBirth!) ?? 0) < AGE_SAFETY_SPLIT ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
+        ...(dateOfBirth ? { dateOfBirth, ...(categoryChange ? { nearbyGaming: false } : {}), ...((ageFrom(input.dateOfBirth!) ?? 0) < AGE_SAFETY_SPLIT && ageGroup(previousDob) !== 'UNDER16' ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
       },
       include: { organizer: { select: { id: true } } },
     });
+    if (dateOfBirth) {
+      if (categoryChange) {
+        await prisma.nearbyPreference.updateMany({ where: { userId: user.id }, data: { status: 'OFF' } });
+        await withdraw(user.id);
+      }
+      await audit(req, {
+        action: 'update',
+        entityType: 'user',
+        entityId: user.id,
+        summary: previousDob
+          ? `Date of birth changed by the member (category ${categoryChange ? `${categoryChange.before} → ${categoryChange.after}; Nearby switched off` : `${ageGroup(dateOfBirth)}, unchanged`})`
+          : `Date of birth added by the member (category ${ageGroup(dateOfBirth)})`,
+        sensitive: true,
+      });
+    }
     res.json(toPublicUser(user));
   }),
 );

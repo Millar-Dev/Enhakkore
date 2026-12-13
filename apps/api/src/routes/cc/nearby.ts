@@ -96,6 +96,11 @@ nearbyAdminRouter.get('/nearby/accounts', route(async (req, res) => {
     take: 25,
     orderBy: { createdAt: 'desc' },
   });
+  // Members change their own date of birth freely; staff see how often it moved them between categories.
+  const changes = rows.length
+    ? await prisma.auditLog.groupBy({ by: ['entityId'], where: { entityType: 'user', entityId: { in: rows.map((r) => r.id) }, summary: { startsWith: 'Date of birth changed by the member (category' }, NOT: { summary: { contains: 'unchanged' } } }, _count: { _all: true } })
+    : [];
+  const changeCount = new Map(changes.map((c) => [c.entityId, c._count._all]));
   res.json({
     items: rows.map((u) => ({
       id: u.id,
@@ -109,6 +114,7 @@ nearbyAdminRouter.get('/nearby/accounts', route(async (req, res) => {
       // Self-declared: a date of birth on file is not a verified age.
       ageVerified: false,
       ageCategory: ageGroup(u.dateOfBirth),
+      categoryChanges: changeCount.get(u.id) ?? 0,
       nearby: { status: u.nearbyPreference?.status ?? 'OFF', invisible: u.nearbyPreference?.invisible ?? false, suspendedAt: u.nearbyPreference?.suspendedAt ?? null, suspendedReason: u.nearbyPreference?.suspendedReason ?? null },
     })),
   });
