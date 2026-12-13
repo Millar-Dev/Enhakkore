@@ -161,9 +161,6 @@ describe('Nearby: minors can use it, within their own category only', () => {
     await move(minor, at(5), { ageGroup: 'SIXTEEN_PLUS' });
     assert.deepEqual(await seen(adult, '?ageGroup=UNDER16&group=UNDER16&radius=99999'), []);
     assert.deepEqual(await seen(minor, '?ageGroup=SIXTEEN_PLUS'), []);
-    // A member cannot rewrite their own date of birth once it is saved.
-    const changed = await api.request('PATCH', '/me', { token: minor.token, body: { dateOfBirth: '1990-01-01' } });
-    assert.equal(changed.status, 400, 'a saved date of birth cannot be changed by the member');
     assert.equal(ageGroup((await prisma.user.findUniqueOrThrow({ where: { id: minor.id } })).dateOfBirth), 'UNDER16');
     // Forging a match row for another member's card does not reveal them.
     const match = await prisma.nearbyMatch.create({ data: { userAId: minor.id < adult.id ? minor.id : adult.id, userBId: minor.id < adult.id ? adult.id : minor.id, band: 'LT250' } });
@@ -578,5 +575,73 @@ describe('security review fixes', () => {
     const row = (r.body.items as { id: string; distance: string }[]).find((i) => i.id === b.id);
     assert.ok(row, JSON.stringify(r.body));
     assert.equal(row.distance, 'Within 2 km');
+  });
+});
+
+describe('members change their own date of birth', () => {
+  const day = (age: number) => dobFor(age).toISOString().slice(0, 10);
+  const dobAudits = (id: string) => prisma.auditLog.findMany({ where: { entityType: 'user', entityId: id, summary: { startsWith: 'Date of birth' } }, orderBy: { createdAt: 'asc' } });
+
+  test('a change within the same group is saved, audited without the date, and leaves Nearby on', async () => {
+    const m = await member('dc1', 30);
+    assert.equal((await nearbyOn(m)).status, 200);
+    const r = await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: day(31) } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).dateOfBirth?.toISOString().slice(0, 10), day(31));
+    assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: m.id } })).status, 'ACTIVE');
+    const logs = await dobAudits(m.id);
+    assert.equal(logs.length, 1);
+    assert.match(logs[0].summary, /SIXTEEN_PLUS, unchanged/);
+    assert.ok(!logs[0].summary.includes(day(31).slice(0, 4)), 'the audit never contains the date');
+  });
+
+  test('a change of group moves the member at once, switches Nearby off and is counted for staff', async () => {
+    const a = await member('dc2', 14);
+    const b = await member('dc3', 15);
+    const adult = await member('dc4', 30);
+    for (const x of [a, b]) assert.equal((await nearbyOn(x)).status, 200);
+    await move(a, at(0));
+    await move(b, at(100));
+    assert.deepEqual((await seen(b)).map((x) => x.userId), [a.id]);
+
+    assert.equal((await api.request('PATCH', '/me', { token: a.token, body: { dateOfBirth: day(20) } })).status, 200);
+    assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } })).status, 'OFF');
+    assert.deepEqual(await seen(b), [], 'their Nearby card is gone for the under-16');
+    const logs = await dobAudits(a.id);
+    assert.match(logs[0].summary, /UNDER16 → SIXTEEN_PLUS; Nearby switched off/);
+    // The new group applies everywhere straight away.
+    const search = await api.request('GET', `/social/players?q=${encodeURIComponent(adult.username)}`, { token: a.token });
+    assert.ok((search.body.items as { id: string }[]).some((i) => i.id === adult.id), 'now finds 16+ members');
+    const kids = await api.request('GET', `/social/players?q=${encodeURIComponent(b.username)}`, { token: a.token });
+    assert.ok(!(kids.body.items as { id: string }[]).some((i) => i.id === b.id), 'and no longer finds under-16s');
+
+    // Changing back into the under-16 group is allowed too; the profile goes private again.
+    await prisma.user.update({ where: { id: a.id }, data: { profileVisibility: 'MEMBERS' } });
+    assert.equal((await api.request('PATCH', '/me', { token: a.token, body: { dateOfBirth: day(14) } })).status, 200);
+    const back = await prisma.user.findUniqueOrThrow({ where: { id: a.id } });
+    assert.equal(ageGroup(back.dateOfBirth), 'UNDER16');
+    assert.equal(back.profileVisibility, 'HIDDEN');
+    assert.equal(back.nearbyGaming, false);
+
+    const rows = await api.request('GET', `/cc/nearby/accounts?q=${encodeURIComponent(a.username)}`, { token: admin });
+    assert.equal(rows.status, 200, JSON.stringify(rows.body));
+    assert.equal(rows.body.items.find((r: { id: string }) => r.id === a.id).categoryChanges, 2);
+  });
+
+  test('the date must still be real and 13 or over; saving the same date changes nothing', async () => {
+    const m = await member('dc5', 25);
+    for (const bad of ['2999-01-01', '1800-01-01', day(10)]) {
+      assert.equal((await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: bad } })).status, 400, bad);
+    }
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).dateOfBirth!.toISOString().slice(0, 10);
+    assert.equal((await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: before } })).status, 200);
+    assert.equal((await dobAudits(m.id)).length, 0);
+  });
+
+  test('an under-16 fixing their date within the group keeps their own privacy choice', async () => {
+    const m = await member('dc6', 14);
+    await prisma.user.update({ where: { id: m.id }, data: { profileVisibility: 'MEMBERS' } });
+    assert.equal((await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: day(15) } })).status, 200);
+    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).profileVisibility, 'MEMBERS');
   });
 });

@@ -154,7 +154,7 @@ export default function NearbyAdminPage() {
 
 interface AccountRow {
   id: string; name: string; username: string | null; email: string; status: string;
-  dateOfBirth: string | null; ageVerified: boolean; ageCategory: 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
+  dateOfBirth: string | null; ageVerified: boolean; ageCategory: 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN'; categoryChanges: number;
   nearby: { status: string; invisible: boolean; suspendedAt: string | null; suspendedReason: string | null };
 }
 const CATEGORY: Record<AccountRow['ageCategory'], string> = { UNDER16: 'Under 16', SIXTEEN_PLUS: '16 and over', UNKNOWN: 'No date of birth' };
@@ -197,7 +197,7 @@ function AccountModeration() {
         <button type="submit" disabled={busy || !q.trim()} className={btn.primary}>Find</button>
         <button type="button" disabled={busy} onClick={() => void load(true)} className={btn.secondary}>Show suspended</button>
       </form>
-      <p className="mt-2 text-xs text-[#666]">Dates of birth are entered by members and are not verified.</p>
+      <p className="mt-2 text-xs text-[#666]">Dates of birth are entered and changed by members themselves and are not verified.</p>
       {rows && rows.length === 0 && <p className="mt-3 text-sm text-[#666]">No members found.</p>}
       <ul className="mt-3 grid gap-2">
         {rows?.map((row) => (
@@ -206,6 +206,7 @@ function AccountModeration() {
               <span className="font-semibold">{row.name}{row.username ? ` · @${row.username}` : ''}</span>
               <span className="text-xs text-[#666]">{CATEGORY[row.ageCategory]} · Nearby {row.nearby.suspendedAt ? 'suspended' : row.nearby.status.toLowerCase()}</span>
             </div>
+            {row.categoryChanges > 0 && <p className="mt-1 text-xs text-[#9a6700]">Changed their date of birth into another age group {row.categoryChanges === 1 ? 'once' : `${row.categoryChanges} times`}.</p>}
             {row.nearby.suspendedReason && <p className="mt-1 text-xs text-[#b42318]">Reason: {row.nearby.suspendedReason}</p>}
             <div className="mt-2 flex flex-wrap gap-2">
               {row.nearby.suspendedAt

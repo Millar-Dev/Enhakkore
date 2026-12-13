@@ -85,11 +85,15 @@ Enhakkore is **not a dating platform**. There are no dating features, romantic m
 - **Find an account** by name, username or email, or list suspended accounts. Shows the category, whether a date of birth exists and the Nearby status (the date itself is shown to the owner/admin role only), with the note "Dates of birth are entered by members and are not verified."
 - **Suspend Nearby** for one account, with a reason (permission `members.edit`). Their card disappears at once and their stored position is deleted. They cannot turn Nearby on again until restored.
 - **Restore Nearby.** Nearby is left off; the member turns it on themselves.
+- The list shows how many times a member has changed their date of birth into another age group.
 - **Correct a date of birth** (owner/admin role only, reason required). Nearby is switched off for that member. The audit log records the category change, for example `UNDER16 → SIXTEEN_PLUS`, but not the dates.
 - The earlier `minorPolicy` kill switch is removed. A value saved in production is ignored.
 
 ## 5. Age assurance
-- A date of birth is self-declared and set once by the member; afterwards only an admin can change it. The system never claims an age is verified (`ageVerified: false` in admin responses).
+- A date of birth is self-declared. **Members can change their own date of birth at any time, with no admin approval** (owner decision, 13 Dec 2026). The system never claims an age is verified (`ageVerified: false` in admin responses).
+- Each change must still be a real date and age 13+. Every change is written to the audit log with the category before and after, never the dates.
+- A change that moves a member to the other group takes effect at once everywhere. Their Nearby and gaming Nearby are switched off and their Nearby cards removed, so they rejoin in the right group. A member who moves into the under-16 group gets a hidden profile again. A fix within the same group changes nothing else.
+- **Risk accepted by the owner:** an adult could change their date of birth to appear under 16, or a minor to appear 16+. The audit log and the change count in Control Centre → Nearby help staff spot this, but nothing blocks it.
 - Real age verification and a "this member may be under 16" report reason are future steps.
 
 ---
@@ -106,11 +110,11 @@ ALTER TABLE "NearbyPreference" ADD COLUMN "suspendedAt" TIMESTAMP(3),
 Three nullable columns with no default on the existing `NearbyPreference` table. Existing rows get NULL (= not suspended); no row is changed or deleted. In PostgreSQL, adding nullable columns without a default is a metadata-only change with no table rewrite. Rollback: the columns can stay; the current production code ignores them.
 
 ## 7. Automated tests
-`apps/api/tests/r45-age-safety.test.ts` (27 tests) and `r43-nearby.test.ts`, run on SQLite and PostgreSQL:
+`apps/api/tests/r45-age-safety.test.ts` (31 tests) and `r43-nearby.test.ts`, run on SQLite and PostgreSQL:
 - category boundaries (15 the day before the 16th birthday, 16+ on the day); who may interact; no dating intention
 - Nearby: under-16 ↔ under-16 and 16 ↔ 30 discover each other; no cross-discovery; no cross-category match rows; under-16s see only "within 2 km"; no coordinates
 - off, paused and invisible members are not discoverable
-- request manipulation: extra `ageGroup`/`dateOfBirth` fields and query parameters are ignored; a member cannot change their date of birth; a forged match row reveals nothing
+- request manipulation: extra `ageGroup`/`dateOfBirth` fields and query parameters are ignored; a forged match row reveals nothing
 - notifications: none across categories, still sent within the under-16 category, naming no one
 - realtime: `nearby:changed` never crosses categories; typing is not relayed in a restricted chat
 - unknown age and under-13 cannot use Nearby
@@ -124,6 +128,7 @@ Three nullable columns with no default on the existing `NearbyPreference` table.
 - no valid date of birth: never appears in search, the username picker or directories for any category; gets `dob_required` on discovery features; works after adding a date of birth
 - privacy defaults: 13/15/16/17 start hidden, 18 unchanged, a hidden 16-year-old is still 16+, a 17-year-old can make their profile visible, existing settings are kept
 - invitations by username, community admin adds, community member lists, gaming group invitations, follows and two-player sessions stay within one category
+- members changing their own date of birth: same-group fix, change of group (Nearby off, cards removed, new group applies at once, change counted for staff), moving back under 16 hides the profile, invalid and under-13 dates refused, the audit never contains the date
 - under-16 Nearby radius is always 2 km; gaming Nearby shows under-16s only "Within 2 km"
 
 Older tests updated for the new split: `r8` (messaging and gaming Nearby now use a 15-year-old) and `r12` (Match Finder).
@@ -132,7 +137,7 @@ Older tests updated for the new split: `r8` (messaging and gaming Nearby now use
 - Dates of birth are self-declared, not verified.
 - A member with no date of birth and a 16+ member who already know each other can still send friend requests and messages (this is not discovery; under-16s are never reachable this way).
 - Different refusal wording for messages and friend requests can hint that a member is in the other category. Directories and invitations give neutral answers.
-- A member whose saved date of birth is invalid (for example over 120) cannot fix it themselves; an admin corrects it.
+- Members can change their date of birth freely, so the two groups depend on members telling the truth. Changes are logged and counted for staff but not blocked.
 
 ## 9. Not built yet
 QR Handshake, Around You with `minAge` on Activity/Community, the "may be under 16" report reason, People Nearby ranking and intention settings screens, invisible browsing UI, Bumped Into, real age verification.
