@@ -25,6 +25,12 @@
     "predictions": "Predictions"
   },
   "auth": {
+    "kicker": "WELCOME TO ENHAKKORE",
+    "heroLines": [
+      "Travel further.",
+      "Connect deeper.",
+      "Create impact."
+    ],
     "welcomeTitle": "Travel further. Connect deeper.",
     "welcomeBody": "Sign in to your Enhakkore account, or create one in a minute.",
     "signIn": "Sign in",

@@ -18,6 +18,7 @@ import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
 import { Banner, ThemeProvider, useTheme } from '@/ui';
+import { BrandIntro } from '@/ui/BrandIntro';
 import { FONT_FILES } from '@/ui/fonts';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -25,6 +26,8 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const [storeReady, setStoreReady] = useState(false);
+  // The opening animation plays once per start, over the app while it loads.
+  const [intro, setIntro] = useState(true);
 
   useEffect(() => wireAppLifecycle(), []);
 
@@ -51,6 +54,7 @@ export default function RootLayout() {
           </SessionProvider>
         </PersistQueryClientProvider>
       </ThemeProvider>
+      {intro ? <BrandIntro onDone={() => setIntro(false)} /> : null}
       </KeyboardProvider>
     </SafeAreaProvider>
   );

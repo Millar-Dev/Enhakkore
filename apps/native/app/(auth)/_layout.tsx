@@ -1,7 +1,12 @@
 import { Stack } from 'expo-router';
-import { useTheme } from '@/ui';
+import { palette } from '@enhakkore/design-tokens';
+import { ThemeProvider } from '@/ui';
 
+/** The welcome flow always uses the night look, so the brand opens the same way on every phone. */
 export default function AuthLayout() {
-  const theme = useTheme();
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }} />;
+  return (
+    <ThemeProvider override="dark">
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.night950 } }} />
+    </ThemeProvider>
+  );
 }
