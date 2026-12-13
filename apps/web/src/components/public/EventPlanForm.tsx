@@ -22,7 +22,7 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
         <p className="font-display text-2xl text-acacia-700">Request received — {reference}</p>
         <p className="mt-2 text-ink-soft">The Enhakkore events team will contact you to talk through your event and, if you would like, prepare a quotation. Nothing is booked or charged yet.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-[#1f9d55] px-5 text-sm font-bold text-white">Continue on WhatsApp</a>
+          <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">Continue on WhatsApp</a>
           {user && <Link href="/account/experiences" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">My event plans</Link>}
         </div>
       </div>

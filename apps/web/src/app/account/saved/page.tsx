@@ -54,7 +54,7 @@ export default function WishlistPage() {
             return (
               <li key={l.id || 'all'}>
                 <button type="button" aria-pressed={on} onClick={() => { setOpen(l.id || null); setTab('ALL'); }} className="block w-full text-left">
-                  <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-[#0b2342] ${on ? 'ring-2 ring-clay-400' : 'ring-1 ring-line'}`}>
+                  <span className={`relative block aspect-square overflow-hidden rounded-2xl bg-[#111521] ${on ? 'ring-2 ring-clay-400' : 'ring-1 ring-line'}`}>
                     {l.cover && <SmartImage src={l.cover} alt="" fill sizes="(max-width: 640px) 50vw, 20vw" className="object-cover" />}
                   </span>
                   <span className="mt-2 block truncate text-sm font-bold">{l.name}</span>
@@ -73,20 +73,20 @@ export default function WishlistPage() {
             if (!name) return;
             await api.patch(`/community/wishlists/${current.id}`, { name }).then(load).catch((e: Error) => setNote(e.message));
           }}>Rename</button>
-          <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold text-[#c0392b] ring-1 ring-line" onClick={async () => {
+          <button type="button" className="min-h-11 rounded-full px-4 text-sm font-semibold text-[#b42318] ring-1 ring-line" onClick={async () => {
             if (!(await askConfirm(`Delete “${current.name}” and the ${current.count} saved in it?`))) return;
             await api.delete(`/community/wishlists/${current.id}`).then(() => { setOpen(null); load(); }).catch((e: Error) => setNote(e.message));
           }}>Delete</button>
         </div>
       )}
-      {note && <p className="mb-3 text-sm text-[#c0392b]">{note}</p>}
+      {note && <p className="mb-3 text-sm text-[#b42318]">{note}</p>}
       {inList.length > 0 && <FilterTabs value={tab} onChange={setTab} tabs={tabs} />}
       {items === null ? <Loading /> : items.length === 0 ? (
         <EmptyNote text="Your saved places and experiences will appear here." links={[{ href: '/discovery', label: 'Discover' }, { href: '/experiences', label: 'Explore places' }]} />
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {shown.map((item) => (
-            <li key={`${item.itemType}-${item.itemId}`} className="relative overflow-hidden rounded-2xl bg-[#0b2342] ring-1 ring-line">
+            <li key={`${item.itemType}-${item.itemId}`} className="relative overflow-hidden rounded-2xl bg-[#111521] ring-1 ring-line">
               <Link href={item.href} className="relative block aspect-[4/3]" aria-label={`${item.title} (${LABEL[item.itemType] ?? item.itemType})`}>
                 {item.image && <SmartImage src={item.image} alt="" fill sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />}
                 <span className="absolute inset-0 bg-gradient-to-t from-[#07090f]/85 to-transparent" aria-hidden />
@@ -102,7 +102,7 @@ export default function WishlistPage() {
                   setItems((rows) => (rows ?? []).filter((row) => !(row.itemId === item.itemId && row.itemType === item.itemType)));
                   await api.post('/community/saved', { itemType: item.itemType, itemId: item.itemId }).catch(() => load());
                 }}
-                className="absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-lg text-[#c0392b] shadow"
+                className="absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-lg text-[#b42318] shadow"
               >
                 ♥
               </button>

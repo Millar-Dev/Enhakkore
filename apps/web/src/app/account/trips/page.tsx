@@ -51,7 +51,7 @@ export default function TripsPage() {
                   <span>📅 {dateRange(item.startDate, item.endDate)}</span>,
                   item.destination && <span>📍 {item.destination}</span>,
                   <span>👤 {item.travellers} {item.travellers === 1 ? 'person' : 'people'}</span>,
-                  item.outstanding > 0 && item.phase === 'UPCOMING' && <span className="text-xs font-semibold text-[#9a6700]">To pay: {formatMoney({ amount: item.outstanding, currency: item.currency })}</span>,
+                  item.outstanding > 0 && item.phase === 'UPCOMING' && <span className="text-xs font-semibold text-[#6b4f24]">To pay: {formatMoney({ amount: item.outstanding, currency: item.currency })}</span>,
                 ]}
               />
             </li>

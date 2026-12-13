@@ -48,7 +48,7 @@ export default function StaffPage() {
 
   return (
     <AdminShell title="Staff & roles" permission="staff.view" actions={owner ? <button className={btn.gold} onClick={() => setInvite(true)}>+ Give someone access</button> : undefined}>
-      {notice && <p className="mb-4 rounded-lg bg-[#fdf4e3] p-3 text-sm text-warning">{notice}</p>}
+      {notice && <p className="mb-4 rounded-lg bg-[#fbf6ec] p-3 text-sm text-warning">{notice}</p>}
       {share && <ShareLink {...share} onClose={() => setShare(null)} />}
       {invite && (
         <Panel title="Give a team member access" className="mb-5">
@@ -76,7 +76,7 @@ export default function StaffPage() {
               {memberHits.length > 0 && (
                 <ul className="mt-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-white" data-testid="member-hits">
                   {memberHits.map((m) => (
-                    <li key={m.id}><button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-[#f6f7f6]" onClick={() => { setPerson({ email: m.email, name: m.name }); setMemberQ(''); setMemberHits([]); }}>
+                    <li key={m.id}><button type="button" className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-[#f7f4ee]" onClick={() => { setPerson({ email: m.email, name: m.name }); setMemberQ(''); setMemberHits([]); }}>
                       <span className="min-w-0 truncate"><strong>{m.name}</strong> <span className="text-xs text-ink-muted">{m.email}</span></span><span className="shrink-0 text-xs font-semibold">{m.role === 'STAFF' ? 'Already team' : 'Choose'}</span>
                     </button></li>
                   ))}
@@ -199,13 +199,13 @@ function ShareLink({ name, email, link, hours, emailed, onClose }: { name: strin
   return (
     <div role="dialog" aria-modal="true" aria-label="Sign-in link" className="fixed inset-0 z-[80] flex items-end justify-center bg-black/40 p-3 sm:items-center">
       <div className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
-        <h2 className="text-lg font-extrabold text-[#222]">Send {name} their sign-in link</h2>
+        <h2 className="text-lg font-extrabold text-[#0b0e16]">Send {name} their sign-in link</h2>
         <p className="mt-1 text-sm text-[#666]">{emailed ? `An email was also sent to ${email}. ` : ''}They open it, choose their own password, then sign in with {email}. It works once, for {hours} hours.</p>
-        <p className="mt-3 break-all rounded-xl bg-[#f6f6f6] p-3 font-mono text-xs text-[#333]">{link}</p>
+        <p className="mt-3 break-all rounded-xl bg-[#f7f4ee] p-3 font-mono text-xs text-[#333]">{link}</p>
         <div className="mt-4 grid gap-2">
-          <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); } }} className="h-11 rounded-full bg-[#222] text-sm font-bold text-white">{copied ? 'Copied ✓' : 'Copy link'}</button>
+          <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { setCopied(false); } }} className="h-11 rounded-full bg-[#0b0e16] text-sm font-bold text-white">{copied ? 'Copied ✓' : 'Copy link'}</button>
           <a href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer noopener" className="flex h-11 items-center justify-center rounded-full bg-[#25D366] text-sm font-bold text-white">Send on WhatsApp</a>
-          <a href={`mailto:${email}?subject=${encodeURIComponent('Your Enhakkore sign-in link')}&body=${encodeURIComponent(message)}`} className="flex h-11 items-center justify-center rounded-full border border-[#ddd] text-sm font-bold text-[#222]">Send from my email app</a>
+          <a href={`mailto:${email}?subject=${encodeURIComponent('Your Enhakkore sign-in link')}&body=${encodeURIComponent(message)}`} className="flex h-11 items-center justify-center rounded-full border border-[#ddd] text-sm font-bold text-[#0b0e16]">Send from my email app</a>
           <button type="button" onClick={onClose} className="h-10 text-sm font-semibold text-[#666]">Done</button>
         </div>
         <p className="mt-2 text-xs text-[#999]">Send it only to them, privately. Anyone with the link can set the password.</p>

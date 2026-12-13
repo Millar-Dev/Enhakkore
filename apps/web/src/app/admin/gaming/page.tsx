@@ -77,7 +77,7 @@ function Overview({ onTab }: { onTab: (tab: Tab) => void }) {
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tiles.map((tile) => (
           <button key={tile.label} type="button" onClick={() => onTab(tile.tab)} className="rounded-2xl border border-line bg-white p-4 text-left">
-            <p className="text-3xl font-bold text-[#222]">{tile.value ?? '…'}</p>
+            <p className="text-3xl font-bold text-[#0b0e16]">{tile.value ?? '…'}</p>
             <p className="mt-1 text-sm text-ink-muted [overflow-wrap:anywhere]">{tile.label}</p>
           </button>
         ))}
@@ -111,12 +111,12 @@ function Tournaments({ initialId }: { initialId: string | null }) {
         <ul className="grid gap-2">
           {!data ? <li className="text-sm text-ink-muted">Loading…</li> : data.items.length === 0 ? <li className="text-sm text-ink-muted">None.</li> : data.items.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => setOpenId(t.id)} className={`w-full rounded-xl border p-3 text-left text-sm ${openId === t.id ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line bg-white'}`}>
+              <button type="button" onClick={() => setOpenId(t.id)} className={`w-full rounded-xl border p-3 text-left text-sm ${openId === t.id ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line bg-white'}`}>
                 <span className="flex justify-between gap-2"><span className="font-semibold">{t.title}</span><span className="shrink-0 text-xs font-bold">{t.status.replace(/_/g, ' ').toLowerCase()}</span></span>
                 <span className="block text-xs text-ink-muted">{label(TOURNAMENT_CATEGORIES, t.category)} · {t.organiserName} ({label(ORGANISER_TYPES, t.organiserType)}) · {t.game ?? '—'} · {t.entries}{t.slots ? `/${t.slots}` : ''} entries</span>
                 <span className="mt-1 flex flex-wrap gap-1 text-[0.6875rem] font-bold">
                   {t.memberCreated && <span className="rounded bg-sand px-1.5">Member-created</span>}
-                  {t.checkedAt ? <span className="rounded bg-acacia-50 px-1.5 text-acacia-700">Checked</span> : t.memberCreated ? <span className="rounded bg-[#fff1c9] px-1.5">Not checked</span> : null}
+                  {t.checkedAt ? <span className="rounded bg-acacia-50 px-1.5 text-acacia-700">Checked</span> : t.memberCreated ? <span className="rounded bg-[#f6ecd6] px-1.5">Not checked</span> : null}
                   {t.registrationRestricted && <span className="rounded bg-danger-soft px-1.5 text-danger">Registration restricted</span>}
                   {t.notes > 0 && <span className="rounded bg-sand px-1.5">{t.notes} notes</span>}
                 </span>
@@ -171,7 +171,7 @@ function TournamentDetail({ id, onChange }: { id: string; onChange: () => void }
         {data.esports && <div><dt className="inline text-ink-muted">Esports organiser: </dt><dd className="inline">{data.esports.organisationName} — {ESPORTS_STATUS_LABELS[data.esports.status]}</dd></div>}
         {t.prizeDetails && <div><dt className="inline text-ink-muted">Prize (as stated): </dt><dd className="inline">{t.prizeDetails}</dd></div>}
       </dl>
-      <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fff8e6] p-3 text-sm">
+      <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fbf6ec] p-3 text-sm">
         <p className="font-semibold">Organiser contact (team only)</p>
         <p>{data.contact.name ?? '—'} · {data.contact.phone ? <a href={`tel:${data.contact.phone}`} className="underline">{data.contact.phone}</a> : '—'} · {data.contact.email ? <a href={`mailto:${data.contact.email}`} className="underline">{data.contact.email}</a> : '—'}</p>
         {data.contact.phone && <a href={`https://wa.me/${data.contact.phone.replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer noopener" className="mt-1 inline-block text-xs font-semibold underline">Open WhatsApp chat</a>}

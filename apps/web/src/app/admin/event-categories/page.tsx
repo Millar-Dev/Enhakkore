@@ -13,7 +13,7 @@ interface Main extends Cat { children: Cat[] }
 interface Data { categories: Main[]; tags: Cat[] }
 type Draft = { id?: string; kind: 'EVENT' | 'EVENT_TAG'; parentId?: string | null; name: string; description: string; icon: string; coverImage: string; visible: boolean; active: boolean };
 
-const STATUS: Record<string, [string, string]> = { PUBLISHED: ['Active', 'bg-emerald-50 text-emerald-700'], DRAFT: ['Switched off', 'bg-amber-50 text-amber-700'], ARCHIVED: ['Archived', 'bg-gray-100 text-gray-600'] };
+const STATUS: Record<string, [string, string]> = { PUBLISHED: ['Active', 'bg-[#eaf5ef] text-[#1a6340]'], DRAFT: ['Switched off', 'bg-[#fbf6ec] text-[#6b4f24]'], ARCHIVED: ['Archived', 'bg-[#f4efe6] text-[#5d6474]'] };
 
 /**
  * Event categories, subcategories and tags. Switched-off ones cannot be
@@ -79,13 +79,13 @@ export default function EventCategoriesPage() {
   const targets = removing ? (removing.cat.parentId ? mains.find((m) => m.id === removing.cat.parentId)?.children ?? [] : mains).filter((c) => c.id !== removing.cat.id && c.status === 'PUBLISHED') : [];
 
   const Row = ({ cat, list, index, depth }: { cat: Cat; list: Cat[]; index: number; depth: number }) => {
-    const [label, tone] = STATUS[cat.status] ?? [cat.status, 'bg-gray-100'];
+    const [label, tone] = STATUS[cat.status] ?? [cat.status, 'bg-[#f4efe6]'];
     return (
       <div className={`flex flex-wrap items-center gap-2 border-b border-[#eee] py-2.5 ${depth ? 'pl-6' : ''}`} data-testid="event-category" data-name={cat.name}>
         <span className="w-6 text-center text-lg">{cat.icon ?? (depth ? '·' : '📅')}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-[#222]">{cat.name}</p>
-          <p className="text-xs text-[#717171]">{cat.events} {cat.events === 1 ? 'listing' : 'listings'}{!cat.visible ? ' · hidden from Explore' : ''}</p>
+          <p className="truncate text-sm font-bold text-[#0b0e16]">{cat.name}</p>
+          <p className="text-xs text-[#5d6474]">{cat.events} {cat.events === 1 ? 'listing' : 'listings'}{!cat.visible ? ' · hidden from Explore' : ''}</p>
         </div>
         <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${tone}`}>{label}</span>
         <div className="flex flex-wrap gap-1">
@@ -105,10 +105,10 @@ export default function EventCategoriesPage() {
 
   return (
     <AdminShell title="Event categories" permission="catalogue.view" actions={<button type="button" className={btn.primary} onClick={() => fresh('EVENT')}>Add category</button>}>
-      <p className="mb-3 text-sm text-[#717171]">Every event has one main category, an optional subcategory and optional tags. A switched-off category cannot be chosen for new events; events that already use it keep it.</p>
+      <p className="mb-3 text-sm text-[#5d6474]">Every event has one main category, an optional subcategory and optional tags. A switched-off category cannot be chosen for new events; events that already use it keep it.</p>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search categories, subcategories and tags" className="field mb-4 w-full" aria-label="Search categories" />
-      {msg && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{msg}</p>}
-      {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+      {msg && <p role="alert" className="mb-3 rounded-xl bg-[#fdf0ee] px-3 py-2 text-sm text-[#b42318]">{msg}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-[#b42318]">{error}</p>}
 
       {draft && (
         <Panel title={draft.id ? `Edit “${draft.name}”` : draft.kind === 'EVENT_TAG' ? 'New tag' : draft.parentId ? `New subcategory of “${mains.find((m) => m.id === draft.parentId)?.name}”` : 'New main category'} className="mb-4">
@@ -150,14 +150,14 @@ export default function EventCategoriesPage() {
       )}
 
       <Panel title="Categories">
-        {!data && <p className="text-sm text-[#717171]">Loading…</p>}
-        {data && !mains.length && <p className="text-sm text-[#717171]">{q ? 'Nothing matches.' : 'No event categories yet.'}</p>}
+        {!data && <p className="text-sm text-[#5d6474]">Loading…</p>}
+        {data && !mains.length && <p className="text-sm text-[#5d6474]">{q ? 'Nothing matches.' : 'No event categories yet.'}</p>}
         {mains.map((main, index) => (
           <div key={main.id}>
             <Row cat={main} list={mains} index={index} depth={0} />
             <div className="flex gap-2 py-1.5 pl-6">
-              <button type="button" className="text-xs font-semibold text-[#E31C5F]" onClick={() => setOpen({ ...open, [main.id]: !open[main.id] })}>{open[main.id] || q ? 'Hide' : 'Show'} {main.children.length} subcategories</button>
-              <button type="button" className="text-xs font-semibold text-[#222] underline" onClick={() => fresh('EVENT', main.id)}>Add subcategory</button>
+              <button type="button" className="text-xs font-semibold text-[#8a6630]" onClick={() => setOpen({ ...open, [main.id]: !open[main.id] })}>{open[main.id] || q ? 'Hide' : 'Show'} {main.children.length} subcategories</button>
+              <button type="button" className="text-xs font-semibold text-[#0b0e16] underline" onClick={() => fresh('EVENT', main.id)}>Add subcategory</button>
             </div>
             {(open[main.id] || q) && main.children.map((child, ci) => <Row key={child.id} cat={child} list={main.children} index={ci} depth={1} />)}
           </div>
@@ -165,8 +165,8 @@ export default function EventCategoriesPage() {
       </Panel>
 
       <Panel title="Event tags" className="mt-4" actions={<button type="button" className={btn.secondary} onClick={() => fresh('EVENT_TAG')}>Add tag</button>}>
-        <p className="mb-2 text-xs text-[#717171]">Optional labels an event can carry several of (for example “Free entry”, “Family friendly”). Renaming a tag renames it on every event.</p>
-        {data && !data.tags.length && <p className="text-sm text-[#717171]">No tags yet.</p>}
+        <p className="mb-2 text-xs text-[#5d6474]">Optional labels an event can carry several of (for example “Free entry”, “Family friendly”). Renaming a tag renames it on every event.</p>
+        {data && !data.tags.length && <p className="text-sm text-[#5d6474]">No tags yet.</p>}
         {data?.tags.map((tag, index) => <Row key={tag.id} cat={tag} list={data.tags} index={index} depth={0} />)}
       </Panel>
     </AdminShell>

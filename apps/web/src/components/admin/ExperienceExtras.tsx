@@ -31,7 +31,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
     <Panel title="Sessions (recurring activity)">
       <p className="mb-3 text-xs text-ink-muted">Each session has its own date, meeting point, route, capacity and registration list. Times are in {data?.timezone ?? 'local time'}. Changing or cancelling a session tells everyone registered.</p>
       <form
-        className="grid gap-2 rounded-xl bg-[#faf8f3] p-3 sm:grid-cols-3"
+        className="grid gap-2 rounded-xl bg-[#fbf9f5] p-3 sm:grid-cols-3"
         onSubmit={(event) => {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
@@ -66,7 +66,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
                 <span className="text-xs text-ink-muted">{session.registrations.filter((row: any) => row.status === 'REGISTERED').length} registered{session.capacity ? ` / ${session.capacity}` : ''}</span>
               </div>
               {open === session.id && (
-                <div className="mt-3 grid gap-3 rounded-xl bg-[#faf8f3] p-3 text-sm">
+                <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-3 text-sm">
                   <div className="grid gap-2 sm:grid-cols-2">
                     <label className="grid gap-1 text-xs font-semibold text-ink-muted">Date & time<input type="datetime-local" className="field" defaultValue={utcToLocalInput(session.startsAt, data.timezone)} onBlur={(event) => event.target.value && void run(() => api.patch(`/cc/sessions/${session.id}`, { startsAt: event.target.value }))} /></label>
                     <label className="grid gap-1 text-xs font-semibold text-ink-muted">Meeting point<input className="field" defaultValue={session.meetingPoint ?? ''} onBlur={(event) => event.target.value !== (session.meetingPoint ?? '') && void run(() => api.patch(`/cc/sessions/${session.id}`, { meetingPoint: event.target.value }))} /></label>
@@ -171,7 +171,7 @@ export function CommunityPanel({ communityId }: { communityId: string }) {
             <li key={member.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
                 {member.user.name}{member.user.username ? ` · @${member.user.username}` : ''} <span className="text-xs text-ink-muted">{member.user.email}{member.role === 'MODERATOR' ? ' · moderator' : ''}</span>
-                {member.status && member.status !== 'ACTIVE' && <span className={`ml-2 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${member.status === 'PENDING' ? 'bg-[#fff1c9] text-[#7a5a14]' : 'bg-sand text-ink-muted'}`}>{member.status === 'PENDING' ? 'Request' : 'Declined'}</span>}
+                {member.status && member.status !== 'ACTIVE' && <span className={`ml-2 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${member.status === 'PENDING' ? 'bg-[#f6ecd6] text-[#6b4f24]' : 'bg-sand text-ink-muted'}`}>{member.status === 'PENDING' ? 'Request' : 'Declined'}</span>}
                 {member.message && <span className="block text-xs text-ink-muted">“{member.message}”</span>}
               </span>
               <span className="flex gap-2 text-xs">

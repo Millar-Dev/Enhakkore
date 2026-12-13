@@ -68,11 +68,11 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
 
   return (
     <PublicShell footer={false}>
-      <div className="bnb bg-white text-[#222]">
+      <div className="bnb bg-white text-[#0b0e16]">
       <div className="mx-auto max-w-[80rem] md:px-6 md:pt-6 lg:px-10">
         <PhotoCarousel photos={photos} title={String(place.name)} placeId={place.id} backHref={(place.category as { section?: string } | null)?.section ? `/explore?section=${(place.category as { section?: string }).section}` : '/explore'} />
         {data.photoSource === 'GOOGLE' && (
-          <p className="px-5 pt-2 text-[0.6875rem] text-[#717171] md:px-0">
+          <p className="px-5 pt-2 text-[0.6875rem] text-[#5d6474] md:px-0">
             Photos: Google{data.photoCredits?.length ? ' · ' : ''}
             {data.photoCredits?.slice(0, 4).map((c, i) => (
               <span key={c.name}>{i ? ', ' : ''}{c.uri ? <a href={c.uri} target="_blank" rel="noreferrer noopener" className="underline">{c.name}</a> : c.name}</span>
@@ -84,11 +84,11 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
       {/* Title sheet, centred like the reference. */}
       <section className="relative z-10 -mt-6 rounded-t-[1.75rem] bg-white px-5 pt-6 text-center md:mt-0 md:pt-8">
         <h1 className="mx-auto max-w-3xl text-[1.75rem] font-semibold leading-tight tracking-tight md:text-[2.1rem]">{String(place.name)}</h1>
-        <p className="mt-2 text-[1rem] text-[#717171]">{kindOf({ id: place.id, slug: String(place.slug), category: place.category as never })} in {[place.area as string, placeLabel(place)].filter(Boolean).join(', ')}</p>
-        {((place.facilities as string[]) ?? []).length > 0 && <p className="mt-1 text-[0.9375rem] text-[#717171]">{((place.facilities as string[]) ?? []).slice(0, 3).join(' · ')}</p>}
-        <div className="mx-auto mt-5 grid max-w-xl grid-cols-3 items-center rounded-2xl border border-[#dddddd] py-4">
+        <p className="mt-2 text-[1rem] text-[#5d6474]">{kindOf({ id: place.id, slug: String(place.slug), category: place.category as never })} in {[place.area as string, placeLabel(place)].filter(Boolean).join(', ')}</p>
+        {((place.facilities as string[]) ?? []).length > 0 && <p className="mt-1 text-[0.9375rem] text-[#5d6474]">{((place.facilities as string[]) ?? []).slice(0, 3).join(' · ')}</p>}
+        <div className="mx-auto mt-5 grid max-w-xl grid-cols-3 items-center rounded-2xl border border-[#d8d0c2] py-4">
           <div>{data.rating ? <><p className="text-[1.15rem] font-semibold">{data.rating.average.toFixed(2)}</p><p className="text-[0.75rem] tracking-widest">★★★★★</p></> : <p className="text-[0.8125rem] font-semibold">New</p>}</div>
-          <div className="border-x border-[#dddddd] px-2 text-[0.8125rem] font-semibold leading-tight">{INFO_SOURCE_LABELS[source]}</div>
+          <div className="border-x border-[#d8d0c2] px-2 text-[0.8125rem] font-semibold leading-tight">{INFO_SOURCE_LABELS[source]}</div>
           <div><p className="text-[1.15rem] font-semibold">{data.rating?.count ?? 0}</p><p className="text-[0.75rem] underline">Reviews</p></div>
         </div>
       </section>
@@ -125,24 +125,24 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           )}
           {place.summary && <p className="font-display text-2xl leading-snug text-acacia-700">{place.summary}</p>}
           <Prose text={place.description} />
-          <div id="facilities" className="scroll-mt-20 border-t border-[#ebebeb] pt-8">
+          <div id="facilities" className="scroll-mt-20 border-t border-[#e9e4da] pt-8">
             {[...((place.facilities as string[]) ?? []), ...((place.amenities as string[]) ?? [])].length > 0 && (
               <>
                 <h2 className="text-[1.35rem] font-semibold">What this place offers</h2>
                 <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                   {[...new Set([...((place.facilities as string[]) ?? []), ...((place.amenities as string[]) ?? [])])].map((f) => (
-                    <li key={f} className="flex items-center gap-3 text-[1rem]"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{f}</li>
+                    <li key={f} className="flex items-center gap-3 text-[1rem]"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{f}</li>
                   ))}
                 </ul>
               </>
             )}
           </div>
           {rooms.length > 0 && (
-            <div id="rooms" className="scroll-mt-20 border-t border-[#ebebeb] pt-8">
+            <div id="rooms" className="scroll-mt-20 border-t border-[#e9e4da] pt-8">
               <h2 className="text-[1.35rem] font-semibold">Rooms</h2>
               <ul className="mt-4 grid gap-4">
                 {rooms.map((r, i) => (
-                  <li key={i} className="overflow-hidden rounded-2xl border border-[#dddddd]">
+                  <li key={i} className="overflow-hidden rounded-2xl border border-[#d8d0c2]">
                     {(r.photos?.length ?? 0) > 0 && (
                       <div className="no-scrollbar flex snap-x gap-1 overflow-x-auto">
                         {r.photos!.map((ph) => (
@@ -155,13 +155,13 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
                           <p className="text-[1.05rem] font-semibold">{r.name || ROOM_KINDS.find((k) => k.value === r.kind)?.label || 'Room'}</p>
-                          <p className="mt-0.5 text-sm text-[#717171]">{[r.beds, r.guests ? `${r.guests} guest${r.guests === 1 ? '' : 's'}` : null, r.sizeM2 ? `${r.sizeM2} m²` : null].filter(Boolean).join(' · ')}</p>
+                          <p className="mt-0.5 text-sm text-[#5d6474]">{[r.beds, r.guests ? `${r.guests} guest${r.guests === 1 ? '' : 's'}` : null, r.sizeM2 ? `${r.sizeM2} m²` : null].filter(Boolean).join(' · ')}</p>
                         </div>
-                        {r.price ? <p className="text-right"><span className="text-[1.05rem] font-semibold">{money(Number(r.price), r.currency)}</span><span className="block text-xs text-[#717171]">{r.priceNote || 'per night'}</span></p> : null}
+                        {r.price ? <p className="text-right"><span className="text-[1.05rem] font-semibold">{money(Number(r.price), r.currency)}</span><span className="block text-xs text-[#5d6474]">{r.priceNote || 'per night'}</span></p> : null}
                       </div>
-                      {(r.amenities?.length ?? 0) > 0 && <p className="mt-2 text-sm text-[#484848]">{r.amenities!.join(' · ')}</p>}
+                      {(r.amenities?.length ?? 0) > 0 && <p className="mt-2 text-sm text-[#232838]">{r.amenities!.join(' · ')}</p>}
                       {reserveHref(r.name) && !place.isDemo && (
-                        <a href={reserveHref(r.name || undefined)!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-[#1f9d55] px-4 text-sm font-semibold text-white"><SocialIcon platform="whatsapp" size={18} /> Reserve this room</a>
+                        <a href={reserveHref(r.name || undefined)!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-[#217a4d] px-4 text-sm font-semibold text-white"><SocialIcon platform="whatsapp" size={18} /> Reserve this room</a>
                       )}
                     </div>
                   </li>
@@ -189,9 +189,9 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             />
           ) : null}
           {hasRules && (
-            <div className="border-t border-[#ebebeb] pt-8">
+            <div className="border-t border-[#e9e4da] pt-8">
               <h2 className="text-[1.35rem] font-semibold">House rules</h2>
-              <dl className="mt-4 divide-y divide-[#ebebeb] rounded-2xl border border-[#dddddd] text-sm">
+              <dl className="mt-4 divide-y divide-[#e9e4da] rounded-2xl border border-[#d8d0c2] text-sm">
                 {[
                   ['Check-in', [details.checkInFrom, details.checkInUntil].filter(Boolean).join(' – ')],
                   ['Check-out', [details.checkOutFrom, details.checkOutUntil].filter(Boolean).join(' – ')],
@@ -202,7 +202,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                   ['Cancellation', details.cancellation],
                   ['Payment', list(details.payments).join(', ')],
                 ].filter(([, val]) => val).map(([k, val]) => (
-                  <div key={String(k)} className="flex justify-between gap-4 px-4 py-3"><dt className="text-[#717171]">{String(k)}</dt><dd className="text-right font-semibold">{String(val)}</dd></div>
+                  <div key={String(k)} className="flex justify-between gap-4 px-4 py-3"><dt className="text-[#5d6474]">{String(k)}</dt><dd className="text-right font-semibold">{String(val)}</dd></div>
                 ))}
               </dl>
             </div>
@@ -253,12 +253,12 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           {place.latitude && place.longitude ? (
             data.photoSource === 'GOOGLE' ? (
               // Google content is shown with Google's own map (their terms), never on another map.
-              <div className="border-t border-[#ebebeb] pt-8">
+              <div className="border-t border-[#e9e4da] pt-8">
                 <h2 className="text-[1.35rem] font-semibold">Where you’ll be</h2>
                 {process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY ? (
                   <iframe title={`Map: ${String(place.name)}`} loading="lazy" className="mt-4 h-72 w-full rounded-2xl border-0" referrerPolicy="no-referrer-when-downgrade" src={`https://www.google.com/maps/embed/v1/place?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_EMBED_KEY}&q=${place.googlePlaceId ? `place_id:${String(place.googlePlaceId)}` : `${Number(place.latitude)},${Number(place.longitude)}`}`} />
                 ) : null}
-                <a href={`https://www.google.com/maps/search/?api=1&query=${Number(place.latitude)},${Number(place.longitude)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[#222] px-4 text-sm font-semibold">Open in Google Maps ↗</a>
+                <a href={`https://www.google.com/maps/search/?api=1&query=${Number(place.latitude)},${Number(place.longitude)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[#0b0e16] px-4 text-sm font-semibold">Open in Google Maps ↗</a>
               </div>
             ) : (
               <PlaceLocation name={String(place.name)} slug={String(place.slug)} latitude={Number(place.latitude)} longitude={Number(place.longitude)} />
@@ -293,7 +293,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-clay-600">{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve' : 'Book or ask'}</p>
             {placeWa && !place.isDemo ? (
               <>
-                <a href={reserveHref()!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1f9d55] text-[0.9375rem] font-bold text-white"><SocialIcon platform="whatsapp" size={20} /> Reserve on WhatsApp</a>
+                <a href={reserveHref()!} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#217a4d] text-[0.9375rem] font-bold text-white"><SocialIcon platform="whatsapp" size={20} /> Reserve on WhatsApp</a>
                 <p className="mt-2 text-xs leading-relaxed text-ink-muted">Your message goes straight to {String(place.name)}, saying you found them on Enhakkore Travel &amp; Impact. They confirm availability and price with you.</p>
               </>
             ) : null}
@@ -320,7 +320,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
               </a>
             ) : null}
             {!placeWa && (
-              <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+              <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
                 <SocialIcon platform="whatsapp" size={18} /> Ask Enhakkore on WhatsApp
               </a>
             )}
@@ -353,7 +353,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
       {/* Phones: call, WhatsApp and enquire always within reach (never on a demo listing). */}
       <div className="h-24 md:hidden" aria-hidden />
       {place.isDemo ? (
-        <div className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm font-semibold text-[#222] backdrop-blur md:hidden">Demo listing — an example only, it cannot be booked</div>
+        <div className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 text-center text-sm font-semibold text-[#0b0e16] backdrop-blur md:hidden">Demo listing — an example only, it cannot be booked</div>
       ) : (
       <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex items-center gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {place.phone ? (
@@ -362,11 +362,11 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
           </a>
         ) : null}
         {!placeWa && (
-          <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="flex h-12 w-16 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-[#1f9d55]">
+          <a href={waHref(settings, 'place', String(place.name))} target="_blank" rel="noreferrer noopener" className="flex h-12 w-16 shrink-0 flex-col items-center justify-center text-[0.6875rem] font-semibold text-[#217a4d]">
             <SocialIcon platform="whatsapp" size={20} />WhatsApp
           </a>
         )}
-        <a href={placeWa ? reserveHref()! : place.bookingMode === 'EXTERNAL' && place.bookingUrl ? String(place.bookingUrl) : rooms.length ? '#rooms' : '#book'} target={placeWa || place.bookingMode === 'EXTERNAL' ? '_blank' : undefined} rel="noreferrer noopener" className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold text-white ${placeWa ? 'bg-[#1f9d55]' : 'bg-[#E31C5F]'}`}>
+        <a href={placeWa ? reserveHref()! : place.bookingMode === 'EXTERNAL' && place.bookingUrl ? String(place.bookingUrl) : rooms.length ? '#rooms' : '#book'} target={placeWa || place.bookingMode === 'EXTERNAL' ? '_blank' : undefined} rel="noreferrer noopener" className={`inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl text-[0.9375rem] font-semibold text-[#0b0d14] ${placeWa ? 'bg-[#217a4d]' : 'bg-[#d4b07a]'}`}>
           {placeWa ? <SocialIcon platform="whatsapp" size={20} /> : null}{kind === 'STAY' ? 'Reserve a room' : kind === 'FOOD' || kind === 'NIGHTLIFE' ? 'Reserve a table' : placeWa ? 'Reserve on WhatsApp' : 'Enquire'}
         </a>
       </div>

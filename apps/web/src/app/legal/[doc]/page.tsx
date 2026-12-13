@@ -31,7 +31,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
         <h1 className="display-md mt-3 text-acacia-700">{page.title}</h1>
         <p className="mt-2 text-xs text-ink-muted">Version {LEGAL_VERSION}</p>
         {!settings.legal.reviewed && (
-          <p className="mt-6 rounded-xl border border-[#ecd9a8] bg-[#fbf6ec] p-4 text-[0.9375rem] text-ink-soft">
+          <p className="mt-6 rounded-xl border border-[#d4b07a] bg-[#fbf6ec] p-4 text-[0.9375rem] text-ink-soft">
             <strong>Draft — awaiting legal review.</strong> This policy is a plain-language draft. It has not been reviewed by a lawyer and needs review under the laws of Tanzania and any other country where Enhakkore operates. If anything here matters to a decision you are making, please ask the Enhakkore team on WhatsApp.
           </p>
         )}

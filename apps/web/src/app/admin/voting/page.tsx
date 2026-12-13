@@ -65,7 +65,7 @@ function useCountries() {
   return list;
 }
 
-const STATUS_STYLE: Record<string, string> = { DRAFT: 'bg-[#f2f4f7] text-[#344054]', PUBLISHED: 'bg-[#e8f8ee] text-[#0b6b3a]', PAUSED: 'bg-[#fff4dc] text-[#8a5a00]', CLOSED: 'bg-[#eaf1ff] text-[#1d4ed8]', ARCHIVED: 'bg-[#eef0f4] text-[#667085]' };
+const STATUS_STYLE: Record<string, string> = { DRAFT: 'bg-[#f4efe6] text-[#232838]', PUBLISHED: 'bg-[#eaf5ef] text-[#1a6340]', PAUSED: 'bg-[#fbf6ec] text-[#6b4f24]', CLOSED: 'bg-[#fbf6ec] text-[#8a6630]', ARCHIVED: 'bg-[#f7f4ee] text-[#5d6474]' };
 const STATUS_LABEL: Record<string, string> = { DRAFT: 'Draft', PUBLISHED: 'Live', PAUSED: 'Paused', CLOSED: 'Closed', ARCHIVED: 'Archived' };
 const Chip = ({ status }: { status: string }) => <span className={`shrink-0 rounded-full px-2.5 py-1 text-[0.7rem] font-bold ${STATUS_STYLE[status] ?? STATUS_STYLE.DRAFT}`}>{STATUS_LABEL[status] ?? status}</span>;
 
@@ -99,41 +99,41 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
       <div className="flex flex-wrap items-center gap-2">
         {([['all', 'All'], ['live', 'Live'], ['draft', 'Drafts'], ['closed', 'Closed']] as const).map(([k, l]) => <button key={k} type="button" onClick={() => setFilter(k)} className={pill(filter === k)}>{l}</button>)}
       </div>
-      <p className="mt-3 text-[0.82rem] text-[#667085]">Votes are counted by the server and can never be edited or deleted — only voided with a reason. Every step is recorded.</p>
-      {error && !data && <p className="mt-4 rounded-2xl bg-[#fef3f2] p-4 text-sm text-[#b42318]">{error}</p>}
+      <p className="mt-3 text-[0.82rem] text-[#5d6474]">Votes are counted by the server and can never be edited or deleted — only voided with a reason. Every step is recorded.</p>
+      {error && !data && <p className="mt-4 rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{error}</p>}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <button type="button" onClick={onNew} data-testid="voting-admin-new" className="group flex min-h-[15rem] flex-col items-center justify-center rounded-[22px] border-2 border-dashed border-[#d0d5dd] bg-white p-6 text-center transition hover:border-[#ff2d78] active:scale-[0.99]">
-          <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#ff2d78] to-[#ff7a59] text-3xl text-white shadow-[0_12px_26px_-12px_rgba(255,45,120,0.9)] transition group-hover:scale-105">+</span>
+        <button type="button" onClick={onNew} data-testid="voting-admin-new" className="group flex min-h-[15rem] flex-col items-center justify-center rounded-[22px] border-2 border-dashed border-[#d8d0c2] bg-white p-6 text-center transition hover:border-[#d4b07a] active:scale-[0.99]">
+          <span className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b42318] text-3xl text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition group-hover:scale-105">+</span>
           <span className={`mt-3 text-[1rem] font-bold ${INK}`}>New campaign</span>
-          <span className="mt-1 text-[0.8rem] text-[#667085]">Awards, talent shows, community choice…</span>
+          <span className="mt-1 text-[0.8rem] text-[#5d6474]">Awards, talent shows, community choice…</span>
         </button>
-        {!data && [0, 1].map((i) => <div key={i} className="min-h-[15rem] animate-pulse rounded-[22px] bg-[#f2f4f7]" />)}
+        {!data && [0, 1].map((i) => <div key={i} className="min-h-[15rem] animate-pulse rounded-[22px] bg-[#f4efe6]" />)}
         {items.map((r, i) => (
           <button key={r.id} type="button" onClick={() => onOpen(r.id)} data-testid="voting-admin-row" style={{ animation: `vaRise .3s ${i * 0.04}s both ease-out` }} className="overflow-hidden rounded-[22px] bg-white text-left shadow-[0_12px_30px_-22px_rgba(16,24,40,0.6)] ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.99]">
-            <div className="relative aspect-[16/8] bg-gradient-to-br from-[#111521] to-[#28456f]">
+            <div className="relative aspect-[16/8] bg-gradient-to-br from-[#111521] to-[#6b4f24]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳️</span>}
               <span className="absolute left-3 top-3"><Chip status={r.status} /></span>
-              {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#c9a24a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">★ Featured</span>}
+              {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#d4b07a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">★ Featured</span>}
             </div>
             <div className="p-4">
               <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#a87d45]">{r.category}{r.country ? ` · ${r.country.name}` : ' · Worldwide'}</p>
               <p className={`mt-0.5 line-clamp-2 text-[1rem] font-bold leading-snug ${INK}`}>{r.title}</p>
-              <p className="mt-0.5 truncate text-[0.8rem] text-[#667085]">{r.organiserName}</p>
+              <p className="mt-0.5 truncate text-[0.8rem] text-[#5d6474]">{r.organiserName}</p>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
                 <Stat n={r.candidates} label="candidates" />
                 <Stat n={r.votes} label="votes" />
-                <span className="rounded-xl bg-[#f9fafb] px-1 py-1.5"><span className={`block text-[0.78rem] font-bold ${INK}`}>{r.resultsPublishedAt ? 'Published' : r.verifiedAt ? 'Verified' : r.phase === 'UPCOMING' ? 'Opens' : r.phase === 'CLOSED' ? 'Closed' : 'Closes'}</span><span className="block truncate text-[0.66rem] text-[#667085]">{r.resultsPublishedAt || r.verifiedAt ? 'results' : when(r.phase === 'UPCOMING' ? r.opensAt : r.closesAt)}</span></span>
+                <span className="rounded-xl bg-[#fbf9f5] px-1 py-1.5"><span className={`block text-[0.78rem] font-bold ${INK}`}>{r.resultsPublishedAt ? 'Published' : r.verifiedAt ? 'Verified' : r.phase === 'UPCOMING' ? 'Opens' : r.phase === 'CLOSED' ? 'Closed' : 'Closes'}</span><span className="block truncate text-[0.66rem] text-[#5d6474]">{r.resultsPublishedAt || r.verifiedAt ? 'results' : when(r.phase === 'UPCOMING' ? r.opensAt : r.closesAt)}</span></span>
               </div>
             </div>
           </button>
         ))}
       </div>
-      {data && !items.length && filter !== 'all' && <p className="mt-6 text-center text-sm text-[#667085]">Nothing here yet.</p>}
+      {data && !items.length && filter !== 'all' && <p className="mt-6 text-center text-sm text-[#5d6474]">Nothing here yet.</p>}
     </div>
   );
 }
-const Stat = ({ n, label }: { n: number; label: string }) => <span className="rounded-xl bg-[#f9fafb] px-1 py-1.5"><span className={`block text-[1rem] font-extrabold leading-tight ${INK}`}>{n}</span><span className="block text-[0.66rem] text-[#667085]">{label}</span></span>;
+const Stat = ({ n, label }: { n: number; label: string }) => <span className="rounded-xl bg-[#fbf9f5] px-1 py-1.5"><span className={`block text-[1rem] font-extrabold leading-tight ${INK}`}>{n}</span><span className="block text-[0.66rem] text-[#5d6474]">{label}</span></span>;
 
 /* ---------------------------------------------------------------- canvas */
 
@@ -191,7 +191,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
   return (
     <div className="-mx-4 -mt-4 bg-white pb-28 md:mx-0 md:mt-0 md:overflow-hidden md:rounded-[22px] md:shadow-[0_20px_50px_-30px_rgba(16,24,40,0.5)]" data-testid="voting-admin-canvas">
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
-      <button type="button" onClick={() => fileRef.current?.click()} data-testid="voting-admin-cover" className="relative block aspect-[16/8] w-full overflow-hidden bg-gradient-to-br from-[#111521] via-[#1d3b66] to-[#ff2d78]/70 text-left">
+      <button type="button" onClick={() => fileRef.current?.click()} data-testid="voting-admin-cover" className="relative block aspect-[16/8] w-full overflow-hidden bg-gradient-to-br from-[#111521] via-[#6b4f24] to-[#b38a52]/70 text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {d.coverImage ? <img src={d.coverImage} alt="" className="h-full w-full object-cover" /> : (
           <span className="grid h-full place-items-center text-center text-white"><span><span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white/15 text-2xl backdrop-blur" aria-hidden>📷</span><span className="mt-2 block text-[0.9rem] font-semibold">Add a cover photo</span><span className="block text-[0.75rem] text-white/70">It shows on cards and share previews</span></span></span>
@@ -201,14 +201,14 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
       </button>
 
       <div className="mx-auto max-w-2xl px-5 pt-5">
-        <button type="button" onClick={() => setSheet('category')} className="inline-flex h-8 items-center gap-1 rounded-full bg-[#f6efe0] px-3 text-[0.76rem] font-bold text-[#8a6420]">🏷️ {d.category} <span aria-hidden>▾</span></button>
-        <AutoText refEl={titleRef} value={d.title} onChange={(v) => patch({ title: v })} placeholder="Campaign title" maxLength={160} ariaLabel="Title" testId="voting-admin-title" className={`mt-2 block w-full resize-none bg-transparent text-[1.7rem] font-extrabold leading-tight tracking-tight outline-none placeholder:text-[#c0c5cf] ${INK}`} />
-        <div className="mt-1 flex items-start gap-1.5 text-[0.95rem] text-[#667085]"><span className="pt-[1px]">by</span>
-          <AutoText refEl={orgRef} value={d.organiserName} onChange={(v) => patch({ organiserName: v })} placeholder="Organising institution" maxLength={160} ariaLabel="Organiser" testId="voting-admin-organiser" className={`block w-full resize-none bg-transparent font-semibold outline-none placeholder:text-[#c0c5cf] ${INK}`} />
+        <button type="button" onClick={() => setSheet('category')} className="inline-flex h-8 items-center gap-1 rounded-full bg-[#fbf6ec] px-3 text-[0.76rem] font-bold text-[#8a6630]">🏷️ {d.category} <span aria-hidden>▾</span></button>
+        <AutoText refEl={titleRef} value={d.title} onChange={(v) => patch({ title: v })} placeholder="Campaign title" maxLength={160} ariaLabel="Title" testId="voting-admin-title" className={`mt-2 block w-full resize-none bg-transparent text-[1.7rem] font-extrabold leading-tight tracking-tight outline-none placeholder:text-[#d8d0c2] ${INK}`} />
+        <div className="mt-1 flex items-start gap-1.5 text-[0.95rem] text-[#5d6474]"><span className="pt-[1px]">by</span>
+          <AutoText refEl={orgRef} value={d.organiserName} onChange={(v) => patch({ organiserName: v })} placeholder="Organising institution" maxLength={160} ariaLabel="Organiser" testId="voting-admin-organiser" className={`block w-full resize-none bg-transparent font-semibold outline-none placeholder:text-[#d8d0c2] ${INK}`} />
         </div>
-        <AutoText refEl={sumRef} value={d.summary} onChange={(v) => patch({ summary: v })} placeholder="One line for cards and share previews (optional)" maxLength={300} ariaLabel="Summary" testId="voting-admin-summary" className="mt-3 block w-full resize-none bg-transparent text-[1rem] leading-relaxed text-[#475467] outline-none placeholder:text-[#c0c5cf]" />
+        <AutoText refEl={sumRef} value={d.summary} onChange={(v) => patch({ summary: v })} placeholder="One line for cards and share previews (optional)" maxLength={300} ariaLabel="Summary" testId="voting-admin-summary" className="mt-3 block w-full resize-none bg-transparent text-[1rem] leading-relaxed text-[#5d6474] outline-none placeholder:text-[#d8d0c2]" />
 
-        <ul className="mt-4 divide-y divide-[#f2f4f7] border-y border-[#f2f4f7]">
+        <ul className="mt-4 divide-y divide-[#f4efe6] border-y border-[#f4efe6]">
           <Row icon="🗓️" title={`${whenLong(d.openDate, d.openTime)} → ${whenLong(d.closeDate, d.closeTime)}`} sub={days > 0 ? `Open for ${days} day${days === 1 ? '' : 's'}` : 'Closing time must be after opening'} onClick={() => setSheet('when')} testId="voting-admin-row-when" />
           <Row icon={rule.icon} title={d.voteRule === 'ALLOWANCE' ? `${d.allowance} votes ${d.allowanceDaily ? 'per day' : 'per member'}` : rule.title} sub={rule.text} onClick={() => setSheet('rule')} testId="voting-admin-row-rule" />
           <Row icon="🪪" title={[d.eligibleCountryId ? `Members in ${cName(d.eligibleCountryId) ?? '…'}` : 'Members anywhere', d.minAge ? `${d.minAge}+` : null].filter(Boolean).join(' · ')} sub="Who can vote — checked by the server" onClick={() => setSheet('who')} testId="voting-admin-row-who" />
@@ -218,13 +218,13 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
           <Row icon="🌍" title={d.countryId ? `Listed in ${cName(d.countryId) ?? '…'}` : 'Listed worldwide'} sub="Where it appears in Explore → Voting" onClick={() => setSheet('where')} />
         </ul>
         <div className="py-2"><Toggle on={d.featured} onChange={(v) => patch({ featured: v })} label="★ Feature it" hint="Shown first in Explore → Voting" /></div>
-        <p className="mt-2 rounded-2xl bg-[#f9fafb] px-4 py-3 text-[0.78rem] leading-relaxed text-[#667085]">The voting rule and who can vote lock once the first vote is cast. Don’t present the campaign as an official or legally binding election unless the organiser has that authority.</p>
+        <p className="mt-2 rounded-2xl bg-[#fbf9f5] px-4 py-3 text-[0.78rem] leading-relaxed text-[#5d6474]">The voting rule and who can vote lock once the first vote is cast. Don’t present the campaign as an official or legally binding election unless the organiser has that authority.</p>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#f2f4f7] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:sticky">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#f4efe6] bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:sticky">
         <div className="mx-auto flex max-w-2xl gap-2">
-          <button type="button" onClick={onCancel} className="h-12 rounded-full px-5 text-[0.92rem] font-semibold text-[#344054] hover:bg-[#f2f4f7]">Cancel</button>
-          <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save" className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#ff2d78] to-[#ff5c8f] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(255,45,120,0.9)] transition active:scale-[0.98] disabled:opacity-60">{busy ? 'Saving…' : d.id ? 'Save changes' : 'Create draft'}</button>
+          <button type="button" onClick={onCancel} className="h-12 rounded-full px-5 text-[0.92rem] font-semibold text-[#232838] hover:bg-[#f4efe6]">Cancel</button>
+          <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save" className="h-12 flex-1 rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition active:scale-[0.98] disabled:opacity-60">{busy ? 'Saving…' : d.id ? 'Save changes' : 'Create draft'}</button>
         </div>
       </div>
 
@@ -233,7 +233,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
         <Sheet title="How voting works" onClose={() => setSheet(null)}>
           <Choices value={d.voteRule} options={RULES} onPick={(k) => patch({ voteRule: k })} testId="voting-admin-rule" />
           {d.voteRule === 'ALLOWANCE' && (
-            <div className="mt-4 rounded-2xl bg-[#f9fafb] p-4">
+            <div className="mt-4 rounded-2xl bg-[#fbf9f5] p-4">
               <p className={`text-[0.88rem] font-semibold ${INK}`}>Votes per member</p>
               <div className="mt-2 flex items-center gap-3">
                 <button type="button" onClick={() => patch({ allowance: Math.max(1, d.allowance - 1) })} className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-xl shadow-sm ring-1 ring-black/5" aria-label="Fewer">−</button>
@@ -248,14 +248,14 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
       )}
       {sheet === 'who' && (
         <Sheet title="Who can vote" onClose={() => setSheet(null)}>
-          <p className="text-[0.82rem] text-[#667085]">A signed-in account is always required. The member’s profile country and date of birth decide eligibility.</p>
+          <p className="text-[0.82rem] text-[#5d6474]">A signed-in account is always required. The member’s profile country and date of birth decide eligibility.</p>
           <p className={`mt-4 text-[0.88rem] font-semibold ${INK}`}>Age</p>
           <div className="mt-2 flex flex-wrap gap-1.5">{AGES.map(([v, l]) => <button key={l} type="button" onClick={() => patch({ minAge: v })} className={pill(d.minAge === v)}>{l}</button>)}</div>
           <p className={`mt-5 text-[0.88rem] font-semibold ${INK}`}>Country</p>
           <CountryPicker countries={countries} value={d.eligibleCountryId} onPick={(id) => patch({ eligibleCountryId: id })} anyLabel="Members anywhere" />
         </Sheet>
       )}
-      {sheet === 'results' && <Sheet title="When results show" onClose={() => setSheet(null)}><Choices value={d.resultsVisibility} options={VIS} onPick={(k) => patch({ resultsVisibility: k })} testId="voting-admin-vis" /><p className="mt-3 text-[0.78rem] text-[#667085]">Final results always come from the verified count, whatever you choose here.</p></Sheet>}
+      {sheet === 'results' && <Sheet title="When results show" onClose={() => setSheet(null)}><Choices value={d.resultsVisibility} options={VIS} onPick={(k) => patch({ resultsVisibility: k })} testId="voting-admin-vis" /><p className="mt-3 text-[0.78rem] text-[#5d6474]">Final results always come from the verified count, whatever you choose here.</p></Sheet>}
       {sheet === 'story' && <TextSheet title="About this campaign" value={d.description} min={20} max={8000} placeholder="What is this campaign, why it matters, how nominees were chosen…" onChange={(v) => patch({ description: v })} onClose={() => setSheet(null)} testId="voting-admin-description" />}
       {sheet === 'rules' && <TextSheet title="Voting rules" value={d.rules} min={10} max={8000} placeholder="e.g. One vote per account. Votes from fake or duplicate accounts are voided. Results are verified before they are published." onChange={(v) => patch({ rules: v })} onClose={() => setSheet(null)} testId="voting-admin-rules" />}
       {sheet === 'where' && <Sheet title="Where it’s listed" onClose={() => setSheet(null)}><CountryPicker countries={countries} value={d.countryId} onPick={(id) => patch({ countryId: id })} anyLabel="Worldwide" /></Sheet>}
@@ -290,7 +290,7 @@ function TextSheet({ title, value, onChange, onClose, placeholder, min, max, tes
   return (
     <Sheet title={title} onClose={onClose}>
       <textarea autoFocus value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} maxLength={max} data-testid={testId} className={`${textarea} min-h-[14rem] text-[0.98rem] leading-relaxed`} />
-      <p className={`mt-1.5 text-right text-[0.75rem] ${n < min ? 'text-[#b54708]' : 'text-[#98a2b3]'}`}>{n < min ? `${min - n} more characters needed` : `${value.length} / ${max}`}</p>
+      <p className={`mt-1.5 text-right text-[0.75rem] ${n < min ? 'text-[#8a6630]' : 'text-[#8d93a1]'}`}>{n < min ? `${min - n} more characters needed` : `${value.length} / ${max}`}</p>
     </Sheet>
   );
 }
@@ -305,10 +305,10 @@ function WhenSheet({ d, patch, onClose }: { d: Draft; patch: (p: Partial<Draft>)
     <Sheet title="When voting runs" onClose={onClose}>
       <div className="grid grid-cols-2 gap-2">
         {(['open', 'close'] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setSide(k)} className={`rounded-2xl p-3 text-left ring-1 transition ${side === k ? 'bg-[#111521] text-white ring-[#111521]' : 'bg-white ring-[#eaecf0]'}`}>
-            <span className={`block text-[0.7rem] font-bold uppercase tracking-wide ${side === k ? 'text-white/70' : 'text-[#98a2b3]'}`}>{k === 'open' ? 'Opens' : 'Closes'}</span>
+          <button key={k} type="button" onClick={() => setSide(k)} className={`rounded-2xl p-3 text-left ring-1 transition ${side === k ? 'bg-[#111521] text-white ring-[#111521]' : 'bg-white ring-[#e9e4da]'}`}>
+            <span className={`block text-[0.7rem] font-bold uppercase tracking-wide ${side === k ? 'text-white/70' : 'text-[#8d93a1]'}`}>{k === 'open' ? 'Opens' : 'Closes'}</span>
             <span className="block text-[0.92rem] font-bold">{nice(k === 'open' ? d.openDate : d.closeDate)}</span>
-            <span className={`block text-[0.8rem] ${side === k ? 'text-white/80' : 'text-[#667085]'}`}>{k === 'open' ? d.openTime : d.closeTime}</span>
+            <span className={`block text-[0.8rem] ${side === k ? 'text-white/80' : 'text-[#5d6474]'}`}>{k === 'open' ? d.openTime : d.closeTime}</span>
           </button>
         ))}
       </div>
@@ -319,8 +319,8 @@ function WhenSheet({ d, patch, onClose }: { d: Draft; patch: (p: Partial<Draft>)
       <div className="mt-2"><DayStrip value={date} onPick={setDate} from={side === 'close' ? d.openDate : undefined} label={side === 'open' ? 'Opening day' : 'Closing day'} /></div>
       <p className={`mt-4 text-[0.85rem] font-semibold ${INK}`}>Time</p>
       <div className="mt-2 flex flex-wrap gap-1.5">{[...new Set([...TIMES, time])].sort().map((t) => <button key={t} type="button" onClick={() => setTime(t)} className={pill(time === t)}>{t}</button>)}</div>
-      <label className="mt-3 flex items-center gap-2 text-[0.8rem] text-[#667085]">Exact time <input type="time" value={time} onChange={(e) => e.target.value && setTime(e.target.value)} className="h-10 rounded-xl border border-[#e4e7ec] px-2 text-[0.9rem] text-[#101828]" /></label>
-      <p className="mt-3 text-[0.75rem] text-[#98a2b3]">Times are in your device’s time zone.</p>
+      <label className="mt-3 flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Exact time <input type="time" value={time} onChange={(e) => e.target.value && setTime(e.target.value)} className="h-10 rounded-xl border border-[#e9e4da] px-2 text-[0.9rem] text-[#0b0e16]" /></label>
+      <p className="mt-3 text-[0.75rem] text-[#8d93a1]">Times are in your device’s time zone.</p>
     </Sheet>
   );
 }
@@ -341,7 +341,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
     setBusy(true);
     try { await fn(); toast(ok); await reload(); } catch (e) { toast(fail(e), 'bad'); } finally { setBusy(false); }
   };
-  if (!data) return error ? <p className="rounded-2xl bg-[#fef3f2] p-4 text-sm text-[#b42318]">{error}</p> : <div className="h-72 animate-pulse rounded-[22px] bg-[#f2f4f7]" />;
+  if (!data) return error ? <p className="rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{error}</p> : <div className="h-72 animate-pulse rounded-[22px] bg-[#f4efe6]" />;
 
   const c = data.campaign;
   const step = c.resultsPublishedAt ? 4 : c.verifiedAt ? 3 : c.phase === 'CLOSED' || c.status === 'CLOSED' ? 2 : c.status === 'DRAFT' ? 0 : 1;
@@ -381,7 +381,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
               {c.status !== 'ARCHIVED' && !c.resultsPublishedAt && <button type="button" onClick={() => onEdit(c)} data-testid="voting-admin-edit" className="inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#111521]">Edit</button>}
             </span>
           </div>
-          <p className="mt-8 text-[0.72rem] font-bold uppercase tracking-wide text-[#e4c77f]">{c.category} · {c.organiserName}</p>
+          <p className="mt-8 text-[0.72rem] font-bold uppercase tracking-wide text-[#8a6630]">{c.category} · {c.organiserName}</p>
           <h2 className="mt-1 text-[1.6rem] font-extrabold leading-tight">{c.title}</h2>
           <p className="mt-1 text-[0.82rem] text-white/70">{when(c.opensAt)} → {when(c.closesAt)}</p>
           <div className="mt-4 grid grid-cols-3 gap-2">
@@ -394,17 +394,17 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
         <ol className="no-scrollbar mt-4 flex gap-1 overflow-x-auto" aria-label="Progress">
           {STEPS.map(([k, l], i) => (
             <li key={k} className="flex min-w-[4.5rem] flex-1 flex-col items-center gap-1.5">
-              <span className={`h-1.5 w-full rounded-full ${i <= step ? 'bg-gradient-to-r from-[#ff2d78] to-[#ff7a59]' : 'bg-[#eaecf0]'}`} />
-              <span className={`text-[0.7rem] font-semibold ${i === step ? 'text-[#ff2d78]' : i < step ? INK : 'text-[#98a2b3]'}`}>{l}</span>
+              <span className={`h-1.5 w-full rounded-full ${i <= step ? 'bg-gradient-to-r from-[#e3c891] to-[#b42318]' : 'bg-[#e9e4da]'}`} />
+              <span className={`text-[0.7rem] font-semibold ${i === step ? 'text-[#8a6630]' : i < step ? INK : 'text-[#8d93a1]'}`}>{l}</span>
             </li>
           ))}
         </ol>
 
         {next && (
           <div className="mt-4 rounded-[22px] bg-white p-4 shadow-[0_12px_30px_-22px_rgba(16,24,40,0.6)] ring-1 ring-black/5" style={{ animation: 'vaRise .3s ease-out' }}>
-            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#98a2b3]">Next step</p>
-            <p className="mt-1 text-[0.85rem] text-[#475467]">{next.hint}</p>
-            <button type="button" onClick={next.go} disabled={busy || next.disabled} data-testid={next.testId} className="mt-3 h-12 w-full rounded-full bg-gradient-to-r from-[#ff2d78] to-[#ff5c8f] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(255,45,120,0.9)] transition active:scale-[0.98] disabled:opacity-50">{busy ? 'Working…' : next.label}</button>
+            <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">Next step</p>
+            <p className="mt-1 text-[0.85rem] text-[#5d6474]">{next.hint}</p>
+            <button type="button" onClick={next.go} disabled={busy || next.disabled} data-testid={next.testId} className="mt-3 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[0.98rem] font-bold text-white shadow-[0_12px_26px_-12px_rgba(212,176,122,0.9)] transition active:scale-[0.98] disabled:opacity-50">{busy ? 'Working…' : next.label}</button>
           </div>
         )}
         <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -415,30 +415,30 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
           {['DRAFT', 'CLOSED'].includes(c.status) && <button type="button" className={pill(false)} onClick={() => status('archive', 'Archive this campaign? It is kept with all its records but hidden.', 'Archived.')}>🗄 Archive</button>}
         </div>
 
-        <div className="mt-5 flex gap-5 border-b border-[#eaecf0]" role="tablist">
+        <div className="mt-5 flex gap-5 border-b border-[#e9e4da]" role="tablist">
           {([['candidates', `Candidates · ${data.candidates.length}`], ['results', 'Results'], ['activity', 'Audit trail']] as const).map(([k, l]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px h-10 border-b-2 text-[0.88rem] font-bold ${tab === k ? 'border-[#ff2d78] text-[#101828]' : 'border-transparent text-[#667085]'}`}>{l}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px h-10 border-b-2 text-[0.88rem] font-bold ${tab === k ? 'border-[#d4b07a] text-[#0b0e16]' : 'border-transparent text-[#5d6474]'}`}>{l}</button>
           ))}
         </div>
 
         {tab === 'candidates' && (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {c.phase !== 'CLOSED' && !c.resultsPublishedAt && (
-              <button type="button" onClick={() => setCand('new')} data-testid="voting-admin-add-candidate" className="flex min-h-[11rem] flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-[#d0d5dd] p-4 text-center transition hover:border-[#ff2d78] active:scale-[0.98]">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-[#fff0f5] text-2xl text-[#ff2d78]">+</span>
+              <button type="button" onClick={() => setCand('new')} data-testid="voting-admin-add-candidate" className="flex min-h-[11rem] flex-col items-center justify-center rounded-[20px] border-2 border-dashed border-[#d8d0c2] p-4 text-center transition hover:border-[#d4b07a] active:scale-[0.98]">
+                <span className="grid h-12 w-12 place-items-center rounded-full bg-[#fbf6ec] text-2xl text-[#8a6630]">+</span>
                 <span className={`mt-2 text-[0.88rem] font-bold ${INK}`}>Add candidate</span>
               </button>
             )}
             {data.candidates.map((x, i) => (
               <button key={x.id} type="button" onClick={() => setCand(x)} data-testid="voting-admin-candidate" style={{ animation: `vaRise .28s ${i * 0.03}s both ease-out` }} className={`relative overflow-hidden rounded-[20px] bg-white p-3 text-left shadow-[0_10px_24px_-20px_rgba(16,24,40,0.7)] ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.98] ${x.status === 'WITHDRAWN' ? 'opacity-55' : ''}`}>
-                <span className="relative mx-auto block aspect-square w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#f2f4f7] to-[#e4e7ec]">
+                <span className="relative mx-auto block aspect-square w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#f4efe6] to-[#e9e4da]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {x.photo ? <img src={x.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl font-extrabold text-[#98a2b3]">{x.name.slice(0, 1)}</span>}
+                  {x.photo ? <img src={x.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl font-extrabold text-[#8d93a1]">{x.name.slice(0, 1)}</span>}
                   <span className="absolute left-2 top-2 rounded-full bg-[#111521] px-2 py-0.5 text-[0.7rem] font-bold text-white">#{x.number}</span>
                   {x.status === 'WITHDRAWN' && <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/90 py-0.5 text-center text-[0.68rem] font-bold text-[#b42318]">Withdrawn</span>}
                 </span>
                 <span className={`mt-2 block truncate text-[0.9rem] font-bold ${INK}`}>{x.name}</span>
-                <span className="block truncate text-[0.72rem] text-[#667085]">{x.category || 'No category'} · {x.votes} vote{x.votes === 1 ? '' : 's'}</span>
+                <span className="block truncate text-[0.72rem] text-[#5d6474]">{x.category || 'No category'} · {x.votes} vote{x.votes === 1 ? '' : 's'}</span>
               </button>
             ))}
           </div>
@@ -446,15 +446,15 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
 
         {tab === 'results' && (
           <div className="mt-4 space-y-2.5">
-            <p className="text-[0.8rem] text-[#667085]">Counted from stored votes only · public visibility: {VIS.find((v) => v.key === c.resultsVisibility)?.title.toLowerCase()}.</p>
-            {data.verified && <p className="rounded-2xl bg-[#ecfdf3] px-4 py-2.5 text-[0.84rem] font-semibold text-[#067647]">✅ Verified {when(data.verified.at)} · {data.verified.total} votes{c.resultsPublishedAt ? ` · published ${when(c.resultsPublishedAt)}` : ''}</p>}
-            {data.changedSinceVerified && <p className="rounded-2xl bg-[#fef3f2] px-4 py-2.5 text-[0.84rem] font-semibold text-[#b42318]">Votes changed after verification — verify again before publishing.</p>}
+            <p className="text-[0.8rem] text-[#5d6474]">Counted from stored votes only · public visibility: {VIS.find((v) => v.key === c.resultsVisibility)?.title.toLowerCase()}.</p>
+            {data.verified && <p className="rounded-2xl bg-[#eaf5ef] px-4 py-2.5 text-[0.84rem] font-semibold text-[#1a6340]">✅ Verified {when(data.verified.at)} · {data.verified.total} votes{c.resultsPublishedAt ? ` · published ${when(c.resultsPublishedAt)}` : ''}</p>}
+            {data.changedSinceVerified && <p className="rounded-2xl bg-[#fdf0ee] px-4 py-2.5 text-[0.84rem] font-semibold text-[#b42318]">Votes changed after verification — verify again before publishing.</p>}
             {ranked.map((x, i) => (
               <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5">
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.8rem] font-extrabold ${i === 0 && x.votes > 0 ? 'bg-[#c9a24a] text-[#111521]' : 'bg-[#f2f4f7] text-[#475467]'}`}>{i + 1}</span>
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.8rem] font-extrabold ${i === 0 && x.votes > 0 ? 'bg-[#d4b07a] text-[#111521]' : 'bg-[#f4efe6] text-[#5d6474]'}`}>{i + 1}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={`block truncate text-[0.9rem] font-bold ${INK}`}>{x.name} <span className="font-normal text-[#98a2b3]">#{x.number}</span></span>
-                  <span className="mt-1 block h-2 overflow-hidden rounded-full bg-[#f2f4f7]"><span className="block h-full rounded-full bg-gradient-to-r from-[#ff2d78] to-[#ff7a59] transition-all duration-700" style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></span>
+                  <span className={`block truncate text-[0.9rem] font-bold ${INK}`}>{x.name} <span className="font-normal text-[#8d93a1]">#{x.number}</span></span>
+                  <span className="mt-1 block h-2 overflow-hidden rounded-full bg-[#f4efe6]"><span className="block h-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b42318] transition-all duration-700" style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></span>
                 </span>
                 <span className={`w-12 shrink-0 text-right text-[0.95rem] font-extrabold ${INK}`}>{x.votes}</span>
               </div>
@@ -463,14 +463,14 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
         )}
 
         {tab === 'activity' && (
-          <ol className="mt-4 border-l-2 border-[#eaecf0] pl-4">
+          <ol className="mt-4 border-l-2 border-[#e9e4da] pl-4">
             {data.audit.map((a) => (
               <li key={a.id} className="relative pb-4">
-                <span className="absolute -left-[1.45rem] top-1 h-3 w-3 rounded-full bg-white ring-2 ring-[#ff2d78]" aria-hidden />
+                <span className="absolute -left-[1.45rem] top-1 h-3 w-3 rounded-full bg-white ring-2 ring-[#d4b07a]" aria-hidden />
                 <p className={`text-[0.86rem] font-semibold ${INK}`}>{a.action.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (m) => m.toUpperCase())}</p>
-                <p className="text-[0.75rem] text-[#667085]">{a.by} · {when(a.at)}</p>
-                {a.detail?.reason && <p className="mt-1 rounded-xl bg-[#f9fafb] px-3 py-1.5 text-[0.78rem] text-[#475467]">“{a.detail.reason}”</p>}
-                {a.action.startsWith('RESULTS_') && a.detail?.counts && <p className="mt-1 text-[0.75rem] text-[#475467]">{a.detail.total} votes · {Object.entries(a.detail.counts).map(([k, v]) => `${nameOf(k)} ${v}`).join(' · ')}</p>}
+                <p className="text-[0.75rem] text-[#5d6474]">{a.by} · {when(a.at)}</p>
+                {a.detail?.reason && <p className="mt-1 rounded-xl bg-[#fbf9f5] px-3 py-1.5 text-[0.78rem] text-[#5d6474]">“{a.detail.reason}”</p>}
+                {a.action.startsWith('RESULTS_') && a.detail?.counts && <p className="mt-1 text-[0.75rem] text-[#5d6474]">{a.detail.total} votes · {Object.entries(a.detail.counts).map(([k, v]) => `${nameOf(k)} ${v}`).join(' · ')}</p>}
               </li>
             ))}
           </ol>
@@ -481,14 +481,14 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
 
       {sus && (
         <Sheet title="Suspicious activity" onClose={() => setSus(null)}>
-          <p className="text-[0.8rem] text-[#667085]">{sus.note} Nothing is voided automatically.</p>
-          <div className="mt-3 rounded-2xl bg-[#f9fafb] p-3 text-[0.86rem]"><strong>{sus.newAccountVoters}</strong> voter(s) cast their first vote within a day of signing up.</div>
-          {!sus.groups.length && <p className="mt-4 text-center text-[0.9rem] text-[#667085]">🛡️ No shared-device clusters found.</p>}
+          <p className="text-[0.8rem] text-[#5d6474]">{sus.note} Nothing is voided automatically.</p>
+          <div className="mt-3 rounded-2xl bg-[#fbf9f5] p-3 text-[0.86rem]"><strong>{sus.newAccountVoters}</strong> voter(s) cast their first vote within a day of signing up.</div>
+          {!sus.groups.length && <p className="mt-4 text-center text-[0.9rem] text-[#5d6474]">🛡️ No shared-device clusters found.</p>}
           {sus.groups.map((g) => (
-            <div key={g.fingerprint} className="mt-3 rounded-2xl p-3 ring-1 ring-[#fedf89]">
+            <div key={g.fingerprint} className="mt-3 rounded-2xl p-3 ring-1 ring-[#d4b07a]">
               <p className={`text-[0.9rem] font-bold ${INK}`}>{g.votes} votes · {g.accounts} account{g.accounts === 1 ? '' : 's'}</p>
-              <p className="text-[0.75rem] text-[#667085]">Device {g.fingerprint}… · {when(g.first)} – {when(g.last)}</p>
-              {!c.resultsPublishedAt && <button type="button" onClick={() => voidVotes(g.voteIds)} className="mt-2 h-10 rounded-full bg-[#fef3f2] px-4 text-[0.82rem] font-bold text-[#b42318]">Void these votes…</button>}
+              <p className="text-[0.75rem] text-[#5d6474]">Device {g.fingerprint}… · {when(g.first)} – {when(g.last)}</p>
+              {!c.resultsPublishedAt && <button type="button" onClick={() => voidVotes(g.voteIds)} className="mt-2 h-10 rounded-full bg-[#fdf0ee] px-4 text-[0.82rem] font-bold text-[#b42318]">Void these votes…</button>}
             </div>
           ))}
         </Sheet>
@@ -531,29 +531,29 @@ function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked,
     <Sheet title={candidate ? 'Candidate' : 'New candidate'} onClose={onClose} footer={
       <div className="flex gap-2">
         {candidate && !locked && (candidate.status === 'ACTIVE'
-          ? <button type="button" onClick={() => act('withdraw')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] hover:bg-[#fef3f2]">Withdraw</button>
-          : <button type="button" onClick={() => act('restore')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#067647] hover:bg-[#ecfdf3]">Restore</button>)}
-        {candidate && !locked && candidate.votes === 0 && <button type="button" onClick={() => act('remove')} disabled={busy} className="h-12 rounded-full px-3 text-[0.85rem] font-semibold text-[#667085] hover:bg-[#f2f4f7]">Remove</button>}
+          ? <button type="button" onClick={() => act('withdraw')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] hover:bg-[#fdf0ee]">Withdraw</button>
+          : <button type="button" onClick={() => act('restore')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#1a6340] hover:bg-[#eaf5ef]">Restore</button>)}
+        {candidate && !locked && candidate.votes === 0 && <button type="button" onClick={() => act('remove')} disabled={busy} className="h-12 rounded-full px-3 text-[0.85rem] font-semibold text-[#5d6474] hover:bg-[#f4efe6]">Remove</button>}
         {!locked && <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save-candidate" className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : candidate ? 'Save' : 'Add candidate'}</button>}
       </div>
     }>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = ''; }} />
       <div className="flex items-center gap-4">
-        <button type="button" onClick={() => fileRef.current?.click()} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#f2f4f7] to-[#e4e7ec]" aria-label="Photo">
+        <button type="button" onClick={() => fileRef.current?.click()} className="relative h-24 w-24 shrink-0 overflow-hidden rounded-[22px] bg-gradient-to-br from-[#f4efe6] to-[#e9e4da]" aria-label="Photo">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {f.photo ? <img src={f.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-center text-[0.72rem] font-semibold text-[#667085]"><span><span className="block text-2xl">📷</span>Photo</span></span>}
+          {f.photo ? <img src={f.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-center text-[0.72rem] font-semibold text-[#5d6474]"><span><span className="block text-2xl">📷</span>Photo</span></span>}
           {up && <CoverProgress cover={up} onRetry={() => lastFile.current && void upload(lastFile.current)} />}
         </button>
         <div className="min-w-0 flex-1">
           <label className="inline-flex items-center gap-1 rounded-full bg-[#111521] px-3 py-1 text-[0.8rem] font-bold text-white"># <input value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={12} aria-label="Number" data-testid="voting-admin-cand-number" className="w-12 bg-transparent outline-none" /></label>
-          <input autoFocus={!candidate} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} placeholder="Full name" aria-label="Name" data-testid="voting-admin-cand-name" className={`mt-2 block w-full bg-transparent text-[1.35rem] font-extrabold outline-none placeholder:text-[#c0c5cf] ${INK}`} />
+          <input autoFocus={!candidate} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} placeholder="Full name" aria-label="Name" data-testid="voting-admin-cand-name" className={`mt-2 block w-full bg-transparent text-[1.35rem] font-extrabold outline-none placeholder:text-[#d8d0c2] ${INK}`} />
         </div>
       </div>
       <p className={`mt-5 text-[0.85rem] font-semibold ${INK}`}>Category</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button type="button" onClick={() => setF({ ...f, category: '' })} className={pill(!f.category)}>None</button>
         {[...new Set([...categories, ...(f.category ? [f.category] : [])])].map((cat) => <button key={cat} type="button" onClick={() => setF({ ...f, category: cat })} className={pill(f.category === cat)}>{cat}</button>)}
-        <input value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && newCat.trim()) { setF({ ...f, category: newCat.trim() }); setNewCat(''); } }} onBlur={() => { if (newCat.trim()) { setF({ ...f, category: newCat.trim() }); setNewCat(''); } }} placeholder="+ New" maxLength={80} className="h-10 w-28 rounded-full bg-[#f2f4f7] px-3.5 text-[0.85rem] outline-none focus:ring-2 focus:ring-[#101828]/10" />
+        <input value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && newCat.trim()) { setF({ ...f, category: newCat.trim() }); setNewCat(''); } }} onBlur={() => { if (newCat.trim()) { setF({ ...f, category: newCat.trim() }); setNewCat(''); } }} placeholder="+ New" maxLength={80} className="h-10 w-28 rounded-full bg-[#f4efe6] px-3.5 text-[0.85rem] outline-none focus:ring-2 focus:ring-[#0b0e16]/10" />
       </div>
       <p className={`mt-5 text-[0.85rem] font-semibold ${INK}`}>Bio</p>
       <textarea value={f.bio} onChange={(e) => setF({ ...f, bio: e.target.value })} maxLength={2000} placeholder="A few lines about them" className={`${textarea} mt-2`} />
@@ -563,7 +563,7 @@ function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked,
           <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2">
             <input value={r.k} onChange={(e) => setF({ ...f, info: f.info.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)) })} placeholder="Label" maxLength={60} className={input} />
             <input value={r.v} onChange={(e) => setF({ ...f, info: f.info.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)) })} placeholder="Value" maxLength={300} className={input} />
-            <button type="button" onClick={() => setF({ ...f, info: f.info.filter((_, j) => j !== i) })} className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-[#98a2b3] hover:bg-[#f2f4f7]" aria-label="Remove">✕</button>
+            <button type="button" onClick={() => setF({ ...f, info: f.info.filter((_, j) => j !== i) })} className="grid h-12 w-12 shrink-0 place-items-center rounded-full text-[#8d93a1] hover:bg-[#f4efe6]" aria-label="Remove">✕</button>
           </div>
         ))}
         <div className="flex flex-wrap gap-1.5">

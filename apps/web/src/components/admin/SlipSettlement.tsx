@@ -23,7 +23,7 @@ type SPost = PPost & { history: HistoryRow[]; suggested: { REMOVE_LEG: string | 
 interface Data { awaiting: SPost[]; verified: SPost[]; active: number }
 
 const FINAL = ['WON', 'LOST', 'VOID'];
-const LEG_STATES = [['WON', 'Won', 'bg-[#16a34a]'], ['LOST', 'Lost', 'bg-[#e11d48]'], ['VOID', 'Void', 'bg-[#71717a]'], ['POSTPONED', 'Postponed', 'bg-[#d97706]'], ['UNDER_REVIEW', 'Under review', 'bg-[#d97706]']] as const;
+const LEG_STATES = [['WON', 'Won', 'bg-[#217a4d]'], ['LOST', 'Lost', 'bg-[#b42318]'], ['VOID', 'Void', 'bg-[#5d6474]'], ['POSTPONED', 'Postponed', 'bg-[#d4b07a]'], ['UNDER_REVIEW', 'Under review', 'bg-[#d4b07a]']] as const;
 const RULES = [['REMOVE_LEG', 'Void selection counts as odds 1.00 (bookmaker rule)'], ['SLIP_VOID', 'Any void selection makes the slip void'], ['MANUAL', 'Decide manually']] as const;
 const KIND_LABEL: Record<string, string> = { EXPIRED: 'Expired', SETTLE: 'Result set', APPROVE: 'Change approved', DISPUTE: 'Under review', CHANGE_REQUEST: 'Change requested', REJECT: 'Change rejected', VERIFY: 'Slip verified', REOPEN: 'Reopened', PROPOSE: 'Data proposal' };
 const errorText = (e: unknown, fallback: string) => (e instanceof ApiError ? e.message : fallback);
@@ -55,7 +55,7 @@ export function SlipSettlement() {
   return (
     <div className="space-y-4" data-testid="settlement">
       <div className="grid grid-cols-3 gap-2">
-        <div className="rounded-2xl bg-[#fffbeb] p-3 ring-1 ring-[#fde68a]"><span className="block text-2xl font-extrabold text-[#92400e]">{data.awaiting.length}</span><span className="text-xs font-semibold text-[#92400e]">Awaiting verification</span></div>
+        <div className="rounded-2xl bg-[#fbf6ec] p-3 ring-1 ring-[#d4b07a]"><span className="block text-2xl font-extrabold text-[#6b4f24]">{data.awaiting.length}</span><span className="text-xs font-semibold text-[#6b4f24]">Awaiting verification</span></div>
         <div className="rounded-2xl bg-white p-3 ring-1 ring-black/5"><span className="block text-2xl font-extrabold">{data.active}</span><span className="text-xs font-semibold text-ink-muted">Active slips</span></div>
         <div className="rounded-2xl bg-white p-3 ring-1 ring-black/5"><span className="block text-2xl font-extrabold">{data.verified.length}</span><span className="text-xs font-semibold text-ink-muted">Verified lately</span></div>
       </div>
@@ -105,13 +105,13 @@ function SettleSlip({ post, open, onToggle, onChanged, canConfirm }: { post: SPo
     } catch (e) { void tell(errorText(e, 'Could not confirm the slip.')); } finally { setBusy(false); }
   };
   return (
-    <li className="rounded-2xl bg-[#f8faf8] ring-1 ring-black/5" data-testid="settle-slip">
+    <li className="rounded-2xl bg-[#fbf9f5] ring-1 ring-black/5" data-testid="settle-slip">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-3 p-3 text-left" aria-expanded={open}>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-extrabold">{post.title}</span>
           <span className="block text-xs text-ink-muted">{post.validUntil ? `Expired ${when(post.validUntil)}` : 'All results in'} · {reviewed}/{legs.length || 1} reviewed{post.totalOdds ? ` · odds ${post.totalOdds.toFixed(2)}` : ''}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-[#fef3c7] px-2.5 py-1 text-[0.68rem] font-bold text-[#92400e]">Awaiting</span>
+        <span className="shrink-0 rounded-full bg-[#f6ecd6] px-2.5 py-1 text-[0.68rem] font-bold text-[#6b4f24]">Awaiting</span>
         <span aria-hidden className="text-ink-muted">{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -136,9 +136,9 @@ function SettleSlip({ post, open, onToggle, onChanged, canConfirm }: { post: SPo
             {legs.includes('VOID') && (
               <label className="mt-2 block text-xs font-semibold text-ink-muted">Void selections<Select className="field mt-1" aria-label="Void rule" value={rule} onChange={(e) => setRule(e.target.value)}>{RULES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</Select></label>
             )}
-            <p className="mt-2 text-sm">{!allDone ? <span className="text-[#92400e]">Mark every selection first ({legs.length - reviewed} left). Postponed and under-review selections keep the slip waiting.</span> : computed ? <>From the selections: <StatusChip status={computed} small /></> : legs.length ? 'Choose the result below.' : 'This slip has no selections listed: choose its result from the slip image.'}</p>
+            <p className="mt-2 text-sm">{!allDone ? <span className="text-[#6b4f24]">Mark every selection first ({legs.length - reviewed} left). Postponed and under-review selections keep the slip waiting.</span> : computed ? <>From the selections: <StatusChip status={computed} small /></> : legs.length ? 'Choose the result below.' : 'This slip has no selections listed: choose its result from the slip image.'}</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
-              {FINAL.map((o) => <button key={o} type="button" aria-pressed={manual === o} onClick={() => setManual(manual === o ? '' : o)} className={`${btn.small} ${manual === o ? '!border-[#222] !bg-[#222] !text-white' : ''}`}>{computed && o !== computed ? `Override: ${o}` : o}</button>)}
+              {FINAL.map((o) => <button key={o} type="button" aria-pressed={manual === o} onClick={() => setManual(manual === o ? '' : o)} className={`${btn.small} ${manual === o ? '!border-[#0b0e16] !bg-[#0b0e16] !text-white' : ''}`}>{computed && o !== computed ? `Override: ${o}` : o}</button>)}
             </div>
             <textarea className="field mt-2 min-h-14" placeholder={computed && manual && manual !== computed ? 'Why the result differs from the selections (required)' : 'Note (optional): what was checked'} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Verification note" />
             {canConfirm ? <button type="button" className={`${btn.green} mt-2 w-full`} disabled={busy || !allDone || !final} onClick={confirm} data-testid="confirm-slip">{busy ? 'Confirming…' : final ? `Confirm result: ${final}` : 'Confirm result'}</button>
@@ -177,17 +177,17 @@ function LegReview({ sel, n, onChanged }: { sel: PSelection; n: number; onChange
   return (
     <div className="rounded-xl bg-white p-2.5 ring-1 ring-black/5" data-testid="leg-review">
       <div className="flex items-start gap-2">
-        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#121821] text-[0.65rem] font-extrabold text-white">{n}</span>
+        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#111521] text-[0.65rem] font-extrabold text-white">{n}</span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-bold">{m ? `${m.home.name} vs ${m.away.name}` : sel.matchText}</p>
           <p className="text-xs text-ink-muted">{l.market}: <b className="text-ink">{l.option}</b>{sel.odds != null ? ` · ${sel.odds.toFixed(2)}` : ''}</p>
           {m && <p className="text-[0.7rem] text-ink-muted">{m.league.name ? `${m.league.name} · ` : ''}{when(m.kickoffAt)}{score ? ` · FT ${score} (${m.source === 'MANUAL' ? 'typed match' : 'sports data'})` : m.source === 'MANUAL' ? ' · typed match, no data feed' : ' · no score in the data yet'}</p>}
-          {sel.proposedStatus && <p className="mt-0.5 text-[0.7rem] text-[#1d4ed8]">Data suggests <b>{sel.proposedStatus}</b>: {sel.proposedValue}{sel.proposedSource ? ` (${sel.proposedSource})` : ''}</p>}
+          {sel.proposedStatus && <p className="mt-0.5 text-[0.7rem] text-[#8a6630]">Data suggests <b>{sel.proposedStatus}</b>: {sel.proposedValue}{sel.proposedSource ? ` (${sel.proposedSource})` : ''}</p>}
         </div>
         <StatusChip status={sel.status} small />
       </div>
       <div className="mt-2 flex flex-wrap gap-1">
-        {LEG_STATES.map(([k, t, tone]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)} data-testid={`leg-${k}`} className={`h-8 rounded-full px-3 text-xs font-bold ${status === k ? `${tone} text-white` : 'bg-[#f2f2f2] text-[#333]'}`}>{t}</button>)}
+        {LEG_STATES.map(([k, t, tone]) => <button key={k} type="button" aria-pressed={status === k} onClick={() => setStatus(k)} data-testid={`leg-${k}`} className={`h-8 rounded-full px-3 text-xs font-bold ${status === k ? `${tone} text-white` : 'bg-[#f4efe6] text-[#333]'}`}>{t}</button>)}
       </div>
       <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
         <input className="field" placeholder="Evidence / note (e.g. FT 2-1)" value={evidence} onChange={(e) => setEvidence(e.target.value)} aria-label={`Evidence for selection ${n}`} />
@@ -238,8 +238,8 @@ function VerifiedRow({ post, onChanged, canConfirm }: { post: SPost; onChanged: 
         {canConfirm && <button type="button" className={btn.small} onClick={() => setFix(!fix)}>Correct</button>}
       </div>
       {fix && (
-        <div className="mt-2 rounded-xl bg-[#f8faf8] p-2.5 ring-1 ring-black/5">
-          <div className="flex flex-wrap gap-1.5">{FINAL.filter((o) => o !== post.outcome).map((o) => <button key={o} type="button" aria-pressed={to === o} onClick={() => setTo(o)} className={`${btn.small} ${to === o ? '!border-[#222] !bg-[#222] !text-white' : ''}`}>{o}</button>)}</div>
+        <div className="mt-2 rounded-xl bg-[#fbf9f5] p-2.5 ring-1 ring-black/5">
+          <div className="flex flex-wrap gap-1.5">{FINAL.filter((o) => o !== post.outcome).map((o) => <button key={o} type="button" aria-pressed={to === o} onClick={() => setTo(o)} className={`${btn.small} ${to === o ? '!border-[#0b0e16] !bg-[#0b0e16] !text-white' : ''}`}>{o}</button>)}</div>
           <textarea className="field mt-2 min-h-14" placeholder="Why it changes (required). Kept in the history." value={note} onChange={(e) => setNote(e.target.value)} aria-label="Correction reason" />
           <button type="button" className={`${btn.green} mt-2`} onClick={correct}>Submit correction</button>
           <p className="mt-1 text-[0.7rem] text-ink-muted">Only the owner changes a verified result directly; other admins’ corrections wait for a second review.</p>

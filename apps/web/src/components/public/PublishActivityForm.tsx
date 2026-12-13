@@ -260,7 +260,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
           ['QR', 'Enhakkore Pass with QR code', 'Each confirmed participant gets a pass with a QR code. You scan it at the entrance with your phone. The code holds no personal details.'],
           ['MANUAL', 'Manual check-in by name and reference', 'Each confirmed participant gets a pass reference. You check names off in the scanner page.'],
         ] as const).map(([value, title, body]) => (
-          <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${verification === value ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
+          <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${verification === value ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
             <input type="radio" name="verification" value={value} checked={verification === value} onChange={() => setVerification(value)} className="mt-1" />
             <span><span className="block text-sm font-semibold text-ink">{title}</span><span className="text-xs text-ink-muted">{body}</span></span>
           </label>

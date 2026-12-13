@@ -96,9 +96,9 @@ export function SimpleSlipBuilder({ onDone }: { onDone: () => void }) {
         <Panel title="Teams on the slip">
           <div className="space-y-3">
             {rows.map((r, i) => (
-              <div key={r.key} className="rounded-2xl bg-[#f8faf8] p-3 ring-1 ring-black/5" data-testid="slip-row">
+              <div key={r.key} className="rounded-2xl bg-[#fbf9f5] p-3 ring-1 ring-black/5" data-testid="slip-row">
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#0f5132] text-xs font-extrabold text-white">{i + 1}</span>
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#1a6340] text-xs font-extrabold text-white">{i + 1}</span>
                   <p className="min-w-0 flex-1 truncate text-sm font-extrabold">{r.home && r.away ? `${r.home} vs ${r.away}` : `Team ${i + 1}`}</p>
                   {rows.length > 1 && <button type="button" className={btn.smallDanger} onClick={() => setRows((l) => l.filter((x) => x.key !== r.key))}>Remove</button>}
                 </div>
@@ -124,8 +124,8 @@ export function SimpleSlipBuilder({ onDone }: { onDone: () => void }) {
 
         <Panel title="Booking codes">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="rounded-2xl bg-[#f2fbf4] p-3 ring-1 ring-[#bbe5c7]"><span className="text-sm font-extrabold text-[#0f5132]">BetPawa</span><input className={`${codeInput} mt-1`} placeholder="Booking code" value={codes.betpawa} onChange={(e) => setCodes((c) => ({ ...c, betpawa: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="BetPawa booking code" /></label>
-            <label className="rounded-2xl bg-[#f3f7ff] p-3 ring-1 ring-[#c8d8f5]"><span className="text-sm font-extrabold text-[#1d4ed8]">SportyBet</span><input className={`${codeInput} mt-1`} placeholder="Booking code" value={codes.sportybet} onChange={(e) => setCodes((c) => ({ ...c, sportybet: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="SportyBet booking code" /></label>
+            <label className="rounded-2xl bg-[#eaf5ef] p-3 ring-1 ring-[#217a4d]"><span className="text-sm font-extrabold text-[#1a6340]">BetPawa</span><input className={`${codeInput} mt-1`} placeholder="Booking code" value={codes.betpawa} onChange={(e) => setCodes((c) => ({ ...c, betpawa: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="BetPawa booking code" /></label>
+            <label className="rounded-2xl bg-[#fbf6ec] p-3 ring-1 ring-[#f6ecd6]"><span className="text-sm font-extrabold text-[#8a6630]">SportyBet</span><input className={`${codeInput} mt-1`} placeholder="Booking code" value={codes.sportybet} onChange={(e) => setCodes((c) => ({ ...c, sportybet: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="SportyBet booking code" /></label>
           </div>
           <p className="mt-2 text-xs text-ink-muted">Type each code exactly as the bookmaker shows it. Leave a box empty if there is no code there.</p>
         </Panel>

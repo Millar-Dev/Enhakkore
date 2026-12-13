@@ -20,9 +20,9 @@ export interface PassView {
 
 const KIND: Record<string, string> = { EVENT: 'Event', ACTIVITY: 'Activity', TRIP: 'Trip', PLACE: 'Reservation' };
 const TONE: Record<string, string> = {
-  VALID: 'bg-[#e7f6ec] text-[#14653a]',
-  CHECKED_IN: 'bg-[#e8eefc] text-[#1d3f8f]',
-  CANCELLED: 'bg-[#fdecec] text-[#9b1c1c]',
+  VALID: 'bg-[#f7f4ee] text-[#1a6340]',
+  CHECKED_IN: 'bg-[#fbf6ec] text-[#8a6630]',
+  CANCELLED: 'bg-[#fdf0ee] text-[#b42318]',
   EXPIRED: 'bg-sand text-ink-muted',
 };
 
@@ -50,7 +50,7 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
     el.height = 1040;
     ctx.fillStyle = '#07090f';
     ctx.fillRect(0, 0, 720, 1040);
-    ctx.fillStyle = '#d8a634';
+    ctx.fillStyle = '#b38a52';
     ctx.font = 'bold 34px system-ui, sans-serif';
     ctx.fillText('Enhakkore Pass', 48, 80);
     ctx.fillStyle = '#ffffff';
@@ -72,7 +72,7 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
     ctx.font = 'bold 34px ui-monospace, monospace';
     ctx.fillText(pass.reference, 48, 880);
     ctx.font = '22px system-ui, sans-serif';
-    ctx.fillStyle = '#c9d3e3';
+    ctx.fillStyle = '#d8d0c2';
     ctx.fillText('Show this at the entrance. Valid only while it shows as valid in your account.', 48, 940);
     const link = document.createElement('a');
     link.download = `${pass.reference}.png`;

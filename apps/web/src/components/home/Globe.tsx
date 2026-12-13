@@ -116,8 +116,8 @@ export function Globe({
       context!.clearRect(0, 0, size, size);
 
       const glow = context!.createRadialGradient(cx - radius * 0.3, cy - radius * 0.35, radius * 0.1, cx, cy, radius);
-      glow.addColorStop(0, '#12507e');
-      glow.addColorStop(1, '#061f33');
+      glow.addColorStop(0, '#6b4f24');
+      glow.addColorStop(1, '#111521');
       context!.fillStyle = glow;
       context!.beginPath();
       context!.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -164,7 +164,7 @@ export function Globe({
         context!.beginPath();
         context!.arc(point.x, point.y, (8 + beat * 6) * point.z, 0, Math.PI * 2);
         context!.fill();
-        context!.fillStyle = '#f2d27a';
+        context!.fillStyle = '#b38a52';
         context!.beginPath();
         context!.arc(point.x, point.y, 3.8, 0, Math.PI * 2);
         context!.fill();

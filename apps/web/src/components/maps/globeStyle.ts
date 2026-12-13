@@ -8,7 +8,7 @@ export function globeStyle(origin: string): StyleSpecification {
   return {
     version: 8,
     projection: { type: 'globe' },
-    sky: { 'sky-color': '#0b2a5c', 'horizon-color': '#3d7bd9', 'fog-color': '#0b2a5c', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
+    sky: { 'sky-color': '#6b4f24', 'horizon-color': '#b38a52', 'fog-color': '#6b4f24', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
     sources: {
       earth: { type: 'raster', tiles: [`${origin}/media/globe/earth/{z}/{x}/{y}.jpg`], tileSize: 256, maxzoom: 3, attribution: 'Earth imagery: NASA Blue Marble &amp; Black Marble' },
       streets: {
@@ -21,11 +21,11 @@ export function globeStyle(origin: string): StyleSpecification {
       route: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
-      { id: 'space', type: 'background', paint: { 'background-color': '#020a14' } },
+      { id: 'space', type: 'background', paint: { 'background-color': '#07090f' } },
       { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.09, 'raster-contrast': 0.18, 'raster-saturation': 0.3 } },
       { id: 'streets', type: 'raster', source: 'streets', minzoom: 4, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 0.95] } },
-      { id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffd27a', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } },
-      { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f4c95d', 'line-width': 4 } },
+      { id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#b38a52', 'line-width': 10, 'line-opacity': 0.25, 'line-blur': 4 } },
+      { id: 'route', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#b38a52', 'line-width': 4 } },
     ],
   } as StyleSpecification;
 }
@@ -33,13 +33,13 @@ export function globeStyle(origin: string): StyleSpecification {
 /** A gold pin element for markers. */
 export function pinElement(label?: string) {
   const el = document.createElement('div');
-  el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(0)"><div style="width:12px;height:12px;border-radius:50%;background:#d4a64a;border:2px solid #fff7e6;box-shadow:0 0 0 4px rgba(212,166,74,.25)"></div>${label ? `<span style="margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#07090f;color:#fff;font:600 12px system-ui">${label.replace(/[<>&"]/g, '')}</span>` : ''}</div>`;
+  el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(0)"><div style="width:12px;height:12px;border-radius:50%;background:#b38a52;border:2px solid #fbf6ec;box-shadow:0 0 0 4px rgba(212,166,74,.25)"></div>${label ? `<span style="margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#07090f;color:#fff;font:600 12px system-ui">${label.replace(/[<>&"]/g, '')}</span>` : ''}</div>`;
   return el;
 }
 
 /** The visitor's own position: a pulsing blue dot. */
 export function meElement() {
   const el = document.createElement('div');
-  el.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25)"></span>';
+  el.innerHTML = '<span style="display:block;width:18px;height:18px;border-radius:50%;background:#b38a52;border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,130,246,.25)"></span>';
   return el;
 }

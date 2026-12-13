@@ -192,10 +192,10 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
           onKeyDown={keys}
           data-keyboard-managed
           style={{ position: 'fixed', zIndex: 1000, ...pos, ...pinned }}
-          className={`flex flex-col overflow-hidden rounded-2xl p-1.5 text-[0.9375rem] shadow-[0_18px_48px_-12px_rgba(17,17,17,.35)] ring-1 ${dark ? 'bg-[#15142a] text-white ring-white/10' : 'bg-white text-[#222] ring-black/5'}`}
+          className={`flex flex-col overflow-hidden rounded-2xl p-1.5 text-[0.9375rem] shadow-[0_18px_48px_-12px_rgba(17,17,17,.35)] ring-1 ${dark ? 'bg-[#111521] text-white ring-white/10' : 'bg-white text-[#0b0e16] ring-black/5'}`}
         >
           {options.length >= searchAt && (
-            <label className={`mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 ${dark ? 'bg-white/10' : 'bg-[#f4f4f5]'}`}>
+            <label className={`mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 ${dark ? 'bg-white/10' : 'bg-[#f7f4ee]'}`}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden className="opacity-60"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input autoFocus={!touchScreen()} type="search" enterKeyHint="search" value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search…" aria-label="Search the list" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:opacity-60" />
             </label>
@@ -217,7 +217,7 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
                     disabled={o.disabled}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => pick(o.value)}
-                    className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm disabled:opacity-40 ${i === active ? (dark ? 'bg-white/10' : 'bg-[#f4f4f5]') : ''} ${on ? (dark ? 'font-bold text-[#5ee7ff]' : 'font-bold text-[#E31C5F]') : ''}`}
+                    className={`flex min-h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-sm disabled:opacity-40 ${i === active ? (dark ? 'bg-white/10' : 'bg-[#f7f4ee]') : ''} ${on ? (dark ? 'font-bold text-[#8a6630]' : 'font-bold text-[#8a6630]') : ''}`}
                   >
                     <span className="min-w-0 flex-1">{o.label || '—'}</span>
                     {on && <span aria-hidden>✓</span>}

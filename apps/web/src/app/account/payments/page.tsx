@@ -17,7 +17,7 @@ function Row({ image, title, kind, right, sub, href, badge, tone }: { image: str
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" loading="lazy" />
-        ) : <span className="h-14 w-14 shrink-0 rounded-xl bg-[#0b2342]" aria-hidden />}
+        ) : <span className="h-14 w-14 shrink-0 rounded-xl bg-[#111521]" aria-hidden />}
         <span className="min-w-0 flex-1">
           <span className="block truncate font-bold text-ink">{title}</span>
           <span className="block text-sm text-ink-soft">{kind}</span>
@@ -44,7 +44,7 @@ export default function PaymentsPage() {
         data.due.length === 0 ? <EmptyNote text={data.paid.length ? 'Nothing left to pay.' : 'No payment records yet.'} /> : (
           <ul className="mt-4 grid gap-3 lg:grid-cols-2">
             {data.due.map((item) => (
-              <Row key={item.bookingReference} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone="bg-[#e8a317] text-[#07090f]"
+              <Row key={item.bookingReference} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone="bg-[#d4b07a] text-[#07090f]"
                 right={formatMoney({ amount: item.amount, currency: item.currency })}
                 sub={[item.dueDate ? `Due ${shortDate(item.dueDate)}` : null, item.totalOutstanding !== item.amount ? `Total outstanding ${formatMoney({ amount: item.totalOutstanding, currency: item.currency })}` : null, `Booking ${item.bookingReference}`]} />
             ))}
@@ -53,7 +53,7 @@ export default function PaymentsPage() {
       ) : data.paid.length === 0 ? <EmptyNote text="No payment records yet." /> : (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {data.paid.map((item) => (
-            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#c0392b] text-white' : 'bg-[#1f9a55] text-white'}
+            <Row key={item.id} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone={item.status === 'Refunded' ? 'bg-[#b42318] text-white' : 'bg-[#217a4d] text-white'}
               right={formatMoney({ amount: item.amount, currency: item.currency })}
               sub={[shortDate(item.date), item.transactionRef ? `Ref ${item.transactionRef}` : null]} />
           ))}

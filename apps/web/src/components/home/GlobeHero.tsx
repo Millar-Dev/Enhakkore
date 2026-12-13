@@ -88,18 +88,18 @@ interface Props {
 
 /** Line icons and pin colours per category. */
 const CATEGORY_STYLE: Record<string, { colour: string; d: string }> = {
-  all: { colour: '#f5b544', d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
-  experiences: { colour: '#f5b544', d: 'm3 20 6.5-11 4 6 2.5-3.5L21 20Z M15.5 6.5a2 2 0 1 0 0-.01' },
-  travel: { colour: '#fbbf24', d: 'M2.5 19h19M4 15l6-1 7-9 2 .5-3.5 8.5 4.5-.5 1 2-14 3-3-3.5Z' },
-  sports: { colour: '#38bdf8', d: 'M13 4.5a1.5 1.5 0 1 0 0-.01 M9 20l3-6-3-3 4-4 3 3h3 M6 12l3-3 M12 14l3 6' },
-  gaming: { colour: '#2dd4bf', d: 'M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3a4 4 0 0 0-4-3.7Z' },
-  events: { colour: '#f59e0b', d: 'M4 6.5h16v13H4z M4 10.5h16 M8 3.5v4 M16 3.5v4' },
-  food: { colour: '#f97316', d: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7' },
-  stays: { colour: '#eab308', d: 'M2 18V6 M2 11h20v7 M2 15h20 M6 11V8h5v3' },
-  venues: { colour: '#ec4899', d: 'M3 21h18 M5 21V10l7-6 7 6v11 M9 21v-6h6v6' },
-  attractions: { colour: '#22c55e', d: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z M12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' },
-  communities: { colour: '#fbbf24', d: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M20 19v-1.5a3.5 3.5 0 0 0-2.6-3.4 M15.5 3.6a3.5 3.5 0 0 1 0 6.8' },
-  impact: { colour: '#fb7185', d: 'M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.2 4c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 3.3 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20Z' },
+  all: { colour: '#b38a52', d: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z' },
+  experiences: { colour: '#b38a52', d: 'm3 20 6.5-11 4 6 2.5-3.5L21 20Z M15.5 6.5a2 2 0 1 0 0-.01' },
+  travel: { colour: '#b38a52', d: 'M2.5 19h19M4 15l6-1 7-9 2 .5-3.5 8.5 4.5-.5 1 2-14 3-3-3.5Z' },
+  sports: { colour: '#b38a52', d: 'M13 4.5a1.5 1.5 0 1 0 0-.01 M9 20l3-6-3-3 4-4 3 3h3 M6 12l3-3 M12 14l3 6' },
+  gaming: { colour: '#b38a52', d: 'M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3a4 4 0 0 0-4-3.7Z' },
+  events: { colour: '#b38a52', d: 'M4 6.5h16v13H4z M4 10.5h16 M8 3.5v4 M16 3.5v4' },
+  food: { colour: '#b38a52', d: 'M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2 M7 2v20 M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7' },
+  stays: { colour: '#b38a52', d: 'M2 18V6 M2 11h20v7 M2 15h20 M6 11V8h5v3' },
+  venues: { colour: '#b38a52', d: 'M3 21h18 M5 21V10l7-6 7 6v11 M9 21v-6h6v6' },
+  attractions: { colour: '#217a4d', d: 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z M12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z' },
+  communities: { colour: '#b38a52', d: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M20 19v-1.5a3.5 3.5 0 0 0-2.6-3.4 M15.5 3.6a3.5 3.5 0 0 1 0 6.8' },
+  impact: { colour: '#b42318', d: 'M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.2 4c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 3.3 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20Z' },
 };
 const styleFor = (key: string) => CATEGORY_STYLE[key] ?? CATEGORY_STYLE.all!;
 
@@ -360,7 +360,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
             version: 8,
             projection: { type: 'globe' },
             // A soft blue atmosphere around the planet, fading out as you zoom to streets.
-            sky: { 'sky-color': '#0b2a5c', 'horizon-color': '#3d7bd9', 'fog-color': '#0b2a5c', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
+            sky: { 'sky-color': '#6b4f24', 'horizon-color': '#b38a52', 'fog-color': '#6b4f24', 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 4, 0.8, 6, 0] },
             sources: {
               earth: {
                 type: 'raster',
@@ -380,13 +380,13 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
               arcs: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
             },
             layers: [
-              { id: 'space', type: 'background', paint: { 'background-color': card ? 'rgba(0,0,0,0)' : '#020a14' } },
+              { id: 'space', type: 'background', paint: { 'background-color': card ? 'rgba(0,0,0,0)' : '#07090f' } },
               { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.09, 'raster-contrast': 0.18, 'raster-saturation': 0.3 } },
               { id: 'streets', type: 'raster', source: 'streets', minzoom: 4, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 0.95] } },
-              { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#f5c76a', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.001] } },
+              { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#b38a52', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.001] } },
               { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': '#ecd9ae', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.12, 5, 0.5], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2] } },
-              { id: 'arcs-glow', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd27a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 5, 0], 'line-width': 5, 'line-blur': 4 } },
-              { id: 'arcs', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd27a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.75, 5, 0], 'line-width': 1.2 } },
+              { id: 'arcs-glow', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#b38a52', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 5, 0], 'line-width': 5, 'line-blur': 4 } },
+              { id: 'arcs', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#b38a52', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.75, 5, 0], 'line-width': 1.2 } },
             ],
           },
         });
@@ -490,7 +490,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       type: 'FeatureCollection',
       features: groups.map((group, i) => ({
         type: 'Feature',
-        properties: { i, colour: mode === 'locate' ? styleFor(pinKey(group[0]!)).colour : '#ffd27a' },
+        properties: { i, colour: mode === 'locate' ? styleFor(pinKey(group[0]!)).colour : '#b38a52' },
         geometry: { type: 'Point', coordinates: [group[0]!.lng, group[0]!.lat] },
       })),
     };
@@ -498,7 +498,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     if (source?.setData) { source.setData(data); return; }
     map.addSource('pins', { type: 'geojson', data });
     map.addLayer({ id: 'pins-glow', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 4, 6, 7], 'circle-color': ['get', 'colour'], 'circle-opacity': 0.3, 'circle-blur': 0.8 } });
-    map.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2, 6, 3.5], 'circle-color': ['get', 'colour'], 'circle-stroke-width': 0.75, 'circle-stroke-color': '#fff7e6' } });
+    map.addLayer({ id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 2, 6, 3.5], 'circle-color': ['get', 'colour'], 'circle-stroke-width': 0.75, 'circle-stroke-color': '#fbf6ec' } });
     // A wider invisible ring so a small dot is still easy to tap.
     map.addLayer({ id: 'pins-hit', type: 'circle', source: 'pins', paint: { 'circle-radius': 12, 'circle-opacity': 0 } });
     map.on('click', 'pins-hit', (event) => {
@@ -524,7 +524,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           <img src={current.image} alt="" className="h-full w-full object-cover" loading="lazy" />
         )}
         <span className="absolute left-3 top-3 rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold text-acacia-700">{current.type}</span>
-        {current.isDemo && <span className="absolute left-3 top-9 rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-[#4b2a8a]">Demo</span>}
+        {current.isDemo && <span className="absolute left-3 top-9 rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-[#8a6630]">Demo</span>}
         <button type="button" onClick={() => setSelected(null)} aria-label="Close details" className="absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur">✕</button>
       </div>
       <div className="p-4">
@@ -600,15 +600,15 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   const Filters = (
     <div className="grid grid-cols-3 gap-2 lg:grid-cols-2 lg:[&>*:last-child]:col-span-2">
-      <Select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      <Select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
         <option value="">All countries</option>
         {countries.map((name) => <option key={name}>{name}</option>)}
       </Select>
-      <Select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      <Select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
         <option value="">Any city</option>
         {cities.map((name) => <option key={name}>{name}</option>)}
       </Select>
-      <Select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#0d2240] px-3 text-sm text-white">
+      <Select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
         {WHEN.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </Select>
     </div>
@@ -619,7 +619,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       {filtered.slice(0, 40).map((item) => (
         <li key={item.id}>
           <button type="button" onClick={() => select([item])} className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-left hover:border-clay-400/60">
-            <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-[#0d2240]">
+            <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-[#111521]">
               {item.image && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={item.image} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -629,7 +629,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
               <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
               <span className="mt-0.5 flex items-center gap-1">
                 <span className="shrink-0 rounded-full bg-clay-400 px-1.5 text-[0.625rem] font-bold text-acacia-700">{item.type}</span>
-                {item.isDemo && <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[0.625rem] font-bold text-[#4b2a8a]">Demo</span>}
+                {item.isDemo && <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[0.625rem] font-bold text-[#8a6630]">Demo</span>}
               </span>
               <span className="block truncate text-xs text-white/60">
                 {[item.startsAt ? new Date(item.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' }) : null, item.city ?? item.country].filter(Boolean).join(' · ')}
@@ -645,7 +645,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   return (
     <section ref={wrapper} className={card
-      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(255,45,122,.45),transparent_65%),linear-gradient(135deg,#1b1036,#3b0f5e_55%,#7a1048)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
+      ? `relative isolate flex overflow-hidden text-white bg-[radial-gradient(70%_60%_at_85%_20%,rgba(212,176,122,.30),transparent_65%),linear-gradient(135deg,#111521,#1a2030_55%,#6b4f24)] shadow-[0_18px_40px_-24px_rgba(60,10,90,0.8)] bleed !px-0 ${mode === 'locate' ? 'min-h-[max(34rem,calc(100svh-8rem))]' : 'min-h-[25rem] md:min-h-[28rem]'}`
       : 'band-hero relative isolate flex min-h-[max(36rem,calc(100svh-7.25rem))] overflow-hidden text-white md:min-h-[max(38rem,calc(100svh-4.5rem))] lg:min-h-[max(36rem,min(calc(100svh-4.5rem),58rem))]'} aria-label="Enhakkore around the world">
       {/* Atmosphere glow behind the globe */}
       <div aria-hidden className={`enh-atmosphere ${card ? 'enh-atmosphere-card' : ''} ${mode === 'locate' ? 'enh-atmosphere-locate' : ''}`} />
@@ -660,18 +660,18 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       )}
 
       {/* Shading so words stay readable; lighter in Locate mode. */}
-      <div aria-hidden className={`pointer-events-none absolute inset-0 z-[1] transition-opacity duration-500 ${mode === 'locate' ? 'opacity-0' : 'opacity-100'} ${card ? 'bg-[linear-gradient(180deg,rgba(27,16,54,0)_35%,rgba(27,16,54,0.85)_100%)] lg:bg-[linear-gradient(90deg,rgba(27,16,54,0.9)_0%,rgba(27,16,54,0.4)_40%,rgba(27,16,54,0)_60%)]' : 'bg-[linear-gradient(180deg,rgba(2,10,20,0.35)_0%,rgba(2,10,20,0)_30%,rgba(2,10,20,0.6)_62%,rgba(2,10,20,0.96)_100%)] lg:bg-[linear-gradient(90deg,rgba(2,10,20,0.92)_0%,rgba(2,10,20,0.6)_34%,rgba(2,10,20,0)_58%)]'}`} />
-      {!card && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-20 bg-gradient-to-t from-[#06172b] to-transparent" />}
+      <div aria-hidden className={`pointer-events-none absolute inset-0 z-[1] transition-opacity duration-500 ${mode === 'locate' ? 'opacity-0' : 'opacity-100'} ${card ? 'bg-[linear-gradient(180deg,rgba(7,9,15,0)_35%,rgba(7,9,15,0.85)_100%)] lg:bg-[linear-gradient(90deg,rgba(7,9,15,0.9)_0%,rgba(7,9,15,0.4)_40%,rgba(7,9,15,0)_60%)]' : 'bg-[linear-gradient(180deg,rgba(7,9,15,0.35)_0%,rgba(7,9,15,0)_30%,rgba(7,9,15,0.6)_62%,rgba(7,9,15,0.96)_100%)] lg:bg-[linear-gradient(90deg,rgba(7,9,15,0.92)_0%,rgba(7,9,15,0.6)_34%,rgba(7,9,15,0)_58%)]'}`} />
+      {!card && <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-20 bg-gradient-to-t from-[#07090f] to-transparent" />}
 
       {/* Normal hero: words and actions. */}
       {card ? (
       <div className={`pointer-events-none relative z-[3] mx-auto flex w-full max-w-6xl flex-col justify-end px-5 py-6 transition-all duration-500 sm:px-7 sm:py-8 lg:justify-center ${mode === 'locate' ? 'translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={mode === 'locate'}>
         <div className="max-w-md [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           <p className="text-[0.6875rem] font-bold uppercase tracking-[0.25em] text-white/80">Enhakkore</p>
-          <h1 className="mt-1 text-[clamp(1.9rem,8vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#5ee7ff] to-[#ff8fd8] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
+          <h1 className="mt-1 text-[clamp(1.9rem,8vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#e3c891] to-[#b38a52] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
           <p className="mt-2 text-[0.9375rem] leading-snug text-white/85">Communities, games, events and trips — find your people and do what you love.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-[#3b0f5e]">
+            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-[#6b4f24]">
               <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={14} /> Explore the globe
             </button>
             {launch && (
@@ -721,7 +721,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           </button>
 
           {/* Computers: side panel and card */}
-          <aside className="enh-fade-in absolute bottom-6 left-6 top-6 z-[5] hidden w-[18.5rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#06172b]/90 backdrop-blur-xl lg:flex" aria-label="Locate and explore">
+          <aside className="enh-fade-in absolute bottom-6 left-6 top-6 z-[5] hidden w-[18.5rem] flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#07090f]/90 backdrop-blur-xl lg:flex" aria-label="Locate and explore">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <p className="font-bold">Locate &amp; Explore</p>
               <span className="text-xs text-white/55">{filtered.length} shown</span>
@@ -736,7 +736,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           {current && <div className="enh-fade-in absolute right-16 top-20 z-[5] hidden w-[21rem] lg:block">{Card}</div>}
 
           {/* Phones and tablets: bottom sheet */}
-          <div className={`enh-sheet absolute inset-x-0 bottom-0 z-[5] flex max-h-[58%] flex-col rounded-t-3xl border-t border-white/10 bg-[#06172b]/95 backdrop-blur-xl transition-transform duration-300 lg:hidden ${sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-3.25rem)]'}`}>
+          <div className={`enh-sheet absolute inset-x-0 bottom-0 z-[5] flex max-h-[58%] flex-col rounded-t-3xl border-t border-white/10 bg-[#07090f]/95 backdrop-blur-xl transition-transform duration-300 lg:hidden ${sheetOpen ? 'translate-y-0' : 'translate-y-[calc(100%-3.25rem)]'}`}>
             <button type="button" onClick={() => setSheetOpen((value) => !value)} className="flex min-h-[3.25rem] w-full flex-col items-center justify-center gap-1" aria-expanded={sheetOpen} aria-label={sheetOpen ? 'Lower the panel' : 'Raise the panel'}>
               <span className="h-1 w-10 rounded-full bg-white/40" aria-hidden />
               <span className="text-sm font-bold">{current ? current.title : 'Locate & Explore'}</span>

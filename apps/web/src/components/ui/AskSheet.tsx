@@ -68,17 +68,17 @@ export function AskSheetHost() {
       <button type="button" aria-label="Cancel" onClick={() => close(current.kind === 'confirm' ? false : null)} className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
       <form
         onSubmit={(e) => { e.preventDefault(); close(current.kind === 'text' ? text.trim() || null : true); }}
-        className="relative w-full max-w-md rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#222] shadow-2xl sm:rounded-[1.75rem]"
+        className="relative w-full max-w-md rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] shadow-2xl sm:rounded-[1.75rem]"
       >
-        <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#e3e3e3]" />
+        <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#e9e4da]" />
         <h2 className="text-center text-[1.0625rem] font-extrabold">{title}</h2>
         {rest.length > 0 && <p className="mt-1 text-center text-sm text-[#666]">{rest.join(' ')}</p>}
         {current.kind === 'text' && (
-          <textarea ref={field} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000} placeholder="Type here…" aria-label={title} className="mt-3 w-full resize-none rounded-2xl border border-[#e5e5e5] bg-[#fafafa] p-3 text-[0.9375rem] outline-none focus:border-[#E31C5F]" />
+          <textarea ref={field} value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={1000} placeholder="Type here…" aria-label={title} className="mt-3 w-full resize-none rounded-2xl border border-[#e9e4da] bg-[#fbf9f5] p-3 text-[0.9375rem] outline-none focus:border-[#d4b07a]" />
         )}
-        {current.kind === 'notice' ? <button type="submit" className="mt-4 h-12 w-full rounded-full bg-[#E31C5F] font-bold text-white">OK</button> : <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => close(current.kind === 'confirm' ? false : null)} className="h-12 rounded-full bg-[#f3f3f3] font-bold text-[#333]">Cancel</button>
-          <button type="submit" disabled={current.kind === 'text' && !text.trim()} className={`h-12 rounded-full font-bold text-white disabled:opacity-40 ${danger ? 'bg-[#c81e4a]' : 'bg-[#E31C5F]'}`}>{current.kind === 'text' ? 'Send' : danger ? (current.message.match(DANGER)?.[0] ?? 'OK').replace(/^./, (c) => c.toUpperCase()) : 'Yes'}</button>
+        {current.kind === 'notice' ? <button type="submit" className="mt-4 h-12 w-full rounded-full bg-[#d4b07a] font-bold text-[#0b0d14]">OK</button> : <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => close(current.kind === 'confirm' ? false : null)} className="h-12 rounded-full bg-[#f7f4ee] font-bold text-[#333]">Cancel</button>
+          <button type="submit" disabled={current.kind === 'text' && !text.trim()} className={`h-12 rounded-full font-bold text-[#0b0d14] disabled:opacity-40 ${danger ? 'bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>{current.kind === 'text' ? 'Send' : danger ? (current.message.match(DANGER)?.[0] ?? 'OK').replace(/^./, (c) => c.toUpperCase()) : 'Yes'}</button>
         </div>}
       </form>
     </div>

@@ -72,9 +72,9 @@ export function CommunityMedia({ slug, signedIn, member, kindLabel }: { slug: st
     } finally { setBusy(null); }
   }
 
-  if (!signedIn) return <p className="py-8 text-center text-sm text-[#717171]"><Link href={`/signin?next=/chats/c/${slug}`} className="font-bold text-[#E31C5F] underline">Sign in</Link> to see the photos shared in this {kindLabel.toLowerCase()}.</p>;
-  if (!member) return <p className="py-8 text-center text-sm text-[#717171]">Join the {kindLabel.toLowerCase()} to see and share its photos.</p>;
-  if (!page) return <div className="mt-3 grid grid-cols-3 gap-1">{Array.from({ length: 9 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-lg bg-[#f1eff2]" />)}</div>;
+  if (!signedIn) return <p className="py-8 text-center text-sm text-[#5d6474]"><Link href={`/signin?next=/chats/c/${slug}`} className="font-bold text-[#8a6630] underline">Sign in</Link> to see the photos shared in this {kindLabel.toLowerCase()}.</p>;
+  if (!member) return <p className="py-8 text-center text-sm text-[#5d6474]">Join the {kindLabel.toLowerCase()} to see and share its photos.</p>;
+  if (!page) return <div className="mt-3 grid grid-cols-3 gap-1">{Array.from({ length: 9 }, (_, i) => <div key={i} className="aspect-square animate-pulse rounded-lg bg-[#f4efe6]" />)}</div>;
 
   const items = page.items;
   const shown = open === null ? null : items[open];
@@ -82,14 +82,14 @@ export function CommunityMedia({ slug, signedIn, member, kindLabel }: { slug: st
   return (
     <div className="mt-3">
       {page.canPost && page.chatId && (
-        <div className="mb-3 rounded-2xl border-2 border-dashed border-[#f4b6cb] bg-[#fff6f9] p-3">
+        <div className="mb-3 rounded-2xl border-2 border-dashed border-[#f6ecd6] bg-[#fbf6ec] p-3">
           <input ref={input} type="file" accept="image/*" multiple hidden onChange={(e) => { setPicked(Array.from(e.target.files ?? []).slice(0, 6)); e.target.value = ''; }} />
           {!picked.length ? (
             <button type="button" onClick={() => input.current?.click()} className="flex min-h-12 w-full items-center gap-3 text-left">
-              <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#E31C5F] text-white">
+              <span aria-hidden className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#d4b07a] text-[#0b0d14]">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="5" width="18" height="15" rx="3" /><circle cx="9" cy="11" r="2" /><path d="m21 17-5-5-8 8M19 2v5M16.5 4.5h5" /></svg>
               </span>
-              <span className="min-w-0 flex-1"><span className="block font-bold text-[#E31C5F]">Add photos</span><span className="block text-[0.8125rem] leading-snug text-[#666]">Up to 6 at a time. Everyone in the {kindLabel.toLowerCase()} can see them.</span></span>
+              <span className="min-w-0 flex-1"><span className="block font-bold text-[#8a6630]">Add photos</span><span className="block text-[0.8125rem] leading-snug text-[#666]">Up to 6 at a time. Everyone in the {kindLabel.toLowerCase()} can see them.</span></span>
             </button>
           ) : (
             <div>
@@ -99,25 +99,25 @@ export function CommunityMedia({ slug, signedIn, member, kindLabel }: { slug: st
                   <img key={u} src={u} alt={`Selected photo ${i + 1}`} className="h-20 w-20 shrink-0 rounded-xl object-cover" />
                 ))}
               </div>
-              <input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={300} placeholder="Add a caption (optional)" aria-label="Caption" className="h-11 w-full rounded-full bg-white px-4 text-sm outline-none ring-1 ring-[#f1d3de]" />
+              <input value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={300} placeholder="Add a caption (optional)" aria-label="Caption" className="h-11 w-full rounded-full bg-white px-4 text-sm outline-none ring-1 ring-[#f6ecd6]" />
               <div className="mt-2 flex gap-2">
-                <button type="button" disabled={!!busy} onClick={() => void share()} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-[#E31C5F] px-4 text-sm font-bold text-white disabled:opacity-70">{busy ?? `Share ${picked.length === 1 ? 'photo' : `${picked.length} photos`}`}</button>
-                <button type="button" disabled={!!busy} onClick={() => { setPicked([]); setCaption(''); }} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-bold text-[#555] ring-1 ring-[#e5e5e5]">Cancel</button>
+                <button type="button" disabled={!!busy} onClick={() => void share()} className="inline-flex h-10 flex-1 items-center justify-center rounded-full bg-[#d4b07a] px-4 text-sm font-bold text-[#0b0d14] disabled:opacity-70">{busy ?? `Share ${picked.length === 1 ? 'photo' : `${picked.length} photos`}`}</button>
+                <button type="button" disabled={!!busy} onClick={() => { setPicked([]); setCaption(''); }} className="inline-flex h-10 items-center rounded-full bg-white px-4 text-sm font-bold text-[#555] ring-1 ring-[#e9e4da]">Cancel</button>
               </div>
             </div>
           )}
         </div>
       )}
-      {error && <p role="alert" className="mb-2 rounded-xl bg-[#fdecec] px-3 py-2 text-sm font-semibold text-[#a11]">{error}</p>}
+      {error && <p role="alert" className="mb-2 rounded-xl bg-[#fdf0ee] px-3 py-2 text-sm font-semibold text-[#a11]">{error}</p>}
       {!items.length ? (
-        <p className="py-8 text-center text-sm text-[#717171]">No photos yet. {page.canPost ? 'Be the first to share one.' : ''}</p>
+        <p className="py-8 text-center text-sm text-[#5d6474]">No photos yet. {page.canPost ? 'Be the first to share one.' : ''}</p>
       ) : (
         <>
-          <p className="px-1 pb-2 text-[0.8125rem] font-semibold text-[#717171]">{items.length}{page.next ? '+' : ''} {items.length === 1 ? 'item' : 'items'} shared</p>
+          <p className="px-1 pb-2 text-[0.8125rem] font-semibold text-[#5d6474]">{items.length}{page.next ? '+' : ''} {items.length === 1 ? 'item' : 'items'} shared</p>
           <ul className="grid grid-cols-3 gap-1 sm:grid-cols-4">
             {items.map((m, i) => (
               <li key={m.id}>
-                <button type="button" onClick={() => setOpen(i)} aria-label={`Open ${m.kind === 'VIDEO' ? 'video' : 'photo'} from ${m.author.name}`} className="relative block aspect-square w-full overflow-hidden rounded-lg bg-[#f1eff2]">
+                <button type="button" onClick={() => setOpen(i)} aria-label={`Open ${m.kind === 'VIDEO' ? 'video' : 'photo'} from ${m.author.name}`} className="relative block aspect-square w-full overflow-hidden rounded-lg bg-[#f4efe6]">
                   {m.kind === 'VIDEO' ? (
                     <>
                       <video src={`${m.url}#t=0.1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
@@ -131,7 +131,7 @@ export function CommunityMedia({ slug, signedIn, member, kindLabel }: { slug: st
               </li>
             ))}
           </ul>
-          {page.next && <button type="button" disabled={more} onClick={() => void loadMore()} className="mx-auto mt-3 flex h-10 items-center rounded-full bg-[#f6f5f7] px-5 text-sm font-bold text-[#333]">{more ? 'Loading…' : 'Show more'}</button>}
+          {page.next && <button type="button" disabled={more} onClick={() => void loadMore()} className="mx-auto mt-3 flex h-10 items-center rounded-full bg-[#f7f4ee] px-5 text-sm font-bold text-[#333]">{more ? 'Loading…' : 'Show more'}</button>}
         </>
       )}
 

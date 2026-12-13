@@ -12,7 +12,7 @@ export default async function Page() {
   return (
     <PublicShell app footer={false}>
       <AppBar back="/experiences/nightlife" />
-      <div className="mx-auto max-w-3xl px-4 pb-12 pt-4 text-[#222]">
+      <div className="mx-auto max-w-3xl px-4 pb-12 pt-4 text-[#0b0e16]">
         <h1 className="mb-4 text-[1.75rem] font-extrabold tracking-tight">All categories</h1>
         <SubTiles items={data?.subcategories ?? []} hrefFor={(slug) => `/experiences/nightlife?category=${slug}`} />
       </div>

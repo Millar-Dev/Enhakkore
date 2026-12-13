@@ -43,12 +43,12 @@ function effective(o: Opt): { fields: Q[]; source: 'yours' | 'category' | 'built
 
 function badges(o: Opt) {
   const b: { text: string; tone: string }[] = [];
-  if (!o.enabled) b.push({ text: 'Off', tone: 'bg-[#f2f4f7] text-[#667085]' });
-  if (o.hosts && o.hosts !== 'ANYONE') b.push({ text: HOSTS_LABEL[o.hosts], tone: 'bg-[#eaf1ff] text-[#1d4ed8]' });
-  if (o.alwaysReview || o.category?.requiresReview) b.push({ text: 'Checked first', tone: 'bg-[#fff4dc] text-[#8a5a00]' });
-  if (o.minAge || o.adultsOnly) b.push({ text: `${o.minAge ?? 18}+`, tone: 'bg-[#fde8f0] text-[#b4235a]' });
-  if (o.visibility === 'PUBLIC') b.push({ text: 'Public only', tone: 'bg-[#e8f8ee] text-[#0b6b3a]' });
-  if (o.visibility === 'PRIVATE') b.push({ text: 'Private only', tone: 'bg-[#eef0f4] text-[#344054]' });
+  if (!o.enabled) b.push({ text: 'Off', tone: 'bg-[#f4efe6] text-[#5d6474]' });
+  if (o.hosts && o.hosts !== 'ANYONE') b.push({ text: HOSTS_LABEL[o.hosts], tone: 'bg-[#fbf6ec] text-[#8a6630]' });
+  if (o.alwaysReview || o.category?.requiresReview) b.push({ text: 'Checked first', tone: 'bg-[#fbf6ec] text-[#6b4f24]' });
+  if (o.minAge || o.adultsOnly) b.push({ text: `${o.minAge ?? 18}+`, tone: 'bg-[#fbf6ec] text-[#8a6630]' });
+  if (o.visibility === 'PUBLIC') b.push({ text: 'Public only', tone: 'bg-[#eaf5ef] text-[#1a6340]' });
+  if (o.visibility === 'PRIVATE') b.push({ text: 'Private only', tone: 'bg-[#f7f4ee] text-[#232838]' });
   if (o.custom) b.push({ text: 'Added', tone: 'bg-[#111521] text-white' });
   return b;
 }
@@ -71,14 +71,14 @@ export default function BuilderSettingsPage() {
       <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
       <div className="mx-auto grid max-w-5xl gap-5" data-testid="builder-admin">
         <section className="overflow-hidden rounded-[22px] bg-[#111521] p-5 text-white md:p-6">
-          <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#ff8fb6]">What members can host</p>
+          <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#8a6630]">What members can host</p>
           <h1 className="mt-1 text-[1.35rem] font-bold leading-tight md:text-[1.6rem]">Tap a kind to change who can host it, the age limit, team checks and the questions asked.</h1>
           <p className="mt-2 text-[0.85rem] text-white/70">Changes apply to the hosting builder on the website and in the app straight away. The server enforces them on every publish.</p>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a kind…" aria-label="Find a kind" className="mt-4 h-11 w-full rounded-full bg-white/10 px-4 text-[0.92rem] text-white outline-none ring-1 ring-white/15 placeholder:text-white/50 focus:ring-white/40" />
         </section>
 
-        {cfg.error && !cfg.data && <p className="rounded-2xl bg-[#fef3f2] px-4 py-3 text-[0.88rem] text-[#b42318]">{cfg.error}</p>}
-        {!cfg.data && !cfg.error && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#f2f4f7]" />)}</div>}
+        {cfg.error && !cfg.data && <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{cfg.error}</p>}
+        {!cfg.data && !cfg.error && <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>}
 
         {cfg.data?.groups.map((g) => {
           const list = shown.filter((o) => o.destination === g.destination);
@@ -86,13 +86,13 @@ export default function BuilderSettingsPage() {
           return (
             <section key={g.destination} className="grid gap-3">
               <div className="flex items-end justify-between gap-3">
-                <div><h2 className={`text-[1.05rem] font-bold ${INK}`}>{g.icon} {g.label}</h2><p className="text-[0.8rem] text-[#667085]">{g.blurb}</p></div>
-                <span className="shrink-0 text-[0.78rem] font-semibold text-[#667085]">{list.filter((o) => o.enabled).length} on</span>
+                <div><h2 className={`text-[1.05rem] font-bold ${INK}`}>{g.icon} {g.label}</h2><p className="text-[0.8rem] text-[#5d6474]">{g.blurb}</p></div>
+                <span className="shrink-0 text-[0.78rem] font-semibold text-[#5d6474]">{list.filter((o) => o.enabled).length} on</span>
               </div>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {list.map((o, i) => (
                   <button key={o.key} type="button" onClick={() => setEditing(o.key)} data-testid={`builder-option-${o.key}`}
-                    className={`flex min-h-[7.25rem] flex-col items-start gap-2 rounded-2xl bg-white p-4 text-left ring-1 ring-[#eaecf0] transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${o.enabled ? '' : 'opacity-55'}`}
+                    className={`flex min-h-[7.25rem] flex-col items-start gap-2 rounded-2xl bg-white p-4 text-left ring-1 ring-[#e9e4da] transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.98] ${o.enabled ? '' : 'opacity-55'}`}
                     style={{ animation: `vaRise .3s ease-out ${Math.min(i, 10) * 25}ms both` }}>
                     <span className="text-[1.9rem] leading-none" aria-hidden>{o.icon}</span>
                     <span className={`line-clamp-2 text-[0.92rem] font-bold leading-tight ${INK}`}>{o.label}</span>
@@ -101,7 +101,7 @@ export default function BuilderSettingsPage() {
                 ))}
                 {!q && (
                   <button type="button" onClick={() => setAdding(g.destination)} data-testid={`builder-add-${g.destination}`}
-                    className="flex min-h-[7.25rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#d0d5dd] text-[#475467] transition hover:border-[#111521] hover:text-[#111521]">
+                    className="flex min-h-[7.25rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#d8d0c2] text-[#5d6474] transition hover:border-[#111521] hover:text-[#111521]">
                     <span className="text-2xl" aria-hidden>＋</span><span className="text-[0.85rem] font-semibold">Add a kind</span>
                   </button>
                 )}
@@ -162,12 +162,12 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
   return (
     <Sheet title={option.label} onClose={onClose} footer={
       <div className="flex gap-2">
-        {option.custom && <button type="button" onClick={remove} className="h-12 rounded-full px-4 text-[0.88rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]" data-testid="builder-delete">Delete</button>}
+        {option.custom && <button type="button" onClick={remove} className="h-12 rounded-full px-4 text-[0.88rem] font-semibold text-[#b42318] ring-1 ring-[#fdf0ee]" data-testid="builder-delete">Delete</button>}
         <button type="button" onClick={save} disabled={busy} className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="builder-save">{busy ? 'Saving…' : 'Save'}</button>
       </div>
     }>
       <div className="grid gap-5 pb-2" data-testid="builder-sheet">
-        <div className="rounded-2xl bg-[#f9fafb] p-1 px-3"><Toggle on={s.enabled} onChange={(v) => set('enabled', v)} label="Offered in the builder" hint={s.enabled ? 'Members can choose it when they tap Host.' : 'Hidden from members. Existing listings stay as they are.'} /></div>
+        <div className="rounded-2xl bg-[#fbf9f5] p-1 px-3"><Toggle on={s.enabled} onChange={(v) => set('enabled', v)} label="Offered in the builder" hint={s.enabled ? 'Members can choose it when they tap Host.' : 'Hidden from members. Existing listings stay as they are.'} /></div>
 
         <div className="grid gap-2">
           <p className={`text-[0.85rem] font-semibold ${INK}`}>How it looks</p>
@@ -192,10 +192,10 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
           <div className="flex flex-wrap gap-2">
             {[null, 16, 18, 21, 25].map((a) => <button key={String(a)} type="button" onClick={() => set('minAge', a)} className={pill(s.minAge === a)} data-testid={`builder-age-${a ?? 'none'}`}>{a ? `${a}+` : 'No limit'}</button>)}
           </div>
-          {option.adultsOnly && <p className="text-[0.78rem] text-[#667085]">This kind is always 18+ for hosts and guests.</p>}
+          {option.adultsOnly && <p className="text-[0.78rem] text-[#5d6474]">This kind is always 18+ for hosts and guests.</p>}
         </div>
 
-        <div className="grid gap-1 rounded-2xl bg-[#f9fafb] px-3 py-1">
+        <div className="grid gap-1 rounded-2xl bg-[#fbf9f5] px-3 py-1">
           <Toggle on={s.alwaysReview} onChange={(v) => set('alwaysReview', v)} label="Team checks every listing first" hint="Listings wait in the review queue until someone approves them." />
         </div>
 
@@ -209,30 +209,30 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
         <div className="grid gap-2" data-testid="builder-questions">
           <div className="flex items-center justify-between gap-2">
             <p className={`text-[0.85rem] font-semibold ${INK}`}>Questions hosts answer</p>
-            <span className="text-[0.72rem] font-semibold text-[#667085]">{custom ? 'Your questions' : start.source === 'category' ? 'From the category' : 'Built-in'}</span>
+            <span className="text-[0.72rem] font-semibold text-[#5d6474]">{custom ? 'Your questions' : start.source === 'category' ? 'From the category' : 'Built-in'}</span>
           </div>
-          {fields.length === 0 && <p className="rounded-xl bg-[#f9fafb] px-3 py-3 text-[0.82rem] text-[#667085]">No extra questions. Hosts still fill in the title, dates, place and price. A “Good to know” box is always added.</p>}
+          {fields.length === 0 && <p className="rounded-xl bg-[#fbf9f5] px-3 py-3 text-[0.82rem] text-[#5d6474]">No extra questions. Hosts still fill in the title, dates, place and price. A “Good to know” box is always added.</p>}
           <ul className="grid gap-2">
             {fields.map((f, i) => (
-              <li key={`${f.key}-${i}`} className="rounded-2xl ring-1 ring-[#eaecf0]" data-testid="builder-question">
+              <li key={`${f.key}-${i}`} className="rounded-2xl ring-1 ring-[#e9e4da]" data-testid="builder-question">
                 <div className="flex items-center gap-2 p-3">
                   <button type="button" onClick={() => setOpen(open === i ? null : i)} className="min-w-0 flex-1 text-left">
                     <span className={`block truncate text-[0.9rem] font-semibold ${INK}`}>{f.label || 'New question'}</span>
-                    <span className="block text-[0.74rem] text-[#667085]">{TYPE_LABEL[f.type]}{f.required ? ' · Required' : ''}{f.options?.length ? ` · ${f.options.length} choices` : ''}</span>
+                    <span className="block text-[0.74rem] text-[#5d6474]">{TYPE_LABEL[f.type]}{f.required ? ' · Required' : ''}{f.options?.length ? ` · ${f.options.length} choices` : ''}</span>
                   </button>
-                  <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => { const n = [...fields]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; edit(n); }} className="grid h-9 w-9 place-items-center rounded-full text-[#667085] hover:bg-[#f2f4f7] disabled:opacity-30">↑</button>
-                  <button type="button" aria-label="Remove question" onClick={() => { edit(fields.filter((_, j) => j !== i)); setOpen(null); }} className="grid h-9 w-9 place-items-center rounded-full text-[#b42318] hover:bg-[#fef3f2]">✕</button>
+                  <button type="button" aria-label="Move up" disabled={i === 0} onClick={() => { const n = [...fields]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; edit(n); }} className="grid h-9 w-9 place-items-center rounded-full text-[#5d6474] hover:bg-[#f4efe6] disabled:opacity-30">↑</button>
+                  <button type="button" aria-label="Remove question" onClick={() => { edit(fields.filter((_, j) => j !== i)); setOpen(null); }} className="grid h-9 w-9 place-items-center rounded-full text-[#b42318] hover:bg-[#fdf0ee]">✕</button>
                 </div>
                 {open === i && <QuestionEditor q={f} onChange={(next) => edit(fields.map((x, j) => (j === i ? next : x)))} />}
               </li>
             ))}
           </ul>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => { const next = [...fields, { _new: true, key: `new${Date.now()}`, label: '', type: 'text' as FieldType }]; edit(next); setOpen(next.length - 1); }} className="h-10 rounded-full bg-[#f2f4f7] px-4 text-[0.85rem] font-semibold text-[#101828]" data-testid="builder-add-question">＋ Add question</button>
-            {custom && <button type="button" onClick={() => { const d = effective({ ...option, fieldsOverride: null }); setFields(d.fields); setCustom(false); setOpen(null); }} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#475467] ring-1 ring-[#eaecf0]" data-testid="builder-reset-questions">Use the standard questions</button>}
+            <button type="button" onClick={() => { const next = [...fields, { _new: true, key: `new${Date.now()}`, label: '', type: 'text' as FieldType }]; edit(next); setOpen(next.length - 1); }} className="h-10 rounded-full bg-[#f4efe6] px-4 text-[0.85rem] font-semibold text-[#0b0e16]" data-testid="builder-add-question">＋ Add question</button>
+            {custom && <button type="button" onClick={() => { const d = effective({ ...option, fieldsOverride: null }); setFields(d.fields); setCustom(false); setOpen(null); }} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#5d6474] ring-1 ring-[#e9e4da]" data-testid="builder-reset-questions">Use the standard questions</button>}
           </div>
         </div>
-        {option.listings > 0 && <p className="text-[0.78rem] text-[#667085]">{option.listings} listing{option.listings === 1 ? '' : 's'} made with this kind so far.</p>}
+        {option.listings > 0 && <p className="text-[0.78rem] text-[#5d6474]">{option.listings} listing{option.listings === 1 ? '' : 's'} made with this kind so far.</p>}
       </div>
     </Sheet>
   );
@@ -244,7 +244,7 @@ function QuestionEditor({ q, onChange }: { q: Q; onChange: (q: Q) => void }) {
   const needsChoices = q.type === 'select' || q.type === 'chips';
   const addChoice = () => { const t = choice.trim(); if (!t || q.options?.includes(t)) return; set({ options: [...(q.options ?? []), t] }); setChoice(''); };
   return (
-    <div className="grid gap-3 border-t border-[#f2f4f7] p-3">
+    <div className="grid gap-3 border-t border-[#f4efe6] p-3">
       <Field label="Question"><input value={q.label} onChange={(e) => set({ label: e.target.value })} maxLength={60} placeholder="e.g. Skill level" className={input} data-testid="builder-question-label" autoFocus /></Field>
       <div className="grid gap-1.5">
         <span className={`text-[0.85rem] font-semibold ${INK}`}>Answer type</span>
@@ -253,7 +253,7 @@ function QuestionEditor({ q, onChange }: { q: Q; onChange: (q: Q) => void }) {
       {needsChoices && (
         <div className="grid gap-2">
           <span className={`text-[0.85rem] font-semibold ${INK}`}>Choices</span>
-          <div className="flex flex-wrap gap-1.5">{(q.options ?? []).map((o) => <span key={o} className="flex items-center gap-1 rounded-full bg-[#f2f4f7] py-1 pl-3 pr-1 text-[0.8rem] font-semibold text-[#344054]">{o}<button type="button" aria-label={`Remove ${o}`} onClick={() => set({ options: (q.options ?? []).filter((x) => x !== o) })} className="grid h-6 w-6 place-items-center rounded-full hover:bg-white">✕</button></span>)}</div>
+          <div className="flex flex-wrap gap-1.5">{(q.options ?? []).map((o) => <span key={o} className="flex items-center gap-1 rounded-full bg-[#f4efe6] py-1 pl-3 pr-1 text-[0.8rem] font-semibold text-[#232838]">{o}<button type="button" aria-label={`Remove ${o}`} onClick={() => set({ options: (q.options ?? []).filter((x) => x !== o) })} className="grid h-6 w-6 place-items-center rounded-full hover:bg-white">✕</button></span>)}</div>
           <div className="flex gap-2"><input value={choice} onChange={(e) => setChoice(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChoice(); } }} placeholder="Type a choice" className={input} data-testid="builder-choice" /><button type="button" onClick={addChoice} className="h-12 shrink-0 rounded-xl bg-[#111521] px-4 text-[0.88rem] font-semibold text-white" data-testid="builder-choice-add">Add</button></div>
         </div>
       )}
@@ -302,7 +302,7 @@ function AddSheet({ dest, config, onClose, onSaved, onError }: { dest: Dest; con
             <input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} aria-label="Icon" className={`${input} w-16 text-center text-xl`} />
             <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="e.g. Volleyball" aria-label="Name" className={input} data-testid="builder-add-label" autoFocus />
           </div>
-          <div className="flex flex-wrap gap-1.5">{ICONS.map((i) => <button key={i} type="button" onClick={() => setIcon(i)} className={`grid h-10 w-10 place-items-center rounded-xl text-xl ring-1 ${icon === i ? 'bg-[#111521] ring-[#111521]' : 'ring-[#eaecf0]'}`} aria-label={`Icon ${i}`}>{i}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{ICONS.map((i) => <button key={i} type="button" onClick={() => setIcon(i)} className={`grid h-10 w-10 place-items-center rounded-xl text-xl ring-1 ${icon === i ? 'bg-[#111521] ring-[#111521]' : 'ring-[#e9e4da]'}`} aria-label={`Icon ${i}`}>{i}</button>)}</div>
           <input value={blurb} onChange={(e) => setBlurb(e.target.value)} maxLength={160} placeholder="One line members see under the name" aria-label="Short description" className={input} />
         </div>
         {d !== 'TRAVEL' ? (
@@ -321,7 +321,7 @@ function AddSheet({ dest, config, onClose, onSaved, onError }: { dest: Dest; con
             <button type="button" onClick={() => setModule('')} className={pill(module === '')}>None</button>
             {Object.keys(config.modules).map((m) => <button key={m} type="button" onClick={() => setModule(m)} className={pill(module === m)}>{MODULE_LABEL[m] ?? m}</button>)}
           </div>
-          <p className="text-[0.78rem] text-[#667085]">You can change the questions after adding it.</p>
+          <p className="text-[0.78rem] text-[#5d6474]">You can change the questions after adding it.</p>
         </div>
       </div>
     </Sheet>

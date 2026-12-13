@@ -282,13 +282,13 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
-        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#b0124a]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#E31C5F]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
+        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#8a6630]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
         backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
         backExact={!!backParam}
         avatar={chat?.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-        ) : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-lg font-bold text-white" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
+        ) : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-lg font-bold text-white" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
         scrollKey={`${messages[messages.length - 1]?.id ?? ''}-${outbox.items.length}-${tab}`}
         menu={chat ? [
           { label: 'Group details', href: chat.communitySlug ? `/chats/c/${chat.communitySlug}` : chat.href },
@@ -302,8 +302,8 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         ] : undefined}
         banner={
           <>
-            {chat && !chat.enabled && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">The organiser has switched this chat off. You can still read it.</p>}
-            {chat?.archivedAt && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">This chat is closed and read-only.</p>}
+            {chat && !chat.enabled && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">The organiser has switched this chat off. You can still read it.</p>}
+            {chat?.archivedAt && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">This chat is closed and read-only.</p>}
             {chat && chat.pinned.length > 0 && <p className="truncate border-b border-line bg-white px-4 py-2 text-xs text-ink-soft">📌 {chat.pinned[0]!.body}</p>}
             {error && <p role="status" className="bg-white px-4 py-2 text-center text-xs text-ink-soft">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
           </>
@@ -322,7 +322,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 <>
                   <EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />
                   {reply && (
-                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
+                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4b07a] bg-[#fbf6ec] px-3 py-2 text-xs text-ink-muted">
                       <span className="truncate">Replying to <strong>{reply.author.name}</strong>: {reply.body}</span>
                       <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                     </p>
@@ -357,7 +357,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         ) : (
           <div className="mx-auto max-w-3xl">
             {hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
-            {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
+            {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
             {messages.map((message) => {
               const mine = message.author.id === user?.id;
               const day = new Date(message.createdAt).toDateString();
@@ -367,7 +367,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 <div key={message.id}>
                   {divider && <DayDivider iso={message.createdAt} />}
                   {message.kind === 'SYSTEM' ? (
-                    <p className="my-2 text-center"><span className="inline-block max-w-[90%] rounded-xl bg-[#fff3cd] px-3 py-1.5 text-[0.8rem] text-[#664d03] shadow-sm">{message.body}</span></p>
+                    <p className="my-2 text-center"><span className="inline-block max-w-[90%] rounded-xl bg-[#fbf6ec] px-3 py-1.5 text-[0.8rem] text-[#6b4f24] shadow-sm">{message.body}</span></p>
                   ) : (<>
                   <Bubble
                     mine={mine}
@@ -390,7 +390,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                       )
                     }
                   >
-                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4a64a] px-2 py-1 text-xs ${mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
+                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4b07a] px-2 py-1 text-xs ${mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
                     {message.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
                     {message.attachments?.length ? <Attachment message={message} /> : message.body}
                     <ActivityCard body={message.body} />
@@ -411,9 +411,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           return (
             <>
               <div className="mb-2 flex justify-center gap-1.5">
-                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-[#f6f5f7] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
               </div>
-              <p className="mb-2 line-clamp-2 rounded-xl bg-[#faf7f9] px-3 py-2 text-sm text-[#555]">{selected.body}</p>
+              <p className="mb-2 line-clamp-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm text-[#555]">{selected.body}</p>
               <div className="grid gap-0.5">
                 {chat?.canPost && <SheetButton icon={ICONS.reply} onClick={() => { setReply(selected); setOpenActions(null); }}>Reply</SheetButton>}
                 <SheetButton icon={ICONS.copy} onClick={() => { copy(selected); setOpenActions(null); }}>Copy</SheetButton>
@@ -470,14 +470,14 @@ function ActivityCard({ body }: { body: string }) {
   }, [slug]);
   if (!slug || !a) return null;
   return (
-    <span className="mt-2 block overflow-hidden rounded-2xl bg-[#16101c] text-white">
+    <span className="mt-2 block overflow-hidden rounded-2xl bg-[#07090f] text-white">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {a.image && <img src={a.image} alt="" className="h-28 w-full object-cover" />}
       <span className="block space-y-1 p-3">
         <span className="flex items-center gap-2 font-bold">📅 {a.title}</span>
         {a.when && <span className="block text-sm text-white/85">🗓️ {a.when}</span>}
         {a.where && <span className="block text-sm text-white/85">📍 {a.where}</span>}
-        <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-[#E31C5F] text-sm font-bold">View Activity →</Link>
+        <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-[#d4b07a] text-sm font-bold">View Activity →</Link>
       </span>
     </span>
   );

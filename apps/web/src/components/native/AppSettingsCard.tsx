@@ -31,21 +31,21 @@ export function AppSettingsCard() {
   };
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_-16px_rgba(227,28,95,0.45)]" data-testid="app-settings">
-      <h2 className="text-lg font-black italic text-[#E31C5F]">This phone</h2>
+    <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]" data-testid="app-settings">
+      <h2 className="text-lg font-black italic text-[#8a6630]">This phone</h2>
       {bio.available ? (
         <label className="mt-3 flex items-center justify-between gap-4">
           <span>
             <span className="block font-semibold">Lock with {bio.kind}</span>
             <span className="block text-sm text-ink-muted">Ask for {bio.kind} each time Enhakkore opens.</span>
           </span>
-          <input type="checkbox" checked={lock} onChange={() => void toggle()} className="h-6 w-11 accent-[#E31C5F]" />
+          <input type="checkbox" checked={lock} onChange={() => void toggle()} className="h-6 w-11 accent-[#a87d45]" />
         </label>
       ) : (
         <p className="mt-3 text-sm text-ink-muted">Face ID or fingerprint is not set up on this phone, so the app lock is not available.</p>
       )}
       {note && <p className="mt-2 text-sm font-semibold text-danger" role="alert">{note}</p>}
-      <button type="button" onClick={() => void openAppSettings()} className="mt-4 h-11 rounded-full bg-[#ffe3ee] px-5 text-sm font-bold text-[#E31C5F]">
+      <button type="button" onClick={() => void openAppSettings()} className="mt-4 h-11 rounded-full bg-[#f6ecd6] px-5 text-sm font-bold text-[#8a6630]">
         Location & notification permissions
       </button>
       <p className="mt-2 text-xs text-ink-muted">

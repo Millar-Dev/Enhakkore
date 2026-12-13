@@ -117,7 +117,7 @@ export function AddPlaceForm() {
 
   return (
     <div className="grid gap-4">
-      {saved && <p role="status" className="rounded-xl bg-[#e7f6ec] p-3 text-sm">Saved as {saved.status === 'PUBLISHED' ? 'published' : 'a draft'}. <Link href={`/experiences/places/${saved.slug}`} target="_blank" className="font-semibold underline">Open it</Link> · <button type="button" className="underline" onClick={() => setSaved(null)}>Add another</button></p>}
+      {saved && <p role="status" className="rounded-xl bg-[#f7f4ee] p-3 text-sm">Saved as {saved.status === 'PUBLISHED' ? 'published' : 'a draft'}. <Link href={`/experiences/places/${saved.slug}`} target="_blank" className="font-semibold underline">Open it</Link> · <button type="button" className="underline" onClick={() => setSaved(null)}>Add another</button></p>}
       <Panel>
         <p className="font-bold">1. Paste a link (optional)</p>
         <p className="mt-1 text-xs text-ink-muted">A Google Maps link gives the exact pin. The business’s own website gives its details, social links and suggested photos. Instagram and TikTok links are saved for visitors. Booking.com, Airbnb and review sites are not read.</p>
@@ -183,10 +183,10 @@ export function AddPlaceForm() {
               {f.websiteImages.map((src) => {
                 const chosen = f.chosenImages.includes(src);
                 return (
-                  <button key={src} type="button" onClick={() => set('chosenImages', chosen ? f.chosenImages.filter((x) => x !== src) : [...f.chosenImages, src])} className={`relative overflow-hidden rounded-xl ring-2 ${chosen ? 'ring-[#d4a64a]' : 'ring-transparent'}`} aria-pressed={chosen}>
+                  <button key={src} type="button" onClick={() => set('chosenImages', chosen ? f.chosenImages.filter((x) => x !== src) : [...f.chosenImages, src])} className={`relative overflow-hidden rounded-xl ring-2 ${chosen ? 'ring-[#d4b07a]' : 'ring-transparent'}`} aria-pressed={chosen}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" className="aspect-square w-full object-cover" loading="lazy" />
-                    {chosen && <span className="absolute right-1 top-1 rounded-full bg-[#d4a64a] px-1.5 text-xs font-bold text-[#07090f]">✓</span>}
+                    {chosen && <span className="absolute right-1 top-1 rounded-full bg-[#d4b07a] px-1.5 text-xs font-bold text-[#07090f]">✓</span>}
                   </button>
                 );
               })}

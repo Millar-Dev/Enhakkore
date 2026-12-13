@@ -44,7 +44,7 @@ export function ListingCard({
             className={cx('object-cover transition-transform duration-700 group-hover:scale-[1.04]', tone === 'past' && 'grayscale-[35%]')}
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#f1e3bf,transparent_60%),linear-gradient(135deg,#343d52,#111521)]">
+          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#f6ecd6,transparent_60%),linear-gradient(135deg,#343d52,#111521)]">
             <span className="font-display text-3xl text-white/85">{title.slice(0, 1)}</span>
           </div>
         )}
@@ -55,7 +55,7 @@ export function ListingCard({
                 key={badge.label}
                 className={cx(
                   'rounded-full px-2 py-0.5 text-[0.5625rem] font-bold uppercase tracking-[0.06em] shadow-sm md:px-2.5 md:py-1 md:text-[0.6875rem]',
-                  badge.tone === 'demo' && 'bg-[#fff1c9] text-[#7a5a14] ring-1 ring-[#e2c47a]',
+                  badge.tone === 'demo' && 'bg-[#f6ecd6] text-[#6b4f24] ring-1 ring-[#d4b07a]',
                   badge.tone === 'gold' && 'bg-clay-400 text-acacia-700',
                   badge.tone === 'navy' && 'bg-acacia-600 text-white',
                   badge.tone === 'green' && 'bg-safari-500 text-white',

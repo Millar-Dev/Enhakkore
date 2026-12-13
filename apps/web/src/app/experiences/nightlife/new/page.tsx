@@ -12,9 +12,9 @@ export default async function Page() {
   return (
     <PublicShell app footer={false}>
       <AppBar back="/experiences/nightlife" />
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#222]">
+      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#0b0e16]">
         <h1 className="text-[1.75rem] font-extrabold tracking-tight">Create Experience</h1>
-        <p className="mb-5 text-[#484848]">House party, club night, rooftop, brunch or meetup. It goes live as soon as you publish.</p>
+        <p className="mb-5 text-[#232838]">House party, club night, rooftop, brunch or meetup. It goes live as soon as you publish.</p>
         <NewGathering categories={data?.subcategories ?? []} />
       </div>
     </PublicShell>

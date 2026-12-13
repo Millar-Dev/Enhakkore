@@ -96,7 +96,7 @@ function Importer() {
             const active = form.kind === k.key;
             const icon = { stays: '🛏️', restaurants: '🍽️', cafes: '☕', bars: '🍸', attractions: '🏛️' }[k.key] ?? '📍';
             return (
-              <button key={k.key} type="button" role="radio" aria-checked={active} onClick={() => setForm({ ...form, kind: k.key })} className={`flex min-h-[5.5rem] flex-col items-start justify-between rounded-2xl border p-3 text-left text-sm transition ${active ? 'border-[#d4a64a] bg-[#07090f] text-white shadow-md' : 'border-line bg-white text-ink hover:border-[#d4a64a]'}`}>
+              <button key={k.key} type="button" role="radio" aria-checked={active} onClick={() => setForm({ ...form, kind: k.key })} className={`flex min-h-[5.5rem] flex-col items-start justify-between rounded-2xl border p-3 text-left text-sm transition ${active ? 'border-[#d4b07a] bg-[#07090f] text-white shadow-md' : 'border-line bg-white text-ink hover:border-[#d4b07a]'}`}>
                 <span className="text-2xl" aria-hidden>{icon}</span>
                 <span className="font-semibold leading-tight">{k.label}</span>
               </button>
@@ -177,7 +177,7 @@ function PhotosAndPins() {
       )}
       {place && (
         <div className="mt-4 grid gap-4">
-          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/experiences/places/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
+          <p className="text-sm"><strong>{place.name}</strong> · <Link href={`/experiences/places/${place.slug}`} target="_blank" className="underline">view</Link> · <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => { setPlace(null); setPhotos(null); }}>choose another</button></p>
           <div>
             <p className="text-sm font-semibold">Photos from Wikimedia Commons</p>
             <div className="mt-1 flex gap-2"><input value={photoQuery} onChange={(e) => setPhotoQuery(e.target.value)} className="field" /><button type="button" className={btn.secondary} onClick={() => run(async () => setPhotos((await api.post<{ items: Photo[] }>(`/cc/places/${place.id}/photo-search`, { q: photoQuery })).items), 'Choose a photo that really shows this place.')}>Search</button></div>

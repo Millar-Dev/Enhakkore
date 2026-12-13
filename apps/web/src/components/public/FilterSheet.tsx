@@ -30,13 +30,13 @@ export function FilterSheet({ title = 'Filter results', active = 0, children, re
           <circle cx="10" cy="12" r="2" />
           <circle cx="18" cy="18" r="2" />
         </svg>
-        {active > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#06172b] px-1 text-center text-[0.625rem] font-bold leading-5 text-white ring-1 ring-clay-400">{active}</span>}
+        {active > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[#07090f] px-1 text-center text-[0.625rem] font-bold leading-5 text-white ring-1 ring-clay-400">{active}</span>}
       </button>
       {open &&
         createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={title}>
           <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setOpen(false)} />
-          <div className="enh-fade-in relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-3xl bg-[#06172b] text-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
+          <div className="enh-fade-in relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-3xl bg-[#07090f] text-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">✕</button>
               <p className="font-bold">{title}</p>

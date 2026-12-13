@@ -98,7 +98,7 @@ export function HostHub() {
               ))}
             </ol>
           )}
-          {application.reviewNotes && ['MORE_INFO', 'REJECTED', 'SUSPENDED'].includes(application.status) && <p className="mt-3 rounded-xl bg-[#fff8e6] p-3 text-sm text-ink-soft"><strong>From the team:</strong> {application.reviewNotes}</p>}
+          {application.reviewNotes && ['MORE_INFO', 'REJECTED', 'SUSPENDED'].includes(application.status) && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-sm text-ink-soft"><strong>From the team:</strong> {application.reviewNotes}</p>}
           {approved && (
             <p className="mt-3 text-sm text-ink-soft">
               Approved for: <strong>{application.approvedCategories.map((key) => EXPERIENCE_SECTION_NAMES[key as keyof typeof EXPERIENCE_SECTION_NAMES] ?? key).join(', ')}</strong>.
@@ -152,7 +152,7 @@ export function HostHub() {
                     </div>
                     <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-acacia-700">{STATUS_LABELS[row.status] ?? row.status}</span>
                   </div>
-                  {row.reviewNotes && <p className="mt-2 rounded-lg bg-[#fff8e6] p-2 text-xs text-ink-soft"><strong>From the team:</strong> {row.reviewNotes}</p>}
+                  {row.reviewNotes && <p className="mt-2 rounded-lg bg-[#fbf6ec] p-2 text-xs text-ink-soft"><strong>From the team:</strong> {row.reviewNotes}</p>}
                   <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
                     <Link href="/account/hosting" className="text-acacia-700">Manage attendees</Link>
                     {row.chatEnabled && <Link href={`/account/chats/open?type=ACTIVITY&id=${row.id}`} className="text-acacia-700">Open chat</Link>}

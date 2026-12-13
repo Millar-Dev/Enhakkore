@@ -177,7 +177,7 @@ function ManageAccess({ slug, isPrivate }: { slug: string; isPrivate: boolean })
     }
   }
   return (
-    <section className="rounded-2xl border border-clay-400/60 bg-[#fff8e6] p-4 text-sm">
+    <section className="rounded-2xl border border-clay-400/60 bg-[#fbf6ec] p-4 text-sm">
       <h2 className="font-bold">Invitations & access (admins and moderators)</h2>
       {message && <p className="mt-2 rounded-lg bg-white p-2">{message}</p>}
       <div className="mt-3 flex flex-wrap gap-2">

@@ -75,7 +75,7 @@ function Sent({ reference, kind, whatsappHref, summary, duplicate, message }: { 
       <p className="mt-2 text-sm leading-relaxed text-ink-soft">{KIND_TEXT[kind].note}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Link href="/account/enquiries" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">View in My Reservations</Link>
-        <a href={withSummary(whatsappHref, kind, reference, summary)} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-[#14653a]">
+        <a href={withSummary(whatsappHref, kind, reference, summary)} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-[#1a6340]">
           Optional: follow up on WhatsApp
         </a>
       </div>

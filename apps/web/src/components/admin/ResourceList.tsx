@@ -151,7 +151,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
           {resource.unpublishStatus && <button className="chip" onClick={() => bulk('unpublish')}>Unpublish</button>}
           {resource.archiveStatus && <button className="chip" onClick={() => bulk('archive')}>Archive</button>}
           {!resource.protectDelete && <button className="chip text-danger" onClick={() => bulk('delete')}>Delete</button>}
-          <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] ml-auto" onClick={() => setSelected(new Set())}>Clear</button>
+          <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-auto" onClick={() => setSelected(new Set())}>Clear</button>
         </div>
       )}
       {notice && <p className="rounded-lg bg-white p-3 text-sm">{notice}</p>}
@@ -168,7 +168,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
                 <label className="flex h-full items-center pl-3 md:pl-4" aria-label="Select">
                   <input type="checkbox" checked={selected.has(row.id)} onChange={() => toggle(row.id)} className="h-4 w-4 accent-acacia-600" />
                 </label>
-                <Link href={`/admin/r/${resource.key}/${row.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3 hover:bg-[#faf8f3] md:p-4">
+                <Link href={`/admin/r/${resource.key}/${row.id}`} className="flex min-w-0 flex-1 items-center gap-3 p-3 hover:bg-[#fbf9f5] md:p-4">
                   {resource.imageField && (
                     <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-[color:var(--color-cream-deep)]">
                       {row[resource.imageField] && <SmartImage src={row[resource.imageField]} alt="" fill sizes="56px" className="object-cover" />}
@@ -176,7 +176,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-ink">
-                      {row.isDemo && <span className="mr-1.5 rounded bg-[#fff1c9] px-1.5 py-0.5 text-[0.625rem] font-bold uppercase text-[#7a5a14] ring-1 ring-[#e2c47a]">Demo</span>}
+                      {row.isDemo && <span className="mr-1.5 rounded bg-[#f6ecd6] px-1.5 py-0.5 text-[0.625rem] font-bold uppercase text-[#6b4f24] ring-1 ring-[#d4b07a]">Demo</span>}
                       {String(row[resource.titleField] ?? '(untitled)')}
                     </p>
                     <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted">

@@ -30,7 +30,7 @@ export default async function CateringPage() {
           <h1 className="display-xl mt-4 max-w-3xl">Good journeys deserve good food</h1>
           <p className="mt-5 max-w-2xl text-[1.0625rem] leading-relaxed text-white/80">{settings.catering.intro}</p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <a href={waHref(settings, 'catering')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center gap-2 rounded-full bg-[#1f9d55] px-6 font-bold text-white"><SocialIcon platform="whatsapp" size={18} /> Order on WhatsApp</a>
+            <a href={waHref(settings, 'catering')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center gap-2 rounded-full bg-[#217a4d] px-6 font-bold text-white"><SocialIcon platform="whatsapp" size={18} /> Order on WhatsApp</a>
             <a href={waHref(settings, 'privateChef')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center rounded-full border border-white/30 px-6 font-semibold">Ask about a private chef</a>
           </div>
         </div>
@@ -102,7 +102,7 @@ export default async function CateringPage() {
             <p className="mt-3 text-ink-soft">
               Available exceptionally, on request: a chef who prepares meals at your accommodation or chosen location, for a day or for several days. Whether we can do it — and the menu, location, duration and price — is confirmed with you individually before anything is agreed.
             </p>
-            <a href={waHref(settings, 'privateChef')} target="_blank" rel="noreferrer noopener" className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#1f9d55] px-5 text-sm font-bold text-white">
+            <a href={waHref(settings, 'privateChef')} target="_blank" rel="noreferrer noopener" className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">
               <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
             </a>
           </div>

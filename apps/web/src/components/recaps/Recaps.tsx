@@ -66,15 +66,15 @@ export function RecapFeed({ activity, user, community, empty, onlyWhenAny = fals
   return (
     <section data-testid="recap-feed">
       {title ? <h2 className="mb-2 text-lg font-extrabold text-[#111521]">{title}</h2> : null}
-      {error ? <p className="rounded-2xl bg-white p-4 text-center text-sm text-[#be123c]">{error}</p> : null}
+      {error ? <p className="rounded-2xl bg-white p-4 text-center text-sm text-[#b42318]">{error}</p> : null}
       {items === null ? (
-        <div className="space-y-3" aria-busy>{[0, 1].map((i) => <div key={i} className="h-80 animate-pulse rounded-2xl bg-[#eef0f4]" />)}</div>
+        <div className="space-y-3" aria-busy>{[0, 1].map((i) => <div key={i} className="h-80 animate-pulse rounded-2xl bg-[#f7f4ee]" />)}</div>
       ) : items.length ? (
         <ul className="mx-auto max-w-xl space-y-4">
           {items.map((r) => <li key={r.id}><RecapCard recap={r} showActivity={!activity} onRemoved={() => setItems((cur) => (cur ?? []).filter((x) => x.id !== r.id))} /></li>)}
         </ul>
       ) : !error ? (
-        empty ?? <p className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center text-sm text-[#5b6577]">No recaps yet.</p>
+        empty ?? <p className="rounded-2xl border border-dashed border-[#e9e4da] bg-white p-6 text-center text-sm text-[#5d6474]">No recaps yet.</p>
       ) : null}
       {hasMore && <button type="button" onClick={() => void load(next)} className="mx-auto mt-4 block h-10 rounded-full border border-[#111521] px-5 text-sm font-bold text-[#111521]" data-testid="recap-more">Show more</button>}
     </section>
@@ -116,7 +116,7 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
   };
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-[#e6e9ef] bg-white" data-testid="recap-card" data-attended={recap.attended ? 'yes' : 'no'}>
+    <article className="overflow-hidden rounded-2xl border border-[#e9e4da] bg-white" data-testid="recap-card" data-attended={recap.attended ? 'yes' : 'no'}>
       <header className="flex items-center gap-2.5 p-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[#111521] text-sm font-bold text-white">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -125,11 +125,11 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
         <div className="min-w-0 flex-1">
           <p className="truncate text-[0.88rem] font-bold text-[#111521]">
             {recap.author.username ? <Link href={`/u/${recap.author.username}`}>@{recap.author.username}</Link> : recap.author.name}
-            {recap.attended ? <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 align-middle text-[0.62rem] font-bold text-emerald-700" data-testid="recap-attended" title="Attendance verified by check-in or the organiser">✓ Attended</span> : null}
+            {recap.attended ? <span className="ml-1.5 rounded-full bg-[#eaf5ef] px-1.5 py-0.5 align-middle text-[0.62rem] font-bold text-[#1a6340]" data-testid="recap-attended" title="Attendance verified by check-in or the organiser">✓ Attended</span> : null}
           </p>
-          <p className="truncate text-[0.72rem] text-[#5b6577]">{ago(recap.createdAt)}{recap.community ? <> · <Link href={`/experiences/communities/${recap.community.slug}`} className="underline">{recap.community.name}</Link></> : null}</p>
+          <p className="truncate text-[0.72rem] text-[#5d6474]">{ago(recap.createdAt)}{recap.community ? <> · <Link href={`/experiences/communities/${recap.community.slug}`} className="underline">{recap.community.name}</Link></> : null}</p>
         </div>
-        {recap.canDelete && <button type="button" onClick={remove} aria-label="Remove recap" className="grid h-9 w-9 place-items-center rounded-full text-[#5b6577] hover:bg-[#f2f2f2]">⋯</button>}
+        {recap.canDelete && <button type="button" onClick={remove} aria-label="Remove recap" className="grid h-9 w-9 place-items-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]">⋯</button>}
       </header>
 
       {recap.media.length > 0 && (
@@ -150,21 +150,21 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
 
       <div className="p-3">
         {showActivity && (
-          <Link href={recap.activity.href} className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#eef1f5] px-2.5 py-1 text-[0.74rem] font-bold text-[#111521]" data-testid="recap-activity">
+          <Link href={recap.activity.href} className="mb-2 inline-flex max-w-full items-center gap-1.5 rounded-full bg-[#f7f4ee] px-2.5 py-1 text-[0.74rem] font-bold text-[#111521]" data-testid="recap-activity">
             <span aria-hidden>📍</span><span className="truncate">{recap.activity.title}</span>
           </Link>
         )}
-        {recap.caption ? <p className="whitespace-pre-line text-[0.9rem] leading-relaxed text-[#1f2937]">{recap.caption}</p> : null}
+        {recap.caption ? <p className="whitespace-pre-line text-[0.9rem] leading-relaxed text-[#232838]">{recap.caption}</p> : null}
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {REACTIONS.map((e) => (
-            <button key={e} type="button" onClick={() => void react(e)} aria-pressed={mine.includes(e)} className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[0.8rem] ${mine.includes(e) ? 'border-[#111521] bg-[#111521]/5 font-bold' : 'border-[#e3e6ec]'}`}>
+            <button key={e} type="button" onClick={() => void react(e)} aria-pressed={mine.includes(e)} className={`inline-flex h-8 items-center gap-1 rounded-full border px-2.5 text-[0.8rem] ${mine.includes(e) ? 'border-[#111521] bg-[#111521]/5 font-bold' : 'border-[#e9e4da]'}`}>
               {e}{reactions[e] ? <span className="text-[0.72rem]">{reactions[e]}</span> : null}
             </button>
           ))}
           <button type="button" onClick={() => setOpenComments((v) => !v)} className="ml-auto inline-flex h-8 items-center rounded-full px-2 text-[0.8rem] font-semibold text-[#111521]" data-testid="recap-comments-toggle">💬 {commentCount}</button>
           <button type="button" onClick={() => void share()} className="inline-flex h-8 items-center rounded-full px-2 text-[0.8rem] font-semibold text-[#111521]">Share</button>
         </div>
-        {note && <p className="mt-1 text-[0.74rem] text-[#5b6577]" role="status">{note}</p>}
+        {note && <p className="mt-1 text-[0.74rem] text-[#5d6474]" role="status">{note}</p>}
         {openComments && <Comments recapId={recap.id} onCount={setCommentCount} />}
       </div>
     </article>
@@ -192,20 +192,20 @@ function Comments({ recapId, onCount }: { recapId: string; onCount: (n: number) 
     try { await api.delete(`/recaps/${recapId}/comments/${id}`); setList((cur) => { const n = (cur ?? []).filter((c) => c.id !== id); onCount(n.length); return n; }); } catch { /* left as is */ }
   };
   return (
-    <div className="mt-2 border-t border-[#eef0f4] pt-2" data-testid="recap-comments">
-      {list === null ? <p className="text-[0.78rem] text-[#5b6577]">Loading…</p> : list.map((c) => (
-        <p key={c.id} className="py-1 text-[0.84rem] text-[#1f2937]">
+    <div className="mt-2 border-t border-[#f7f4ee] pt-2" data-testid="recap-comments">
+      {list === null ? <p className="text-[0.78rem] text-[#5d6474]">Loading…</p> : list.map((c) => (
+        <p key={c.id} className="py-1 text-[0.84rem] text-[#232838]">
           <strong className="text-[#111521]">{c.author.username ? `@${c.author.username}` : c.author.name}</strong> {c.body}
-          {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-[#8a93a3] underline">remove</button>}
+          {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-[#8d93a1] underline">remove</button>}
         </p>
       ))}
       {status === 'authenticated' ? (
         <form className="mt-1.5 flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
-          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment" className="h-9 min-w-0 flex-1 rounded-full border border-[#d8dde6] px-3 text-[0.85rem]" />
+          <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment" className="h-9 min-w-0 flex-1 rounded-full border border-[#e9e4da] px-3 text-[0.85rem]" />
           <button type="submit" disabled={busy || !text.trim()} className="h-9 rounded-full bg-[#111521] px-3.5 text-[0.8rem] font-bold text-white disabled:opacity-50">Post</button>
         </form>
       ) : <Link href="/signin" className="mt-1 inline-block text-[0.8rem] font-bold text-[#111521] underline">Sign in to comment</Link>}
-      {error && <p className="mt-1 text-[0.76rem] text-[#be123c]">{error}</p>}
+      {error && <p className="mt-1 text-[0.76rem] text-[#b42318]">{error}</p>}
     </div>
   );
 }
@@ -263,8 +263,8 @@ export function RecapComposer({ activityId, onPosted }: { activityId: string; on
 
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="h-11 w-full rounded-full bg-[#111521] text-sm font-bold text-white" data-testid="recap-start">📸 Share a recap</button>;
   return (
-    <div className="rounded-2xl border border-[#e6e9ef] bg-white p-3" data-testid="recap-composer">
-      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={1000} placeholder="How was it?" aria-label="Caption" className="min-h-20 w-full rounded-xl border border-[#d8dde6] p-2.5 text-[0.9rem]" />
+    <div className="rounded-2xl border border-[#e9e4da] bg-white p-3" data-testid="recap-composer">
+      <textarea value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={1000} placeholder="How was it?" aria-label="Caption" className="min-h-20 w-full rounded-xl border border-[#e9e4da] p-2.5 text-[0.9rem]" />
       {media.length > 0 && (
         <ul className="mt-2 grid grid-cols-4 gap-1.5">
           {media.map((m) => (
@@ -277,19 +277,19 @@ export function RecapComposer({ activityId, onPosted }: { activityId: string; on
         </ul>
       )}
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#d8dde6] px-3 text-[0.8rem] font-semibold text-[#111521]">
+        <label className="inline-flex h-9 cursor-pointer items-center rounded-full border border-[#e9e4da] px-3 text-[0.8rem] font-semibold text-[#111521]">
           + Photos / short videos
           <input type="file" accept="image/*,video/mp4,video/webm,video/quicktime" multiple className="sr-only" onChange={(e) => { void add(e.target.files); e.target.value = ''; }} data-testid="recap-file" />
         </label>
-        {uploading > 0 && <span className="text-[0.76rem] text-[#5b6577]" role="status">Uploading… {Math.round(progress * 100)}%</span>}
-        <label className="flex items-center gap-1.5 text-[0.78rem] text-[#3b4658]"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Also show in the activity’s community</label>
+        {uploading > 0 && <span className="text-[0.76rem] text-[#5d6474]" role="status">Uploading… {Math.round(progress * 100)}%</span>}
+        <label className="flex items-center gap-1.5 text-[0.78rem] text-[#232838]"><input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} /> Also show in the activity’s community</label>
       </div>
-      {error && <p className="mt-2 text-[0.8rem] text-[#be123c]" role="alert">{error}</p>}
+      {error && <p className="mt-2 text-[0.8rem] text-[#b42318]" role="alert">{error}</p>}
       <div className="mt-3 flex gap-2">
         <button type="button" onClick={() => void post()} disabled={busy || uploading > 0 || !media.length} className="h-10 flex-1 rounded-full bg-[#111521] text-sm font-bold text-white disabled:opacity-50" data-testid="recap-post">{busy ? 'Posting…' : 'Post recap'}</button>
-        <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-full border border-[#d8dde6] px-4 text-sm font-semibold">Later</button>
+        <button type="button" onClick={() => setOpen(false)} className="h-10 rounded-full border border-[#e9e4da] px-4 text-sm font-semibold">Later</button>
       </div>
-      {!eligible.attended && <p className="mt-2 text-[0.72rem] text-[#5b6577]">“Attended” appears on your recap once the organiser confirms you were there or your pass is checked in.</p>}
+      {!eligible.attended && <p className="mt-2 text-[0.72rem] text-[#5d6474]">“Attended” appears on your recap once the organiser confirms you were there or your pass is checked in.</p>}
     </div>
   );
 }
@@ -301,7 +301,7 @@ export function ActivityRecaps({ activityId, slug }: { activityId: string; slug:
     <section className="mt-6" data-testid="activity-recaps">
       <h2 className="mb-2 text-lg font-extrabold">Recaps</h2>
       <div className="mb-3"><RecapComposer activityId={activityId} onPosted={() => setVersion((v) => v + 1)} /></div>
-      <RecapFeed key={version} activity={slug} empty={<p className="text-sm text-[#5b6577]">No recaps yet. People who took part can share photos and short videos here.</p>} />
+      <RecapFeed key={version} activity={slug} empty={<p className="text-sm text-[#5d6474]">No recaps yet. People who took part can share photos and short videos here.</p>} />
     </section>
   );
 }

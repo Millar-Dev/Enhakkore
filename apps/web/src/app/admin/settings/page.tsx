@@ -131,7 +131,7 @@ function ValueEditor({ value, onChange, defaults }: { value: any; onChange: (val
     return (
       <div className="grid gap-3">
         {value.map((row: any, index: number) => (
-          <div key={index} className="rounded-xl border border-line bg-[#faf8f3] p-3">
+          <div key={index} className="rounded-xl border border-line bg-[#fbf9f5] p-3">
             <div className="mb-2 flex justify-between text-xs font-semibold text-ink-muted">
               <span>#{index + 1}</span>
               <span className="flex gap-3">
@@ -177,7 +177,7 @@ function SettingField({ name, value, defaults, onChange }: { name: string; value
         <div className="flex items-center gap-3">
           {value && <div className="relative h-16 w-20 overflow-hidden rounded-lg border border-line bg-white"><SmartImage src={value} alt="" fill sizes="80px" className="object-contain" /></div>}
           <button className="chip" onClick={() => setPicker(true)}>Change</button>
-          {defaults && value !== defaults && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => onChange(defaults)}>Use original</button>}
+          {defaults && value !== defaults && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => onChange(defaults)}>Use original</button>}
         </div>
         {picker && <MediaPicker onClose={() => setPicker(false)} onPick={(urls) => { onChange(urls[0]); setPicker(false); }} />}
       </div>
@@ -229,7 +229,7 @@ function HomepageEditor({ value, onChange }: { value: any; onChange: (value: any
         <p className="mb-3 text-sm font-bold text-acacia-700">Sections — order, visibility and headings</p>
         <ul className="grid gap-2">
           {sections.map((section, index) => (
-            <li key={section.key} className={`rounded-xl border p-3 ${section.enabled ? 'border-line bg-white' : 'border-dashed border-line bg-[#faf8f3] opacity-70'}`}>
+            <li key={section.key} className={`rounded-xl border p-3 ${section.enabled ? 'border-line bg-white' : 'border-dashed border-line bg-[#fbf9f5] opacity-70'}`}>
               <div className="flex items-center justify-between gap-2">
                 <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={section.enabled} onChange={(event) => onChange({ ...value, sections: sections.map((row, i) => (i === index ? { ...row, enabled: event.target.checked } : row)) })} /> {HOMEPAGE_SECTION_LABELS[section.key as keyof typeof HOMEPAGE_SECTION_LABELS] ?? section.key}</label>
                 <span className="flex gap-1">

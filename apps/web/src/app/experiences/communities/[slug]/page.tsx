@@ -22,7 +22,7 @@ export default async function CommunityPage({ params }: { params: Promise<{ slug
   return (
     <PublicShell app footer={false}>
       <AppBar back={data.parent ? data.parent.href : true} transparent />
-      <div className="min-h-[70svh] bg-white text-[#222]">
+      <div className="min-h-[70svh] bg-white text-[#0b0e16]">
         <CommunityView initial={data} />
         {/* Recaps of this community's activities that their authors shared here (private communities: members only). */}
         <div className="mx-auto max-w-xl px-4 pb-10"><RecapFeed community={slug} onlyWhenAny title="Recaps" /></div>

@@ -70,7 +70,7 @@ const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 
 
 interface MyCommunity { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups: number; official: boolean }
 
-const PURPLE = 'bg-[radial-gradient(120%_90%_at_10%_0%,#4a1748_0%,#2a0f2e_45%,#1a0a1d_100%)]';
+const PURPLE = 'bg-[radial-gradient(120%_90%_at_10%_0%,#1a2030_0%,#111521_45%,#07090f_100%)]';
 const ICON = 'inline-flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 hover:text-white';
 
 export function ChatsInbox() {
@@ -219,16 +219,16 @@ export function ChatsInbox() {
   if (status === 'loading') return <div className={`min-h-[60svh] ${PURPLE}`} />;
   if (status !== 'authenticated') {
     return (
-      <div className={`min-h-[70svh] ${PURPLE} px-6 py-16 text-center text-white`}>
+      <div className={`min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
         <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
         <p className="mx-auto mt-2 max-w-sm text-white/75">Sign in to see your personal chats, communities and groups in one place.</p>
-        <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#E31C5F] px-6 font-semibold text-white">Sign in</Link>
+        <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 font-semibold text-[#0b0d14]">Sign in</Link>
       </div>
     );
   }
 
   return (
-    <div className={`min-h-[100svh] ${PURPLE} text-[#222]`}>
+    <div className={`min-h-[100svh] ${PURPLE} text-[#0b0e16]`}>
       <div className="mx-auto max-w-3xl">
         <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
           <div className="flex items-center justify-between gap-2">
@@ -239,13 +239,13 @@ export function ChatsInbox() {
               </Link>
               <Link href="/account/notifications" className={`relative ${ICON}`} aria-label={unreadNotes ? `Notifications, ${unreadNotes} unread` : 'Notifications'}>
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#E31C5F] px-1 text-[0.625rem] font-bold text-white">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
+                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#d4b07a] px-1 text-[0.625rem] font-bold text-[#0b0d14]">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
               </Link>
               <Link href="/account" className={ICON} aria-label="My Account">
                 {user?.avatarUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={user.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover ring-2 ring-white/80" />
-                ) : <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-bold text-[#2a0f2e]">{user?.name.slice(0, 1).toUpperCase()}</span>}
+                ) : <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-bold text-[#111521]">{user?.name.slice(0, 1).toUpperCase()}</span>}
               </Link>
             </nav>
           </div>
@@ -257,14 +257,14 @@ export function ChatsInbox() {
 
         <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
         <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24">
-          <div role="tablist" aria-label="Chats" className="flex gap-2 rounded-t-[1.75rem] bg-[#f6f5f7] px-3 py-3 sm:px-5">
+          <div role="tablist" aria-label="Chats" className="flex gap-2 rounded-t-[1.75rem] bg-[#f7f4ee] px-3 py-3 sm:px-5">
             {TABS.map((t) => {
               const on = tab === t.key;
               const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : !on && groupUnread > 0;
               return (
-                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 flex-1 whitespace-nowrap rounded-2xl px-1.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#E31C5F] text-white shadow-[0_6px_16px_-6px_rgba(227,28,95,0.7)]' : 'bg-white text-[#222] ring-1 ring-black/[0.04] hover:bg-[#fafafa]'}`}>
+                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 flex-1 whitespace-nowrap rounded-2xl px-1.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_6px_16px_-6px_rgba(212,176,122,0.7)]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
                   {t.label}
-                  {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#E31C5F] ring-2 ring-white" />}
+                  {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" />}
                   {t.key === 'requests' && requests.length + friendReqs.length > 0 && <span className="sr-only"> ({requests.length + friendReqs.length})</span>}
                 </button>
               );
@@ -272,7 +272,7 @@ export function ChatsInbox() {
           </div>
 
           {rows === null ? (
-            <ul className="space-y-4 px-4 pt-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <li key={i} className="flex items-center gap-3"><span className="h-14 w-14 animate-pulse rounded-full bg-[#f2f2f2]" /><span className="h-10 flex-1 animate-pulse rounded-lg bg-[#f2f2f2]" /></li>)}</ul>
+            <ul className="space-y-4 px-4 pt-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <li key={i} className="flex items-center gap-3"><span className="h-14 w-14 animate-pulse rounded-full bg-[#f4efe6]" /><span className="h-10 flex-1 animate-pulse rounded-lg bg-[#f4efe6]" /></li>)}</ul>
           ) : tab === 'personal' ? (
             <section className="px-4 pt-4 sm:px-6">
               {found !== null && (
@@ -282,19 +282,19 @@ export function ChatsInbox() {
                     <ul>
                       {found.map((p) => (
                         <li key={p.id}>
-                          <button type="button" onClick={() => setPerson({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl })} className="flex min-h-[4.25rem] w-full items-center gap-3 border-b border-[#f3f3f3] py-2.5 text-left">
+                          <button type="button" onClick={() => setPerson({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl })} className="flex min-h-[4.25rem] w-full items-center gap-3 border-b border-[#f7f4ee] py-2.5 text-left">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-lg font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
+                            {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-lg font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
                             <span className="min-w-0 flex-1">
                               <span className="block truncate font-bold">{p.name}</span>
                               <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-[#fde7ef] px-3 py-1.5 text-xs font-bold text-[#E31C5F]">View</span>
+                            <span className="shrink-0 rounded-full bg-[#fbf6ec] px-3 py-1.5 text-xs font-bold text-[#8a6630]">View</span>
                           </button>
                         </li>
                       ))}
                     </ul>
-                  ) : <p className="py-4 text-center text-sm text-[#717171]">No one found with that name or username.</p>}
+                  ) : <p className="py-4 text-center text-sm text-[#5d6474]">No one found with that name or username.</p>}
                 </div>
               )}
               <Head title="Personal Chats" href="/account/messages" link="New message" />
@@ -305,26 +305,26 @@ export function ChatsInbox() {
           ) : tab === 'requests' ? (
             <section className="px-4 pt-4 sm:px-6">
               <Head title="Friend requests" />
-              {reqNote && <p role="status" className="mb-2 rounded-xl bg-[#faf8fa] px-3 py-2 text-sm text-[#555]">{reqNote}</p>}
+              {reqNote && <p role="status" className="mb-2 rounded-xl bg-[#fbf9f5] px-3 py-2 text-sm text-[#555]">{reqNote}</p>}
               {friendReqs.length ? (
                 <ul className="mb-5">
                   {friendReqs.filter((r) => match(`${r.member.name} ${r.member.username ?? ''}`)).map((r) => (
-                    <li key={r.id} className="flex min-h-[4.75rem] items-center gap-3 border-b border-[#f1f1f1] py-3 last:border-0">
+                    <li key={r.id} className="flex min-h-[4.75rem] items-center gap-3 border-b border-[#f4efe6] py-3 last:border-0">
                       <Thumb image={r.member.avatarUrl} initials={initialsOf(r.member.name)} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[1rem] font-bold">{r.member.name}</span>
-                        <span className="block truncate text-[0.875rem] text-[#6a6a6a]">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
+                        <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
                       </span>
-                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white disabled:opacity-60">
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] disabled:opacity-60">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
                       </button>
-                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, false)} aria-label={`Decline ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f1eff2] text-[#333] disabled:opacity-60">
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, false)} aria-label={`Decline ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f4efe6] text-[#333] disabled:opacity-60">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
                       </button>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="mb-5 text-sm text-[#717171]">No friend requests right now.</p>}
+              ) : <p className="mb-5 text-sm text-[#5d6474]">No friend requests right now.</p>}
               <Head title="Message requests" />
               {requestRows.length ? <ul>{requestRows.map((r) => <RequestRow key={r.key} r={r} busy={answering === r.key} onAct={(a) => void handleRequest(r, a)} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
             </section>
@@ -332,13 +332,13 @@ export function ChatsInbox() {
             <section className="px-4 pt-4 sm:px-6">
               {section ? (
                 <p className="mb-3 flex items-center gap-2 text-sm">
-                  <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#222] px-3 font-semibold text-white">{section === 'GAMING' ? 'Gaming chats' : 'Filtered'}{gamingKind ? ` · ${gamingKind.toLowerCase()}` : ''}</span>
+                  <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#0b0e16] px-3 font-semibold text-white">{section === 'GAMING' ? 'Gaming chats' : 'Filtered'}{gamingKind ? ` · ${gamingKind.toLowerCase()}` : ''}</span>
                   <button type="button" onClick={() => { setSection(''); setGamingKind(''); }} className="inline-flex h-9 items-center rounded-full border border-[#ddd] px-3 font-semibold">Show all</button>
                 </p>
               ) : (
                 <>
                   <Head title={`My Communities (${communities?.length ?? 0})`} href="/experiences/communities" link="Find more" />
-                  {communities === null ? <p className="py-4 text-sm text-[#717171]">Loading…</p> : communityRows.length ? (
+                  {communities === null ? <p className="py-4 text-sm text-[#5d6474]">Loading…</p> : communityRows.length ? (
                     <ul className="grid gap-2.5">
                       {communityRows.map((c) => {
                         const chat = announcementsOf.get(c.id);
@@ -348,7 +348,7 @@ export function ChatsInbox() {
                             <CommunityTile
                               c={{ ...(c as unknown as CommunityTileData), href: `/chats/c/${c.slug}` }}
                               action={chat?.unread ? (
-                                <Link href={`/chats/c/${c.slug}`} aria-label={`${chat.unread} new announcements`} className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] px-2 text-xs font-bold text-white">{chat.unread > 99 ? '99+' : chat.unread}</Link>
+                                <Link href={`/chats/c/${c.slug}`} aria-label={`${chat.unread} new announcements`} className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-2 text-xs font-bold text-[#0b0d14]">{chat.unread > 99 ? '99+' : chat.unread}</Link>
                               ) : <Chevron />}
                             />
                           </li>
@@ -365,19 +365,19 @@ export function ChatsInbox() {
                   {groupRows.length ? (
                     <ul>
                       {groupRows.map((r) => (
-                        <li key={r.key} className="border-b border-[#f1f1f1] last:border-0">
+                        <li key={r.key} className="border-b border-[#f4efe6] last:border-0">
                           <Link href={r.href} className="flex min-h-[4.75rem] items-center gap-3 py-3">
                             <Thumb image={r.image} initials={r.initials} square />
                             <span className="min-w-0 flex-1">
                               <span className="flex items-baseline justify-between gap-2">
                                 <span className="truncate text-[1rem] font-bold">{r.title}</span>
-                                <span className={`shrink-0 text-xs ${r.unread ? 'font-semibold text-[#E31C5F]' : 'text-[#8a8a8a]'}`}>{when(r.at)}</span>
+                                <span className={`shrink-0 text-xs ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
                               </span>
-                              <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-[#5f5f5f]">
+                              <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-[#5d6474]">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /></svg>
                                 <span className="shrink-0">{r.tag}</span>
                                 <span aria-hidden>·</span>
-                                {r.unread ? <><b className="font-bold text-[#222]">{r.unread} new</b><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#E31C5F]" /></> : <span className="truncate">{r.preview}</span>}
+                                {r.unread ? <><b className="font-bold text-[#0b0e16]">{r.unread} new</b><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#d4b07a]" /></> : <span className="truncate">{r.preview}</span>}
                               </span>
                             </span>
                             <Chevron />
@@ -400,7 +400,7 @@ function Head({ title, href, link }: { title: string; href?: string; link?: stri
   return (
     <div className="mb-1 flex items-center justify-between">
       <h2 className="text-[1.15rem] font-extrabold tracking-tight">{title}</h2>
-      {href && link && <Link href={href} className="text-[0.9375rem] font-bold text-[#E31C5F]">{link}</Link>}
+      {href && link && <Link href={href} className="text-[0.9375rem] font-bold text-[#8a6630]">{link}</Link>}
     </div>
   );
 }
@@ -409,26 +409,26 @@ function Thumb({ image, initials, square }: { image: string | null; initials: st
   const shape = square ? 'rounded-2xl' : 'rounded-full';
   // eslint-disable-next-line @next/next/no-img-element
   if (image) return <img src={image} alt="" className={`h-14 w-14 shrink-0 object-cover ${shape}`} />;
-  return <span aria-hidden className={`inline-flex h-14 w-14 shrink-0 items-center justify-center bg-gradient-to-br from-[#E31C5F] to-[#5b1a63] text-base font-bold text-white ${shape}`}>{initials}</span>;
+  return <span aria-hidden className={`inline-flex h-14 w-14 shrink-0 items-center justify-center bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-base font-bold text-white ${shape}`}>{initials}</span>;
 }
 
 function PersonRow({ r }: { r: Row }) {
   return (
-    <li className="border-b border-[#f1f1f1] last:border-0">
+    <li className="border-b border-[#f4efe6] last:border-0">
       <Link href={r.href} className="flex min-h-[4.75rem] items-center gap-3 py-3">
         <Thumb image={r.image} initials={r.initials} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
               <span className="truncate text-[1rem] font-bold">{r.title}</span>
-              {r.username && <span className="truncate text-[0.8125rem] text-[#8a8a8a]">@{r.username}</span>}
-              {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 text-[#8a8a8a]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
+              {r.username && <span className="truncate text-[0.8125rem] text-[#8d93a1]">@{r.username}</span>}
+              {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 text-[#8d93a1]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
             </span>
-            <span className={`shrink-0 text-[0.8125rem] ${r.unread ? 'font-semibold text-[#E31C5F]' : 'text-[#8a8a8a]'}`}>{when(r.at)}</span>
+            <span className={`shrink-0 text-[0.8125rem] ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
           </span>
           <span className="mt-0.5 flex items-center justify-between gap-2">
-            <span className={`truncate text-[0.875rem] ${r.unread ? 'font-medium text-[#222]' : 'text-[#6a6a6a]'}`}>{r.preview}</span>
-            {r.unread > 0 && <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] px-1.5 text-xs font-bold text-white">{r.unread > 99 ? '99+' : r.unread}</span>}
+            <span className={`truncate text-[0.875rem] ${r.unread ? 'font-medium text-[#0b0e16]' : 'text-[#5d6474]'}`}>{r.preview}</span>
+            {r.unread > 0 && <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-1.5 text-xs font-bold text-[#0b0d14]">{r.unread > 99 ? '99+' : r.unread}</span>}
           </span>
         </span>
       </Link>
@@ -439,20 +439,20 @@ function PersonRow({ r }: { r: Row }) {
 function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action: 'accept' | 'delete' | 'block' | 'report') => void }) {
   const btn = 'inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold disabled:opacity-60';
   return (
-    <li className="border-b border-[#f1f1f1] py-3 last:border-0" data-testid="message-request">
+    <li className="border-b border-[#f4efe6] py-3 last:border-0" data-testid="message-request">
       <Link href={r.href} className="flex items-center gap-3">
         <Thumb image={r.image} initials={r.initials} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8a8a8a]">@{r.username}</span>}</span>
-          <span className="block truncate text-[0.875rem] text-[#6a6a6a]">{r.preview}</span>
+          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8d93a1]">@{r.username}</span>}</span>
+          <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.preview}</span>
         </span>
-        <span className="shrink-0 text-[0.8125rem] text-[#8a8a8a]">{when(r.at)}</span>
+        <span className="shrink-0 text-[0.8125rem] text-[#8d93a1]">{when(r.at)}</span>
       </Link>
       <div className="mt-2.5 flex gap-2 pl-[4.25rem]">
-        <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-gradient-to-r from-[#ff3d7f] to-[#ff8a3d] text-white`}>Accept</button>
-        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f1eff2] text-[#222]`}>Delete</button>
-        <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} bg-[#f1eff2] text-[#b00020]`}>Block</button>
-        <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} bg-[#f1eff2] text-[#222]`}>Report</button>
+        <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white`}>Accept</button>
+        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Delete</button>
+        <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} bg-[#f4efe6] text-[#b42318]`}>Block</button>
+        <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Report</button>
       </div>
     </li>
   );
@@ -460,10 +460,10 @@ function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action:
 
 function Empty({ title, body, href, cta }: { title: string; body: string; href?: string; cta?: string }) {
   return (
-    <div className="my-6 rounded-3xl bg-[#faf8fa] p-7 text-center">
+    <div className="my-6 rounded-3xl bg-[#fbf9f5] p-7 text-center">
       <p className="font-bold">{title}</p>
-      <p className="mt-1 text-sm text-[#717171]">{body}</p>
-      {href && cta && <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#E31C5F] px-5 text-sm font-semibold text-white">{cta}</Link>}
+      <p className="mt-1 text-sm text-[#5d6474]">{body}</p>
+      {href && cta && <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-semibold text-[#0b0d14]">{cta}</Link>}
     </div>
   );
 }

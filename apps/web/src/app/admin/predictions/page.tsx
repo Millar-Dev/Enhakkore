@@ -83,7 +83,7 @@ function FixturePicker({ onPick }: { onPick: (f: Fx) => void }) {
   };
   useEffect(() => { if (league) void search(`league=${league}`); }, [league]);
   return (
-    <div className="space-y-2 rounded-2xl bg-[#f8faf8] p-3 ring-1 ring-black/5">
+    <div className="space-y-2 rounded-2xl bg-[#fbf9f5] p-3 ring-1 ring-black/5">
       <p className="text-sm font-bold">1 · Sport: Football <span className="font-normal text-ink-muted">(more sports can be added later)</span></p>
       <p className="text-sm font-bold">2 · Find the match</p>
       <div className="grid gap-2 sm:grid-cols-2">
@@ -96,7 +96,7 @@ function FixturePicker({ onPick }: { onPick: (f: Fx) => void }) {
       {items === null ? (league || date || team ? <p className="text-sm text-ink-muted">Loading fixtures…</p> : null) : items.length ? (
         <ul className="max-h-80 divide-y divide-[#eee] overflow-y-auto rounded-xl bg-white ring-1 ring-black/5" data-testid="fixture-list">
           {items.map((f) => (
-            <li key={f.id}><button type="button" onClick={() => onPick(f)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#f6f7f6]">
+            <li key={f.id}><button type="button" onClick={() => onPick(f)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#f7f4ee]">
               <span className="w-28 shrink-0 text-xs text-ink-muted">{when(f.date)}</span>
               <span className="min-w-0 flex-1 truncate font-semibold">{f.home.name} vs {f.away.name}</span>
               <span className="hidden truncate text-xs text-ink-muted sm:block">{f.league.name}</span>
@@ -235,7 +235,7 @@ function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft;
   return (
     <div className="rounded-2xl border border-[#eee] bg-white p-3" data-testid="pick-editor">
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="min-w-0 text-sm font-bold"><span className="text-ink-muted">Pick:</span> <span className="text-safari-700" data-testid="pick-preview">{pickWords(m, p) || '…'}</span>{p.odds && <span className="ml-1 rounded bg-[#f2f2f2] px-1.5 text-xs">@ {p.odds}</span>}</p>
+        <p className="min-w-0 text-sm font-bold"><span className="text-ink-muted">Pick:</span> <span className="text-safari-700" data-testid="pick-preview">{pickWords(m, p) || '…'}</span>{p.odds && <span className="ml-1 rounded bg-[#f4efe6] px-1.5 text-xs">@ {p.odds}</span>}</p>
         <button type="button" className={btn.smallDanger} onClick={onRemove}>Remove</button>
       </div>
       <p className="mb-1 text-xs font-bold uppercase tracking-wide text-ink-muted">1 · Category</p>
@@ -292,7 +292,7 @@ function PickEditor({ m, p, onChange, onRemove }: { m: MatchDraft; p: PickDraft;
 function MatchBlock({ m, onChange, onRemove, index }: { m: MatchDraft; onChange: (m: MatchDraft) => void; onRemove: () => void; index: number }) {
   const set = (patch: Partial<MatchDraft>) => onChange({ ...m, ...patch });
   return (
-    <div className="rounded-2xl bg-[#f8faf8] p-3 ring-1 ring-black/5" data-testid="match-block">
+    <div className="rounded-2xl bg-[#fbf9f5] p-3 ring-1 ring-black/5" data-testid="match-block">
       <div className="mb-2 flex items-center justify-between gap-2">
         <p className="text-sm font-extrabold">Match {index + 1}{m.fixture ? `: ${m.fixture.home.name} vs ${m.fixture.away.name}` : ''}</p>
         <button type="button" className={btn.smallDanger} onClick={onRemove}>Remove match</button>
@@ -509,7 +509,7 @@ function Posts() {
               <span className="mr-1 text-xs font-bold text-ink-muted">Result:</span>
               {(['WON', 'LOST'] as const).map((r) => (
                 <button key={r} type="button" data-testid={`mark-${r.toLowerCase()}`} aria-pressed={p.outcome === r} disabled={p.outcome === r}
-                  className={`inline-flex h-9 items-center rounded-full px-4 text-sm font-bold disabled:opacity-100 ${p.outcome === r ? (r === 'WON' ? 'bg-[#16a34a] text-white' : 'bg-[#e11d48] text-white') : r === 'WON' ? 'bg-[#dcfce7] text-[#15803d]' : 'bg-[#fde2e4] text-[#be123c]'}`}
+                  className={`inline-flex h-9 items-center rounded-full px-4 text-sm font-bold disabled:opacity-100 ${p.outcome === r ? (r === 'WON' ? 'bg-[#217a4d] text-white' : 'bg-[#b42318] text-white') : r === 'WON' ? 'bg-[#eaf5ef] text-[#217a4d]' : 'bg-[#fdf0ee] text-[#b42318]'}`}
                   onClick={async () => {
                     const settled = ['WON', 'LOST', 'VOID'].includes(p.outcome);
                     const reason = settled ? await askText(`It is already ${p.outcome.toLowerCase()}. Why change it to ${r.toLowerCase()}?`, '') : '';
@@ -539,7 +539,7 @@ function Posts() {
             </div>
           )}
           {p.selections.length > 0 && (
-            <ul className="mt-3 divide-y divide-[#f0f0f0] text-sm">
+            <ul className="mt-3 divide-y divide-[#f4efe6] text-sm">
               {p.selections.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center gap-2 py-1.5">
                   <span className="min-w-0 flex-1"><span className="text-xs text-ink-muted">{s.match ? `${s.match.home.name} vs ${s.match.away.name} · ${when(s.match.kickoffAt)}` : s.matchText} · {s.marketLabel}</span><br /><strong>{s.label}</strong></span>
@@ -594,7 +594,7 @@ function Verification() {
         <Panel title="Change requests (need the owner or a second admin)">
           <ul className="space-y-2 text-sm">
             {data.requests.map((r) => (
-              <li key={r.id} className="rounded-xl bg-[#f1ecfd] p-3">
+              <li key={r.id} className="rounded-xl bg-[#fbf6ec] p-3">
                 <p><strong>{r.post.title}</strong>{r.selection ? ` — ${r.selection.label}` : ''}: {r.fromStatus} → <strong>{r.toStatus}</strong></p>
                 <p className="text-xs text-ink-muted">Asked by {r.actorName} · {when(r.createdAt)}{r.evidence ? ` · “${r.evidence}”` : ''}</p>
                 {can(user, 'predictions.publish') && (!r.mine || user?.role === 'ADMIN') ? (
@@ -616,7 +616,7 @@ function Verification() {
               <p className="text-xs text-ink-muted">{s.post.kind}{s.match && s.post.title === `${s.match.home.name} vs ${s.match.away.name}` ? '' : ` · ${s.post.title}`} · {s.match ? `${s.match.home.name} vs ${s.match.away.name} · ${when(s.match.kickoffAt)}${s.match.score.home != null ? ` · ${s.match.score.home}–${s.match.score.away}` : ''}` : s.matchText}</p>
               <div className="mt-1 flex flex-wrap items-center gap-2"><strong>{s.marketLabel}: {s.label}</strong><StatusChip status={s.status} small />{s.settledByName && <span className="text-xs text-ink-muted">by {s.settledByName}{s.settledAt ? ` · ${when(s.settledAt)}` : ''}</span>}</div>
               {s.proposedStatus && (
-                <div className="mt-2 rounded-xl bg-[#e8f1fe] p-3 text-sm">
+                <div className="mt-2 rounded-xl bg-[#fbf6ec] p-3 text-sm">
                   <p>Proposed from data: <strong>{SELECTION_STATUS_LABELS[s.proposedStatus as keyof typeof SELECTION_STATUS_LABELS] ?? s.proposedStatus}</strong> — {s.proposedValue}</p>
                   <p className="text-xs text-ink-muted">{s.proposedSource} · {when(s.proposedAt)}</p>
                   {can(user, 'predictions.edit') && ['PENDING', 'POSTPONED'].includes(s.status) && (
@@ -713,7 +713,7 @@ function Analytics() {
             <div className="mt-1 flex justify-between text-[0.66rem] text-ink-muted"><span>{data.range.from}</span><span>{data.range.to}</span></div>
           </Panel>
           <Panel title="Weekly engagement">
-            <table className="w-full text-sm"><thead><tr className="text-left text-xs text-ink-muted"><th>Week of</th><th>Views</th><th>Unique viewers</th></tr></thead><tbody>{data.weekly.map((w) => <tr key={w.week} className="border-t border-[#f0f0f0]"><td className="py-1">{w.week}</td><td>{w.views}</td><td>{w.uniqueViewers}</td></tr>)}</tbody></table>
+            <table className="w-full text-sm"><thead><tr className="text-left text-xs text-ink-muted"><th>Week of</th><th>Views</th><th>Unique viewers</th></tr></thead><tbody>{data.weekly.map((w) => <tr key={w.week} className="border-t border-[#f4efe6]"><td className="py-1">{w.week}</td><td>{w.views}</td><td>{w.uniqueViewers}</td></tr>)}</tbody></table>
           </Panel>
           <div className="grid gap-4 md:grid-cols-2">
             {([['Most viewed predictions', data.mostViewedPredictions], ['Most viewed bet slips', data.mostViewedSlips]] as const).map(([t, rows]) => (

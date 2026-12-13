@@ -31,7 +31,7 @@ export function PinPicker({ latitude, longitude, onChange, height = 260 }: { lat
       const center: [number, number] = longitude != null && latitude != null ? [longitude, latitude] : [39.2083, -6.7924];
       const m = new maplibre.Map({ container: box.current, style: STREET_STYLE, center, zoom: latitude != null ? 16 : 11, attributionControl: { compact: true } });
       m.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
-      const pin = new maplibre.Marker({ color: '#d4a64a', draggable: true }).setLngLat(center);
+      const pin = new maplibre.Marker({ color: '#b38a52', draggable: true }).setLngLat(center);
       if (latitude != null) pin.addTo(m);
       pin.on('dragend', () => {
         const p = pin.getLngLat();

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { AuthShell } from '@/components/auth/AuthShell';
+import { NightAuthShell } from '@/components/auth/NightAuthShell';
 import { ResetPasswordForm } from './ResetPasswordForm';
 
 export const metadata: Metadata = {
@@ -14,10 +14,10 @@ export const metadata: Metadata = {
 
 export default function ResetPasswordPage() {
   return (
-    <AuthShell>
+    <NightAuthShell light lead="Choose a new password and you are back in.">
       <Suspense fallback={null}>
         <ResetPasswordForm />
       </Suspense>
-    </AuthShell>
+    </NightAuthShell>
   );
 }

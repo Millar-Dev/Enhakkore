@@ -17,7 +17,7 @@ export default async function ExplorePage() {
   const { settings } = await getSite();
   return (
     <PublicShell app footer={false}>
-      <div className="min-h-[80svh] bg-[#f6f7f9]">
+      <div className="min-h-[80svh] bg-[#f7f4ee]">
         <Suspense fallback={null}><ExploreApp heroImage={settings.pages?.exploreHeroImage} /></Suspense>
       </div>
     </PublicShell>

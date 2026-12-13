@@ -34,7 +34,7 @@ function Mark({ size = 30 }: { size?: number }) {
  * stars, the logo's orbit turning), a rotating headline, and the form on a
  * glass card. Side by side on a computer, stacked on a phone.
  */
-export function NightAuthShell({ children }: { children: ReactNode }) {
+export function NightAuthShell({ children, light = false, lead = 'Sign in to your Enhakkore account, or create one in a minute.' }: { children: ReactNode; light?: boolean; lead?: string }) {
   return (
     <div className="relative isolate min-h-[100svh] overflow-hidden text-[#f4efe6]">
       <div className="enh-sky" aria-hidden>
@@ -71,10 +71,10 @@ export function NightAuthShell({ children }: { children: ReactNode }) {
           <section className="animate-hero lg:max-w-xl">
             <p className="text-[0.75rem] font-bold tracking-[0.2em] text-[#e3c891]">WELCOME TO ENHAKKORE</p>
             <div className="mt-3"><RotatingHeadline /></div>
-            <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-[#97a0b3]">Sign in to your Enhakkore account, or create one in a minute.</p>
+            <p className="mt-4 max-w-md text-[0.9375rem] leading-relaxed text-[#97a0b3]">{lead}</p>
           </section>
           <main id="main" className="animate-hero w-full [animation-delay:.15s] lg:max-w-[26rem]">
-            <div className="rounded-[1.75rem] border border-white/[0.07] bg-[rgba(17,21,33,0.72)] px-5 py-7 shadow-[0_30px_80px_rgba(0,0,0,.45)] backdrop-blur-xl sm:px-8 sm:py-8">{children}</div>
+            <div className={light ? 'rounded-[1.75rem] border border-[#e9e4da] bg-[#fbf9f5] px-5 py-7 text-[#0b0e16] shadow-[0_30px_80px_rgba(0,0,0,.45)] sm:px-8 sm:py-8' : 'rounded-[1.75rem] border border-white/[0.07] bg-[rgba(17,21,33,0.72)] px-5 py-7 shadow-[0_30px_80px_rgba(0,0,0,.45)] backdrop-blur-xl sm:px-8 sm:py-8'}>{children}</div>
           </main>
         </div>
       </div>

@@ -46,7 +46,7 @@ export function GamesAdmin() {
           <li key={g.id} className="rounded-xl border border-line p-3 text-sm">
             <button type="button" onClick={() => setOpenId(openId === g.id ? null : g.id)} className="flex min-h-11 w-full flex-wrap items-center justify-between gap-2 text-left">
               <span><strong>{g.name}</strong> <span className="text-ink-muted">{g.supportsGuilds ? '· guilds' : '· no guilds'} · {g.modes.length} modes · {g.counts.cards} cards · {g.counts.guilds} verified guilds</span></span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${g.enabled ? 'bg-[#e8f5ec] text-[#1b6b3a]' : 'bg-sand text-ink-muted'}`}>{g.enabled ? 'Enabled' : 'Disabled'}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${g.enabled ? 'bg-[#f7f4ee] text-[#1a6340]' : 'bg-sand text-ink-muted'}`}>{g.enabled ? 'Enabled' : 'Disabled'}</span>
             </button>
             {openId === g.id && <GameForm game={g} onSaved={(m) => { setMsg(m); reload(); }} />}
           </li>
@@ -141,8 +141,8 @@ export function GuildApplicationsAdmin({ initialId }: { initialId?: string | nul
                 <p>{[a.city, a.country].filter(Boolean).join(', ') || 'No location'} · modes {a.modes.join(', ') || '—'} · founded {a.foundedOn ? new Date(a.foundedOn).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '—'}</p>
                 {a.note && <p className="whitespace-pre-line rounded-lg bg-sand p-2">{a.note}</p>}
                 <p>Evidence: {a.evidence.map((e) => <button key={e.index} type="button" onClick={() => open(a.id, e.index)} className="mr-2 underline">📎 {e.kind === 'GUILD' ? 'Guild' : e.kind === 'PROFILE' ? 'Profile' : 'Other'}: {e.name}</button>)}</p>
-                {a.duplicates.listed && <p className="rounded-lg bg-[#fff1f1] p-2 text-danger">This in-game guild is already listed as <Link href={`/experiences/gaming/groups/${a.duplicates.listed.slug}`} className="underline">{a.duplicates.listed.name}</Link>.</p>}
-                {a.duplicates.otherApplications.length > 0 && <p className="rounded-lg bg-[#fff8e6] p-2">Similar applications: {a.duplicates.otherApplications.map((o) => `${o.guildName} (${o.gameGuildId}, ${APP_STATUS[o.status] ?? o.status})`).join(' · ')}</p>}
+                {a.duplicates.listed && <p className="rounded-lg bg-[#fdf0ee] p-2 text-danger">This in-game guild is already listed as <Link href={`/experiences/gaming/groups/${a.duplicates.listed.slug}`} className="underline">{a.duplicates.listed.name}</Link>.</p>}
+                {a.duplicates.otherApplications.length > 0 && <p className="rounded-lg bg-[#fbf6ec] p-2">Similar applications: {a.duplicates.otherApplications.map((o) => `${o.guildName} (${o.gameGuildId}, ${APP_STATUS[o.status] ?? o.status})`).join(' · ')}</p>}
                 {a.reviewNote && <p className="text-ink-muted">Last note: {a.reviewNote}</p>}
                 {['PENDING', 'MORE_INFO'].includes(a.status) && (
                   <div className="flex flex-wrap gap-2">
@@ -232,7 +232,7 @@ export function MatchesAdmin({ initialId }: { initialId?: string | null }) {
             {openId === m.id && (
               <div className="mt-3 grid gap-2">
                 <p>Status {m.status.toLowerCase()} · {m.scheduledAt ? new Date(m.scheduledAt).toLocaleString('en-GB') : 'no agreed time'} · reported {m.homeScore ?? '–'}–{m.awayScore ?? '–'}{m.reportedSide ? ` by ${m.reportedSide === 'HOME' ? m.home : m.away}` : ''}</p>
-                {m.disputeNote && <p className="whitespace-pre-line rounded-lg bg-[#fff8e6] p-2">{m.disputeNote}</p>}
+                {m.disputeNote && <p className="whitespace-pre-line rounded-lg bg-[#fbf6ec] p-2">{m.disputeNote}</p>}
                 {m.evidence.length > 0 && <p>Evidence: {m.evidence.map((e) => <button key={e.index} type="button" onClick={() => open(m.id, e.index)} className="mr-2 underline">📎 {e.side ? `${e.side === 'HOME' ? m.home : m.away}: ` : ''}{e.name}</button>)}</p>}
                 {!['CONFIRMED', 'VERIFIED'].includes(m.resultStatus) && m.status !== 'CANCELLED' && (
                   <div className="flex flex-wrap gap-2"><button type="button" onClick={() => verify(m.id, 'VERIFY')} className={`${btn} bg-acacia-600 text-white`}>Verify a score</button><button type="button" onClick={() => verify(m.id, 'VOID')} className={`${btn} border border-line text-danger`}>Void the result</button></div>

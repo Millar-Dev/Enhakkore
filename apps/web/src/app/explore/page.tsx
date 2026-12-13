@@ -104,20 +104,20 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
 
   return (
     <PublicShell footer={false} bottomBar="always">
-      <div className="bnb min-h-[70svh] bg-white text-[#222]">
+      <div className="bnb min-h-[70svh] bg-white text-[#0b0e16]">
         {/* Search and categories, kept at the top while scrolling. */}
-        <div className="sticky top-0 z-30 border-b border-[#ebebeb] bg-white/95 pb-2 pt-3 backdrop-blur">
+        <div className="sticky top-0 z-30 border-b border-[#e9e4da] bg-white/95 pb-2 pt-3 backdrop-blur">
           <div className="mx-auto max-w-[90rem] px-4 sm:px-6 lg:px-10">
-            <form action="/explore" className="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-full border border-[#dddddd] bg-white px-5 shadow-[0_3px_12px_rgba(0,0,0,0.1)]">
+            <form action="/explore" className="mx-auto flex h-14 max-w-xl items-center gap-3 rounded-full border border-[#d8d0c2] bg-white px-5 shadow-[0_3px_12px_rgba(0,0,0,0.1)]">
               {active && <input type="hidden" name="section" value={active.key} />}
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input name="q" defaultValue={params.q ?? ''} placeholder="Start your search" aria-label="Search places" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] font-semibold text-[#222] outline-none placeholder:text-[#222]" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.6" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <input name="q" defaultValue={params.q ?? ''} placeholder="Start your search" aria-label="Search places" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] font-semibold text-[#0b0e16] outline-none placeholder:text-[#0b0e16]" />
             </form>
             <ChipRow label="Categories" className="no-scrollbar -mx-1 mt-2 flex gap-2 overflow-x-auto px-1 py-1.5">
               {[{ key: '', label: 'All' }, ...EXPLORE_SECTIONS.map((s) => ({ key: s.key, label: s.label }))].map((s) => {
                 const on = (active?.key ?? '') === s.key;
                 return (
-                  <Link key={s.key || 'all'} href={chipHref(s.key)} aria-current={on ? 'page' : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.875rem] font-semibold transition ${on ? 'border-[#222] bg-[#222] text-white' : 'border-[#dddddd] bg-white text-[#222] hover:border-[#222]'}`}>
+                  <Link key={s.key || 'all'} href={chipHref(s.key)} aria-current={on ? 'page' : undefined} className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-[0.875rem] font-semibold transition ${on ? 'border-[#0b0e16] bg-[#0b0e16] text-white' : 'border-[#d8d0c2] bg-white text-[#0b0e16] hover:border-[#0b0e16]'}`}>
                     <BnbIcon name={s.key || 'ALL'} size={18} />
                     <span className="whitespace-nowrap">{s.key ? SHORT[s.key] : s.label}</span>
                   </Link>
@@ -127,9 +127,9 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
             {active && subcategories.length > 0 && (
               // Its own row with room above and below, so no chip is cut off under the categories.
               <ChipRow label={`${active.label} types`} className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1.5">
-                <Link href={chipHref(active.key)} aria-current={!chosenSub ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium ${!chosenSub ? 'border-[#222] bg-[#f7f7f7] text-[#222]' : 'border-transparent text-[#717171] hover:bg-[#f7f7f7]'}`}>All {SHORT[active.key]!.toLowerCase()}</Link>
+                <Link href={chipHref(active.key)} aria-current={!chosenSub ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-medium ${!chosenSub ? 'border-[#0b0e16] bg-[#f7f4ee] text-[#0b0e16]' : 'border-transparent text-[#5d6474] hover:bg-[#f7f4ee]'}`}>All {SHORT[active.key]!.toLowerCase()}</Link>
                 {subcategories.map((c) => (
-                  <Link key={c.slug} href={`/explore?section=${active.key}&category=${c.slug}`} aria-current={chosenSub?.slug === c.slug ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[0.8125rem] font-medium ${chosenSub?.slug === c.slug ? 'border-[#222] bg-[#f7f7f7] text-[#222]' : 'border-transparent text-[#717171] hover:bg-[#f7f7f7]'}`}>
+                  <Link key={c.slug} href={`/explore?section=${active.key}&category=${c.slug}`} aria-current={chosenSub?.slug === c.slug ? 'page' : undefined} className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[0.8125rem] font-medium ${chosenSub?.slug === c.slug ? 'border-[#0b0e16] bg-[#f7f4ee] text-[#0b0e16]' : 'border-transparent text-[#5d6474] hover:bg-[#f7f4ee]'}`}>
                     {c.icon && <span aria-hidden>{c.icon}</span>}{c.name}
                   </Link>
                 ))}
@@ -168,15 +168,15 @@ export default async function ExplorePage({ searchParams }: { searchParams: Prom
           <section className={rows.length ? 'mt-12' : 'mt-4'}>
             <h2 className="mb-4 text-[1.25rem] font-semibold tracking-tight md:text-[1.4rem]">
               {params.q ? `Results for “${params.q}”` : chosenSub ? chosenSub.name : active ? `All ${SHORT[active.key]!.toLowerCase()}` : 'Explore everything'}
-              <span className="ml-2 text-[0.9375rem] font-normal text-[#717171]">{feed.total > 1000 ? 'Over 1,000 places' : `${feed.total} place${feed.total === 1 ? '' : 's'}`}</span>
+              <span className="ml-2 text-[0.9375rem] font-normal text-[#5d6474]">{feed.total > 1000 ? 'Over 1,000 places' : `${feed.total} place${feed.total === 1 ? '' : 's'}`}</span>
             </h2>
             {feed.items.length ? (
               <InfiniteFeed key={JSON.stringify(query)} initial={feed.items} total={feed.total} query={{ ...query, sort: 'recent' }} big={!!(chosenSub || params.q)} />
             ) : (
-              <div className="rounded-2xl border border-[#ebebeb] p-8 text-center">
+              <div className="rounded-2xl border border-[#e9e4da] p-8 text-center">
                 <p className="font-semibold">No places with photos here yet</p>
-                <p className="mt-1 text-sm text-[#717171]">Places appear in Explore as soon as they have pictures. Try another category or town.</p>
-                <Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-[#222] px-5 text-sm font-semibold">Clear search</Link>
+                <p className="mt-1 text-sm text-[#5d6474]">Places appear in Explore as soon as they have pictures. Try another category or town.</p>
+                <Link href="/explore" className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-[#0b0e16] px-5 text-sm font-semibold">Clear search</Link>
               </div>
             )}
           </section>

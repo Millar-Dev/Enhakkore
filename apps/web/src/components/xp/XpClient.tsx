@@ -41,8 +41,8 @@ export function AroundYouRow() {
   if (status !== 'authenticated' || !data) return null;
   if (!data.place) {
     return (
-      <p className="mt-6 rounded-2xl bg-[#f7f7f7] px-4 py-3 text-sm text-[#484848]">
-        📍 <Link href="/account/profile" className="font-bold text-[#E31C5F] underline">Add your country and city</Link> to see activities around you.
+      <p className="mt-6 rounded-2xl bg-[#f7f4ee] px-4 py-3 text-sm text-[#232838]">
+        📍 <Link href="/account/profile" className="font-bold text-[#8a6630] underline">Add your country and city</Link> to see activities around you.
       </p>
     );
   }

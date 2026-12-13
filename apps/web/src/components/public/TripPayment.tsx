@@ -57,7 +57,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
     <section className="rounded-2xl border border-line bg-white p-5" aria-labelledby="pay-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pay-heading" className="text-lg font-bold text-ink">Payment</h2>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-[#fdf4e3] text-warning'}`}>{data.paymentStatusLabel}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>{data.paymentStatusLabel}</span>
       </div>
 
       <dl className="mt-3 grid gap-1 rounded-xl bg-[color:var(--color-cream)] p-4 text-sm">
@@ -85,11 +85,11 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
 
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-semibold text-ink-soft">How would you like to pay?</legend>
-            <label className={`flex items-start gap-3 rounded-xl border p-3 ${data.mobileMoney.available ? 'cursor-pointer' : 'opacity-60'} ${method === 'mobile' ? 'border-clay-400 bg-[#fff8e6]' : 'border-line'}`}>
+            <label className={`flex items-start gap-3 rounded-xl border p-3 ${data.mobileMoney.available ? 'cursor-pointer' : 'opacity-60'} ${method === 'mobile' ? 'border-clay-400 bg-[#fbf6ec]' : 'border-line'}`}>
               <input type="radio" name="method" checked={method === 'mobile'} disabled={!data.mobileMoney.available} onChange={() => setMethod('mobile')} className="mt-1" />
               <span><span className="block font-semibold text-ink">Mobile money (prompt on your phone)</span><span className="text-xs text-ink-muted">{data.mobileMoney.available ? 'You approve the payment on your phone. Your booking updates when the provider confirms it.' : data.mobileMoney.note}</span></span>
             </label>
-            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${method === 'receipt' ? 'border-clay-400 bg-[#fff8e6]' : 'border-line'}`}>
+            <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${method === 'receipt' ? 'border-clay-400 bg-[#fbf6ec]' : 'border-line'}`}>
               <input type="radio" name="method" checked={method === 'receipt'} onChange={() => setMethod('receipt')} className="mt-1" />
               <span><span className="block font-semibold text-ink">Pay & upload receipt</span><span className="text-xs text-ink-muted">Pay with your mobile-money app or bank using the details below, then upload the receipt for verification.</span></span>
             </label>

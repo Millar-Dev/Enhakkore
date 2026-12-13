@@ -57,8 +57,8 @@ export function ChatFrame({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#f8f1f6] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
-      <header className="flex shrink-0 items-center gap-2 border-b border-[#f0e6ee] bg-white px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-[#1d1d1f] md:pt-2">
+    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#f7f4ee] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
+      <header className="flex shrink-0 items-center gap-2 border-b border-[#fbf6ec] bg-white px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-[#111521] md:pt-2">
         <BackLink fallback={backHref} exact={backExact} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </BackLink>
@@ -96,12 +96,12 @@ export function ChatFrame({
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(rgba(227,28,95,0.07)_1.2px,transparent_1.2px)] [background-size:20px_20px]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(rgba(212,176,122,0.07)_1.2px,transparent_1.2px)] [background-size:20px_20px]"
         aria-live="polite"
       >
         {children}
       </div>
-      {composer && <div className="shrink-0 border-t border-[#f0e6ee] bg-white px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
+      {composer && <div className="shrink-0 border-t border-[#fbf6ec] bg-white px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
     </div>
   );
 }
@@ -162,7 +162,7 @@ export function Composer({
       {above}
       <div className="flex items-end gap-2">
         {leading}
-        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-[#f4f2f5] px-1.5 ring-1 ring-black/[0.04]">
+        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-[#f7f4ee] px-1.5 ring-1 ring-black/[0.04]">
           {extras}
           <textarea
             ref={area}
@@ -183,12 +183,12 @@ export function Composer({
           />
         </div>
         {onMic && (!value.trim() || recording) ? (
-          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] ${recording ? 'animate-pulse bg-[#b0124a]' : 'bg-[#E31C5F]'}`}>
+          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] ${recording ? 'animate-pulse bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>
             {recording ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
           </button>
         ) : (
           // Pressing Send keeps the keyboard open (no blur), so several messages can go one after another.
-          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#E31C5F] text-white shadow-[0_8px_18px_-8px_rgba(227,28,95,0.9)] disabled:opacity-40">
+          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
           </button>
         )}
@@ -198,7 +198,7 @@ export function Composer({
 }
 
 /** A steady colour per name, so each person in a group is easy to follow. */
-const NAME_COLOURS = ['#E31C5F', '#2563eb', '#0f8a5f', '#b45309', '#7c3aed', '#0e7490', '#c2410c', '#be185d'];
+const NAME_COLOURS = ['#b38a52', '#b38a52', '#1a6340', '#b38a52', '#b38a52', '#6b4f24', '#b38a52', '#b38a52'];
 export function nameColour(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -217,16 +217,16 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
         // Press and hold (or right-click) opens the message's options too.
         onContextMenu={onTap ? (event) => { event.preventDefault(); onTap(); } : undefined}
-        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${selected ? 'ring-2 ring-[#E31C5F] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#fff1c9] text-[#222]' : mine ? 'rounded-br-md bg-[#fcd9e6] text-[#1d1d1f]' : 'rounded-bl-md bg-white text-[#1d1d1f]'}`}
+        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
       >
         {author && !mine && (onAuthorTap ? (
-          <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</button>
-        ) : <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#E31C5F' }}>{author}</p>)}
+          <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</button>
+        ) : <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</p>)}
         <div className="whitespace-pre-line [overflow-wrap:anywhere]">{children}</div>
-        <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#c2185b]' : 'text-[#8a8a8a]'}`}>
+        <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#8a6630]' : 'text-[#8d93a1]'}`}>
           {time}
           {mine && status === 'sending' && <svg data-status="sending" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-label="Sending"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg>}
-          {mine && status === 'failed' && <span data-status="failed" className="font-bold text-[#c62828]">Not sent</span>}
+          {mine && status === 'failed' && <span data-status="failed" className="font-bold text-[#b42318]">Not sent</span>}
           {/* One tick: stored on the server. Two: read — shown only where read receipts are really tracked. */}
           {mine && !status && <svg data-status="sent" width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent"><path d="m1.5 6 3 3 6-7" /></svg>}
           {mine && status === 'read' && <svg data-status="read" width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Read"><path d="m1 6 3 3 6-7M6 8l1 1 6-7" /></svg>}
@@ -260,7 +260,7 @@ export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientI
       {items.map((item) => (
         <div key={item.clientId} data-testid="pending-message" data-state={item.status}>
           <Bubble mine time={clock(item.createdAt)} status={item.status}>
-            {item.replyPreview && <span className="mb-1 block truncate rounded-lg border-l-4 border-[#E31C5F] bg-white/50 px-2 py-1 text-xs text-[#444]">{item.replyPreview}</span>}
+            {item.replyPreview && <span className="mb-1 block truncate rounded-lg border-l-4 border-[#d4b07a] bg-white/50 px-2 py-1 text-xs text-[#444]">{item.replyPreview}</span>}
             {item.attachments.length > 0 && item.kind === 'IMAGE' ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={item.attachments[0]} alt="" className="mb-1 max-h-72 max-w-full rounded-xl opacity-80" />
@@ -269,8 +269,8 @@ export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientI
           </Bubble>
           {item.status === 'failed' && (
             <p className="-mt-1 mb-2 flex items-center justify-end gap-3 pr-1 text-xs">
-              <span className="text-[#c62828]">{item.error ?? 'Not sent.'}</span>
-              <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-[#E31C5F] px-3 font-bold text-white">Retry</button>
+              <span className="text-[#b42318]">{item.error ?? 'Not sent.'}</span>
+              <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-[#d4b07a] px-3 font-bold text-[#0b0d14]">Retry</button>
               <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-[#555] underline">Delete</button>
             </p>
           )}

@@ -42,7 +42,7 @@ export function StayConnected() {
         <input id="stay-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email" className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" />
         <button disabled={busy} className="h-10 shrink-0 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-60">{busy ? 'Sending…' : 'Subscribe'}</button>
       </div>
-      {state && <p role="status" className={`mt-2 text-xs ${state.tone === 'ok' ? 'text-[#7ee2a8]' : 'text-[#ff9b9b]'}`}>{state.text}</p>}
+      {state && <p role="status" className={`mt-2 text-xs ${state.tone === 'ok' ? 'text-[#217a4d]' : 'text-[#ecd9ae]'}`}>{state.text}</p>}
     </form>
   );
 }

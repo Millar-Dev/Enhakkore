@@ -111,7 +111,7 @@ export function InterestsPicker() {
                   aria-haspopup="dialog"
                   aria-label={`${m.label}${count ? `, ${count} chosen` : ''}`}
                   onClick={() => setOpen(m.key)}
-                  className={`relative block aspect-[4/5] w-full overflow-hidden rounded-2xl text-left transition active:scale-[.97] ${count ? 'ring-2 ring-white/80' : 'ring-1 ring-white/10'} ${m.cover ? 'bg-[#25272d]' : GLASS}`}
+                  className={`relative block aspect-[4/5] w-full overflow-hidden rounded-2xl text-left transition active:scale-[.97] ${count ? 'ring-2 ring-white/80' : 'ring-1 ring-white/10'} ${m.cover ? 'bg-[#232838]' : GLASS}`}
                 >
                   {m.cover ? (
                     <>
@@ -122,7 +122,7 @@ export function InterestsPicker() {
                     <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-6 text-3xl opacity-90">{m.icon}</span>
                   )}
                   <span className="absolute inset-x-2 bottom-2 text-[0.78rem] font-bold leading-tight">{m.label}</span>
-                  {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-[0.7rem] font-extrabold text-[#16171b]">{count}</span>}
+                  {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-[0.7rem] font-extrabold text-[#111521]">{count}</span>}
                 </button>
               </li>
             );
@@ -139,10 +139,10 @@ export function InterestsPicker() {
             </ul>
           </section>
         )}
-        {error && <p role="alert" className="mt-4 rounded-xl bg-[#3b1414] px-4 py-3 text-sm text-[#ffc4c4]">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-xl bg-[#b42318] px-4 py-3 text-sm text-[#fdf0ee]">{error}</p>}
       </div>
 
-      <div className="kb-hide fixed inset-x-0 bottom-0 bg-gradient-to-t from-[#0c0d10] via-[#0c0d10]/95 to-transparent px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-6">
+      <div className="kb-hide fixed inset-x-0 bottom-0 bg-gradient-to-t from-[#07090f] via-[#07090f]/95 to-transparent px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-6">
         <div className="mx-auto max-w-xl">
           <button type="button" disabled={busy || chosen.length === 0} onClick={() => void done()} className={CONTINUE}>
             <span>{busy ? 'Saving…' : chosen.length ? `Continue · ${chosen.length} chosen` : 'Choose at least one'}</span>
@@ -154,7 +154,7 @@ export function InterestsPicker() {
       {sheet && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
           <button type="button" aria-label="Close" onClick={() => setOpen(null)} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
-          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-[#1a1b20] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
+          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-[#111521] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
             <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25 sm:hidden" />
             <div className="mt-3 flex items-center gap-3">
               <span aria-hidden className="text-2xl">{sheet.icon}</span>
@@ -166,7 +166,7 @@ export function InterestsPicker() {
                 const on = chosen.includes(item);
                 return (
                   <li key={item}>
-                    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[0.88rem] font-semibold transition ${on ? 'bg-white text-[#16171b]' : 'bg-white/[0.08] text-white ring-1 ring-white/15 hover:bg-white/[0.14]'}`}>
+                    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[0.88rem] font-semibold transition ${on ? 'bg-white text-[#111521]' : 'bg-white/[0.08] text-white ring-1 ring-white/15 hover:bg-white/[0.14]'}`}>
                       <input type="checkbox" checked={on} onChange={() => toggle(item)} className="sr-only" />
                       <span aria-hidden>{SUB_ICON[item] ?? EXTRA_ICON[item] ?? sheet.icon}</span>
                       {item}
@@ -176,7 +176,7 @@ export function InterestsPicker() {
                 );
               })}
             </ul>
-            <button type="button" onClick={() => setOpen(null)} className="mt-5 min-h-12 w-full rounded-full bg-white text-sm font-extrabold text-[#16171b]">Done</button>
+            <button type="button" onClick={() => setOpen(null)} className="mt-5 min-h-12 w-full rounded-full bg-white text-sm font-extrabold text-[#111521]">Done</button>
           </div>
         </div>
       )}

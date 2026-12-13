@@ -96,7 +96,7 @@ export default function NearbyAdminPage() {
           <Panel title="Right now">
             <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-5" data-testid="nearby-now">
               {([['membersOn', 'Nearby on'], ['paused', 'Paused'], ['invisible', 'Invisible'], ['freshLocations', 'Fresh positions'], ['pairsNearNow', 'Pairs nearby now']] as const).map(([key, label]) => (
-                <div key={key} className="rounded-xl bg-[#f7f7f7] p-3"><dt className="text-xs text-[#666]">{label}</dt><dd className="text-xl font-extrabold">{data.now[key]}</dd></div>
+                <div key={key} className="rounded-xl bg-[#f7f4ee] p-3"><dt className="text-xs text-[#666]">{label}</dt><dd className="text-xl font-extrabold">{data.now[key]}</dd></div>
               ))}
             </dl>
           </Panel>
@@ -118,7 +118,7 @@ export default function NearbyAdminPage() {
 
         {draft && (
           <Panel title="Settings" actions={canEdit ? <button type="button" disabled={busy} onClick={() => void save()} className={btn.primary}>Save</button> : undefined}>
-            {!canEdit && <p className="mb-3 rounded-xl bg-[#f7f7f7] p-3 text-sm text-[#555]">Only the Super Admin can change these settings.</p>}
+            {!canEdit && <p className="mb-3 rounded-xl bg-[#f7f4ee] p-3 text-sm text-[#555]">Only the Super Admin can change these settings.</p>}
             <fieldset disabled={!canEdit || busy} className="grid gap-4">
               <ul className="divide-y divide-[#eee]">
                 {SWITCHES.map(([key, label, help]) => (

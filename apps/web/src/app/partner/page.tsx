@@ -36,7 +36,7 @@ export default async function PartnerPage() {
             <p className="font-bold text-acacia-700">Option A — WhatsApp</p>
             <div className="mt-3 grid gap-2">
               {numbers.map((number) => (
-                <a key={number.digits} href={`https://wa.me/${number.digits}?text=${message}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+                <a key={number.digits} href={`https://wa.me/${number.digits}?text=${message}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
                   <SocialIcon platform="whatsapp" size={18} /> {number.display}
                 </a>
               ))}

@@ -124,10 +124,10 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       <form className="flex items-center gap-2" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
         <label className="relative min-w-0 flex-1">
           <span className="sr-only">Search {noun}</span>
-          <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
+          <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder={`Search ${noun}...`} data-testid="explore-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
         </label>
-        {!voting && <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] ${filters || filterCount ? 'border-[#ff2d78] bg-[#ff2d78] text-white' : 'border-[#eceef3] bg-white text-[#111521]'}`}>
+        {!voting && <button type="button" onClick={() => setFilters((v) => !v)} aria-expanded={filters} aria-label={`Filter${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters" className={`relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] ${filters || filterCount ? 'border-[#d4b07a] bg-[#d4b07a] text-[#0b0d14]' : 'border-[#f7f4ee] bg-white text-[#111521]'}`}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 6h16M7 12h10M10 18h4" /></svg>
           {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 w-5 place-items-center rounded-full bg-[#111521] text-[0.65rem] font-bold text-white">{filterCount}</span> : null}
         </button>}
@@ -136,27 +136,27 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       <div className="mx-auto max-w-5xl px-4">
 
       <Link href="/host" data-testid="explore-host-banner" className="group mt-3 flex items-center gap-3 rounded-2xl bg-[#111521] px-3.5 py-2.5 text-white shadow-[0_14px_30px_-20px_rgba(17,21,33,0.9)] transition active:scale-[0.99]">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#c9a24a] to-[#e4c77f] text-[#111521]" aria-hidden>
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-[#111521]" aria-hidden>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[0.88rem] font-bold leading-tight">Create &amp; host</span>
           <span className="block truncate text-[0.72rem] text-white/65">Activities, events and trips — live in minutes</span>
         </span>
-        <svg className="shrink-0 text-[#c9a24a] transition group-hover:translate-x-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+        <svg className="shrink-0 text-[#8a6630] transition group-hover:translate-x-0.5" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M13 6l6 6-6 6" /></svg>
       </Link>
 
       {filters && !voting && (
-        <div className="mt-2 grid gap-2 rounded-2xl border border-[#e6e9ef] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
-          <label className="text-[0.72rem] font-semibold text-[#5b6577]">City
-            <Select value={city} onChange={(e) => set({ city: e.target.value || null })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#d8dde6] px-3 text-sm text-[#111521]">
+        <div className="mt-2 grid gap-2 rounded-2xl border border-[#e9e4da] bg-white p-3 sm:grid-cols-3" data-testid="explore-filter-panel">
+          <label className="text-[0.72rem] font-semibold text-[#5d6474]">City
+            <Select value={city} onChange={(e) => set({ city: e.target.value || null })} disabled={!effectiveCountry} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]">
               <option value="">{effectiveCountry ? `All of ${countryName}` : 'Pick a country first'}</option>
               {(data?.cities ?? []).map((c) => <option key={c.name} value={c.name}>{c.name} ({c.count})</option>)}
             </Select>
           </label>
           {tab !== 'communities' && (
-            <label className="text-[0.72rem] font-semibold text-[#5b6577]">From date
-              <input type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className="mt-0.5 h-10 w-full rounded-xl border border-[#d8dde6] px-3 text-sm text-[#111521]" />
+            <label className="text-[0.72rem] font-semibold text-[#5d6474]">From date
+              <input type="date" value={from} onChange={(e) => set({ from: e.target.value || null })} className="mt-0.5 h-10 w-full rounded-xl border border-[#e9e4da] px-3 text-sm text-[#111521]" />
             </label>
           )}
           {tab === 'events' && (
@@ -168,30 +168,30 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
         </div>
       )}
 
-      <div className="mt-5 grid grid-cols-3 rounded-full bg-[#f1f2f6] p-1" role="tablist" aria-label="Explore">
+      <div className="mt-5 grid grid-cols-3 rounded-full bg-[#f4efe6] p-1" role="tablist" aria-label="Explore">
         {TABS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-gradient-to-r from-[#ff2d78] to-[#ff5c8f] text-white shadow-[0_8px_18px_-10px_rgba(255,45,120,0.9)]' : 'text-[#3b4658]'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={tab === k} data-testid={`explore-tab-${k}`} onClick={() => set({ tab: k === 'activities' ? null : k, cat: null, from: k === 'communities' ? null : from || null, when: null, view: null })} className={`h-9 rounded-full text-[0.84rem] font-bold transition ${tab === k ? 'bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white shadow-[0_8px_18px_-10px_rgba(212,176,122,0.9)]' : 'text-[#232838]'}`}>{label}</button>
         ))}
       </div>
 
       {tab === 'activities' && (
-        <div className="mt-2 flex gap-5 border-b border-[#e6e9ef] px-1" role="tablist" aria-label="Activities">
+        <div className="mt-2 flex gap-5 border-b border-[#e9e4da] px-1" role="tablist" aria-label="Activities">
           {([['discover', 'Discover'], ['upcoming', 'Upcoming'], ['recaps', 'Recaps']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#ff2d78] text-[#111521]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={view === k} data-testid={`activities-view-${k}`} onClick={() => set({ view: k === 'discover' ? null : k })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${view === k ? 'border-[#d4b07a] text-[#111521]' : 'border-transparent text-[#5d6474]'}`}>{label}</button>
           ))}
         </div>
       )}
 
       {tab === 'events' && (
-        <div className="mt-2 flex gap-5 border-b border-[#e6e9ef] px-1" role="tablist" aria-label="Events">
+        <div className="mt-2 flex gap-5 border-b border-[#e9e4da] px-1" role="tablist" aria-label="Events">
           {([['all', 'All Events'], ['voting', 'Voting']] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={(k === 'voting') === voting} data-testid={`events-view-${k}`} onClick={() => set({ view: k === 'voting' ? 'voting' : null, cat: null })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${(k === 'voting') === voting ? 'border-[#ff2d78] text-[#111521]' : 'border-transparent text-[#5b6577]'}`}>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={(k === 'voting') === voting} data-testid={`events-view-${k}`} onClick={() => set({ view: k === 'voting' ? 'voting' : null, cat: null })} className={`-mb-px h-9 border-b-2 text-[0.84rem] font-bold ${(k === 'voting') === voting ? 'border-[#d4b07a] text-[#111521]' : 'border-transparent text-[#5d6474]'}`}>{label}</button>
           ))}
         </div>
       )}
 
       {voting ? <VotingDiscovery q={q} country={effectiveCountry ?? ''} /> : tab === 'activities' && view === 'recaps' ? (
-        <div className="mt-3"><RecapFeed empty={<div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="recaps-empty"><p className="font-bold text-[#111521]">No recaps yet.</p><p className="mt-1 text-[0.85rem] text-[#5b6577]">After an activity, people who took part can share photos and short videos from its page.</p></div>} /></div>
+        <div className="mt-3"><RecapFeed empty={<div className="rounded-2xl border border-dashed border-[#e9e4da] bg-white p-6 text-center" data-testid="recaps-empty"><p className="font-bold text-[#111521]">No recaps yet.</p><p className="mt-1 text-[0.85rem] text-[#5d6474]">After an activity, people who took part can share photos and short videos from its page.</p></div>} /></div>
       ) : (<>
       <div className="no-scrollbar -mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Category">
         <Chip on={!cat} onClick={() => set({ cat: null })} label="All" count={data?.all} testId="explore-chip-all" />
@@ -199,7 +199,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       </div>
 
       {(city || q) && (
-        <p className="mt-2 text-[0.78rem] text-[#5b6577]">
+        <p className="mt-2 text-[0.78rem] text-[#5d6474]">
           {q && <>Results for “<strong className="text-[#111521]">{q}</strong>” <button type="button" className="font-bold text-[#a87d45] underline" onClick={() => set({ q: null })}>clear</button></>}
           {q && city && ' · '}
           {city && <>In <strong className="text-[#111521]">{city}</strong></>}
@@ -207,18 +207,18 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
       )}
 
       <div className="mt-3" aria-live="polite">
-        {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#be123c]">{error}</p>
+        {error ? <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#b42318]">{error}</p>
           : !data ? <Skeleton />
           : items.length ? (
             <>
-              <p className="mb-2 text-[0.74rem] font-semibold text-[#5b6577]" data-testid="explore-count">{data.total} {data.total === 1 ? noun.replace(/ies$/, 'y').replace(/s$/, '') : noun} · {countryName}</p>
+              <p className="mb-2 text-[0.74rem] font-semibold text-[#5d6474]" data-testid="explore-count">{data.total} {data.total === 1 ? noun.replace(/ies$/, 'y').replace(/s$/, '') : noun} · {countryName}</p>
               <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" data-testid="explore-list">{items.map((c) => <li key={`${c.type}-${c.id}`}><ExploreCard c={c} /></li>)}</ul>
               {data.hasMore && <button type="button" onClick={() => void more()} className="mx-auto mt-4 block h-11 rounded-full border border-[#111521] px-6 text-sm font-bold text-[#111521]" data-testid="explore-more">Show more</button>}
             </>
           ) : (
-            <div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="explore-empty">
+            <div className="rounded-2xl border border-dashed border-[#e9e4da] bg-white p-6 text-center" data-testid="explore-empty">
               <p className="font-bold text-[#111521]">No {noun} {cat ? 'in this category ' : ''}{effectiveCountry ? `in ${city || countryName} ` : ''}yet.</p>
-              <p className="mt-1 text-[0.85rem] text-[#5b6577]">{effectiveCountry ? 'Explore another country or check back later.' : 'Check back later.'}</p>
+              <p className="mt-1 text-[0.85rem] text-[#5d6474]">{effectiveCountry ? 'Explore another country or check back later.' : 'Check back later.'}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {effectiveCountry && <button type="button" onClick={() => chooseCountry('')} className="h-10 rounded-full bg-[#111521] px-4 text-sm font-bold text-white">See all countries</button>}
                 {tab === 'activities' && <Link href="/experiences/create" className="inline-flex h-10 items-center rounded-full border border-[#111521] px-4 text-sm font-bold text-[#111521]">Host an activity</Link>}
@@ -236,14 +236,14 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
 
 function Chip({ on, onClick, label, count, testId }: { on: boolean; onClick: () => void; label: string; count?: number; testId: string }) {
   return (
-    <button type="button" role="tab" aria-selected={on} onClick={onClick} data-testid={testId} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.78rem] font-semibold transition ${on ? 'bg-[#a87d45] text-white' : 'border border-[#d8dde6] bg-white text-[#3b4658]'}`}>
-      {label}{count != null && <span className={`text-[0.68rem] ${on ? 'text-white/85' : 'text-[#8a93a3]'}`}>{count}</span>}
+    <button type="button" role="tab" aria-selected={on} onClick={onClick} data-testid={testId} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.78rem] font-semibold transition ${on ? 'bg-[#a87d45] text-white' : 'border border-[#e9e4da] bg-white text-[#232838]'}`}>
+      {label}{count != null && <span className={`text-[0.68rem] ${on ? 'text-white/85' : 'text-[#8d93a1]'}`}>{count}</span>}
     </button>
   );
 }
 
 function Skeleton() {
-  return <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading">{Array.from({ length: 6 }, (_, i) => <li key={i} className="flex h-[5.75rem] animate-pulse gap-3 rounded-2xl bg-white p-2"><span className="h-full w-[5.25rem] rounded-xl bg-[#eef1f5]" /><span className="flex-1 space-y-2 py-1"><span className="block h-3 w-3/4 rounded bg-[#eef1f5]" /><span className="block h-3 w-1/2 rounded bg-[#eef1f5]" /></span></li>)}</ul>;
+  return <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading">{Array.from({ length: 6 }, (_, i) => <li key={i} className="flex h-[5.75rem] animate-pulse gap-3 rounded-2xl bg-white p-2"><span className="h-full w-[5.25rem] rounded-xl bg-[#f7f4ee]" /><span className="flex-1 space-y-2 py-1"><span className="block h-3 w-3/4 rounded bg-[#f7f4ee]" /><span className="block h-3 w-1/2 rounded bg-[#f7f4ee]" /></span></li>)}</ul>;
 }
 
 /* ---------------------- saved hearts (one request) ---------------------- */
@@ -265,7 +265,7 @@ function SaveHeart({ type, id, title }: { type: string; id: string; title: strin
   const [busy, setBusy] = useState(false);
   useEffect(() => { const f = () => tick((n) => n + 1); savedState.listeners.add(f); return () => { savedState.listeners.delete(f); }; }, []);
   const on = savedState.ids.has(key);
-  const icon = <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden><path d="M16 28c7-4.733 14-10 14-17a6.98 6.98 0 0 0-7-7c-1.8 0-3.58.68-4.95 2.05L16 8.1l-2.05-2.05a6.98 6.98 0 0 0-9.9 0A6.98 6.98 0 0 0 2 11c0 7 7 12.267 14 17z" fill={on ? '#e11d48' : 'rgba(0,0,0,0.25)'} stroke="#fff" strokeWidth="2.5" /></svg>;
+  const icon = <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden><path d="M16 28c7-4.733 14-10 14-17a6.98 6.98 0 0 0-7-7c-1.8 0-3.58.68-4.95 2.05L16 8.1l-2.05-2.05a6.98 6.98 0 0 0-9.9 0A6.98 6.98 0 0 0 2 11c0 7 7 12.267 14 17z" fill={on ? '#b42318' : 'rgba(0,0,0,0.25)'} stroke="#fff" strokeWidth="2.5" /></svg>;
   const cls = 'absolute right-1 top-1 inline-flex h-9 w-9 items-center justify-center';
   if (status !== 'authenticated') return <Link href="/signin" aria-label={`Sign in to save ${title}`} className={cls}>{icon}</Link>;
   return (
@@ -286,12 +286,12 @@ function SaveHeart({ type, id, title }: { type: string; id: string; title: strin
 
 function ExploreCard({ c }: { c: Card }) {
   const save = SAVE_TYPE[c.type];
-  const reg = c.registration === 'FULL' ? { t: 'Full', cls: 'bg-[#fde8e8] text-[#9f1239]' } : c.registration === 'CLOSED' ? { t: c.type === 'EVENT' ? 'Ended' : 'Closed', cls: 'bg-[#eef1f5] text-[#5b6577]' } : c.registration === 'OPEN' ? { t: 'Open', cls: 'bg-[#e7f6ec] text-[#166534]' } : null;
+  const reg = c.registration === 'FULL' ? { t: 'Full', cls: 'bg-[#fdf0ee] text-[#b42318]' } : c.registration === 'CLOSED' ? { t: c.type === 'EVENT' ? 'Ended' : 'Closed', cls: 'bg-[#f7f4ee] text-[#5d6474]' } : c.registration === 'OPEN' ? { t: 'Open', cls: 'bg-[#f7f4ee] text-[#1a6340]' } : null;
   const count = c.count > 0 ? `${c.count.toLocaleString()} ${c.countLabel}${c.capacity ? ` of ${c.capacity}` : ''}` : c.type === 'COMMUNITY' ? 'Be one of the first to join' : c.capacity ? `${c.capacity} places` : null;
   return (
     <div className="relative">
-      <Link href={c.href} prefetch={false} className="flex gap-3 rounded-2xl border border-[#e6e9ef] bg-white p-2 transition hover:border-[#a87d45]/60 active:scale-[0.99]" data-testid="explore-card">
-        <span className="relative h-[5.75rem] w-[5.25rem] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#111521] to-[#1d3a63]">
+      <Link href={c.href} prefetch={false} className="flex gap-3 rounded-2xl border border-[#e9e4da] bg-white p-2 transition hover:border-[#a87d45]/60 active:scale-[0.99]" data-testid="explore-card">
+        <span className="relative h-[5.75rem] w-[5.25rem] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-[#111521] to-[#6b4f24]">
           {c.image
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={c.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
@@ -304,15 +304,15 @@ function ExploreCard({ c }: { c: Card }) {
           </span>
           <span className="line-clamp-2 text-[0.9rem] font-extrabold leading-snug text-[#111521]">{c.title}</span>
           {c.type === 'COMMUNITY'
-            ? <span className="line-clamp-1 text-[0.74rem] text-[#5b6577]">{c.summary ?? c.where ?? ''}</span>
-            : <span className="block truncate text-[0.74rem] text-[#5b6577]">{c.startsAt ? when(c.startsAt) : c.recurring ? 'Repeats — see the dates' : 'Date to be announced'}</span>}
-          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.7rem] text-[#5b6577]">
+            ? <span className="line-clamp-1 text-[0.74rem] text-[#5d6474]">{c.summary ?? c.where ?? ''}</span>
+            : <span className="block truncate text-[0.74rem] text-[#5d6474]">{c.startsAt ? when(c.startsAt) : c.recurring ? 'Repeats — see the dates' : 'Date to be announced'}</span>}
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.7rem] text-[#5d6474]">
             <span className="truncate">{c.global ? '🌍 Worldwide' : c.where ?? [c.city, c.country].filter(Boolean).join(', ')}</span>
           </span>
           <span className="mt-1 flex items-center gap-1.5 text-[0.68rem]">
             {reg && <span className={`rounded-full px-1.5 py-px font-bold ${reg.cls}`}>{reg.t}</span>}
-            {count && <span className="truncate font-semibold text-[#3b4658]">{count}</span>}
-            {c.host && c.type !== 'COMMUNITY' && <span className="truncate text-[#8a93a3]">· {c.host}</span>}
+            {count && <span className="truncate font-semibold text-[#232838]">{count}</span>}
+            {c.host && c.type !== 'COMMUNITY' && <span className="truncate text-[#8d93a1]">· {c.host}</span>}
           </span>
         </span>
       </Link>

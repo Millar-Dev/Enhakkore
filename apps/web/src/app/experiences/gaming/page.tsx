@@ -55,7 +55,7 @@ function Feature({ item }: { item: TournamentCard }) {
         </div>
         <div className="absolute inset-x-3 bottom-2 flex items-end justify-between gap-2">
           <p className="line-clamp-2 text-lg font-bold leading-tight">{item.title}</p>
-          <span className="shrink-0 rounded-full bg-[#1f9a55] px-2.5 py-0.5 text-[0.6875rem] font-bold">FREE</span>
+          <span className="shrink-0 rounded-full bg-[#217a4d] px-2.5 py-0.5 text-[0.6875rem] font-bold">FREE</span>
         </div>
       </div>
       <div className="p-3">
@@ -119,7 +119,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         {/* Hero: gaming artwork, the promise, and the two ways in. */}
         <section className="relative isolate overflow-hidden">
           <SmartImage src={settings.gaming.heroImage} alt="" fill priority sizes="100vw" className="object-cover object-[center_30%] opacity-60" />
-          <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_top,#05060d,rgba(5,6,13,.55)_55%,rgba(5,6,13,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(255,43,214,.28),transparent_60%),linear-gradient(to_right,#05060d_10%,rgba(5,6,13,.6)_55%,transparent)]" />
+          <div className="absolute inset-0 bg-[radial-gradient(80%_70%_at_85%_20%,rgba(212,176,122,.28),transparent_60%),linear-gradient(to_top,#07090f,rgba(5,6,13,.55)_55%,rgba(5,6,13,.2))] md:bg-[radial-gradient(70%_80%_at_80%_30%,rgba(212,176,122,.28),transparent_60%),linear-gradient(to_right,#05060d_10%,rgba(5,6,13,.6)_55%,transparent)]" />
           <div className="shell relative flex min-h-[min(30rem,70svh)] flex-col justify-end py-8 md:min-h-[30rem] md:justify-center md:py-16">
             <h1 className="mt-1 font-display text-[clamp(2.1rem,9vw,4.4rem)] uppercase leading-[0.98] tracking-wide">Gaming <span className="bg-gradient-to-r from-zone-cyan to-zone-pink bg-clip-text text-transparent">Hub</span></h1>
             <p className="mt-3 max-w-lg text-base text-white/85 md:text-lg">Compete. Connect. Build. Play together.</p>
@@ -137,7 +137,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
         <nav aria-label="Gaming Hub" className="shell -mt-2 pb-4">
           <ul className="grid grid-cols-3 gap-2.5">
             <li>
-              <Link href="/experiences/gaming/communities" className="flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br from-[#2f7bff]/35 to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60">
+              <Link href="/experiences/gaming/communities" className="flex h-full min-h-[6.5rem] flex-col justify-between rounded-2xl border border-white/10 bg-gradient-to-br from-[#e3c891]/35 to-zone-panel p-3 transition hover:-translate-y-0.5 hover:border-zone-cyan/60">
                 <span className="text-2xl" aria-hidden>👥</span>
                 <span><span className="block text-sm font-bold leading-tight">Communities</span><span className="block text-[0.6875rem] text-white/60">One per game, worldwide</span></span>
               </Link>
@@ -229,7 +229,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <SectionHead kicker="Play together" title="Gaming sessions" href="/experiences/gaming/sessions" />
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {hub.sessions.map((s) => (
-                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#22c55e]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-zone-lime">{s.players}/{s.capacity} players</span></Link></li>
+                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#217a4d]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-zone-lime">{s.players}/{s.capacity} players</span></Link></li>
               ))}
             </ul>
           </section>

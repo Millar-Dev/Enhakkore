@@ -35,7 +35,7 @@ export default function AdminOverview() {
       {data?.alerts?.length > 0 && (
         <div className="mb-5 grid gap-2">
           {data.alerts.map((alert: any) => (
-            <Link key={alert.message} href={alert.href} className="rounded-xl border border-[#f2e2c0] bg-[#fbf6ec] p-3 text-sm text-warning">⚠ {alert.message}</Link>
+            <Link key={alert.message} href={alert.href} className="rounded-xl border border-[#f6ecd6] bg-[#fbf6ec] p-3 text-sm text-warning">⚠ {alert.message}</Link>
           ))}
         </div>
       )}
@@ -150,7 +150,7 @@ function OwnerPresence() {
           <p className="font-semibold">{state.visible ? 'Visible — members see you as the Owner' : 'Invisible — members see only the admins'}</p>
           <p className="mt-1 text-sm text-ink-muted">{state.communities ? `You own all ${state.communities.toLocaleString()} communities. ` : 'You become the owner of every community at the next deploy. '}{state.visible ? 'You appear in member lists and your messages show your name.' : 'You are hidden from member and admin lists, and your messages in community chats show as “Enhakkore”.'} Your powers are the same either way.</p>
         </div>
-        <button type="button" role="switch" aria-checked={state.visible} aria-label="Visible in communities" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-14 shrink-0 rounded-full transition ${state.visible ? 'bg-[#E31C5F]' : 'bg-[#cfcfcf]'}`}>
+        <button type="button" role="switch" aria-checked={state.visible} aria-label="Visible in communities" disabled={busy} onClick={() => void toggle()} className={`relative h-8 w-14 shrink-0 rounded-full transition ${state.visible ? 'bg-[#d4b07a]' : 'bg-[#d8d0c2]'}`}>
           <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${state.visible ? 'left-7' : 'left-1'}`} />
         </button>
       </div>

@@ -13,12 +13,12 @@ interface Bundle { listingType: string; listingId: string; salt: string; issuedA
 interface Queued { code: string; scannedAt: string }
 
 const TONE: Record<string, string> = {
-  VALID: 'bg-[#14653a] text-white',
-  ALREADY_CHECKED_IN: 'bg-[#b7791f] text-white',
-  REVIEW: 'bg-[#b7791f] text-white',
-  CANCELLED: 'bg-[#9b1c1c] text-white',
-  EXPIRED: 'bg-[#9b1c1c] text-white',
-  NOT_FOUND: 'bg-[#9b1c1c] text-white',
+  VALID: 'bg-[#1a6340] text-white',
+  ALREADY_CHECKED_IN: 'bg-[#d4b07a] text-[#0b0d14]',
+  REVIEW: 'bg-[#d4b07a] text-[#0b0d14]',
+  CANCELLED: 'bg-[#b42318] text-white',
+  EXPIRED: 'bg-[#b42318] text-white',
+  NOT_FOUND: 'bg-[#b42318] text-white',
 };
 const key = (listing: { type: string; id: string }) => `enh.scan.${listing.type}.${listing.id}`;
 const store = {
@@ -248,7 +248,7 @@ export default function ScannerPage() {
           </div>
 
           {offline && (
-            <div className="rounded-2xl border border-[#e2c47a] bg-[#fff8e6] p-4 text-sm text-ink-soft">
+            <div className="rounded-2xl border border-[#d4b07a] bg-[#fbf6ec] p-4 text-sm text-ink-soft">
               <p><strong>Offline results are provisional.</strong> They are confirmed when you sync. The list on this device holds pass references and short names only (no QR codes) and expires after 12 hours.</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" onClick={download} className="h-11 rounded-full bg-acacia-700 px-4 font-semibold text-white">{bundle ? 'Refresh offline list' : 'Download offline list'}</button>

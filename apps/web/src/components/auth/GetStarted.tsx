@@ -17,10 +17,10 @@ const MAIN_PHOTO = '/impact/mkuranga/together.webp';
 const FACES = ['/impact/mkuranga/waving.webp', '/impact/mkuranga/welcome.webp', '/impact/mkuranga/group-photo.webp', '/impact/mkuranga/gathering.webp', '/impact/mkuranga/eating.webp', '/impact/mkuranga/afternoon.webp'];
 
 /** Calm dark ground with faint warm and cool light, shared by both Get Started steps. */
-export const WELCOME_BG = 'bg-[radial-gradient(80%_50%_at_0%_70%,rgba(176,98,98,.22),transparent_70%),radial-gradient(80%_50%_at_100%_20%,rgba(118,150,178,.28),transparent_70%),linear-gradient(180deg,#4a5063,#33384a)]';
+export const WELCOME_BG = 'bg-[radial-gradient(80%_50%_at_0%_70%,rgba(176,98,98,.22),transparent_70%),radial-gradient(80%_50%_at_100%_20%,rgba(118,150,178,.28),transparent_70%),linear-gradient(180deg,#5d6474,#232838)]';
 /** A soft glass surface: grey with a slight light-to-dark fade. */
 /** The wide Continue button: muted slate glass, label centred, arrow at the end. */
-export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-center justify-center rounded-full bg-gradient-to-r from-[#4d5872] via-[#3d4459] to-[#3a3448] text-[1.02rem] font-bold text-white ring-1 ring-white/15 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] disabled:opacity-60';
+export const CONTINUE = 'relative mt-3 inline-flex min-h-[3.25rem] w-full items-center justify-center rounded-full bg-gradient-to-r from-[#5d6474] via-[#232838] to-[#6b4f24] text-[1.02rem] font-bold text-white ring-1 ring-white/15 shadow-[0_10px_30px_-12px_rgba(0,0,0,.7)] disabled:opacity-60';
 export const GLASS = 'bg-gradient-to-b from-white/[0.11] to-white/[0.04] ring-1 ring-white/[0.08] backdrop-blur';
 
 
@@ -79,10 +79,10 @@ export function GetStarted() {
   });
 
   return (
-    <div className="relative flex h-[100svh] flex-col overflow-hidden bg-[#33384a] text-white">
+    <div className="relative flex h-[100svh] flex-col overflow-hidden bg-[#232838] text-white">
       {/* The background: a real photo from an Enhakkore day, softened into the page colours. */}
       <SmartImage src={MAIN_PHOTO} alt="" fill priority sizes="100vw" className="object-cover object-[50%_30%] opacity-60 blur-[2px] scale-105" />
-      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#33384a]/70 via-[#4a5063]/55 to-[#33384a]" />
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-[#232838]/70 via-[#5d6474]/55 to-[#232838]" />
       <div aria-hidden className="absolute inset-0 bg-[radial-gradient(80%_50%_at_0%_70%,rgba(176,98,98,.25),transparent_70%),radial-gradient(80%_50%_at_100%_20%,rgba(118,150,178,.3),transparent_70%)]" />
 
       <div className="relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">

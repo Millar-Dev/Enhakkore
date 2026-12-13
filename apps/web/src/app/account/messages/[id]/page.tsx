@@ -245,7 +245,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={name}
-        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : typingIds.length ? <span className="font-semibold text-[#E31C5F]" data-testid="typing">typing…</span> : live ? 'Personal chat' : <span className="text-[#b0124a]">connecting…</span>}
+        subtitle={thread?.blocked ? 'Blocked' : thread?.requestStatus === 'PENDING' ? 'Message request' : typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing">typing…</span> : live ? 'Personal chat' : <span className="text-[#8a6630]">connecting…</span>}
         backHref="/chats"
         avatar={other ? <Avatar name={other.name} src={other.avatarUrl} size="sm" /> : undefined}
         scrollKey={`${lastId ?? ''}-${outbox.items.length}-${tab}`}
@@ -263,19 +263,19 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         banner={
           <>
             {error && <p role="status" className="bg-white px-4 py-2 text-center text-xs text-ink-soft">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
-            {thread?.blocked && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">You cannot message each other. Unblock them in Settings if this was a mistake.</p>}
+            {thread?.blocked && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">You cannot message each other. Unblock them in Settings if this was a mistake.</p>}
             {thread?.incomingRequest && (
-              <div className="bg-[#fff8e6] px-4 py-3 text-sm">
+              <div className="bg-[#fbf6ec] px-4 py-3 text-sm">
                 <p className="font-semibold">{other?.name} wants to message you.</p>
                 <p className="text-xs text-ink-soft">Accept to reply. If you decline, they are not told.</p>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => respond(true)} className="h-10 rounded-full bg-[#E31C5F] px-5 text-sm font-bold text-white">Accept</button>
+                  <button type="button" onClick={() => respond(true)} className="h-10 rounded-full bg-[#d4b07a] px-5 text-sm font-bold text-[#0b0d14]">Accept</button>
                   <button type="button" onClick={() => respond(false)} className="h-10 rounded-full border border-line bg-white px-5 text-sm font-semibold">Decline</button>
                   <button type="button" onClick={() => report()} className="h-10 rounded-full px-3 text-sm font-semibold text-danger">Report</button>
                 </div>
               </div>
             )}
-            {thread?.requestStatus === 'PENDING' && !thread.incomingRequest && <p className="bg-[#fff8e6] px-4 py-2 text-center text-xs text-ink-soft">Message request sent. You can send up to {thread.pendingLimit} messages until {other?.name.split(' ')[0]} accepts.</p>}
+            {thread?.requestStatus === 'PENDING' && !thread.incomingRequest && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">Message request sent. You can send up to {thread.pendingLimit} messages until {other?.name.split(' ')[0]} accepts.</p>}
           </>
         }
         composer={
@@ -286,7 +286,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
               onSend={(t) => void send('TEXT', [], undefined, t)}
               disabled={busy}
               above={<><EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />{reply && (
-                <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#E31C5F] bg-[#fdf2f6] px-3 py-2 text-xs text-ink-muted">
+                <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4b07a] bg-[#fbf6ec] px-3 py-2 text-xs text-ink-muted">
                   <span className="truncate">Replying to: {reply.body || '[media]'}</span>
                   <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                 </p>
@@ -324,7 +324,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         ) : (
           <div className="mx-auto max-w-3xl">
             {thread?.hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
-            {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fff8e6] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
+            {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
             {thread?.items.map((message) => {
               const canUnsend = message.mine && !message.removed && Date.now() - new Date(message.createdAt).getTime() < thread.unsendMinutes * 60_000;
               const day = new Date(message.createdAt).toDateString();
@@ -344,7 +344,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
                       <span className={`absolute -bottom-3 ${message.mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs text-ink shadow`}>{message.reactions.map((r) => <span key={r.emoji}>{r.emoji}{r.count > 1 ? r.count : ''}</span>)}</span>
                     )}
                   >
-                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#E31C5F] px-2 py-1 text-xs ${message.mine ? 'bg-white/50 text-[#444]' : 'bg-sand text-ink-muted'}`}>{message.replyTo.body || '[media]'}</span>}
+                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4b07a] px-2 py-1 text-xs ${message.mine ? 'bg-white/50 text-[#444]' : 'bg-sand text-ink-muted'}`}>{message.replyTo.body || '[media]'}</span>}
                     {message.removed ? <em className="opacity-70">Message unsent</em> : message.attachments.length ? (
                       <span className="grid gap-1"><Media message={message} />{message.body && message.kind !== 'DOCUMENT' && <Linkified text={message.body} />}</span>
                     ) : <Linkified text={message.body} />}
@@ -366,9 +366,9 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
           return (
             <>
               <div className="mb-2 flex justify-center gap-1.5">
-                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => void act(`/messages/${id}/messages/${message.id}/react`, { emoji: e })} className="h-12 w-12 rounded-full bg-[#f6f5f7] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => void act(`/messages/${id}/messages/${message.id}/react`, { emoji: e })} className="h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
               </div>
-              {message.body && <p className="mb-2 line-clamp-2 rounded-xl bg-[#faf7f9] px-3 py-2 text-sm text-[#555]">{message.body}</p>}
+              {message.body && <p className="mb-2 line-clamp-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm text-[#555]">{message.body}</p>}
               <div className="grid gap-0.5">
                 {thread.canSend && <SheetButton icon={ICONS.reply} onClick={() => { setReply(message); setMenu(null); }}>Reply</SheetButton>}
                 <SheetButton icon={ICONS.copy} onClick={() => copy(message)}>Copy</SheetButton>
@@ -386,7 +386,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
         open={!!reporting}
         onClose={() => setReporting(null)}
         what={reporting?.messageId ? 'message' : 'conversation'}
-        extra={<label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} className="h-5 w-5 accent-[#E31C5F]" /> Also block this member</label>}
+        extra={<label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={alsoBlock} onChange={(e) => setAlsoBlock(e.target.checked)} className="h-5 w-5 accent-[#a87d45]" /> Also block this member</label>}
         onSubmit={async (reason) => { await api.post(`/messages/${id}/report`, { messageId: reporting?.messageId, reason, block: alsoBlock }); setError('Thank you. The safety team will review it.'); await load(); }}
       />
       <ConfirmSheet open={!!ask} onClose={() => setAsk(null)} title={ask?.title ?? ''} body={ask?.body} confirm={ask?.label ?? 'OK'} danger onConfirm={async () => { await ask?.run(); }} />

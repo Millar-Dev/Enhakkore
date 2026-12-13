@@ -56,7 +56,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
   return (
     <PublicShell>
       <div className="zone zone-bg">
-      <section className="relative overflow-hidden bg-[radial-gradient(70%_90%_at_90%_10%,rgba(255,43,214,.25),transparent_60%),linear-gradient(135deg,#05060d,#0b1230)] text-white">
+      <section className="relative overflow-hidden bg-[radial-gradient(70%_90%_at_90%_10%,rgba(212,176,122,.25),transparent_60%),linear-gradient(135deg,#07090f,#111521)] text-white">
         {t.coverImage && <SmartImage src={t.coverImage} alt="" fill sizes="100vw" className="object-cover opacity-30" />}
         <div className="shell relative py-12 md:py-16">
           <Link href="/experiences/gaming" className="kicker inline-flex min-h-10 items-center">← Gaming Hub</Link>

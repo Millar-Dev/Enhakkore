@@ -12,33 +12,33 @@ interface Look { glyph: Glyph; from: string; to: string; glow: string }
 
 /** By slug first, then by words in the name, so games the team adds later still get a fitting emblem. */
 const BY_SLUG: Record<string, Look> = {
-  'free-fire': { glyph: 'flame', from: '#ff8a00', to: '#d7141f', glow: '#ffb020' },
-  'pubg-mobile': { glyph: 'parachute', from: '#f2a900', to: '#4f4a2e', glow: '#ffcc33' },
-  'call-of-duty-mobile': { glyph: 'crosshair', from: '#6b7a3a', to: '#14170c', glow: '#c8ff5a' },
-  'call-of-duty': { glyph: 'crosshair', from: '#59612f', to: '#0e0f08', glow: '#d6ff6b' },
-  'mobile-legends': { glyph: 'sword', from: '#2f6bff', to: '#2a0f5c', glow: '#ffd166' },
-  'honor-of-kings': { glyph: 'sword', from: '#d4352b', to: '#3d0d0a', glow: '#ffcf5a' },
-  efootball: { glyph: 'ball', from: '#1f4fff', to: '#06123d', glow: '#58e1ff' },
-  'ea-sports-fc': { glyph: 'ball', from: '#16a34a', to: '#04210f', glow: '#b6ff3b' },
-  'ea-sports-fc-mobile': { glyph: 'ball', from: '#0ea5a4', to: '#04222a', glow: '#7dffe3' },
-  'dream-league-soccer': { glyph: 'ball', from: '#0891b2', to: '#082f49', glow: '#67e8f9' },
-  fortnite: { glyph: 'hammer', from: '#7c3aed', to: '#0b2a6b', glow: '#4cc9ff' },
-  'brawl-stars': { glyph: 'skull', from: '#ffc400', to: '#3b1a00', glow: '#ff5ad1' },
-  tekken: { glyph: 'fist', from: '#e11d48', to: '#1a0610', glow: '#ff9f43' },
-  'mortal-kombat': { glyph: 'fist', from: '#b45309', to: '#120a02', glow: '#ffd25a' },
-  'nba-2k': { glyph: 'hoop', from: '#f97316', to: '#1c1917', glow: '#ffb169' },
-  'wwe-2k': { glyph: 'belt', from: '#b91c1c', to: '#111111', glow: '#f5c84c' },
-  wwe: { glyph: 'belt', from: '#b91c1c', to: '#111111', glow: '#f5c84c' },
-  'delta-force': { glyph: 'target', from: '#15803d', to: '#0a1a10', glow: '#7cff9b' },
-  'blood-strike': { glyph: 'target', from: '#dc2626', to: '#160404', glow: '#ff6b6b' },
-  valorant: { glyph: 'bolt', from: '#ff4655', to: '#1b0b12', glow: '#ff8e97' },
-  'clash-royale': { glyph: 'crown', from: '#2563eb', to: '#1e1b4b', glow: '#ffd23f' },
-  'clash-of-clans': { glyph: 'shield', from: '#ca8a04', to: '#3b2405', glow: '#ffe066' },
-  '8-ball-pool': { glyph: 'eight', from: '#047857', to: '#022c1e', glow: '#6ee7b7' },
-  'stumble-guys': { glyph: 'bean', from: '#ec4899', to: '#3b0a6e', glow: '#ffe14d' },
-  roblox: { glyph: 'cube', from: '#64748b', to: '#0f172a', glow: '#e2e8f0' },
-  minecraft: { glyph: 'blocks', from: '#4d7c0f', to: '#3f2a14', glow: '#a3e635' },
-  'genshin-impact': { glyph: 'gem', from: '#0ea5e9', to: '#1e1b4b', glow: '#fde68a' },
+  'free-fire': { glyph: 'flame', from: '#b38a52', to: '#b42318', glow: '#b38a52' },
+  'pubg-mobile': { glyph: 'parachute', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
+  'call-of-duty-mobile': { glyph: 'crosshair', from: '#b38a52', to: '#07090f', glow: '#b38a52' },
+  'call-of-duty': { glyph: 'crosshair', from: '#6b4f24', to: '#07090f', glow: '#b38a52' },
+  'mobile-legends': { glyph: 'sword', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
+  'honor-of-kings': { glyph: 'sword', from: '#b42318', to: '#b42318', glow: '#b38a52' },
+  efootball: { glyph: 'ball', from: '#b38a52', to: '#111521', glow: '#b38a52' },
+  'ea-sports-fc': { glyph: 'ball', from: '#217a4d', to: '#1a6340', glow: '#b38a52' },
+  'ea-sports-fc-mobile': { glyph: 'ball', from: '#b38a52', to: '#07090f', glow: '#217a4d' },
+  'dream-league-soccer': { glyph: 'ball', from: '#b38a52', to: '#111521', glow: '#b38a52' },
+  fortnite: { glyph: 'hammer', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
+  'brawl-stars': { glyph: 'skull', from: '#b38a52', to: '#111521', glow: '#b38a52' },
+  tekken: { glyph: 'fist', from: '#b42318', to: '#07090f', glow: '#b38a52' },
+  'mortal-kombat': { glyph: 'fist', from: '#b38a52', to: '#07090f', glow: '#b38a52' },
+  'nba-2k': { glyph: 'hoop', from: '#b38a52', to: '#111521', glow: '#b38a52' },
+  'wwe-2k': { glyph: 'belt', from: '#b42318', to: '#0b0e16', glow: '#b38a52' },
+  wwe: { glyph: 'belt', from: '#b42318', to: '#0b0e16', glow: '#b38a52' },
+  'delta-force': { glyph: 'target', from: '#217a4d', to: '#1a6340', glow: '#217a4d' },
+  'blood-strike': { glyph: 'target', from: '#b42318', to: '#b42318', glow: '#b42318' },
+  valorant: { glyph: 'bolt', from: '#b42318', to: '#07090f', glow: '#f6aea9' },
+  'clash-royale': { glyph: 'crown', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
+  'clash-of-clans': { glyph: 'shield', from: '#b38a52', to: '#111521', glow: '#b38a52' },
+  '8-ball-pool': { glyph: 'eight', from: '#1a6340', to: '#1a6340', glow: '#217a4d' },
+  'stumble-guys': { glyph: 'bean', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
+  roblox: { glyph: 'cube', from: '#5d6474', to: '#111521', glow: '#e9e4da' },
+  minecraft: { glyph: 'blocks', from: '#1a6340', to: '#111521', glow: '#b38a52' },
+  'genshin-impact': { glyph: 'gem', from: '#b38a52', to: '#6b4f24', glow: '#b38a52' },
 };
 
 const BY_WORD: [RegExp, Glyph][] = [
@@ -91,7 +91,7 @@ function GlyphPath({ glyph, glow }: { glyph: Glyph; glow: string }) {
     case 'cube':
       return <><path d="M32 8l22 12v24L32 56 10 44V20z" fill="#fff" transform="rotate(12 32 32)" /><rect x="27" y="27" width="10" height="10" fill="#111" transform="rotate(12 32 32)" /></>;
     case 'blocks':
-      return <><path d="M32 8l22 11-22 11-22-11z" fill={glow} /><path d="M10 19l22 11v26L10 45z" fill="#fff" /><path d="M54 19L32 30v26l22-11z" fill="#d4d4d4" /></>;
+      return <><path d="M32 8l22 11-22 11-22-11z" fill={glow} /><path d="M10 19l22 11v26L10 45z" fill="#fff" /><path d="M54 19L32 30v26l22-11z" fill="#d8d0c2" /></>;
     case 'bolt':
       return <><path d="M36 6L14 36h14l-4 22 26-32H36z" fill="#fff" /><path d="M36 6L14 36h14" {...s} stroke={glow} strokeWidth={2} /></>;
     case 'eight':

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Manrope, Rajdhani } from 'next/font/google';
+import { Instrument_Serif, Manrope } from 'next/font/google';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
@@ -33,14 +33,6 @@ const instrument = Instrument_Serif({
   style: ['normal', 'italic'],
 });
 
-/** The Gaming Hub's display face (headings and scoreboards only). */
-const rajdhani = Rajdhani({
-  subsets: ['latin'],
-  variable: '--font-zone',
-  display: 'swap',
-  weight: ['600', '700'],
-});
-
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
 export async function generateMetadata(): Promise<Metadata> {
   const { settings } = await getSite();
@@ -71,7 +63,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrument.variable} ${rajdhani.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrument.variable}`}>
       <body>
         {/* First, so it covers the page from the very first paint. */}
         <BrandIntro />
