@@ -6,11 +6,12 @@ import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import {
   NEARBY_CONSENT_VERSION,
+  SUSPENDED_REASON,
   bump,
   currentMatches,
   dismiss,
   eligibility,
-  isTeen,
+  isUnder16,
   nearbyConfig,
   otherInMatch,
   preferenceOf,
@@ -44,7 +45,8 @@ async function state(userId: string) {
     prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true } }),
     prisma.nearbyLocation.findUnique({ where: { userId }, select: { updatedAt: true, expiresAt: true } }),
   ]);
-  const ok = eligibility(user, config);
+  const checked = eligibility(user, config);
+  const ok: typeof checked = pref?.suspendedAt ? { ok: false, code: 'suspended', reason: SUSPENDED_REASON } : checked;
   const choices = radiusChoices(config);
   const consented = pref?.consentVersion === NEARBY_CONSENT_VERSION;
   const status = !pref || pref.status === 'OFF' ? 'OFF' : !consented ? 'OFF' : pref.status;
@@ -62,8 +64,10 @@ async function state(userId: string) {
     consentVersion: NEARBY_CONSENT_VERSION,
     eligible: ok.ok,
     reason: ok.ok ? null : ok.reason,
-    // Teens only ever see, and are seen as, "within 2 km", and get no arrival alerts.
-    coarseOnly: ok.ok && isTeen(ok.group),
+    // Under-16s only ever see, and are seen as, "within 2 km".
+    coarseOnly: ok.ok && isUnder16(ok.group),
+    // Suspended by the safety team: Nearby cannot be turned on until restored.
+    suspended: !!pref?.suspendedAt,
     settings: {
       status,
       invisible: pref?.invisible ?? false,
@@ -120,6 +124,7 @@ nearbyRouter.put(
     const consented = input.consent === true || pref?.consentVersion === NEARBY_CONSENT_VERSION;
     if (input.status === 'ACTIVE') {
       if (!consented) throw ApiError.badRequest('Read and accept how Nearby works before turning it on.');
+      if (pref?.suspendedAt) throw ApiError.forbidden(SUSPENDED_REASON);
       const ok = eligibility(user, config);
       if (!ok.ok) throw ApiError.forbidden(ok.reason);
     }

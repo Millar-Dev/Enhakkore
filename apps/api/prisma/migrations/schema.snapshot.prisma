@@ -3608,6 +3608,10 @@ model NearbyPreference {
   consentAt            DateTime?
   /// What the browser last reported: GRANTED | DENIED | PROMPT | UNSUPPORTED | UNKNOWN
   locationPermission   String    @default("UNKNOWN")
+  /// Set by the safety team: Nearby cannot be used until restored. Nothing else about the account changes.
+  suspendedAt          DateTime?
+  suspendedReason      String?
+  suspendedById        String?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 

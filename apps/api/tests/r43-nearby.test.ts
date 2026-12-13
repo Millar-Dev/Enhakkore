@@ -75,13 +75,10 @@ describe('Nearby: consent and eligibility', () => {
     assert.equal((await move(a, at(0))).stored, true);
   });
 
-  test('unknown age and under-13s cannot turn Nearby on; under-18s cannot while the admin kill switch is on', async () => {
-    const cfg = (await api.request('GET', '/cc/nearby', { token: admin })).body.config;
-    assert.equal((await api.request('PUT', '/cc/nearby', { token: admin, body: { ...cfg, minorPolicy: 'DISABLED' } })).status, 200);
+  test('unknown age and under-13s cannot turn Nearby on; minors can (in their own category)', async () => {
     const minor = await member('nbm', { dob: '2012-03-01' });
     const r = await api.request('PUT', '/nearby/settings', { token: minor.token, body: { consent: true, status: 'ACTIVE' } });
-    assert.equal(r.status, 403);
-    await prisma.platformSetting.deleteMany({ where: { key: 'nearby.config.v1' } });
+    assert.equal(r.status, 200, 'an under-16 can use Nearby');
     const child = await member('nbc', { dob: '2012-03-01' });
     await prisma.user.update({ where: { id: child.id }, data: { dateOfBirth: new Date(Date.UTC(new Date().getUTCFullYear() - 12, 0, 1)) } });
     const rc = await api.request('PUT', '/nearby/settings', { token: child.token, body: { consent: true, status: 'ACTIVE' } });
@@ -318,14 +315,11 @@ describe('Nearby: alerts', () => {
   });
 });
 
-describe('Nearby: age safety (legacy MINORS_ONLY value is read as age groups)', () => {
-  test('adults never match minors; minors only match minors', async () => {
-    const cfg = (await api.request('GET', '/cc/nearby', { token: admin })).body.config;
-    assert.equal((await api.request('PUT', '/cc/nearby', { token: admin, body: { ...cfg, minorPolicy: 'MINORS_ONLY' } })).status, 200);
+describe('Nearby: age safety', () => {
+  test('16+ never match under-16s; under-16s only match under-16s', async () => {
     const adult = await member('nbad');
-    const m1 = await member('nbm1', { dob: '2010-01-01' });
-    const m2 = await member('nbm2', { dob: '2010-06-01' });
-    await prisma.user.updateMany({ where: { id: { in: [m1.id, m2.id] } }, data: { profileVisibility: 'MEMBERS' } });
+    const m1 = await member('nbm1', { dob: `${new Date().getUTCFullYear() - 14}-01-01` });
+    const m2 = await member('nbm2', { dob: `${new Date().getUTCFullYear() - 14}-06-01` });
     await turnOn(adult);
     await turnOn(m1);
     await turnOn(m2);

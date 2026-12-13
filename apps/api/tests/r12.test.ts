@@ -207,7 +207,7 @@ describe('E — Match Finder', () => {
     const cards = await api.request('GET', '/gaming/cards/mine', { token: a.token });
     assert.equal(cards.body.items[0].record.wins, 1);
     const kidChallenge = await api.request('POST', '/gaming/challenges', { token: kid.token, body: { kind: 'PLAYER', gameId: efootball.id, opponentCardId: bCard.id } });
-    assert.equal(kidChallenge.status, 403);
+    assert.equal(kidChallenge.status, 404, 'a player in the other age category is simply not available');
   });
 });
 

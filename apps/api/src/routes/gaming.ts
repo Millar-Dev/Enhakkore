@@ -25,8 +25,8 @@ import { recordActivity } from '../services/activity';
 import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
-import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds, isAdult } from '../services/social';
-import { ageGroup, canPrivatelyInteract, discoverableWhere } from '../services/ageSafety';
+import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds } from '../services/social';
+import { INVITE_REFUSED, ageGroup, canPrivatelyInteract, discoverableWhere, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -1041,7 +1041,9 @@ gamingMember.post(
     let recipients: string[] = [];
     let grid: { lat: number; lng: number } | null = null;
     if (input.kind === 'NEARBY') {
-      if (!isAdult(me.dateOfBirth)) throw ApiError.forbidden(me.dateOfBirth ? 'Nearby invitations are for members aged 18 and over.' : 'Add your date of birth in your profile first — nearby invitations are for members aged 18 and over.');
+      // Age category from the stored date of birth; invitations only reach the same category.
+      const myGroup = ageGroup(me.dateOfBirth);
+      if (myGroup === 'UNKNOWN') throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
       if (input.minutes > 60) throw ApiError.badRequest('Nearby invitations last at most an hour.');
       if (!me.approxLocatedAt || Date.now() - me.approxLocatedAt.getTime() > LOCATION_FRESH_MS || me.approxLat === null || me.approxLng === null) {
         throw new ApiError(409, 'Share your approximate location first so we can find players near you.', 'location_needed');
@@ -1058,12 +1060,13 @@ gamingMember.post(
           approxLocatedAt: { gt: new Date(Date.now() - LOCATION_FRESH_MS) },
           approxLat: { gte: grid.lat - box, lte: grid.lat + box },
           approxLng: { gte: grid.lng - box * 1.5, lte: grid.lng + box * 1.5 },
+          ...dobWhere(myGroup),
         },
         select: { id: true, dateOfBirth: true, approxLat: true, approxLng: true },
         take: 500,
       });
       recipients = candidates
-        .filter((c) => !blocked.has(c.id) && isAdult(c.dateOfBirth) && distanceKm(grid!.lat, grid!.lng, c.approxLat!, c.approxLng!) <= NEARBY_RADIUS_KM)
+        .filter((c) => !blocked.has(c.id) && ageGroup(c.dateOfBirth) === myGroup && distanceKm(grid!.lat, grid!.lng, c.approxLat!, c.approxLng!) <= NEARBY_RADIUS_KM)
         .slice(0, 50)
         .map((c) => c.id);
     } else if (input.kind === 'FRIENDS') {
@@ -1228,6 +1231,9 @@ gamingMember.post(
       if (!recipient) throw ApiError.notFound('This invitation does not exist.');
     }
     if ((await blockedSet(req.auth!.id)).has(invite.requesterId)) throw ApiError.notFound('This invitation does not exist.');
+    // Age safety: accepting joins a small private chat, so only within the same age category
+    // (this also stops a forwarded outside link from bypassing the rule).
+    if (!(await mayPrivatelyInteract(req.auth!.id, invite.requesterId))) throw ApiError.forbidden(INVITE_REFUSED);
     const existing = await prisma.gameInviteResponse.findUnique({ where: { inviteId_userId: { inviteId: invite.id, userId: req.auth!.id } } });
     if (existing?.status === 'ACCEPTED') return res.json({ accepted: true, conversationId: invite.conversationId });
     if (existing) await prisma.gameInviteResponse.delete({ where: { id: existing.id } });

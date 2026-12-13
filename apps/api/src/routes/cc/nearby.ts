@@ -4,7 +4,9 @@ import { ApiError, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { NEARBY_DEFAULTS, nearbyConfig, saveNearbyConfig, type NearbyConfig } from '../../services/nearby';
+import { MINIMUM_AGE, ageFrom, ageGroup } from '@enhakkore/shared';
+import { textContains } from '../../lib/search';
+import { NEARBY_DEFAULTS, nearbyConfig, saveNearbyConfig, withdraw, type NearbyConfig } from '../../services/nearby';
 
 /**
  * Admin → Platform settings → Enhakkore Nearby. Settings and counts only:
@@ -55,7 +57,6 @@ const ConfigInput = z.object({
   cooldownMin: z.number().int().min(1).max(1440),
   maxNotificationsPerDay: z.number().int().min(0).max(50),
   sharedInterestNotifications: z.boolean(),
-  minorPolicy: z.enum(['AGE_GROUPS', 'DISABLED', 'MINORS_ONLY']).transform((v) => (v === 'MINORS_ONLY' ? 'AGE_GROUPS' : v)),
   maxSpeedKmh: z.number().int().min(50).max(2000),
 });
 
@@ -74,4 +75,87 @@ nearbyAdminRouter.put('/nearby', route(async (req, res) => {
   const changed = (Object.keys(next) as (keyof NearbyConfig)[]).filter((k) => JSON.stringify(next[k]) !== JSON.stringify(before[k]));
   await audit(req, { action: 'update', entityType: 'settings', entityId: 'nearby', summary: `Enhakkore Nearby settings changed: ${changed.join(', ') || 'nothing'}${!next.enabled && before.enabled ? ' (switched off for everyone; all positions deleted)' : ''}`, sensitive: true });
   res.json({ ok: true, config: next });
+}));
+
+/* ------------------------------------------------ age safety: per-account moderation */
+
+/**
+ * Find a member to review: their Nearby status, suspension and age category
+ * (computed from the stored date of birth). Never their position.
+ */
+nearbyAdminRouter.get('/nearby/accounts', route(async (req, res) => {
+  assertPermission(req, 'members.view');
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().replace(/^@/, '').slice(0, 80) : '';
+  const suspendedOnly = req.query.suspended === '1';
+  if (!q && !suspendedOnly) return res.json({ items: [] });
+  const rows = await prisma.user.findMany({
+    where: suspendedOnly
+      ? { nearbyPreference: { suspendedAt: { not: null } } }
+      : { OR: [{ username: textContains(q.toLowerCase()) }, { email: textContains(q.toLowerCase()) }, { name: textContains(q) }] },
+    select: { id: true, name: true, username: true, email: true, dateOfBirth: true, status: true, nearbyPreference: { select: { status: true, invisible: true, suspendedAt: true, suspendedReason: true } } },
+    take: 25,
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json({
+    items: rows.map((u) => ({
+      id: u.id,
+      name: u.name,
+      username: u.username,
+      email: u.email,
+      status: u.status,
+      dateOfBirth: u.dateOfBirth,
+      // Self-declared: a date of birth on file is not a verified age.
+      ageVerified: false,
+      ageCategory: ageGroup(u.dateOfBirth),
+      nearby: { status: u.nearbyPreference?.status ?? 'OFF', invisible: u.nearbyPreference?.invisible ?? false, suspendedAt: u.nearbyPreference?.suspendedAt ?? null, suspendedReason: u.nearbyPreference?.suspendedReason ?? null },
+    })),
+  });
+}));
+
+/** Suspend one member's Nearby access. Their position is deleted and open matches end at once. Audited. */
+nearbyAdminRouter.post('/nearby/accounts/:userId/suspend', route(async (req, res) => {
+  assertPermission(req, 'members.edit');
+  const { reason } = z.object({ reason: z.string().trim().min(3).max(300) }).parse(req.body);
+  const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true } });
+  if (!user) throw ApiError.notFound('That member does not exist.');
+  const data = { suspendedAt: new Date(), suspendedReason: reason, suspendedById: req.auth!.id };
+  await prisma.nearbyPreference.upsert({ where: { userId: user.id }, create: { userId: user.id, ...data }, update: data });
+  await withdraw(user.id);
+  await audit(req, { action: 'update', entityType: 'user', entityId: user.id, summary: `Nearby access suspended: ${reason}`, sensitive: true });
+  res.json({ ok: true, suspended: true });
+}));
+
+nearbyAdminRouter.post('/nearby/accounts/:userId/restore', route(async (req, res) => {
+  assertPermission(req, 'members.edit');
+  const pref = await prisma.nearbyPreference.findUnique({ where: { userId: req.params.userId } });
+  if (!pref?.suspendedAt) throw ApiError.badRequest('Nearby is not suspended for this member.');
+  // Restoring does not switch Nearby back on: the member chooses that themselves.
+  await prisma.nearbyPreference.update({ where: { userId: pref.userId }, data: { suspendedAt: null, suspendedReason: null, suspendedById: null, status: 'OFF' } });
+  await audit(req, { action: 'update', entityType: 'user', entityId: pref.userId, summary: 'Nearby access restored', sensitive: true });
+  res.json({ ok: true, suspended: false });
+}));
+
+/**
+ * Correct a member's date of birth (owner only). The age category follows from
+ * it on the server. Nearby is switched off so the member re-joins in the right
+ * category; friendships, chats and messages are not changed. Audited, with the
+ * reason and the category before and after (never the dates themselves).
+ */
+nearbyAdminRouter.put('/members/:userId/date-of-birth', route(async (req, res) => {
+  assertPermission(req, 'members.edit');
+  if (req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can correct a date of birth.');
+  const input = z.object({ dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(5).max(300) }).parse(req.body);
+  const dob = new Date(`${input.dateOfBirth}T00:00:00.000Z`);
+  if (Number.isNaN(dob.getTime()) || dob > new Date()) throw ApiError.badRequest('That date of birth is not valid.');
+  const age = ageFrom(dob);
+  if (age === null || age > 120) throw ApiError.badRequest('That date of birth is not valid.');
+  const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true, dateOfBirth: true } });
+  if (!user) throw ApiError.notFound('That member does not exist.');
+  const before = ageGroup(user.dateOfBirth);
+  const after = ageGroup(dob);
+  await prisma.user.update({ where: { id: user.id }, data: { dateOfBirth: dob } });
+  await prisma.nearbyPreference.updateMany({ where: { userId: user.id }, data: { status: 'OFF' } });
+  await withdraw(user.id);
+  await audit(req, { action: 'update', entityType: 'user', entityId: user.id, summary: `Date of birth corrected (category ${before} → ${after})${age < MINIMUM_AGE ? ' — below the minimum age' : ''}: ${input.reason}`, sensitive: true });
+  res.json({ ok: true, ageCategory: after });
 }));

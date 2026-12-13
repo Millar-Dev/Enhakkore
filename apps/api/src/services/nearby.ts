@@ -1,4 +1,4 @@
-import { type AgeGroup, ageGroup, isMinorGroup } from '@enhakkore/shared';
+import { MINIMUM_AGE, type AgeGroup, ageFrom, ageGroup } from '@enhakkore/shared';
 import { dobWhere } from './ageSafety';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -20,6 +20,7 @@ import { notify } from './notifications';
  */
 
 export const NEARBY_CONSENT_VERSION = '2026-12-1';
+export const SUSPENDED_REASON = 'Your Nearby access has been paused by the Enhakkore safety team. Contact support if you think this is a mistake.';
 const SETTING = 'nearby.config.v1';
 
 export interface NearbyConfig {
@@ -43,12 +44,6 @@ export interface NearbyConfig {
   cooldownMin: number;
   maxNotificationsPerDay: number;
   sharedInterestNotifications: boolean;
-  /**
-   * AGE_GROUPS (default): members only ever match their own age group
-   * (13–15, 16–17, 18+). DISABLED: kill switch, nobody under 18 can use Nearby.
-   * MINORS_ONLY is the old name for AGE_GROUPS and is read as it.
-   */
-  minorPolicy: 'AGE_GROUPS' | 'DISABLED' | 'MINORS_ONLY';
   /** Moves faster than this between two updates are rejected as implausible. */
   maxSpeedKmh: number;
 }
@@ -70,7 +65,6 @@ export const NEARBY_DEFAULTS: NearbyConfig = {
   cooldownMin: 30,
   maxNotificationsPerDay: 6,
   sharedInterestNotifications: true,
-  minorPolicy: 'AGE_GROUPS',
   maxSpeedKmh: 900,
 };
 
@@ -101,26 +95,27 @@ export async function bump(key: string, by = 1) {
 /* ------------------------------------------------------------ eligibility */
 
 type EligibilityUser = { id: string; status: string; dateOfBirth: Date | null; profileVisibility: string };
-export type NearbyGroup = Exclude<AgeGroup, 'UNKNOWN' | 'UNDER13'>;
+export type NearbyGroup = Exclude<AgeGroup, 'UNKNOWN'>;
 
 /**
- * Who may use Nearby, and the age group they match within
- * (docs/nearby/AGE_SAFETY_POLICY.md): 13–15, 16–17 and 18+ never see each
- * other. Unknown age and under-13s cannot use Nearby.
+ * Who may use Nearby, and the category they match within
+ * (docs/nearby/AGE_SAFETY_POLICY.md): under 16 and 16+ never see each other.
+ * The category always comes from the stored date of birth. Unknown age cannot
+ * use Nearby until a date of birth is added. Minors are not excluded.
+ * (Per-account suspension by the safety team is checked with the preference.)
  */
 export function eligibility(user: EligibilityUser, config: NearbyConfig): { ok: true; group: NearbyGroup } | { ok: false; reason: string; code: string } {
   if (!config.enabled) return { ok: false, code: 'disabled', reason: 'Enhakkore Nearby is switched off for everyone at the moment.' };
   if (user.status !== 'ACTIVE') return { ok: false, code: 'account', reason: 'Your account cannot use Nearby right now.' };
   const group = ageGroup(user.dateOfBirth);
   if (group === 'UNKNOWN') return { ok: false, code: 'age_unknown', reason: 'Add your date of birth in your profile first. Nearby needs it to keep members safe.' };
-  if (group === 'UNDER13') return { ok: false, code: 'under13', reason: 'Nearby is not available for members under 13.' };
-  if (isMinorGroup(group) && config.minorPolicy === 'DISABLED') return { ok: false, code: 'minor', reason: 'Nearby is for members aged 18 and over at the moment.' };
-  // Teens' profiles are hidden from members by default; Nearby only ever shows them to their own age group.
-  if (group === 'ADULT' && user.profileVisibility === 'HIDDEN') return { ok: false, code: 'hidden', reason: 'Your profile is hidden. Make it visible to members in Privacy settings to use Nearby.' };
+  // Sign-up already requires the minimum age; this only guards a corrected date of birth.
+  if ((ageFrom(user.dateOfBirth) ?? 0) < MINIMUM_AGE) return { ok: false, code: 'too_young', reason: `Enhakkore is for members aged ${MINIMUM_AGE} and over.` };
   return { ok: true, group };
 }
 
-export const isTeen = (group: NearbyGroup) => group !== 'ADULT';
+/** Under-16s are only ever shown to each other as "within 2 km": no finer band. */
+export const isUnder16 = (group: NearbyGroup) => group === 'UNDER16';
 
 /* ---------------------------------------------------------------- geometry */
 
@@ -145,8 +140,7 @@ export function bandFor(d: number, accA: number, accB: number): 'LT250' | 'LT500
   return 'NEARBY';
 }
 
-/** Teens are only ever shown to each other as "within 2 km": no finer band. */
-export const TEEN_BAND = 'LT2000';
+export const UNDER16_BAND = 'LT2000';
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
 const pair = (a: string, b: string) => (a < b ? { userAId: a, userBId: b } : { userAId: b, userBId: a });
@@ -157,9 +151,9 @@ export async function preferenceOf(userId: string) {
   return prisma.nearbyPreference.findUnique({ where: { userId } });
 }
 
-/** Active = on, not paused, not invisible, consented to the current terms. */
-function active(p: { status: string; invisible: boolean; consentVersion: string | null } | null | undefined) {
-  return !!p && p.status === 'ACTIVE' && !p.invisible && p.consentVersion === NEARBY_CONSENT_VERSION;
+/** Active = on, not paused, not invisible, consented to the current terms, and not suspended by the safety team. */
+function active(p: { status: string; invisible: boolean; consentVersion: string | null; suspendedAt?: Date | null } | null | undefined) {
+  return !!p && p.status === 'ACTIVE' && !p.invisible && !p.suspendedAt && p.consentVersion === NEARBY_CONSENT_VERSION;
 }
 
 /** Pausing, switching off, going invisible or becoming ineligible: forget the position and end every match. */
@@ -301,8 +295,8 @@ export async function evaluate(userId: string, config?: NearbyConfig, group?: Ne
     for (const m of gone) emitToUser(m.userAId === userId ? m.userBId : m.userAId, 'nearby:changed', {});
   }
 
-  // Teens get no "someone just arrived nearby" alerts, and are never announced to others.
-  for (const f of isTeen(group) ? [] : fresh) {
+  // Alerts only ever go to the two members of a same-category match (the text names no one).
+  for (const f of fresh) {
     await alert(userId, f.shared, config, myPref);
     const theirPref = prefOf.get(f.otherId)!;
     await alert(f.otherId, f.shared, config, theirPref);
@@ -375,7 +369,7 @@ export async function currentMatches(userId: string): Promise<NearbyCard[]> {
   const mine = eligibility(myUser, config);
   if (!mine.ok) return [];
   const matches = await prisma.nearbyMatch.findMany({ where: { status: 'NEAR', OR: [{ userAId: userId }, { userBId: userId }] }, orderBy: { enteredAt: 'desc' } });
-  const teen = isTeen(mine.group);
+  const coarse = isUnder16(mine.group);
   const visible = matches.filter((m) => !(m.userAId === userId ? m.dismissedByA : m.dismissedByB));
   const ids = visible.map((m) => (m.userAId === userId ? m.userBId : m.userAId));
   if (!ids.length) return [];
@@ -407,7 +401,7 @@ export async function currentMatches(userId: string): Promise<NearbyCard[]> {
       name: u.name.split(' ')[0] + (u.name.includes(' ') ? ` ${u.name.split(' ').slice(-1)[0]![0]}.` : ''),
       username: p.showUsername ? u.username : null,
       avatarUrl: p.showPhoto ? u.avatarUrl : null,
-      band: teen ? TEEN_BAND : m.band,
+      band: coarse ? UNDER16_BAND : m.band,
       interests: theirInterests,
       sharedInterests: interestsVisible && pref.showInterests ? sharedInterests(myUser.interests, u.interests) : [],
       since: m.enteredAt.toISOString(),

@@ -877,45 +877,36 @@ export function ageFrom(dateOfBirth: string | Date | null | undefined, at = new 
 }
 
 /**
- * Age groups for safety rules (see docs/nearby/AGE_SAFETY_POLICY.md).
- * Computed from the date of birth whenever needed; never stored.
+ * Age safety categories (see docs/nearby/AGE_SAFETY_POLICY.md). Exactly two:
+ *   UNDER16      under 16 (minors)
+ *   SIXTEEN_PLUS 16 and above (platform classification)
+ * plus UNKNOWN when no date of birth is on file. Always computed on the server
+ * from the stored date of birth; never stored and never taken from a request.
+ * Age 16 belongs to SIXTEEN_PLUS.
  */
-export type AgeGroup = 'UNDER13' | 'TEEN_YOUNG' | 'TEEN_OLDER' | 'ADULT' | 'UNKNOWN';
-export const TEEN_OLDER_AGE = 16;
+export type AgeGroup = 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
+export const AGE_SAFETY_SPLIT = 16;
 export function ageGroup(dateOfBirth: string | Date | null | undefined, at = new Date()): AgeGroup {
   const age = ageFrom(dateOfBirth, at);
   if (age === null) return 'UNKNOWN';
-  if (age < MINIMUM_AGE) return 'UNDER13';
-  if (age < TEEN_OLDER_AGE) return 'TEEN_YOUNG';
-  if (age < ADULT_AGE) return 'TEEN_OLDER';
-  return 'ADULT';
+  return age < AGE_SAFETY_SPLIT ? 'UNDER16' : 'SIXTEEN_PLUS';
 }
-export const isMinorGroup = (g: AgeGroup) => g === 'UNDER13' || g === 'TEEN_YOUNG' || g === 'TEEN_OLDER';
+export const isMinorGroup = (g: AgeGroup) => g === 'UNDER16';
 /**
  * Whether two members may have a private relationship (new friend request,
- * direct messages, location sharing, private invite chats).
- * Teens: only within their own band. Under-13s: never. Unknown age: never with
- * a minor. Adults with adults or unknown age: allowed (existing rules apply).
+ * direct messages, location sharing, private invite chats): only within the
+ * same category. Unknown age is never paired with an under-16; with 16+ the
+ * existing rules apply.
  */
 export function canPrivatelyInteract(a: AgeGroup, b: AgeGroup): boolean {
-  if (a === 'UNDER13' || b === 'UNDER13') return false;
-  if (isMinorGroup(a) || isMinorGroup(b)) return a === b;
+  if (a === 'UNDER16' || b === 'UNDER16') return a === b;
   return true;
 }
-/** Date-of-birth bounds for a group: born after `bornAfter` (exclusive) and on/before `bornOnOrBefore`. */
+/** Date-of-birth bounds for a category: born after `bornAfter` (exclusive) and/or on or before `bornOnOrBefore`. */
 export function ageGroupDobRange(group: Exclude<AgeGroup, 'UNKNOWN'>, at = new Date()): { bornAfter?: Date; bornOnOrBefore?: Date } {
-  // Someone is at least N years old when born on or before (at - N years).
-  const yearsAgo = (n: number) => new Date(Date.UTC(at.getUTCFullYear() - n, at.getUTCMonth(), at.getUTCDate(), 23, 59, 59, 999));
-  switch (group) {
-    case 'ADULT':
-      return { bornOnOrBefore: yearsAgo(ADULT_AGE) };
-    case 'TEEN_OLDER':
-      return { bornAfter: yearsAgo(ADULT_AGE), bornOnOrBefore: yearsAgo(TEEN_OLDER_AGE) };
-    case 'TEEN_YOUNG':
-      return { bornAfter: yearsAgo(TEEN_OLDER_AGE), bornOnOrBefore: yearsAgo(MINIMUM_AGE) };
-    case 'UNDER13':
-      return { bornAfter: yearsAgo(MINIMUM_AGE) };
-  }
+  // Someone is 16 or older when born on or before the same calendar day 16 years ago.
+  const sixteenYearsAgo = new Date(Date.UTC(at.getUTCFullYear() - AGE_SAFETY_SPLIT, at.getUTCMonth(), at.getUTCDate(), 23, 59, 59, 999));
+  return group === 'SIXTEEN_PLUS' ? { bornOnOrBefore: sixteenYearsAgo } : { bornAfter: sixteenYearsAgo };
 }
 
 /**
@@ -923,16 +914,16 @@ export function ageGroupDobRange(group: Exclude<AgeGroup, 'UNKNOWN'>, at = new D
  * dating platform: there is no dating or romantic intention, at any age.
  */
 export const NEARBY_INTENTIONS = [
-  { key: 'FRIENDS', label: 'Make friends', teens: true },
-  { key: 'GAMING', label: 'Gaming partners and teams', teens: true },
-  { key: 'SPORTS', label: 'Sports and fitness partners', teens: true },
-  { key: 'ACTIVITIES', label: 'Activities nearby', teens: true },
-  { key: 'INTERESTS', label: 'Shared interests', teens: true },
-  { key: 'LEARNING', label: 'Learning and study', teens: true },
-  { key: 'EXPLORING', label: 'Exploring places', teens: true },
-  { key: 'COMMUNITIES', label: 'Communities', teens: true },
-  { key: 'NETWORKING', label: 'Networking', teens: false },
-  { key: 'TRAVEL', label: 'Travel companions', teens: false },
+  { key: 'FRIENDS', label: 'Make friends', under16: true },
+  { key: 'GAMING', label: 'Gaming partners and teams', under16: true },
+  { key: 'SPORTS', label: 'Sports and fitness partners', under16: true },
+  { key: 'ACTIVITIES', label: 'Activities nearby', under16: true },
+  { key: 'INTERESTS', label: 'Shared interests', under16: true },
+  { key: 'LEARNING', label: 'Learning and study', under16: true },
+  { key: 'EXPLORING', label: 'Exploring places', under16: true },
+  { key: 'COMMUNITIES', label: 'Communities', under16: true },
+  { key: 'NETWORKING', label: 'Networking', under16: false },
+  { key: 'TRAVEL', label: 'Travel companions', under16: false },
 ] as const;
 export type NearbyIntention = (typeof NEARBY_INTENTIONS)[number]['key'];
 

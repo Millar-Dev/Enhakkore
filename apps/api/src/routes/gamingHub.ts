@@ -1,7 +1,8 @@
+import { ageGroup, canPrivatelyInteract, dobWhere } from '../services/ageSafety';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { ageFrom, ADULT_AGE, topGamesFirst } from '@enhakkore/shared';
+import { topGamesFirst } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { parseObjects, readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -44,10 +45,8 @@ export const RANKING_DEFAULTS: RankingRules = {
 };
 export const rankingRules = () => readJsonSetting<RankingRules>('gaming.ranking', RANKING_DEFAULTS);
 
-const minor = (dob: Date | null | undefined) => {
-  const age = ageFrom(dob ?? null);
-  return age !== null && age < ADULT_AGE;
-};
+/** Age category from the stored date of birth (under 16 / 16+); never from the request. */
+const sameCategory = (a: Date | null | undefined, b: Date | null | undefined) => canPrivatelyInteract(ageGroup(a ?? null), ageGroup(b ?? null));
 
 const playerName = (u: { name: string; username: string | null }) => (u.username ? `@${u.username}` : u.name.split(' ')[0] ?? 'Player');
 
@@ -405,8 +404,9 @@ hubMember.get(
       orderBy: { updatedAt: 'desc' },
       take: 60,
     });
-    // Match Finder is for adults: members known to be under 18 are not listed.
-    const visible = rows.filter((r) => !minor(r.user.dateOfBirth));
+    // Age safety: only players in the viewer's own age category are listed.
+    const viewer = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
+    const visible = rows.filter((r) => sameCategory(viewer?.dateOfBirth, r.user.dateOfBirth));
     res.json({ game: { name: game.name, slug: game.slug, modes: configOut(game.gameConfig).modes }, items: await Promise.all(visible.map((r) => cardOut(r, { viewerId: req.auth!.id }))) });
   }),
 );
@@ -609,7 +609,7 @@ hubMember.post(
       if (!mine) throw new ApiError(409, `Create your ${game.name} gaming card first.`, 'card_needed');
       if (!theirs || theirs.userId === req.auth!.id || theirs.user.status !== 'ACTIVE' || theirs.user.profileVisibility === 'HIDDEN') throw ApiError.notFound('That player is not available.');
       if ((await blockedSet(req.auth!.id)).has(theirs.userId)) throw ApiError.notFound('That player is not available.');
-      if (minor(me.dateOfBirth) || minor(theirs.user.dateOfBirth)) throw ApiError.forbidden('Match Finder challenges are for members aged 18 and over.');
+      if (!sameCategory(me.dateOfBirth, theirs.user.dateOfBirth)) throw ApiError.notFound('That player is not available.');
       const open = await prisma.gameMatch.findFirst({ where: { kind: 'PLAYER', gameId: game.id, status: { in: ['PENDING', 'ACCEPTED'] }, OR: [{ homeUserId: req.auth!.id, awayUserId: theirs.userId }, { homeUserId: theirs.userId, awayUserId: req.auth!.id }] } });
       if (open) throw new ApiError(409, 'You already have an open challenge with this player.', 'match_open', { id: open.id });
       const modes = configOut(game.gameConfig).modes;
@@ -921,8 +921,7 @@ hubMember.get(
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, city: true, country: true, dateOfBirth: true, nearbyGaming: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
     const game = gameSlug ? await prisma.category.findFirst({ where: { kind: 'GAME', slug: gameSlug } }) : null;
     if (tab === 'players') {
-      const adult = (() => { const a = ageFrom(me.dateOfBirth ?? null); return a !== null && a >= ADULT_AGE; })();
-      if (!adult) return res.json({ items: [], needs: me.dateOfBirth ? 'adult' : 'birthday' });
+      if (!me.dateOfBirth) return res.json({ items: [], needs: 'birthday' });
       if (!me.nearbyGaming) return res.json({ items: [], needs: 'opt_in' });
       const fresh = me.approxLocatedAt && Date.now() - me.approxLocatedAt.getTime() < 2 * 3600_000 && me.approxLat !== null && me.approxLng !== null;
       if (!fresh) return res.json({ items: [], needs: 'location' });
@@ -930,13 +929,14 @@ hubMember.get(
       const box = radius / 111 + 0.01;
       const blocked = await blockedSet(me.id);
       const rows = await prisma.user.findMany({
-        where: { id: { not: me.id }, status: 'ACTIVE', nearbyGaming: true, profileVisibility: { not: 'HIDDEN' }, approxLocatedAt: { gt: new Date(Date.now() - 2 * 3600_000) }, approxLat: { gte: me.approxLat! - box, lte: me.approxLat! + box }, approxLng: { gte: me.approxLng! - box * 1.5, lte: me.approxLng! + box * 1.5 }, ...(game ? { gamingProfiles: { some: { gameId: game.id } } } : {}) },
+        where: { ...dobWhere(ageGroup(me.dateOfBirth)), id: { not: me.id }, status: 'ACTIVE', nearbyGaming: true, profileVisibility: { not: 'HIDDEN' }, approxLocatedAt: { gt: new Date(Date.now() - 2 * 3600_000) }, approxLat: { gte: me.approxLat! - box, lte: me.approxLat! + box }, approxLng: { gte: me.approxLng! - box * 1.5, lte: me.approxLng! + box * 1.5 }, ...(game ? { gamingProfiles: { some: { gameId: game.id } } } : {}) },
         select: { id: true, name: true, username: true, avatarUrl: true, city: true, dateOfBirth: true, approxLat: true, approxLng: true, gamingProfiles: { select: { gameUsername: true, game: { select: { name: true, slug: true } } }, take: 4 } },
         take: 300,
       });
       const { distanceKm, distanceBand } = await import('../services/social');
       const items = rows
-        .filter((u) => !blocked.has(u.id) && (() => { const a = ageFrom(u.dateOfBirth ?? null); return a !== null && a >= ADULT_AGE; })())
+        // Age safety: same category only (also enforced in the query below the box).
+        .filter((u) => !blocked.has(u.id) && ageGroup(u.dateOfBirth) === ageGroup(me.dateOfBirth))
         .map((u) => ({ u, km: distanceKm(me.approxLat!, me.approxLng!, u.approxLat!, u.approxLng!) }))
         .filter((x) => x.km <= radius)
         .sort((a, b) => a.km - b.km)

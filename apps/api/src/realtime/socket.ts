@@ -1,3 +1,4 @@
+import { mayPrivatelyInteract } from '../services/ageSafety';
 import type { Server as HttpServer } from 'node:http';
 import { Server as SocketServer } from 'socket.io';
 import jwt from 'jsonwebtoken';
@@ -58,6 +59,7 @@ export function attachRealtime(server: HttpServer) {
     const userId = socket.data.userId as string;
     // A personal room, so inboxes and unread badges update on every signed-in device.
     socket.join(userRoom(userId));
+    const readOnlyRooms = new Set<string>();
 
     socket.on('conversation:join', async (conversationId: string) => {
       const membership = await prisma.conversationMember.findUnique({
@@ -68,6 +70,13 @@ export function attachRealtime(server: HttpServer) {
         socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
         return;
       }
+      // Age safety: a private chat between different age categories stays readable but is not
+      // live for interaction (no typing signal), matching the API, which refuses new messages.
+      const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, members: { select: { userId: true } } } });
+      if (conversation?.kind === 'DIRECT') {
+        const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
+        if (otherId && !(await mayPrivatelyInteract(userId, otherId))) readOnlyRooms.add(room(conversationId));
+      }
       socket.join(room(conversationId));
       socket.emit('conversation:joined', { conversationId });
     });
@@ -77,7 +86,7 @@ export function attachRealtime(server: HttpServer) {
     });
 
     socket.on('conversation:typing', (conversationId: string) => {
-      if (!socket.rooms.has(room(conversationId))) return;
+      if (!socket.rooms.has(room(conversationId)) || readOnlyRooms.has(room(conversationId))) return;
       socket.to(room(conversationId)).emit('conversation:typing', { conversationId, userId });
     });
   });

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { askConfirm } from '@/components/ui/AskSheet';
+import { askConfirm, askText, tell } from '@/components/ui/AskSheet';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
@@ -11,7 +11,7 @@ interface Config {
   radiusChoices: number[]; defaultRadiusM: number; minRadiusM: number; maxRadiusM: number;
   freshnessSec: number; minUpdateIntervalSec: number; maxAccuracyM: number; exitMarginPct: number;
   cooldownMin: number; maxNotificationsPerDay: number; sharedInterestNotifications: boolean;
-  minorPolicy: 'AGE_GROUPS' | 'DISABLED' | 'MINORS_ONLY'; maxSpeedKmh: number;
+  maxSpeedKmh: number;
 }
 interface Overview {
   config: Config; defaults: Config; canEdit: boolean;
@@ -142,16 +142,80 @@ export default function NearbyAdminPage() {
                   </label>
                 ))}
               </div>
-              <fieldset className="grid gap-2 text-sm">
-                <legend className="font-semibold">Members under 18</legend>
-                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy !== 'DISABLED'} onChange={() => setDraft({ ...draft, minorPolicy: 'AGE_GROUPS' })} className="mt-1" /> <span>Age groups (recommended): members only see their own age group, 13–15, 16–17 or 18+. Adults and minors are never matched. Teens only see “within 2 km” and get no arrival alerts.</span></label>
-                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy === 'DISABLED'} onChange={() => setDraft({ ...draft, minorPolicy: 'DISABLED' })} className="mt-1" /> <span>Pause Nearby for everyone under 18 (emergency switch).</span></label>
-                <p className="text-xs text-[#666]">Members without a date of birth, and members under 13, can never use Nearby.</p>
-              </fieldset>
+              <p className="rounded-xl bg-[#f7f4ee] px-3 py-2 text-xs text-[#555]">Age safety is always on and cannot be switched off here: members under 16 only ever see members under 16, and members aged 16 and over only see members aged 16 and over. The category comes from the date of birth on the server. To stop one person using Nearby, use “Nearby access by account” below.</p>
             </fieldset>
           </Panel>
         )}
+        <AccountModeration />
       </div>
     </AdminShell>
+  );
+}
+
+interface AccountRow {
+  id: string; name: string; username: string | null; email: string; status: string;
+  dateOfBirth: string | null; ageVerified: boolean; ageCategory: 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
+  nearby: { status: string; invisible: boolean; suspendedAt: string | null; suspendedReason: string | null };
+}
+const CATEGORY: Record<AccountRow['ageCategory'], string> = { UNDER16: 'Under 16', SIXTEEN_PLUS: '16 and over', UNKNOWN: 'No date of birth' };
+
+/** Per-account Nearby suspension and audited date-of-birth correction. No positions are ever shown. */
+function AccountModeration() {
+  const [q, setQ] = useState('');
+  const [rows, setRows] = useState<AccountRow[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = async (suspended = false) => {
+    setBusy(true);
+    try {
+      const r = await api.get<{ items: AccountRow[] }>(`/cc/nearby/accounts?${suspended ? 'suspended=1' : `q=${encodeURIComponent(q)}`}`);
+      setRows(r.items);
+    } catch (e) { void tell(e instanceof ApiError ? e.message : 'Could not load members.'); } finally { setBusy(false); }
+  };
+  const act = async (row: AccountRow, kind: 'suspend' | 'restore' | 'dob') => {
+    try {
+      if (kind === 'suspend') {
+        const reason = await askText(`Why are you suspending Nearby for ${row.name}? This is recorded in the audit log.`);
+        if (!reason) return;
+        await api.post(`/cc/nearby/accounts/${row.id}/suspend`, { reason });
+      } else if (kind === 'restore') {
+        if (!(await askConfirm(`Restore Nearby access for ${row.name}? They will need to switch it on again themselves.`))) return;
+        await api.post(`/cc/nearby/accounts/${row.id}/restore`, {});
+      } else {
+        const dateOfBirth = await askText('Correct date of birth (YYYY-MM-DD). Nearby is switched off for this member so they rejoin in the right group.', row.dateOfBirth?.slice(0, 10) ?? '');
+        if (!dateOfBirth) return;
+        const reason = await askText('Reason for the correction (recorded in the audit log)');
+        if (!reason) return;
+        await api.put(`/cc/members/${row.id}/date-of-birth`, { dateOfBirth, reason });
+      }
+      await load(false);
+    } catch (e) { void tell(e instanceof ApiError ? e.message : 'That did not work.'); }
+  };
+  return (
+    <Panel title="Nearby access by account">
+      <form onSubmit={(e) => { e.preventDefault(); void load(false); }} className="flex flex-wrap gap-2">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Username, email or name" className="h-10 min-w-0 flex-1 rounded-xl border border-[#ddd] px-3" />
+        <button type="submit" disabled={busy || !q.trim()} className={btn.primary}>Find</button>
+        <button type="button" disabled={busy} onClick={() => void load(true)} className={btn.secondary}>Show suspended</button>
+      </form>
+      <p className="mt-2 text-xs text-[#666]">Dates of birth are entered by members and are not verified.</p>
+      {rows && rows.length === 0 && <p className="mt-3 text-sm text-[#666]">No members found.</p>}
+      <ul className="mt-3 grid gap-2">
+        {rows?.map((row) => (
+          <li key={row.id} className="rounded-xl border border-[#e6e0d4] p-3 text-sm">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="font-semibold">{row.name}{row.username ? ` · @${row.username}` : ''}</span>
+              <span className="text-xs text-[#666]">{CATEGORY[row.ageCategory]} · Nearby {row.nearby.suspendedAt ? 'suspended' : row.nearby.status.toLowerCase()}</span>
+            </div>
+            {row.nearby.suspendedReason && <p className="mt-1 text-xs text-[#b42318]">Reason: {row.nearby.suspendedReason}</p>}
+            <div className="mt-2 flex flex-wrap gap-2">
+              {row.nearby.suspendedAt
+                ? <button type="button" onClick={() => void act(row, 'restore')} className={btn.small}>Restore Nearby</button>
+                : <button type="button" onClick={() => void act(row, 'suspend')} className={btn.smallDanger}>Suspend Nearby</button>}
+              <button type="button" onClick={() => void act(row, 'dob')} className={btn.small}>Correct date of birth</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Panel>
   );
 }

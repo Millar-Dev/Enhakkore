@@ -4,7 +4,7 @@ import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { NOTIFICATION_TOPICS, ADULT_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
+import { NOTIFICATION_TOPICS, AGE_SAFETY_SPLIT, MINIMUM_AGE, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -106,7 +106,8 @@ meRouter.patch(
       const current = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
       if (current.dateOfBirth) throw ApiError.badRequest('Your date of birth is already saved. Contact support to correct it.');
       const age = ageFrom(input.dateOfBirth);
-      if (age === null || age > 120) throw ApiError.badRequest('Enter a real date of birth.');
+      if (age === null || age < 0 || age > 120) throw ApiError.badRequest('Enter a real date of birth.');
+      if (age < MINIMUM_AGE) throw ApiError.badRequest(`Enhakkore is for members aged ${MINIMUM_AGE} and over.`);
       dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
     }
     const user = await prisma.user.update({
@@ -126,7 +127,7 @@ meRouter.patch(
         ...(input.coverImage !== undefined ? { coverImage: input.coverImage || null } : {}),
         ...(input.profileFields ? { profileFields: JSON.stringify(input.profileFields) } : {}),
         ...(input.locale ? { locale: input.locale } : {}),
-        ...(dateOfBirth ? { dateOfBirth, ...((ageFrom(input.dateOfBirth!) ?? 0) < ADULT_AGE ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
+        ...(dateOfBirth ? { dateOfBirth, ...((ageFrom(input.dateOfBirth!) ?? 0) < AGE_SAFETY_SPLIT ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
       },
       include: { organizer: { select: { id: true } } },
     });
