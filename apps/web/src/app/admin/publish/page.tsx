@@ -50,7 +50,7 @@ export default function PublishPage() {
       <Panel title="What are you publishing?">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="publish-types">
           {allowed.map((k) => (
-            <button key={k.key} type="button" data-testid={`publish-type-${k.key}`} onClick={() => setKind(k.key)} aria-pressed={kind === k.key} className={`rounded-xl border p-3 text-left ${kind === k.key ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-line bg-white hover:border-[#b8862b]'}`}>
+            <button key={k.key} type="button" data-testid={`publish-type-${k.key}`} onClick={() => setKind(k.key)} aria-pressed={kind === k.key} className={`rounded-xl border p-3 text-left ${kind === k.key ? 'border-[#111521] bg-[#111521] text-white' : 'border-line bg-white hover:border-[#a87d45]'}`}>
               <span className="text-lg" aria-hidden>{k.icon}</span>
               <span className="mt-1 block text-sm font-bold leading-tight">{k.label}</span>
               <span className={`mt-0.5 block text-xs ${kind === k.key ? 'text-white/75' : 'text-ink-muted'}`}>{k.body}</span>

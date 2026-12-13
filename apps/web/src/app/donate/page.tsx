@@ -88,7 +88,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
 
         <aside className="space-y-4">
           {!settings.impact.donationAccountConfirmed && (
-            <div className="rounded-[1.2rem] border border-[#f2e2c0] bg-[#fdf8ec] p-5 text-sm leading-relaxed text-ink-soft">
+            <div className="rounded-[1.2rem] border border-[#f2e2c0] bg-[#fbf6ec] p-5 text-sm leading-relaxed text-ink-soft">
               <p className="font-bold text-warning">Before you give</p>
               <p className="mt-1">Please message us on WhatsApp first to confirm the current donation details and the project they go to. We confirm every donation personally.</p>
             </div>

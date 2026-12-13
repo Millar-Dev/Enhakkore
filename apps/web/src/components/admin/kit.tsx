@@ -23,7 +23,7 @@ export function useCached<T>(path: string | null) {
 }
 
 function Toast({ text, tone, testId }: { text: string; tone: 'ok' | 'bad'; testId: string }) {
-  return <div role="status" className={`fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-[0.88rem] font-semibold text-white shadow-xl md:bottom-8 ${tone === 'ok' ? 'bg-[#0b1f3a]' : 'bg-[#b42318]'}`} style={{ animation: 'hbIn .2s ease-out' }} data-testid={testId}>{text}</div>;
+  return <div role="status" className={`fixed inset-x-4 bottom-24 z-[70] mx-auto max-w-md rounded-2xl px-4 py-3 text-center text-[0.88rem] font-semibold text-white shadow-xl md:bottom-8 ${tone === 'ok' ? 'bg-[#111521]' : 'bg-[#b42318]'}`} style={{ animation: 'hbIn .2s ease-out' }} data-testid={testId}>{text}</div>;
 }
 
 export function useToast(testId: string) {
@@ -38,7 +38,7 @@ export function Choices({ value, options, onPick, testId }: { value: string; opt
   return (
     <div className="grid gap-2" role="radiogroup">
       {options.map((o) => (
-        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onPick(o.key)} data-testid={`${testId}-${o.key}`} className={`flex items-start gap-3 rounded-2xl p-4 text-left ring-1 transition active:scale-[0.99] ${value === o.key ? 'bg-[#0b1f3a] text-white ring-[#0b1f3a]' : 'bg-white ring-[#eaecf0] hover:ring-[#98a2b3]'}`}>
+        <button key={o.key} type="button" role="radio" aria-checked={value === o.key} onClick={() => onPick(o.key)} data-testid={`${testId}-${o.key}`} className={`flex items-start gap-3 rounded-2xl p-4 text-left ring-1 transition active:scale-[0.99] ${value === o.key ? 'bg-[#111521] text-white ring-[#111521]' : 'bg-white ring-[#eaecf0] hover:ring-[#98a2b3]'}`}>
           <span className="text-2xl" aria-hidden>{o.icon}</span>
           <span className="min-w-0 flex-1"><span className="block text-[0.95rem] font-bold">{o.title}</span><span className={`mt-0.5 block text-[0.8rem] ${value === o.key ? 'text-white/75' : 'text-[#667085]'}`}>{o.text}</span></span>
           <span className={`mt-1 grid h-5 w-5 shrink-0 place-items-center rounded-full ring-2 ${value === o.key ? 'bg-[#ff2d78] ring-[#ff2d78]' : 'ring-[#d0d5dd]'}`} aria-hidden>{value === o.key && <span className="h-2 w-2 rounded-full bg-white" />}</span>

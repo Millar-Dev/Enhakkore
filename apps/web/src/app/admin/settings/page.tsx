@@ -80,7 +80,7 @@ export default function SettingsPage() {
               <ValueEditor value={draft} onChange={setDraft} defaults={settings.data?.defaults[group]} />
             )}
           </Panel>
-          {group === 'impact' && <p className="rounded-xl bg-[#fdf8ec] p-3 text-xs text-warning">Only tick “donation account confirmed” once you have confirmed that the account is authorised to receive donations for the stated project. Until then the Donate page asks donors to confirm the details with you first.</p>}
+          {group === 'impact' && <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-warning">Only tick “donation account confirmed” once you have confirmed that the account is authorised to receive donations for the stated project. Until then the Donate page asks donors to confirm the details with you first.</p>}
           <Panel title="Change history">
             {(history.data ?? []).length === 0 ? <p className="text-sm text-ink-muted">No changes yet — the defaults are in use.</p> : (
               <ul className="divide-y divide-line text-sm">

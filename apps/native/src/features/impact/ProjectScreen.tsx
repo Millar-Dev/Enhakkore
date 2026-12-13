@@ -128,7 +128,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
               {funding.goal && funding.percent !== null ? (
                 <>
                   <View style={{ height: 8, borderRadius: 999, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                    <View style={{ width: `${funding.percent}%`, height: '100%', borderRadius: 999, backgroundColor: '#b8862b' }} />
+                    <View style={{ width: `${funding.percent}%`, height: '100%', borderRadius: 999, backgroundColor: t.colors.highlight }} />
                   </View>
                   <Text tone="muted">{tr('impact.ofGoal', { goal: funding.goal })}</Text>
                 </>

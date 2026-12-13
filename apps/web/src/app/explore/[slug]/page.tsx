@@ -333,7 +333,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
               {place.email ? <a className="inline-flex min-h-10 items-center font-semibold text-acacia-600 [overflow-wrap:anywhere]" href={`mailto:${place.email}`}>{String(place.email)}</a> : null}
               {(place.website || socials.length > 0) && (
                 <div className="flex flex-wrap gap-2 pt-1">
-                  {place.website ? <a className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#06152a] px-4 font-semibold text-white" target="_blank" rel="noreferrer noopener" href={String(place.website)}>🌐 Website</a> : null}
+                  {place.website ? <a className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-[#07090f] px-4 font-semibold text-white" target="_blank" rel="noreferrer noopener" href={String(place.website)}>🌐 Website</a> : null}
                   {socials.map((link) => (
                     <a key={link.url} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-4 font-semibold text-ink hover:border-clay-400" target="_blank" rel="noreferrer noopener" href={link.url}>{SOCIAL_ICON[link.label] ?? '🔗'} {link.label}</a>
                   ))}

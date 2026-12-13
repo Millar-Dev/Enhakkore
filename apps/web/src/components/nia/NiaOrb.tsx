@@ -12,8 +12,8 @@ export function NiaOrb({ size = 56, state = 'idle', className = '' }: { size?: n
         <defs>
           <radialGradient id="nia-core" cx="45%" cy="40%" r="60%">
             <stop offset="0%" stopColor="#3b6ea8" />
-            <stop offset="55%" stopColor="#0b2547" />
-            <stop offset="100%" stopColor="#06152a" />
+            <stop offset="55%" stopColor="#111521" />
+            <stop offset="100%" stopColor="#07090f" />
           </radialGradient>
           <radialGradient id="nia-glow" cx="50%" cy="50%" r="50%">
             <stop offset="60%" stopColor="#d4a64a" stopOpacity="0" />

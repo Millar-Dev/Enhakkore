@@ -35,7 +35,7 @@ export default function AdminOverview() {
       {data?.alerts?.length > 0 && (
         <div className="mb-5 grid gap-2">
           {data.alerts.map((alert: any) => (
-            <Link key={alert.message} href={alert.href} className="rounded-xl border border-[#f2e2c0] bg-[#fdf8ec] p-3 text-sm text-warning">⚠ {alert.message}</Link>
+            <Link key={alert.message} href={alert.href} className="rounded-xl border border-[#f2e2c0] bg-[#fbf6ec] p-3 text-sm text-warning">⚠ {alert.message}</Link>
           ))}
         </div>
       )}

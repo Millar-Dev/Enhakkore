@@ -45,7 +45,7 @@ function Tile({ icon, title, note, onPress, locked, testID }: { icon: ComponentP
   return (
     <Pressable onPress={locked ? undefined : onPress} disabled={locked} accessibilityRole="button" accessibilityState={{ disabled: !!locked }} accessibilityLabel={`${title}. ${note}`} style={{ flex: 1 }} testID={testID}>
       <View style={{ minHeight: 104, borderRadius: t.radius.card, padding: t.space[3], justifyContent: 'space-between', backgroundColor: locked ? t.colors.surface : t.colors.header, borderWidth: 1, borderColor: t.colors.border, opacity: locked ? 0.75 : 1 }}>
-        <Ionicons name={locked ? 'lock-closed-outline' : icon} size={24} color={locked ? t.colors.textMuted : '#f3d48a'} />
+        <Ionicons name={locked ? 'lock-closed-outline' : icon} size={24} color={locked ? t.colors.textMuted : t.colors.gradientStart} />
         <View>
           <Text weight="bold" style={{ color: locked ? t.colors.text : '#fff' }}>{title}</Text>
           <Text variant="caption" style={{ color: locked ? t.colors.textMuted : 'rgba(255,255,255,0.75)' }} numberOfLines={2}>{note}</Text>

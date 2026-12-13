@@ -217,8 +217,8 @@ export function ExperiencesScreen() {
 export function Badge({ label, gold, style }: { label: string; gold?: boolean; style?: object }) {
   const t = useTheme();
   return (
-    <View style={[{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: gold ? '#b8862b' : t.colors.header }, style]}>
-      <Text variant="caption" weight="bold" style={{ fontSize: 10.5, color: gold ? '#ffffff' : '#f3d48a' }}>{label}</Text>
+    <View style={[{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: gold ? t.colors.highlight : t.colors.header }, style]}>
+      <Text variant="caption" weight="bold" style={{ fontSize: 10.5, color: gold ? t.colors.onHighlight : t.colors.gradientStart }}>{label}</Text>
     </View>
   );
 }

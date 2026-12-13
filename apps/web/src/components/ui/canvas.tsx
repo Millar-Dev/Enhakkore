@@ -108,7 +108,7 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">{children}</div>
         <div className="shrink-0 border-t border-[#f2f4f7] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
-          {footer ?? <button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">Done</button>}
+          {footer ?? <button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">Done</button>}
         </div>
       </div>
     </div>
@@ -141,7 +141,7 @@ export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center gap-3 text-left">
       <span className="min-w-0 flex-1"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{label}</span>{hint && <span className="block text-[0.78rem] text-[#667085]">{hint}</span>}</span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#0b1f3a]' : 'bg-[#d0d5dd]'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.4rem]' : 'left-0.5'}`} /></span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#111521]' : 'bg-[#d0d5dd]'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.4rem]' : 'left-0.5'}`} /></span>
     </button>
   );
 }

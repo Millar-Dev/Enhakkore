@@ -1,10 +1,10 @@
 import Image from 'next/image';
 
 /**
- * The original Enhakkore logo, exactly as supplied — never redrawn or
- * recoloured. Sized by height, so it is never stretched; width follows the
- * artwork's own proportions (640 × 500 for the full logo, 300 × 155 for the
- * emblem). The navy artwork is always placed on a light ground.
+ * The Enhakkore logo (Champagne Night). Sized by height, so it is never
+ * stretched; width follows the artwork's own proportions (640 × 500 for the
+ * full logo, 300 × 155 for the mark). This deep-gold artwork with ink lettering
+ * is placed on a light ground.
  */
 export function OriginalLogo({
   src = '/partners/enhakkore-wordmark.webp',

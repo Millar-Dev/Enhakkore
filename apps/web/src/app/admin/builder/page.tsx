@@ -49,7 +49,7 @@ function badges(o: Opt) {
   if (o.minAge || o.adultsOnly) b.push({ text: `${o.minAge ?? 18}+`, tone: 'bg-[#fde8f0] text-[#b4235a]' });
   if (o.visibility === 'PUBLIC') b.push({ text: 'Public only', tone: 'bg-[#e8f8ee] text-[#0b6b3a]' });
   if (o.visibility === 'PRIVATE') b.push({ text: 'Private only', tone: 'bg-[#eef0f4] text-[#344054]' });
-  if (o.custom) b.push({ text: 'Added', tone: 'bg-[#0b1f3a] text-white' });
+  if (o.custom) b.push({ text: 'Added', tone: 'bg-[#111521] text-white' });
   return b;
 }
 
@@ -70,7 +70,7 @@ export default function BuilderSettingsPage() {
     <AdminShell title="Hosting builder" permission="catalogue.view">
       <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
       <div className="mx-auto grid max-w-5xl gap-5" data-testid="builder-admin">
-        <section className="overflow-hidden rounded-[22px] bg-[#0b1f3a] p-5 text-white md:p-6">
+        <section className="overflow-hidden rounded-[22px] bg-[#111521] p-5 text-white md:p-6">
           <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#ff8fb6]">What members can host</p>
           <h1 className="mt-1 text-[1.35rem] font-bold leading-tight md:text-[1.6rem]">Tap a kind to change who can host it, the age limit, team checks and the questions asked.</h1>
           <p className="mt-2 text-[0.85rem] text-white/70">Changes apply to the hosting builder on the website and in the app straight away. The server enforces them on every publish.</p>
@@ -101,7 +101,7 @@ export default function BuilderSettingsPage() {
                 ))}
                 {!q && (
                   <button type="button" onClick={() => setAdding(g.destination)} data-testid={`builder-add-${g.destination}`}
-                    className="flex min-h-[7.25rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#d0d5dd] text-[#475467] transition hover:border-[#0b1f3a] hover:text-[#0b1f3a]">
+                    className="flex min-h-[7.25rem] flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed border-[#d0d5dd] text-[#475467] transition hover:border-[#111521] hover:text-[#111521]">
                     <span className="text-2xl" aria-hidden>＋</span><span className="text-[0.85rem] font-semibold">Add a kind</span>
                   </button>
                 )}
@@ -163,7 +163,7 @@ function OptionSheet({ option, onClose, onSaved, onError }: { option: Opt; onClo
     <Sheet title={option.label} onClose={onClose} footer={
       <div className="flex gap-2">
         {option.custom && <button type="button" onClick={remove} className="h-12 rounded-full px-4 text-[0.88rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]" data-testid="builder-delete">Delete</button>}
-        <button type="button" onClick={save} disabled={busy} className="h-12 flex-1 rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="builder-save">{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" onClick={save} disabled={busy} className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="builder-save">{busy ? 'Saving…' : 'Save'}</button>
       </div>
     }>
       <div className="grid gap-5 pb-2" data-testid="builder-sheet">
@@ -254,7 +254,7 @@ function QuestionEditor({ q, onChange }: { q: Q; onChange: (q: Q) => void }) {
         <div className="grid gap-2">
           <span className={`text-[0.85rem] font-semibold ${INK}`}>Choices</span>
           <div className="flex flex-wrap gap-1.5">{(q.options ?? []).map((o) => <span key={o} className="flex items-center gap-1 rounded-full bg-[#f2f4f7] py-1 pl-3 pr-1 text-[0.8rem] font-semibold text-[#344054]">{o}<button type="button" aria-label={`Remove ${o}`} onClick={() => set({ options: (q.options ?? []).filter((x) => x !== o) })} className="grid h-6 w-6 place-items-center rounded-full hover:bg-white">✕</button></span>)}</div>
-          <div className="flex gap-2"><input value={choice} onChange={(e) => setChoice(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChoice(); } }} placeholder="Type a choice" className={input} data-testid="builder-choice" /><button type="button" onClick={addChoice} className="h-12 shrink-0 rounded-xl bg-[#0b1f3a] px-4 text-[0.88rem] font-semibold text-white" data-testid="builder-choice-add">Add</button></div>
+          <div className="flex gap-2"><input value={choice} onChange={(e) => setChoice(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addChoice(); } }} placeholder="Type a choice" className={input} data-testid="builder-choice" /><button type="button" onClick={addChoice} className="h-12 shrink-0 rounded-xl bg-[#111521] px-4 text-[0.88rem] font-semibold text-white" data-testid="builder-choice-add">Add</button></div>
         </div>
       )}
       {q.type === 'number' && <Field label="Unit (optional)"><input value={q.unit ?? ''} onChange={(e) => set({ unit: e.target.value || undefined })} maxLength={20} placeholder="km, people, years…" className={input} /></Field>}
@@ -293,7 +293,7 @@ function AddSheet({ dest, config, onClose, onSaved, onError }: { dest: Dest; con
   };
 
   return (
-    <Sheet title="Add a kind" onClose={onClose} footer={<button type="button" onClick={save} disabled={busy} className="h-12 w-full rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="builder-add-save">{busy ? 'Adding…' : 'Add to the builder'}</button>}>
+    <Sheet title="Add a kind" onClose={onClose} footer={<button type="button" onClick={save} disabled={busy} className="h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="builder-add-save">{busy ? 'Adding…' : 'Add to the builder'}</button>}>
       <div className="grid gap-5 pb-2" data-testid="builder-add-sheet">
         <Segmented value={d} onChange={(v) => { setD(v); setCategoryId(''); }} options={[['ACTIVITY', 'Activity'], ['EVENT', 'Event'], ['TRAVEL', 'Trip']]} />
         <div className="grid gap-2">
@@ -302,7 +302,7 @@ function AddSheet({ dest, config, onClose, onSaved, onError }: { dest: Dest; con
             <input value={icon} onChange={(e) => setIcon(e.target.value)} maxLength={8} aria-label="Icon" className={`${input} w-16 text-center text-xl`} />
             <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={60} placeholder="e.g. Volleyball" aria-label="Name" className={input} data-testid="builder-add-label" autoFocus />
           </div>
-          <div className="flex flex-wrap gap-1.5">{ICONS.map((i) => <button key={i} type="button" onClick={() => setIcon(i)} className={`grid h-10 w-10 place-items-center rounded-xl text-xl ring-1 ${icon === i ? 'bg-[#0b1f3a] ring-[#0b1f3a]' : 'ring-[#eaecf0]'}`} aria-label={`Icon ${i}`}>{i}</button>)}</div>
+          <div className="flex flex-wrap gap-1.5">{ICONS.map((i) => <button key={i} type="button" onClick={() => setIcon(i)} className={`grid h-10 w-10 place-items-center rounded-xl text-xl ring-1 ${icon === i ? 'bg-[#111521] ring-[#111521]' : 'ring-[#eaecf0]'}`} aria-label={`Icon ${i}`}>{i}</button>)}</div>
           <input value={blurb} onChange={(e) => setBlurb(e.target.value)} maxLength={160} placeholder="One line members see under the name" aria-label="Short description" className={input} />
         </div>
         {d !== 'TRAVEL' ? (

@@ -171,14 +171,14 @@ export function TripScreen({ slug }: { slug: string }) {
                 <View key={day.dayNumber}>
                   {box(
                     <>
-                      <Text variant="caption" weight="bold" style={{ color: '#b8862b', letterSpacing: 1 }}>{`${tr('travel.day', { n: day.dayNumber })}${day.label ? ` · ${day.label}` : ''}`.toUpperCase()}</Text>
+                      <Text variant="caption" weight="bold" style={{ color: t.colors.highlightText, letterSpacing: 1 }}>{`${tr('travel.day', { n: day.dayNumber })}${day.label ? ` · ${day.label}` : ''}`.toUpperCase()}</Text>
                       <Text variant="heading" weight="bold">{day.title}</Text>
                       {day.summary ? <Text tone="muted">{day.summary}</Text> : null}
                       {day.stops.map((stop) => (
                         <View key={stop.name} style={{ borderLeftWidth: 2, borderLeftColor: t.colors.border, paddingLeft: t.space[3], gap: 2 }}>
                           <Text weight="semibold">
                             {stop.name}
-                            {stop.provisional ? <Text variant="caption" style={{ color: '#b8862b' }}>{`  ${tr('travel.toBeConfirmed')}`}</Text> : null}
+                            {stop.provisional ? <Text variant="caption" style={{ color: t.colors.highlightText }}>{`  ${tr('travel.toBeConfirmed')}`}</Text> : null}
                           </Text>
                           {stop.detail ? <Text variant="caption" tone="muted">{stop.detail}</Text> : null}
                         </View>
@@ -202,7 +202,7 @@ export function TripScreen({ slug }: { slug: string }) {
                   {trip.excludes.length ? trip.excludes.map((line) => <Text key={line}>{`— ${line}`}</Text>) : <Text tone="muted">{tr('travel.notIncludedEmpty')}</Text>}
                 </>,
               )}
-              {trip.toConfirm.length ? box(<><Text weight="bold" style={{ color: '#b8862b' }}>{tr('travel.stillConfirming')}</Text>{trip.toConfirm.map((line) => <Text key={line}>{line}</Text>)}</>, 'warn') : null}
+              {trip.toConfirm.length ? box(<><Text weight="bold" style={{ color: t.colors.highlightText }}>{tr('travel.stillConfirming')}</Text>{trip.toConfirm.map((line) => <Text key={line}>{line}</Text>)}</>, 'warn') : null}
               {trip.requirements.length ? <View style={{ gap: t.space[2] }}>{heading(tr('travel.whatToBring'))}{trip.requirements.map((line) => <Text key={line}>{`• ${line}`}</Text>)}</View> : null}
               {trip.cancellationPolicy ? <View style={{ gap: t.space[2] }}>{heading(tr('travel.cancellation'))}<Text>{trip.cancellationPolicy}</Text></View> : null}
             </>

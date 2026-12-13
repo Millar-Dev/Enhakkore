@@ -79,16 +79,16 @@ export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: {
   const price = card.price ? `${formatMoney({ amount: card.price.amount, currency: card.price.currency })}${card.type === 'trip' ? ' per person' : ''}` : card.free ? 'Free' : null;
   const label = card.action === 'Join' ? 'Join' : card.action === 'Register' ? 'Register' : card.action === 'Book' ? 'View details' : 'View';
   return (
-    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#0b2342] text-white shadow-[0_10px_28px_rgba(6,21,42,0.35)] ring-1 ring-white/10 ${wide ? '' : ''}`}>
-      <Link href={card.href} className={`relative block ${wide ? 'aspect-[16/8]' : 'aspect-[4/3]'} bg-[radial-gradient(circle_at_30%_20%,#1d3f8f,#06152a)]`} aria-label={`${card.title} (${card.typeLabel})`}>
+    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#0b2342] text-white shadow-[0_10px_28px_rgba(7,9,15,0.35)] ring-1 ring-white/10 ${wide ? '' : ''}`}>
+      <Link href={card.href} className={`relative block ${wide ? 'aspect-[16/8]' : 'aspect-[4/3]'} bg-[radial-gradient(circle_at_30%_20%,#1d3f8f,#07090f)]`} aria-label={`${card.title} (${card.typeLabel})`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card.image && <img src={card.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
-        <span className="absolute inset-0 bg-gradient-to-t from-[#06152a] via-[#06152a]/35 to-transparent" aria-hidden />
+        <span className="absolute inset-0 bg-gradient-to-t from-[#07090f] via-[#07090f]/35 to-transparent" aria-hidden />
         <span className={`absolute left-3 top-3 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold ${BADGE[card.type]}`}>{card.typeLabel}{card.isPrivate ? ' · Private' : ''}</span>
-        {card.isDemo && <span className="absolute left-3 top-9 rounded bg-white/90 px-1.5 text-[0.625rem] font-bold text-[#06152a]">DEMO</span>}
+        {card.isDemo && <span className="absolute left-3 top-9 rounded bg-white/90 px-1.5 text-[0.625rem] font-bold text-[#07090f]">DEMO</span>}
       </Link>
       {onSave && SAVE_TYPE[card.type] && (
-        <button type="button" onClick={() => onSave(card)} aria-pressed={saved} aria-label={saved ? `Remove ${card.title} from your wishlist` : `Save ${card.title} to your wishlist`} className="absolute right-2.5 top-2.5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#06152a]/60 text-lg backdrop-blur hover:bg-[#06152a]/80">
+        <button type="button" onClick={() => onSave(card)} aria-pressed={saved} aria-label={saved ? `Remove ${card.title} from your wishlist` : `Save ${card.title} to your wishlist`} className="absolute right-2.5 top-2.5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#07090f]/60 text-lg backdrop-blur hover:bg-[#07090f]/80">
           <span className={saved ? 'text-[#ff6b6b]' : 'text-white'}>{saved ? '♥' : '♡'}</span>
         </button>
       )}
@@ -234,12 +234,12 @@ export function Discover() {
   const filtersOn = ['when', 'price', 'mode', 'open'].filter((key) => params.get(key)).length;
 
   return (
-    <div className="bg-[#06152a] pb-16 text-white">
+    <div className="bg-[#07090f] pb-16 text-white">
       {/* Hero: location, heading, search, categories */}
       <div className="relative overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={location?.image ?? '/media/hero/safari-tourist-poster-v1.jpg'} alt="" className="absolute inset-0 h-full w-full object-cover opacity-55" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#06152a]/40 via-[#06152a]/60 to-[#06152a]" aria-hidden />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#07090f]/40 via-[#07090f]/60 to-[#07090f]" aria-hidden />
         <div className="shell relative pb-6 pt-6 md:pb-10 md:pt-12">
           <LocationSelector country={params.get('country') ?? undefined} city={params.get('city') ?? undefined} tone="dark" />
           <h1 className="mt-4 font-display text-5xl font-bold leading-none md:text-7xl">Discover</h1>
@@ -254,7 +254,7 @@ export function Discover() {
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-ink-muted"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Search activities, trips, groups, places…" aria-label="Search Discover" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none" maxLength={120} />
-            <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={`Filters${filtersOn ? ` (${filtersOn} on)` : ''}`} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showFilters || filtersOn ? 'bg-[#06152a] text-[#f4d78f]' : 'text-ink-soft hover:bg-sand'}`}>
+            <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={`Filters${filtersOn ? ` (${filtersOn} on)` : ''}`} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showFilters || filtersOn ? 'bg-[#07090f] text-[#f4d78f]' : 'text-ink-soft hover:bg-sand'}`}>
               <Icon d="M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4" size={20} />
               {filtersOn > 0 && <span className="absolute -right-0.5 -top-0.5 h-4 min-w-4 rounded-full bg-clay-400 px-1 text-[0.625rem] font-bold leading-4 text-acacia-700">{filtersOn}</span>}
             </button>
@@ -270,7 +270,7 @@ export function Discover() {
               ] as [string, string, [string, string][]][]).map(([key, label, options]) => (
                 <label key={key} className="grid gap-1 text-xs font-semibold text-white/70">
                   {label}
-                  <Select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-[#06152a] px-3 text-sm text-white">
+                  <Select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-[#07090f] px-3 text-sm text-white">
                     {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                   </Select>
                 </label>

@@ -290,7 +290,7 @@ function InviteCard({ invite, onAccept, onDecline, busy }: { invite: Invite; onA
   const open = invite.status === 'OPEN';
   return (
     <div className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="bg-[#06152a] p-5 text-white">
+      <div className="bg-[#07090f] p-5 text-white">
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-clay-400">{invite.kind === 'NEARBY' ? 'Nearby gaming invitation' : 'Gaming invitation'}</p>
         <p className="mt-1 text-2xl font-bold">{invite.game}</p>
         <p className="text-white/75">{invite.platform}{invite.playStyle ? ` · ${invite.playStyle}` : ''}{invite.kind === 'NEARBY' ? ' · within about 2 km' : ''}</p>

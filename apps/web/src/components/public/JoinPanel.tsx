@@ -112,7 +112,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
         </>
       )}
       {current === 'APPROVED' && chatHref && (
-        <Link href={chatHref} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#06152a] text-sm font-bold text-white">💬 Open the group chat</Link>
+        <Link href={chatHref} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#07090f] text-sm font-bold text-white">💬 Open the group chat</Link>
       )}
       {live && (
         <button

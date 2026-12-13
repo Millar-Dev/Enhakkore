@@ -106,7 +106,7 @@ export default function EnquiriesPage() {
                       {item.email && <a className={btn.secondary} href={`mailto:${item.email}?subject=${encodeURIComponent(`Your Enhakkore enquiry ${item.reference}`)}`}>Email</a>}
                     </div>
                     {(item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
-                      <div className="rounded-lg border border-[#ecd9a8] bg-[#fdf8ec] p-3 text-xs text-ink-soft">
+                      <div className="rounded-lg border border-[#ecd9a8] bg-[#fbf6ec] p-3 text-xs text-ink-soft">
                         The team was not notified automatically{item.notifyError ? ` (${item.notifyError})` : ''}. The enquiry is safe here — follow it up from this screen.
                         <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] ml-2" onClick={() => retry(item.id)}>Try the automatic notice again</button>
                       </div>

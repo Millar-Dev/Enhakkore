@@ -80,7 +80,7 @@ export function SignInForm() {
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.875rem] text-[#3c4043]">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[#06152a]" />
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[#07090f]" />
             Keep me signed in
           </label>
           <Link href={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'} className={`${AUTH_LINK} text-[0.875rem]`}>Forgot password?</Link>
@@ -100,7 +100,7 @@ export function SignInForm() {
           <p className="font-bold text-[#3c4043]">Development demo accounts</p>
           <p className="mt-1 text-[#5f6368]">Password <code className="rounded bg-white px-1 font-mono">{DEMO_PASSWORD}</code></p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {DEMO_ACCOUNTS.map((a) => <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); }} className="min-h-10 rounded-full bg-white px-3 font-semibold text-[#06152a]">{a.label}</button>)}
+            {DEMO_ACCOUNTS.map((a) => <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); }} className="min-h-10 rounded-full bg-white px-3 font-semibold text-[#07090f]">{a.label}</button>)}
           </div>
         </div>
       )}

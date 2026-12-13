@@ -291,7 +291,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
     <section ref={section} aria-label={active ? `Directions to ${dest?.name}` : 'Explore'} className={`relative isolate overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#0b2342,#020a14_70%)] text-white transition-[min-height] duration-700 ${active ? 'min-h-[calc(100svh-3.5rem)] md:min-h-[calc(100svh-4rem)]' : 'min-h-[min(36rem,78svh)] md:min-h-[34rem]'}`}>
       <div ref={box} className="absolute inset-0" aria-hidden={!active} />
       <div className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ${ready ? 'opacity-0' : 'opacity-100'}`}>
-        <div className="absolute left-1/2 top-[42%] h-56 w-56 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_35%,#1d3f8f,#06152a)] shadow-[0_0_80px_rgba(212,166,74,0.25)] md:h-80 md:w-80" />
+        <div className="absolute left-1/2 top-[42%] h-56 w-56 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_35%,#1d3f8f,#07090f)] shadow-[0_0_80px_rgba(212,166,74,0.25)] md:h-80 md:w-80" />
       </div>
       {/* The page's own hero text, search and filters — fade away while giving directions. */}
       <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#06172b]/10 via-[#06172b]/30 to-[#06172b] transition-opacity duration-700 ${active ? 'opacity-0' : 'opacity-100'}`} />
@@ -303,9 +303,9 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
       {spot && !active && (
         <Link href={`/experiences/places/${spot.slug}`} aria-live="polite" className={`absolute left-1/2 top-3 z-10 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-white/95 p-2 text-ink shadow-2xl backdrop-blur transition-all duration-500 md:left-auto md:right-6 md:top-5 md:translate-x-0 ${cardOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {spot.image ? <img src={spot.image} alt="" className="h-16 w-20 shrink-0 rounded-xl object-cover" /> : <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-2xl" aria-hidden>📍</span>}
+          {spot.image ? <img src={spot.image} alt="" className="h-16 w-20 shrink-0 rounded-xl object-cover" /> : <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-2xl" aria-hidden>📍</span>}
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-[#b8862b]">Trending{spot.category ? ` · ${spot.category}` : ''}</span>
+            <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-[#a87d45]">Trending{spot.category ? ` · ${spot.category}` : ''}</span>
             <span className="block truncate font-bold">{spot.name}</span>
             <span className="block truncate text-xs text-ink-muted">📍 {spot.where}</span>
             <span className="block text-xs text-ink-soft">{spot.rating ? `★ ${spot.rating.average.toFixed(1)} (${spot.rating.count})` : spot.verified ? '✓ Verified by Enhakkore' : 'View details'}</span>
@@ -317,7 +317,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
       {active && dest && (
         <>
           <div className="absolute inset-x-3 top-3 z-20 mx-auto max-w-xl md:top-5">
-            <div className="flex items-center gap-3 rounded-2xl bg-[#06152a]/95 p-3 shadow-2xl ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
+            <div className="flex items-center gap-3 rounded-2xl bg-[#07090f]/95 p-3 shadow-2xl ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
               <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#d4a64a] text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
               <span className="min-w-0 flex-1">
                 {arrived ? <span className="block text-lg font-bold">You have arrived at {dest.name}</span> : next ? (
@@ -344,7 +344,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
               <div className="flex flex-wrap gap-2 text-sm">
                 <span className="inline-flex overflow-hidden rounded-full border border-line">
                   {(['driving', 'walking'] as const).map((m) => (
-                    <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (me) void plan(me, dest, m, true); }} className={`min-h-10 px-3 ${mode === m ? 'bg-[#06152a] text-white' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
+                    <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (me) void plan(me, dest, m, true); }} className={`min-h-10 px-3 ${mode === m ? 'bg-[#07090f] text-white' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
                   ))}
                 </span>
                 <button type="button" aria-pressed={voice} onClick={() => setVoice((v) => !v)} className={`min-h-10 rounded-full border px-3 ${voice ? 'border-[#d4a64a] bg-[#fff8e6]' : 'border-line'}`}>{voice ? '🔊 Voice on' : '🔇 Voice off'}</button>

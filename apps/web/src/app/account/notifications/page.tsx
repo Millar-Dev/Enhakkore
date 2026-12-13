@@ -113,7 +113,7 @@ export default function NotificationsPage() {
       <div className="mx-auto max-w-2xl">
         <div className="grid grid-cols-3 gap-1 rounded-full border border-line bg-white p-1" role="tablist" aria-label="Notifications and activity">
           {(['inbox', 'activity', 'settings'] as const).map((key) => (
-            <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)} className={`min-h-10 rounded-full px-1 py-1 text-sm font-semibold leading-tight [overflow-wrap:anywhere] ${section === key ? 'bg-[#06152a] text-white' : 'text-ink-soft'}`}>
+            <button key={key} type="button" role="tab" aria-selected={section === key} onClick={() => setSection(key)} className={`min-h-10 rounded-full px-1 py-1 text-sm font-semibold leading-tight [overflow-wrap:anywhere] ${section === key ? 'bg-[#07090f] text-white' : 'text-ink-soft'}`}>
               {key === 'inbox' ? `Notifications${counts.unread ? ` (${counts.unread})` : ''}` : key === 'activity' ? 'Activity' : 'Settings'}
             </button>
           ))}
@@ -142,7 +142,7 @@ export default function NotificationsPage() {
                 <li className="p-2"><EmptyState className="border-0 bg-transparent py-10" title={tab === 'archived' ? 'Nothing archived' : 'You are all caught up'} description="Messages, requests, invitations and updates appear here." /></li>
               ) : items.map((note) => (
                 <li key={note.id} className={`flex gap-3 px-4 py-3 ${note.read ? '' : 'bg-[#fffaf0]'}`}>
-                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#06152a] text-base" aria-hidden>{ICON[note.category] ?? '🔔'}</span>
+                  <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#07090f] text-base" aria-hidden>{ICON[note.category] ?? '🔔'}</span>
                   <button type="button" onClick={() => open(note)} className="min-w-0 flex-1 text-left">
                     <span className="flex items-start justify-between gap-2">
                       <span className={`text-[0.9375rem] ${note.read ? 'text-ink' : 'font-bold text-ink'}`}>{note.title}</span>

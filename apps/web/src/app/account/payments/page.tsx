@@ -44,7 +44,7 @@ export default function PaymentsPage() {
         data.due.length === 0 ? <EmptyNote text={data.paid.length ? 'Nothing left to pay.' : 'No payment records yet.'} /> : (
           <ul className="mt-4 grid gap-3 lg:grid-cols-2">
             {data.due.map((item) => (
-              <Row key={item.bookingReference} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone="bg-[#e8a317] text-[#06152a]"
+              <Row key={item.bookingReference} image={item.image} title={item.title} kind={item.kind} href={item.href} badge={item.status} tone="bg-[#e8a317] text-[#07090f]"
                 right={formatMoney({ amount: item.amount, currency: item.currency })}
                 sub={[item.dueDate ? `Due ${shortDate(item.dueDate)}` : null, item.totalOutstanding !== item.amount ? `Total outstanding ${formatMoney({ amount: item.totalOutstanding, currency: item.currency })}` : null, `Booking ${item.bookingReference}`]} />
             ))}

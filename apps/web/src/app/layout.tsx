@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Cormorant_Garamond, Plus_Jakarta_Sans, Rajdhani } from 'next/font/google';
+import { Instrument_Serif, Manrope, Rajdhani } from 'next/font/google';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
@@ -16,18 +16,20 @@ import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
 import './globals.css';
 
-const jakarta = Plus_Jakarta_Sans({
+/** Champagne Night type: Manrope for the interface, Instrument Serif for titles. */
+const manrope = Manrope({
   subsets: ['latin'],
-  variable: '--font-jakarta',
+  variable: '--font-manrope',
   display: 'swap',
   weight: ['400', '500', '600', '700', '800'],
 });
 
-const cormorant = Cormorant_Garamond({
+const instrument = Instrument_Serif({
   subsets: ['latin'],
-  variable: '--font-cormorant',
+  variable: '--font-instrument',
   display: 'swap',
-  weight: ['500', '600', '700'],
+  weight: '400',
+  style: ['normal', 'italic'],
 });
 
 /** The Gaming Hub's display face (headings and scoreboards only). */
@@ -58,7 +60,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#082b45',
+  themeColor: '#111521',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -68,7 +70,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${jakarta.variable} ${cormorant.variable} ${rajdhani.variable}`}>
+    <html lang="en" className={`${manrope.variable} ${instrument.variable} ${rajdhani.variable}`}>
       <body>
         {/* Keyboard users reach the content without walking the whole nav. */}
         <a

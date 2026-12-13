@@ -73,10 +73,10 @@ export default function ManageActivityPage() {
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={a.title}>
       <p className="-mt-2 mb-3 text-sm"><Link href="/account/host" className="font-semibold text-acacia-700">‹ Host & organise</Link></p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-[#06152a] px-3 py-1 text-xs font-bold text-white">{STATUS_LABELS[a.status] ?? a.status}</span>
+        <span className="rounded-full bg-[#07090f] px-3 py-1 text-xs font-bold text-white">{STATUS_LABELS[a.status] ?? a.status}</span>
         <span className="text-sm text-ink-muted">{a.scheduleType === 'ONE_TIME' ? when(a.startsAt) : a.recurrence ?? a.scheduleType.toLowerCase()} · {a.spotsTaken}{a.capacity ? ` / ${a.capacity}` : ''} participants</span>
       </div>
-      {a.reviewNotes && ['PENDING_REVIEW', 'REJECTED'].includes(a.status) && <p className="mt-2 rounded-xl bg-[#fdf8ec] p-3 text-sm">{a.reviewNotes}</p>}
+      {a.reviewNotes && ['PENDING_REVIEW', 'REJECTED'].includes(a.status) && <p className="mt-2 rounded-xl bg-[#fbf6ec] p-3 text-sm">{a.reviewNotes}</p>}
       {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
@@ -163,7 +163,7 @@ export default function ManageActivityPage() {
               <li key={s.id} className={`rounded-2xl border bg-white p-3 ${s.status === 'CANCELLED' ? 'border-danger/40 opacity-70' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span><span className="block font-semibold">{when(s.startsAt)}</span><span className="text-xs text-ink-muted">{s.meetingPoint ?? a.meetingPoint ?? ''} · {s.registered.length}{s.capacity ? ` / ${s.capacity}` : ''} registered · {s.registered.filter((r) => r.attended).length} attended</span></span>
-                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#c0392b] text-white' : s.status === 'CHANGED' ? 'bg-[#e8a317] text-[#06152a]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#c0392b] text-white' : s.status === 'CHANGED' ? 'bg-[#e8a317] text-[#07090f]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
                 </div>
                 {s.notice && <p className="mt-1 text-xs text-ink-muted">{s.notice}</p>}
                 {s.status !== 'CANCELLED' && new Date(s.startsAt).getTime() > Date.now() && (

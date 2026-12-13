@@ -24,7 +24,7 @@ export default async function CateringPage() {
   return (
     <PublicShell>
       <section className="relative overflow-hidden bg-acacia-700 text-white">
-        <div className="absolute inset-0 opacity-[0.12] [background:radial-gradient(circle_at_20%_20%,#d4af53,transparent_45%),radial-gradient(circle_at_85%_70%,#e6cb8c,transparent_40%)]" />
+        <div className="absolute inset-0 opacity-[0.12] [background:radial-gradient(circle_at_20%_20%,#d4b07a,transparent_45%),radial-gradient(circle_at_85%_70%,#ecd9ae,transparent_40%)]" />
         <div className="shell relative py-16 md:py-24">
           <p className="kicker !text-clay-400">Enhakkore Travel & Experiences</p>
           <h1 className="display-xl mt-4 max-w-3xl">Good journeys deserve good food</h1>

@@ -33,7 +33,7 @@ export function globeStyle(origin: string): StyleSpecification {
 /** A gold pin element for markers. */
 export function pinElement(label?: string) {
   const el = document.createElement('div');
-  el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(0)"><div style="width:12px;height:12px;border-radius:50%;background:#d4a64a;border:2px solid #fff7e6;box-shadow:0 0 0 4px rgba(212,166,74,.25)"></div>${label ? `<span style="margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#06152a;color:#fff;font:600 12px system-ui">${label.replace(/[<>&"]/g, '')}</span>` : ''}</div>`;
+  el.innerHTML = `<div style="display:flex;flex-direction:column;align-items:center;transform:translateY(0)"><div style="width:12px;height:12px;border-radius:50%;background:#d4a64a;border:2px solid #fff7e6;box-shadow:0 0 0 4px rgba(212,166,74,.25)"></div>${label ? `<span style="margin-top:4px;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:999px;background:#07090f;color:#fff;font:600 12px system-ui">${label.replace(/[<>&"]/g, '')}</span>` : ''}</div>`;
   return el;
 }
 

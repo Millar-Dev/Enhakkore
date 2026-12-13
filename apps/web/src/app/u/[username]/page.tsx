@@ -34,7 +34,7 @@ export default async function PublicCard({ params }: { params: Promise<{ usernam
     <PublicShell>
       <section className="shell max-w-2xl py-8">
         <article className="overflow-hidden rounded-2xl border border-line bg-white">
-          <div className="aspect-[3/1] bg-gradient-to-br from-[#0b2547] to-[#06152a]">
+          <div className="aspect-[3/1] bg-gradient-to-br from-[#111521] to-[#07090f]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {card.coverImage && <img src={card.coverImage} alt="" className="h-full w-full object-cover" />}
           </div>

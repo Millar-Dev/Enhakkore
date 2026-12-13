@@ -133,9 +133,9 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
       <div className={`relative ${full ? 'flex-1' : 'h-80 md:h-96'}`}>
         <div ref={box} className="absolute inset-0" role="region" aria-label={`Map showing ${name}`} />
         {!ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Loading the globe…</p>}
-        <button type="button" onClick={() => setFull((v) => !v)} className="absolute left-3 top-3 z-10 inline-flex h-10 items-center rounded-full bg-[#06152a]/85 px-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur" aria-pressed={full}>{full ? '✕ Close' : '⤢ Full screen'}</button>
+        <button type="button" onClick={() => setFull((v) => !v)} className="absolute left-3 top-3 z-10 inline-flex h-10 items-center rounded-full bg-[#07090f]/85 px-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur" aria-pressed={full}>{full ? '✕ Close' : '⤢ Full screen'}</button>
       </div>
-      <div className="grid gap-2 bg-[#06152a] p-3 text-white">
+      <div className="grid gap-2 bg-[#07090f] p-3 text-white">
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={() => locate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 px-4 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">📍 My location</button>
           {slug ? (
@@ -145,7 +145,7 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
           )}
           <span className="inline-flex overflow-hidden rounded-full border border-white/25 text-xs">
             {(['driving', 'walking'] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (route && mine) void directions(mine, m); }} className={`min-h-11 px-3 ${mode === m ? 'bg-white text-[#06152a]' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (route && mine) void directions(mine, m); }} className={`min-h-11 px-3 ${mode === m ? 'bg-white text-[#07090f]' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
             ))}
           </span>
           <button type="button" onClick={() => map.current?.flyTo({ center: [longitude, latitude], zoom: 16, speed: 1.2 })} className="inline-flex min-h-11 items-center rounded-full border border-white/25 px-3 text-sm hover:bg-white/10">Centre on {name.length > 18 ? 'place' : name}</button>

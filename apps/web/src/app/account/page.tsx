@@ -105,7 +105,7 @@ export default function AccountHome() {
         <>
         {/* Phones: navy profile card, then the menu in rounded white cards. */}
         <div className="-mx-5 -mt-5 bg-cream pb-6 md:hidden" data-testid="account-phone">
-          <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(10,26,46,0.9)]">
+          <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(17,21,33,0.9)]">
             <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-clay-400/20 blur-2xl" aria-hidden />
             <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-acacia-500/50 blur-2xl" aria-hidden />
             <div className="relative flex items-center gap-4">
@@ -123,7 +123,7 @@ export default function AccountHome() {
           {groups.map((group) => (
             <section key={group.title} className="mx-4 mt-5">
               <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-acacia-700"><span className="h-3.5 w-1 rounded-full bg-clay-400" aria-hidden />{group.title}</h2>
-              <ul className="divide-y divide-sand-deep overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-16px_rgba(10,26,46,0.35)]">
+              <ul className="divide-y divide-sand-deep overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
                 {group.items.map((item) => (
                   <li key={item.label}>
                     <Link href={item.href} className={`flex min-h-14 items-center gap-3 px-4 text-[0.9375rem] font-semibold hover:bg-clay-50 ${item.danger ? 'text-danger' : 'text-acacia-700'}`}>
@@ -138,7 +138,7 @@ export default function AccountHome() {
               </ul>
             </section>
           ))}
-          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-white px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(10,26,46,0.35)]">
+          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-white px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-clay-100 text-lg" aria-hidden>↪</span> Sign out
           </button>
         </div>

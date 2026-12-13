@@ -77,7 +77,7 @@ export function Picker({ value, options, onChange, placeholder = 'Choose', empty
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden className={`shrink-0 text-ink-muted transition ${open ? 'rotate-180' : ''}`}><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div ref={panel} data-keyboard-managed style={pinned ?? undefined} className="absolute left-0 right-0 top-full z-40 mt-1.5 flex max-h-80 min-w-[14rem] flex-col rounded-2xl bg-white p-1.5 text-ink shadow-[0_12px_32px_rgba(8,43,69,0.18)] ring-1 ring-black/5">
+        <div ref={panel} data-keyboard-managed style={pinned ?? undefined} className="absolute left-0 right-0 top-full z-40 mt-1.5 flex max-h-80 min-w-[14rem] flex-col rounded-2xl bg-white p-1.5 text-ink shadow-[0_12px_32px_rgba(17,21,33,0.18)] ring-1 ring-black/5">
           {searchable && (
             <label className="mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#f5f6f8] px-3">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#717171" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>

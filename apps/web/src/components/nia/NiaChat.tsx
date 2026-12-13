@@ -213,7 +213,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
       {turns.map((turn, index) => (
         <div key={index} className={turn.role === 'USER' ? 'flex justify-end' : ''}>
           {turn.role === 'USER' ? (
-            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-[#d4a64a] text-[#06152a]' : 'bg-acacia-700 text-white'}`}>{turn.content}</p>
+            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-[#d4a64a] text-[#07090f]' : 'bg-acacia-700 text-white'}`}>{turn.content}</p>
           ) : (
             <div className="max-w-full">
               <div className="flex gap-2">
@@ -229,7 +229,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
                     <li key={`${r.type}-${r.id}`} className="overflow-hidden rounded-xl border border-line bg-white">
                       <Link href={r.link} onClick={onClose} className="flex gap-3 p-2.5">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {r.image ? <img src={r.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#06152a] text-clay-400">★</span>}
+                        {r.image ? <img src={r.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#07090f] text-clay-400">★</span>}
                         <span className="min-w-0">
                           <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-700">{r.type}</span>
                           <span className="block truncate text-sm font-semibold text-ink">{r.title}</span>
@@ -326,7 +326,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
     <div className={`shell grid max-w-5xl gap-6 py-6 md:py-10 ${signedIn ? 'md:grid-cols-[16rem_1fr]' : ''}`}>
       {signedIn && (
       <aside className={`${showHistory ? 'block' : 'hidden'} md:block`}>
-        <button type="button" onClick={() => { setCurrent(null); setTurns([]); setShowHistory(false); }} className="h-11 w-full rounded-full bg-[#06152a] text-sm font-bold text-white">+ New conversation</button>
+        <button type="button" onClick={() => { setCurrent(null); setTurns([]); setShowHistory(false); }} className="h-11 w-full rounded-full bg-[#07090f] text-sm font-bold text-white">+ New conversation</button>
         <p className="mt-4 text-xs font-bold uppercase tracking-wider text-ink-muted">History</p>
         {!config?.history ? <p className="mt-2 text-sm text-ink-muted">History saving is off.</p> : conversations.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No saved conversations.</p> : (
           <ul className="mt-2 grid gap-1">

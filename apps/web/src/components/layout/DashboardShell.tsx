@@ -72,7 +72,7 @@ export function DashboardShell({
   return (
     <div className="min-h-screen bg-sand/40">
       {/* Phones: a compact dark bar — back, the page's name, sign out. */}
-      <header className="sticky top-0 z-40 bg-[#06152a] pt-[env(safe-area-inset-top)] text-white md:hidden">
+      <header className="sticky top-0 z-40 bg-[#07090f] pt-[env(safe-area-inset-top)] text-white md:hidden">
         <div className="shell grid h-14 grid-cols-[3rem_1fr_3rem] items-center">
           <Link href={pathname === '/account' ? '/' : '/account'} aria-label={pathname === '/account' ? 'Home' : 'Back to my account'} className="-ml-2 inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>

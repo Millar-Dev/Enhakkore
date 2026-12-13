@@ -76,7 +76,7 @@ export default function ReviewQueuePage() {
     <AdminShell title="Review queue" permission="">
       <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
       <div className="mx-auto grid max-w-3xl gap-4" data-testid="queue">
-        <section className="rounded-[22px] bg-[#0b1f3a] p-5 text-white md:p-6">
+        <section className="rounded-[22px] bg-[#111521] p-5 text-white md:p-6">
           <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#ff8fb6]">Review queue</p>
           <h1 className="mt-1 text-[1.5rem] font-bold leading-tight" data-testid="queue-total">{total === null ? 'Loading…' : total === 0 ? 'All clear ✨' : `${total} waiting on the team`}</h1>
           <p className="mt-1 text-[0.85rem] text-white/70">Listings sent for review, reports, organiser applications and voting steps. Oldest first. Every decision is kept in the history.</p>
@@ -87,7 +87,7 @@ export default function ReviewQueuePage() {
             const n = t.key === 'all' || t.key === 'history' ? null : t.key === 'listings' ? listings.length : t.key === 'reports' ? reports.length : t.key === 'placeReviews' ? placeReviews.length : d?.counts[t.key] ?? 0;
             return (
               <button key={t.key} type="button" onClick={() => setTab(t.key)} data-testid={`queue-tab-${t.key}`}
-                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#0b1f3a] text-white' : 'bg-white text-[#344054] ring-1 ring-[#eaecf0]'}`}>
+                className={`flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#111521] text-white' : 'bg-white text-[#344054] ring-1 ring-[#eaecf0]'}`}>
                 {t.label}{n ? <span className={`rounded-full px-1.5 text-[0.7rem] ${tab === t.key ? 'bg-[#ff2d78] text-white' : 'bg-[#fde8f0] text-[#b4235a]'}`}>{n}</span> : null}
               </button>
             );
@@ -117,7 +117,7 @@ export default function ReviewQueuePage() {
               </div>
             </div>
             <div className="grid grid-cols-[1fr_auto_auto] gap-2 border-t border-[#f2f4f7] p-3">
-              <button type="button" onClick={() => decide(l, 'approve')} className="h-11 rounded-full bg-[#0b1f3a] text-[0.9rem] font-semibold text-white active:scale-[0.98]" data-testid="queue-approve">Approve</button>
+              <button type="button" onClick={() => decide(l, 'approve')} className="h-11 rounded-full bg-[#111521] text-[0.9rem] font-semibold text-white active:scale-[0.98]" data-testid="queue-approve">Approve</button>
               <button type="button" onClick={() => decide(l, 'changes')} className="h-11 rounded-full px-4 text-[0.85rem] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]" data-testid="queue-changes">Changes</button>
               <button type="button" onClick={() => decide(l, 'reject')} className="h-11 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]" data-testid="queue-reject">Reject</button>
             </div>
@@ -131,7 +131,7 @@ export default function ReviewQueuePage() {
             {r.details && <p className="mt-1 text-[0.85rem] text-[#475467]">{r.details}</p>}
             <p className="mt-1 text-[0.78rem] text-[#667085]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#1d4ed8]">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''} · </> : null}reported by {r.reporter?.name ?? 'a member'}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => closeReport(r, 'RESOLVED')} className="h-10 rounded-full bg-[#0b1f3a] px-4 text-[0.85rem] font-semibold text-white" data-testid="queue-resolve">Resolved</button>
+              <button type="button" onClick={() => closeReport(r, 'RESOLVED')} className="h-10 rounded-full bg-[#111521] px-4 text-[0.85rem] font-semibold text-white" data-testid="queue-resolve">Resolved</button>
               {r.target?.actionable && r.target.status !== 'SUSPENDED' && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'suspend')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#8a5a00] ring-1 ring-[#fedf89]" data-testid="queue-suspend">Suspend listing</button>}
               {r.target?.actionable && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'remove')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fecdca]">Remove listing</button>}
               <button type="button" onClick={() => closeReport(r, 'DISMISSED')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#475467] ring-1 ring-[#eaecf0]" data-testid="queue-dismiss">Dismiss</button>
@@ -147,7 +147,7 @@ export default function ReviewQueuePage() {
               <span className={`block truncate text-[1rem] font-bold ${INK}`}>{a.legalName}</span>
               <span className="block truncate text-[0.8rem] text-[#475467]">{[a.city, a.country].filter(Boolean).join(', ')}{a.categories.length ? ` · ${a.categories.map((c) => c.toLowerCase()).join(', ')}` : ''}</span>
             </span>
-            <span className="shrink-0 rounded-full bg-[#0b1f3a] px-3 py-1.5 text-[0.78rem] font-semibold text-white">Review</span>
+            <span className="shrink-0 rounded-full bg-[#111521] px-3 py-1.5 text-[0.78rem] font-semibold text-white">Review</span>
           </Link>
         ))}
 
@@ -158,7 +158,7 @@ export default function ReviewQueuePage() {
               <span className="block text-[0.7rem] font-bold uppercase tracking-wide text-[#b4235a]">Voting · {c.status.toLowerCase()} · {ago(c.waitingSince)}</span>
               <span className={`block truncate text-[1rem] font-bold ${INK}`}>{c.title}</span>
             </span>
-            <span className="shrink-0 rounded-full bg-[#0b1f3a] px-3 py-1.5 text-[0.78rem] font-semibold text-white">{c.step}</span>
+            <span className="shrink-0 rounded-full bg-[#111521] px-3 py-1.5 text-[0.78rem] font-semibold text-white">{c.step}</span>
           </Link>
         ))}
 
@@ -169,7 +169,7 @@ export default function ReviewQueuePage() {
             <p className="mt-1 text-[0.85rem] text-[#475467]">{r.body}</p>
             <p className="mt-1 text-[0.78rem] text-[#667085]">by {r.user.name}</p>
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'PUBLISHED' }), 'Review published.')} className="h-10 rounded-full bg-[#0b1f3a] px-4 text-[0.85rem] font-semibold text-white">Publish</button>
+              <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'PUBLISHED' }), 'Review published.')} className="h-10 rounded-full bg-[#111521] px-4 text-[0.85rem] font-semibold text-white">Publish</button>
               <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'HIDDEN' }), 'Review hidden.')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#475467] ring-1 ring-[#eaecf0]">Hide</button>
             </div>
           </article>

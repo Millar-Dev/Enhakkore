@@ -193,7 +193,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             </div>
           </div>
           {trip.toConfirm.length > 0 && (
-            <div className="rounded-[1.1rem] border border-[#f2e2c0] bg-[#fdf8ec] p-5">
+            <div className="rounded-[1.1rem] border border-[#f2e2c0] bg-[#fbf6ec] p-5">
               <p className="font-bold text-warning">Still being confirmed</p>
               <ul className="mt-2 space-y-1 text-[0.9375rem] text-ink-soft">{trip.toConfirm.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>

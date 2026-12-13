@@ -39,7 +39,7 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
 
   useEffect(() => {
     if (!pass.qrValue) return setQr(null);
-    QRCode.toDataURL(pass.qrValue, { errorCorrectionLevel: 'M', margin: 1, width: 480, color: { dark: '#06152a', light: '#ffffff' } }).then(setQr).catch(() => setQr(null));
+    QRCode.toDataURL(pass.qrValue, { errorCorrectionLevel: 'M', margin: 1, width: 480, color: { dark: '#07090f', light: '#ffffff' } }).then(setQr).catch(() => setQr(null));
   }, [pass.qrValue]);
 
   async function download() {
@@ -48,7 +48,7 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
     const ctx = el.getContext('2d')!;
     el.width = 720;
     el.height = 1040;
-    ctx.fillStyle = '#06152a';
+    ctx.fillStyle = '#07090f';
     ctx.fillRect(0, 0, 720, 1040);
     ctx.fillStyle = '#d8a634';
     ctx.font = 'bold 34px system-ui, sans-serif';
@@ -82,7 +82,7 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
 
   return (
     <article className={`overflow-hidden rounded-2xl border border-line bg-white ${large ? '' : 'h-full'}`}>
-      <div className="bg-[#06152a] px-5 py-4 text-white">
+      <div className="bg-[#07090f] px-5 py-4 text-white">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-bold uppercase tracking-widest text-clay-400">Enhakkore Pass · {KIND[pass.listingType] ?? pass.listingType}</span>
           <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[pass.status] ?? 'bg-sand text-ink'}`}>{PASS_STATUS_LABELS[pass.status as keyof typeof PASS_STATUS_LABELS] ?? pass.status}</span>

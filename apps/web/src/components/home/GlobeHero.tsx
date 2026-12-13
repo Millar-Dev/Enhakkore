@@ -384,7 +384,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
               { id: 'earth', type: 'raster', source: 'earth', paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4.5, 1, 6.5, 0], 'raster-fade-duration': 0, 'raster-brightness-min': 0.09, 'raster-contrast': 0.18, 'raster-saturation': 0.3 } },
               { id: 'streets', type: 'raster', source: 'streets', minzoom: 4, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 4, 0, 6, 0.95] } },
               { id: 'land', type: 'fill', source: 'countries', paint: { 'fill-color': '#f5c76a', 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.12, 0.001] } },
-              { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': '#f3d48a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.12, 5, 0.5], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2] } },
+              { id: 'borders', type: 'line', source: 'countries', paint: { 'line-color': '#ecd9ae', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.12, 5, 0.5], 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.4, 6, 1.2] } },
               { id: 'arcs-glow', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd27a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.3, 5, 0], 'line-width': 5, 'line-blur': 4 } },
               { id: 'arcs', type: 'line', source: 'arcs', layout: { 'line-cap': 'round' }, paint: { 'line-color': '#ffd27a', 'line-opacity': ['interpolate', ['linear'], ['zoom'], 0, 0.75, 5, 0], 'line-width': 1.2 } },
             ],
@@ -694,13 +694,13 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           <p className="mt-3 max-w-md text-[0.9375rem] leading-snug text-white/85 md:text-lg md:leading-relaxed">{hero.subtitle}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
             <Link href={hero.primaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 shadow-lg transition hover:bg-clay-500 hover:text-white">{hero.primaryLabel} →</Link>
-            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center gap-2 rounded-full border border-clay-400/80 bg-[#04121e]/40 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/10">
+            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center gap-2 rounded-full border border-clay-400/80 bg-[#07090f]/40 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/10">
               <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={18} /> Locate
             </button>
             <Link href={hero.secondaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="hidden h-12 items-center rounded-full px-3 text-sm font-semibold text-white/85 underline-offset-4 hover:underline sm:inline-flex">{hero.secondaryLabel}</Link>
           </div>
           {launch && (
-            <Link href={`/destinations/${launch.slug}`} tabIndex={mode === 'locate' ? -1 : undefined} className="mt-4 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/15 bg-[#04121e]/50 py-1 pl-1 pr-4 text-left backdrop-blur hover:border-clay-400">
+            <Link href={`/destinations/${launch.slug}`} tabIndex={mode === 'locate' ? -1 : undefined} className="mt-4 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/15 bg-[#07090f]/50 py-1 pl-1 pr-4 text-left backdrop-blur hover:border-clay-400">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg" aria-hidden>{launch.flag || '📍'}</span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold leading-tight">{launch.name}</span>
@@ -716,7 +716,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       {/* Locate mode */}
       {mode === 'locate' && (
         <>
-          <button type="button" onClick={exitLocate} className="absolute right-3 top-3 z-[6] inline-flex h-11 items-center gap-2 rounded-full border border-white/25 bg-[#04121e]/85 px-4 text-sm font-semibold backdrop-blur hover:border-clay-400 lg:right-6 lg:top-6" aria-label="Close Locate and return to the homepage">
+          <button type="button" onClick={exitLocate} className="absolute right-3 top-3 z-[6] inline-flex h-11 items-center gap-2 rounded-full border border-white/25 bg-[#07090f]/85 px-4 text-sm font-semibold backdrop-blur hover:border-clay-400 lg:right-6 lg:top-6" aria-label="Close Locate and return to the homepage">
             ✕ <span className="hidden sm:inline">Close</span>
           </button>
 

@@ -133,7 +133,7 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
       )}
       {isMember && (
         <div className="grid grid-cols-2 gap-2">
-          <Link href={`/account/chats/open?type=COMMUNITY&id=${(detail?.community as { id?: string } | undefined)?.id ?? ''}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#06152a] text-sm font-bold text-white">💬 Open chat</Link>
+          <Link href={`/account/chats/open?type=COMMUNITY&id=${(detail?.community as { id?: string } | undefined)?.id ?? ''}`} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#07090f] text-sm font-bold text-white">💬 Open chat</Link>
           <button type="button" onClick={invitePeople} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{copied ? '✓ Link copied' : '＋ Invite'}</button>
         </div>
       )}

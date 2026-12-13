@@ -95,7 +95,7 @@ export function ImpactScreen() {
           <View style={{ alignSelf: 'flex-start', borderRadius: 14, padding: 8, backgroundColor: 'white' }}>
             <Image source={{ uri: logo }} style={{ width: 120, height: 48 }} contentFit="contain" accessibilityLabel="WSC — We Save Children" />
           </View>
-          <Text variant="caption" weight="bold" style={{ color: '#f3d48a', letterSpacing: 1.2 }}>{tr('impact.kicker').toUpperCase()}</Text>
+          <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('impact.kicker').toUpperCase()}</Text>
           <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('impact.headline')}</Text>
           {intro ? <Text style={{ color: 'rgba(255,255,255,0.82)' }}>{intro}</Text> : null}
           <Text variant="caption" style={{ color: 'rgba(255,255,255,0.7)' }}>{tr('impact.honest')}</Text>
@@ -104,7 +104,7 @@ export function ImpactScreen() {
             <View style={{ flex: 1 }}><Button label={tr('impact.getInvolved')} variant="secondary" onPress={volunteer} /></View>
           </View>
           <Pressable onPress={() => void openLink(WSC_INSTAGRAM, router)} accessibilityRole="link" hitSlop={6}>
-            <Text weight="semibold" style={{ color: '#f3d48a' }}>{tr('impact.instagram')}</Text>
+            <Text weight="semibold" style={{ color: t.colors.gradientStart }}>{tr('impact.instagram')}</Text>
           </Pressable>
         </View>
 

@@ -135,7 +135,7 @@ export function AddPlaceForm() {
           <div className="grid gap-1 text-sm font-semibold">
             Category *
             <div className="flex flex-wrap gap-2">
-              {categories.map((c) => <button key={c.id} type="button" onClick={() => set('categoryId', c.id)} className={`min-h-10 rounded-full px-3 text-sm ${f.categoryId === c.id ? 'bg-[#06152a] text-white' : 'border border-line bg-white'}`}>{c.name}</button>)}
+              {categories.map((c) => <button key={c.id} type="button" onClick={() => set('categoryId', c.id)} className={`min-h-10 rounded-full px-3 text-sm ${f.categoryId === c.id ? 'bg-[#07090f] text-white' : 'border border-line bg-white'}`}>{c.name}</button>)}
             </div>
             {errors.categoryId && <span className="text-xs text-danger">{errors.categoryId}</span>}
           </div>
@@ -186,7 +186,7 @@ export function AddPlaceForm() {
                   <button key={src} type="button" onClick={() => set('chosenImages', chosen ? f.chosenImages.filter((x) => x !== src) : [...f.chosenImages, src])} className={`relative overflow-hidden rounded-xl ring-2 ${chosen ? 'ring-[#d4a64a]' : 'ring-transparent'}`} aria-pressed={chosen}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" className="aspect-square w-full object-cover" loading="lazy" />
-                    {chosen && <span className="absolute right-1 top-1 rounded-full bg-[#d4a64a] px-1.5 text-xs font-bold text-[#06152a]">✓</span>}
+                    {chosen && <span className="absolute right-1 top-1 rounded-full bg-[#d4a64a] px-1.5 text-xs font-bold text-[#07090f]">✓</span>}
                   </button>
                 );
               })}

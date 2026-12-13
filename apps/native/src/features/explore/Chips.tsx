@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { Text, useTheme } from '@/ui';
+import { lightTap } from '@/ui/motion';
 
 export interface ChipItem {
   key: string;
@@ -7,7 +8,7 @@ export interface ChipItem {
   count?: number;
 }
 
-/** A row of choices, the selected one in gold. */
+/** A row of choices, the selected one in champagne. */
 export function Chips({ items, selected, onSelect, label }: { items: ChipItem[]; selected: string; onSelect: (key: string) => void; label: string }) {
   const t = useTheme();
   return (
@@ -17,7 +18,10 @@ export function Chips({ items, selected, onSelect, label }: { items: ChipItem[];
         return (
           <Pressable
             key={item.key || 'all'}
-            onPress={() => onSelect(item.key)}
+            onPress={() => {
+              if (!on) lightTap();
+              onSelect(item.key);
+            }}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             style={{
@@ -59,7 +63,10 @@ export function Segmented<K extends string>({ items, selected, onSelect, label }
         return (
           <Pressable
             key={key}
-            onPress={() => onSelect(key)}
+            onPress={() => {
+              if (!on) lightTap();
+              onSelect(key);
+            }}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             style={{ flex: 1, minHeight: 40, paddingHorizontal: narrow ? 4 : 8, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, backgroundColor: on ? t.colors.primary : 'transparent' }}

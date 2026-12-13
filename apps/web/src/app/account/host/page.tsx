@@ -15,7 +15,7 @@ interface Overview {
   groups: { id: string; slug: string; name: string; kind: string; status: string; role: string; members: number }[];
 }
 
-const TONE: Record<string, string> = { PUBLISHED: 'bg-[#1f9a55] text-white', FULL: 'bg-[#1f9a55] text-white', DRAFT: 'bg-sand text-ink-soft', PAUSED: 'bg-[#e8a317] text-[#06152a]', PENDING_REVIEW: 'bg-[#e8a317] text-[#06152a]', CANCELLED: 'bg-[#c0392b] text-white', COMPLETED: 'bg-[#1d3f8f] text-white', REJECTED: 'bg-[#c0392b] text-white' };
+const TONE: Record<string, string> = { PUBLISHED: 'bg-[#1f9a55] text-white', FULL: 'bg-[#1f9a55] text-white', DRAFT: 'bg-sand text-ink-soft', PAUSED: 'bg-[#e8a317] text-[#07090f]', PENDING_REVIEW: 'bg-[#e8a317] text-[#07090f]', CANCELLED: 'bg-[#c0392b] text-white', COMPLETED: 'bg-[#1d3f8f] text-white', REJECTED: 'bg-[#c0392b] text-white' };
 const day = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'No date');
 
 function Section({ title, count, children, empty }: { title: string; count: number; children: React.ReactNode; empty: string }) {
@@ -32,7 +32,7 @@ export default function HostDashboard() {
   const { data, error } = useApi<Overview>('/host/overview');
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Host & organise">
-      <div className="overflow-hidden rounded-3xl bg-[#06152a] p-5 text-white md:p-7">
+      <div className="overflow-hidden rounded-3xl bg-[#07090f] p-5 text-white md:p-7">
         <p className="text-2xl font-bold leading-tight md:text-3xl">Turn your ideas into real experiences</p>
         <p className="mt-1 max-w-lg text-sm text-white/75">Create, manage and grow your activities, events, trips, groups and communities.</p>
         <Link href="/account/host/new" className="mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-clay-400 px-6 font-bold text-acacia-700">＋ Create new</Link>
@@ -60,7 +60,7 @@ export default function HostDashboard() {
               <li key={a.id}>
                 <Link href={`/account/host/activities/${a.id}`} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 hover:border-clay-400">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {a.coverImage ? <img src={a.coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#06152a] text-xl" aria-hidden>🏃</span>}
+                  {a.coverImage ? <img src={a.coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-xl" aria-hidden>🏃</span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{a.title}</span>
                     <span className="block text-xs text-ink-muted [overflow-wrap:anywhere]">{a.scheduleType === 'RECURRING' ? 'Next: ' : ''}{day(a.startsAt)} · {a.approved}{a.capacity ? ` / ${a.capacity}` : ''} participants{a.waiting ? ` · ${a.waiting} waiting` : ''}</span>

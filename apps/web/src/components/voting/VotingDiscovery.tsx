@@ -72,7 +72,7 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
     <div className="mt-3" data-testid="voting-discovery">
       <div className="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1" role="tablist" aria-label="Voting status">
         {FILTERS.map(([k, label]) => (
-          <button key={k} type="button" role="tab" aria-selected={filter === k} data-testid={`voting-filter-${k}`} onClick={() => setFilter(k)} className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[0.8rem] font-bold ${filter === k ? 'border-[#0b1f3a] bg-[#0b1f3a] text-white' : 'border-[#e2e5ec] bg-white text-[#3b4658]'}`}>{label}</button>
+          <button key={k} type="button" role="tab" aria-selected={filter === k} data-testid={`voting-filter-${k}`} onClick={() => setFilter(k)} className={`h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[0.8rem] font-bold ${filter === k ? 'border-[#111521] bg-[#111521] text-white' : 'border-[#e2e5ec] bg-white text-[#3b4658]'}`}>{label}</button>
         ))}
       </div>
       {data && data.categories.length > 1 && (
@@ -89,12 +89,12 @@ export function VotingDiscovery({ q, country }: { q: string; country: string }) 
           : !data ? <div className="grid gap-3 sm:grid-cols-2">{[0, 1, 2].map((i) => <div key={i} className="h-64 animate-pulse rounded-2xl bg-[#f1f2f6]" />)}</div>
           : shown.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#d8dde6] bg-white p-6 text-center" data-testid="voting-empty">
-              <p className="font-bold text-[#0b1f3a]">{q ? `No campaigns or candidates match “${q}”.` : 'No voting campaigns here yet.'}</p>
+              <p className="font-bold text-[#111521]">{q ? `No campaigns or candidates match “${q}”.` : 'No voting campaigns here yet.'}</p>
               <p className="mt-1 text-[0.85rem] text-[#5b6577]">Campaigns are run by Enhakkore and approved organisations. Check back soon.</p>
             </div>
           ) : shown.map(([title, list]) => (
             <section key={title} className="mb-6">
-              <h2 className="mb-2 text-[1.02rem] font-extrabold text-[#0b1f3a]">{title}</h2>
+              <h2 className="mb-2 text-[1.02rem] font-extrabold text-[#111521]">{title}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{list.map((c) => <CampaignTile key={`${title}-${c.id}`} c={c} />)}</div>
             </section>
           ))}
@@ -107,21 +107,21 @@ function CampaignTile({ c }: { c: CampaignCard }) {
   const action = c.phase === 'OPEN' ? 'Vote' : 'View';
   return (
     <Link href={`/voting/${c.slug}`} data-testid="voting-card" className="group block overflow-hidden rounded-2xl border border-[#eceef3] bg-white shadow-[0_10px_26px_-20px_rgba(15,23,42,0.6)] transition active:scale-[0.99]">
-      <div className="relative aspect-[16/9] bg-gradient-to-br from-[#0b1f3a] to-[#28456f]">
+      <div className="relative aspect-[16/9] bg-gradient-to-br from-[#111521] to-[#28456f]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.coverImage ? <img src={c.coverImage} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-5xl">🗳️</span>}
         <span className={`absolute left-2.5 top-2.5 rounded-full px-2.5 py-1 text-[0.7rem] font-bold ${PHASE_STYLE[c.phase]}`}>{PHASE_LABEL[c.phase]}</span>
-        {c.featured && <span className="absolute right-2.5 top-2.5 rounded-full bg-[#c9a24a] px-2.5 py-1 text-[0.7rem] font-bold text-[#0b1f3a]">Featured</span>}
+        {c.featured && <span className="absolute right-2.5 top-2.5 rounded-full bg-[#c9a24a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">Featured</span>}
       </div>
       <div className="p-3.5">
-        <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b8862b]">{c.category}{c.country ? ` · ${c.country.name}` : ''}</p>
-        <h3 className="mt-0.5 line-clamp-2 text-[0.98rem] font-extrabold leading-snug text-[#0b1f3a]">{c.title}</h3>
+        <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#a87d45]">{c.category}{c.country ? ` · ${c.country.name}` : ''}</p>
+        <h3 className="mt-0.5 line-clamp-2 text-[0.98rem] font-extrabold leading-snug text-[#111521]">{c.title}</h3>
         <p className="mt-0.5 truncate text-[0.8rem] text-[#5b6577]">by {c.organiserName}</p>
         <div className="mt-2.5 flex items-center gap-2 text-[0.76rem] text-[#3b4658]">
           <span>👥 {c.candidates} candidate{c.candidates === 1 ? '' : 's'}</span>
           <span className="text-[#c4c9d3]">·</span>
           <span className="min-w-0 truncate">{c.phase === 'UPCOMING' ? `Opens ${shortDate(c.opensAt)}` : c.phase === 'CLOSED' ? `Closed ${shortDate(c.closesAt)}` : `Closes ${shortDate(c.closesAt)}`}</span>
-          <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-[0.76rem] font-bold ${action === 'Vote' ? 'bg-[#ff2d78] text-white' : 'bg-[#f1f2f6] text-[#0b1f3a]'}`}>{action}</span>
+          <span className={`ml-auto shrink-0 rounded-full px-3 py-1 text-[0.76rem] font-bold ${action === 'Vote' ? 'bg-[#ff2d78] text-white' : 'bg-[#f1f2f6] text-[#111521]'}`}>{action}</span>
         </div>
       </div>
     </Link>

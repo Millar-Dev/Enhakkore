@@ -8,7 +8,7 @@ import { APP_LINK_HOSTS, APP_LINK_RULES } from '@enhakkore/shared';
  * Nothing secret lives here: the app holds no keys.
  */
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://enhakkore.onrender.com/api';
-const BEIGE = '#f8f4ec'; // background of the official logo artwork
+const NIGHT = '#07090f'; // the Champagne Night ground, behind the icon and splash
 
 /**
  * App links (A7): the website addresses Android may open in the app, built
@@ -36,7 +36,7 @@ const config: ExpoConfig = {
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/brand/icon.png',
-  backgroundColor: BEIGE,
+  backgroundColor: NIGHT,
   ios: {
     bundleIdentifier: 'com.enhakkore.app',
     supportsTablet: true,
@@ -81,7 +81,7 @@ const config: ExpoConfig = {
     package: 'com.enhakkore.app',
     ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     intentFilters: [{ action: 'VIEW', autoVerify: true, data: androidLinkData, category: ['BROWSABLE', 'DEFAULT'] }],
-    adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: BEIGE },
+    adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: NIGHT },
     // Only what the built features use, each with its own explanation.
     // Location is for Nearby while the app is open; background location is blocked.
     permissions: ['USE_BIOMETRIC', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA'],
@@ -92,7 +92,7 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-localization',
     'expo-font',
-    ['expo-splash-screen', { image: './assets/brand/splash.png', imageWidth: 260, backgroundColor: BEIGE, dark: { image: './assets/brand/splash.png', backgroundColor: BEIGE } }],
+    ['expo-splash-screen', { image: './assets/brand/splash.png', imageWidth: 260, backgroundColor: NIGHT, dark: { image: './assets/brand/splash.png', backgroundColor: NIGHT } }],
     'expo-status-bar',
     'expo-image',
     'expo-web-browser',
@@ -126,7 +126,7 @@ const config: ExpoConfig = {
     ],
     // Phone notifications. The Android build needs the owner's Firebase file
     // (google-services.json); without it the app works and simply has no push.
-    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#0a1a2e' }],
+    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#d4b07a', icon: './assets/brand/notification-icon.png' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
   ],
   experiments: { typedRoutes: true },

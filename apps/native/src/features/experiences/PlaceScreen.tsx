@@ -175,7 +175,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
               {offers.length ? (
                 <View style={{ gap: t.space[2] }}>
                   {heading(tr('xp.offers'))}
-                  {offers.map((o) => <Text key={o}><Text style={{ color: '#b8862b' }}>✓ </Text>{o}</Text>)}
+                  {offers.map((o) => <Text key={o}><Text style={{ color: t.colors.highlightText }}>✓ </Text>{o}</Text>)}
                 </View>
               ) : null}
               {facts.length ? (
@@ -209,15 +209,15 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
                 </View>
               ) : null}
               {str(place.offers) ? (
-                <View style={{ borderRadius: 14, padding: t.space[4], backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fef3c7' }}>
-                  <Text weight="bold" style={{ color: '#78350f' }}>{tr('xp.currentOffer')}</Text>
-                  <Text style={{ color: '#17212b' }}>{str(place.offers)}</Text>
+                <View style={{ borderRadius: 14, padding: t.space[4], backgroundColor: t.colors.accent, borderWidth: 1, borderColor: t.colors.border }}>
+                  <Text weight="bold" style={{ color: t.colors.highlightText }}>{tr('xp.currentOffer')}</Text>
+                  <Text style={{ color: t.colors.text }}>{str(place.offers)}</Text>
                 </View>
               ) : null}
               {data.deals.map((deal) => (
-                <View key={deal.id} style={{ borderRadius: 14, padding: t.space[4], backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fef3c7' }}>
-                  <Text weight="bold" style={{ color: '#78350f' }}>{str(deal.title)}</Text>
-                  {str(deal.description) ? <Text style={{ color: '#17212b' }}>{str(deal.description)}</Text> : null}
+                <View key={deal.id} style={{ borderRadius: 14, padding: t.space[4], backgroundColor: t.colors.accent, borderWidth: 1, borderColor: t.colors.border }}>
+                  <Text weight="bold" style={{ color: t.colors.highlightText }}>{str(deal.title)}</Text>
+                  {str(deal.description) ? <Text style={{ color: t.colors.text }}>{str(deal.description)}</Text> : null}
                 </View>
               ))}
               <View style={{ gap: t.space[3] }} testID="place-reviews">
@@ -225,7 +225,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
                 {data.reviews.length === 0 ? <Text tone="muted">{tr('xp.noReviews')}</Text> : null}
                 {data.reviews.map((r) => (
                   <View key={r.id} style={{ borderRadius: 14, borderWidth: 1, borderColor: t.colors.border, padding: t.space[4], gap: t.space[2] }}>
-                    <Text weight="bold" style={{ color: '#b8862b' }} accessibilityLabel={tr('xp.stars', { count: r.rating })}>{'★'.repeat(r.rating)}<Text style={{ color: t.colors.border }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</Text></Text>
+                    <Text weight="bold" style={{ color: t.colors.highlightText }} accessibilityLabel={tr('xp.stars', { count: r.rating })}>{'★'.repeat(r.rating)}<Text style={{ color: t.colors.border }}>{'★'.repeat(Math.max(0, 5 - r.rating))}</Text></Text>
                     <Text>{r.body}</Text>
                     <Text variant="caption" tone="muted">{`${r.author.name}${r.author.country ? `, ${r.author.country}` : ''} · ${new Date(r.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' })}`}</Text>
                   </View>
@@ -310,7 +310,7 @@ function VideoRow({ url, title, poster }: { url: string; title: string | null; p
   const image = poster || youTubeThumb(url);
   return (
     <Pressable onPress={() => void openLink(url, router)} accessibilityRole="link" accessibilityLabel={title ?? tr('xp.playVideo')} style={{ gap: 6 }}>
-      <View style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden', backgroundColor: '#1b1b22', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden', backgroundColor: '#07090f', alignItems: 'center', justifyContent: 'center' }}>
         {image ? <Image source={{ uri: image }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" /> : null}
         <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: 2, borderColor: 'white', alignItems: 'center', justifyContent: 'center' }}>
           <Ionicons name="play" size={22} color="white" />

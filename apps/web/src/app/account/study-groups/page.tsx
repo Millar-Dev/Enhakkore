@@ -71,7 +71,7 @@ export default function MyStudyGroupsPage() {
           ) : items.map((group) => (
             <li key={group.id}>
               <Link href={group.conversationId ? `/account/chats/${group.conversationId}` : `/experiences/communities/${group.slug}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3 hover:bg-sand">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#06152a] text-xl text-clay-400" aria-hidden>
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#07090f] text-xl text-clay-400" aria-hidden>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {group.coverImage ? <img src={group.coverImage} alt="" className="h-full w-full object-cover" /> : '📚'}
                 </span>
@@ -94,7 +94,7 @@ export default function MyStudyGroupsPage() {
         <Link
           href="/experiences/study-groups/new"
           aria-label="Create a study group"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-clay-400 text-3xl font-light text-acacia-700 shadow-[0_8px_24px_rgba(6,21,42,0.35)] md:bottom-8 md:right-8"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-clay-400 text-3xl font-light text-acacia-700 shadow-[0_8px_24px_rgba(7,9,15,0.35)] md:bottom-8 md:right-8"
         >
           +
         </Link>

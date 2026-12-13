@@ -2,24 +2,20 @@ import Image from 'next/image';
 import type { CSSProperties } from 'react';
 
 /**
- * The Enhakkore mark — the supplied artwork, not a drawing of it.
+ * The Enhakkore mark (Champagne Night): an open ring, the E inside it and one
+ * point of light where the ring opens, in a champagne-gold gradient.
  *
- * The emblem is the top of the full logo, cropped from the file provided, so
- * the letterform, the orbit, the globe and the aircraft keep the shapes they
- * were designed with. Two colourways are generated from that one artwork:
- * forest green with a champagne-gold orbit for light grounds, and warm beige
- * with the same gold for dark ones. The E is never gold.
- *
- * A third, single-colour charcoal version lives at
- * /partners/enhakkore-mark-mono.webp for print.
- *
- * The full logo, wordmark and descriptor included, lives at
- * /partners/enhakkore-wordmark.webp and is used where there is room for it.
+ * The files keep their earlier names and sizes so every page, email and
+ * setting that points at them shows the new mark:
+ *   /partners/enhakkore-mark.webp        deep gold, for light grounds
+ *   /partners/enhakkore-mark-light.webp  bright champagne, for dark grounds
+ *   /partners/enhakkore-mark-mono.webp   single-colour charcoal, for print
+ *   /partners/enhakkore-wordmark.webp    mark + ENHAKKORE + TRAVEL & IMPACT
  */
 
 const MARK = '/partners/enhakkore-mark.webp';
-/** The same mark in cream, for dark surfaces. Not a tint — a second artwork. */
-const MARK_LIGHT = '/partners/enhakkore-mark.webp';
+/** The bright champagne mark, for dark surfaces. */
+const MARK_LIGHT = '/partners/enhakkore-mark-light.webp';
 /** Intrinsic proportions of the cropped emblem. */
 const MARK_RATIO = 300 / 155;
 

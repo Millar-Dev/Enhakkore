@@ -508,7 +508,7 @@ export function HostBuilder() {
           <p className="text-4xl" aria-hidden>✨</p>
           <h1 className={`mt-3 text-2xl font-bold ${INK}`}>Host on Enhakkore</h1>
           <p className="mt-1 text-[0.95rem] text-[#475467]">Sign in to create activities, events and trips.</p>
-          <Link href="/signin?next=/host" className="mt-6 inline-flex h-12 items-center rounded-full bg-[#0b1f3a] px-7 text-sm font-bold text-white">Sign in</Link>
+          <Link href="/signin?next=/host" className="mt-6 inline-flex h-12 items-center rounded-full bg-[#111521] px-7 text-sm font-bold text-white">Sign in</Link>
         </div>
       </Page>
     );
@@ -731,7 +731,7 @@ export function HostBuilder() {
             <button type="button" onClick={() => void saveNow()} className="h-12 shrink-0 rounded-full border border-[#d0d5dd] px-4 text-[0.88rem] font-semibold text-[#344054]">Save draft</button>
             <button type="button" onClick={() => setPreview('look')} className="h-12 shrink-0 rounded-full border border-[#d0d5dd] px-4 text-[0.88rem] font-semibold text-[#344054] max-[359px]:hidden">Preview</button>
             <button type="button" onClick={startPublish} disabled={busy || (!!decision && !decision.allowed)} data-testid="host-publish"
-              className={`h-12 min-w-0 flex-1 rounded-full text-[0.92rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-45 ${ready ? 'bg-[#0b1f3a]' : 'bg-[#0b1f3a]/85'}`}>
+              className={`h-12 min-w-0 flex-1 rounded-full text-[0.92rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-45 ${ready ? 'bg-[#111521]' : 'bg-[#111521]/85'}`}>
               {decision?.allowed && decision.review ? 'Submit' : 'Publish'}
             </button>
           </div>
@@ -839,18 +839,18 @@ export function HostBuilder() {
                 <>
                   <p className="rounded-xl bg-[#f9fafb] px-3 py-2.5 text-[0.82rem] text-[#344054]" data-testid="host-final-destination">{decision?.allowed && decision.review ? `📝 ${decision.why ?? 'The team checks it first.'} Then it appears in ${WHERE[destination!]}.` : f.joinMode === 'INVITE' && !isTrip ? '🔒 Goes live privately — only people with the link see it.' : `✅ Goes live at once in ${WHERE[destination!]}.`}</p>
                   <label className="mt-3 flex items-start gap-3 text-[0.85rem] text-[#344054]">
-                    <input type="checkbox" checked={f.acceptedRules} onChange={(e) => { setErrors({}); setF((cur) => ({ ...cur, acceptedRules: e.target.checked })); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0b1f3a]" data-testid="host-rules" />
+                    <input type="checkbox" checked={f.acceptedRules} onChange={(e) => { setErrors({}); setF((cur) => ({ ...cur, acceptedRules: e.target.checked })); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[#111521]" data-testid="host-rules" />
                     <span>I’ll keep participants safe, use a public meeting point and follow the <Link href="/legal" className="font-semibold underline">community rules</Link>.</span>
                   </label>
                   {errors.acceptedRules && <p className="mt-1 text-[0.78rem] font-semibold text-[#b42318]">{errors.acceptedRules}</p>}
-                  <button type="button" onClick={() => void publish()} disabled={busy} data-testid="host-confirm" className="mt-3 h-12 w-full rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-60">
+                  <button type="button" onClick={() => void publish()} disabled={busy} data-testid="host-confirm" className="mt-3 h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-60">
                     {busy ? (decision?.allowed && decision.review ? 'Submitting…' : 'Publishing…') : decision?.allowed && decision.review ? 'Submit for review' : 'Publish now'}
                   </button>
                 </>
               ) : (
                 <div className="flex gap-2">
                   <button type="button" onClick={() => setPreview(null)} className="h-12 flex-1 rounded-full border border-[#d0d5dd] text-[0.9rem] font-semibold text-[#344054]">Keep editing</button>
-                  <button type="button" onClick={() => { setPreview(null); startPublish(); }} disabled={!!decision && !decision.allowed} className="h-12 flex-1 rounded-full bg-[#0b1f3a] text-[0.9rem] font-semibold text-white disabled:opacity-45">Continue</button>
+                  <button type="button" onClick={() => { setPreview(null); startPublish(); }} disabled={!!decision && !decision.allowed} className="h-12 flex-1 rounded-full bg-[#111521] text-[0.9rem] font-semibold text-white disabled:opacity-45">Continue</button>
                 </div>
               )}
             </div>
@@ -882,7 +882,7 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
   const types: [Form['scheduleType'], string][] = [['ONE_TIME', 'Once'], ['MULTI_DAY', 'Several days'], ...(isEvent ? [] : ([['RECURRING', 'Repeats'], ['ONGOING', 'Ongoing']] as [Form['scheduleType'], string][]))];
   const doneLabel = f.scheduleType === 'RECURRING' && sessions.length ? `Done · ${sessions.length} session${sessions.length === 1 ? '' : 's'}` : 'Done';
   return (
-    <Sheet title="Date & time" onClose={onClose} footer={<button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#0b1f3a] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">{doneLabel}</button>}>
+    <Sheet title="Date & time" onClose={onClose} footer={<button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">{doneLabel}</button>}>
       <div className="grid gap-5">
         <Segmented value={f.scheduleType} options={types} onChange={(v) => set('scheduleType', v)} />
         {errors['schedule.startsAt'] && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors['schedule.startsAt']}</p>}
@@ -1374,7 +1374,7 @@ function ListingView({ f, option, destination, city, country, startIso, zone, pr
         )}
         {f.requirements && <div className="mt-5"><p className={`text-[0.82rem] font-semibold ${INK}`}>Before you come</p><p className="text-[0.9rem] text-[#475467]">{f.requirements}</p></div>}
         {f.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{f.tags.map((t) => <span key={t} className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[0.75rem] font-semibold text-[#475467]">#{t}</span>)}</div>}
-        <div className="mt-6 h-12 rounded-full bg-[#0b1f3a] text-center text-[0.92rem] font-semibold leading-[3rem] text-white" aria-hidden>{destination === 'TRAVEL' ? 'Book a seat' : f.joinMode === 'APPROVAL' ? 'Request to join' : priceMinor > 0 ? 'Get a place' : 'Join'}</div>
+        <div className="mt-6 h-12 rounded-full bg-[#111521] text-center text-[0.92rem] font-semibold leading-[3rem] text-white" aria-hidden>{destination === 'TRAVEL' ? 'Book a seat' : f.joinMode === 'APPROVAL' ? 'Request to join' : priceMinor > 0 ? 'Get a place' : 'Join'}</div>
       </div>
     </article>
   );
@@ -1397,7 +1397,7 @@ function Done({ result, title, onAnother }: { result: Published; title: string; 
       <p className="mt-1 text-[0.95rem] text-[#475467]">{result.message}</p>
       {result.why && <p className="mt-3 rounded-xl bg-[#fffaeb] p-3 text-[0.85rem] text-[#93370d]">{result.why}</p>}
       <div className="mt-6 grid gap-2">
-        {live && <Link href={result.url} className="inline-flex h-12 items-center justify-center rounded-full bg-[#0b1f3a] text-sm font-semibold text-white">View listing</Link>}
+        {live && <Link href={result.url} className="inline-flex h-12 items-center justify-center rounded-full bg-[#111521] text-sm font-semibold text-white">View listing</Link>}
         {live && <button type="button" onClick={() => void share()} className="h-12 rounded-full border border-[#d0d5dd] text-sm font-semibold text-[#101828]">{copied ? 'Link copied ✓' : result.visibility === 'PRIVATE' ? 'Share the invite link' : 'Share'}</button>}
         <Link href="/account/host" className="inline-flex h-12 items-center justify-center rounded-full border border-[#d0d5dd] text-sm font-semibold text-[#101828]">Manage what I host</Link>
         <button type="button" onClick={onAnother} className="h-11 text-sm font-semibold text-[#475467] underline">Host something else</button>

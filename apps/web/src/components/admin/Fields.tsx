@@ -119,7 +119,7 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
     case 'boolean':
       return (
         <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-white p-3">
-          <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#082b45]" checked={!!value} onChange={(event) => onChange(event.target.checked)} />
+          <input type="checkbox" className="mt-0.5 h-5 w-5 accent-[#111521]" checked={!!value} onChange={(event) => onChange(event.target.checked)} />
           <span className="text-sm font-semibold text-ink">{field.label}</span>
         </label>
       );

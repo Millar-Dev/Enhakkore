@@ -6,10 +6,10 @@ import type { ReactNode } from 'react';
 /** Status colours: green confirmed/paid, amber pending, red declined/cancelled, navy used/completed. */
 const TONES: Record<string, string> = {
   green: 'bg-[#1f9a55] text-white',
-  amber: 'bg-[#e8a317] text-[#06152a]',
+  amber: 'bg-[#e8a317] text-[#07090f]',
   red: 'bg-[#c0392b] text-white',
   navy: 'bg-[#1d3f8f] text-white',
-  grey: 'bg-white/85 text-[#06152a]',
+  grey: 'bg-white/85 text-[#07090f]',
 };
 export type Tone = keyof typeof TONES;
 
@@ -73,16 +73,16 @@ export function RecordCard({
   footer?: ReactNode;
 }) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_6px_18px_rgba(6,21,42,0.08)]">
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_6px_18px_rgba(7,9,15,0.08)]">
       <Link href={href} className="relative block aspect-[16/8] bg-[#0b2342]" aria-label={`${title} — ${action}`}>
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
         ) : (
-          <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1d3f8f,#06152a)]" aria-hidden />
+          <span className="absolute inset-0 bg-[radial-gradient(circle_at_30%_20%,#1d3f8f,#07090f)]" aria-hidden />
         )}
-        <span className="absolute inset-0 bg-gradient-to-t from-[#06152a]/85 via-[#06152a]/20 to-transparent" aria-hidden />
-        {kind && <span className="absolute left-3 top-3 rounded-full bg-[#06152a]/80 px-2.5 py-1 text-[0.6875rem] font-bold text-white ring-1 ring-white/20">{kind}</span>}
+        <span className="absolute inset-0 bg-gradient-to-t from-[#07090f]/85 via-[#07090f]/20 to-transparent" aria-hidden />
+        {kind && <span className="absolute left-3 top-3 rounded-full bg-[#07090f]/80 px-2.5 py-1 text-[0.6875rem] font-bold text-white ring-1 ring-white/20">{kind}</span>}
         {status && <span className={`absolute right-3 top-3 rounded-full px-2.5 py-1 text-[0.6875rem] font-bold ${TONES[tone ?? 'grey']}`}>{status}</span>}
         <h3 className="absolute inset-x-3 bottom-2.5 line-clamp-2 text-lg font-bold leading-tight text-white">{title}</h3>
       </Link>

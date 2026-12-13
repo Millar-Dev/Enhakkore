@@ -236,7 +236,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['RECURRING', 'Recurring', 'Repeats on selected days; each date has its own registration and attendance.'],
                 ['ONGOING', 'Ongoing', 'Continuous until you end or pause it.'],
               ] as const).map(([value, label, help]) => (
-                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${f.scheduleType === value ? 'border-clay-400 bg-[#fdf8ec]' : 'border-line'}`}>
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${f.scheduleType === value ? 'border-clay-400 bg-[#fbf6ec]' : 'border-line'}`}>
                   <input type="radio" name="scheduleType" checked={f.scheduleType === value} onChange={() => set('scheduleType', value)} className="mt-1" />
                   <span><strong>{label}</strong><span className="block text-ink-muted">{help}</span></span>
                 </label>
@@ -310,7 +310,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['Entry', { NONE: 'No pass', QR: 'QR pass', MANUAL: 'Checked by name' }[f.verification]],
               ].map(([k, v]) => <div key={k} className="rounded-xl bg-sand p-3"><dt className="text-xs text-ink-muted">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}
             </dl>
-            <p className="rounded-xl bg-[#fdf8ec] p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
+            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={f.acceptedRules} onChange={(e) => set('acceptedRules', e.target.checked)} className="mt-0.5 h-5 w-5" /> <span>I will meet in a public place, keep participants safe, and follow the <Link href="/legal" className="underline">community rules</Link>.</span></label>
             {errors.acceptedRules && <p className="text-xs font-semibold text-danger">{errors.acceptedRules}</p>}
           </>

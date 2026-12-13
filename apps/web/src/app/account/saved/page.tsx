@@ -89,7 +89,7 @@ export default function WishlistPage() {
             <li key={`${item.itemType}-${item.itemId}`} className="relative overflow-hidden rounded-2xl bg-[#0b2342] ring-1 ring-line">
               <Link href={item.href} className="relative block aspect-[4/3]" aria-label={`${item.title} (${LABEL[item.itemType] ?? item.itemType})`}>
                 {item.image && <SmartImage src={item.image} alt="" fill sizes="(max-width: 640px) 50vw, 25vw" className="object-cover" />}
-                <span className="absolute inset-0 bg-gradient-to-t from-[#06152a]/85 to-transparent" aria-hidden />
+                <span className="absolute inset-0 bg-gradient-to-t from-[#07090f]/85 to-transparent" aria-hidden />
                 <span className="absolute inset-x-2.5 bottom-2 block">
                   <span className="line-clamp-2 text-sm font-bold leading-tight text-white sm:text-base">{item.title}</span>
                   <span className="mt-1 inline-block rounded-full bg-clay-400 px-2 py-0.5 text-[0.625rem] font-bold text-acacia-700">{LABEL[item.itemType] ?? item.itemType}</span>

@@ -150,7 +150,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
           <label className="relative block">
             <span className="sr-only">Search places</span>
             <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#0b1f3a] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
           </label>
         </form>
       </div>
@@ -162,7 +162,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
             return (
               <button key={x.key} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${x.key}`} onClick={() => set({ section: on ? null : x.key })} className="flex flex-col items-center gap-1.5 pb-3 pt-1">
                 <CategoryIcon kind={x.key} />
-                <span className="text-[0.92rem] font-bold text-[#0b1f3a]">{x.short}</span>
+                <span className="text-[0.92rem] font-bold text-[#111521]">{x.short}</span>
                 <span className={`mt-1 h-[3px] w-16 rounded-full ${on ? 'bg-[#ff2d78]' : 'bg-transparent'}`} aria-hidden />
               </button>
             );
@@ -187,7 +187,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {r.image ? <img src={r.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-2xl" aria-hidden>📍</span>}
                   {r.video ? <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white ring-2 ring-white/90" aria-hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span> : null}
-                  {r.sponsored ? <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#b8862b] px-1.5 py-0.5 text-[0.56rem] font-bold text-white">Paid promotion</span> : null}
+                  {r.sponsored ? <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#a87d45] px-1.5 py-0.5 text-[0.56rem] font-bold text-white">Paid promotion</span> : null}
                 </Link>
               ))}
             </div>
@@ -196,7 +196,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
 
         <section className="mt-8 scroll-mt-4" id="all-places">
           <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-[1.6rem] font-black tracking-tight text-[#0b1f3a]">{q ? `Results for “${q}”` : current ? current.label : 'All Places'}</h2>
+            <h2 className="text-[1.6rem] font-black tracking-tight text-[#111521]">{q ? `Results for “${q}”` : current ? current.label : 'All Places'}</h2>
             {items && <p className="shrink-0 text-[0.88rem] text-[#6b7383]" data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</p>}
           </div>
           {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -204,7 +204,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
             <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-[#eef0f4]" />)}</ul>
           ) : items.length === 0 && !error ? (
             <div className="rounded-2xl border border-dashed border-[#d7dbe2] p-6 text-center" data-testid="xp-empty">
-              <p className="font-bold text-[#0b1f3a]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
+              <p className="font-bold text-[#111521]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
               {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#ff2d78] underline">See all countries</button> : null}
             </div>
           ) : (
@@ -224,7 +224,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
 function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactNode; onAll: () => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <h2 className="flex min-w-0 items-center gap-2.5 text-[1.35rem] font-extrabold tracking-tight text-[#0b1f3a]">{mark}<span className="truncate">{title}</span></h2>
+      <h2 className="flex min-w-0 items-center gap-2.5 text-[1.35rem] font-extrabold tracking-tight text-[#111521]">{mark}<span className="truncate">{title}</span></h2>
       <button type="button" onClick={onAll} className="inline-flex shrink-0 items-center gap-1 text-[0.95rem] font-bold text-[#ff2d78]">See all <span aria-hidden>→</span></button>
     </div>
   );
@@ -237,7 +237,7 @@ function FeaturedCard({ place }: { place: PlaceCard }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {place.image ? <img src={place.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden>📍</span>}
       <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
-      {place.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.62rem] font-bold text-white">Paid promotion</span> : null}
+      {place.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#a87d45] px-2 py-0.5 text-[0.62rem] font-bold text-white">Paid promotion</span> : null}
       <span className="absolute inset-x-0 bottom-0 p-4">
         {place.category ? <span className="mb-2 inline-flex rounded-full bg-[#ff2d78] px-3 py-1 text-[0.74rem] font-bold text-white">{place.category}</span> : null}
         <span className="flex items-center gap-1.5 text-[1.3rem] font-extrabold leading-tight text-white drop-shadow">
@@ -274,11 +274,11 @@ function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {place.image ? <img src={place.image} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-3xl" aria-hidden>📍</span>}
         <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
-          {place.visitedAt ? <span className="rounded-full bg-[#0b1f3a]/90 px-2 py-0.5 text-[0.625rem] font-bold text-[#f3d48a]">★ Visited</span> : null}
-          {place.sponsored ? <span className="rounded-full bg-[#b8862b] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
+          {place.visitedAt ? <span className="rounded-full bg-[#111521]/90 px-2 py-0.5 text-[0.625rem] font-bold text-[#ecd9ae]">★ Visited</span> : null}
+          {place.sponsored ? <span className="rounded-full bg-[#a87d45] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
         </div>
       </div>
-      <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#0b1f3a]">{place.name}</p>
+      <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#111521]">{place.name}</p>
       <p className="truncate text-[0.72rem] text-[#5b6577]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
     </Link>
   );

@@ -81,11 +81,11 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
         </div>
 
         <section className="relative z-10 mx-auto -mt-5 max-w-[64rem] rounded-t-[1.5rem] bg-white px-4 pt-5 md:mt-0 md:px-6">
-          <h1 className="text-[1.5rem] font-bold leading-tight text-[#0b1f3a] md:text-[2rem]">{String(place.name)}</h1>
+          <h1 className="text-[1.5rem] font-bold leading-tight text-[#111521] md:text-[2rem]">{String(place.name)}</h1>
           <p className="mt-1 text-[0.9375rem] text-[#5b6475]">{kindOf({ id: place.id, slug: String(place.slug), category: place.category as never })}{placeLabel(place) || place.area ? ` · ${[place.area as string, placeLabel(place)].filter(Boolean).join(', ')}` : ''}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <PlaceBadges place={place} />
-            {data.rating ? <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#0b1f3a] ring-1 ring-[#e3e6ec]">★ {data.rating.average} · {data.rating.count} member review{data.rating.count === 1 ? '' : 's'}</span> : null}
+            {data.rating ? <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-[#111521] ring-1 ring-[#e3e6ec]">★ {data.rating.average} · {data.rating.count} member review{data.rating.count === 1 ? '' : 's'}</span> : null}
             <ShareButton subjectType="PLACE" subjectId={place.id} title={String(place.name)} />
             <TrackView subjectType="PLACE" subjectId={place.id} />
           </div>
@@ -93,7 +93,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
 
           <nav className="no-scrollbar sticky top-0 z-20 -mx-4 mt-4 flex gap-1 overflow-x-auto border-b border-[#e3e6ec] bg-white px-4 md:mx-0 md:px-0" aria-label="Place sections">
             {TABS.map((t) => (
-              <Link key={t.key} href={t.key === 'overview' ? `/experiences/places/${slug}` : `/experiences/places/${slug}?tab=${t.key}`} scroll={false} replace data-testid={`place-tab-${t.key}`} aria-current={tab === t.key ? 'page' : undefined} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${tab === t.key ? 'border-[#b8862b] text-[#0b1f3a]' : 'border-transparent text-[#5b6475]'}`}>
+              <Link key={t.key} href={t.key === 'overview' ? `/experiences/places/${slug}` : `/experiences/places/${slug}?tab=${t.key}`} scroll={false} replace data-testid={`place-tab-${t.key}`} aria-current={tab === t.key ? 'page' : undefined} className={`shrink-0 border-b-2 px-3 py-3 text-sm font-semibold ${tab === t.key ? 'border-[#a87d45] text-[#111521]' : 'border-transparent text-[#5b6475]'}`}>
                 {t.label}{t.key === 'media' && photos.length + videos.length > 0 ? <span className="ml-1 text-xs text-[#8a93a3]">{photos.length + videos.length}</span> : null}
               </Link>
             ))}
@@ -102,7 +102,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
           <div className="py-6">
             {tab === 'overview' && (
               <div className="space-y-8" data-testid="place-overview">
-                {place.summary && <p className="text-lg leading-snug text-[#0b1f3a]">{String(place.summary)}</p>}
+                {place.summary && <p className="text-lg leading-snug text-[#111521]">{String(place.summary)}</p>}
                 <Prose text={place.description} />
                 {place.infoSource !== 'VERIFIED' && (
                   <p className="rounded-xl bg-[#f6f3ec] p-4 text-sm leading-relaxed text-[#4a4f5a]">
@@ -113,13 +113,13 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
                 )}
                 {offers.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">What this place offers</h2>
-                    <ul className="mt-3 grid gap-2 sm:grid-cols-2">{offers.map((f) => <li key={f} className="flex items-center gap-2 text-[0.9375rem]"><span className="text-[#b8862b]" aria-hidden>✓</span>{f}</li>)}</ul>
+                    <h2 className="text-lg font-bold text-[#111521]">What this place offers</h2>
+                    <ul className="mt-3 grid gap-2 sm:grid-cols-2">{offers.map((f) => <li key={f} className="flex items-center gap-2 text-[0.9375rem]"><span className="text-[#a87d45]" aria-hidden>✓</span>{f}</li>)}</ul>
                   </div>
                 )}
                 {rooms.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">Rooms</h2>
+                    <h2 className="text-lg font-bold text-[#111521]">Rooms</h2>
                     <ul className="mt-3 grid gap-3 sm:grid-cols-2">
                       {rooms.map((r, i) => (
                         <li key={i} className="rounded-xl border border-[#e3e6ec] p-3">
@@ -147,7 +147,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
                 />
                 {hours.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">Opening hours</h2>
+                    <h2 className="text-lg font-bold text-[#111521]">Opening hours</h2>
                     <dl className="mt-3 divide-y divide-[#e3e6ec] rounded-xl border border-[#e3e6ec]">
                       {hours.map((row) => <div key={row.days} className="flex justify-between px-4 py-2.5 text-sm"><dt className="text-[#5b6475]">{row.days}</dt><dd className="font-semibold">{row.hours}</dd></div>)}
                     </dl>
@@ -155,9 +155,9 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
                 )}
                 {place.menu || place.menuUrl ? (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">Menu</h2>
+                    <h2 className="text-lg font-bold text-[#111521]">Menu</h2>
                     {place.menu ? <Prose text={String(place.menu)} className="mt-2 text-sm" /> : null}
-                    {place.menuUrl ? <a href={String(place.menuUrl)} target="_blank" rel="noreferrer noopener" className="mt-2 inline-block font-semibold text-[#b8862b] underline">Open the menu ↗</a> : null}
+                    {place.menuUrl ? <a href={String(place.menuUrl)} target="_blank" rel="noreferrer noopener" className="mt-2 inline-block font-semibold text-[#a87d45] underline">Open the menu ↗</a> : null}
                   </div>
                 ) : null}
                 {place.offers ? <div className="rounded-xl border border-amber-100 bg-amber-50 p-4"><p className="font-bold text-amber-900">Current offer</p><Prose text={String(place.offers)} className="mt-1 text-sm" /></div> : null}
@@ -165,14 +165,14 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
                   <div key={deal.id} className="rounded-xl border border-amber-100 bg-amber-50 p-4"><p className="font-bold text-amber-900">{String(deal.title)}</p><Prose text={deal.description} className="mt-1 text-sm" /></div>
                 ))}
                 <div>
-                  <h2 className="text-lg font-bold text-[#0b1f3a]">Member reviews</h2>
+                  <h2 className="text-lg font-bold text-[#111521]">Member reviews</h2>
                   {data.reviews.length === 0 ? (
                     <p className="mt-2 text-sm text-[#5b6475]">No reviews yet. Reviews come only from Enhakkore members and are checked before they appear.</p>
                   ) : (
                     <ul className="mt-3 space-y-3">
                       {data.reviews.map((review) => (
                         <li key={review.id} className="rounded-xl border border-[#e3e6ec] p-4">
-                          <p className="text-sm font-bold text-[#b8862b]">{'★'.repeat(review.rating)}<span className="text-[#d7dbe2]">{'★'.repeat(5 - review.rating)}</span></p>
+                          <p className="text-sm font-bold text-[#a87d45]">{'★'.repeat(review.rating)}<span className="text-[#d7dbe2]">{'★'.repeat(5 - review.rating)}</span></p>
                           <p className="mt-2 text-[0.9375rem] leading-relaxed">{review.body}</p>
                           <p className="mt-2 text-xs text-[#5b6475]">{review.author.name}{review.author.country ? `, ${review.author.country}` : ''} · {new Date(review.createdAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</p>
                         </li>
@@ -188,7 +188,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
               <div className="space-y-6" data-testid="place-media">
                 {videos.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">Videos</h2>
+                    <h2 className="text-lg font-bold text-[#111521]">Videos</h2>
                     <div className="mt-3 grid gap-4 md:grid-cols-2">
                       {videos.map((v) => <div key={v.url}><VideoBlock url={v.url} />{v.title ? <p className="mt-1.5 text-sm font-semibold">{v.title}</p> : null}</div>)}
                     </div>
@@ -196,7 +196,7 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
                 )}
                 {photos.length > 0 && (
                   <div>
-                    <h2 className="text-lg font-bold text-[#0b1f3a]">Photos</h2>
+                    <h2 className="text-lg font-bold text-[#111521]">Photos</h2>
                     <div className="mt-3 grid grid-cols-2 gap-1.5 md:grid-cols-3">
                       {photos.map((src) => (
                         // eslint-disable-next-line @next/next/no-img-element
@@ -214,13 +214,13 @@ export default async function PlaceProfile({ params, searchParams }: { params: P
               <div className="space-y-5" data-testid="place-visit">
                 {place.visitedAt ? (
                   <>
-                    <p className="inline-flex rounded-full bg-[#0b1f3a] px-3 py-1.5 text-sm font-bold text-[#f3d48a]">★ Visited by Enhakkore · {day(place.visitedAt)}</p>
+                    <p className="inline-flex rounded-full bg-[#111521] px-3 py-1.5 text-sm font-bold text-[#ecd9ae]">★ Visited by Enhakkore · {day(place.visitedAt)}</p>
                     {place.visitNotes ? <Prose text={String(place.visitNotes)} /> : <p className="text-sm text-[#5b6475]">The team visited on this date. A write-up hasn’t been added yet.</p>}
                     {videos.length > 0 && <div className="grid gap-4 md:grid-cols-2">{videos.slice(0, 2).map((v) => <div key={v.url}><VideoBlock url={v.url} />{v.title ? <p className="mt-1.5 text-sm font-semibold">{v.title}</p> : null}</div>)}</div>}
                   </>
                 ) : (
                   <div className="rounded-xl border border-dashed border-[#d7dbe2] p-6 text-center">
-                    <p className="font-semibold text-[#0b1f3a]">Enhakkore hasn’t visited yet</p>
+                    <p className="font-semibold text-[#111521]">Enhakkore hasn’t visited yet</p>
                     <p className="mt-1 text-sm text-[#5b6475]">We only show a visit when our team has genuinely been here.</p>
                   </div>
                 )}

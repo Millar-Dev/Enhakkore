@@ -37,12 +37,12 @@ export function ExploreDesk() {
       <form onSubmit={(e) => { e.preventDefault(); router.push(`/admin/r/places${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`); }} className="flex h-12 items-center gap-2 rounded-full border border-line bg-white px-4 shadow-sm">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#717171" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places on Explore…" aria-label="Search places on Explore" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
-        <button type="submit" className="rounded-full bg-[#082b45] px-4 py-1.5 text-sm font-bold text-white">Search</button>
+        <button type="submit" className="rounded-full bg-[#111521] px-4 py-1.5 text-sm font-bold text-white">Search</button>
       </form>
 
       <Panel title="Add a place to Explore">
         <p className="mb-3 text-sm text-ink-muted">Choose what it is. The form then asks only what matters for it — rooms and prices for a hotel, menu and hours for a restaurant, capacity for a venue.</p>
-        {groups.length === 0 && <Link href="/admin/r/places/new" className="inline-flex min-h-11 items-center rounded-full bg-[#082b45] px-5 text-sm font-bold text-white">+ Add a place</Link>}
+        {groups.length === 0 && <Link href="/admin/r/places/new" className="inline-flex min-h-11 items-center rounded-full bg-[#111521] px-5 text-sm font-bold text-white">+ Add a place</Link>}
         <div className="space-y-4">
           {groups.map(([section, list]) => (
             <div key={section}>

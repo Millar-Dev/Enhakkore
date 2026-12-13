@@ -2,7 +2,11 @@
 @source '../../../../packages/shared/src/experiences.ts';
 
 /* ==========================================================================
-   ENHAKKORE — Design system
+   ENHAKKORE — Design system · Champagne Night
+   --------------------------------------------------------------------------
+   Night (near-black graphite) for the brand, a single champagne-gold accent,
+   ivory for paper. Instrument Serif for titles, Manrope for everything else.
+   The token names below are kept from earlier palettes so no page changes.
    --------------------------------------------------------------------------
    A light, typographic, generously spaced interface. White is the ground;
    colour is used sparingly and always means something:
@@ -30,35 +34,35 @@
 
   /* Type. Dark text rather than full navy for body copy, which is easier to
      read at length; muted grey for metadata and helper text. */
-  --color-ink: #17212b;
-  --color-ink-soft: #2c3a47;
-  --color-ink-muted: #667085;
-  --color-ink-faint: #98a2b3;
+  --color-ink: #0b0e16;
+  --color-ink-soft: #232838;
+  --color-ink-muted: #5d6474;
+  --color-ink-faint: #8d93a1;
 
   --color-paper: #ffffff;
-  --color-sand: #f8f6f1;
-  --color-sand-deep: #efece4;
-  --color-line: #e4e7ec;
-  --color-line-strong: #d0d5dd;
+  --color-sand: #f7f4ee;
+  --color-sand-deep: #ebe5da;
+  --color-line: #e9e4da;
+  --color-line-strong: #d8d0c2;
 
   /* Acacia — the brand, now deep ocean navy. 600 is the brand colour itself;
      300 is the light step for navy grounds. */
-  --color-acacia-50: #eaf0f5;
-  --color-acacia-100: #ccdbe6;
-  --color-acacia-300: #6f9ab8;
-  --color-acacia-500: #0e4269;
-  --color-acacia-600: #082b45;
-  --color-acacia-700: #0a1a2e; /* the logo’s navy */
-  --color-acacia-900: #04121e;
+  --color-acacia-50: #eef0f4;
+  --color-acacia-100: #d5d9e2;
+  --color-acacia-300: #97a0b3;
+  --color-acacia-500: #343d52;
+  --color-acacia-600: #1a2030;
+  --color-acacia-700: #111521; /* Champagne Night surface */
+  --color-acacia-900: #07090f;
 
   /* Clay — accents, prices and actions, now golden sand. 400 is the sand
      itself and is a FILL; 600 and 700 are the steps that may carry text. */
-  --color-clay-50: #fdf8ec;
-  --color-clay-100: #f7ecd0;
-  --color-clay-400: #cb9a3c; /* sampled from the original logo’s gold */
-  --color-clay-500: #a9842f;
-  --color-clay-600: #8a6a1f;
-  --color-clay-700: #6a5115;
+  --color-clay-50: #fbf6ec;
+  --color-clay-100: #f6ecd6;
+  --color-clay-400: #d4b07a; /* champagne */
+  --color-clay-500: #b38a52;
+  --color-clay-600: #8a6630;
+  --color-clay-700: #6b4f24;
 
   /* Safari green — nature, positive status and impact. */
   --color-safari-50: #eaf5ef;
@@ -73,18 +77,18 @@
   --color-sunset: #f57a00;
 
   /* The palette by name, for artwork and anything that needs it literally. */
-  --color-navy: #082b45;
-  --color-sand-gold: #d4af53;
-  --color-cream: #f8f6f1;
+  --color-navy: #111521;
+  --color-sand-gold: #d4b07a;
+  --color-cream: #f7f4ee;
 
   /* The package pages were written against these names before the palette
      settled. They now resolve to the navy and gold above. */
-  --color-navy-500: #0e4269;
-  --color-navy-700: #082b45;
-  --color-navy-900: #04121e;
-  --color-gold-300: #e6cb8c;
-  --color-gold-500: #d4af53;
-  --color-gold-600: #a9842f;
+  --color-navy-500: #343d52;
+  --color-navy-700: #111521;
+  --color-navy-900: #07090f;
+  --color-gold-300: #ecd9ae;
+  --color-gold-500: #d4b07a;
+  --color-gold-600: #b38a52;
 
   --color-success: #217a4d;
   --color-warning: #b54708;
@@ -93,10 +97,10 @@
 
   /* --- Type -------------------------------------------------------------- */
   /* Display: an elegant serif for headings, the "established brand" voice. */
-  --font-serif: var(--font-cormorant), 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  --color-cream: #f8f4ec;
-  --color-cream-deep: #efe7d8;
-  --font-sans: var(--font-jakarta), 'Plus Jakarta Sans', -apple-system,
+  --font-serif: var(--font-instrument), 'Instrument Serif', Georgia, 'Times New Roman', serif;
+  --color-cream: #f7f4ee;
+  --color-cream-deep: #ebe5da;
+  --font-sans: var(--font-manrope), 'Manrope', -apple-system,
     BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   /* Display sizes carry negative tracking; body stays at normal for reading. */
@@ -163,7 +167,8 @@ body {
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    font-feature-settings: 'cv11', 'ss01';
+    /* Instrument Serif has one weight: never fake a bold version of it. */
+    font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -407,26 +412,26 @@ body {
 @layer components {
   .font-display {
     font-family: var(--font-serif);
-    font-weight: 600;
+    font-weight: 400;
     letter-spacing: -0.01em;
   }
   .display-xl {
     font-family: var(--font-serif);
-    font-weight: 600;
+    font-weight: 400;
     font-size: clamp(2.6rem, 7vw, 5.25rem);
     line-height: 0.98;
     letter-spacing: -0.02em;
   }
   .display-lg {
     font-family: var(--font-serif);
-    font-weight: 600;
+    font-weight: 400;
     font-size: clamp(2.1rem, 4.6vw, 3.5rem);
     line-height: 1.04;
     letter-spacing: -0.015em;
   }
   .display-md {
     font-family: var(--font-serif);
-    font-weight: 600;
+    font-weight: 400;
     font-size: clamp(1.7rem, 3vw, 2.4rem);
     line-height: 1.1;
   }
@@ -514,18 +519,18 @@ body {
 .enh-crosshair::before { left: 50%; top: -8px; bottom: -8px; width: 1px; }
 .enh-crosshair::after { top: 50%; left: -8px; right: -8px; height: 1px; }
 .enh-hud::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(0deg, rgba(127, 220, 255, 0.035) 0 1px, transparent 1px 3px); }
-.enh-hud .maplibregl-ctrl-group { background: rgba(4, 24, 42, 0.85); border: 1px solid rgba(70, 200, 255, 0.35); }
+.enh-hud .maplibregl-ctrl-group { background: rgba(7, 9, 15, 0.85); border: 1px solid rgba(70, 200, 255, 0.35); }
 .enh-hud .maplibregl-ctrl-group button + button { border-top-color: rgba(70, 200, 255, 0.25); }
 .enh-hud .maplibregl-ctrl-group button .maplibregl-ctrl-icon { filter: invert(1) sepia(1) saturate(4) hue-rotate(160deg); }
-.enh-hud .maplibregl-ctrl-attrib { background: rgba(4, 24, 42, 0.7); color: #9fb5c9; font-size: 10px; }
+.enh-hud .maplibregl-ctrl-attrib { background: rgba(7, 9, 15, 0.7); color: #9fb5c9; font-size: 10px; }
 .enh-hud .maplibregl-ctrl-attrib a { color: #cfe8f5; }
 .enh-hud .maplibregl-cooperative-gesture-screen { font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { .enh-marker-ring { animation: none; } }
 
 /* Admin User Manual (/admin/help) */
 .manual { font-size: 0.9375rem; line-height: 1.6; color: #1f2a37; }
-.manual h1 { font-family: var(--font-display, serif); font-size: 1.8rem; color: #0a2540; margin: 0 0 0.75rem; }
-.manual h2 { font-family: var(--font-display, serif); font-size: 1.35rem; color: #0a2540; margin: 2rem 0 0.5rem; scroll-margin-top: 5rem; border-top: 1px solid #e5e7eb; padding-top: 1.25rem; }
+.manual h1 { font-family: var(--font-display, serif); font-size: 1.8rem; color: #111521; margin: 0 0 0.75rem; }
+.manual h2 { font-family: var(--font-display, serif); font-size: 1.35rem; color: #111521; margin: 2rem 0 0.5rem; scroll-margin-top: 5rem; border-top: 1px solid #e5e7eb; padding-top: 1.25rem; }
 .manual h3 { font-weight: 700; margin: 1.25rem 0 0.4rem; }
 .manual p, .manual ul, .manual ol, .manual table { margin: 0.6rem 0; }
 .manual ul { list-style: disc; padding-left: 1.25rem; }
@@ -557,11 +562,11 @@ section + .band::before {
   z-index: 2;
   background: linear-gradient(90deg, transparent, rgba(203, 154, 60, 0.6) 20%, rgba(203, 154, 60, 0.6) 80%, transparent);
 }
-.band-hero { background: #04121e; }
+.band-hero { background: #07090f; }
 .band-ivory { background: var(--color-sand); }
 .band-white { background: #ffffff; }
 .band-gold { background: linear-gradient(180deg, #fbf4e3 0%, #f6ead0 100%); }
-.band-navy { background: radial-gradient(ellipse at 15% 0%, #0f3557 0%, #0a1a2e 55%, #06111f 100%); color: #fff; }
+.band-navy { background: radial-gradient(ellipse at 15% 0%, #0f3557 0%, #111521 55%, #06111f 100%); color: #fff; }
 .band-gaming { background: #0b0a24; color: #fff; overflow: hidden; }
 .band-impact { background: linear-gradient(135deg, #f6e9c8 0%, #f1dfb2 100%); overflow: hidden; }
 .band-kicker {

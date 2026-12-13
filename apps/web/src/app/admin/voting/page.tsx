@@ -110,14 +110,14 @@ function Gallery({ onNew, onOpen }: { onNew: () => void; onOpen: (id: string) =>
         {!data && [0, 1].map((i) => <div key={i} className="min-h-[15rem] animate-pulse rounded-[22px] bg-[#f2f4f7]" />)}
         {items.map((r, i) => (
           <button key={r.id} type="button" onClick={() => onOpen(r.id)} data-testid="voting-admin-row" style={{ animation: `vaRise .3s ${i * 0.04}s both ease-out` }} className="overflow-hidden rounded-[22px] bg-white text-left shadow-[0_12px_30px_-22px_rgba(16,24,40,0.6)] ring-1 ring-black/5 transition hover:-translate-y-0.5 active:scale-[0.99]">
-            <div className="relative aspect-[16/8] bg-gradient-to-br from-[#0b1f3a] to-[#28456f]">
+            <div className="relative aspect-[16/8] bg-gradient-to-br from-[#111521] to-[#28456f]">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {r.coverImage ? <img src={r.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-5xl" aria-hidden>🗳️</span>}
               <span className="absolute left-3 top-3"><Chip status={r.status} /></span>
-              {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#c9a24a] px-2.5 py-1 text-[0.7rem] font-bold text-[#0b1f3a]">★ Featured</span>}
+              {r.featured && <span className="absolute right-3 top-3 rounded-full bg-[#c9a24a] px-2.5 py-1 text-[0.7rem] font-bold text-[#111521]">★ Featured</span>}
             </div>
             <div className="p-4">
-              <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b8862b]">{r.category}{r.country ? ` · ${r.country.name}` : ' · Worldwide'}</p>
+              <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#a87d45]">{r.category}{r.country ? ` · ${r.country.name}` : ' · Worldwide'}</p>
               <p className={`mt-0.5 line-clamp-2 text-[1rem] font-bold leading-snug ${INK}`}>{r.title}</p>
               <p className="mt-0.5 truncate text-[0.8rem] text-[#667085]">{r.organiserName}</p>
               <div className="mt-3 grid grid-cols-3 gap-2 text-center">
@@ -191,7 +191,7 @@ function Canvas({ initial, onCancel, onSaved, toast }: { initial: Draft; onCance
   return (
     <div className="-mx-4 -mt-4 bg-white pb-28 md:mx-0 md:mt-0 md:overflow-hidden md:rounded-[22px] md:shadow-[0_20px_50px_-30px_rgba(16,24,40,0.5)]" data-testid="voting-admin-canvas">
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
-      <button type="button" onClick={() => fileRef.current?.click()} data-testid="voting-admin-cover" className="relative block aspect-[16/8] w-full overflow-hidden bg-gradient-to-br from-[#0b1f3a] via-[#1d3b66] to-[#ff2d78]/70 text-left">
+      <button type="button" onClick={() => fileRef.current?.click()} data-testid="voting-admin-cover" className="relative block aspect-[16/8] w-full overflow-hidden bg-gradient-to-br from-[#111521] via-[#1d3b66] to-[#ff2d78]/70 text-left">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {d.coverImage ? <img src={d.coverImage} alt="" className="h-full w-full object-cover" /> : (
           <span className="grid h-full place-items-center text-center text-white"><span><span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white/15 text-2xl backdrop-blur" aria-hidden>📷</span><span className="mt-2 block text-[0.9rem] font-semibold">Add a cover photo</span><span className="block text-[0.75rem] text-white/70">It shows on cards and share previews</span></span></span>
@@ -305,7 +305,7 @@ function WhenSheet({ d, patch, onClose }: { d: Draft; patch: (p: Partial<Draft>)
     <Sheet title="When voting runs" onClose={onClose}>
       <div className="grid grid-cols-2 gap-2">
         {(['open', 'close'] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setSide(k)} className={`rounded-2xl p-3 text-left ring-1 transition ${side === k ? 'bg-[#0b1f3a] text-white ring-[#0b1f3a]' : 'bg-white ring-[#eaecf0]'}`}>
+          <button key={k} type="button" onClick={() => setSide(k)} className={`rounded-2xl p-3 text-left ring-1 transition ${side === k ? 'bg-[#111521] text-white ring-[#111521]' : 'bg-white ring-[#eaecf0]'}`}>
             <span className={`block text-[0.7rem] font-bold uppercase tracking-wide ${side === k ? 'text-white/70' : 'text-[#98a2b3]'}`}>{k === 'open' ? 'Opens' : 'Closes'}</span>
             <span className="block text-[0.92rem] font-bold">{nice(k === 'open' ? d.openDate : d.closeDate)}</span>
             <span className={`block text-[0.8rem] ${side === k ? 'text-white/80' : 'text-[#667085]'}`}>{k === 'open' ? d.openTime : d.closeTime}</span>
@@ -367,10 +367,10 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
 
   return (
     <div data-testid="voting-admin-detail" className="-mx-4 -mt-4 md:mx-0 md:mt-0">
-      <div className="relative overflow-hidden bg-[#0b1f3a] text-white md:rounded-[22px]">
+      <div className="relative overflow-hidden bg-[#111521] text-white md:rounded-[22px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {c.coverImage && <img src={c.coverImage} alt="" className="absolute inset-0 h-full w-full object-cover opacity-40" />}
-        <span className="absolute inset-0 bg-gradient-to-t from-[#0b1f3a] via-[#0b1f3a]/70 to-transparent" aria-hidden />
+        <span className="absolute inset-0 bg-gradient-to-t from-[#111521] via-[#111521]/70 to-transparent" aria-hidden />
         <div className="relative px-5 pb-5 pt-4">
           <div className="flex items-center gap-2">
             <button type="button" onClick={onBack} className="grid h-10 w-10 place-items-center rounded-full bg-white/15 backdrop-blur" aria-label="All campaigns">←</button>
@@ -378,7 +378,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
             <span className="ml-auto flex gap-1.5">
               {c.status !== 'DRAFT' && <Link href={`/voting/${c.slug}`} target="_blank" className="inline-flex h-10 items-center rounded-full bg-white/15 px-3.5 text-[0.8rem] font-semibold backdrop-blur">View ↗</Link>}
               {c.status !== 'DRAFT' && <button type="button" onClick={share} className="inline-flex h-10 items-center rounded-full bg-white/15 px-3.5 text-[0.8rem] font-semibold backdrop-blur">Copy link</button>}
-              {c.status !== 'ARCHIVED' && !c.resultsPublishedAt && <button type="button" onClick={() => onEdit(c)} data-testid="voting-admin-edit" className="inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#0b1f3a]">Edit</button>}
+              {c.status !== 'ARCHIVED' && !c.resultsPublishedAt && <button type="button" onClick={() => onEdit(c)} data-testid="voting-admin-edit" className="inline-flex h-10 items-center rounded-full bg-white px-3.5 text-[0.8rem] font-bold text-[#111521]">Edit</button>}
             </span>
           </div>
           <p className="mt-8 text-[0.72rem] font-bold uppercase tracking-wide text-[#e4c77f]">{c.category} · {c.organiserName}</p>
@@ -434,7 +434,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
                 <span className="relative mx-auto block aspect-square w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#f2f4f7] to-[#e4e7ec]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {x.photo ? <img src={x.photo} alt="" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-4xl font-extrabold text-[#98a2b3]">{x.name.slice(0, 1)}</span>}
-                  <span className="absolute left-2 top-2 rounded-full bg-[#0b1f3a] px-2 py-0.5 text-[0.7rem] font-bold text-white">#{x.number}</span>
+                  <span className="absolute left-2 top-2 rounded-full bg-[#111521] px-2 py-0.5 text-[0.7rem] font-bold text-white">#{x.number}</span>
                   {x.status === 'WITHDRAWN' && <span className="absolute inset-x-2 bottom-2 rounded-full bg-white/90 py-0.5 text-center text-[0.68rem] font-bold text-[#b42318]">Withdrawn</span>}
                 </span>
                 <span className={`mt-2 block truncate text-[0.9rem] font-bold ${INK}`}>{x.name}</span>
@@ -451,7 +451,7 @@ function Manage({ id, onBack, onEdit, toast }: { id: string; onBack: () => void;
             {data.changedSinceVerified && <p className="rounded-2xl bg-[#fef3f2] px-4 py-2.5 text-[0.84rem] font-semibold text-[#b42318]">Votes changed after verification — verify again before publishing.</p>}
             {ranked.map((x, i) => (
               <div key={x.id} className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-black/5">
-                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.8rem] font-extrabold ${i === 0 && x.votes > 0 ? 'bg-[#c9a24a] text-[#0b1f3a]' : 'bg-[#f2f4f7] text-[#475467]'}`}>{i + 1}</span>
+                <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.8rem] font-extrabold ${i === 0 && x.votes > 0 ? 'bg-[#c9a24a] text-[#111521]' : 'bg-[#f2f4f7] text-[#475467]'}`}>{i + 1}</span>
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate text-[0.9rem] font-bold ${INK}`}>{x.name} <span className="font-normal text-[#98a2b3]">#{x.number}</span></span>
                   <span className="mt-1 block h-2 overflow-hidden rounded-full bg-[#f2f4f7]"><span className="block h-full rounded-full bg-gradient-to-r from-[#ff2d78] to-[#ff7a59] transition-all duration-700" style={{ width: `${total ? (x.votes / total) * 100 : 0}%` }} /></span>
@@ -534,7 +534,7 @@ function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked,
           ? <button type="button" onClick={() => act('withdraw')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] hover:bg-[#fef3f2]">Withdraw</button>
           : <button type="button" onClick={() => act('restore')} disabled={busy} className="h-12 rounded-full px-4 text-[0.85rem] font-semibold text-[#067647] hover:bg-[#ecfdf3]">Restore</button>)}
         {candidate && !locked && candidate.votes === 0 && <button type="button" onClick={() => act('remove')} disabled={busy} className="h-12 rounded-full px-3 text-[0.85rem] font-semibold text-[#667085] hover:bg-[#f2f4f7]">Remove</button>}
-        {!locked && <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save-candidate" className="h-12 flex-1 rounded-full bg-[#0b1f3a] text-[0.95rem] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : candidate ? 'Save' : 'Add candidate'}</button>}
+        {!locked && <button type="button" onClick={save} disabled={busy} data-testid="voting-admin-save-candidate" className="h-12 flex-1 rounded-full bg-[#111521] text-[0.95rem] font-bold text-white disabled:opacity-60">{busy ? 'Saving…' : candidate ? 'Save' : 'Add candidate'}</button>}
       </div>
     }>
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = ''; }} />
@@ -545,7 +545,7 @@ function CandidateSheet({ campaignId, candidate, nextNumber, categories, locked,
           {up && <CoverProgress cover={up} onRetry={() => lastFile.current && void upload(lastFile.current)} />}
         </button>
         <div className="min-w-0 flex-1">
-          <label className="inline-flex items-center gap-1 rounded-full bg-[#0b1f3a] px-3 py-1 text-[0.8rem] font-bold text-white"># <input value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={12} aria-label="Number" data-testid="voting-admin-cand-number" className="w-12 bg-transparent outline-none" /></label>
+          <label className="inline-flex items-center gap-1 rounded-full bg-[#111521] px-3 py-1 text-[0.8rem] font-bold text-white"># <input value={f.number} onChange={(e) => setF({ ...f, number: e.target.value })} maxLength={12} aria-label="Number" data-testid="voting-admin-cand-number" className="w-12 bg-transparent outline-none" /></label>
           <input autoFocus={!candidate} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} maxLength={120} placeholder="Full name" aria-label="Name" data-testid="voting-admin-cand-name" className={`mt-2 block w-full bg-transparent text-[1.35rem] font-extrabold outline-none placeholder:text-[#c0c5cf] ${INK}`} />
         </div>
       </div>

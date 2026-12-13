@@ -459,7 +459,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
           { key: 'FRIENDS', title: 'Invite My Game Friends', body: 'Your accepted friends' },
           { key: 'EXTERNAL', title: 'Invite Outside Enhakkore', body: 'A link to share' },
         ] as const).map((option) => (
-          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-zone-cyan bg-[#06152a] text-white' : 'border-line bg-white'}`}>
+          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-zone-cyan bg-[#07090f] text-white' : 'border-line bg-white'}`}>
             <span className="block text-sm font-bold">{option.title}</span>
             <span className={`text-xs ${mode === option.key ? 'text-white/70' : 'text-ink-muted'}`}>{option.body}</span>
           </button>

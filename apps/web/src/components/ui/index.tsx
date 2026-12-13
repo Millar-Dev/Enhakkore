@@ -28,7 +28,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   /* Golden sand with navy type — the pair reads at 7:1, so the brand's own
      colours carry the most important action on the site without a compromise. */
   primary:
-    'bg-clay-400 text-acacia-600 hover:bg-clay-500 hover:text-white active:scale-[0.985] shadow-[0_1px_2px_rgba(8,43,69,0.18)]',
+    'bg-clay-400 text-acacia-600 hover:bg-clay-500 hover:text-white active:scale-[0.985] shadow-[0_1px_2px_rgba(17,21,33,0.18)]',
   secondary:
     'bg-white text-acacia-600 border border-acacia-600/30 hover:border-acacia-600 hover:bg-acacia-50 active:scale-[0.985]',
   ghost: 'text-ink-soft hover:text-acacia-600 hover:bg-sand',

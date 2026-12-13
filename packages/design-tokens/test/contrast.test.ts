@@ -12,6 +12,11 @@ const pairs: [keyof (typeof themes)['light'], keyof (typeof themes)['light'], nu
   ['onAccent', 'accent', 4.5],
   ['tabActive', 'tabBar', 4.5],
   ['danger', 'surface', 4.5],
+  ['onHighlight', 'highlight', 4.5],
+  ['highlightText', 'surface', 4.5],
+  ['textMuted', 'background', 4.5],
+  ['onHighlight', 'gradientStart', 4.5],
+  ['onHighlight', 'gradientEnd', 4.5],
 ];
 
 for (const name of ['light', 'dark'] as const) {

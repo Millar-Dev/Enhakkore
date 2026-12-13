@@ -3,8 +3,9 @@ import type { ExploreCard } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
 import { useTranslation } from 'react-i18next';
-import { Pressable, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 import { Text, useTheme } from '@/ui';
+import { useRiseIn } from '@/ui/motion';
 import { formatWhen } from './data';
 
 /**
@@ -13,6 +14,7 @@ import { formatWhen } from './data';
  */
 export function ExploreCardView({ card, saved, onPress, onSave }: { card: ExploreCard; saved: boolean | null; onPress: () => void; onSave?: () => void }) {
   const t = useTheme();
+  const rise = useRiseIn();
   const { t: tr, i18n } = useTranslation();
   const registration =
     card.registration === 'FULL'
@@ -35,7 +37,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
   const where = card.global ? tr('explore.worldwide') : card.where ?? [card.city, card.country].filter(Boolean).join(', ');
 
   return (
-    <View>
+    <Animated.View style={rise}>
       <Pressable
         onPress={onPress}
         accessibilityRole="link"
@@ -112,6 +114,6 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
           <Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? t.colors.highlight : t.colors.textMuted} />
         </Pressable>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

@@ -56,7 +56,7 @@ export function PushPrompt() {
         We can alert you when someone messages you, an activity or event you joined changes, or a new trip, impact update or bet slip is posted. You choose which kinds in Settings and can switch it off at any time. Your browser will ask you to confirm.
       </p>
       <div className="mt-3 flex gap-2">
-        <button type="button" onClick={turnOn} disabled={busy} className="h-11 rounded-full bg-[#082b45] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Turning on…' : 'Turn on'}</button>
+        <button type="button" onClick={turnOn} disabled={busy} className="h-11 rounded-full bg-[#111521] px-5 text-sm font-semibold text-white disabled:opacity-50">{busy ? 'Turning on…' : 'Turn on'}</button>
         <button type="button" onClick={notNow} className="h-11 rounded-full border border-line px-5 text-sm font-semibold">Not now</button>
       </div>
     </section>

@@ -47,7 +47,7 @@ export function TravelScreen() {
 
   const footer = (
     <View style={{ marginTop: t.space[4], borderRadius: 22, padding: t.space[5], gap: t.space[3], backgroundColor: t.colors.header }}>
-      <Text variant="caption" weight="bold" style={{ color: '#f3d48a', letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
+      <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
       <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('travel.privateTitle')}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('travel.privateBody')}</Text>
       {privateWa ? <Button label={tr('travel.planOnWhatsApp')} onPress={() => void openLink(privateWa, router)} /> : null}
@@ -121,8 +121,8 @@ function TripCard({ trip, locale }: { trip: TripListing; locale: string }) {
             <Text variant="caption" tone="muted">{` ${tr('travel.perPerson')}`}</Text>
           </Text>
         ) : null}
-        <View style={{ marginTop: t.space[2], height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: trip.isPast ? 'transparent' : '#d9b46a', borderWidth: trip.isPast ? 1 : 0, borderColor: t.colors.border }}>
-          <Text weight="bold" style={{ color: trip.isPast ? t.colors.text : '#0b2547' }}>{trip.isPast ? tr('travel.seeTrip') : tr('travel.viewPackage')}</Text>
+        <View style={{ marginTop: t.space[2], height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: trip.isPast ? 'transparent' : t.colors.highlight, borderWidth: trip.isPast ? 1 : 0, borderColor: t.colors.border }}>
+          <Text weight="bold" style={{ color: trip.isPast ? t.colors.text : t.colors.onHighlight }}>{trip.isPast ? tr('travel.seeTrip') : tr('travel.viewPackage')}</Text>
         </View>
       </View>
     </Pressable>

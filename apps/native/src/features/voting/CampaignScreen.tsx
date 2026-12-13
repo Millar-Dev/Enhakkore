@@ -89,7 +89,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
         contentContainerStyle={{ paddingBottom: t.space[10] }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={t.colors.primary} />}
       >
-        <View style={{ aspectRatio: 16 / 9, backgroundColor: '#0b1f3a', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ aspectRatio: 16 / 9, backgroundColor: '#1a2030', alignItems: 'center', justifyContent: 'center' }}>
           {c.coverImage ? <Image source={{ uri: c.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 64 }}>🗳️</Text>}
           <View style={{ position: 'absolute', top: t.space[2], left: t.space[3], right: t.space[3], flexDirection: 'row', justifyContent: 'space-between' }}>
             <View style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.9)' }}><BackButton /></View>
@@ -139,7 +139,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
           </View>
 
           {label ? (
-            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: '#0b1f3a' }}>
+            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: '#1a2030' }}>
               <Text variant="caption" style={{ color: '#fff' }}>{say(label)}</Text>
             </View>
           ) : null}

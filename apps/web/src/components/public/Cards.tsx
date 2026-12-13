@@ -44,7 +44,7 @@ export function ListingCard({
             className={cx('object-cover transition-transform duration-700 group-hover:scale-[1.04]', tone === 'past' && 'grayscale-[35%]')}
           />
         ) : (
-          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#f1e3bf,transparent_60%),linear-gradient(135deg,#0e4269,#082b45)]">
+          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#f1e3bf,transparent_60%),linear-gradient(135deg,#343d52,#111521)]">
             <span className="font-display text-3xl text-white/85">{title.slice(0, 1)}</span>
           </div>
         )}
