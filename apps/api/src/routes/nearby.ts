@@ -47,7 +47,8 @@ async function state(userId: string) {
   ]);
   const checked = eligibility(user, config);
   const ok: typeof checked = pref?.suspendedAt ? { ok: false, code: 'suspended', reason: SUSPENDED_REASON } : checked;
-  const choices = radiusChoices(config);
+  // Under-16s have one distance only: within 2 km.
+  const choices = ok.ok && isUnder16(ok.group) ? [config.maxRadiusM] : radiusChoices(config);
   const consented = pref?.consentVersion === NEARBY_CONSENT_VERSION;
   const status = !pref || pref.status === 'OFF' ? 'OFF' : !consented ? 'OFF' : pref.status;
   return {
@@ -129,6 +130,9 @@ nearbyRouter.put(
       if (!ok.ok) throw ApiError.forbidden(ok.reason);
     }
     if (input.radiusM !== undefined && !radiusChoices(config).includes(input.radiusM)) throw ApiError.badRequest('That distance is not available.');
+    // Under-16s: any saved distance becomes 2 km (older apps may still send another value).
+    const mine = eligibility(user, config);
+    if (input.radiusM !== undefined && mine.ok && isUnder16(mine.group)) input.radiusM = config.maxRadiusM;
     if (input.locationPermission === 'DENIED' && pref?.locationPermission !== 'DENIED') await bump('permission_denied');
     const data = {
       ...(input.status ? { status: input.status } : {}),

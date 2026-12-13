@@ -59,7 +59,8 @@ export function attachRealtime(server: HttpServer) {
     const userId = socket.data.userId as string;
     // A personal room, so inboxes and unread badges update on every signed-in device.
     socket.join(userRoom(userId));
-    const readOnlyRooms = new Set<string>();
+    // Private (DIRECT) rooms this socket joined → the other member, re-checked on every typing signal.
+    const directPeer = new Map<string, string>();
 
     socket.on('conversation:join', async (conversationId: string) => {
       const membership = await prisma.conversationMember.findUnique({
@@ -75,7 +76,7 @@ export function attachRealtime(server: HttpServer) {
       const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, members: { select: { userId: true } } } });
       if (conversation?.kind === 'DIRECT') {
         const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
-        if (otherId && !(await mayPrivatelyInteract(userId, otherId))) readOnlyRooms.add(room(conversationId));
+        if (otherId) directPeer.set(room(conversationId), otherId);
       }
       socket.join(room(conversationId));
       socket.emit('conversation:joined', { conversationId });
@@ -85,8 +86,11 @@ export function attachRealtime(server: HttpServer) {
       socket.leave(room(conversationId));
     });
 
-    socket.on('conversation:typing', (conversationId: string) => {
-      if (!socket.rooms.has(room(conversationId)) || readOnlyRooms.has(room(conversationId))) return;
+    socket.on('conversation:typing', async (conversationId: string) => {
+      if (!socket.rooms.has(room(conversationId))) return;
+      // Checked each time (not cached), so a corrected date of birth takes effect at once.
+      const peer = directPeer.get(room(conversationId));
+      if (peer && !(await mayPrivatelyInteract(userId, peer))) return;
       socket.to(room(conversationId)).emit('conversation:typing', { conversationId, userId });
     });
   });

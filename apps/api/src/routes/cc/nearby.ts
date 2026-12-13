@@ -103,7 +103,9 @@ nearbyAdminRouter.get('/nearby/accounts', route(async (req, res) => {
       username: u.username,
       email: u.email,
       status: u.status,
-      dateOfBirth: u.dateOfBirth,
+      // The date itself only for admins (who alone can correct it); other staff see the category.
+      dateOfBirth: req.auth!.role === 'ADMIN' ? u.dateOfBirth : null,
+      hasDateOfBirth: !!u.dateOfBirth,
       // Self-declared: a date of birth on file is not a verified age.
       ageVerified: false,
       ageCategory: ageGroup(u.dateOfBirth),
