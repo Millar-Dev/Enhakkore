@@ -227,6 +227,8 @@ const LOOSE_NAMES: Record<string, RegExp> = {
   'nigeria-premier-football-league': /premier|professional|npfl/i,
 };
 const NOT_SENIOR = /women|female|u-?\d{2}|under.?\d{2}|youth|reserve|zanzibar|mapinduzi|cecafa|kagame|shield|super cup/i;
+/** TheSportsDB's holding buckets for clubs without a league, e.g. "_No League Soccer": never a competition. */
+const NO_LEAGUE = /^_|no league/i;
 
 interface SdbTeamLeagues { idTeam?: string; strTeam?: string; strCountry?: string | null; strSport?: string | null; [k: string]: string | null | undefined }
 /** A club's competitions as [id, name] pairs (TheSportsDB lists up to seven). */
@@ -250,7 +252,7 @@ async function findMissingLeagues(map: Map<number, string>) {
   const missing = () => FOOTBALL_LEAGUES.filter((l) => l.country && COUNTRY_NAMES[l.country] && !has(l.slug));
   const sought = missing().map((l) => l.slug);
   const take = (country: string, id: number, name: string, loose: boolean) => {
-    if (!id || map.has(id) || NOT_SENIOR.test(name)) return;
+    if (!id || map.has(id) || NOT_SENIOR.test(name) || NO_LEAGUE.test(name)) return;
     const lg = missing().find((l) => l.country === country && (LEAGUE_NAMES[l.slug]?.test(name) || (loose && LOOSE_NAMES[l.slug]?.test(name))));
     if (lg) map.set(id, lg.slug);
   };
@@ -269,7 +271,7 @@ async function findMissingLeagues(map: Map<number, string>) {
   for (const { slug, team, row } of teams) {
     const id = Number(row?.idLeague);
     log.push(`club #${team}: ${row ? `${row.strTeam} (${row.strCountry ?? '?'}) ${teamLeagues(row).map(([i, n]) => `${n}#${i}`).join(', ') || 'no leagues'}` : 'not found'}`);
-    if (id && !map.has(id) && !has(slug)) map.set(id, slug);
+    if (id && !map.has(id) && !has(slug) && !NO_LEAGUE.test(row?.strLeague ?? '')) map.set(id, slug);
     if (row) for (const [i, n] of teamLeagues(row)) take(FOOTBALL_LEAGUES.find((l) => l.slug === slug)?.country ?? '', i, n, true);
   }
 
@@ -284,7 +286,7 @@ async function findMissingLeagues(map: Map<number, string>) {
       const lg = teamLeagues(t);
       // A club's main competition is its domestic league, whatever it is called.
       const top = missing().find((l) => l.country === c && l.level === 'DOMESTIC' && LOOSE_NAMES[l.slug] && /premier|professional/i.test(l.name));
-      if (top && lg[0] && !map.has(lg[0][0]) && !NOT_SENIOR.test(lg[0][1])) map.set(lg[0][0], top.slug);
+      if (top && lg[0] && !map.has(lg[0][0]) && lg[0][1] && !NOT_SENIOR.test(lg[0][1]) && !NO_LEAGUE.test(lg[0][1])) map.set(lg[0][0], top.slug);
       for (const [i, n] of lg) take(c, i, n, true);
     }
   }
@@ -506,15 +508,20 @@ async function seasonPage(id: number, name: string, season: string, current: boo
   const standings = table.ok ? table.value : [];
   // Clubs: the competition's own list when it has one (current season only), else the clubs in
   // its table, else the clubs in its confirmed matches. Nothing is invented.
-  let teams = uniqueTeams(official);
-  let teamsSource: TeamsSource = teams.length ? 'official' : null;
+  // Clubs: this season's table, else this season's matches; the provider's club list (which can
+  // hold every club that ever took part, hundreds for a cup) only when neither has any, and
+  // otherwise just to add each club's country. Nothing is invented.
+  const countryOf = new Map(official.map((t) => [t.id, t.country]));
+  const withCountry = (t: LeagueTeam) => ({ ...t, country: countryOf.get(t.id) ?? null });
+  let teams = uniqueTeams(standings.flatMap((g) => g.rows.map((r) => withCountry({ id: Number(r.team.id), name: r.team.name, logo: r.team.logo ?? '', country: null }))));
+  let teamsSource: TeamsSource = teams.length ? 'table' : null;
   if (!teams.length) {
-    teams = uniqueTeams(standings.flatMap((g) => g.rows.map((r) => ({ id: Number(r.team.id), name: r.team.name, logo: r.team.logo ?? '', country: null }))));
-    if (teams.length) teamsSource = 'table';
+    teams = uniqueTeams([...upcoming, ...results].flatMap((f) => [f.home, f.away].map((x) => withCountry({ id: Number(x.id), name: x.name, logo: x.logo ?? '', country: null }))));
+    if (teams.length) teamsSource = 'fixtures';
   }
   if (!teams.length) {
-    teams = uniqueTeams([...upcoming, ...results].flatMap((f) => [f.home, f.away].map((x) => ({ id: Number(x.id), name: x.name, logo: x.logo ?? '', country: null }))));
-    if (teams.length) teamsSource = 'fixtures';
+    teams = uniqueTeams(official);
+    if (teams.length) teamsSource = 'official';
   }
   const fixturesN = upcoming.length;
   const sections = {

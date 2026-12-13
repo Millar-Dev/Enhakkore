@@ -53,6 +53,8 @@ before(() => {
     if (u.includes('eventsnextleague.php?id=5555') || u.includes('eventspastleague.php?id=5555')) return json({}, 500);
     if (u.includes('lookup_all_teams.php?id=5555')) return json({ teams: [{ idTeam: '139753', strTeam: 'Simba', strBadge: 's.png', strCountry: 'Tanzania' }] });
     // Bundesliga: the older club list sends nothing, the newer one has the clubs.
+    // Copa del Rey's club list holds every club that ever played in it.
+    if (u.includes('/list/teams/4483')) return json({ list: [{ idTeam: '31', strTeam: 'Real Madrid', strCountry: 'Spain' }, { idTeam: '99', strTeam: 'Hercules', strCountry: 'Spain' }] });
     if (u.includes('/list/teams/4331')) return json({ list: [{ idTeam: '61', strTeam: 'Bayern Munich', strBadge: 'b.png', strCountry: 'Germany' }] });
     if (u.includes('lookuptable.php')) return blank();
     return json({});
@@ -61,13 +63,13 @@ before(() => {
 after(() => { delete process.env.THESPORTSDB_KEY; setSportsDbFetch(null); });
 
 describe('league pages show what the provider holds', { concurrency: 1 }, () => {
-  test('Premier League: every part, official club list with countries, seasons newest first', async () => {
+  test('Premier League: every part, this season\'s clubs with countries, seasons newest first', async () => {
     const p = await leaguePage('premier-league');
     assert.deepEqual(p.sections, { table: 'ok', fixtures: 'ok', results: 'ok', teams: 'ok' });
     assert.equal(p.season, '2026-2027');
     assert.deepEqual(p.seasons, ['2026-2027', '2025-2026', '2024-2025']);
-    assert.equal(p.teamsSource, 'official');
-    assert.equal(p.teams[0]!.country, 'England');
+    assert.equal(p.teamsSource, 'table', 'this season\'s clubs, not every club that ever took part');
+    assert.equal(p.teams[0]!.country, 'England', 'country added from the provider\'s club list');
     assert.equal(p.showingPrevious, false);
   });
 
@@ -93,7 +95,8 @@ describe('league pages show what the provider holds', { concurrency: 1 }, () => 
     const p = await leaguePage('copa-del-rey');
     assert.deepEqual(p.sections, { table: 'empty', fixtures: 'ok', results: 'empty', teams: 'ok' });
     assert.equal(p.teamsSource, 'fixtures');
-    assert.deepEqual(p.teams.map((t) => t.name), ['Barcelona', 'Getafe', 'Real Madrid']);
+    assert.deepEqual(p.teams.map((t) => t.name), ['Barcelona', 'Getafe', 'Real Madrid'], 'not the all-time club list');
+    assert.equal(p.teams.find((t) => t.name === 'Real Madrid')!.country, 'Spain');
   });
 
   test('South African Premiership: empty current season shows the previous one, marked', async () => {

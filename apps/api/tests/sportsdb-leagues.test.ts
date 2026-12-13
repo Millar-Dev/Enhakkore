@@ -104,4 +104,11 @@ describe('finding followed leagues TheSportsDB names differently', { concurrency
     assert.equal((await leagueInfo('tanzania-fa-cup')).id, 7002);
     assert.ok(urls.some((u) => u.includes('searchteams.php?t=Simba')));
   });
+
+  test('TheSportsDB\'s "_No League" bucket is never taken for a league', async () => {
+    serveClubs([], {
+      'Young Africans': [{ idTeam: '139754', strTeam: 'Young Africans', strCountry: 'Tanzania', strSport: 'Soccer', idLeague: '4834', strLeague: '_No League Soccer', idLeague2: '4720', strLeague2: 'CAF Champions League' }],
+    });
+    assert.equal((await leagueInfo('tanzania-premier-league')).id, null);
+  });
 });
