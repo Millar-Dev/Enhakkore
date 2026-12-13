@@ -1,7 +1,8 @@
 import { Router } from 'express';
-import { FOOTBALL_LEAGUES, SCORE_SPORTS } from '@enhakkore/shared';
+import { COUNTRIES, FOOTBALL_LEAGUES, SCORE_SPORTS } from '@enhakkore/shared';
+import { coverageOf } from '../services/sportsDb';
 import { ApiError, route } from '../lib/http';
-import { fixturesOn, leagueOverview, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
+import { fixturesOn, leaguePage, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
 import { liveSpacingMs } from '../services/liveFeed';
 import { leaguesList } from '../services/leaguesList';
 
@@ -31,8 +32,10 @@ sportsPublic.get('/sports/status', route(async (_req, res) => res.json({ connect
 sportsPublic.get(
   '/sports/leagues',
   route(async (_req, res) => {
-    if (!sportsConnected()) return res.json({ available: false, connected: false, items: FOOTBALL_LEAGUES.map((l) => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, logo: null })) });
-    res.json({ available: true, connected: true, items: await leaguesList() });
+    if (!sportsConnected()) return res.json({ available: false, connected: false, items: FOOTBALL_LEAGUES.map((l) => ({ slug: l.slug, name: l.name, shortName: l.shortName, level: l.level, country: l.country, countryName: l.country ? COUNTRIES.find((c) => c.code === l.country)?.name ?? null : null, logo: null, coverage: null })) });
+    // Each league with its country's name and, once the coverage check has run, how much the provider holds.
+    const items = (await leaguesList()).map((l) => ({ ...l, countryName: l.country ? COUNTRIES.find((c) => c.code === l.country)?.name ?? null : null, coverage: coverageOf(l.slug)?.coverage ?? null }));
+    res.json({ available: true, connected: true, items });
   }),
 );
 sportsPublic.get('/sports/live', guarded(async () => ({ items: await liveFixtures() })));
@@ -41,9 +44,9 @@ sportsPublic.get(
   '/sports/leagues/:slug',
   guarded(async (req) => {
     if (!FOOTBALL_LEAGUES.some((l) => l.slug === req.params.slug)) throw ApiError.notFound('That competition is not followed.');
-    // A table that cannot be read leaves the fixtures, results and teams on the page.
-    const [overview, table] = await Promise.all([leagueOverview(req.params.slug), standings(req.params.slug).catch(() => ({ groups: [] }))]);
-    return { ...overview, standings: table.groups };
+    // Each part of the page says whether it has data, has none, or could not be read; ?season= picks a season.
+    const season = typeof req.query.season === 'string' ? req.query.season : null;
+    return leaguePage(req.params.slug, season);
   }),
 );
 sportsPublic.get('/sports/standings/:slug', guarded(async (req) => standings(req.params.slug)));

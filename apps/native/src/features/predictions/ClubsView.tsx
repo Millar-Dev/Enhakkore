@@ -7,7 +7,7 @@ import { Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-na
 import { Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Chips } from '../explore/Chips';
-import { CLUBS_TABS, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, weekDays, type ClubsTab } from './clubs';
+import { CLUBS_TABS, leagueLine, matchLeagues, useFixtures, useLeague, useLeagues, useLive, useStandings, useTeamSearch, weekDays, type ClubsTab } from './clubs';
 import { Answer, Empty, LinkRow, MatchList, Panel, Spinner, Tables, openLeague, openTeam, useLocale } from './clubsParts';
 
 /**
@@ -91,7 +91,7 @@ function SearchResults({ q, leagues }: { q: string; leagues: SportsLeague[] }) {
     <View style={{ gap: t.space[3] }}>
       {found.length ? (
         <Panel title={tr('clubs.tab.leagues')}>
-          {found.map((l, i) => <LinkRow key={l.slug} first={i === 0} logo={l.logo} title={l.name} subtitle={l.shortName !== l.name ? l.shortName : null} onPress={() => openLeague(l.slug)} testID="clubs-league" />)}
+          {found.map((l, i) => <LinkRow key={l.slug} first={i === 0} logo={l.logo} title={l.name} subtitle={leagueSubtitle(l, tr)} onPress={() => openLeague(l.slug)} testID="clubs-league" />)}
         </Panel>
       ) : null}
       {!long ? (
@@ -202,10 +202,17 @@ function TeamsTab({ leagues, loadingLeagues }: { leagues: SportsLeague[]; loadin
 }
 
 function LeaguesTab({ leagues, loadingLeagues }: { leagues: SportsLeague[]; loadingLeagues: boolean }) {
+  const { tr } = useLocale();
   if (!leagues.length) return <NoLeagues loading={loadingLeagues} />;
   return (
     <Panel>
-      {leagues.map((l, i) => <LinkRow key={l.slug} first={i === 0} logo={l.logo} title={l.name} subtitle={l.shortName !== l.name ? l.shortName : null} onPress={() => openLeague(l.slug)} testID="clubs-league" />)}
+      {leagues.map((l, i) => <LinkRow key={l.slug} first={i === 0} logo={l.logo} title={l.name} subtitle={leagueSubtitle(l, tr)} onPress={() => openLeague(l.slug)} testID="clubs-league" />)}
     </Panel>
   );
+}
+
+/** Country (or continental/international) and season; "No data yet" only when the server's check found nothing. */
+function leagueSubtitle(l: SportsLeague, tr: (k: string) => string) {
+  const line = leagueLine(l, (level) => (level === 'CONTINENTAL' || level === 'INTERNATIONAL' ? tr(`clubs.level.${level}`) : null));
+  return [line, l.coverage === 'none' ? tr('clubs.noData') : null].filter(Boolean).join(' · ') || null;
 }

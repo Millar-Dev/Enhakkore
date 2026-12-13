@@ -1,5 +1,5 @@
-import type { SportsFixture } from '@enhakkore/api-client';
-import { useQuery } from '@tanstack/react-query';
+import type { SportsFixture, SportsLeague, SportsLeagueOverview } from '@enhakkore/api-client';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api';
 
 /**
@@ -35,8 +35,47 @@ export function useStandings(slug: string) {
   return useQuery({ queryKey: ['sports', 'standings', slug], queryFn: () => api.sports.standings(slug), enabled: !!slug, staleTime: 15 * 60_000 });
 }
 
-export function useLeague(slug: string) {
-  return useQuery({ queryKey: ['sports', 'league', slug], queryFn: () => api.sports.league(slug), enabled: !!slug, staleTime: 10 * 60_000 });
+/** A league page for one season (none = the competition's own current season); the previous season's page stays on screen while another loads. */
+export function useLeague(slug: string, season: string | null = null) {
+  return useQuery({ queryKey: ['sports', 'league', slug, season ?? 'current'], queryFn: () => api.sports.league(slug, season), enabled: !!slug, staleTime: 10 * 60_000, placeholderData: keepPreviousData });
+}
+
+export type LeagueTab = 'table' | 'fixtures' | 'results' | 'teams';
+export const LEAGUE_TABS: LeagueTab[] = ['table', 'fixtures', 'results', 'teams'];
+
+/** What each part of a league page holds. Older servers send no `sections`: work it out from the data. */
+export function leagueSections(d: SportsLeagueOverview): Record<LeagueTab, 'ok' | 'empty' | 'error'> {
+  if (d.sections) return d.sections;
+  const st = (n: number): 'ok' | 'empty' => (n ? 'ok' : 'empty');
+  return { table: st(d.standings.reduce((n, g) => n + g.rows.length, 0)), fixtures: st(d.upcoming.length), results: st(d.results.length), teams: st(d.teams.length) };
+}
+
+/** Only the tabs that have something to show, in the usual order. */
+export function leagueTabs(d: SportsLeagueOverview): LeagueTab[] {
+  const s = leagueSections(d);
+  return LEAGUE_TABS.filter((k) => s[k] === 'ok');
+}
+
+/**
+ * What a league page says when no tab has data: the provider could not be read (try again),
+ * the provider does not hold the competition, or nothing is published for the season.
+ */
+export function leagueEmptyKind(d: SportsLeagueOverview): 'unavailable' | 'notCovered' | 'nothing' | null {
+  const s = leagueSections(d);
+  if (LEAGUE_TABS.some((k) => s[k] === 'ok')) return null;
+  if (LEAGUE_TABS.some((k) => s[k] === 'error')) return 'unavailable';
+  if (d.covered === false) return 'notCovered';
+  return 'nothing';
+}
+
+/** Parts that could not be read while others show (a gentle note, with retry). */
+export const failedParts = (d: SportsLeagueOverview) => LEAGUE_TABS.filter((k) => leagueSections(d)[k] === 'error');
+
+/** Short line under a league's name: country (or continental/international) and season. */
+export function leagueLine(l: SportsLeague, levelLabel: (level: string) => string | null): string | null {
+  const where = l.countryName ?? (l.country ? null : levelLabel(l.level));
+  const season = l.seasonLabel ?? (l.season ? String(l.season) : null);
+  return [where, season].filter(Boolean).join(' · ') || null;
 }
 
 export function useTeam(id: string) {
@@ -67,10 +106,10 @@ export function useMatchDetail(id: string) {
 export const hasMatchPage = (f: Pick<SportsFixture, 'id'>) => /^[1-9]\d*$/.test(String(f.id));
 
 /** The search box finds teams (from the data service) and followed leagues (by name). */
-export function matchLeagues<L extends { name: string; shortName: string | null; country: string | null }>(leagues: L[], q: string): L[] {
+export function matchLeagues<L extends { name: string; shortName: string | null; country: string | null; countryName?: string | null }>(leagues: L[], q: string): L[] {
   const term = q.trim().toLowerCase();
   if (term.length < 2) return [];
-  return leagues.filter((l) => [l.name, l.shortName, l.country].some((v) => v?.toLowerCase().includes(term)));
+  return leagues.filter((l) => [l.name, l.shortName, l.country, l.countryName].some((v) => v?.toLowerCase().includes(term)));
 }
 
 /** "Goal", "Card"… → an emoji for the match timeline. */

@@ -193,7 +193,7 @@ describe('Teams & Clubs step 2', () => {
     await show();
     await fireEvent.press(screen.getByText(en.clubs.tab.teams));
     expect(await screen.findByText('Chelsea')).toBeTruthy();
-    expect(mockLeague).toHaveBeenLastCalledWith('premier-league');
+    expect(mockLeague).toHaveBeenLastCalledWith('premier-league', null);
     await fireEvent.press(screen.getByText(en.clubs.tab.leagues));
     expect(await screen.findAllByTestId('clubs-league')).toHaveLength(2);
   });
@@ -259,5 +259,73 @@ describe('Teams & Clubs step 2', () => {
     mockMatch.mockResolvedValue({ available: false, connected: false });
     await show(<ClubMatchScreen id="50" />);
     expect(await screen.findByText(en.clubs.unavailableTitle)).toBeTruthy();
+  });
+});
+
+describe('Teams & Clubs league pages show only real data', () => {
+  const base = { available: true, league: { slug: 'copa-del-rey', name: 'Copa del Rey', logo: null, seasonLabel: '2026-2027' }, upcoming: [], results: [], standings: [], teams: [], covered: true, currentSeason: '2026-2027', seasons: ['2026-2027', '2025-2026'], showingPrevious: false, teamsSource: null };
+
+  it('only tabs with data are offered; clubs from matches are labelled', async () => {
+    mockLeague.mockResolvedValue({ ...base, season: '2026-2027', upcoming: [fx(1)], teams: [{ id: 31, name: 'Real Madrid', logo: null, country: null }], teamsSource: 'fixtures', sections: { table: 'empty', fixtures: 'ok', results: 'empty', teams: 'ok' } });
+    await show(<LeagueScreen slug="copa-del-rey" />);
+    expect(await screen.findByText('Home 1')).toBeTruthy();
+    expect(screen.queryByText(en.clubs.leagueTab.table)).toBeNull();
+    expect(screen.queryByText(en.clubs.leagueTab.results)).toBeNull();
+    await fireEvent.press(screen.getByText(en.clubs.leagueTab.teams));
+    expect(screen.getByText('Real Madrid')).toBeTruthy();
+    expect(screen.getByText(en.clubs.teamsFromFixtures)).toBeTruthy();
+  });
+
+  it('a season can be picked; the previous season shown instead of an empty one is explained', async () => {
+    mockLeague.mockResolvedValue({ ...base, season: '2025-2026', showingPrevious: true, results: [fx(2, { finished: true, status: 'FT', score: { home: 1, away: 0 } })], sections: { table: 'empty', fixtures: 'empty', results: 'ok', teams: 'empty' } });
+    await show(<LeagueScreen slug="copa-del-rey" />);
+    expect(await screen.findByText('The 2026-2027 season has no information yet, so 2025-2026 is shown.')).toBeTruthy();
+    expect(screen.getByText('Home 2')).toBeTruthy();
+    await fireEvent.press(screen.getByText('2026-2027'));
+    expect(mockLeague).toHaveBeenLastCalledWith('copa-del-rey', '2026-2027');
+  });
+
+  it('nothing published for the season says so, with no tabs', async () => {
+    mockLeague.mockResolvedValue({ ...base, season: '2026-2027', seasons: ['2026-2027'], sections: { table: 'empty', fixtures: 'empty', results: 'empty', teams: 'empty' } });
+    await show(<LeagueScreen slug="copa-del-rey" />);
+    expect(await screen.findByText('Nothing has been published for the 2026-2027 season yet.')).toBeTruthy();
+    for (const k of ['table', 'fixtures', 'results', 'teams'] as const) expect(screen.queryByText(en.clubs.leagueTab[k])).toBeNull();
+  });
+
+  it('a provider failure is not shown as no data, and offers a retry', async () => {
+    mockLeague.mockResolvedValue({ ...base, season: '2026-2027', sections: { table: 'empty', fixtures: 'error', results: 'error', teams: 'error' } });
+    await show(<LeagueScreen slug="tanzania-premier-league" />);
+    expect(await screen.findByText(en.clubs.leagueUnavailable)).toBeTruthy();
+    expect(screen.queryByText('Nothing has been published for the 2026-2027 season yet.')).toBeNull();
+    await fireEvent.press(screen.getByText(en.common.retry));
+    await waitFor(() => expect(mockLeague.mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('a competition the provider does not hold says so', async () => {
+    mockLeague.mockResolvedValue({ ...base, covered: false, season: null, seasons: [], sections: { table: 'empty', fixtures: 'empty', results: 'empty', teams: 'empty' } });
+    await show(<LeagueScreen slug="kenyan-premier-league" />);
+    expect(await screen.findByText(en.clubs.notCovered)).toBeTruthy();
+  });
+
+  it('a part that failed while others show is noted with a retry', async () => {
+    mockLeague.mockResolvedValue({ ...base, season: '2026-2027', standings: [TABLE], sections: { table: 'ok', fixtures: 'error', results: 'error', teams: 'ok' }, teams: [{ id: 9, name: 'Leaders FC', logo: null, country: 'England' }] });
+    await show(<LeagueScreen slug="premier-league" />);
+    expect(await screen.findByText('Some information (Fixtures, Results) is temporarily unavailable.')).toBeTruthy();
+    expect(screen.getByText('+15')).toBeTruthy();
+  });
+
+  it('league directory shows country, season and a no-data hint; search finds by country', async () => {
+    mockLive.mockResolvedValue({ available: true, items: [] });
+    mockFixtures.mockResolvedValue({ available: true, items: [] });
+    mockLeagues.mockResolvedValue({ available: true, items: [
+      { slug: 'tanzania-premier-league', name: 'Tanzania Premier League', shortName: 'NBC PL', level: 'DOMESTIC', country: 'TZ', countryName: 'Tanzania', logo: null, seasonLabel: '2026-2027', coverage: 'partial' },
+      { slug: 'caf-champions-league', name: 'CAF Champions League', shortName: 'CAF CL', level: 'CONTINENTAL', country: null, countryName: null, logo: null, seasonLabel: null, coverage: 'none' },
+    ] });
+    await show(<ClubsView />);
+    await fireEvent.press(await screen.findByText(en.clubs.tab.leagues));
+    expect(await screen.findByText('Tanzania · 2026-2027')).toBeTruthy();
+    expect(screen.getByText(`Continental · ${en.clubs.noData}`)).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('clubs-search'), 'tanzania');
+    expect((await screen.findAllByText('Tanzania Premier League')).length).toBeGreaterThan(0);
   });
 });

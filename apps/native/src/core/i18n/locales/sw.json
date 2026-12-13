@@ -885,7 +885,22 @@
     "spectators": "Watazamaji",
     "substitutes": "Wachezaji wa akiba",
     "coach": "Kocha",
-    "noH2h": "Hakuna mikutano ya awali iliyopatikana."
+    "noH2h": "Hakuna mikutano ya awali iliyopatikana.",
+    "seasonLabel": "Msimu",
+    "showingPrevious": "Msimu wa {{current}} bado hauna taarifa, kwa hiyo msimu wa {{season}} unaonyeshwa.",
+    "notCovered": "Mtoa huduma wetu wa takwimu za michezo hana taarifa za mashindano haya, kwa hiyo hakuna cha kuonyesha.",
+    "nothingForSeason": "Bado hakuna kilichochapishwa kwa msimu wa {{season}}.",
+    "nothingNoSeason": "Bado hakuna msimamo, ratiba, matokeo wala timu zilizochapishwa kwa mashindano haya.",
+    "tryEarlierSeason": "Chagua msimu uliopita hapo juu kuona taarifa za zamani.",
+    "leagueUnavailable": "Taarifa za ligi hazipatikani kwa sasa.",
+    "someUnavailable": "Baadhi ya taarifa ({{parts}}) hazipatikani kwa sasa.",
+    "teamsFromTable": "Timu zilizo kwenye msimamo wa msimu huu.",
+    "teamsFromFixtures": "Timu zilizo kwenye mechi zilizochapishwa za msimu huu.",
+    "noData": "Hakuna taarifa bado",
+    "level": {
+      "CONTINENTAL": "Kibara",
+      "INTERNATIONAL": "Kimataifa"
+    }
   },
   "settings": {
     "title": "Mipangilio",

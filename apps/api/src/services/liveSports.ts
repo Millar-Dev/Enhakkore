@@ -134,6 +134,7 @@ export async function logSportsStatus() {
   if (usingSportsDb()) {
     console.log('[sports] live scores, fixtures and standings from TheSportsDB (paid key)');
     sdb.startFixtureWarmup();
+    sdb.startCoverageAudit();
     return;
   }
   if (!process.env.API_FOOTBALL_KEY) { console.warn('[sports] API_FOOTBALL_KEY is not set: Teams & Clubs has no live data.'); return; }
@@ -317,6 +318,22 @@ export async function leagueOverview(slug: string) {
     upcoming: next.map((f) => toFixture(f, ours)),
     results: last.map((f) => toFixture(f, ours)).sort((a, b) => b.date.localeCompare(a.date)),
     teams: teams.map((t) => ({ id: t.team.id, name: t.team.name, logo: t.team.logo })).sort((a, b) => a.name.localeCompare(b.name)),
+  };
+}
+
+/**
+ * A league page that says, part by part, what the provider really holds (see sportsDb.leaguePage).
+ * The older provider has no seasons list; its page is described the same way.
+ */
+export async function leaguePage(slug: string, season?: string | null) {
+  if (usingSportsDb()) return viaSdb(() => sdb.leaguePage(slug, season));
+  const [o, t] = await Promise.all([leagueOverview(slug), standings(slug).catch(() => ({ groups: [] as { name: string; rows: StandingRow[] }[] }))]);
+  const st = (n: number) => (n ? 'ok' : 'empty') as sdb.PartState;
+  const label = o.league.season ? String(o.league.season) : null;
+  return {
+    ...o, standings: t.groups, covered: !!o.league.id, season: label, currentSeason: label, seasons: label ? [label] : [], showingPrevious: false,
+    teams: o.teams.map((x) => ({ ...x, country: null })), teamsSource: (o.teams.length ? 'official' : null) as sdb.TeamsSource,
+    sections: { table: st(t.groups.length), fixtures: st(o.upcoming.length), results: st(o.results.length), teams: st(o.teams.length) },
   };
 }
 

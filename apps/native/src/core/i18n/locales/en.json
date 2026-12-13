@@ -885,7 +885,22 @@
     "spectators": "Spectators",
     "substitutes": "Substitutes",
     "coach": "Coach",
-    "noH2h": "No earlier meetings found."
+    "noH2h": "No earlier meetings found.",
+    "seasonLabel": "Season",
+    "showingPrevious": "The {{current}} season has no information yet, so {{season}} is shown.",
+    "notCovered": "Our sports data provider doesn't cover this competition, so there is nothing to show.",
+    "nothingForSeason": "Nothing has been published for the {{season}} season yet.",
+    "nothingNoSeason": "No standings, fixtures, results or teams have been published for this competition yet.",
+    "tryEarlierSeason": "Pick an earlier season above to see past information.",
+    "leagueUnavailable": "League information is temporarily unavailable.",
+    "someUnavailable": "Some information ({{parts}}) is temporarily unavailable.",
+    "teamsFromTable": "Clubs in this season's table.",
+    "teamsFromFixtures": "Clubs in this season's published matches.",
+    "noData": "No data yet",
+    "level": {
+      "CONTINENTAL": "Continental",
+      "INTERNATIONAL": "International"
+    }
   },
   "settings": {
     "title": "Settings",

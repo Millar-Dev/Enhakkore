@@ -462,7 +462,12 @@ export interface PredictionsCommunity { community: { id: string; slug: string; n
 
 /** Teams & Clubs (live sports data). When the data service is not connected or fails, the API answers available:false with a reason; nothing is invented. */
 export interface SportsUnavailable { available: false; connected?: boolean; reason?: string }
-export interface SportsLeague { slug: string; name: string; shortName: string | null; level: string; country: string | null; logo: string | null }
+export interface SportsLeague {
+  slug: string; name: string; shortName: string | null; level: string; country: string | null; logo: string | null;
+  countryName?: string | null; seasonLabel?: string | null; season?: number | string | null;
+  /** From the server's coverage check: how much the provider holds (null until checked). */
+  coverage?: 'complete' | 'partial' | 'none' | 'error' | null;
+}
 export interface SportsFixture {
   id: number | string;
   date: string;
@@ -484,8 +489,19 @@ export interface SportsLeagueOverview {
   league: { slug: string; name: string; shortName?: string | null; country?: string | null; logo: string | null; seasonLabel?: string | null; season?: number | string | null };
   upcoming: SportsFixture[];
   results: SportsFixture[];
-  teams: SportsTeamRef[];
+  teams: (SportsTeamRef & { country?: string | null })[];
   standings: { name: string; rows: SportsStandingRow[] }[];
+  /** Whether the provider holds this competition at all. */
+  covered?: boolean;
+  /** The season shown, the competition's current one, and every season the provider holds (newest first). */
+  season?: string | null;
+  currentSeason?: string | null;
+  seasons?: string[];
+  /** True when the current season has nothing yet and the previous one is shown instead. */
+  showingPrevious?: boolean;
+  teamsSource?: 'official' | 'table' | 'fixtures' | null;
+  /** Per part: data, nothing published, or the provider could not be read. */
+  sections?: Record<'table' | 'fixtures' | 'results' | 'teams', 'ok' | 'empty' | 'error'>;
 }
 export interface SportsTeamPage {
   team: { id: number | string; name: string; logo: string | null; country: string | null; founded: number | null; venue: string | null };
@@ -1316,7 +1332,7 @@ export function endpoints(client: ApiClient) {
         client.get<SportsAnswer<{ date: string; items: SportsFixture[] }>>(`/public/sports/fixtures${query({ date, ...(league ? { league } : {}) })}`),
       standings: (slug: string) =>
         client.get<SportsAnswer<{ groups: { name: string; rows: SportsStandingRow[] }[] }>>(`/public/sports/standings/${encodeURIComponent(slug)}`),
-      league: (slug: string) => client.get<SportsAnswer<SportsLeagueOverview>>(`/public/sports/leagues/${encodeURIComponent(slug)}`),
+      league: (slug: string, season?: string | null) => client.get<SportsAnswer<SportsLeagueOverview>>(`/public/sports/leagues/${encodeURIComponent(slug)}${season ? query({ season }) : ''}`),
       team: (id: string | number) => client.get<SportsAnswer<SportsTeamPage>>(`/public/sports/teams/${encodeURIComponent(String(id))}`),
       search: (q: string) => client.get<SportsAnswer<{ teams: (SportsTeamRef & { country: string | null })[] }>>(`/public/sports/search${query({ q })}`),
       match: (id: string | number) => client.get<SportsAnswer<SportsMatchPage>>(`/public/sports/match/${encodeURIComponent(String(id))}`),

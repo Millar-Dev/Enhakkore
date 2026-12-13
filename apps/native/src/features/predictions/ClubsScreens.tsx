@@ -1,9 +1,9 @@
 import type { SportsFixture, SportsMatchPage, SportsLineupPlayer } from '@enhakkore/api-client';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { Text, useTheme } from '@/ui';
+import { Button, Card, Text, useTheme } from '@/ui';
 import { Chips } from '../explore/Chips';
-import { eventIcon, matchState, useLeague, useLeagues, useMatchDetail, useTeam } from './clubs';
+import { eventIcon, failedParts, leagueEmptyKind, leagueTabs, matchState, useLeague, useLeagues, useMatchDetail, useTeam, type LeagueTab } from './clubs';
 import { Answer, Crest, DetailFrame, Empty, LinkRow, MatchList, Panel, SectionTitle, Tables, openLeague, openTeam, useLocale } from './clubsParts';
 
 /** The followed leagues' slugs, so a competition opens its page only when there is one. */
@@ -14,46 +14,80 @@ function useFollowed() {
 
 /* ------------------------------- League ------------------------------- */
 
-type LeagueTab = 'table' | 'fixtures' | 'results' | 'teams';
-
 export function LeagueScreen({ slug }: { slug: string }) {
   const t = useTheme();
   const { tr } = useLocale();
-  const q = useLeague(slug);
-  const [tab, setTab] = useState<LeagueTab>('table');
+  const [season, setSeason] = useState<string | null>(null);
+  const q = useLeague(slug, season);
+  const [picked, setPicked] = useState<LeagueTab | null>(null);
   const name = q.data && q.data.available ? q.data.league.name : tr('clubs.league');
   return (
     <DetailFrame title={name} onRefresh={q.refetch} testID="clubs-league-screen">
       <Answer q={q}>
-        {(d) => (
-          <View style={{ gap: t.space[3] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-              <Crest uri={d.league.logo} size={48} />
-              <View style={{ flex: 1 }}>
-                <Text variant="heading" weight="bold">{d.league.name}</Text>
-                {d.league.seasonLabel ?? d.league.season ? <Text tone="muted">{tr('clubs.season', { season: String(d.league.seasonLabel ?? d.league.season) })}</Text> : null}
+        {(d) => {
+          const tabs = leagueTabs(d);
+          const tab = picked && tabs.includes(picked) ? picked : tabs[0] ?? null;
+          const shown = d.season ?? d.league.seasonLabel ?? (d.league.season ? String(d.league.season) : null);
+          const seasons = (d.seasons ?? []).slice(0, 10);
+          const emptyKind = leagueEmptyKind(d);
+          const failed = failedParts(d);
+          return (
+            <View style={{ gap: t.space[3] }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
+                <Crest uri={d.league.logo} size={48} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="heading" weight="bold">{d.league.name}</Text>
+                  {shown ? <Text tone="muted" testID="clubs-league-season">{tr('clubs.season', { season: shown })}</Text> : null}
+                </View>
               </View>
+              {seasons.length > 1 ? (
+                <Chips
+                  items={seasons.map((x) => ({ key: x, label: x }))}
+                  selected={shown ?? ''}
+                  onSelect={(k) => { setSeason(k); setPicked(null); }}
+                  label={tr('clubs.seasonLabel')}
+                />
+              ) : null}
+              {d.showingPrevious && d.currentSeason && shown ? <Empty text={tr('clubs.showingPrevious', { current: d.currentSeason, season: shown })} /> : null}
+              {emptyKind === 'unavailable' ? (
+                <Card>
+                  <Text>{tr('clubs.leagueUnavailable')}</Text>
+                  <Button label={tr('common.retry')} variant="secondary" onPress={() => void q.refetch()} />
+                </Card>
+              ) : null}
+              {emptyKind === 'notCovered' ? <Empty text={tr('clubs.notCovered')} /> : null}
+              {emptyKind === 'nothing' ? <Empty text={[shown ? tr('clubs.nothingForSeason', { season: shown }) : tr('clubs.nothingNoSeason'), seasons.length > 1 ? tr('clubs.tryEarlierSeason') : ''].filter(Boolean).join(' ')} /> : null}
+              {tab ? (
+                <>
+                  {tabs.length > 1 ? (
+                    <Chips items={tabs.map((k) => ({ key: k, label: tr(`clubs.leagueTab.${k}`) }))} selected={tab} onSelect={(k) => setPicked(k as LeagueTab)} label={d.league.name} />
+                  ) : (
+                    <SectionTitle>{tr(`clubs.leagueTab.${tab}`)}</SectionTitle>
+                  )}
+                  {failed.length ? (
+                    <Card>
+                      <Text tone="muted">{tr('clubs.someUnavailable', { parts: failed.map((k) => tr(`clubs.leagueTab.${k}`)).join(', ') })}</Text>
+                      <Button label={tr('common.retry')} variant="secondary" onPress={() => void q.refetch()} />
+                    </Card>
+                  ) : null}
+                  {tab === 'table' ? <Tables groups={d.standings} empty={tr('clubs.noTable')} /> : null}
+                  {tab === 'fixtures' ? <MatchList items={d.upcoming} empty={tr('clubs.noUpcoming')} grouped={false} showDate /> : null}
+                  {tab === 'results' ? <MatchList items={d.results} empty={tr('clubs.noResultsYet')} grouped={false} showDate /> : null}
+                  {tab === 'teams' ? (
+                    <View style={{ gap: t.space[2] }}>
+                      {d.teamsSource === 'table' || d.teamsSource === 'fixtures' ? (
+                        <Text variant="caption" tone="muted">{tr(d.teamsSource === 'table' ? 'clubs.teamsFromTable' : 'clubs.teamsFromFixtures')}</Text>
+                      ) : null}
+                      <Panel>
+                        {d.teams.map((x, i) => <LinkRow key={String(x.id)} first={i === 0} logo={x.logo} title={x.name} subtitle={x.country ?? null} onPress={() => openTeam(x.id)} testID="clubs-team" />)}
+                      </Panel>
+                    </View>
+                  ) : null}
+                </>
+              ) : null}
             </View>
-            <Chips
-              items={(['table', 'fixtures', 'results', 'teams'] as LeagueTab[]).map((k) => ({ key: k, label: tr(`clubs.leagueTab.${k}`) }))}
-              selected={tab}
-              onSelect={(k) => setTab(k as LeagueTab)}
-              label={d.league.name}
-            />
-            {tab === 'table' ? <Tables groups={d.standings} empty={tr('clubs.noTable')} /> : null}
-            {tab === 'fixtures' ? <MatchList items={d.upcoming} empty={tr('clubs.noUpcoming')} grouped={false} showDate /> : null}
-            {tab === 'results' ? <MatchList items={d.results} empty={tr('clubs.noResultsYet')} grouped={false} showDate /> : null}
-            {tab === 'teams' ? (
-              d.teams.length ? (
-                <Panel>
-                  {d.teams.map((x, i) => <LinkRow key={String(x.id)} first={i === 0} logo={x.logo} title={x.name} onPress={() => openTeam(x.id)} testID="clubs-team" />)}
-                </Panel>
-              ) : (
-                <Empty text={tr('clubs.noTeams')} />
-              )
-            ) : null}
-          </View>
-        )}
+          );
+        }}
       </Answer>
     </DetailFrame>
   );
