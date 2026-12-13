@@ -49,8 +49,6 @@
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Enhakkore Nearby uses your location, only if you turn Nearby on, to tell you when members who share your interests are close. Other members never see your exact location, only a rough distance.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Allow &quot;Always&quot; so Enhakkore Nearby can let you know about nearby members even when the app is closed. You can turn Nearby off or pause it at any time in My Account → Nearby.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to unlock Enhakkore quickly instead of typing your password.</string>
 	<key>NSCameraUsageDescription</key>
@@ -61,7 +59,6 @@
 	<string>Record voice notes in chats.</string>
 	<key>UIBackgroundModes</key>
 	<array>
-		<string>location</string>
 		<string>remote-notification</string>
 	</array>
 </dict>

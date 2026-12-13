@@ -15,8 +15,6 @@ const ROOT = path.resolve(__dirname, '..');
 const IOS_KEYS = {
   NSLocationWhenInUseUsageDescription:
     'Enhakkore Nearby uses your location, only if you turn Nearby on, to tell you when members who share your interests are close. Other members never see your exact location, only a rough distance.',
-  NSLocationAlwaysAndWhenInUseUsageDescription:
-    'Allow "Always" so Enhakkore Nearby can let you know about nearby members even when the app is closed. You can turn Nearby off or pause it at any time in My Account → Nearby.',
   NSFaceIDUsageDescription: 'Use Face ID to unlock Enhakkore quickly instead of typing your password.',
   NSCameraUsageDescription: 'Take photos for your profile, chats and recaps, and scan Enhakkore Pass codes at check-in.',
   NSPhotoLibraryUsageDescription: 'Choose photos for your profile, chats and recaps.',
@@ -32,7 +30,8 @@ function patchIos() {
     if (!xml.includes(`<key>${key}</key>`)) add += `\t<key>${key}</key>\n\t<string>${text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}</string>\n`;
   }
   if (!xml.includes('<key>UIBackgroundModes</key>')) {
-    add += '\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>location</string>\n\t\t<string>remote-notification</string>\n\t</array>\n';
+    // Background location is off for the first Nearby release, so only remote notifications.
+    add += '\t<key>UIBackgroundModes</key>\n\t<array>\n\t\t<string>remote-notification</string>\n\t</array>\n';
   }
   if (add) {
     xml = xml.replace(/<\/dict>\s*<\/plist>\s*$/, `${add}</dict>\n</plist>\n`);
@@ -44,9 +43,6 @@ function patchIos() {
 const ANDROID_PERMISSIONS = [
   'android.permission.ACCESS_COARSE_LOCATION',
   'android.permission.ACCESS_FINE_LOCATION',
-  'android.permission.ACCESS_BACKGROUND_LOCATION',
-  'android.permission.FOREGROUND_SERVICE',
-  'android.permission.FOREGROUND_SERVICE_LOCATION',
   'android.permission.POST_NOTIFICATIONS',
   'android.permission.USE_BIOMETRIC',
   'android.permission.CAMERA',
