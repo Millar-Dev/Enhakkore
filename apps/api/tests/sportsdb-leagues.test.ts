@@ -27,6 +27,23 @@ function serve(countryLeagues: { idLeague: string; strLeague: string }[]) {
   });
 }
 
+/** The country search and club search answers, with the Simba id lookup finding nothing. */
+function serveClubs(countryLeagues: { idLeague: string; strLeague: string }[], clubs: Record<string, unknown[]>) {
+  urls = [];
+  setSportsDbFetch(async (url) => {
+    const u = String(url);
+    urls.push(u);
+    if (u.includes('/all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }] });
+    if (u.includes('search_all_leagues.php?c=Tanzania')) return json({ leagues: countryLeagues });
+    if (u.includes('search_all_leagues.php')) return json({ countries: null });
+    if (u.includes('lookupteam.php')) return json({ teams: null });
+    const m = u.match(/searchteams\.php\?t=([^&]+)/);
+    if (m) return json({ teams: clubs[decodeURIComponent(m[1]!)] ?? null });
+    if (u.includes('lookupleague.php')) return json({ leagues: [{ idLeague: u.split('id=')[1], strLeague: 'X', strCurrentSeason: '2026-2027' }] });
+    return json({});
+  });
+}
+
 before(() => { process.env.THESPORTSDB_KEY = 'sdbkey'; });
 after(() => { delete process.env.THESPORTSDB_KEY; setSportsDbFetch(null); });
 
@@ -62,5 +79,29 @@ describe('finding followed leagues TheSportsDB names differently', { concurrency
     const page = await leagueOverview('tanzania-premier-league');
     assert.equal(page.upcoming.length, 1);
     assert.equal(page.upcoming[0]!.home.name, 'Simba');
+  });
+
+  test('sponsor and local names are recognised among the country\'s own leagues, women\'s and friendly cups are not', async () => {
+    serveClubs([
+      { idLeague: '5550', strLeague: 'Tanzanian Women Premier League' },
+      { idLeague: '5557', strLeague: 'Ligi Kuu Bara' },
+      { idLeague: '5559', strLeague: 'Mapinduzi Cup' },
+      { idLeague: '5558', strLeague: 'CRDB Bank Federation Cup' },
+    ], {});
+    assert.equal((await leagueInfo('tanzania-premier-league')).id, 5557);
+    assert.equal((await leagueInfo('tanzania-fa-cup')).id, 5558);
+    assert.equal((await leagueInfo('tff-championship')).id, null);
+  });
+
+  test('found through clubs searched by name when the country search has nothing', async () => {
+    serveClubs([], {
+      Simba: [
+        { idTeam: '9001', strTeam: 'Simba', strCountry: 'Uganda', strSport: 'Soccer', idLeague: '9999', strLeague: 'Ugandan League' },
+        { idTeam: '139753', strTeam: 'Simba SC', strCountry: 'Tanzania', strSport: 'Soccer', idLeague: '7001', strLeague: 'Mainland League', idLeague2: '7002', strLeague2: 'Tanzanian FA Cup' },
+      ],
+    });
+    assert.equal((await leagueInfo('tanzania-premier-league')).id, 7001);
+    assert.equal((await leagueInfo('tanzania-fa-cup')).id, 7002);
+    assert.ok(urls.some((u) => u.includes('searchteams.php?t=Simba')));
   });
 });

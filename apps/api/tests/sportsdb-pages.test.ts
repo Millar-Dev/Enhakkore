@@ -52,6 +52,8 @@ before(() => {
     // Tanzania: the fixture service fails.
     if (u.includes('eventsnextleague.php?id=5555') || u.includes('eventspastleague.php?id=5555')) return json({}, 500);
     if (u.includes('lookup_all_teams.php?id=5555')) return json({ teams: [{ idTeam: '139753', strTeam: 'Simba', strBadge: 's.png', strCountry: 'Tanzania' }] });
+    // Bundesliga: the older club list sends nothing, the newer one has the clubs.
+    if (u.includes('/list/teams/4331')) return json({ list: [{ idTeam: '61', strTeam: 'Bayern Munich', strBadge: 'b.png', strCountry: 'Germany' }] });
     if (u.includes('lookuptable.php')) return blank();
     return json({});
   });
@@ -67,6 +69,14 @@ describe('league pages show what the provider holds', { concurrency: 1 }, () => 
     assert.equal(p.teamsSource, 'official');
     assert.equal(p.teams[0]!.country, 'England');
     assert.equal(p.showingPrevious, false);
+  });
+
+  test('clubs come from the newer list when the older one sends nothing', async () => {
+    const p = await leaguePage('bundesliga');
+    assert.equal(p.teamsSource, 'official');
+    assert.equal(p.teams[0]!.name, 'Bayern Munich');
+    assert.equal(p.teams[0]!.country, 'Germany');
+    assert.equal(p.officialFrom, 'v1-empty v2');
   });
 
   test('an earlier season is read from that season\'s matches and table', async () => {

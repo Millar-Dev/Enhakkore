@@ -213,29 +213,85 @@ async function ourLeagues() {
 const COUNTRY_NAMES: Record<string, string> = { TZ: 'Tanzania', KE: 'Kenya', UG: 'Uganda', NG: 'Nigeria', ZA: 'South Africa', GB: 'England', ES: 'Spain', IT: 'Italy', DE: 'Germany', FR: 'France' };
 /** A club that plays in the league, for when the league's name is not one we recognise. */
 const ANCHOR_TEAMS: Record<string, number> = { 'tanzania-premier-league': 139753 /* Simba */ };
+/** Clubs looked up by name in each country, whose competitions point to the leagues we follow. */
+const ANCHOR_NAMES: Record<string, string[]> = { TZ: ['Simba', 'Young Africans', 'Azam'], NG: ['Enyimba', 'Rangers International'] };
+/**
+ * Looser names, used only for leagues TheSportsDB itself files under the right country (the
+ * country search, or a club from that country), so a sponsor name like "NBC Premier League"
+ * or "CRDB Bank Federation Cup" is still recognised.
+ */
+const LOOSE_NAMES: Record<string, RegExp> = {
+  'tanzania-premier-league': /premier|ligi kuu|nbc|mainland/i,
+  'tff-championship': /championship|first (league|division)|ligi ya kwanza|division one/i,
+  'tanzania-fa-cup': /fa cup|federation|crdb|azam sports|\bcup\b/i,
+  'nigeria-premier-football-league': /premier|professional|npfl/i,
+};
+const NOT_SENIOR = /women|female|u-?\d{2}|under.?\d{2}|youth|reserve|zanzibar|mapinduzi|cecafa|kagame|shield|super cup/i;
+
+interface SdbTeamLeagues { idTeam?: string; strTeam?: string; strCountry?: string | null; strSport?: string | null; [k: string]: string | null | undefined }
+/** A club's competitions as [id, name] pairs (TheSportsDB lists up to seven). */
+function teamLeagues(t: SdbTeamLeagues) {
+  const out: [number, string][] = [];
+  for (const n of ['', '2', '3', '4', '5', '6', '7']) {
+    const id = Number(t[`idLeague${n}`]);
+    if (id) out.push([id, t[`strLeague${n}`] ?? '']);
+  }
+  return out;
+}
 
 /**
  * The full league list leaves out many smaller leagues, so any followed
  * domestic league still missing is looked for among its country's leagues,
- * then, failing that, read from a club known to play in it. All answers are
- * kept for a day.
+ * then through clubs known to play in it. All answers are kept for a day, and
+ * what was found is logged so a league that stays missing can be explained.
  */
 async function findMissingLeagues(map: Map<number, string>) {
   const has = (slug: string) => [...map.values()].includes(slug);
   const missing = () => FOOTBALL_LEAGUES.filter((l) => l.country && COUNTRY_NAMES[l.country] && !has(l.slug));
+  const sought = missing().map((l) => l.slug);
+  const take = (country: string, id: number, name: string, loose: boolean) => {
+    if (!id || map.has(id) || NOT_SENIOR.test(name)) return;
+    const lg = missing().find((l) => l.country === country && (LEAGUE_NAMES[l.slug]?.test(name) || (loose && LOOSE_NAMES[l.slug]?.test(name))));
+    if (lg) map.set(id, lg.slug);
+  };
+  const log: string[] = [];
   const countries = [...new Set(missing().map((l) => l.country as string))];
   const found = await Promise.all(countries.map((c) =>
-    v1<{ countries?: { idLeague: string; strLeague: string }[] | null }>(`search_all_leagues.php?c=${encodeURIComponent(COUNTRY_NAMES[c]!)}&s=Soccer`, 86_400)
-      .then((r) => ({ c, leagues: r.countries ?? [] }), () => ({ c, leagues: [] }))));
-  for (const { c, leagues } of found) {
-    for (const l of leagues) {
-      for (const lg of missing()) if (lg.country === c && LEAGUE_NAMES[lg.slug]?.test(l.strLeague) && !map.has(Number(l.idLeague))) map.set(Number(l.idLeague), lg.slug);
-    }
-  }
+    v1<{ countries?: { idLeague: string; strLeague: string }[] | null; leagues?: { idLeague: string; strLeague: string }[] | null }>(`search_all_leagues.php?c=${encodeURIComponent(COUNTRY_NAMES[c]!)}&s=Soccer`, 86_400)
+      .then((r) => ({ c, leagues: r.countries ?? r.leagues ?? [], failed: false }), () => ({ c, leagues: [] as { idLeague: string; strLeague: string }[], failed: true }))));
+  // Strict names first across every country, then the looser ones.
+  for (const loose of [false, true]) for (const { c, leagues } of found) for (const l of leagues) take(c, Number(l.idLeague), l.strLeague, loose);
+  for (const { c, leagues, failed } of found) log.push(`${c} country search: ${failed ? 'failed' : leagues.length ? leagues.map((l) => `${l.strLeague}#${l.idLeague}`).join(', ') : 'no leagues'}`);
+
   const anchors = Object.entries(ANCHOR_TEAMS).filter(([slug]) => !has(slug));
   const teams = await Promise.all(anchors.map(([slug, team]) =>
-    v1<{ teams?: { idLeague?: string | null }[] | null }>(`lookupteam.php?id=${team}`, 86_400).then((r) => ({ slug, id: Number(r.teams?.[0]?.idLeague) }), () => ({ slug, id: 0 }))));
-  for (const { slug, id } of teams) if (id && !map.has(id)) map.set(id, slug);
+    v1<{ teams?: SdbTeamLeagues[] | null }>(`lookupteam.php?id=${team}`, 86_400).then((r) => ({ slug, team, row: r.teams?.[0] ?? null }), () => ({ slug, team, row: null }))));
+  for (const { slug, team, row } of teams) {
+    const id = Number(row?.idLeague);
+    log.push(`club #${team}: ${row ? `${row.strTeam} (${row.strCountry ?? '?'}) ${teamLeagues(row).map(([i, n]) => `${n}#${i}`).join(', ') || 'no leagues'}` : 'not found'}`);
+    if (id && !map.has(id) && !has(slug)) map.set(id, slug);
+    if (row) for (const [i, n] of teamLeagues(row)) take(FOOTBALL_LEAGUES.find((l) => l.slug === slug)?.country ?? '', i, n, true);
+  }
+
+  // Clubs by name in the countries that still miss a league.
+  const still = [...new Set(missing().map((l) => l.country as string))].filter((c) => ANCHOR_NAMES[c]);
+  const named = await Promise.all(still.flatMap((c) => ANCHOR_NAMES[c]!.map((name) =>
+    v1<{ teams?: SdbTeamLeagues[] | null }>(`searchteams.php?t=${encodeURIComponent(name)}`, 86_400)
+      .then((r) => ({ c, name, rows: (r.teams ?? []).filter((t) => t.strCountry === COUNTRY_NAMES[c] && (!t.strSport || t.strSport === 'Soccer')) }), () => ({ c, name, rows: [] as SdbTeamLeagues[] })))));
+  for (const { c, name, rows } of named) {
+    log.push(`club "${name}" in ${c}: ${rows.length ? rows.map((t) => `${t.strTeam}#${t.idTeam} ${teamLeagues(t).map(([i, n]) => `${n}#${i}`).join(', ') || 'no leagues'}`).join('; ') : 'not found'}`);
+    for (const t of rows) {
+      const lg = teamLeagues(t);
+      // A club's main competition is its domestic league, whatever it is called.
+      const top = missing().find((l) => l.country === c && l.level === 'DOMESTIC' && LOOSE_NAMES[l.slug] && /premier|professional/i.test(l.name));
+      if (top && lg[0] && !map.has(lg[0][0]) && !NOT_SENIOR.test(lg[0][1])) map.set(lg[0][0], top.slug);
+      for (const [i, n] of lg) take(c, i, n, true);
+    }
+  }
+  if (log.length) {
+    const mapped = sought.map((slug) => `${slug}=${idOf(map, slug) ?? 'none'}`);
+    console.log(`[sports-discovery] ${log.join(' | ')} || ${mapped.join(' ')}`);
+  }
 }
 const idOf = (map: Map<number, string>, slug: string) => [...map.entries()].find(([, s]) => s === slug)?.[0] ?? null;
 
@@ -399,6 +455,7 @@ async function seasonsOf(id: number) {
   return [...new Set((r.seasons ?? []).map((x) => x.strSeason).filter((x) => SEASON_RE.test(x)))].sort((a, b) => b.localeCompare(a));
 }
 
+type TeamListRow = { idTeam: string; strTeam: string; strBadge?: string | null; strCountry?: string | null };
 /** Clubs in a competition without duplicates, from whichever source has them. */
 function uniqueTeams(list: LeagueTeam[]) {
   const seen = new Map<number, LeagueTeam>();
@@ -414,6 +471,7 @@ async function seasonPage(id: number, name: string, season: string, current: boo
   let fixturesState: { ok: boolean };
   let official: LeagueTeam[] = [];
   let officialState: { ok: boolean } = { ok: true };
+  let officialFrom = 'n/a';
   if (current) {
     const [next, past, teams] = await Promise.all([
       settle(v1<{ events?: SdbEvent[] | null }>(`eventsnextleague.php?id=${id}`, 600)),
@@ -423,8 +481,17 @@ async function seasonPage(id: number, name: string, season: string, current: boo
     upcoming = next.ok ? (next.value.events ?? []).map((e) => eventToFixture(e)) : [];
     results = past.ok ? (past.value.events ?? []).map((e) => eventToFixture(e)) : [];
     fixturesState = { ok: next.ok && past.ok };
-    officialState = teams;
     if (teams.ok) official = (teams.value.teams ?? []).map((t) => ({ id: Number(t.idTeam), name: t.strTeam, logo: t.strBadge ?? '', country: t.strCountry || null }));
+    officialState = teams;
+    officialFrom = teams.ok ? (official.length ? 'v1' : 'v1-empty') : 'v1-failed';
+    if (!official.length) {
+      // The newer list endpoint, for when the older one sends nothing.
+      const listed = await settle(v2<{ list?: TeamListRow[] | null; teams?: TeamListRow[] | null }>(`list/teams/${id}`, 86_400));
+      const rows = listed.ok ? listed.value.list ?? listed.value.teams ?? [] : [];
+      official = rows.map((t) => ({ id: Number(t.idTeam), name: t.strTeam, logo: t.strBadge ?? '', country: t.strCountry || null }));
+      officialFrom += listed.ok ? (official.length ? ' v2' : ' v2-empty') : ' v2-failed';
+      if (listed.ok) officialState = listed;
+    }
   } else {
     // Earlier seasons: the whole season's matches (past seasons rarely change, so kept a day).
     const all = await settle(v1<{ events?: SdbEvent[] | null }>(`eventsseason.php?id=${id}&s=${encodeURIComponent(season)}`, 86_400));
@@ -456,7 +523,7 @@ async function seasonPage(id: number, name: string, season: string, current: boo
     results: stateOf(fixturesState, results.length),
     teams: teams.length ? 'ok' as PartState : !officialState.ok || !table.ok || !fixturesState.ok ? 'error' as PartState : 'empty' as PartState,
   };
-  return { season, upcoming, results, standings, teams, teamsSource, sections };
+  return { season, upcoming, results, standings, teams, teamsSource, sections, officialFrom };
 }
 
 /**
@@ -468,13 +535,13 @@ async function seasonPage(id: number, name: string, season: string, current: boo
 export async function leaguePage(slug: string, wanted?: string | null) {
   const info = await leagueInfo(slug);
   const none = { table: 'empty', fixtures: 'empty', results: 'empty', teams: 'empty' } as Record<string, PartState>;
-  if (!info.id) return { league: info, covered: false, season: null as string | null, currentSeason: null as string | null, seasons: [] as string[], showingPrevious: false, upcoming: [] as Fixture[], results: [] as Fixture[], standings: [] as { name: string; rows: StandingRow[] }[], teams: [] as LeagueTeam[], teamsSource: null as TeamsSource, sections: none };
+  if (!info.id) return { league: info, covered: false, season: null as string | null, currentSeason: null as string | null, seasons: [] as string[], showingPrevious: false, upcoming: [] as Fixture[], results: [] as Fixture[], standings: [] as { name: string; rows: StandingRow[] }[], teams: [] as LeagueTeam[], teamsSource: null as TeamsSource, sections: none, officialFrom: 'n/a' };
   const seasonsR = await settle(seasonsOf(info.id));
   const seasons = seasonsR.ok ? seasonsR.value : [];
   const currentSeason = info.seasonLabel ?? seasons[0] ?? null;
   const asked = wanted && SEASON_RE.test(wanted) ? wanted : null;
   const season = asked ?? currentSeason;
-  if (!season) return { league: info, covered: true, season: null, currentSeason, seasons, showingPrevious: false, upcoming: [], results: [], standings: [], teams: [], teamsSource: null, sections: none };
+  if (!season) return { league: info, covered: true, season: null, currentSeason, seasons, showingPrevious: false, upcoming: [], results: [], standings: [], teams: [], teamsSource: null, sections: none, officialFrom: 'n/a' };
   let page = await seasonPage(info.id, info.name, season, season === info.seasonLabel);
   let showingPrevious = false;
   const empty = (x: typeof page) => Object.values(x.sections).every((v) => v === 'empty');
@@ -507,7 +574,7 @@ export async function auditCoverage(gapMs = 8_000) {
       const parts = Object.values(s);
       const kind: Coverage = !p.covered || parts.every((v) => v === 'empty') ? 'none' : parts.every((v) => v === 'ok') ? 'complete' : parts.some((v) => v === 'ok') ? 'partial' : 'error';
       coverage.set(l.slug, { coverage: kind, season: p.season });
-      console.log(`[sports-coverage] ${l.slug} ${kind} id=${p.league.id ?? 'none'} season=${p.season ?? 'none'}${p.showingPrevious ? ' (previous; current ' + p.currentSeason + ' empty)' : ''} seasons=${p.seasons.length} table=${s.table}:${p.standings.reduce((n, g) => n + g.rows.length, 0)} fixtures=${s.fixtures}:${p.upcoming.length} results=${s.results}:${p.results.length} teams=${s.teams}:${p.teams.length}${p.teamsSource ? '/' + p.teamsSource : ''}`);
+      console.log(`[sports-coverage] ${l.slug} ${kind} id=${p.league.id ?? 'none'} season=${p.season ?? 'none'}${p.showingPrevious ? ' (previous; current ' + p.currentSeason + ' empty)' : ''} seasons=${p.seasons.length} table=${s.table}:${p.standings.reduce((n, g) => n + g.rows.length, 0)} fixtures=${s.fixtures}:${p.upcoming.length} results=${s.results}:${p.results.length} teams=${s.teams}:${p.teams.length}${p.teamsSource ? '/' + p.teamsSource : ''} official=${p.officialFrom}`);
     } catch (error) {
       coverage.set(l.slug, { coverage: 'error', season: null });
       console.log(`[sports-coverage] ${l.slug} error ${(error as Error).message}`);
