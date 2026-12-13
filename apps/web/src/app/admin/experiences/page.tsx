@@ -85,7 +85,7 @@ function Communities() {
               {rows.map((c) => (
                 <tr key={c.id}>
                   <td className="py-2 font-semibold"><Link href={`/experiences/communities/${c.slug}`} className="underline">{c.name}</Link>{c.official ? ' ✓' : ''}</td>
-                  <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
+                  <td>{c.category ?? '—'}</td><td>{c.region ?? c.country ?? '—'}</td><td>{c.members}</td>{!parent && <td>{c.groups ? <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => setParent(c)}>{c.groups}</button> : 0}</td>}<td>{c.status}</td>
                   <td className="flex flex-wrap gap-1 py-2">
                     <button type="button" onClick={() => void appoint(c)} className="chip">Appoint</button>
                     <button type="button" onClick={async () => { const summary = (await askText(`Short description of ${c.name} (shown on cards):`, c.summary ?? '')); if (summary === null) return; const description = (await askText('Full description (About):', c.description ?? '')); if (description === null) return; try { await api.post(`/cc/xp/communities/${c.slug}/details`, { summary, description }); setMsg('Description saved.'); } catch (e) { setMsg(e instanceof ApiError ? e.message : 'Failed.'); } }} className="chip">Description</button>
@@ -261,7 +261,7 @@ function Activities() {
         <ul className="mt-3 divide-y divide-line text-sm">
           {rows.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span><Link href={`/activities/${a.slug}`} className="font-semibold underline">{a.title}</Link> <span className="text-ink-muted">· {a.category ?? '—'}{a.group ? ` · ${a.group}` : ''} · {a.startsAt ? new Date(a.startsAt).toLocaleDateString() : 'no date'} · {a.joined} joined · {a.status}</span>{a.featured && <span className="ml-1 rounded-full bg-[#E31C5F] px-2 text-xs font-bold text-white">Featured</span>}</span>
+              <span><Link href={`/activities/${a.slug}`} className="font-semibold underline">{a.title}</Link> <span className="text-ink-muted">· {a.category ?? '—'}{a.group ? ` · ${a.group}` : ''} · {a.startsAt ? new Date(a.startsAt).toLocaleDateString() : 'no date'} · {a.joined} joined · {a.status}</span>{a.featured && <span className="ml-1 rounded-full bg-[#d4b07a] px-2 text-xs font-bold text-[#0b0d14]">Featured</span>}</span>
               <button type="button" onClick={() => void toggle(a)} className="chip">{a.featured ? 'Unfeature' : 'Feature'}</button>
             </li>
           ))}

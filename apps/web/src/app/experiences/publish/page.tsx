@@ -28,7 +28,7 @@ export default async function PublishPage() {
               <li>Once approved it is published, and you can approve participants from My account → Hosting.</li>
             </ol>
           </div>
-          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] font-bold text-white">
+          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] font-bold text-white">
             <SocialIcon platform="whatsapp" size={18} /> Prefer WhatsApp? Host an activity
           </a>
           <p className="text-xs text-ink-muted">Read the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> first.</p>

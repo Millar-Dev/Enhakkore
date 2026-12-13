@@ -41,12 +41,12 @@ export default function DeleteAccountPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <div className="mx-auto max-w-lg" data-testid="delete-account">
-        <h1 className="text-2xl font-black italic text-[#E31C5F]">Delete my account</h1>
+        <h1 className="text-2xl font-black italic text-[#8a6630]">Delete my account</h1>
         {done ? (
-          <p className="mt-4 rounded-2xl bg-[#ffe3ee] p-4 text-sm font-semibold text-[#8a0f3a]" role="status" data-testid="delete-account-done">Your account has been deleted. Thank you for being part of Enhakkore.</p>
+          <p className="mt-4 rounded-2xl bg-[#f6ecd6] p-4 text-sm font-semibold text-[#6b4f24]" role="status" data-testid="delete-account-done">Your account has been deleted. Thank you for being part of Enhakkore.</p>
         ) : (
           <>
-            <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-[#333] shadow-[0_8px_24px_-16px_rgba(227,28,95,0.45)]">
+            <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-[#333] shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]">
               <p className="font-bold">This cannot be undone. Straight away we erase:</p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>your name, username, email, photo, cover, phone, bio and birthday</li>
@@ -62,14 +62,14 @@ export default function DeleteAccountPage() {
             </div>
 
             <label className="mt-5 block text-sm font-bold" htmlFor="del-password">Your password</label>
-            <input id="del-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f1c9d7] bg-white px-4 text-base outline-none focus:border-[#ff2d78]" />
+            <input id="del-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base outline-none focus:border-[#d4b07a]" />
             <label className="mt-4 block text-sm font-bold" htmlFor="del-confirm">Type DELETE to confirm</label>
-            <input id="del-confirm" autoCapitalize="characters" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f1c9d7] bg-white px-4 text-base uppercase outline-none focus:border-[#ff2d78]" />
+            <input id="del-confirm" autoCapitalize="characters" autoComplete="off" value={confirm} onChange={(e) => setConfirm(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base uppercase outline-none focus:border-[#d4b07a]" />
             {error && <p className="mt-3 text-sm font-semibold text-danger" role="alert" data-testid="delete-account-error">{error}</p>}
-            <button type="button" disabled={!ready || busy} onClick={remove} className="mt-5 h-12 w-full rounded-full bg-[#d6203d] text-sm font-bold text-white disabled:opacity-40" data-testid="delete-account-submit">
+            <button type="button" disabled={!ready || busy} onClick={remove} className="mt-5 h-12 w-full rounded-full bg-[#b42318] text-sm font-bold text-white disabled:opacity-40" data-testid="delete-account-submit">
               {busy ? 'Deleting…' : 'Delete my account for good'}
             </button>
-            <Link href="/account" className="mt-3 block text-center text-sm font-semibold text-[#E31C5F]">Keep my account</Link>
+            <Link href="/account" className="mt-3 block text-center text-sm font-semibold text-[#8a6630]">Keep my account</Link>
           </>
         )}
       </div>

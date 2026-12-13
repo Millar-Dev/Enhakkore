@@ -38,7 +38,7 @@ export default function HostingPage() {
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Activities you host">
-      {notice && <p className="mb-4 rounded-lg bg-[#fdf4e3] p-3 text-sm text-warning">{notice}</p>}
+      {notice && <p className="mb-4 rounded-lg bg-[#fbf6ec] p-3 text-sm text-warning">{notice}</p>}
       {rows === null ? <p className="text-ink-muted">Loading…</p> : rows.length === 0 ? (
         <div className="rounded-xl bg-[color:var(--color-cream)] p-8 text-center">
           <p className="font-display text-2xl text-acacia-700">You are not hosting anything yet</p>

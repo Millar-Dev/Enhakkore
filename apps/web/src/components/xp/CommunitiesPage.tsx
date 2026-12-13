@@ -31,9 +31,9 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
   return (
     <PublicShell footer={false} bottomBar="always">
-      <div className="min-h-[70svh] bg-white text-[#222]">
+      <div className="min-h-[70svh] bg-white text-[#0b0e16]">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
-          <nav aria-label="Breadcrumb" className="mb-2 text-sm"><Link href={c ? `/experiences/${sectionKey!.toLowerCase()}` : '/experiences'} className="inline-flex min-h-10 items-center font-semibold text-[#717171]">← {c ? c.label : 'Experiences'}</Link></nav>
+          <nav aria-label="Breadcrumb" className="mb-2 text-sm"><Link href={c ? `/experiences/${sectionKey!.toLowerCase()}` : '/experiences'} className="inline-flex min-h-10 items-center font-semibold text-[#5d6474]">← {c ? c.label : 'Experiences'}</Link></nav>
           <XpIntro section={sectionKey} kicker="Communities" title={title} blurb="Join your country’s community, then the group for your area — or start a new group. Communities are run by Enhakkore.">
             <XpSearch
               action={base}
@@ -88,7 +88,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
           <section className="mt-8">
             <h2 className="mb-1 flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>🏅</span>{params.q ? `Results for “${params.q}”` : chosen ? `${chosen.name} communities` : 'Official Communities'}</h2>
-            <p className="mb-3 text-sm text-[#717171]">Enhakkore-managed national communities{country ? '' : ''}. Join one, then pick the group for your area.</p>
+            <p className="mb-3 text-sm text-[#5d6474]">Enhakkore-managed national communities{country ? '' : ''}. Join one, then pick the group for your area.</p>
             {data.items.length ? (
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
             ) : (
@@ -113,9 +113,9 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
           <DiscoverMore
             items={[
-              { href: '/experiences/discover?near=1', title: 'Nearby', body: 'Groups and activities near you', icon: '📍', tone: 'bg-[#fff0f4]' },
-              { href: '/chats?tab=groups', title: 'My groups', body: 'Communities you joined are in Chats', icon: '💬', tone: 'bg-[#eef5ff]' },
-              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Request a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-[#ecfbf1]' },
+              { href: '/experiences/discover?near=1', title: 'Nearby', body: 'Groups and activities near you', icon: '📍', tone: 'bg-[#fbf6ec]' },
+              { href: '/chats?tab=groups', title: 'My groups', body: 'Communities you joined are in Chats', icon: '💬', tone: 'bg-[#fbf6ec]' },
+              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Request a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-[#eaf5ef]' },
             ]}
           />
         </div>

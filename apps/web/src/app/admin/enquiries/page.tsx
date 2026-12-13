@@ -34,7 +34,7 @@ export default function EnquiriesPage() {
   const notice: Record<string, { text: string; tone: string }> = {
     SENT: { text: 'WhatsApp notice sent', tone: 'bg-safari-50 text-safari-700' },
     FAILED: { text: 'WhatsApp notice failed', tone: 'bg-danger-soft text-danger' },
-    NOT_CONFIGURED: { text: 'Automatic WhatsApp not set up', tone: 'bg-[#fdf4e3] text-warning' },
+    NOT_CONFIGURED: { text: 'Automatic WhatsApp not set up', tone: 'bg-[#fbf6ec] text-warning' },
   };
   const { data, reload } = useApi<{ items: any[]; statusCounts: Record<string, number> }>(`/cc/enquiries?pageSize=100${status ? `&status=${status}` : ''}${type ? `&type=${type}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const [open, setOpen] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export default function EnquiriesPage() {
                   </span>
                 </button>
                 {open === item.id && (
-                  <div className="mt-3 grid gap-3 rounded-xl bg-[#faf8f3] p-4 text-sm">
+                  <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-4 text-sm">
                     <p className="whitespace-pre-line">{item.message}</p>
                     <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                       {item.phone && <div><dt className="text-ink-muted">Phone</dt><dd className="font-semibold">{item.phone}</dd></div>}
@@ -106,9 +106,9 @@ export default function EnquiriesPage() {
                       {item.email && <a className={btn.secondary} href={`mailto:${item.email}?subject=${encodeURIComponent(`Your Enhakkore enquiry ${item.reference}`)}`}>Email</a>}
                     </div>
                     {(item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
-                      <div className="rounded-lg border border-[#ecd9a8] bg-[#fbf6ec] p-3 text-xs text-ink-soft">
+                      <div className="rounded-lg border border-[#d4b07a] bg-[#fbf6ec] p-3 text-xs text-ink-soft">
                         The team was not notified automatically{item.notifyError ? ` (${item.notifyError})` : ''}. The enquiry is safe here — follow it up from this screen.
-                        <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222] ml-2" onClick={() => retry(item.id)}>Try the automatic notice again</button>
+                        <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-2" onClick={() => retry(item.id)}>Try the automatic notice again</button>
                       </div>
                     )}
                     {PENDING.includes(item.status) && (

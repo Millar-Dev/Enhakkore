@@ -121,7 +121,7 @@ export default function NearbyPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Enhakkore Nearby">
       <div className="grid max-w-2xl gap-6">
-        {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-[#eaf6ee] text-[#1d6b3a]' : 'bg-[#fdecec] text-danger'}`}>{message.text}</p>}
+        {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-[#f7f4ee] text-[#1a6340]' : 'bg-[#fdf0ee] text-danger'}`}>{message.text}</p>}
 
         {state && !state.config.enabled && (
           <p className="rounded-xl bg-sand p-4 text-sm text-ink-soft">Enhakkore Nearby is switched off on Enhakkore right now. Your settings are kept.</p>
@@ -163,7 +163,7 @@ export default function NearbyPage() {
             )}
 
             {on && denied && (
-              <div className="mt-4 rounded-xl border border-[#e2c47a] bg-[#fff8e6] p-4 text-sm text-ink-soft" data-testid="nearby-denied">
+              <div className="mt-4 rounded-xl border border-[#d4b07a] bg-[#fbf6ec] p-4 text-sm text-ink-soft" data-testid="nearby-denied">
                 <p><strong>Location permission required.</strong> Your browser is not allowing Enhakkore to read your location, so Nearby cannot find anyone. We will not ask again on our own.</p>
                 <ul className="mt-2 grid gap-1">
                   <li>• <strong>Android (Chrome):</strong> tap the icon left of the address → Permissions → Location → Allow.</li>

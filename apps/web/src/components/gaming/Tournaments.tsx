@@ -80,7 +80,7 @@ export function TournamentDiscover() {
           {items.map((t) => (
             <li key={t.slug}>
               <Link href={`/experiences/gaming/${t.slug}`} className="card-lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
-                <span className="relative block aspect-[16/9] bg-[linear-gradient(135deg,#0b1230,#2a0b3a)]">
+                <span className="relative block aspect-[16/9] bg-[linear-gradient(135deg,#111521,#111521)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {t.coverImage && <img src={t.coverImage} alt="" className="h-full w-full object-cover" loading="lazy" />}
                   <span className="absolute left-3 top-3 rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase text-acacia-700">{CATEGORY[t.category]?.replace(' Tournament', '') ?? t.category}</span>
@@ -275,7 +275,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
       <h2 className="text-h3">Fixtures & results</h2>
       {message && <p role="status" className="mt-2 rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
       {data.canManage && (
-        <div className="mt-3 flex flex-wrap gap-2 rounded-2xl border border-clay-400/60 bg-[#fff8e6] p-3 text-sm">
+        <div className="mt-3 flex flex-wrap gap-2 rounded-2xl border border-clay-400/60 bg-[#fbf6ec] p-3 text-sm">
           <span className="w-full font-semibold">Organiser tools</span>
           <button type="button" onClick={generate} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">{data.matches.length ? 'Make fixtures again' : 'Make the fixtures'}</button>
           <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_CLOSED' }), 'Registration closed.')} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Close registration</button>
@@ -291,7 +291,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
                 <thead className="bg-sand text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="p-2">#</th><th className="p-2">Team</th><th className="p-2">P</th><th className="p-2">W</th><th className="p-2">D</th><th className="p-2">L</th><th className="p-2">GD</th><th className="p-2">Pts</th></tr></thead>
                 <tbody>
                   {data.standings.map((row, index) => (
-                    <tr key={row.entryId} className={`border-t border-line ${data.myEntryIds.includes(row.entryId) ? 'bg-[#fff8e6] font-semibold' : ''}`}><td className="p-2">{index + 1}</td><td className="p-2">{row.name}</td><td className="p-2">{row.played}</td><td className="p-2">{row.won}</td><td className="p-2">{row.drawn}</td><td className="p-2">{row.lost}</td><td className="p-2">{row.difference}</td><td className="p-2 font-bold">{row.points}</td></tr>
+                    <tr key={row.entryId} className={`border-t border-line ${data.myEntryIds.includes(row.entryId) ? 'bg-[#fbf6ec] font-semibold' : ''}`}><td className="p-2">{index + 1}</td><td className="p-2">{row.name}</td><td className="p-2">{row.played}</td><td className="p-2">{row.won}</td><td className="p-2">{row.drawn}</td><td className="p-2">{row.lost}</td><td className="p-2">{row.difference}</td><td className="p-2 font-bold">{row.points}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -401,10 +401,10 @@ export function TournamentChat({ tournamentId, slug }: { tournamentId: string; s
   return (
     <div className="zone-card p-4">
       <p className="text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-zone-pink">Lobby</p>
-      <p className="font-zone text-xl font-bold uppercase tracking-wide text-white">Players&apos; chat</p>
+      <p className="text-xl font-bold uppercase tracking-wide text-white">Players&apos; chat</p>
       <p className="mt-1 text-sm text-white/70">Meet the other players and the organiser: agree match times, share room IDs and get updates.</p>
       {status === 'authenticated' ? (
-        <button type="button" disabled={busy} onClick={() => void open()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 font-zone text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(0,240,255,.45)] disabled:opacity-60">💬 {busy ? 'Opening…' : 'Open players’ chat'}</button>
+        <button type="button" disabled={busy} onClick={() => void open()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(212,176,122,.45)] disabled:opacity-60">💬 {busy ? 'Opening…' : 'Open players’ chat'}</button>
       ) : (
         <Link href={`/signin?next=/experiences/gaming/${slug}`} className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-zone-cyan/60 px-5 text-sm font-semibold text-white">Sign in to chat</Link>
       )}

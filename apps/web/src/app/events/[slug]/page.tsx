@@ -83,7 +83,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
                 <p className="text-sm text-ink-muted">{item.status === 'SOLD_OUT' ? 'Sold out.' : 'No registration needed — or ask us for details.'}</p>
               )}
             </div>
-            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
               <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
             </a>
             <div className="mt-4"><ReportButton targetType="EVENT" targetId={item.id} /></div>
@@ -99,7 +99,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             {tickets.length && tickets.some((ticket) => ticket.price > 0) ? 'Get tickets' : 'Register now (free)'}
           </a>
         ) : null}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

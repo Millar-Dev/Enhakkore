@@ -73,11 +73,11 @@ export function ForgotPasswordForm() {
       <>
         <AuthTitle title="Forgot password?" subtitle="Enter the email you signed up with. We’ll send you a 6-digit code to choose a new password." />
         <form onSubmit={send} className="space-y-4" noValidate>
-          {error && <p role="alert" className="rounded-xl bg-[#fce8e6] px-4 py-3 text-[0.875rem] text-[#a50e0e]">{error}</p>}
+          {error && <p role="alert" className="rounded-xl bg-[#fdf0ee] px-4 py-3 text-[0.875rem] text-[#b42318]">{error}</p>}
           <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} placeholder="you@example.com" />
           <button type="submit" disabled={busy || !email.trim()} className={AUTH_PRIMARY}>{busy ? 'Sending…' : 'Send code'}</button>
         </form>
-        <p className="mt-5 text-center text-[0.875rem] text-[#5f6368]">Remembered it? <Link href="/signin" className={AUTH_LINK}>Back to sign in</Link></p>
+        <p className="mt-5 text-center text-[0.875rem] text-[#5d6474]">Remembered it? <Link href="/signin" className={AUTH_LINK}>Back to sign in</Link></p>
       </>
     );
   }
@@ -86,12 +86,12 @@ export function ForgotPasswordForm() {
     <>
       <AuthTitle title="Enter your code" subtitle={sentNote ?? undefined} />
       {!emailConnected && (
-        <p role="status" className="mb-4 rounded-xl bg-[#fef7e0] px-4 py-3 text-[0.875rem] text-[#7a5900]">
+        <p role="status" className="mb-4 rounded-xl bg-[#fbf6ec] px-4 py-3 text-[0.875rem] text-[#6b4f24]">
           Emails are not switched on for Enhakkore yet, so no code can arrive right now. Please <Link href="/contact" className="font-semibold underline">contact the team</Link> — they can send you a secure link to set a new password.
         </p>
       )}
       <form onSubmit={reset} method="post" action="#" className="space-y-4" noValidate>
-        {error && <p role="alert" className="rounded-xl bg-[#fce8e6] px-4 py-3 text-[0.875rem] text-[#a50e0e]">{error}</p>}
+        {error && <p role="alert" className="rounded-xl bg-[#fdf0ee] px-4 py-3 text-[0.875rem] text-[#b42318]">{error}</p>}
         {/* Hidden username field so the browser saves the new password against the right account. */}
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
         <AuthField label="6-digit code" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} error={fields.code} placeholder="123456" className="tracking-[0.4em]" />
@@ -112,7 +112,7 @@ export function ForgotPasswordForm() {
       </form>
       <div className="mt-5 grid gap-2">
         <button type="button" disabled={busy} onClick={() => void send()} className={AUTH_SECONDARY}>Send a new code</button>
-        <p className="text-center text-[0.8125rem] text-[#5f6368]">Nothing arrived? Check spam, and that it’s the address you signed up with. A new code can be sent after a minute; only the newest one works. <button type="button" onClick={() => { setStep('email'); setCode(''); }} className="font-semibold text-[#0b57d0] underline">Use another email</button></p>
+        <p className="text-center text-[0.8125rem] text-[#5d6474]">Nothing arrived? Check spam, and that it’s the address you signed up with. A new code can be sent after a minute; only the newest one works. <button type="button" onClick={() => { setStep('email'); setCode(''); }} className="font-semibold text-[#8a6630] underline">Use another email</button></p>
       </div>
     </>
   );

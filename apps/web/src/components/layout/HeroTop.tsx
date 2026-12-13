@@ -56,7 +56,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
   const current = slides[Math.min(index, count - 1)];
 
   return (
-    <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#1a0f12] md:h-[30rem]" data-testid={testId}>
+    <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#07090f] md:h-[30rem]" data-testid={testId}>
       {slides.map((slide, i) => (
         <span key={slide.src} aria-hidden={i !== index} className={`absolute inset-y-0 left-0 transition-opacity duration-1000 ${slide.shiftRight ? 'w-[140%] md:w-full' : 'w-full'} ${i === index ? 'opacity-100' : 'opacity-0'}`}>
           {/* Resized for the screen and served as AVIF/WebP; the first photo loads before anything else. */}
@@ -76,16 +76,16 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       {/* Shade for the header and the headline, then a pink glow fading into the page. */}
       <span className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-transparent" aria-hidden />
       <span className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/25 to-transparent" aria-hidden />
-      <span className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white via-[#ff2d78]/25 to-transparent" aria-hidden />
-      <span className="absolute -bottom-10 -left-10 h-28 w-44 rounded-full bg-[#ff2d78]/45 blur-3xl" aria-hidden />
-      <span className="absolute -bottom-10 -right-10 h-28 w-44 rounded-full bg-[#ff2d78]/45 blur-3xl" aria-hidden />
+      <span className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white via-[#d4b07a]/25 to-transparent" aria-hidden />
+      <span className="absolute -bottom-10 -left-10 h-28 w-44 rounded-full bg-[#d4b07a]/45 blur-3xl" aria-hidden />
+      <span className="absolute -bottom-10 -right-10 h-28 w-44 rounded-full bg-[#d4b07a]/45 blur-3xl" aria-hidden />
 
       <AppBar hero brand={brand} title={title} />
 
       <div className="absolute inset-x-0 bottom-16 mx-auto max-w-5xl px-5">
         <h2 className="max-w-[18ch] text-[2.45rem] font-black italic leading-[1.02] tracking-tight text-white drop-shadow-[0_3px_10px_rgba(0,0,0,0.45)] sm:text-[3rem]" data-testid="hero-headline">
           {lead}
-          <span className="block bg-gradient-to-r from-[#ffb03a] via-[#ff7a3d] to-[#ff2d78] bg-clip-text pr-2 text-transparent">in {place}</span>
+          <span className="block bg-gradient-to-r from-[#e3c891] via-[#d4b07a] to-[#b38a52] bg-clip-text pr-2 text-transparent">in {place}</span>
         </h2>
         <p className="mt-3 text-[1.05rem] font-medium text-white/95 drop-shadow">{tagline}</p>
         {children ? <div className="mt-3">{children}</div> : null}
@@ -94,7 +94,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       {count > 1 && (
         <div className="absolute inset-x-0 bottom-9 flex justify-center gap-2" role="tablist" aria-label="Photos">
           {slides.map((slide, i) => (
-            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-[#ff2d78]' : 'w-2.5 bg-white/85'}`} />
+            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-[#d4b07a]' : 'w-2.5 bg-white/85'}`} />
           ))}
         </div>
       )}

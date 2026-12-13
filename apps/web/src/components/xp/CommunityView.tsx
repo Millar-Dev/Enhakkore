@@ -118,8 +118,8 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
   ];
 
   const GroupRow = ({ g }: { g: CommunityTileData & { mine: boolean } }) => (
-    <li className="overflow-hidden rounded-2xl border border-[#ebebeb] bg-white">
-      <Link href={g.href} prefetch={false} aria-hidden tabIndex={-1} className="relative block h-24 bg-gradient-to-br from-[#0f3d2a] via-[#16a34a] to-[#0ea5e9] sm:h-28">
+    <li className="overflow-hidden rounded-2xl border border-[#e9e4da] bg-white">
+      <Link href={g.href} prefetch={false} aria-hidden tabIndex={-1} className="relative block h-24 bg-gradient-to-br from-[#1a6340] via-[#217a4d] to-[#b38a52] sm:h-28">
         {g.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={g.image} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -131,27 +131,27 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
         {g.logo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={g.logo} alt="" loading="lazy" className="h-full w-full object-cover" />
-        ) : <span aria-hidden className="flex h-full items-center justify-center bg-[#f3f4f6] text-2xl">{SUB_ICON[g.category ?? ''] ?? '👥'}</span>}
+        ) : <span aria-hidden className="flex h-full items-center justify-center bg-[#f7f4ee] text-2xl">{SUB_ICON[g.category ?? ''] ?? '👥'}</span>}
       </span>
       <Link href={g.href} prefetch={false} className="min-w-0 flex-1 pt-2">
-        <span className="flex items-center gap-1 font-bold text-[#222]"><span className="truncate">{g.name}</span>{g.official && <span aria-label="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2563eb] text-[0.6rem] text-white">✓</span>}</span>
-        {g.summary && <span className="block truncate text-[0.8125rem] text-[#717171]">{g.summary}</span>}
-        {g.institution && <span className="block truncate text-[0.78rem] font-semibold text-[#0b6b3a]">🎓 {g.institution}</span>}
-        <span className="block text-[0.78rem] text-[#484848]">👥 {g.members.toLocaleString()} member{g.members === 1 ? '' : 's'} · {g.accessType === 'APPROVAL' ? 'Approval needed' : g.accessType === 'PRIVATE' ? 'Private' : 'Open'}</span>
+        <span className="flex items-center gap-1 font-bold text-[#0b0e16]"><span className="truncate">{g.name}</span>{g.official && <span aria-label="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.6rem] text-[#0b0d14]">✓</span>}</span>
+        {g.summary && <span className="block truncate text-[0.8125rem] text-[#5d6474]">{g.summary}</span>}
+        {g.institution && <span className="block truncate text-[0.78rem] font-semibold text-[#1a6340]">🎓 {g.institution}</span>}
+        <span className="block text-[0.78rem] text-[#232838]">👥 {g.members.toLocaleString()} member{g.members === 1 ? '' : 's'} · {g.accessType === 'APPROVAL' ? 'Approval needed' : g.accessType === 'PRIVATE' ? 'Private' : 'Open'}</span>
       </Link>
       {g.mine ? (
-        <Link href={g.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#ecfbf1] px-3 text-xs font-bold text-[#0b6b3a]">Joined ✓</Link>
+        <Link href={g.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#eaf5ef] px-3 text-xs font-bold text-[#1a6340]">Joined ✓</Link>
       ) : (
-        <button type="button" disabled={joining === g.slug} onClick={() => void joinGroup(g)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#222] px-4 text-sm font-bold text-white">{joining === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join Group'}</button>
+        <button type="button" disabled={joining === g.slug} onClick={() => void joinGroup(g)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#0b0e16] px-4 text-sm font-bold text-white">{joining === g.slug ? '…' : g.accessType === 'APPROVAL' ? 'Request' : 'Join Group'}</button>
       )}
       </div>
     </li>
   );
 
   return (
-    <div className="mx-auto max-w-3xl pb-10 text-[#222]">
+    <div className="mx-auto max-w-3xl pb-10 text-[#0b0e16]">
       {/* Cover */}
-      <div className="relative aspect-[16/10] max-h-[48svh] w-full overflow-hidden bg-gradient-to-br from-[#0f3d2a] via-[#16a34a] to-[#0ea5e9] sm:aspect-[16/7] sm:rounded-b-3xl">
+      <div className="relative aspect-[16/10] max-h-[48svh] w-full overflow-hidden bg-gradient-to-br from-[#1a6340] via-[#217a4d] to-[#b38a52] sm:aspect-[16/7] sm:rounded-b-3xl">
         {c.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.image} alt="" className="h-full w-full object-cover" />
@@ -164,18 +164,18 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={c.logo} alt="" className="-mt-14 mb-2 h-20 w-20 rounded-2xl bg-white object-cover shadow-md ring-4 ring-white" />
         )}
-        {data.parent && <Link href={data.parent.href} className="text-sm font-semibold text-[#717171]">Part of {data.parent.name} ›</Link>}
+        {data.parent && <Link href={data.parent.href} className="text-sm font-semibold text-[#5d6474]">Part of {data.parent.name} ›</Link>}
         <h1 className="mt-1 flex flex-wrap items-center gap-2 text-[1.6rem] font-extrabold leading-tight">
           {c.name}
-          {c.official && <span title="Run by Enhakkore" className="inline-flex h-6 items-center gap-1 rounded-full bg-[#2563eb] px-2 text-xs font-bold text-white">✓ Verified</span>}
+          {c.official && <span title="Run by Enhakkore" className="inline-flex h-6 items-center gap-1 rounded-full bg-[#d4b07a] px-2 text-xs font-bold text-[#0b0d14]">✓ Verified</span>}
         </h1>
-        {c.summary && <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[#484848]">{c.summary}</p>}
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#484848]">
+        {c.summary && <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[#232838]">{c.summary}</p>}
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#232838]">
           <span>📍 {c.country ?? (c.scope === 'GLOBAL' ? 'Worldwide' : '—')}</span>
           <span>👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}</span>
           <span>{c.accessType === 'PRIVATE' ? '🔒' : '🌍'} {privacy}</span>
         </p>
-        {data.club && <p className="mt-2 text-sm text-[#484848]">A supporter community of {data.club.name}. Not the club’s official page.</p>}
+        {data.club && <p className="mt-2 text-sm text-[#232838]">A supporter community of {data.club.name}. Not the club’s official page.</p>}
         <div className="mt-4 flex flex-wrap gap-2">
           {v?.isMember ? (
             <>
@@ -183,7 +183,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
               {v.role !== 'OWNER' && <button type="button" disabled={busy} onClick={() => void leave()} className={SECONDARY}>Joined ✓</button>}
             </>
           ) : v?.status === 'PENDING' ? (
-            <span className="inline-flex min-h-11 items-center rounded-full bg-[#f7f7f7] px-5 text-sm font-semibold">Request sent</span>
+            <span className="inline-flex min-h-11 items-center rounded-full bg-[#f7f4ee] px-5 text-sm font-semibold">Request sent</span>
           ) : (
             <button type="button" disabled={busy} onClick={() => void join()} className={`${PRIMARY} min-w-[10rem]`}>{busy ? 'Joining…' : c.accessType === 'APPROVAL' ? 'Request to join' : isGroup || !c.official ? 'Join Group' : 'Join Community'}</button>
           )}
@@ -192,25 +192,25 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
           )}
           <button type="button" onClick={() => void share()} className={SECONDARY}>＋ Invite</button>
         </div>
-        {note && <p role="status" className="mt-3 text-sm font-semibold text-[#0b6b3a]">{note}</p>}
+        {note && <p role="status" className="mt-3 text-sm font-semibold text-[#1a6340]">{note}</p>}
         {v?.canModerate && <JoinRequests slug={c.slug} onChange={refresh} />}
 
-        <div role="tablist" aria-label="Community sections" className="no-scrollbar -mx-4 mt-5 flex gap-1 overflow-x-auto border-b border-[#ebebeb] bg-white px-4 sm:-mx-6 sm:px-6">
+        <div role="tablist" aria-label="Community sections" className="no-scrollbar -mx-4 mt-5 flex gap-1 overflow-x-auto border-b border-[#e9e4da] bg-white px-4 sm:-mx-6 sm:px-6">
           {tabs.map((t) => (
-            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`min-h-12 shrink-0 border-b-2 px-3 text-sm font-bold ${tab === t.key ? 'border-[#E31C5F] text-[#E31C5F]' : 'border-transparent text-[#484848]'}`}>{t.label}</button>
+            <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)} className={`min-h-12 shrink-0 border-b-2 px-3 text-sm font-bold ${tab === t.key ? 'border-[#d4b07a] text-[#8a6630]' : 'border-transparent text-[#232838]'}`}>{t.label}</button>
           ))}
         </div>
 
         <div className="mt-4">
           {tab === 'overview' && (
             <section className="space-y-4">
-              {c.description ? <p className="whitespace-pre-line leading-relaxed text-[#333]">{c.description}</p> : <p className="text-[#484848]">{c.summary}</p>}
-              <div className="rounded-2xl bg-[#f7f7f7] p-4 text-sm">
-                {c.chatEnabled ? <p>💬 The {isGroup ? 'group' : 'community'} chat is open to members.</p> : <><p className="font-bold">🔒 Community chat is currently closed.</p><p className="mt-1 text-[#484848]">Only admins can send messages. Use your group chat for discussions and activity coordination.</p></>}
+              {c.description ? <p className="whitespace-pre-line leading-relaxed text-[#333]">{c.description}</p> : <p className="text-[#232838]">{c.summary}</p>}
+              <div className="rounded-2xl bg-[#f7f4ee] p-4 text-sm">
+                {c.chatEnabled ? <p>💬 The {isGroup ? 'group' : 'community'} chat is open to members.</p> : <><p className="font-bold">🔒 Community chat is currently closed.</p><p className="mt-1 text-[#232838]">Only admins can send messages. Use your group chat for discussions and activity coordination.</p></>}
                 {v?.canManage && <ChatToggle slug={c.slug} enabled={c.chatEnabled} onChange={refresh} />}
                 {isGroup && (v?.canManage || v?.isStaff) && <GroupLookEditor slug={c.slug} cover={c.image} logo={c.logo ?? null} onSaved={refresh} />}
               </div>
-              {c.rules && <div><h2 className="font-bold">Rules</h2><p className="mt-1 whitespace-pre-line text-sm text-[#484848]">{c.rules}</p></div>}
+              {c.rules && <div><h2 className="font-bold">Rules</h2><p className="mt-1 whitespace-pre-line text-sm text-[#232838]">{c.rules}</p></div>}
               {isGroup && v?.isMember && <Link href={`/experiences/communities/${c.slug}/activity/new`} className={PRIMARY}>➕ Create Activity</Link>}
             </section>
           )}
@@ -218,18 +218,18 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
           {tab === 'groups' && (
             <section aria-label="Groups" className="space-y-5">
               <div className="flex flex-wrap items-center gap-2">
-                <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="h-11 min-w-0 flex-1 rounded-full bg-[#f7f7f7] px-4 text-sm outline-none" />
-                {!c.noGroups && <Link href={status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`} className="inline-flex min-h-11 items-center rounded-full border-2 border-dashed border-[#f59e0b] px-4 text-sm font-bold text-[#b45309]">+ Create Group</Link>}
+                <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Find a group or your area…" aria-label="Find a group" className="h-11 min-w-0 flex-1 rounded-full bg-[#f7f4ee] px-4 text-sm outline-none" />
+                {!c.noGroups && <Link href={status === 'authenticated' ? `/experiences/communities/${c.slug}/group/new` : `/signin?next=/experiences/communities/${c.slug}/group/new`} className="inline-flex min-h-11 items-center rounded-full border-2 border-dashed border-[#d4b07a] px-4 text-sm font-bold text-[#8a6630]">+ Create Group</Link>}
               </div>
               {topicGroups.length > 0 && (
                 <div>
-                  <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#717171]">Groups</h2>
+                  <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#5d6474]">Groups</h2>
                   <ul className="space-y-2">{topicGroups.map((g) => <GroupRow key={g.id} g={g} />)}</ul>
                 </div>
               )}
               {localGroups.length > 0 && (
                 <div>
-                  <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#717171]">Local groups</h2>
+                  <h2 className="mb-2 text-sm font-extrabold uppercase tracking-wide text-[#5d6474]">Local groups</h2>
                   <ul className="space-y-2">{localGroups.map((g) => <GroupRow key={g.id} g={g} />)}</ul>
                 </div>
               )}
@@ -241,8 +241,8 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
             <section aria-label="Posts" className="space-y-3">
               {v?.canManage && <PostAnnouncement slug={c.slug} onPosted={refresh} />}
               {data.announcements.length ? data.announcements.map((a) => (
-                <article key={a.id} className="rounded-2xl border border-[#ebebeb] bg-white p-4">
-                  <p className="flex items-center gap-2 text-sm"><span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#FFC53D]">📣</span><span className="font-bold">{c.official ? 'Enhakkore Team' : 'Admins'}</span><span className="rounded-full bg-[#eef5ff] px-2 text-xs font-semibold text-[#2563eb]">Admin</span><span className="text-[#717171]">{new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></p>
+                <article key={a.id} className="rounded-2xl border border-[#e9e4da] bg-white p-4">
+                  <p className="flex items-center gap-2 text-sm"><span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#d4b07a]">📣</span><span className="font-bold">{c.official ? 'Enhakkore Team' : 'Admins'}</span><span className="rounded-full bg-[#fbf6ec] px-2 text-xs font-semibold text-[#8a6630]">Admin</span><span className="text-[#5d6474]">{new Date(a.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></p>
                   <h3 className="mt-2 text-lg font-extrabold">{a.title}</h3>
                   <p className="mt-1 whitespace-pre-line text-[#333]">{a.body}</p>
                 </article>
@@ -256,8 +256,8 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
                 <ul className="grid gap-3 sm:grid-cols-2">
                   {data.activities.map((a) => (
                     <li key={a.id}>
-                      <Link href={a.href} className="flex gap-3 rounded-2xl border border-[#ebebeb] p-3">
-                        <span className="h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-[#e8f5ee]">
+                      <Link href={a.href} className="flex gap-3 rounded-2xl border border-[#e9e4da] p-3">
+                        <span className="h-20 w-24 shrink-0 overflow-hidden rounded-xl bg-[#f7f4ee]">
                           {a.image ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={a.image} alt="" className="h-full w-full object-cover" />
@@ -265,8 +265,8 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
                         </span>
                         <span className="min-w-0">
                           <span className="line-clamp-2 font-bold">{a.title}</span>
-                          <span className="block text-xs text-[#717171]">{a.host}</span>
-                          <span className="block text-xs text-[#484848]">📅 {when(a.startsAt)}</span>
+                          <span className="block text-xs text-[#5d6474]">{a.host}</span>
+                          <span className="block text-xs text-[#232838]">📅 {when(a.startsAt)}</span>
                           {a.joined > 0 && <span className="block text-xs font-semibold">👥 {a.joined} joined</span>}
                         </span>
                       </Link>
@@ -321,10 +321,10 @@ function FriendButton({ person, tie, onDone, context }: { person: { id: string; 
     setBusy(true);
     try { await fn(); await onDone(note); } catch (e) { await onDone(e instanceof ApiError ? e.message : 'Could not send the request.'); } finally { setBusy(false); }
   };
-  if (tie?.state === 'FRIEND') return <Link href="/account/messages" className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#ecfbf1] px-3 text-xs font-bold text-[#0b6b3a]">Friends ✓</Link>;
-  if (tie?.state === 'SENT') return <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#f2f2f2] px-3 text-xs font-semibold text-[#717171]">Requested</span>;
-  if (tie?.state === 'INCOMING') return <button type="button" disabled={busy} onClick={() => void run(() => api.post(`/social/friends/${tie.id}/respond`, { accept: true }), `You and ${person.name} are now friends — find them in Messages.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#E31C5F] px-3 text-xs font-bold text-white">Accept</button>;
-  return <button type="button" disabled={busy} aria-label={`Add ${person.name} as a friend`} onClick={() => void run(() => api.post('/social/friends', { userId: person.id, context }), `Friend request sent to ${person.name}.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-[#222] px-3 text-xs font-bold text-[#222]">＋ Add friend</button>;
+  if (tie?.state === 'FRIEND') return <Link href="/account/messages" className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#eaf5ef] px-3 text-xs font-bold text-[#1a6340]">Friends ✓</Link>;
+  if (tie?.state === 'SENT') return <span className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#f4efe6] px-3 text-xs font-semibold text-[#5d6474]">Requested</span>;
+  if (tie?.state === 'INCOMING') return <button type="button" disabled={busy} onClick={() => void run(() => api.post(`/social/friends/${tie.id}/respond`, { accept: true }), `You and ${person.name} are now friends — find them in Messages.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full bg-[#d4b07a] px-3 text-xs font-bold text-[#0b0d14]">Accept</button>;
+  return <button type="button" disabled={busy} aria-label={`Add ${person.name} as a friend`} onClick={() => void run(() => api.post('/social/friends', { userId: person.id, context }), `Friend request sent to ${person.name}.`)} className="inline-flex min-h-9 shrink-0 items-center rounded-full border border-[#0b0e16] px-3 text-xs font-bold text-[#0b0e16]">＋ Add friend</button>;
 }
 
 function Members({ slug, data, onChange }: { slug: string; data: CommunityData; onChange: () => Promise<void> }) {
@@ -349,7 +349,7 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
     }
   }, [status, manager, slug]);
   useEffect(() => { void load().catch(() => setPeople([])); }, [load]);
-  if (status !== 'authenticated') return <p className="text-sm text-[#484848]"><Link href={`/signin?next=/experiences/communities/${slug}`} className="font-semibold underline">Sign in</Link> to see members.</p>;
+  if (status !== 'authenticated') return <p className="text-sm text-[#232838]"><Link href={`/signin?next=/experiences/communities/${slug}`} className="font-semibold underline">Sign in</Link> to see members.</p>;
   const act = async (userId: string, role: string, done: string) => {
     setNote('');
     try { await api.post(`/community/xp/communities/${slug}/roles`, { userId, role }); setNote(done); setSheet(null); await Promise.all([load(), onChange()]); }
@@ -360,11 +360,11 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
   return (
     <section aria-label="Members" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-[#484848]">{people ? `${people.length.toLocaleString()} member${people.length === 1 ? '' : 's'}` : 'Members'}</p>
+        <p className="text-sm font-semibold text-[#232838]">{people ? `${people.length.toLocaleString()} member${people.length === 1 ? '' : 's'}` : 'Members'}</p>
       </div>
       <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search members" aria-label="Search members" className="h-11 w-full rounded-full border border-[#ddd] px-4 text-sm" />
-      {note && <p role="status" className="text-sm font-semibold text-[#0b6b3a]">{note}</p>}
-      <ul className="divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl ring-1 ring-black/5">
+      {note && <p role="status" className="text-sm font-semibold text-[#1a6340]">{note}</p>}
+      <ul className="divide-y divide-[#f4efe6] overflow-hidden rounded-2xl ring-1 ring-black/5">
         {manager && (
           <li><button type="button" onClick={() => setAdding(true)} className="flex min-h-[3.5rem] w-full items-center gap-3 px-3 text-left font-semibold"><span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#25d366] text-white" aria-hidden>＋</span>Add members</button></li>
         )}
@@ -374,22 +374,22 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
               {p.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
-              ) : <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#dfe5e7] text-sm font-bold text-[#54656f]">{p.name.slice(0, 1)}</span>}
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#717171]">{p.username ? `@${p.username}` : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
-              {ROLE_LABEL[p.role] && <span className="shrink-0 rounded-md bg-[#e7fce3] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#008069]">{data.community.kind === 'GROUP' && p.role === 'ADMIN' ? 'Group admin' : ROLE_LABEL[p.role]}</span>}
+              ) : <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#e9e4da] text-sm font-bold text-[#5d6474]">{p.name.slice(0, 1)}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block truncate text-xs text-[#5d6474]">{p.username ? `@${p.username}` : ''}{p.status && p.status !== 'ACTIVE' ? ` · ${p.status.toLowerCase()}` : ''}</span></span>
+              {ROLE_LABEL[p.role] && <span className="shrink-0 rounded-md bg-[#eaf5ef] px-1.5 py-0.5 text-[0.7rem] font-semibold text-[#1a6340]">{data.community.kind === 'GROUP' && p.role === 'ADMIN' ? 'Group admin' : ROLE_LABEL[p.role]}</span>}
             </button>
             {user && p.id !== user.id && !(p.role === 'OWNER' && data.community.official) && <FriendButton person={p} tie={ties.get(p.id)} context={`meeting in ${data.community.name}`} onDone={async (n) => { setNote(n); await reloadTies(); }} />}
           </li>
         ))}
-        {people && !shown.length && <li className="p-4 text-sm text-[#717171]">{q ? 'No one matches.' : 'No members yet.'}</li>}
+        {people && !shown.length && <li className="p-4 text-sm text-[#5d6474]">{q ? 'No one matches.' : 'No members yet.'}</li>}
       </ul>
 
       {sheet && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 sm:items-center" onClick={() => setSheet(null)} role="dialog" aria-label={`Actions for ${sheet.name}`}>
           <div className="w-full max-w-md rounded-t-3xl bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-2 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#ddd]" aria-hidden />
-            <p className="px-5 py-2 text-center text-sm font-semibold text-[#717171]">{sheet.name}{sheet.username ? ` · @${sheet.username}` : ''}</p>
-            <ul className="divide-y divide-[#f0f0f0] text-[0.95rem]">
+            <p className="px-5 py-2 text-center text-sm font-semibold text-[#5d6474]">{sheet.name}{sheet.username ? ` · @${sheet.username}` : ''}</p>
+            <ul className="divide-y divide-[#f4efe6] text-[0.95rem]">
               {sheet.username && <li><Link href={`/u/${sheet.username}`} className="block px-5 py-3.5">View profile</Link></li>}
               {sheet.role !== 'OWNER' && (
                 <>
@@ -397,10 +397,10 @@ function Members({ slug, data, onChange }: { slug: string; data: CommunityData; 
                   {canMakeAdmin && sheet.role === 'ADMIN' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer an admin.`)} className="w-full px-5 py-3.5 text-left">Dismiss as admin</button></li>}
                   {sheet.role === 'MEMBER' && <li><button type="button" onClick={() => void act(sheet.id, 'MODERATOR', `${sheet.name} is now a moderator.`)} className="w-full px-5 py-3.5 text-left">Make moderator</button></li>}
                   {sheet.role === 'MODERATOR' && <li><button type="button" onClick={() => void act(sheet.id, 'MEMBER', `${sheet.name} is no longer a moderator.`)} className="w-full px-5 py-3.5 text-left">Dismiss as moderator</button></li>}
-                  <li><button type="button" onClick={async () => { if ((await askConfirm(`Remove ${sheet.name} from ${data.community.name}?`))) void act(sheet.id, 'REMOVE', `${sheet.name} was removed.`); }} className="w-full px-5 py-3.5 text-left font-semibold text-[#c13515]">Remove {sheet.name.split(' ')[0]}</button></li>
+                  <li><button type="button" onClick={async () => { if ((await askConfirm(`Remove ${sheet.name} from ${data.community.name}?`))) void act(sheet.id, 'REMOVE', `${sheet.name} was removed.`); }} className="w-full px-5 py-3.5 text-left font-semibold text-[#b42318]">Remove {sheet.name.split(' ')[0]}</button></li>
                 </>
               )}
-              <li><button type="button" onClick={() => setSheet(null)} className="w-full px-5 py-3.5 text-left text-[#717171]">Cancel</button></li>
+              <li><button type="button" onClick={() => setSheet(null)} className="w-full px-5 py-3.5 text-left text-[#5d6474]">Cancel</button></li>
             </ul>
           </div>
         </div>
@@ -435,16 +435,16 @@ function AddMembers({ slug, onClose, onAdded }: { slug: string; onClose: () => v
           <input autoFocus={!touchScreen()} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or @username" aria-label="Search name or username" className="h-11 min-w-0 flex-1 rounded-full border border-[#ddd] px-4 text-sm" />
           <button className="h-11 rounded-full bg-[#25d366] px-4 text-sm font-bold text-white">Add</button>
         </form>
-        {error && <p className="mt-2 text-sm text-[#c13515]">{error}</p>}
-        <ul className="mt-2 divide-y divide-[#f0f0f0]">
+        {error && <p className="mt-2 text-sm text-[#b42318]">{error}</p>}
+        <ul className="mt-2 divide-y divide-[#f4efe6]">
           {found.filter((p) => p.username).map((p) => (
             <li key={p.id}><button type="button" onClick={() => void add(p.username!)} className="flex min-h-[3.25rem] w-full items-center gap-3 text-left">
               {p.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
-              ) : <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#dfe5e7] text-sm font-bold">{p.name.slice(0, 1)}</span>}
-              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-[#717171]">@{p.username}</span></span>
-              <span className="text-sm font-bold text-[#008069]">Add</span>
+              ) : <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#e9e4da] text-sm font-bold">{p.name.slice(0, 1)}</span>}
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{p.name}</span><span className="block text-xs text-[#5d6474]">@{p.username}</span></span>
+              <span className="text-sm font-bold text-[#1a6340]">Add</span>
             </button></li>
           ))}
         </ul>
@@ -463,7 +463,7 @@ function PostAnnouncement({ slug, onPosted }: { slug: string; onPosted: () => Pr
     <form className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-black/10" onSubmit={async (e) => { e.preventDefault(); setError(''); try { await api.post(`/community/xp/communities/${slug}/announcements`, { title, body }); setTitle(''); setBody(''); setOpen(false); await onPosted(); } catch (err) { setError(err instanceof ApiError ? err.message : 'Could not post.'); } }}>
       <input required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Announcement title" className="h-11 w-full rounded-xl border border-[#ddd] px-3" />
       <textarea required minLength={3} maxLength={4000} rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What should members know?" aria-label="Announcement" className="w-full rounded-xl border border-[#ddd] p-3" />
-      {error && <p className="text-sm text-[#c13515]">{error}</p>}
+      {error && <p className="text-sm text-[#b42318]">{error}</p>}
       <div className="flex gap-2"><button className={PRIMARY}>Post to all members</button><button type="button" onClick={() => setOpen(false)} className={SECONDARY}>Cancel</button></div>
     </form>
   );
@@ -496,25 +496,25 @@ function Team({ data, onChange }: { data: CommunityData; onChange: () => Promise
   };
   return (
     <section aria-label="Team" className="space-y-3">
-      <p className="text-sm text-[#484848]">{data.community.official ? 'Run by Enhakkore. ' : ''}{data.community.kind === 'GROUP' ? 'The group admin manages the group within the community rules.' : 'Enhakkore appoints the community admins.'}</p>
+      <p className="text-sm text-[#232838]">{data.community.official ? 'Run by Enhakkore. ' : ''}{data.community.kind === 'GROUP' ? 'The group admin manages the group within the community rules.' : 'Enhakkore appoints the community admins.'}</p>
       <ul className="space-y-2">
-        {data.team.length ? data.team.map((m) => <li key={m.id} className="flex items-center justify-between rounded-xl bg-[#f7f7f7] px-3 py-2 text-sm"><span className="font-semibold">{m.username ? `@${m.username}` : m.name}</span><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold">{m.role}</span></li>) : <li className="text-sm text-[#717171]">The Enhakkore team runs this {data.community.kind === 'GROUP' ? 'group' : 'community'}.</li>}
+        {data.team.length ? data.team.map((m) => <li key={m.id} className="flex items-center justify-between rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm"><span className="font-semibold">{m.username ? `@${m.username}` : m.name}</span><span className="rounded-full bg-white px-2 py-0.5 text-xs font-bold">{m.role}</span></li>) : <li className="text-sm text-[#5d6474]">The Enhakkore team runs this {data.community.kind === 'GROUP' ? 'group' : 'community'}.</li>}
       </ul>
       {v?.canModerate && (
         <div className="rounded-2xl bg-white p-4 ring-1 ring-black/10">
           <h3 className="font-bold">Members</h3>
-          {error && <p className="mt-1 text-sm text-[#c13515]">{error}</p>}
+          {error && <p className="mt-1 text-sm text-[#b42318]">{error}</p>}
           {members === null ? <p className="text-sm">Loading…</p> : (
             <ul className="mt-2 divide-y divide-[#eee]">
               {members.map((m) => (
                 <li key={m.userId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
-                  <span>{m.username ? `@${m.username}` : m.name} <span className="text-[#717171]">· {m.role.toLowerCase()}{m.status !== 'ACTIVE' ? ` · ${m.status.toLowerCase()}` : ''}</span></span>
+                  <span>{m.username ? `@${m.username}` : m.name} <span className="text-[#5d6474]">· {m.role.toLowerCase()}{m.status !== 'ACTIVE' ? ` · ${m.status.toLowerCase()}` : ''}</span></span>
                   {m.role !== 'OWNER' && (
                     <span className="flex flex-wrap gap-1">
                       {m.role !== 'MODERATOR' && <button type="button" onClick={() => void setRole(m.userId, 'MODERATOR')} className="min-h-9 rounded-full border px-3 text-xs font-semibold">Make moderator</button>}
                       {v.isStaff && m.role !== 'ADMIN' && <button type="button" onClick={() => void setRole(m.userId, 'ADMIN')} className="min-h-9 rounded-full border px-3 text-xs font-semibold">Make admin</button>}
                       {m.role !== 'MEMBER' && <button type="button" onClick={() => void setRole(m.userId, 'MEMBER')} className="min-h-9 rounded-full border px-3 text-xs font-semibold">Demote</button>}
-                      <button type="button" onClick={() => void setRole(m.userId, 'REMOVE')} className="min-h-9 rounded-full border border-[#c13515] px-3 text-xs font-semibold text-[#c13515]">Remove</button>
+                      <button type="button" onClick={() => void setRole(m.userId, 'REMOVE')} className="min-h-9 rounded-full border border-[#b42318] px-3 text-xs font-semibold text-[#b42318]">Remove</button>
                     </span>
                   )}
                 </li>
@@ -539,14 +539,14 @@ function JoinRequests({ slug, onChange }: { slug: string; onChange: () => Promis
     await onChange();
   };
   return (
-    <div className="mt-4 rounded-2xl bg-[#fff7e6] p-4">
+    <div className="mt-4 rounded-2xl bg-[#fbf6ec] p-4">
       <h2 className="font-bold">Join requests ({rows.length})</h2>
       <ul className="mt-2 space-y-2">
         {rows.map((r) => (
           <li key={r.userId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
             <span><strong>{r.member.name}</strong>{r.message ? ` — “${r.message}”` : ''}</span>
             <span className="flex gap-1">
-              <button type="button" onClick={() => void answer(r.userId, true)} className="min-h-10 rounded-full bg-[#16a34a] px-4 text-xs font-bold text-white">Accept</button>
+              <button type="button" onClick={() => void answer(r.userId, true)} className="min-h-10 rounded-full bg-[#217a4d] px-4 text-xs font-bold text-white">Accept</button>
               <button type="button" onClick={() => void answer(r.userId, false)} className="min-h-10 rounded-full border px-4 text-xs font-bold">Decline</button>
             </span>
           </li>

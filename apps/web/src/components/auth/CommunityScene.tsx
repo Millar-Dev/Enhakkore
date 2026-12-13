@@ -31,7 +31,7 @@ function Person({ x, base, s, pose, fill }: { x: number; base: number; s: number
   const arms: Record<Pose, React.ReactNode> = {
     up: <><path d={`M${left} ${shoulderY} L${x - 26 * s} ${shoulderY - 42 * s}`} {...arm} /><path d={`M${right} ${shoulderY} L${x + 26 * s} ${shoulderY - 42 * s}`} {...arm} /></>,
     one: <><path d={`M${right} ${shoulderY} L${x + 22 * s} ${shoulderY - 46 * s}`} {...arm} /><path d={`M${left} ${shoulderY} L${x - 18 * s} ${shoulderY + 34 * s}`} {...arm} /></>,
-    phone: <><path d={`M${right} ${shoulderY} L${x + 18 * s} ${shoulderY - 40 * s}`} {...arm} /><rect x={x + 12 * s} y={shoulderY - 58 * s} width={9 * s} height={15 * s} rx={2 * s} fill="#cfe8ff" opacity={0.9} /><path d={`M${left} ${shoulderY} L${x - 18 * s} ${shoulderY + 34 * s}`} {...arm} /></>,
+    phone: <><path d={`M${right} ${shoulderY} L${x + 18 * s} ${shoulderY - 40 * s}`} {...arm} /><rect x={x + 12 * s} y={shoulderY - 58 * s} width={9 * s} height={15 * s} rx={2 * s} fill="#fbf6ec" opacity={0.9} /><path d={`M${left} ${shoulderY} L${x - 18 * s} ${shoulderY + 34 * s}`} {...arm} /></>,
     down: <><path d={`M${left} ${shoulderY} L${x - 19 * s} ${shoulderY + 36 * s}`} {...arm} /><path d={`M${right} ${shoulderY} L${x + 19 * s} ${shoulderY + 36 * s}`} {...arm} /></>,
     wave: <><path d={`M${left} ${shoulderY} L${x - 34 * s} ${shoulderY - 20 * s} L${x - 38 * s} ${shoulderY - 44 * s}`} {...arm} /><path d={`M${right} ${shoulderY} L${x + 19 * s} ${shoulderY + 36 * s}`} {...arm} /></>,
   };
@@ -57,9 +57,9 @@ export function CommunityScene({ className = '' }: { className?: string }) {
   });
   const bokeh = Array.from({ length: 34 }, () => ({ x: r() * W, y: 80 + r() * 520, rr: 8 + r() * 36, hue: [35, 20, 320, 200, 50][Math.floor(r() * 5)], o: 0.15 + r() * 0.35 }));
   const rows = [
-    { count: 26, base: 760, s: 0.9, fill: '#2a2140', jitter: 24 },
-    { count: 20, base: 870, s: 1.25, fill: '#191428', jitter: 30 },
-    { count: 13, base: 1040, s: 1.9, fill: '#0b0910', jitter: 40 },
+    { count: 26, base: 760, s: 0.9, fill: '#111521', jitter: 24 },
+    { count: 20, base: 870, s: 1.25, fill: '#111521', jitter: 30 },
+    { count: 13, base: 1040, s: 1.9, fill: '#07090f', jitter: 40 },
   ];
   const people = rows.flatMap((row, ri) =>
     Array.from({ length: row.count }, (_, i) => ({
@@ -75,14 +75,14 @@ export function CommunityScene({ className = '' }: { className?: string }) {
     <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" className={className} aria-hidden>
       <defs>
         <linearGradient id="cs-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#120d2a" />
-          <stop offset="0.45" stopColor="#3b1d4a" />
-          <stop offset="0.75" stopColor="#a4462f" />
-          <stop offset="1" stopColor="#e88a3a" />
+          <stop offset="0" stopColor="#111521" />
+          <stop offset="0.45" stopColor="#6b4f24" />
+          <stop offset="0.75" stopColor="#b42318" />
+          <stop offset="1" stopColor="#b38a52" />
         </linearGradient>
         <radialGradient id="cs-glow" cx="0.5" cy="0.82" r="0.55">
-          <stop offset="0" stopColor="#ffb347" stopOpacity="0.75" />
-          <stop offset="1" stopColor="#ffb347" stopOpacity="0" />
+          <stop offset="0" stopColor="#b38a52" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#b38a52" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width={W} height={H} fill="url(#cs-sky)" />

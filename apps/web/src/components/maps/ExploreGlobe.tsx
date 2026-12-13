@@ -288,13 +288,13 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
   const active = !!dest;
 
   return (
-    <section ref={section} aria-label={active ? `Directions to ${dest?.name}` : 'Explore'} className={`relative isolate overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#0b2342,#020a14_70%)] text-white transition-[min-height] duration-700 ${active ? 'min-h-[calc(100svh-3.5rem)] md:min-h-[calc(100svh-4rem)]' : 'min-h-[min(36rem,78svh)] md:min-h-[34rem]'}`}>
+    <section ref={section} aria-label={active ? `Directions to ${dest?.name}` : 'Explore'} className={`relative isolate overflow-hidden bg-[radial-gradient(circle_at_50%_40%,#111521,#020a14_70%)] text-white transition-[min-height] duration-700 ${active ? 'min-h-[calc(100svh-3.5rem)] md:min-h-[calc(100svh-4rem)]' : 'min-h-[min(36rem,78svh)] md:min-h-[34rem]'}`}>
       <div ref={box} className="absolute inset-0" aria-hidden={!active} />
       <div className={`pointer-events-none absolute inset-0 transition-opacity duration-1000 ${ready ? 'opacity-0' : 'opacity-100'}`}>
-        <div className="absolute left-1/2 top-[42%] h-56 w-56 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_35%,#1d3f8f,#07090f)] shadow-[0_0_80px_rgba(212,166,74,0.25)] md:h-80 md:w-80" />
+        <div className="absolute left-1/2 top-[42%] h-56 w-56 -translate-x-1/2 -translate-y-1/2 animate-pulse rounded-full bg-[radial-gradient(circle_at_35%_35%,#b38a52,#07090f)] shadow-[0_0_80px_rgba(212,166,74,0.25)] md:h-80 md:w-80" />
       </div>
       {/* The page's own hero text, search and filters — fade away while giving directions. */}
-      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#06172b]/10 via-[#06172b]/30 to-[#06172b] transition-opacity duration-700 ${active ? 'opacity-0' : 'opacity-100'}`} />
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07090f]/10 via-[#07090f]/30 to-[#07090f] transition-opacity duration-700 ${active ? 'opacity-0' : 'opacity-100'}`} />
       <div className={`relative transition-all duration-700 ${active ? 'pointer-events-none -translate-y-4 opacity-0' : 'opacity-100'}`} aria-hidden={active}>
         {children}
       </div>
@@ -318,7 +318,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
         <>
           <div className="absolute inset-x-3 top-3 z-20 mx-auto max-w-xl md:top-5">
             <div className="flex items-center gap-3 rounded-2xl bg-[#07090f]/95 p-3 shadow-2xl ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#d4a64a] text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#d4b07a] text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
               <span className="min-w-0 flex-1">
                 {arrived ? <span className="block text-lg font-bold">You have arrived at {dest.name}</span> : next ? (
                   <>
@@ -339,7 +339,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
                   {route && <span className="block text-sm font-semibold text-acacia-700">{km(remaining ?? route.distance)}{route.duration ? ` · ${minutes((route.duration * (remaining ?? route.distance)) / Math.max(1, route.distance))}` : ' in a straight line'}</span>}
                   {route?.kind === 'STRAIGHT' && <span className="block text-xs text-ink-muted">{route.note}</span>}
                 </span>
-                <button type="button" onClick={stop} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#c0392b] px-4 text-sm font-bold text-white">End</button>
+                <button type="button" onClick={stop} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#b42318] px-4 text-sm font-bold text-white">End</button>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
                 <span className="inline-flex overflow-hidden rounded-full border border-line">
@@ -347,7 +347,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
                     <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (me) void plan(me, dest, m, true); }} className={`min-h-10 px-3 ${mode === m ? 'bg-[#07090f] text-white' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
                   ))}
                 </span>
-                <button type="button" aria-pressed={voice} onClick={() => setVoice((v) => !v)} className={`min-h-10 rounded-full border px-3 ${voice ? 'border-[#d4a64a] bg-[#fff8e6]' : 'border-line'}`}>{voice ? '🔊 Voice on' : '🔇 Voice off'}</button>
+                <button type="button" aria-pressed={voice} onClick={() => setVoice((v) => !v)} className={`min-h-10 rounded-full border px-3 ${voice ? 'border-[#d4b07a] bg-[#fbf6ec]' : 'border-line'}`}>{voice ? '🔊 Voice on' : '🔇 Voice off'}</button>
                 {me && <button type="button" onClick={() => { setFollow(true); mapRef.current?.easeTo({ center: me, zoom: 16.5, duration: 800 }); }} className="min-h-10 rounded-full border border-line px-3">◎ Recentre</button>}
                 {!me && <button type="button" onClick={() => void begin(dest)} className="min-h-10 rounded-full bg-clay-400 px-3 font-bold text-acacia-700">📍 Use my location</button>}
               </div>

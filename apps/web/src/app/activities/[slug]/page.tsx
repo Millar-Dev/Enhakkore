@@ -47,25 +47,25 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
     <PublicShell app footer={false}>
       <AppBar title="" back transparent actions={<span className="inline-flex"><ShareButton subjectType="ACTIVITY" subjectId={a.id} title={String(a.title)} /></span>} />
       <TrackView subjectType="ACTIVITY" subjectId={a.id} />
-      <div className="relative aspect-[4/3] max-h-[62svh] w-full overflow-hidden bg-gradient-to-br from-[#0f9d58] to-[#0b6b3a] sm:aspect-[16/7]">
+      <div className="relative aspect-[4/3] max-h-[62svh] w-full overflow-hidden bg-gradient-to-br from-[#217a4d] to-[#1a6340] sm:aspect-[16/7]">
         {a.coverImage ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={String(a.coverImage)} alt="" className="h-full w-full object-cover" />
         ) : <span aria-hidden className="flex h-full items-center justify-center text-7xl">{SUB_ICON[sport] ?? '🏃'}</span>}
         <span className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-black/25" aria-hidden />
       </div>
-      <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-white px-5 pb-36 pt-5 text-[#222] sm:px-8">
+      <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-white px-5 pb-36 pt-5 text-[#0b0e16] sm:px-8">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#ecfbf1] px-3 py-1 text-xs font-bold text-[#0b6b3a]">{SUB_ICON[sport] ?? '🏅'} {sport}</span>
-          {a.status === 'FULL' && <span className="rounded-full bg-[#222] px-3 py-1 text-xs font-bold text-white">Full — waiting list</span>}
-          {a.status === 'CANCELLED' && <span className="rounded-full bg-[#c13515] px-3 py-1 text-xs font-bold text-white">Cancelled</span>}
-          {ended && a.status !== 'CANCELLED' && <span className="rounded-full bg-[#717171] px-3 py-1 text-xs font-bold text-white">Has taken place</span>}
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#eaf5ef] px-3 py-1 text-xs font-bold text-[#1a6340]">{SUB_ICON[sport] ?? '🏅'} {sport}</span>
+          {a.status === 'FULL' && <span className="rounded-full bg-[#0b0e16] px-3 py-1 text-xs font-bold text-white">Full — waiting list</span>}
+          {a.status === 'CANCELLED' && <span className="rounded-full bg-[#b42318] px-3 py-1 text-xs font-bold text-white">Cancelled</span>}
+          {ended && a.status !== 'CANCELLED' && <span className="rounded-full bg-[#5d6474] px-3 py-1 text-xs font-bold text-white">Has taken place</span>}
           <span className="ml-auto"><SaveButton itemType="ACTIVITY" itemId={a.id} /></span>
         </div>
         <h1 className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight">{String(a.title)}</h1>
-        {a.summary && <p className="mt-2 text-[0.98rem] leading-relaxed text-[#484848]">{a.summary}</p>}
+        {a.summary && <p className="mt-2 text-[0.98rem] leading-relaxed text-[#232838]">{a.summary}</p>}
 
-        <dl className="mt-5 space-y-3 rounded-2xl bg-[#f7f7f7] p-4 text-[0.95rem]">
+        <dl className="mt-5 space-y-3 rounded-2xl bg-[#f7f4ee] p-4 text-[0.95rem]">
           {a.startsAt ? (
             <>
               <div className="flex gap-3"><dt aria-hidden>📅</dt><dd><span className="sr-only">Date: </span><strong>{fmt(String(a.startsAt), zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong></dd></div>
@@ -73,7 +73,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
             </>
           ) : a.recurrence ? <div className="flex gap-3"><dt aria-hidden>🔁</dt><dd>{String(a.recurrence)}</dd></div> : null}
           {where && (
-            <div className="flex gap-3"><dt aria-hidden>📍</dt><dd className="min-w-0"><span className="sr-only">Meeting point: </span>{where}{mapHref && <a href={mapHref} target="_blank" rel="noreferrer noopener" className="ml-2 font-semibold text-[#2563eb] underline">Directions</a>}</dd></div>
+            <div className="flex gap-3"><dt aria-hidden>📍</dt><dd className="min-w-0"><span className="sr-only">Meeting point: </span>{where}{mapHref && <a href={mapHref} target="_blank" rel="noreferrer noopener" className="ml-2 font-semibold text-[#8a6630] underline">Directions</a>}</dd></div>
           )}
           <div className="flex gap-3"><dt aria-hidden>👥</dt><dd><strong>{data.approvedCount}</strong> confirmed{capacity ? ` · ${Math.max(0, capacity - data.approvedCount)} of ${capacity} places left` : ''}</dd></div>
           {priceLabel(a.price, a.currency) && <div className="flex gap-3"><dt aria-hidden>💳</dt><dd>{priceLabel(a.price, a.currency)}</dd></div>}
@@ -82,14 +82,14 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
         {host && (host.group || host.organiser) && (
           <section className="mt-6">
             <h2 className="text-lg font-extrabold">Organiser</h2>
-            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#ebebeb] p-3">
+            <div className="mt-2 flex items-center gap-3 rounded-2xl border border-[#e9e4da] p-3">
               {host.organiser?.avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={host.organiser.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
-              ) : <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#222] font-bold text-white">{(host.organiser?.name ?? host.group?.name ?? 'E').slice(0, 1)}</span>}
+              ) : <span className="inline-flex h-12 w-12 items-center justify-center rounded-full bg-[#0b0e16] font-bold text-white">{(host.organiser?.name ?? host.group?.name ?? 'E').slice(0, 1)}</span>}
               <div className="min-w-0 text-sm">
                 <p className="font-bold">{host.organiser ? (host.organiser.username ? `@${host.organiser.username}` : host.organiser.name) : String(a.organiserName ?? 'Enhakkore')}</p>
-                {host.group && <p className="truncate text-[#717171]">Hosted by <Link href={`/experiences/communities/${host.group.slug}`} className="font-semibold underline">{host.group.name}</Link>{host.group.parent ? <> · <Link href={`/experiences/communities/${host.group.parent.slug}`} className="underline">{host.group.parent.name}</Link></> : null}</p>}
+                {host.group && <p className="truncate text-[#5d6474]">Hosted by <Link href={`/experiences/communities/${host.group.slug}`} className="font-semibold underline">{host.group.name}</Link>{host.group.parent ? <> · <Link href={`/experiences/communities/${host.group.parent.slug}`} className="underline">{host.group.parent.name}</Link></> : null}</p>}
               </div>
             </div>
           </section>

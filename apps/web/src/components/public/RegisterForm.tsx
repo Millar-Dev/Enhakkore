@@ -65,7 +65,7 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
             {!result.paymentInstructions && result.paymentMethods.length === 0 && (
               <p className="text-sm text-ink-soft">Message us on WhatsApp for payment details.</p>
             )}
-            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
               Send payment confirmation on WhatsApp
             </a>
           </>

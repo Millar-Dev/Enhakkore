@@ -128,7 +128,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
             ] as const).map(([vis, mode, label, help]) => {
               const active = visibility === vis && (vis === 'PRIVATE' || joinMode === mode);
               return (
-                <label key={`${vis}-${mode}`} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${active ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
+                <label key={`${vis}-${mode}`} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${active ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
                   <input type="radio" name="access" checked={active} onChange={() => { setVisibility(vis); setJoinMode(mode); }} className="mt-1" />
                   <span><strong>{label}</strong><span className="block text-ink-muted">{help}</span></span>
                 </label>

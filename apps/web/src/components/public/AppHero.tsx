@@ -32,7 +32,7 @@ export function AppHero({
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={image} alt="" className="absolute inset-0 -z-10 h-full w-full object-cover opacity-45" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#06172b]/50 via-[#06172b]/70 to-[#06172b]" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#07090f]/50 via-[#07090f]/70 to-[#07090f]" />
         </>
       )}
       <div className="shell py-6 text-center md:py-12 md:text-left">

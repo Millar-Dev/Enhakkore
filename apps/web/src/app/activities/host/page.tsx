@@ -39,7 +39,7 @@ export default async function HostPage() {
                   rel="noreferrer noopener"
                   className={
                     index === 0
-                      ? 'inline-flex h-14 items-center justify-center gap-3 rounded-full bg-[#1f9d55] px-7 text-[1rem] font-bold text-white shadow-lg transition hover:brightness-110'
+                      ? 'inline-flex h-14 items-center justify-center gap-3 rounded-full bg-[#217a4d] px-7 text-[1rem] font-bold text-white shadow-lg transition hover:brightness-110'
                       : 'inline-flex h-14 items-center justify-center gap-3 rounded-full border border-white/30 px-6 font-semibold text-white hover:bg-white/10'
                   }
                 >

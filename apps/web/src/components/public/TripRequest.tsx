@@ -34,7 +34,7 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
         <p className="font-display text-xl text-acacia-700">Request received ✓</p>
         <p className="mt-1 text-sm text-ink-soft">Reference <strong>{result.reference}</strong>. {result.message}</p>
         {whatsapp[0] && (
-          <a href={`https://wa.me/${whatsapp[0].digits}?text=${waText(` My request reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#1f9d55] px-4 text-sm font-bold text-white">
+          <a href={`https://wa.me/${whatsapp[0].digits}?text=${waText(` My request reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#217a4d] px-4 text-sm font-bold text-white">
             <SocialIcon platform="whatsapp" size={16} /> Send the reference on WhatsApp
           </a>
         )}
@@ -50,7 +50,7 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
       </button>
       {open && (
         <form
-          className="grid gap-2.5 rounded-xl border border-line bg-[#faf8f3] p-3"
+          className="grid gap-2.5 rounded-xl border border-line bg-[#fbf9f5] p-3"
           onSubmit={async (event) => {
             event.preventDefault();
             const form = new FormData(event.currentTarget);
@@ -106,7 +106,7 @@ export function TripRequest({ tripId, tripTitle, dates, whatsapp }: Props) {
       )}
       <p className="pt-1 text-center text-xs font-semibold uppercase tracking-wider text-ink-muted">or chat with Enhakkore</p>
       {whatsapp.map((number) => (
-        <a key={number.digits} href={`https://wa.me/${number.digits}?text=${waText()}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+        <a key={number.digits} href={`https://wa.me/${number.digits}?text=${waText()}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp {number.display}
         </a>
       ))}

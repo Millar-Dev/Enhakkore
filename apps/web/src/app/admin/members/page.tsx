@@ -38,7 +38,7 @@ export default function MembersPage() {
             <ul className="divide-y divide-line">
               {list.data.items.map((row) => (
                 <li key={row.id}>
-                  <button className={`flex w-full items-center gap-3 p-3 text-left hover:bg-[#faf8f3] ${openId === row.id ? 'bg-[#faf8f3]' : ''}`} onClick={() => setOpenId(row.id)}>
+                  <button className={`flex w-full items-center gap-3 p-3 text-left hover:bg-[#fbf9f5] ${openId === row.id ? 'bg-[#fbf9f5]' : ''}`} onClick={() => setOpenId(row.id)}>
                     <Avatar name={row.name} src={row.avatarUrl} size="sm" />
                     <div className="min-w-0 flex-1 text-sm"><p className="truncate font-semibold">{row.name}</p><p className="truncate text-xs text-ink-muted">{row.email} · {[row.city, row.country].filter(Boolean).join(', ')}</p></div>
                     {row.status !== 'ACTIVE' && <StatusPill status={row.status} />}
@@ -110,7 +110,7 @@ function Section({ title, rows }: { title: string; rows: string[] }) {
   return (
     <div>
       <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{title}</p>
-      {rows.length === 0 ? <p className="text-xs text-ink-faint">None</p> : <ul className="mt-1 space-y-1">{rows.map((row, index) => <li key={index} className="rounded-lg bg-[#faf8f3] px-3 py-1.5 text-xs">{row}</li>)}</ul>}
+      {rows.length === 0 ? <p className="text-xs text-ink-faint">None</p> : <ul className="mt-1 space-y-1">{rows.map((row, index) => <li key={index} className="rounded-lg bg-[#fbf9f5] px-3 py-1.5 text-xs">{row}</li>)}</ul>}
     </div>
   );
 }

@@ -12,8 +12,8 @@ export { GameEmblem } from './GameEmblem';
 
 export const HUB_BG = 'zone zone-bg';
 export const PANEL = 'zone-card';
-export const GOLD_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 font-zone text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(0,240,255,.45)] transition hover:bg-zone-cyan-soft hover:shadow-[0_0_28px_rgba(0,240,255,.7)] disabled:opacity-50 disabled:shadow-none';
-export const GHOST_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-zone-pink/60 px-5 text-sm font-semibold text-white transition hover:bg-zone-pink/10 hover:shadow-[0_0_16px_rgba(255,43,214,.35)] disabled:opacity-50';
+export const GOLD_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-zone-cyan px-5 text-[0.95rem] font-bold uppercase tracking-wider text-zone-bg shadow-[0_0_20px_rgba(212,176,122,.45)] transition hover:bg-zone-cyan-soft hover:shadow-[0_0_28px_rgba(212,176,122,.7)] disabled:opacity-50 disabled:shadow-none';
+export const GHOST_BTN = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-zone-pink/60 px-5 text-sm font-semibold text-white transition hover:bg-zone-pink/10 hover:shadow-[0_0_16px_rgba(212,176,122,.35)] disabled:opacity-50';
 export const FIELD = 'h-11 w-full rounded-xl border border-white/15 bg-zone-field px-3 text-sm text-white placeholder:text-white/40 focus:border-zone-cyan focus:outline-none';
 
 export interface GameTileData { id?: string; name: string; slug: string; coverImage: string | null; supportsGuilds?: boolean; players?: number; guilds?: number; group?: string | null }
@@ -42,7 +42,7 @@ export function GameTile({ game }: { game: GameTileData }) {
     <Link href={`/experiences/gaming/games/${game.slug}`} className="zone-card group block overflow-hidden hover:-translate-y-0.5 focus-visible:border-zone-cyan">
       <GameArt name={game.name} slug={game.slug} coverImage={game.coverImage} className="aspect-[4/5]" />
       <div className="-mt-12 relative px-3 pb-3">
-        <p className="line-clamp-2 font-zone text-[0.95rem] font-bold uppercase leading-tight tracking-wide text-white">{game.name}</p>
+        <p className="line-clamp-2 text-[0.95rem] font-bold uppercase leading-tight tracking-wide text-white">{game.name}</p>
         <p className="mt-0.5 text-[0.6875rem] text-white/60">
           {typeof game.players === 'number' ? `${game.players} player card${game.players === 1 ? '' : 's'}` : game.group ?? ''}
           {game.supportsGuilds && typeof game.guilds === 'number' ? ` · ${game.guilds} guild${game.guilds === 1 ? '' : 's'}` : ''}
@@ -76,7 +76,7 @@ export function DarkEmpty({ title, body, action }: { title: string; body?: strin
 
 export function GuildLogo({ name, logoUrl, size = 48 }: { name: string; logoUrl: string | null; size?: number }) {
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zone-cyan/40 bg-gradient-to-br from-[#1b1240] to-zone-bg font-bold text-zone-cyan" style={{ width: size, height: size, fontSize: size / 2.8 }}>
+    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zone-cyan/40 bg-gradient-to-br from-[#111521] to-zone-bg font-bold text-zone-cyan" style={{ width: size, height: size, fontSize: size / 2.8 }}>
       {logoUrl ? <SmartImage src={logoUrl} alt="" fill sizes={`${size}px`} className="object-cover" /> : <span aria-hidden>{initials(name)}</span>}
     </span>
   );
@@ -96,7 +96,7 @@ export function GuildCard({ guild }: { guild: GuildCardData }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-bold text-white">
           <span className="truncate">{guild.name}</span>
-          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#2f7bff] text-[0.625rem] text-white">✓</span>}
+          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.625rem] text-[#0b0d14]">✓</span>}
         </p>
         <p className="mt-0.5 text-xs text-white/65">{[guild.game?.name, guild.modes.length ? guild.modes.join(' · ') : null].filter(Boolean).join(' · ')}</p>
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem] text-white/55">
@@ -166,7 +166,7 @@ export interface GamingCardData {
 export function GamingCardView({ card, footer }: { card: GamingCardData; footer?: ReactNode }) {
   const hue = gameHue(card.game.slug);
   return (
-    <article className="relative overflow-hidden rounded-3xl border border-white/15 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.35)]" style={{ background: `radial-gradient(120% 80% at 100% 0%, hsl(${hue} 85% 50% / .35), transparent 55%), linear-gradient(160deg, #141b45, #05060d 70%)` }} aria-label={`${card.game.name} gaming card of ${card.owner?.name ?? 'a player'}`}>
+    <article className="relative overflow-hidden rounded-3xl border border-white/15 p-4 text-white shadow-[0_10px_40px_rgba(0,0,0,.35)]" style={{ background: `radial-gradient(120% 80% at 100% 0%, hsl(${hue} 85% 50% / .35), transparent 55%), linear-gradient(160deg, #111521, #07090f 70%)` }} aria-label={`${card.game.name} gaming card of ${card.owner?.name ?? 'a player'}`}>
       <p className="flex items-center gap-2 font-display text-lg uppercase tracking-wider text-white/90"><GameEmblemInline slug={card.game.slug} name={card.game.name} />{card.game.name}</p>
       <div className="mt-3 flex items-center gap-3">
         <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-zone-cyan/70 bg-zone-bg">
@@ -214,15 +214,15 @@ export interface GameCommunityData { slug: string; name: string; summary: string
 /** A game's community, in the same tile as every community on Experiences: picture, name, genre and real member count. */
 export function GameCommunityCard({ c }: { c: GameCommunityData }) {
   return (
-    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#222] shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
+    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#0b0e16] shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
       <GameArt name={c.game?.name ?? c.name} slug={c.game?.slug ?? c.slug} coverImage={c.coverImage} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" />
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-[1rem] font-bold leading-tight">
           <span className="truncate">{c.name}</span>
-          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#f59e0b] text-[0.6rem] text-white">✓</span>}
+          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.6rem] text-[#0b0d14]">✓</span>}
         </span>
-        <span className="block truncate text-[0.8125rem] text-[#717171]">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
-        <span className="block text-[0.8125rem] font-semibold text-[#484848]">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>
+        <span className="block truncate text-[0.8125rem] text-[#5d6474]">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[0.8125rem] font-semibold text-[#232838]">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>
       </span>
     </Link>
   );

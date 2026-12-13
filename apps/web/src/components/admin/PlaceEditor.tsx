@@ -182,7 +182,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
         {cat && !pickType ? (
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-acacia-600 px-4 text-sm font-semibold text-white">{cat.icon ? <span aria-hidden>{cat.icon}</span> : null}{cat.name}</span>
-            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setPickType(true)}>Change</button>
+            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => setPickType(true)}>Change</button>
           </div>
         ) : (
           <div className="space-y-4">
@@ -222,7 +222,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
       </Panel>
 
       <Panel title="Location">
-        <div role="tablist" aria-label="How to give the location" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-[#f1f4f7] p-1 text-sm font-semibold">
+        <div role="tablist" aria-label="How to give the location" className="mb-4 grid grid-cols-3 gap-1 rounded-2xl bg-[#f7f4ee] p-1 text-sm font-semibold">
           {([['link', '🔗 Map link'], ['coords', '📍 Coordinates'], ['manual', '✍️ Type it']] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={where === k} onClick={() => setWhere(k)} className={`min-h-10 rounded-xl px-2 ${where === k ? 'bg-white text-acacia-700 shadow-sm' : 'text-ink-muted'}`}>{l}</button>
           ))}
@@ -256,7 +256,7 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
           <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="font-semibold text-safari-700">📍 Pin: {Number(v.latitude).toFixed(5)}, {Number(v.longitude).toFixed(5)}</span>
             <a className="font-semibold text-acacia-700 underline" href={`https://www.openstreetmap.org/?mlat=${v.latitude}&mlon=${v.longitude}#map=17/${v.latitude}/${v.longitude}`} target="_blank" rel="noreferrer">Check on the map ↗</a>
-            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => set({ latitude: null, longitude: null })}>Remove pin</button>
+            <button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => set({ latitude: null, longitude: null })}>Remove pin</button>
           </p>
         )}
       </Panel>
@@ -361,10 +361,10 @@ function Editor({ resource, id }: { resource: ResourceDef; id?: string }) {
           <label className={`${label} sm:col-span-2`}>Website<input className={input} value={v.website ?? ''} onChange={(e) => set({ website: e.target.value })} placeholder="example.com" /></label>
         </div>
         {(v.bookingMode ?? 'WHATSAPP') === 'WHATSAPP' && (
-          <div className="mt-4 rounded-xl bg-[#e9f9ef] p-3 text-sm">
-            <p className="font-semibold text-[#1f7a43]">Guests send this message to the place:</p>
-            <p className="mt-1 text-[#1f3d2b]">“{reserveMessage(v.name || 'the place', kind)}”</p>
-            {wa ? <a href={whatsappLink(wa, reserveMessage(v.name || 'the place', kind))} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-[#1f7a43] underline">Try it ↗</a> : <p className="mt-1 text-xs text-ink-muted">Add the place’s WhatsApp number above. Without it, guests are offered Enhakkore’s request form instead.</p>}
+          <div className="mt-4 rounded-xl bg-[#eaf5ef] p-3 text-sm">
+            <p className="font-semibold text-[#1a6340]">Guests send this message to the place:</p>
+            <p className="mt-1 text-[#1a6340]">“{reserveMessage(v.name || 'the place', kind)}”</p>
+            {wa ? <a href={whatsappLink(wa, reserveMessage(v.name || 'the place', kind))} target="_blank" rel="noreferrer" className="mt-2 inline-block font-semibold text-[#1a6340] underline">Try it ↗</a> : <p className="mt-1 text-xs text-ink-muted">Add the place’s WhatsApp number above. Without it, guests are offered Enhakkore’s request form instead.</p>}
           </div>
         )}
       </Panel>
@@ -411,7 +411,7 @@ function LinkBox({ busy, onRead, placeholder }: { busy: boolean; onRead: (text: 
 
 function LinkResult({ msg }: { msg: { ok: boolean; text: string; notes?: string[] } }) {
   return (
-    <div className={`mt-3 rounded-xl p-3 text-sm ${msg.ok ? 'bg-[#e9f9ef] text-[#1f5136]' : 'bg-[#fdeeee] text-danger'}`} role="status">
+    <div className={`mt-3 rounded-xl p-3 text-sm ${msg.ok ? 'bg-[#eaf5ef] text-[#1a6340]' : 'bg-[#fdf0ee] text-danger'}`} role="status">
       <p className="font-semibold">{msg.ok ? '✓ ' : ''}{msg.text}</p>
       {msg.notes?.map((n) => <p key={n} className="mt-1 text-xs opacity-80">{n}</p>)}
     </div>
@@ -516,7 +516,7 @@ export function PhotoUploader({ photos, onChange, compact = false }: { photos: s
     <div>
       <div onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); void add(e.dataTransfer.files); }} className={`grid gap-2 ${compact ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'}`}>
         {photos.map((url, i) => (
-          <figure key={url} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-[#f2f2f2]">
+          <figure key={url} className="group relative aspect-[4/3] overflow-hidden rounded-xl bg-[#f4efe6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={url} alt="" loading="lazy" className="h-full w-full object-cover" />
             {i === 0 && !compact && <span className="absolute left-2 top-2 rounded-full bg-white/90 px-2 py-0.5 text-[0.7rem] font-bold">Cover</span>}
@@ -531,11 +531,11 @@ export function PhotoUploader({ photos, onChange, compact = false }: { photos: s
           </figure>
         ))}
         {pending.map((p) => (
-          <div key={p.key} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[#f2f2f2]">
+          <div key={p.key} className="relative aspect-[4/3] overflow-hidden rounded-xl bg-[#f4efe6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {p.preview && <img src={p.preview} alt="" className="h-full w-full object-cover opacity-60" />}
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2 text-center text-xs font-semibold">
-              {p.error ? <><span className="text-danger">{p.error}</span><button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#222] hover:border-[#222]" onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></> : <><span>Uploading…</span><span className="h-1.5 w-3/4 overflow-hidden rounded-full bg-white"><span className="block h-full bg-acacia-600 transition-all" style={{ width: `${Math.round(p.progress * 100)}%` }} /></span></>}
+              {p.error ? <><span className="text-danger">{p.error}</span><button type="button" className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={() => setPending((x) => x.filter((y) => y.key !== p.key))}>Dismiss</button></> : <><span>Uploading…</span><span className="h-1.5 w-3/4 overflow-hidden rounded-full bg-white"><span className="block h-full bg-acacia-600 transition-all" style={{ width: `${Math.round(p.progress * 100)}%` }} /></span></>}
             </div>
           </div>
         ))}

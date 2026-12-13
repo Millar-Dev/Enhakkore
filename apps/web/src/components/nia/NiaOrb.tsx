@@ -11,22 +11,22 @@ export function NiaOrb({ size = 56, state = 'idle', className = '' }: { size?: n
       <svg viewBox="0 0 100 100" width={size} height={size} className="overflow-visible">
         <defs>
           <radialGradient id="nia-core" cx="45%" cy="40%" r="60%">
-            <stop offset="0%" stopColor="#3b6ea8" />
+            <stop offset="0%" stopColor="#b38a52" />
             <stop offset="55%" stopColor="#111521" />
             <stop offset="100%" stopColor="#07090f" />
           </radialGradient>
           <radialGradient id="nia-glow" cx="50%" cy="50%" r="50%">
-            <stop offset="60%" stopColor="#d4a64a" stopOpacity="0" />
-            <stop offset="100%" stopColor="#d4a64a" stopOpacity="0.35" />
+            <stop offset="60%" stopColor="#b38a52" stopOpacity="0" />
+            <stop offset="100%" stopColor="#b38a52" stopOpacity="0.35" />
           </radialGradient>
         </defs>
         <circle cx="50" cy="50" r="49" fill="url(#nia-glow)" className={state !== 'idle' ? 'nia-pulse' : ''} />
-        <circle cx="50" cy="50" r="22" fill="url(#nia-core)" stroke="#d4a64a" strokeOpacity="0.6" strokeWidth="1" />
+        <circle cx="50" cy="50" r="22" fill="url(#nia-core)" stroke="#b38a52" strokeOpacity="0.6" strokeWidth="1" />
         <circle cx="44" cy="43" r="6" fill="#ffffff" fillOpacity="0.18" />
         {[0, 60, 120].map((angle, index) => (
           <g key={angle} transform={`rotate(${angle} 50 50)`}>
-            <ellipse cx="50" cy="50" rx="44" ry="15" fill="none" stroke="#e2bd6a" strokeOpacity="0.8" strokeWidth="1.4" />
-            <circle r="3.2" fill="#f4d78f" className="nia-electron" style={{ offsetPath: 'path("M 6 50 a 44 15 0 1 0 88 0 a 44 15 0 1 0 -88 0")', animationDuration: `${speed + index * 2}s`, animationDelay: `${-index * 1.3}s` }} />
+            <ellipse cx="50" cy="50" rx="44" ry="15" fill="none" stroke="#b38a52" strokeOpacity="0.8" strokeWidth="1.4" />
+            <circle r="3.2" fill="#ecd9ae" className="nia-electron" style={{ offsetPath: 'path("M 6 50 a 44 15 0 1 0 88 0 a 44 15 0 1 0 -88 0")', animationDuration: `${speed + index * 2}s`, animationDelay: `${-index * 1.3}s` }} />
           </g>
         ))}
       </svg>

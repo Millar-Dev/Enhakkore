@@ -150,7 +150,7 @@ export function NiaLauncher() {
         <div
           role="dialog"
           aria-label="Chat with Nia"
-          className="fixed z-50 overflow-hidden rounded-3xl bg-[#07090f] shadow-[0_18px_48px_rgba(7,9,15,0.5)] ring-1 ring-[#d4a64a]/40"
+          className="fixed z-50 overflow-hidden rounded-3xl bg-[#07090f] shadow-[0_18px_48px_rgba(7,9,15,0.5)] ring-1 ring-[#d4b07a]/40"
           style={{ left: panelLeft, top: panelTop, width, height }}
         >
           <NiaChat variant="panel" onClose={() => { setOpen(false); button.current?.focus(); }} onMove={move} />
@@ -163,7 +163,7 @@ export function NiaLauncher() {
         aria-expanded={open}
         title="Ask Nia (hold to move)"
         data-hidden={scrolling && !open && !dragging ? 'true' : undefined}
-        className={`kb-hide fixed z-50 inline-flex items-center justify-center rounded-full bg-[#07090f] shadow-[0_8px_24px_rgba(7,9,15,0.35)] ring-1 ring-[#d4a64a]/50 transition-[transform,opacity] duration-300 ${scrolling && !open && !dragging ? 'pointer-events-none translate-y-3 scale-75 opacity-0' : ''} ${dragging ? 'scale-110 cursor-grabbing ring-2 ring-[#f4d78f]' : 'hover:scale-105'} select-none`}
+        className={`kb-hide fixed z-50 inline-flex items-center justify-center rounded-full bg-[#07090f] shadow-[0_8px_24px_rgba(7,9,15,0.35)] ring-1 ring-[#d4b07a]/50 transition-[transform,opacity] duration-300 ${scrolling && !open && !dragging ? 'pointer-events-none translate-y-3 scale-75 opacity-0' : ''} ${dragging ? 'scale-110 cursor-grabbing ring-2 ring-[#ecd9ae]' : 'hover:scale-105'} select-none`}
         style={{ left: pos.x, top: pos.y, width: SIZE, height: SIZE, touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', ...(overField && !open && !dragging ? { opacity: 0.25, pointerEvents: 'none' as const } : {}) }}
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {

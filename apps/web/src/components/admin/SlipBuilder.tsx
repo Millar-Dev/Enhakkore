@@ -155,9 +155,9 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
               {legs.map((l, i) => {
                 const p = legPayload(l);
                 return (
-                  <li key={l.key} className="rounded-2xl bg-[#f8faf8] p-3 ring-1 ring-black/5" data-testid="slip-leg">
+                  <li key={l.key} className="rounded-2xl bg-[#fbf9f5] p-3 ring-1 ring-black/5" data-testid="slip-leg">
                     <div className="flex items-start gap-2">
-                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0f5132] text-xs font-extrabold text-white">{i + 1}</span>
+                      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1a6340] text-xs font-extrabold text-white">{i + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[0.7rem] font-semibold uppercase tracking-wide text-ink-muted">{l.league || 'Match'} · {fmtWhen(l.kickoffAt)}</p>
                         <p className="truncate text-sm font-extrabold">{l.home} vs {l.away}</p>
@@ -175,9 +175,9 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
                 );
               })}
             </ul>
-          ) : <p className="rounded-2xl bg-[#f8faf8] p-4 text-sm text-ink-muted ring-1 ring-black/5">No selections yet. Add the first match, its market, option and odds.</p>}
+          ) : <p className="rounded-2xl bg-[#fbf9f5] p-4 text-sm text-ink-muted ring-1 ring-black/5">No selections yet. Add the first match, its market, option and odds.</p>}
           <button type="button" data-testid="add-selection" className={`${btn.green} mt-3 w-full`} onClick={() => setEditing('new')}>{legs.length ? '+ Add Another Selection' : '+ Add Selection'}</button>
-          <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#121821] px-4 py-3 text-white" data-testid="slip-summary">
+          <div className="mt-3 flex items-center justify-between rounded-2xl bg-[#111521] px-4 py-3 text-white" data-testid="slip-summary">
             <span className="text-sm"><b>{legs.length}</b> {legs.length === 1 ? 'selection' : 'selections'}{legs.length > 1 ? ' · Accumulator' : legs.length ? ' · Single' : ''}</span>
             <span className="text-sm">Total odds <b className="text-lg tabular-nums" data-testid="slip-total">{total ? total.toFixed(2) : '—'}</b></span>
           </div>
@@ -185,8 +185,8 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
 
         <Panel title="Booking codes">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="rounded-2xl bg-[#f3f7ff] p-3 ring-1 ring-[#c8d8f5]"><span className="text-sm font-extrabold text-[#1d4ed8]">SportyBet code</span><input className={`${codeInput} mt-1`} placeholder="Optional" value={codes.sportybet} onChange={(e) => setCodes((c) => ({ ...c, sportybet: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="SportyBet booking code" /></label>
-            <label className="rounded-2xl bg-[#f2fbf4] p-3 ring-1 ring-[#bbe5c7]"><span className="text-sm font-extrabold text-[#0f5132]">BetPawa code</span><input className={`${codeInput} mt-1`} placeholder="Optional" value={codes.betpawa} onChange={(e) => setCodes((c) => ({ ...c, betpawa: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="BetPawa booking code" /></label>
+            <label className="rounded-2xl bg-[#fbf6ec] p-3 ring-1 ring-[#f6ecd6]"><span className="text-sm font-extrabold text-[#8a6630]">SportyBet code</span><input className={`${codeInput} mt-1`} placeholder="Optional" value={codes.sportybet} onChange={(e) => setCodes((c) => ({ ...c, sportybet: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="SportyBet booking code" /></label>
+            <label className="rounded-2xl bg-[#eaf5ef] p-3 ring-1 ring-[#217a4d]"><span className="text-sm font-extrabold text-[#1a6340]">BetPawa code</span><input className={`${codeInput} mt-1`} placeholder="Optional" value={codes.betpawa} onChange={(e) => setCodes((c) => ({ ...c, betpawa: e.target.value.replace(/[^A-Za-z0-9-]/g, '') }))} aria-label="BetPawa booking code" /></label>
           </div>
           <label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={ready} onChange={(e) => setReady(e.target.checked)} className="h-4 w-4" data-testid="slip-ready" /> Bookmaker-ready (needs at least one code)</label>
           <p className="mt-1 text-xs text-ink-muted">Type each code exactly as the bookmaker gave it. Codes are never made up here; members get a copy button.</p>
@@ -260,8 +260,8 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
     onSave({ ...leg, home: leg.home.trim(), away: leg.away.trim(), kickoffAt });
   };
 
-  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-1.5 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-[#0f5132] text-white ring-[#0f5132]' : 'bg-white text-[#222] ring-[#e3e3e3]'}`;
-  const step = (n: number, t: string) => <p className="mb-1.5 mt-4 flex items-center gap-2 text-[0.72rem] font-extrabold uppercase tracking-wide text-[#555]"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0f5132] text-[0.65rem] text-white">{n}</span>{t}</p>;
+  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-1.5 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-white text-[#0b0e16] ring-[#e9e4da]'}`;
+  const step = (n: number, t: string) => <p className="mb-1.5 mt-4 flex items-center gap-2 text-[0.72rem] font-extrabold uppercase tracking-wide text-[#555]"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#1a6340] text-[0.65rem] text-white">{n}</span>{t}</p>;
   const num = (v: string) => (v === '' || v === '-' || Number.isNaN(Number(v)) ? null : Number(v));
   const showOption = !!leg.option && options.some((o) => o.code === leg.option);
   return (
@@ -274,7 +274,7 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
         <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
           {step(1, 'Match')}
           {leg.eventId ? (
-            <div className="flex items-center gap-2 rounded-2xl bg-[#f2fbf4] p-3 ring-1 ring-[#bbe5c7]">
+            <div className="flex items-center gap-2 rounded-2xl bg-[#eaf5ef] p-3 ring-1 ring-[#217a4d]">
               <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold">{leg.home} vs {leg.away}</p><p className="truncate text-xs text-ink-muted">{leg.league} · {fmtWhen(leg.kickoffAt)}</p></div>
               <button type="button" className={btn.small} onClick={() => set({ eventId: null, home: '', away: '', homeLogo: null, awayLogo: null, league: '', kickoffAt: '' })}>Change</button>
             </div>
@@ -304,11 +304,11 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
           {step(2, 'Market')}
           <input className="field mb-2" placeholder="Search markets (e.g. corners, HT/FT, handicap)" value={find} onChange={(e) => setFind(e.target.value)} aria-label="Search markets" />
           {!find.trim() && <div className="-mx-1 mb-2 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">{BOOK_GROUPS.map((g) => <button key={g} type="button" className={chip(group === g)} onClick={() => setGroup(g)} data-testid={`bg-${g}`}>{g}</button>)}</div>}
-          <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto rounded-2xl bg-[#f6f7f6] p-1.5 sm:grid-cols-2" role="listbox" aria-label="Markets">
+          <div className="grid max-h-56 grid-cols-1 gap-1 overflow-y-auto rounded-2xl bg-[#f7f4ee] p-1.5 sm:grid-cols-2" role="listbox" aria-label="Markets">
             {markets.map((x) => {
               const on = x.key === leg.marketKey;
               return (
-                <button key={x.key} type="button" role="option" aria-selected={on} data-testid={`bm-${x.key}`} onClick={() => chooseMarket(x)} className={`rounded-xl px-3 py-2 text-left text-[0.82rem] ${on ? 'bg-[#0f5132] text-white' : 'bg-white text-[#111] hover:bg-[#eef5f0]'}`}>
+                <button key={x.key} type="button" role="option" aria-selected={on} data-testid={`bm-${x.key}`} onClick={() => chooseMarket(x)} className={`rounded-xl px-3 py-2 text-left text-[0.82rem] ${on ? 'bg-[#1a6340] text-white' : 'bg-white text-[#111] hover:bg-[#f7f4ee]'}`}>
                   <span className="block font-bold leading-tight">{x.label}{x.team ? ` · ${x.team === 'HOME' ? home : away}` : ''}</span>
                   <span className={`block text-[0.68rem] ${on ? 'text-white/75' : 'text-ink-muted'}`}>{x.period}{x.settle ? ' · auto-checked' : ''}</span>
                 </button>
@@ -321,7 +321,7 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
           {needs.includes('line') && (
             <div className="-mx-1 mb-2 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">
               {(m.lines ?? []).map((l) => <button key={l} type="button" className={chip(leg.vars.line === l)} onClick={() => setVar({ line: l })} data-testid={`bl-${l}`}>{m.kind === 'hcp3' || m.kind === 'hcp2' ? (l > 0 ? `+${l}` : l) : l}</button>)}
-              <input inputMode="decimal" aria-label="Other line" placeholder="Other" defaultValue={leg.vars.line != null && !(m.lines ?? []).includes(leg.vars.line) ? String(leg.vars.line) : ''} onChange={(e) => setVar({ line: num(e.target.value.replace(/[^0-9.-]/g, '')) })} className="h-9 w-20 shrink-0 rounded-full border border-[#e3e3e3] px-3 text-sm" />
+              <input inputMode="decimal" aria-label="Other line" placeholder="Other" defaultValue={leg.vars.line != null && !(m.lines ?? []).includes(leg.vars.line) ? String(leg.vars.line) : ''} onChange={(e) => setVar({ line: num(e.target.value.replace(/[^0-9.-]/g, '')) })} className="h-9 w-20 shrink-0 rounded-full border border-[#e9e4da] px-3 text-sm" />
             </div>
           )}
           {needs.includes('score') && (
@@ -344,9 +344,9 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
             {options.map((o) => {
               const on = leg.option === o.code;
               return (
-                <button key={o.code} type="button" aria-pressed={on} data-testid={`bo-${o.code}`} onClick={() => set({ option: o.code })} className={`flex min-h-[3.1rem] flex-col items-center justify-center rounded-xl px-1.5 text-center ring-1 transition ${on ? 'bg-[#0f5132] text-white ring-[#0f5132]' : 'bg-[#f4f6f5] text-[#111] ring-transparent'}`}>
+                <button key={o.code} type="button" aria-pressed={on} data-testid={`bo-${o.code}`} onClick={() => set({ option: o.code })} className={`flex min-h-[3.1rem] flex-col items-center justify-center rounded-xl px-1.5 text-center ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-[#f7f4ee] text-[#111] ring-transparent'}`}>
                   <span className="text-[0.92rem] font-extrabold leading-tight">{o.code}</span>
-                  {o.text !== o.code && <span className={`mt-0.5 max-w-full truncate text-[0.64rem] ${on ? 'text-white/80' : 'text-[#717171]'}`}>{o.text}</span>}
+                  {o.text !== o.code && <span className={`mt-0.5 max-w-full truncate text-[0.64rem] ${on ? 'text-white/80' : 'text-[#5d6474]'}`}>{o.text}</span>}
                 </button>
               );
             })}
@@ -391,7 +391,7 @@ function FixtureFind({ onPick }: { onPick: (f: Fx) => void }) {
       {busy ? <p className="text-sm text-ink-muted">Loading fixtures…</p> : items && (items.length ? (
         <ul className="max-h-60 divide-y divide-[#eee] overflow-y-auto rounded-xl bg-white ring-1 ring-black/5" data-testid="fixture-results">
           {items.map((f) => (
-            <li key={f.id}><button type="button" onClick={() => onPick(f)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#f6f7f6]">
+            <li key={f.id}><button type="button" onClick={() => onPick(f)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm hover:bg-[#f7f4ee]">
               <span className="w-24 shrink-0 text-xs text-ink-muted">{fmtWhen(f.date)}</span>
               <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{f.home.name} vs {f.away.name}</span><span className="block truncate text-[0.7rem] text-ink-muted">{f.league.name}</span></span>
               <span className="text-safari-700">Select ›</span>

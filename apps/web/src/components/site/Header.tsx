@@ -149,7 +149,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
     <>
       <header
         className={cx(
-          'sticky top-0 z-50 border-b border-white/10 bg-[#06172b]/95 pt-[env(safe-area-inset-top)] text-white shadow-[0_8px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300',
+          'sticky top-0 z-50 border-b border-white/10 bg-[#07090f]/95 pt-[env(safe-area-inset-top)] text-white shadow-[0_8px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300',
           hidden && !open && !searching && !dropdown && '-translate-y-full',
         )}
       >
@@ -176,7 +176,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
           <div className="-mr-2 flex items-center justify-end">
             <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
               {BELL}
-              {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#e5484d] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
+              {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#b42318] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
             </Link>
             <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10', isActive('/discovery') && 'text-clay-400')}>
               <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
@@ -233,7 +233,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
                   )}
                   {children && dropdown === item.href && (
                     <div className="absolute left-0 top-full z-50 pt-2">
-                      <ul className="enh-fade-in w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#0b2340] p-1.5 shadow-2xl">
+                      <ul className="enh-fade-in w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#111521] p-1.5 shadow-2xl">
                         {children.map((child) => (
                           <li key={child.href}>
                             <Link href={child.href} className="flex min-h-10 items-center rounded-xl px-3 text-sm text-white/85 hover:bg-white/10 hover:text-clay-400">{child.label}</Link>
@@ -256,7 +256,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
             {status === 'authenticated' && (
               <Link href="/account/notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
                 {BELL}
-                {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#e5484d] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
+                {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#b42318] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
               </Link>
             )}
             <Link href="/discovery" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('ml-1 inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-bold', isActive('/discovery') ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-clay-400/70 text-clay-400 hover:bg-clay-400 hover:text-acacia-700')}>
@@ -282,7 +282,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
       {open && (
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" className="absolute inset-0 bg-black/55" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="enh-drawer absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col overflow-y-auto bg-[#06172b] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white shadow-2xl">
+          <div className="enh-drawer absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col overflow-y-auto bg-[#07090f] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={emblem} alt={brandName} width={57} height={40} className="h-10 w-auto" />

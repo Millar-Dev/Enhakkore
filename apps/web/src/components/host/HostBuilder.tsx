@@ -500,20 +500,20 @@ export function HostBuilder() {
   }
 
   /* -------------------------------- Screens -------------------------------- */
-  if (status === 'loading') return <Page><p className="p-6 text-sm text-[#667085]">Loading…</p></Page>;
+  if (status === 'loading') return <Page><p className="p-6 text-sm text-[#5d6474]">Loading…</p></Page>;
   if (status !== 'authenticated') {
     return (
       <Page>
         <div className="mx-auto max-w-md px-4 pt-16 text-center">
           <p className="text-4xl" aria-hidden>✨</p>
           <h1 className={`mt-3 text-2xl font-bold ${INK}`}>Host on Enhakkore</h1>
-          <p className="mt-1 text-[0.95rem] text-[#475467]">Sign in to create activities, events and trips.</p>
+          <p className="mt-1 text-[0.95rem] text-[#5d6474]">Sign in to create activities, events and trips.</p>
           <Link href="/signin?next=/host" className="mt-6 inline-flex h-12 items-center rounded-full bg-[#111521] px-7 text-sm font-bold text-white">Sign in</Link>
         </div>
       </Page>
     );
   }
-  if (loadError) return <Page><p className="m-4 rounded-2xl bg-[#fef3f2] p-4 text-sm text-[#b42318]">{loadError}</p></Page>;
+  if (loadError) return <Page><p className="m-4 rounded-2xl bg-[#fdf0ee] p-4 text-sm text-[#b42318]">{loadError}</p></Page>;
   if (!config) return <Page><PickerSkeleton /></Page>;
   if (published) {
     return <Page><Done result={published} title={f.title} onAnother={() => { setF(EMPTY); setDraftId(null); setPublished(null); dirty.current = false; router.replace('/host'); }} /></Page>;
@@ -524,36 +524,36 @@ export function HostBuilder() {
     const showLocal = localDraft && localDraft.f.optionKey && !localDraft.draftId;
     return (
       <Page>
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[#f2f4f7] bg-white/95 px-2 backdrop-blur">
-          <button type="button" onClick={() => router.back()} className="grid h-11 w-11 place-items-center rounded-full text-xl text-[#101828] hover:bg-[#f2f4f7]" aria-label="Back">←</button>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-[#f4efe6] bg-white/95 px-2 backdrop-blur">
+          <button type="button" onClick={() => router.back()} className="grid h-11 w-11 place-items-center rounded-full text-xl text-[#0b0e16] hover:bg-[#f4efe6]" aria-label="Back">←</button>
           <p className={`text-[1rem] font-bold ${INK}`}>Create</p>
         </header>
         <div className="mx-auto max-w-[640px] px-4 pb-24 pt-6">
           <h1 className={`text-[1.75rem] font-bold leading-tight tracking-[-0.01em] ${INK}`}>What are you hosting?</h1>
-          <p className="mt-1 text-[0.95rem] text-[#475467]">Pick one — the builder shapes itself around it.</p>
+          <p className="mt-1 text-[0.95rem] text-[#5d6474]">Pick one — the builder shapes itself around it.</p>
 
           {(drafts.length > 0 || showLocal) && (
             <section className="mt-6" aria-label="Continue a draft">
-              <h2 className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#667085]">Continue</h2>
+              <h2 className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#5d6474]">Continue</h2>
               <ul className="no-scrollbar -mx-4 mt-2 flex gap-2.5 overflow-x-auto px-4 pb-1">
                 {showLocal && localDraft && (
-                  <li className="w-56 shrink-0 rounded-2xl border border-[#eaecf0] p-3.5">
+                  <li className="w-56 shrink-0 rounded-2xl border border-[#e9e4da] p-3.5">
                     <button type="button" onClick={loadLocal} className="block w-full text-left">
-                      <span className="text-[0.7rem] font-semibold text-[#b54708]">On this device</span>
+                      <span className="text-[0.7rem] font-semibold text-[#8a6630]">On this device</span>
                       <span className={`mt-0.5 block truncate font-semibold ${INK}`}>{localDraft.f.title || 'Untitled draft'}</span>
                     </button>
-                    <button type="button" onClick={() => { writeLocal(LOCAL_KEY, null); setLocalDraft(null); }} className="mt-2 text-[0.75rem] font-semibold text-[#667085] underline">Discard</button>
+                    <button type="button" onClick={() => { writeLocal(LOCAL_KEY, null); setLocalDraft(null); }} className="mt-2 text-[0.75rem] font-semibold text-[#5d6474] underline">Discard</button>
                   </li>
                 )}
                 {drafts.slice(0, 8).map((d) => {
                   const o = config.options.find((x) => x.key === d.optionKey);
                   return (
-                    <li key={d.id} className="w-56 shrink-0 rounded-2xl border border-[#eaecf0] p-3.5">
+                    <li key={d.id} className="w-56 shrink-0 rounded-2xl border border-[#e9e4da] p-3.5">
                       <button type="button" onClick={() => loadDraft(d)} className="block w-full text-left">
-                        <span className="text-[0.7rem] font-semibold text-[#667085]">{o?.icon} {o?.label} · {new Date(d.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
+                        <span className="text-[0.7rem] font-semibold text-[#5d6474]">{o?.icon} {o?.label} · {new Date(d.updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
                         <span className={`mt-0.5 block truncate font-semibold ${INK}`}>{d.title || 'Untitled draft'}</span>
                       </button>
-                      <button type="button" onClick={() => void discardDraft(d.id)} className="mt-2 text-[0.75rem] font-semibold text-[#667085] underline">Discard</button>
+                      <button type="button" onClick={() => void discardDraft(d.id)} className="mt-2 text-[0.75rem] font-semibold text-[#5d6474] underline">Discard</button>
                     </li>
                   );
                 })}
@@ -561,7 +561,7 @@ export function HostBuilder() {
             </section>
           )}
 
-          <ul className="mt-6 divide-y divide-[#f2f4f7] border-y border-[#f2f4f7]">
+          <ul className="mt-6 divide-y divide-[#f4efe6] border-y border-[#f4efe6]">
             {GROUPS.map((g) => {
               const options = config.options.filter((o) => groupOf(o) === g.key);
               if (!options.length) return null;
@@ -572,12 +572,12 @@ export function HostBuilder() {
                   <button type="button" data-testid={`host-group-${g.key}`} aria-expanded={single ? undefined : open}
                     onClick={() => (single ? choose(options[0].key) : setGroup(open ? null : g.key))}
                     className="flex min-h-[4.5rem] w-full items-center gap-3.5 py-3 text-left">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f2f4f7] text-[1.4rem]" aria-hidden>{g.icon}</span>
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#f4efe6] text-[1.4rem]" aria-hidden>{g.icon}</span>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-[1rem] font-semibold ${INK}`}>{g.label}</span>
-                      <span className="block truncate text-[0.85rem] text-[#667085]">{g.blurb}</span>
+                      <span className="block truncate text-[0.85rem] text-[#5d6474]">{g.blurb}</span>
                     </span>
-                    <span className={`text-[#98a2b3] transition ${open ? 'rotate-90' : ''}`} aria-hidden>›</span>
+                    <span className={`text-[#8d93a1] transition ${open ? 'rotate-90' : ''}`} aria-hidden>›</span>
                   </button>
                   {open && (
                     <div className="flex flex-wrap gap-2 pb-4 pl-[3.85rem]" data-testid="host-options">
@@ -596,7 +596,7 @@ export function HostBuilder() {
               );
             })}
           </ul>
-          <p className="mt-6 text-[0.8rem] text-[#667085]">Voting campaigns are run by authorised teams. <Link href="/account/host" className="font-semibold text-[#101828] underline">Manage what you host</Link></p>
+          <p className="mt-6 text-[0.8rem] text-[#5d6474]">Voting campaigns are run by authorised teams. <Link href="/account/host" className="font-semibold text-[#0b0e16] underline">Manage what you host</Link></p>
         </div>
       </Page>
     );
@@ -626,17 +626,17 @@ export function HostBuilder() {
     <Page>
       <style>{`@keyframes hbUp{from{transform:translateY(100%)}to{transform:none}}@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes hbSide{from{transform:translateX(100%)}to{transform:none}}`}</style>
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#f2f4f7] bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-[#f4efe6] bg-white/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-[640px] items-center gap-1 px-2">
-          <button type="button" onClick={() => void backToPicker()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-[#101828] hover:bg-[#f2f4f7]" aria-label="Back to choices">←</button>
+          <button type="button" onClick={() => void backToPicker()} className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-[#0b0e16] hover:bg-[#f4efe6]" aria-label="Back to choices">←</button>
           <div className="min-w-0 flex-1">
             <p className={`truncate text-[1rem] font-bold leading-tight ${INK}`}>Create {noun}</p>
-            <p className="flex items-center gap-1.5 text-[0.72rem] text-[#667085]" aria-live="polite" data-testid="host-save-state">
-              <span className={`h-1.5 w-1.5 rounded-full ${saved === 'saved' ? 'bg-[#12b76a]' : saved === 'saving' ? 'bg-[#f79009]' : saved === 'error' ? 'bg-[#f04438]' : 'bg-[#d0d5dd]'}`} aria-hidden />
+            <p className="flex items-center gap-1.5 text-[0.72rem] text-[#5d6474]" aria-live="polite" data-testid="host-save-state">
+              <span className={`h-1.5 w-1.5 rounded-full ${saved === 'saved' ? 'bg-[#217a4d]' : saved === 'saving' ? 'bg-[#d4b07a]' : saved === 'error' ? 'bg-[#b42318]' : 'bg-[#d8d0c2]'}`} aria-hidden />
               {{ idle: 'Not saved yet', saving: 'Saving…', saved: 'Draft saved', error: 'Offline — kept on this device' }[saved]}
             </p>
           </div>
-          <button type="button" onClick={() => setPreview('look')} className="h-10 shrink-0 rounded-full px-4 text-[0.85rem] font-semibold text-[#101828] hover:bg-[#f2f4f7]">Preview</button>
+          <button type="button" onClick={() => setPreview('look')} className="h-10 shrink-0 rounded-full px-4 text-[0.85rem] font-semibold text-[#0b0e16] hover:bg-[#f4efe6]">Preview</button>
         </div>
       </header>
 
@@ -644,35 +644,35 @@ export function HostBuilder() {
         {/* Cover */}
         <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pickCover(e.target.files?.[0]); e.target.value = ''; }} data-testid="host-cover-input" />
         {f.coverImage ? (
-          <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] bg-[#f2f4f7]">
+          <div className="relative aspect-[16/10] overflow-hidden rounded-[20px] bg-[#f4efe6]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={f.coverImage} alt="" className="h-full w-full object-cover" loading="lazy" />
-            <button type="button" onClick={() => setSheet('media')} className="absolute right-3 top-3 h-9 rounded-full bg-white/90 px-3.5 text-[0.8rem] font-semibold text-[#101828] shadow-sm backdrop-blur">Edit photos</button>
+            <button type="button" onClick={() => setSheet('media')} className="absolute right-3 top-3 h-9 rounded-full bg-white/90 px-3.5 text-[0.8rem] font-semibold text-[#0b0e16] shadow-sm backdrop-blur">Edit photos</button>
             {f.gallery.length > 0 && <span className="absolute bottom-3 right-3 rounded-full bg-black/55 px-2.5 py-1 text-[0.72rem] font-semibold text-white">+{f.gallery.length} photos</span>}
             {cover && <CoverProgress cover={cover} onRetry={() => fileRef.current?.click()} />}
           </div>
         ) : (
           <button type="button" onClick={() => fileRef.current?.click()} disabled={!!cover && !cover.error} data-testid="host-cover"
-            className="relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-[20px] border-2 border-dashed border-[#d0d5dd] bg-[#f9fafb] text-center transition hover:border-[#98a2b3]">
+            className="relative grid aspect-[16/10] w-full place-items-center overflow-hidden rounded-[20px] border-2 border-dashed border-[#d8d0c2] bg-[#fbf9f5] text-center transition hover:border-[#8d93a1]">
             <span>
               <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-white text-xl shadow-sm" aria-hidden>📷</span>
               <span className={`mt-2 block text-[0.95rem] font-semibold ${INK}`}>Add a cover{isTrip ? '' : ' photo'}</span>
-              <span className="block text-[0.8rem] text-[#667085]">{isTrip ? 'Required for trips' : 'A bright photo gets more people to join'}</span>
+              <span className="block text-[0.8rem] text-[#5d6474]">{isTrip ? 'Required for trips' : 'A bright photo gets more people to join'}</span>
             </span>
             {cover && <CoverProgress cover={cover} onRetry={() => fileRef.current?.click()} />}
           </button>
         )}
 
         {/* Kind, title, description */}
-        <button type="button" onClick={() => setSheet('kind')} className="mt-5 inline-flex min-h-9 items-center gap-1.5 rounded-full text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#b3802b]" data-testid="host-kind">
-          <span aria-hidden>{option.icon}</span>{option.label} · {noun}<span aria-hidden className="text-[#98a2b3]">▾</span>
+        <button type="button" onClick={() => setSheet('kind')} className="mt-5 inline-flex min-h-9 items-center gap-1.5 rounded-full text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#8a6630]" data-testid="host-kind">
+          <span aria-hidden>{option.icon}</span>{option.label} · {noun}<span aria-hidden className="text-[#8d93a1]">▾</span>
         </button>
         <AutoText refEl={titleRef} value={f.title} onChange={(v) => set('title', v.replace(/\n/g, ' '))} maxLength={160} placeholder={isTrip ? 'Name your trip' : isEvent ? 'Name your event' : 'Give it a name'} ariaLabel="Title"
-          className={`mt-1 w-full resize-none bg-transparent text-[1.65rem] font-bold leading-[1.2] tracking-[-0.01em] outline-none placeholder:text-[#c4c9d2] ${INK}`} testId="host-title" />
+          className={`mt-1 w-full resize-none bg-transparent text-[1.65rem] font-bold leading-[1.2] tracking-[-0.01em] outline-none placeholder:text-[#d8d0c2] ${INK}`} testId="host-title" />
         {errors.title && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors.title}</p>}
         <AutoText refEl={descRef} value={f.description} onChange={(v) => set('description', v)} maxLength={8000} placeholder="What happens, who it’s for and what to expect…" ariaLabel="Description"
-          className="mt-2 min-h-[3.5rem] w-full resize-none bg-transparent text-[1rem] leading-relaxed text-[#344054] outline-none placeholder:text-[#a0a7b4]" testId="host-description" />
-        {f.description.trim().length > 0 && f.description.trim().length < minDescription && <p className="text-[0.75rem] text-[#b54708]">{minDescription - f.description.trim().length} more characters</p>}
+          className="mt-2 min-h-[3.5rem] w-full resize-none bg-transparent text-[1rem] leading-relaxed text-[#232838] outline-none placeholder:text-[#8d93a1]" testId="host-description" />
+        {f.description.trim().length > 0 && f.description.trim().length < minDescription && <p className="text-[0.75rem] text-[#8a6630]">{minDescription - f.description.trim().length} more characters</p>}
         {errors.description && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors.description}</p>}
 
         {/* Short details as tags */}
@@ -681,22 +681,22 @@ export function HostBuilder() {
             {shortFields.map((fd) => {
               const text = fieldSummary(fd, f.details[fd.key]);
               return text
-                ? <button key={fd.key} type="button" onClick={() => setSheet(`field:${fd.key}`)} className="inline-flex min-h-9 items-center rounded-full bg-[#f2f4f7] px-3 text-[0.82rem] font-semibold text-[#344054]">{text}</button>
-                : <button key={fd.key} type="button" onClick={() => setSheet(`field:${fd.key}`)} className="inline-flex min-h-9 items-center rounded-full border border-dashed border-[#d0d5dd] px-3 text-[0.82rem] font-semibold text-[#667085]">+ {fd.label}</button>;
+                ? <button key={fd.key} type="button" onClick={() => setSheet(`field:${fd.key}`)} className="inline-flex min-h-9 items-center rounded-full bg-[#f4efe6] px-3 text-[0.82rem] font-semibold text-[#232838]">{text}</button>
+                : <button key={fd.key} type="button" onClick={() => setSheet(`field:${fd.key}`)} className="inline-flex min-h-9 items-center rounded-full border border-dashed border-[#d8d0c2] px-3 text-[0.82rem] font-semibold text-[#5d6474]">+ {fd.label}</button>;
             })}
           </div>
         )}
 
         {decision && !decision.allowed && (
-          <div className="mt-4 rounded-2xl bg-[#fef3f2] p-4 text-[0.88rem] text-[#912018]" role="status">
+          <div className="mt-4 rounded-2xl bg-[#fdf0ee] p-4 text-[0.88rem] text-[#b42318]" role="status">
             <p className="font-semibold">You can’t publish this yet</p>
             <p className="mt-0.5">{decision.reason}</p>
-            {decision.apply && <Link href="/experiences/host" className="mt-2 inline-flex h-10 items-center rounded-full bg-[#101828] px-4 text-[0.82rem] font-semibold text-white">Apply as {decision.apply === 'TRAVEL' ? 'a travel organiser' : 'an organiser'}</Link>}
+            {decision.apply && <Link href="/experiences/host" className="mt-2 inline-flex h-10 items-center rounded-full bg-[#0b0e16] px-4 text-[0.82rem] font-semibold text-white">Apply as {decision.apply === 'TRAVEL' ? 'a travel organiser' : 'an organiser'}</Link>}
           </div>
         )}
 
         {/* Rows */}
-        <ul className="mt-5 divide-y divide-[#f2f4f7] border-y border-[#f2f4f7]">
+        <ul className="mt-5 divide-y divide-[#f4efe6] border-y border-[#f4efe6]">
           <Row icon="🗓️" title={whenText} empty="Add date & time" sub={whenSub} onClick={() => setSheet(isTrip ? 'trip' : 'when')} testId="host-row-when" />
           <Row icon="📍" title={placeText} empty="Add location" sub={f.mode === 'ONLINE' ? 'Link shared with confirmed people' : f.privateLocation ? '🔒 Exact spot for confirmed people' : country?.name ?? 'Choose a country'} onClick={() => setSheet('where')} testId="host-row-where" />
           <Row icon="🎟️" title={joinText} sub={joinSub} onClick={() => setSheet('join')} testId="host-row-join" />
@@ -716,7 +716,7 @@ export function HostBuilder() {
       {!sheet && !preview && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[calc(7.75rem+env(safe-area-inset-bottom))] z-30">
           <div className="mx-auto flex max-w-[640px] justify-end px-4">
-            <button type="button" onClick={() => setSheet('add')} data-testid="host-add" className="pointer-events-auto inline-flex h-12 items-center gap-1.5 rounded-full bg-[#101828] px-5 text-[0.92rem] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(16,24,40,0.55)] transition active:scale-95">
+            <button type="button" onClick={() => setSheet('add')} data-testid="host-add" className="pointer-events-auto inline-flex h-12 items-center gap-1.5 rounded-full bg-[#0b0e16] px-5 text-[0.92rem] font-semibold text-white shadow-[0_10px_24px_-8px_rgba(16,24,40,0.55)] transition active:scale-95">
               <span className="text-lg leading-none" aria-hidden>+</span> Add
             </button>
           </div>
@@ -724,12 +724,12 @@ export function HostBuilder() {
       )}
 
       {/* Bottom bar */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eaecf0] bg-white/97 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#e9e4da] bg-white/97 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5 backdrop-blur">
         <div className="mx-auto max-w-[640px] px-4">
-          <p className={`truncate text-[0.75rem] ${decision && !decision.allowed ? 'font-semibold text-[#b42318]' : 'text-[#667085]'}`} data-testid="host-destination">{bottomLine}</p>
+          <p className={`truncate text-[0.75rem] ${decision && !decision.allowed ? 'font-semibold text-[#b42318]' : 'text-[#5d6474]'}`} data-testid="host-destination">{bottomLine}</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={() => void saveNow()} className="h-12 shrink-0 rounded-full border border-[#d0d5dd] px-4 text-[0.88rem] font-semibold text-[#344054]">Save draft</button>
-            <button type="button" onClick={() => setPreview('look')} className="h-12 shrink-0 rounded-full border border-[#d0d5dd] px-4 text-[0.88rem] font-semibold text-[#344054] max-[359px]:hidden">Preview</button>
+            <button type="button" onClick={() => void saveNow()} className="h-12 shrink-0 rounded-full border border-[#d8d0c2] px-4 text-[0.88rem] font-semibold text-[#232838]">Save draft</button>
+            <button type="button" onClick={() => setPreview('look')} className="h-12 shrink-0 rounded-full border border-[#d8d0c2] px-4 text-[0.88rem] font-semibold text-[#232838] max-[359px]:hidden">Preview</button>
             <button type="button" onClick={startPublish} disabled={busy || (!!decision && !decision.allowed)} data-testid="host-publish"
               className={`h-12 min-w-0 flex-1 rounded-full text-[0.92rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-45 ${ready ? 'bg-[#111521]' : 'bg-[#111521]/85'}`}>
               {decision?.allowed && decision.review ? 'Submit' : 'Publish'}
@@ -746,7 +746,7 @@ export function HostBuilder() {
               <button key={o.key} type="button" onClick={() => choose(o.key)} className={`${pill(o.key === option.key)} gap-1.5`}><span aria-hidden>{o.icon}</span>{o.label}</button>
             ))}
           </div>
-          <button type="button" onClick={() => void backToPicker()} className="mt-5 text-[0.88rem] font-semibold text-[#101828] underline">Choose a different category</button>
+          <button type="button" onClick={() => void backToPicker()} className="mt-5 text-[0.88rem] font-semibold text-[#0b0e16] underline">Choose a different category</button>
         </Sheet>
       )}
       {sheet === 'when' && <WhenSheet f={f} set={set} patch={patch} isEvent={isEvent} zone={zone} sessions={sessionPreview} errors={errors} onClose={() => setSheet(null)} />}
@@ -776,7 +776,7 @@ export function HostBuilder() {
                 {f.coverImage && <button type="button" onClick={() => set('coverImage', null)} className="min-h-10 px-3 text-[0.85rem] font-semibold text-[#b42318]">Remove</button>}
               </div>
               {cover?.error && <p className="mt-2 text-[0.8rem] text-[#b42318]">{cover.error}</p>}
-              {cover && !cover.error && <p className="mt-2 text-[0.8rem] text-[#667085]">Uploading… {Math.round(cover.progress * 100)}%</p>}
+              {cover && !cover.error && <p className="mt-2 text-[0.8rem] text-[#5d6474]">Uploading… {Math.round(cover.progress * 100)}%</p>}
             </div>
             <ImageUpload label="More photos" hint="Up to 8." value={f.gallery} onChange={(urls) => set('gallery', urls)} max={8} kind="TRIP_IMAGE" />
             <Field label="Video link" hint="YouTube, Vimeo or another public link."><input type="url" value={f.videoUrl} onChange={(e) => set('videoUrl', e.target.value)} className={input} placeholder="https://" /></Field>
@@ -825,20 +825,20 @@ export function HostBuilder() {
       {/* Preview / final check */}
       {preview && (
         <div className="fixed inset-0 z-50 flex flex-col bg-white" role="dialog" aria-modal="true" aria-label={preview === 'final' ? 'Final check' : 'Preview'} style={{ animation: 'hbIn .18s ease-out' }}>
-          <header className="flex h-14 shrink-0 items-center gap-1 border-b border-[#f2f4f7] px-2">
-            <button type="button" onClick={() => setPreview(null)} className="grid h-11 w-11 place-items-center rounded-full text-xl text-[#101828] hover:bg-[#f2f4f7]" aria-label="Back to editing">←</button>
+          <header className="flex h-14 shrink-0 items-center gap-1 border-b border-[#f4efe6] px-2">
+            <button type="button" onClick={() => setPreview(null)} className="grid h-11 w-11 place-items-center rounded-full text-xl text-[#0b0e16] hover:bg-[#f4efe6]" aria-label="Back to editing">←</button>
             <p className={`flex-1 text-[1rem] font-bold ${INK}`}>{preview === 'final' ? 'Final check' : 'Preview'}</p>
-            <span className="pr-3 text-[0.75rem] text-[#667085]">As participants see it</span>
+            <span className="pr-3 text-[0.75rem] text-[#5d6474]">As participants see it</span>
           </header>
           <div className="flex-1 overflow-y-auto">
             <ListingView f={f} option={option} destination={destination!} city={city} country={country} startIso={startIso} zone={zone} priceMinor={priceMinor} sessions={sessionPreview.length} hostName={f.hostType === 'INDIVIDUAL' ? user?.name ?? 'You' : f.displayName || 'Your group'} />
           </div>
-          <div className="shrink-0 border-t border-[#eaecf0] bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          <div className="shrink-0 border-t border-[#e9e4da] bg-white px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
             <div className="mx-auto max-w-[640px]">
               {preview === 'final' ? (
                 <>
-                  <p className="rounded-xl bg-[#f9fafb] px-3 py-2.5 text-[0.82rem] text-[#344054]" data-testid="host-final-destination">{decision?.allowed && decision.review ? `📝 ${decision.why ?? 'The team checks it first.'} Then it appears in ${WHERE[destination!]}.` : f.joinMode === 'INVITE' && !isTrip ? '🔒 Goes live privately — only people with the link see it.' : `✅ Goes live at once in ${WHERE[destination!]}.`}</p>
-                  <label className="mt-3 flex items-start gap-3 text-[0.85rem] text-[#344054]">
+                  <p className="rounded-xl bg-[#fbf9f5] px-3 py-2.5 text-[0.82rem] text-[#232838]" data-testid="host-final-destination">{decision?.allowed && decision.review ? `📝 ${decision.why ?? 'The team checks it first.'} Then it appears in ${WHERE[destination!]}.` : f.joinMode === 'INVITE' && !isTrip ? '🔒 Goes live privately — only people with the link see it.' : `✅ Goes live at once in ${WHERE[destination!]}.`}</p>
+                  <label className="mt-3 flex items-start gap-3 text-[0.85rem] text-[#232838]">
                     <input type="checkbox" checked={f.acceptedRules} onChange={(e) => { setErrors({}); setF((cur) => ({ ...cur, acceptedRules: e.target.checked })); }} className="mt-0.5 h-5 w-5 shrink-0 accent-[#111521]" data-testid="host-rules" />
                     <span>I’ll keep participants safe, use a public meeting point and follow the <Link href="/legal" className="font-semibold underline">community rules</Link>.</span>
                   </label>
@@ -849,7 +849,7 @@ export function HostBuilder() {
                 </>
               ) : (
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setPreview(null)} className="h-12 flex-1 rounded-full border border-[#d0d5dd] text-[0.9rem] font-semibold text-[#344054]">Keep editing</button>
+                  <button type="button" onClick={() => setPreview(null)} className="h-12 flex-1 rounded-full border border-[#d8d0c2] text-[0.9rem] font-semibold text-[#232838]">Keep editing</button>
                   <button type="button" onClick={() => { setPreview(null); startPublish(); }} disabled={!!decision && !decision.allowed} className="h-12 flex-1 rounded-full bg-[#111521] text-[0.9rem] font-semibold text-white disabled:opacity-45">Continue</button>
                 </div>
               )}
@@ -860,7 +860,7 @@ export function HostBuilder() {
 
       {toast && (
         <div className="pointer-events-none fixed inset-x-0 top-16 z-[60] flex justify-center px-4" role="status" aria-live="polite">
-          <p className={`max-w-sm rounded-full px-4 py-2.5 text-center text-[0.85rem] font-semibold shadow-lg ${toast.tone === 'bad' ? 'bg-[#912018] text-white' : 'bg-[#101828] text-white'}`} data-testid="host-toast">{toast.text}</p>
+          <p className={`max-w-sm rounded-full px-4 py-2.5 text-center text-[0.85rem] font-semibold shadow-lg ${toast.tone === 'bad' ? 'bg-[#b42318] text-white' : 'bg-[#0b0e16] text-white'}`} data-testid="host-toast">{toast.text}</p>
         </div>
       )}
     </Page>
@@ -891,7 +891,7 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
           <div className="grid gap-2">
             <p className={`text-[0.85rem] font-semibold ${INK}`}>{f.scheduleType === 'MULTI_DAY' ? 'First day' : f.scheduleType === 'ONE_TIME' ? 'Day' : 'Starts on'}</p>
             <DayStrip value={f.startDate} label="Choose a day" onPick={(d) => patch({ startDate: d, ...(f.endDate && f.endDate < d ? { endDate: '' } : {}) })} />
-            <label className="flex items-center gap-2 text-[0.8rem] text-[#667085]">Other date <input type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} className="h-10 rounded-lg border border-[#e4e7ec] px-2 text-[0.85rem] text-[#101828]" aria-label="Pick another date" /></label>
+            <label className="flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Other date <input type="date" value={f.startDate} onChange={(e) => set('startDate', e.target.value)} className="h-10 rounded-lg border border-[#e9e4da] px-2 text-[0.85rem] text-[#0b0e16]" aria-label="Pick another date" /></label>
           </div>
         )}
 
@@ -899,7 +899,7 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
           <p className={`text-[0.85rem] font-semibold ${INK}`}>Starts at</p>
           <div className="flex flex-wrap gap-1.5">
             {TIMES.map((t) => <button key={t} type="button" className={pill(f.startTime === t)} onClick={() => patch({ startTime: t, endTime: addMinutes(t, f.durationMinutes) })}>{t}</button>)}
-            <input type="time" value={f.startTime} onChange={(e) => patch({ startTime: e.target.value, endTime: addMinutes(e.target.value, f.durationMinutes) })} className="h-10 rounded-full border border-[#e4e7ec] px-3 text-[0.85rem]" aria-label="Exact start time" />
+            <input type="time" value={f.startTime} onChange={(e) => patch({ startTime: e.target.value, endTime: addMinutes(e.target.value, f.durationMinutes) })} className="h-10 rounded-full border border-[#e9e4da] px-3 text-[0.85rem]" aria-label="Exact start time" />
           </div>
         </div>
 
@@ -908,11 +908,11 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
             <p className={`text-[0.85rem] font-semibold ${INK}`}>Lasts</p>
             <div className="flex flex-wrap gap-1.5">
               {LENGTHS.map((m) => <button key={m} type="button" className={pill(f.durationMinutes === m)} onClick={() => patch({ durationMinutes: m, endTime: addMinutes(f.startTime, m) })}>{m === 480 ? 'All day' : hours(m)}</button>)}
-              <label className="inline-flex items-center gap-1.5 text-[0.8rem] text-[#667085]">ends <input type="time" value={f.endTime} onChange={(e) => {
+              <label className="inline-flex items-center gap-1.5 text-[0.8rem] text-[#5d6474]">ends <input type="time" value={f.endTime} onChange={(e) => {
                 const [sh, sm] = f.startTime.split(':').map(Number); const [eh, em] = e.target.value.split(':').map(Number);
                 const diff = (((eh * 60 + em) - (sh * 60 + sm)) % 1440 + 1440) % 1440 || 1440;
                 patch({ endTime: e.target.value, durationMinutes: Math.max(10, diff) });
-              }} className="h-10 rounded-full border border-[#e4e7ec] px-3 text-[0.85rem] text-[#101828]" aria-label="End time" /></label>
+              }} className="h-10 rounded-full border border-[#e9e4da] px-3 text-[0.85rem] text-[#0b0e16]" aria-label="End time" /></label>
             </div>
           </div>
         )}
@@ -920,49 +920,49 @@ function WhenSheet({ f, set, patch, isEvent, zone, sessions, errors, onClose }: 
         {f.scheduleType === 'MULTI_DAY' && (
           <div className="grid gap-2">
             <p className={`text-[0.85rem] font-semibold ${INK}`}>Last day</p>
-            {f.startDate ? <DayStrip value={f.endDate} from={f.startDate} label="Choose the last day" onPick={(d) => set('endDate', d)} /> : <p className="text-[0.8rem] text-[#667085]">Choose the first day above.</p>}
-            <label className="flex items-center gap-2 text-[0.8rem] text-[#667085]">Ends at <input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} className="h-10 rounded-lg border border-[#e4e7ec] px-2 text-[0.85rem] text-[#101828]" aria-label="End time on the last day" /></label>
+            {f.startDate ? <DayStrip value={f.endDate} from={f.startDate} label="Choose the last day" onPick={(d) => set('endDate', d)} /> : <p className="text-[0.8rem] text-[#5d6474]">Choose the first day above.</p>}
+            <label className="flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Ends at <input type="time" value={f.endTime} onChange={(e) => set('endTime', e.target.value)} className="h-10 rounded-lg border border-[#e9e4da] px-2 text-[0.85rem] text-[#0b0e16]" aria-label="End time on the last day" /></label>
             {errors['schedule.endsAt'] && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors['schedule.endsAt']}</p>}
           </div>
         )}
 
         {f.scheduleType === 'RECURRING' && (
-          <div className="grid gap-3 rounded-2xl bg-[#f9fafb] p-4">
+          <div className="grid gap-3 rounded-2xl bg-[#fbf9f5] p-4">
             <p className={`text-[0.85rem] font-semibold ${INK}`}>Repeats</p>
             <div className="flex flex-wrap gap-1.5">{(['WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'CUSTOM'] as const).map((v) => <button key={v} type="button" className={pill(f.repeatEvery === v)} onClick={() => set('repeatEvery', v)}>{{ WEEKLY: 'Every week', FORTNIGHTLY: 'Every 2 weeks', MONTHLY: 'Monthly', CUSTOM: 'Pick dates' }[v]}</button>)}</div>
             {(f.repeatEvery === 'WEEKLY' || f.repeatEvery === 'FORTNIGHTLY') && (
               <div className="grid grid-cols-7 gap-1" aria-label="Repeat on">
-                {DAYS.map(([label, day]) => <button key={label} type="button" aria-pressed={f.repeatDays.includes(day)} onClick={() => set('repeatDays', f.repeatDays.includes(day) ? f.repeatDays.filter((d) => d !== day) : [...f.repeatDays, day])} className={`h-10 rounded-xl text-[0.78rem] font-semibold ${f.repeatDays.includes(day) ? 'bg-[#101828] text-white' : 'bg-white text-[#344054] ring-1 ring-[#e4e7ec]'}`}>{label}</button>)}
+                {DAYS.map(([label, day]) => <button key={label} type="button" aria-pressed={f.repeatDays.includes(day)} onClick={() => set('repeatDays', f.repeatDays.includes(day) ? f.repeatDays.filter((d) => d !== day) : [...f.repeatDays, day])} className={`h-10 rounded-xl text-[0.78rem] font-semibold ${f.repeatDays.includes(day) ? 'bg-[#0b0e16] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da]'}`}>{label}</button>)}
               </div>
             )}
             {f.repeatEvery === 'CUSTOM' ? (
               <div>
                 <div className="flex gap-2"><input type="date" value={customDate} onChange={(e) => setCustomDate(e.target.value)} className={input} aria-label="Add a date" />
-                  <button type="button" className="h-12 shrink-0 rounded-xl bg-[#101828] px-4 text-sm font-semibold text-white" onClick={() => { if (customDate && !f.customDates.includes(customDate)) { const next = [...f.customDates, customDate].sort(); patch({ customDates: next, startDate: next[0] }); } setCustomDate(''); }}>Add</button></div>
-                <div className="mt-2 flex flex-wrap gap-1.5">{f.customDates.map((d) => <button key={d} type="button" onClick={() => { const next = f.customDates.filter((x) => x !== d); patch({ customDates: next, startDate: next[0] ?? '' }); }} className="rounded-full bg-white px-3 py-1.5 text-[0.78rem] font-semibold ring-1 ring-[#e4e7ec]">{nice(d)} ✕</button>)}</div>
+                  <button type="button" className="h-12 shrink-0 rounded-xl bg-[#0b0e16] px-4 text-sm font-semibold text-white" onClick={() => { if (customDate && !f.customDates.includes(customDate)) { const next = [...f.customDates, customDate].sort(); patch({ customDates: next, startDate: next[0] }); } setCustomDate(''); }}>Add</button></div>
+                <div className="mt-2 flex flex-wrap gap-1.5">{f.customDates.map((d) => <button key={d} type="button" onClick={() => { const next = f.customDates.filter((x) => x !== d); patch({ customDates: next, startDate: next[0] ?? '' }); }} className="rounded-full bg-white px-3 py-1.5 text-[0.78rem] font-semibold ring-1 ring-[#e9e4da]">{nice(d)} ✕</button>)}</div>
               </div>
             ) : (
-              <label className="flex items-center gap-2 text-[0.8rem] text-[#667085]">Until <input type="date" value={f.repeatUntil} min={f.startDate} onChange={(e) => set('repeatUntil', e.target.value)} className="h-10 rounded-lg border border-[#e4e7ec] bg-white px-2 text-[0.85rem] text-[#101828]" aria-label="Repeat until" /><span>· up to 6 months</span></label>
+              <label className="flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Until <input type="date" value={f.repeatUntil} min={f.startDate} onChange={(e) => set('repeatUntil', e.target.value)} className="h-10 rounded-lg border border-[#e9e4da] bg-white px-2 text-[0.85rem] text-[#0b0e16]" aria-label="Repeat until" /><span>· up to 6 months</span></label>
             )}
             {sessions.length > 0 && (
               <div>
-                <p className="text-[0.78rem] text-[#475467]">One listing · each date has its own sign-up</p>
-                <div className="mt-1.5 flex flex-wrap gap-1">{sessions.slice(0, 8).map((d) => <span key={d} className="rounded-lg bg-white px-2 py-1 text-[0.72rem] font-semibold text-[#101828] ring-1 ring-[#eaecf0]">{nice(d)}</span>)}{sessions.length > 8 && <span className="px-1 text-[0.72rem] text-[#667085]">+{sessions.length - 8} more</span>}</div>
+                <p className="text-[0.78rem] text-[#5d6474]">One listing · each date has its own sign-up</p>
+                <div className="mt-1.5 flex flex-wrap gap-1">{sessions.slice(0, 8).map((d) => <span key={d} className="rounded-lg bg-white px-2 py-1 text-[0.72rem] font-semibold text-[#0b0e16] ring-1 ring-[#e9e4da]">{nice(d)}</span>)}{sessions.length > 8 && <span className="px-1 text-[0.72rem] text-[#5d6474]">+{sessions.length - 8} more</span>}</div>
               </div>
             )}
           </div>
         )}
 
         {f.scheduleType === 'ONGOING' && (
-          <label className="flex items-center gap-2 text-[0.8rem] text-[#667085]">Ends on <input type="date" value={f.endDate} min={f.startDate} onChange={(e) => set('endDate', e.target.value)} className="h-10 rounded-lg border border-[#e4e7ec] px-2 text-[0.85rem] text-[#101828]" aria-label="Ends on" /><span>· optional</span></label>
+          <label className="flex items-center gap-2 text-[0.8rem] text-[#5d6474]">Ends on <input type="date" value={f.endDate} min={f.startDate} onChange={(e) => set('endDate', e.target.value)} className="h-10 rounded-lg border border-[#e9e4da] px-2 text-[0.85rem] text-[#0b0e16]" aria-label="Ends on" /><span>· optional</span></label>
         )}
 
         {more ? (
           <Field label="Sign-ups close" hint="Optional."><input type="datetime-local" value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} className={input} /></Field>
         ) : (
-          <button type="button" onClick={() => setMore(true)} className="justify-self-start text-[0.85rem] font-semibold text-[#101828] underline">Set when sign-ups close</button>
+          <button type="button" onClick={() => setMore(true)} className="justify-self-start text-[0.85rem] font-semibold text-[#0b0e16] underline">Set when sign-ups close</button>
         )}
-        <p className="text-[0.75rem] text-[#667085]">Times are in {zone.replace(/_/g, ' ')}.</p>
+        <p className="text-[0.75rem] text-[#5d6474]">Times are in {zone.replace(/_/g, ' ')}.</p>
       </div>
     </Sheet>
   );
@@ -983,15 +983,15 @@ function TripSheet({ f, set, config, errors, onClose }: { f: Form; set: SetForm;
         <div className="grid gap-2"><p className={`text-[0.85rem] font-semibold ${INK}`}>Style</p><Segmented value={f.tripStyle} options={[['BUDGET', 'Budget'], ['COMFORT', 'Comfort'], ['LUXURY', 'Luxury']]} onChange={(v) => set('tripStyle', v)} /></div>
         <div className="grid gap-2">
           <p className={`text-[0.85rem] font-semibold ${INK}`}>Departures</p>
-          <p className="text-[0.78rem] text-[#667085]">Travellers book a seat on one of these.</p>
-          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#f9fafb] p-3">
+          <p className="text-[0.78rem] text-[#5d6474]">Travellers book a seat on one of these.</p>
+          <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#fbf9f5] p-3">
             <Field label="Leaves"><input type="date" value={d.startDate} onChange={(e) => setD({ ...d, startDate: e.target.value })} className={input} /></Field>
             <Field label="Returns"><input type="date" value={d.endDate} min={d.startDate} onChange={(e) => setD({ ...d, endDate: e.target.value })} className={input} /></Field>
             <Field label="Seats"><input type="number" min={1} max={200} value={d.capacity} onChange={(e) => setD({ ...d, capacity: e.target.value })} className={input} /></Field>
-            <button type="button" disabled={!d.startDate || !d.endDate || d.endDate < d.startDate} onClick={() => { set('departures', [...f.departures, d].sort((a, b) => a.startDate.localeCompare(b.startDate))); setD({ startDate: '', endDate: '', capacity: d.capacity }); }} className="h-12 self-end rounded-xl bg-[#101828] text-sm font-semibold text-white disabled:opacity-40">Add departure</button>
+            <button type="button" disabled={!d.startDate || !d.endDate || d.endDate < d.startDate} onClick={() => { set('departures', [...f.departures, d].sort((a, b) => a.startDate.localeCompare(b.startDate))); setD({ startDate: '', endDate: '', capacity: d.capacity }); }} className="h-12 self-end rounded-xl bg-[#0b0e16] text-sm font-semibold text-white disabled:opacity-40">Add departure</button>
           </div>
           {f.departures.map((x, i) => (
-            <div key={`${x.startDate}-${i}`} className="flex items-center justify-between rounded-xl border border-[#eaecf0] px-3 py-2.5 text-[0.85rem]">
+            <div key={`${x.startDate}-${i}`} className="flex items-center justify-between rounded-xl border border-[#e9e4da] px-3 py-2.5 text-[0.85rem]">
               <span><strong>{nice(x.startDate)}</strong> → {nice(x.endDate)} · {x.capacity} seats</span>
               <button type="button" onClick={() => set('departures', f.departures.filter((_, j) => j !== i))} className="grid h-9 w-9 place-items-center text-[#b42318]" aria-label="Remove departure">✕</button>
             </div>
@@ -1036,9 +1036,9 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
       <div className="grid gap-4">
         {!isTrip && <Segmented value={f.mode} options={[['IN_PERSON', 'In person'], ['ONLINE', 'Online']]} onChange={(v) => set('mode', v)} />}
 
-        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#f9fafb] px-3 py-2">
-          <span className="min-w-0 truncate text-[0.88rem] text-[#344054]">Country: <strong className={INK}>{country?.name ?? 'Not chosen'}</strong></span>
-          <button type="button" onClick={() => setPickCountry((v) => !v)} className="h-9 shrink-0 rounded-full px-3 text-[0.82rem] font-semibold text-[#101828] underline">{pickCountry ? 'Close' : 'Change'}</button>
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-[#fbf9f5] px-3 py-2">
+          <span className="min-w-0 truncate text-[0.88rem] text-[#232838]">Country: <strong className={INK}>{country?.name ?? 'Not chosen'}</strong></span>
+          <button type="button" onClick={() => setPickCountry((v) => !v)} className="h-9 shrink-0 rounded-full px-3 text-[0.82rem] font-semibold text-[#0b0e16] underline">{pickCountry ? 'Close' : 'Change'}</button>
         </div>
         {pickCountry && (
           <SearchSelect ariaLabel="Country" placeholder="Type a country…" value={f.countryId} options={countries.map((c) => ({ value: c.id, label: c.name }))}
@@ -1054,23 +1054,23 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
           <>
             {f.cityId || f.cityName ? (
               <div className="flex items-center gap-2">
-                <span className={`inline-flex min-h-10 items-center gap-2 rounded-full bg-[#101828] px-3.5 text-[0.85rem] font-semibold text-white`}>📍 {f.cityName || cities.find((c) => c.id === f.cityId)?.name || 'City'}</span>
-                <button type="button" onClick={() => void onCity('', '')} className="text-[0.82rem] font-semibold text-[#667085] underline">Change city</button>
+                <span className={`inline-flex min-h-10 items-center gap-2 rounded-full bg-[#0b0e16] px-3.5 text-[0.85rem] font-semibold text-white`}>📍 {f.cityName || cities.find((c) => c.id === f.cityId)?.name || 'City'}</span>
+                <button type="button" onClick={() => void onCity('', '')} className="text-[0.82rem] font-semibold text-[#5d6474] underline">Change city</button>
               </div>
             ) : (
               <div className="grid gap-1">
                 <input value={q} onChange={(e) => setQ(e.target.value)} className={`${input} pl-10`} placeholder={country ? `Search a city or venue in ${country.name}` : 'Choose a country first'} disabled={!country} aria-label="Search a city or venue" data-testid="host-place-search"
                   style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2718%27 height=%2718%27 fill=%27none%27 stroke=%27%23667085%27 stroke-width=%272%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%276%27/%3E%3Cpath d=%27m13 13 4 4%27/%3E%3C/svg%3E")', backgroundRepeat: 'no-repeat', backgroundPosition: '12px center' }} />
-                <ul className="divide-y divide-[#f2f4f7]">
+                <ul className="divide-y divide-[#f4efe6]">
                   {recentHits.map((p, i) => (
                     <li key={`r${i}`}><button type="button" onClick={() => { patch({ cityId: p.cityId, cityName: p.cityName, venue: p.venue, meetingPoint: p.meetingPoint }); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left">
-                      <span aria-hidden>🕘</span><span className="min-w-0"><span className={`block truncate text-[0.9rem] font-semibold ${INK}`}>{p.venue || p.meetingPoint}</span><span className="block truncate text-[0.75rem] text-[#667085]">Used before · {p.cityName}</span></span></button></li>
+                      <span aria-hidden>🕘</span><span className="min-w-0"><span className={`block truncate text-[0.9rem] font-semibold ${INK}`}>{p.venue || p.meetingPoint}</span><span className="block truncate text-[0.75rem] text-[#5d6474]">Used before · {p.cityName}</span></span></button></li>
                   ))}
                   {localCities.map((c) => (
                     <li key={c.id}><button type="button" onClick={() => { void onCity(c.id, c.name); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙️</span><span className={`text-[0.9rem] font-semibold ${INK}`}>{c.name}</span></button></li>
                   ))}
                   {remoteCities.map((c) => (
-                    <li key={c.value}><button type="button" onClick={() => { void onCity(c.value, c.label); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙️</span><span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>{c.label}</span>{c.hint && <span className="block text-[0.75rem] text-[#667085]">{c.hint}</span>}</span></button></li>
+                    <li key={c.value}><button type="button" onClick={() => { void onCity(c.value, c.label); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>🏙️</span><span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>{c.label}</span>{c.hint && <span className="block text-[0.75rem] text-[#5d6474]">{c.hint}</span>}</span></button></li>
                   ))}
                   {needle.length >= 2 && (
                     <li><button type="button" onClick={() => { set('venue', q.trim()); setQ(''); }} className="flex min-h-12 w-full items-center gap-3 py-2 text-left"><span aria-hidden>➕</span><span className={`text-[0.9rem] font-semibold ${INK}`}>Use “{q.trim()}” as the venue</span></button></li>
@@ -1083,15 +1083,15 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
             <Field label="Public meeting point" hint="Everyone sees this. Never a home address." error={errors['location.meetingPoint']}><input value={f.meetingPoint} onChange={(e) => set('meetingPoint', e.target.value)} maxLength={200} className={input} placeholder="e.g. By the main gate" /></Field>
             <div className="grid gap-2">
               <p className={`text-[0.85rem] font-semibold ${INK}`}>More meeting points</p>
-              {f.extraPoints.map((p, i) => <div key={`${p}-${i}`} className="flex items-center justify-between rounded-xl bg-[#f9fafb] px-3 py-2 text-[0.85rem]"><span className="min-w-0 truncate">{p}</span><button type="button" onClick={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${p}`}>✕</button></div>)}
+              {f.extraPoints.map((p, i) => <div key={`${p}-${i}`} className="flex items-center justify-between rounded-xl bg-[#fbf9f5] px-3 py-2 text-[0.85rem]"><span className="min-w-0 truncate">{p}</span><button type="button" onClick={() => set('extraPoints', f.extraPoints.filter((_, j) => j !== i))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${p}`}>✕</button></div>)}
               {f.extraPoints.length < 4 && (
                 <div className="flex gap-2"><input value={extra} onChange={(e) => setExtra(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && extra.trim()) { e.preventDefault(); set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); } }} maxLength={120} className={input} placeholder="e.g. Second pick-up at the mall" aria-label="Another meeting point" />
-                  <button type="button" disabled={!extra.trim()} onClick={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} className="h-12 shrink-0 rounded-xl bg-[#f2f4f7] px-4 text-sm font-semibold text-[#101828] disabled:opacity-50">Add</button></div>
+                  <button type="button" disabled={!extra.trim()} onClick={() => { set('extraPoints', [...f.extraPoints, extra.trim()]); setExtra(''); }} className="h-12 shrink-0 rounded-xl bg-[#f4efe6] px-4 text-sm font-semibold text-[#0b0e16] disabled:opacity-50">Add</button></div>
               )}
             </div>
             <Field label="Region or area" hint="Optional."><input value={f.region} onChange={(e) => set('region', e.target.value)} maxLength={120} className={input} /></Field>
             <Field label="Directions" hint="Optional. How to find it."><textarea value={f.directions} onChange={(e) => set('directions', e.target.value)} maxLength={800} rows={2} className={textarea} /></Field>
-            <div className="rounded-2xl border border-[#eaecf0] p-4">
+            <div className="rounded-2xl border border-[#e9e4da] p-4">
               <Field label="🔒 Exact spot (private)" hint="Only people whose place is confirmed see this. Keep the public point general.">
                 <input value={f.privateLocation} onChange={(e) => set('privateLocation', e.target.value)} maxLength={300} className={input} placeholder="Exact address, gate or room" data-testid="host-private-location" />
               </Field>
@@ -1110,7 +1110,7 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
     <Sheet title="Participation" onClose={onClose}>
       <div className="grid gap-5">
         <Segmented value={f.paid ? 'PAID' : 'FREE'} options={[['FREE', 'Free'], ['PAID', 'Paid']]} onChange={(v) => set('paid', v === 'PAID')} />
-        {f.paid && paidRefusal && <p className="rounded-xl bg-[#fef3f2] p-3 text-[0.82rem] text-[#912018]">{paidRefusal}</p>}
+        {f.paid && paidRefusal && <p className="rounded-xl bg-[#fdf0ee] p-3 text-[0.82rem] text-[#b42318]">{paidRefusal}</p>}
         {f.paid && !paidRefusal && (
           <div className="grid gap-3">
             <div className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
@@ -1118,7 +1118,7 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
               <Field label={isTrip ? 'Price per person' : 'Price'} error={errors['participation.price']}><input type="number" inputMode="decimal" min={0} value={f.price} onChange={(e) => set('price', e.target.value)} className={input} placeholder="0" data-testid="host-price" /></Field>
             </div>
             {!isTrip && <Field label="How people pay" hint="A place is confirmed only after you check the payment. Enhakkore does not collect the money." error={errors['participation.paymentInstructions']}><textarea value={f.paymentInstructions} onChange={(e) => set('paymentInstructions', e.target.value)} maxLength={1000} rows={2} className={textarea} placeholder="e.g. Mobile money to the business number; send the reference" /></Field>}
-            {decision?.allowed && decision.review && <p className="text-[0.78rem] text-[#93370d]">Paid listings are checked by the team before they go live.</p>}
+            {decision?.allowed && decision.review && <p className="text-[0.78rem] text-[#6b4f24]">Paid listings are checked by the team before they go live.</p>}
           </div>
         )}
 
@@ -1127,18 +1127,18 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
             <div className="grid gap-2">
               <p className={`text-[0.85rem] font-semibold ${INK}`}>Who can join</p>
               {([['OPEN', 'Anyone', 'They’re in as soon as they join'], ['APPROVAL', 'By request', 'You approve each person'], ['INVITE', 'Invite only', 'Hidden from Explore — share a private link']] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true)).map(([v, t, d]) => (
-                <button key={v} type="button" role="radio" aria-checked={f.joinMode === v} onClick={() => set('joinMode', v)} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition ${f.joinMode === v ? 'border-[#101828] bg-[#f9fafb]' : 'border-[#eaecf0]'}`}>
-                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${f.joinMode === v ? 'border-[#101828]' : 'border-[#d0d5dd]'}`}>{f.joinMode === v && <span className="h-2.5 w-2.5 rounded-full bg-[#101828]" />}</span>
-                  <span className="min-w-0"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{t}</span><span className="block text-[0.78rem] text-[#667085]">{d}</span></span>
+                <button key={v} type="button" role="radio" aria-checked={f.joinMode === v} onClick={() => set('joinMode', v)} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition ${f.joinMode === v ? 'border-[#0b0e16] bg-[#fbf9f5]' : 'border-[#e9e4da]'}`}>
+                  <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${f.joinMode === v ? 'border-[#0b0e16]' : 'border-[#d8d0c2]'}`}>{f.joinMode === v && <span className="h-2.5 w-2.5 rounded-full bg-[#0b0e16]" />}</span>
+                  <span className="min-w-0"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{t}</span><span className="block text-[0.78rem] text-[#5d6474]">{d}</span></span>
                 </button>
               ))}
             </div>
             <div className="grid gap-2">
               <p className={`text-[0.85rem] font-semibold ${INK}`}>Places</p>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={() => set('capacity', cap > 1 ? String(cap - 1) : '')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d0d5dd] text-xl" aria-label="Fewer places">−</button>
+                <button type="button" onClick={() => set('capacity', cap > 1 ? String(cap - 1) : '')} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d8d0c2] text-xl" aria-label="Fewer places">−</button>
                 <input type="number" min={1} value={f.capacity} onChange={(e) => set('capacity', e.target.value)} className={`${input} w-20 min-w-0 text-center`} placeholder="∞" aria-label="Maximum people" data-testid="host-capacity" />
-                <button type="button" onClick={() => set('capacity', String(cap ? cap + 1 : 10))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d0d5dd] text-xl" aria-label="More places">+</button>
+                <button type="button" onClick={() => set('capacity', String(cap ? cap + 1 : 10))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d8d0c2] text-xl" aria-label="More places">+</button>
                 <button type="button" onClick={() => set('capacity', '')} className={`${pill(!f.capacity)} ml-auto shrink-0 whitespace-nowrap`}>No limit</button>
               </div>
               {errors['participation.capacity'] && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors['participation.capacity']}</p>}
@@ -1147,7 +1147,7 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
           </>
         )}
 
-        {adultsOnly && <p className="rounded-xl bg-[#fffaeb] p-3 text-[0.82rem] font-semibold text-[#93370d]">18+ only — shown on the listing automatically.</p>}
+        {adultsOnly && <p className="rounded-xl bg-[#fbf6ec] p-3 text-[0.82rem] font-semibold text-[#6b4f24]">18+ only — shown on the listing automatically.</p>}
         {more ? (
           <div className="grid gap-3">
             {!isTrip && <Field label="Minimum people to go ahead" hint="Optional."><input type="number" min={1} value={f.minParticipants} onChange={(e) => set('minParticipants', e.target.value)} className={input} /></Field>}
@@ -1155,7 +1155,7 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
             <Field label="Who it’s for" hint="Optional."><input value={f.eligibility} onChange={(e) => set('eligibility', e.target.value)} maxLength={500} className={input} placeholder="e.g. Beginners welcome" /></Field>
           </div>
         ) : (
-          <button type="button" onClick={() => setMore(true)} className="justify-self-start text-[0.85rem] font-semibold text-[#101828] underline">Minimum, age and who it’s for</button>
+          <button type="button" onClick={() => setMore(true)} className="justify-self-start text-[0.85rem] font-semibold text-[#0b0e16] underline">Minimum, age and who it’s for</button>
         )}
       </div>
     </Sheet>
@@ -1210,18 +1210,18 @@ function HostSheet({ f, set, isTrip, errors, onClose }: { f: Form; set: SetForm;
 
         {!isTrip && (
           <div className="grid gap-2">
-            <p className={`text-[0.85rem] font-semibold ${INK}`}>Co-hosts <span className="font-normal text-[#667085]">· up to 5</span></p>
-            {f.coHosts.length > 0 && <div className="flex flex-wrap gap-1.5">{f.coHosts.map((u) => <button key={u} type="button" onClick={() => set('coHosts', f.coHosts.filter((x) => x !== u))} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#f2f4f7] px-3 text-[0.82rem] font-semibold text-[#101828]" aria-label={`Remove @${u}`}>@{u} <span aria-hidden>✕</span></button>)}</div>}
+            <p className={`text-[0.85rem] font-semibold ${INK}`}>Co-hosts <span className="font-normal text-[#5d6474]">· up to 5</span></p>
+            {f.coHosts.length > 0 && <div className="flex flex-wrap gap-1.5">{f.coHosts.map((u) => <button key={u} type="button" onClick={() => set('coHosts', f.coHosts.filter((x) => x !== u))} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-[#f4efe6] px-3 text-[0.82rem] font-semibold text-[#0b0e16]" aria-label={`Remove @${u}`}>@{u} <span aria-hidden>✕</span></button>)}</div>}
             {f.coHosts.length < 5 && (
               <>
                 <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) addCoHost(q); } }} className={input} placeholder="Search by @username" aria-label="Search co-hosts by username" data-testid="host-cohost-search" />
                 {found.length > 0 && (
-                  <ul className="divide-y divide-[#f2f4f7] rounded-xl border border-[#eaecf0]">
+                  <ul className="divide-y divide-[#f4efe6] rounded-xl border border-[#e9e4da]">
                     {found.map((p) => (
                       <li key={p.username}><button type="button" onClick={() => addCoHost(p.username)} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" loading="lazy" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-[#f2f4f7] text-[0.8rem] font-bold text-[#475467]">{p.firstName.charAt(0)}</span>}
-                        <span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>@{p.username}</span><span className="block text-[0.75rem] text-[#667085]">{p.firstName}</span></span>
+                        {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover" loading="lazy" /> : <span className="grid h-8 w-8 place-items-center rounded-full bg-[#f4efe6] text-[0.8rem] font-bold text-[#5d6474]">{p.firstName.charAt(0)}</span>}
+                        <span className="min-w-0"><span className={`block text-[0.9rem] font-semibold ${INK}`}>@{p.username}</span><span className="block text-[0.75rem] text-[#5d6474]">{p.firstName}</span></span>
                       </button></li>
                     ))}
                   </ul>
@@ -1229,17 +1229,17 @@ function HostSheet({ f, set, isTrip, errors, onClose }: { f: Form; set: SetForm;
               </>
             )}
             {errors['host.coHostUsernames'] && <p className="text-[0.8rem] font-semibold text-[#b42318]">{errors['host.coHostUsernames']}</p>}
-            <p className="text-[0.75rem] text-[#667085]">Co-hosts can manage the listing and its participants.</p>
+            <p className="text-[0.75rem] text-[#5d6474]">Co-hosts can manage the listing and its participants.</p>
           </div>
         )}
 
-        <div className="rounded-2xl bg-[#f9fafb] p-4">
+        <div className="rounded-2xl bg-[#fbf9f5] p-4">
           <p className={`text-[0.88rem] font-semibold ${INK}`}>Contact details</p>
-          <p className="mt-1 text-[0.8rem] leading-relaxed text-[#475467]">Participants message you through Enhakkore. Your phone number is never shown on the listing. The Enhakkore team uses the number on your profile only if it needs to reach you about this listing.</p>
+          <p className="mt-1 text-[0.8rem] leading-relaxed text-[#5d6474]">Participants message you through Enhakkore. Your phone number is never shown on the listing. The Enhakkore team uses the number on your profile only if it needs to reach you about this listing.</p>
           {showPhone ? (
             <div className="mt-3"><Field label="Different number for this listing" hint="Optional. Only the Enhakkore team sees it." error={errors['host.organiserPhone']}><input type="tel" value={f.organiserPhone} onChange={(e) => set('organiserPhone', e.target.value)} maxLength={30} className={input} placeholder="+255…" /></Field></div>
           ) : (
-            <button type="button" onClick={() => setShowPhone(true)} className="mt-2 text-[0.82rem] font-semibold text-[#101828] underline">Use a different number for this listing</button>
+            <button type="button" onClick={() => setShowPhone(true)} className="mt-2 text-[0.82rem] font-semibold text-[#0b0e16] underline">Use a different number for this listing</button>
           )}
         </div>
       </div>
@@ -1254,9 +1254,9 @@ function TagsSheet({ tags, onChange, onClose }: { tags: string[]; onChange: (t: 
     <Sheet title="Tags" onClose={onClose}>
       <div className="grid gap-3">
         <div className="flex gap-2"><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} maxLength={40} className={input} placeholder="e.g. beginners" aria-label="New tag" />
-          <button type="button" onClick={add} className="h-12 shrink-0 rounded-xl bg-[#101828] px-4 text-sm font-semibold text-white">Add</button></div>
-        <div className="flex flex-wrap gap-1.5">{tags.map((t) => <button key={t} type="button" onClick={() => onChange(tags.filter((x) => x !== t))} className="inline-flex min-h-9 items-center rounded-full bg-[#f2f4f7] px-3 text-[0.82rem] font-semibold text-[#344054]">#{t} ✕</button>)}</div>
-        <p className="text-[0.75rem] text-[#667085]">Up to 10.</p>
+          <button type="button" onClick={add} className="h-12 shrink-0 rounded-xl bg-[#0b0e16] px-4 text-sm font-semibold text-white">Add</button></div>
+        <div className="flex flex-wrap gap-1.5">{tags.map((t) => <button key={t} type="button" onClick={() => onChange(tags.filter((x) => x !== t))} className="inline-flex min-h-9 items-center rounded-full bg-[#f4efe6] px-3 text-[0.82rem] font-semibold text-[#232838]">#{t} ✕</button>)}</div>
+        <p className="text-[0.75rem] text-[#5d6474]">Up to 10.</p>
       </div>
     </Sheet>
   );
@@ -1276,22 +1276,22 @@ function AddSheet({ option, noun, isTrip, f, onPick, onClose }: { option: Config
     ['tags', '#', 'Tags', f.tags.length > 0],
   ];
   const Tile = ({ id, icon, label, on }: { id: string; icon: string; label: string; on: boolean }) => (
-    <button type="button" onClick={() => onPick(id)} className={`flex min-h-[4.5rem] flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98] ${on ? 'bg-[#101828] text-white' : 'bg-[#f2f4f7] text-[#101828]'}`} data-testid={`host-add-${id}`}>
+    <button type="button" onClick={() => onPick(id)} className={`flex min-h-[4.5rem] flex-col items-start justify-between rounded-2xl p-3 text-left transition active:scale-[0.98] ${on ? 'bg-[#0b0e16] text-white' : 'bg-[#f4efe6] text-[#0b0e16]'}`} data-testid={`host-add-${id}`}>
       <span className="text-[1.05rem]" aria-hidden>{icon}</span>
       <span className="text-[0.85rem] font-semibold leading-tight">{label}{on && <span className="sr-only"> (added)</span>}</span>
     </button>
   );
   return (
-    <Sheet title="Add to your listing" onClose={onClose} footer={<button type="button" onClick={onClose} className="h-12 w-full rounded-full border border-[#d0d5dd] text-[0.95rem] font-semibold text-[#344054]">Close</button>}>
+    <Sheet title="Add to your listing" onClose={onClose} footer={<button type="button" onClick={onClose} className="h-12 w-full rounded-full border border-[#d8d0c2] text-[0.95rem] font-semibold text-[#232838]">Close</button>}>
       {option.fields.length > 0 && (
         <>
-          <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#667085]">For this {noun}</p>
+          <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#5d6474]">For this {noun}</p>
           <div className="mt-2 grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
             {option.fields.map((fd) => <Tile key={fd.key} id={`field:${fd.key}`} icon={icons[fd.type] ?? '•'} label={fd.key === 'goodToKnow' ? 'Custom info' : fd.label} on={has(fd.key)} />)}
           </div>
         </>
       )}
-      <p className="mt-5 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#667085]">General</p>
+      <p className="mt-5 text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#5d6474]">General</p>
       <div className="mt-2 grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
         {general.map(([id, icon, label, on]) => <Tile key={`${id}-${label}`} id={id} icon={icon} label={label} on={on} />)}
       </div>
@@ -1318,9 +1318,9 @@ function DetailField({ field: fd, value, onChange, missing }: { field: HostField
     return (
       <Field label={`${fd.label}${fd.unit ? ` (${fd.unit})` : ''}`} hint={fd.help} error={err}>
         <div className="flex items-center gap-2">
-          <button type="button" onClick={() => onChange(clamp((n ?? 1) - 1))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d0d5dd] text-xl" aria-label="Less">−</button>
+          <button type="button" onClick={() => onChange(clamp((n ?? 1) - 1))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d8d0c2] text-xl" aria-label="Less">−</button>
           <input type="number" inputMode="decimal" min={fd.min} max={fd.max} value={n ?? ''} onChange={(e) => onChange(e.target.value === '' ? undefined : clamp(Number(e.target.value)))} className={`${input} w-28 text-center`} placeholder={fd.placeholder ?? '0'} />
-          <button type="button" onClick={() => onChange(clamp((n ?? 0) + 1))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d0d5dd] text-xl" aria-label="More">+</button>
+          <button type="button" onClick={() => onChange(clamp((n ?? 0) + 1))} className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#d8d0c2] text-xl" aria-label="More">+</button>
         </div>
       </Field>
     );
@@ -1331,8 +1331,8 @@ function DetailField({ field: fd, value, onChange, missing }: { field: HostField
     const add = () => { const v = draft.trim(); if (v && !list.includes(v) && list.length < 30) onChange([...list, v]); setDraft(''); };
     return (
       <Field label={fd.label} hint={fd.help} error={err}>
-        <div className="flex gap-2"><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} className={input} placeholder={fd.placeholder} aria-label={`Add to ${fd.label}`} /><button type="button" onClick={add} className="h-12 shrink-0 rounded-xl bg-[#101828] px-4 text-sm font-semibold text-white">Add</button></div>
-        {list.length > 0 && <ul className="mt-2 grid gap-1">{list.map((v) => <li key={v} className="flex items-center justify-between rounded-xl bg-[#f9fafb] px-3 py-2 text-[0.88rem]"><span className="min-w-0 truncate">{v}</span><button type="button" onClick={() => onChange(list.filter((x) => x !== v))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${v}`}>✕</button></li>)}</ul>}
+        <div className="flex gap-2"><input value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} className={input} placeholder={fd.placeholder} aria-label={`Add to ${fd.label}`} /><button type="button" onClick={add} className="h-12 shrink-0 rounded-xl bg-[#0b0e16] px-4 text-sm font-semibold text-white">Add</button></div>
+        {list.length > 0 && <ul className="mt-2 grid gap-1">{list.map((v) => <li key={v} className="flex items-center justify-between rounded-xl bg-[#fbf9f5] px-3 py-2 text-[0.88rem]"><span className="min-w-0 truncate">{v}</span><button type="button" onClick={() => onChange(list.filter((x) => x !== v))} className="grid h-8 w-8 place-items-center text-[#b42318]" aria-label={`Remove ${v}`}>✕</button></li>)}</ul>}
       </Field>
     );
   }
@@ -1346,34 +1346,34 @@ function ListingView({ f, option, destination, city, country, startIso, zone, pr
   const filled = option.fields.filter((fd) => fieldSummary(fd, f.details[fd.key]));
   return (
     <article className="mx-auto max-w-[640px] pb-8" data-testid="host-preview">
-      <div className="relative aspect-[16/10] bg-[#f2f4f7] md:mt-4 md:overflow-hidden md:rounded-[20px]">
+      <div className="relative aspect-[16/10] bg-[#f4efe6] md:mt-4 md:overflow-hidden md:rounded-[20px]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {f.coverImage ? <img src={f.coverImage} alt="" className="h-full w-full object-cover" /> : <span className="absolute inset-0 grid place-items-center text-6xl" aria-hidden>{option.icon}</span>}
-        {f.joinMode === 'INVITE' && destination !== 'TRAVEL' && <span className="absolute left-3 top-3 rounded-full bg-[#101828]/85 px-3 py-1 text-[0.72rem] font-semibold text-white">🔒 Private</span>}
+        {f.joinMode === 'INVITE' && destination !== 'TRAVEL' && <span className="absolute left-3 top-3 rounded-full bg-[#0b0e16]/85 px-3 py-1 text-[0.72rem] font-semibold text-white">🔒 Private</span>}
         {option.adultsOnly && <span className="absolute right-3 top-3 rounded-full bg-[#b42318] px-2.5 py-1 text-[0.72rem] font-semibold text-white">18+</span>}
       </div>
       <div className="px-4 pt-4">
-        <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#b3802b]">{option.label} · {destination === 'TRAVEL' ? 'Trip' : destination === 'EVENT' ? 'Event' : 'Activity'}</p>
+        <p className="text-[0.75rem] font-semibold uppercase tracking-[0.08em] text-[#8a6630]">{option.label} · {destination === 'TRAVEL' ? 'Trip' : destination === 'EVENT' ? 'Event' : 'Activity'}</p>
         <h1 className={`mt-1 text-[1.6rem] font-bold leading-tight [overflow-wrap:anywhere] ${INK}`}>{f.title || 'Your title'}</h1>
-        <p className="mt-1 text-[0.88rem] text-[#475467]">Hosted by {hostName}{f.coHosts.length ? ` with ${f.coHosts.map((u) => `@${u}`).join(', ')}` : ''}</p>
-        <ul className="mt-4 grid gap-3 border-y border-[#f2f4f7] py-4 text-[0.92rem] text-[#344054]">
+        <p className="mt-1 text-[0.88rem] text-[#5d6474]">Hosted by {hostName}{f.coHosts.length ? ` with ${f.coHosts.map((u) => `@${u}`).join(', ')}` : ''}</p>
+        <ul className="mt-4 grid gap-3 border-y border-[#f4efe6] py-4 text-[0.92rem] text-[#232838]">
           <li className="flex gap-3"><span aria-hidden>🗓️</span><span>{destination === 'TRAVEL' ? (f.departures.length ? f.departures.map((d) => `${nice(d.startDate)} → ${nice(d.endDate)}`).join(' · ') : 'Dates to come') : startIso ? `${when(startIso, zone)}${sessions > 1 ? ` · ${sessions} sessions` : f.scheduleType === 'ONGOING' ? ' · ongoing' : ''}` : 'Date to come'}</span></li>
-          <li className="flex gap-3"><span aria-hidden>📍</span><span>{place || 'Location to come'}{f.mode === 'IN_PERSON' && f.privateLocation ? <span className="block text-[0.8rem] text-[#667085]">🔒 Exact spot shared once your place is confirmed</span> : null}{f.extraPoints.length > 0 && <span className="block text-[0.8rem] text-[#667085]">Also meeting at: {f.extraPoints.join('; ')}</span>}</span></li>
+          <li className="flex gap-3"><span aria-hidden>📍</span><span>{place || 'Location to come'}{f.mode === 'IN_PERSON' && f.privateLocation ? <span className="block text-[0.8rem] text-[#5d6474]">🔒 Exact spot shared once your place is confirmed</span> : null}{f.extraPoints.length > 0 && <span className="block text-[0.8rem] text-[#5d6474]">Also meeting at: {f.extraPoints.join('; ')}</span>}</span></li>
           <li className="flex gap-3"><span aria-hidden>🎟️</span><span>{priceMinor > 0 ? formatMoney({ amount: priceMinor, currency: f.currency }) : 'Free'}{f.capacity && destination !== 'TRAVEL' ? ` · ${f.capacity} places` : ''}{destination !== 'TRAVEL' && f.joinMode === 'APPROVAL' ? ' · host approves each request' : ''}</span></li>
         </ul>
-        {f.description && <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-relaxed text-[#344054]">{f.description}</p>}
+        {f.description && <p className="mt-4 whitespace-pre-line text-[0.95rem] leading-relaxed text-[#232838]">{f.description}</p>}
         {filled.length > 0 && (
           <dl className="mt-5 grid gap-3">
             {filled.map((fd) => (
               <div key={fd.key}>
                 <dt className={`text-[0.82rem] font-semibold ${INK}`}>{fd.label}</dt>
-                <dd className="text-[0.9rem] text-[#475467]">{Array.isArray(f.details[fd.key]) && fd.type === 'list' ? <ul className="list-disc pl-5">{(f.details[fd.key] as string[]).map((v) => <li key={v}>{v}</li>)}</ul> : fieldSummary(fd, f.details[fd.key])}</dd>
+                <dd className="text-[0.9rem] text-[#5d6474]">{Array.isArray(f.details[fd.key]) && fd.type === 'list' ? <ul className="list-disc pl-5">{(f.details[fd.key] as string[]).map((v) => <li key={v}>{v}</li>)}</ul> : fieldSummary(fd, f.details[fd.key])}</dd>
               </div>
             ))}
           </dl>
         )}
-        {f.requirements && <div className="mt-5"><p className={`text-[0.82rem] font-semibold ${INK}`}>Before you come</p><p className="text-[0.9rem] text-[#475467]">{f.requirements}</p></div>}
-        {f.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{f.tags.map((t) => <span key={t} className="rounded-full bg-[#f2f4f7] px-2.5 py-1 text-[0.75rem] font-semibold text-[#475467]">#{t}</span>)}</div>}
+        {f.requirements && <div className="mt-5"><p className={`text-[0.82rem] font-semibold ${INK}`}>Before you come</p><p className="text-[0.9rem] text-[#5d6474]">{f.requirements}</p></div>}
+        {f.tags.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{f.tags.map((t) => <span key={t} className="rounded-full bg-[#f4efe6] px-2.5 py-1 text-[0.75rem] font-semibold text-[#5d6474]">#{t}</span>)}</div>}
         <div className="mt-6 h-12 rounded-full bg-[#111521] text-center text-[0.92rem] font-semibold leading-[3rem] text-white" aria-hidden>{destination === 'TRAVEL' ? 'Book a seat' : f.joinMode === 'APPROVAL' ? 'Request to join' : priceMinor > 0 ? 'Get a place' : 'Join'}</div>
       </div>
     </article>
@@ -1392,15 +1392,15 @@ function Done({ result, title, onAnother }: { result: Published; title: string; 
   };
   return (
     <div className="mx-auto max-w-md px-4 pt-14 text-center" data-testid="host-done">
-      <div className={`mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl ${live ? 'bg-[#ecfdf3]' : 'bg-[#fffaeb]'}`} aria-hidden>{live ? '🎉' : '⏳'}</div>
+      <div className={`mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl ${live ? 'bg-[#eaf5ef]' : 'bg-[#fbf6ec]'}`} aria-hidden>{live ? '🎉' : '⏳'}</div>
       <h1 className={`mt-4 text-2xl font-bold ${INK}`}>{live ? (result.visibility === 'PRIVATE' ? 'Live — privately' : 'You’re live!') : 'Submitted for review'}</h1>
-      <p className="mt-1 text-[0.95rem] text-[#475467]">{result.message}</p>
-      {result.why && <p className="mt-3 rounded-xl bg-[#fffaeb] p-3 text-[0.85rem] text-[#93370d]">{result.why}</p>}
+      <p className="mt-1 text-[0.95rem] text-[#5d6474]">{result.message}</p>
+      {result.why && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-[0.85rem] text-[#6b4f24]">{result.why}</p>}
       <div className="mt-6 grid gap-2">
         {live && <Link href={result.url} className="inline-flex h-12 items-center justify-center rounded-full bg-[#111521] text-sm font-semibold text-white">View listing</Link>}
-        {live && <button type="button" onClick={() => void share()} className="h-12 rounded-full border border-[#d0d5dd] text-sm font-semibold text-[#101828]">{copied ? 'Link copied ✓' : result.visibility === 'PRIVATE' ? 'Share the invite link' : 'Share'}</button>}
-        <Link href="/account/host" className="inline-flex h-12 items-center justify-center rounded-full border border-[#d0d5dd] text-sm font-semibold text-[#101828]">Manage what I host</Link>
-        <button type="button" onClick={onAnother} className="h-11 text-sm font-semibold text-[#475467] underline">Host something else</button>
+        {live && <button type="button" onClick={() => void share()} className="h-12 rounded-full border border-[#d8d0c2] text-sm font-semibold text-[#0b0e16]">{copied ? 'Link copied ✓' : result.visibility === 'PRIVATE' ? 'Share the invite link' : 'Share'}</button>}
+        <Link href="/account/host" className="inline-flex h-12 items-center justify-center rounded-full border border-[#d8d0c2] text-sm font-semibold text-[#0b0e16]">Manage what I host</Link>
+        <button type="button" onClick={onAnother} className="h-11 text-sm font-semibold text-[#5d6474] underline">Host something else</button>
       </div>
     </div>
   );
@@ -1409,8 +1409,8 @@ function Done({ result, title, onAnother }: { result: Published; title: string; 
 function PickerSkeleton() {
   return (
     <div className="mx-auto max-w-[640px] animate-pulse px-4 pt-20">
-      <div className="h-8 w-2/3 rounded-lg bg-[#f2f4f7]" />
-      <div className="mt-8 grid gap-4">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3"><div className="h-12 w-12 rounded-2xl bg-[#f2f4f7]" /><div className="h-5 flex-1 rounded bg-[#f2f4f7]" /></div>)}</div>
+      <div className="h-8 w-2/3 rounded-lg bg-[#f4efe6]" />
+      <div className="mt-8 grid gap-4">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="flex items-center gap-3"><div className="h-12 w-12 rounded-2xl bg-[#f4efe6]" /><div className="h-5 flex-1 rounded bg-[#f4efe6]" /></div>)}</div>
     </div>
   );
 }

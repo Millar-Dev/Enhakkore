@@ -37,7 +37,7 @@ export default function AdminNiaPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Nia for members">
           <div className="flex items-center gap-3"><NiaOrb size={56} /><p className="text-sm text-ink-soft">Nia helps members discover listings, communities, study groups and gaming, using only real Enhakkore records. She can offer to save an item or join a public group; the member confirms. She never approves payments or refunds and cannot see private information.</p></div>
-          <p className={`mt-3 rounded-xl p-3 text-sm ${data?.aiConnected ? 'bg-acacia-50 text-acacia-700' : 'bg-[#fff8e6] text-ink-soft'}`}>{data?.aiConnected ? 'Conversation features are connected (Anthropic API key set on the API).' : 'Conversation features are not connected: Nia searches and lists results only. Add ANTHROPIC_API_KEY to the API service on Render to connect them.'}</p>
+          <p className={`mt-3 rounded-xl p-3 text-sm ${data?.aiConnected ? 'bg-acacia-50 text-acacia-700' : 'bg-[#fbf6ec] text-ink-soft'}`}>{data?.aiConnected ? 'Conversation features are connected (Anthropic API key set on the API).' : 'Conversation features are not connected: Nia searches and lists results only. Add ANTHROPIC_API_KEY to the API service on Render to connect them.'}</p>
           {message && <p className="mt-3 rounded-xl bg-sand p-2 text-sm">{message}</p>}
           {form && (
             <div className="mt-4 grid gap-3 text-sm">

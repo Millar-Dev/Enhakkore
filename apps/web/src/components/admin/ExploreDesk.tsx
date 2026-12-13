@@ -35,7 +35,7 @@ export function ExploreDesk() {
   return (
     <div className="mb-6 space-y-5">
       <form onSubmit={(e) => { e.preventDefault(); router.push(`/admin/r/places${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`); }} className="flex h-12 items-center gap-2 rounded-full border border-line bg-white px-4 shadow-sm">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#717171" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5d6474" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search places on Explore…" aria-label="Search places on Explore" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
         <button type="submit" className="rounded-full bg-[#111521] px-4 py-1.5 text-sm font-bold text-white">Search</button>
       </form>

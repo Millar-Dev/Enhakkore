@@ -57,7 +57,7 @@ export function FloatingWhatsApp({ href, label }: { href: string; label: string 
       aria-label={label}
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : undefined}
-      className={`fixed bottom-6 right-6 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-[#1f9d55] text-white shadow-[0_10px_30px_-8px_rgba(0,0,0,0.45)] transition duration-200 hover:scale-105 md:inline-flex ${hidden ? 'pointer-events-none translate-y-4 opacity-0' : ''}`}
+      className={`fixed bottom-6 right-6 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-[#217a4d] text-white shadow-[0_10px_30px_-8px_rgba(0,0,0,0.45)] transition duration-200 hover:scale-105 md:inline-flex ${hidden ? 'pointer-events-none translate-y-4 opacity-0' : ''}`}
     >
       <SocialIcon platform="whatsapp" size={28} />
     </a>

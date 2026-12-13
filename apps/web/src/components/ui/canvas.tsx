@@ -12,11 +12,11 @@ const SHEET_KEYFRAMES = '@keyframes hbUp{from{transform:translateY(100%)}to{tran
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-export const INK = 'text-[#101828]';
-export const input = 'h-12 w-full rounded-xl border border-[#e4e7ec] bg-white px-3.5 text-[0.95rem] text-[#101828] outline-none transition placeholder:text-[#98a2b3] focus:border-[#101828] focus:ring-4 focus:ring-[#101828]/5';
+export const INK = 'text-[#0b0e16]';
+export const input = 'h-12 w-full rounded-xl border border-[#e9e4da] bg-white px-3.5 text-[0.95rem] text-[#0b0e16] outline-none transition placeholder:text-[#8d93a1] focus:border-[#0b0e16] focus:ring-4 focus:ring-[#0b0e16]/5';
 export const textarea = `${input} h-auto min-h-[5.5rem] py-3`;
 export const pill = (on: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full px-3.5 text-[0.85rem] font-semibold transition active:scale-[0.97] ${on ? 'bg-[#101828] text-white' : 'bg-[#f2f4f7] text-[#344054] hover:bg-[#e9ecf1]'}`;
+  `inline-flex min-h-10 items-center rounded-full px-3.5 text-[0.85rem] font-semibold transition active:scale-[0.97] ${on ? 'bg-[#0b0e16] text-white' : 'bg-[#f4efe6] text-[#232838] hover:bg-[#e9e4da]'}`;
 
 export const pad = (n: number) => String(n).padStart(2, '0');
 export const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -49,12 +49,12 @@ export function CoverProgress({ cover, onRetry }: { cover: { progress: number; e
       {cover.error ? (
         <span>
           <span className="block text-[0.88rem] font-semibold text-[#b42318]">{cover.error}</span>
-          <span role="button" tabIndex={0} onClick={onRetry} onKeyDown={(e) => e.key === 'Enter' && onRetry()} className="mt-2 inline-flex h-10 items-center rounded-full bg-[#101828] px-4 text-[0.82rem] font-semibold text-white">Try again</span>
+          <span role="button" tabIndex={0} onClick={onRetry} onKeyDown={(e) => e.key === 'Enter' && onRetry()} className="mt-2 inline-flex h-10 items-center rounded-full bg-[#0b0e16] px-4 text-[0.82rem] font-semibold text-white">Try again</span>
         </span>
       ) : (
         <span className="w-2/3">
           <span className={`block text-[0.85rem] font-semibold ${INK}`}>Uploading… {Math.round(cover.progress * 100)}%</span>
-          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#eaecf0]"><span className="block h-full rounded-full bg-[#101828] transition-all" style={{ width: `${Math.max(4, cover.progress * 100)}%` }} /></span>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#e9e4da]"><span className="block h-full rounded-full bg-[#0b0e16] transition-all" style={{ width: `${Math.max(4, cover.progress * 100)}%` }} /></span>
         </span>
       )}
     </span>
@@ -76,13 +76,13 @@ export function Row({ icon, title, empty, sub, onClick, badge, testId }: { icon:
   return (
     <li>
       <button type="button" onClick={onClick} data-testid={testId} className="flex min-h-[4rem] w-full items-center gap-3.5 py-3 text-left">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f2f4f7] text-[1.05rem] text-[#344054]" aria-hidden>{icon}</span>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#f4efe6] text-[1.05rem] text-[#232838]" aria-hidden>{icon}</span>
         <span className="min-w-0 flex-1">
-          <span className={`block truncate text-[0.95rem] font-semibold ${filled ? INK : 'text-[#475467]'}`}>{filled ? title : empty}</span>
-          {sub && <span className="block truncate text-[0.8rem] text-[#667085]">{sub}</span>}
+          <span className={`block truncate text-[0.95rem] font-semibold ${filled ? INK : 'text-[#5d6474]'}`}>{filled ? title : empty}</span>
+          {sub && <span className="block truncate text-[0.8rem] text-[#5d6474]">{sub}</span>}
         </span>
-        {badge && <span className="shrink-0 rounded-full bg-[#fef0c7] px-2 py-0.5 text-[0.68rem] font-semibold text-[#93370d]">{badge}</span>}
-        <span className="text-[#98a2b3]" aria-hidden>›</span>
+        {badge && <span className="shrink-0 rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.68rem] font-semibold text-[#6b4f24]">{badge}</span>}
+        <span className="text-[#8d93a1]" aria-hidden>›</span>
       </button>
     </li>
   );
@@ -99,15 +99,15 @@ export function Sheet({ title, onClose, children, footer }: { title: string; onC
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={title} data-testid="host-sheet">
       <style>{SHEET_KEYFRAMES}</style>
-      <div className="absolute inset-0 bg-[#101828]/45" onClick={onClose} style={{ animation: 'hbIn .18s ease-out' }} />
+      <div className="absolute inset-0 bg-[#0b0e16]/45" onClick={onClose} style={{ animation: 'hbIn .18s ease-out' }} />
       <div className="absolute inset-x-0 bottom-0 flex max-h-[88dvh] flex-col rounded-t-[22px] bg-white shadow-2xl md:inset-y-0 md:left-auto md:right-0 md:max-h-none md:w-[440px] md:rounded-none md:rounded-l-[22px] max-md:[animation:hbUp_.24s_cubic-bezier(.2,.8,.2,1)] md:[animation:hbSide_.24s_cubic-bezier(.2,.8,.2,1)]">
-        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#d0d5dd] md:hidden" aria-hidden />
+        <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-[#d8d0c2] md:hidden" aria-hidden />
         <div className="flex shrink-0 items-center justify-between gap-2 px-5 pb-2 pt-3">
           <h2 className={`text-[1.1rem] font-bold ${INK}`}>{title}</h2>
-          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-[#667085] hover:bg-[#f2f4f7]" aria-label="Close">✕</button>
+          <button type="button" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]" aria-label="Close">✕</button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5 pt-1">{children}</div>
-        <div className="shrink-0 border-t border-[#f2f4f7] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="shrink-0 border-t border-[#f4efe6] px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {footer ?? <button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white" data-testid="host-sheet-done">Done</button>}
         </div>
       </div>
@@ -120,7 +120,7 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
     <label className="grid gap-1.5">
       <span className={`text-[0.85rem] font-semibold ${INK}`}>{label}</span>
       {children}
-      {hint && <span className="text-[0.78rem] text-[#667085]">{hint}</span>}
+      {hint && <span className="text-[0.78rem] text-[#5d6474]">{hint}</span>}
       {error && <span className="text-[0.78rem] font-semibold text-[#b42318]">{error}</span>}
     </label>
   );
@@ -128,10 +128,10 @@ export function Field({ label, hint, error, children }: { label: string; hint?: 
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   return (
-    <div className="flex rounded-full bg-[#f2f4f7] p-1" role="radiogroup">
+    <div className="flex rounded-full bg-[#f4efe6] p-1" role="radiogroup">
       {options.map(([v, label]) => (
         <button key={v} type="button" role="radio" aria-checked={value === v} onClick={() => onChange(v)}
-          className={`h-10 min-w-0 flex-1 truncate rounded-full px-2 text-[0.82rem] font-semibold transition ${value === v ? 'bg-white text-[#101828] shadow-sm' : 'text-[#667085]'}`}>{label}</button>
+          className={`h-10 min-w-0 flex-1 truncate rounded-full px-2 text-[0.82rem] font-semibold transition ${value === v ? 'bg-white text-[#0b0e16] shadow-sm' : 'text-[#5d6474]'}`}>{label}</button>
       ))}
     </div>
   );
@@ -140,8 +140,8 @@ export function Segmented<T extends string>({ value, options, onChange }: { valu
 export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex min-h-12 w-full items-center gap-3 text-left">
-      <span className="min-w-0 flex-1"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{label}</span>{hint && <span className="block text-[0.78rem] text-[#667085]">{hint}</span>}</span>
-      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#111521]' : 'bg-[#d0d5dd]'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.4rem]' : 'left-0.5'}`} /></span>
+      <span className="min-w-0 flex-1"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{label}</span>{hint && <span className="block text-[0.78rem] text-[#5d6474]">{hint}</span>}</span>
+      <span className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-[#111521]' : 'bg-[#d8d0c2]'}`}><span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${on ? 'left-[1.4rem]' : 'left-0.5'}`} /></span>
     </button>
   );
 }
@@ -160,10 +160,10 @@ export function DayStrip({ value, onPick, from, label }: { value: string; onPick
         const on = key === value;
         return (
           <button key={key} type="button" aria-pressed={on} aria-label={nice(key)} onClick={() => onPick(key)}
-            className={`flex h-[4.25rem] w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-2xl transition ${on ? 'bg-[#101828] text-white' : 'bg-[#f2f4f7] text-[#344054]'}`}>
-            <span className={`text-[0.68rem] font-semibold ${on ? 'text-white/70' : 'text-[#667085]'}`}>{i === 0 && !from ? 'Today' : DAY_NAMES[d.getDay()]}</span>
+            className={`flex h-[4.25rem] w-[3.25rem] shrink-0 flex-col items-center justify-center rounded-2xl transition ${on ? 'bg-[#0b0e16] text-white' : 'bg-[#f4efe6] text-[#232838]'}`}>
+            <span className={`text-[0.68rem] font-semibold ${on ? 'text-white/70' : 'text-[#5d6474]'}`}>{i === 0 && !from ? 'Today' : DAY_NAMES[d.getDay()]}</span>
             <span className="text-[1.1rem] font-bold leading-tight">{d.getDate()}</span>
-            <span className={`text-[0.62rem] ${on ? 'text-white/70' : 'text-[#98a2b3]'}`}>{MONTHS[d.getMonth()]}</span>
+            <span className={`text-[0.62rem] ${on ? 'text-white/70' : 'text-[#8d93a1]'}`}>{MONTHS[d.getMonth()]}</span>
           </button>
         );
       })}

@@ -50,10 +50,10 @@ export function MarketPicker({ home, away, value, onChange, testid }: { home: st
   const lined = needsLine(value.market, value.pick);
   const lines = spec.lines ?? [];
   const typedLine = lines.map(String).includes(value.line) ? '' : value.line;
-  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-2 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-[#0f5132] text-white ring-[#0f5132]' : 'bg-white text-[#222] ring-[#e3e3e3]'}`;
+  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-2 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-white text-[#0b0e16] ring-[#e9e4da]'}`;
   return (
     <div data-testid={testid}>
-      <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-wide text-[#717171]">Market</p>
+      <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-wide text-[#5d6474]">Market</p>
       <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar" role="listbox" aria-label="Market">
         {PREDICTION_MARKETS.map((m) => (
           <button key={m.key} type="button" role="option" aria-selected={value.market === m.key} data-testid={`mk-${m.key}`} onClick={() => choose(m.key)} className={chip(value.market === m.key)}>
@@ -64,14 +64,14 @@ export function MarketPicker({ home, away, value, onChange, testid }: { home: st
 
       {value.market !== 'OTHER' && (
         <>
-          <p className="mb-1 mt-2.5 text-[0.68rem] font-bold uppercase tracking-wide text-[#717171]">{spec.label} · option</p>
+          <p className="mb-1 mt-2.5 text-[0.68rem] font-bold uppercase tracking-wide text-[#5d6474]">{spec.label} · option</p>
           <div className={`grid gap-1.5 ${choices.length === 2 ? 'grid-cols-2' : 'grid-cols-3'}`}>
             {choices.map((c) => {
               const on = value.pick === c.pick;
               return (
-                <button key={c.pick} type="button" aria-pressed={on} data-testid={`op-${c.pick}`} onClick={() => set({ pick: c.pick })} className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl px-1 ring-1 transition ${on ? 'bg-[#0f5132] text-white ring-[#0f5132]' : 'bg-[#f4f6f5] text-[#111] ring-transparent'}`}>
+                <button key={c.pick} type="button" aria-pressed={on} data-testid={`op-${c.pick}`} onClick={() => set({ pick: c.pick })} className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl px-1 ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-[#f7f4ee] text-[#111] ring-transparent'}`}>
                   <span className="text-[0.95rem] font-extrabold leading-none">{c.code}{value.market === 'HANDICAP' && value.line ? ` (${signed(Number(value.line))})` : ''}{lined && value.market !== 'HANDICAP' && value.line ? ` ${value.line}` : ''}</span>
-                  <span className={`mt-1 max-w-full truncate text-[0.66rem] ${on ? 'text-white/80' : 'text-[#717171]'}`}>{c.hint}</span>
+                  <span className={`mt-1 max-w-full truncate text-[0.66rem] ${on ? 'text-white/80' : 'text-[#5d6474]'}`}>{c.hint}</span>
                 </button>
               );
             })}
@@ -81,10 +81,10 @@ export function MarketPicker({ home, away, value, onChange, testid }: { home: st
 
       {lined && (
         <>
-          <p className="mb-1 mt-2.5 text-[0.68rem] font-bold uppercase tracking-wide text-[#717171]">{value.market === 'HANDICAP' ? `Handicap on ${home || 'home'}` : 'Line'}</p>
+          <p className="mb-1 mt-2.5 text-[0.68rem] font-bold uppercase tracking-wide text-[#5d6474]">{value.market === 'HANDICAP' ? `Handicap on ${home || 'home'}` : 'Line'}</p>
           <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">
             {lines.map((l) => <button key={l} type="button" aria-pressed={value.line === String(l)} data-testid={`ln-${l}`} onClick={() => set({ line: String(l) })} className={chip(value.line === String(l))}>{value.market === 'HANDICAP' ? signed(l) : l}</button>)}
-            <input inputMode="decimal" aria-label="Other line" placeholder="Other" value={typedLine} onChange={(e) => set({ line: e.target.value.replace(value.market === 'HANDICAP' ? /[^0-9-]/g : /[^0-9.]/g, '') })} className="h-9 w-20 shrink-0 rounded-full border border-[#e3e3e3] px-3 text-sm" />
+            <input inputMode="decimal" aria-label="Other line" placeholder="Other" value={typedLine} onChange={(e) => set({ line: e.target.value.replace(value.market === 'HANDICAP' ? /[^0-9-]/g : /[^0-9.]/g, '') })} className="h-9 w-20 shrink-0 rounded-full border border-[#e9e4da] px-3 text-sm" />
           </div>
         </>
       )}
@@ -125,7 +125,7 @@ export function TeamInput({ value, onChange, placeholder, label }: { value: stri
         <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-56 overflow-y-auto rounded-xl bg-white py-1 shadow-[0_12px_32px_rgba(0,0,0,0.18)] ring-1 ring-black/5">
           {found.map((t) => (
             <li key={t.id}>
-              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { picked.current = true; onChange(t.name, t.logo || null); setOpen(false); setFound([]); }} className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-[#f6f7f6]">
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { picked.current = true; onChange(t.name, t.logo || null); setOpen(false); setFound([]); }} className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm hover:bg-[#f7f4ee]">
                 {t.logo ? <img src={t.logo} alt="" className="h-5 w-5 object-contain" /> : <span className="h-5 w-5" />}
                 <span className="min-w-0 flex-1 truncate font-semibold">{t.name}</span>
                 <span className="shrink-0 text-[0.7rem] text-[#999]">{t.country}</span>

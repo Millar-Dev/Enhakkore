@@ -65,7 +65,7 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
           {data.finance ? (
             <Panel title="Budget & profit" actions={can(user, 'finance.create') && !adding ? <button className={btn.gold} onClick={() => setAdding(true)}>+ Add a cost or income</button> : undefined}>
               {adding && (
-                <div className="mb-5 rounded-xl bg-[#faf8f3] p-4">
+                <div className="mb-5 rounded-xl bg-[#fbf9f5] p-4">
                   <TransactionForm defaults={{ type: 'EXPENSE', division: 'TRAVEL', currency: departure.trip.currency, relatedType: 'TRIP_DEPARTURE', relatedId: id }} onDone={() => { setAdding(false); void reload(); }} onCancel={() => setAdding(false)} />
                 </div>
               )}
@@ -80,7 +80,7 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
               </dl>
               <h3 className="mt-5 text-xs font-bold uppercase tracking-wider text-ink-muted">Costs by category</h3>
               <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
-                {Object.entries(data.finance.expensesByCategory).map(([category, totals]: any) => <li key={category} className="flex justify-between rounded-lg bg-[#faf8f3] px-3 py-2"><span>{FINANCE_CATEGORY_LABELS[category] ?? category}</span><strong>{sums(totals)}</strong></li>)}
+                {Object.entries(data.finance.expensesByCategory).map(([category, totals]: any) => <li key={category} className="flex justify-between rounded-lg bg-[#fbf9f5] px-3 py-2"><span>{FINANCE_CATEGORY_LABELS[category] ?? category}</span><strong>{sums(totals)}</strong></li>)}
                 {Object.keys(data.finance.expensesByCategory).length === 0 && <li className="text-ink-muted">No costs recorded yet — transport, accommodation, meals, activities…</li>}
               </ul>
               <p className="mt-3 text-xs text-ink-muted">Estimated profit = expected revenue − all recorded costs (verified and planned). Actual profit = verified revenue − refunds − verified costs.</p>

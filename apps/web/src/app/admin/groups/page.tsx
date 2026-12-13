@@ -73,7 +73,7 @@ export default function AdminGroupsPage() {
                 </span>
               </div>
               {contact?.id === row.id && (
-                <p className="mt-2 rounded-lg bg-[#fff8e6] p-2 text-xs">Contact (team only, viewing is recorded): {contact.name ?? '—'} · {contact.phone ?? '—'}{contact.creator ? ` · account ${contact.creator.name} ${contact.creator.username ? `@${contact.creator.username}` : ''} (${contact.creator.email})` : ''}{row.accessType === 'PRIVATE' ? ` · password ${contact.hasPassword ? 'set (unreadable)' : 'not set'}` : ''}</p>
+                <p className="mt-2 rounded-lg bg-[#fbf6ec] p-2 text-xs">Contact (team only, viewing is recorded): {contact.name ?? '—'} · {contact.phone ?? '—'}{contact.creator ? ` · account ${contact.creator.name} ${contact.creator.username ? `@${contact.creator.username}` : ''} (${contact.creator.email})` : ''}{row.accessType === 'PRIVATE' ? ` · password ${contact.hasPassword ? 'set (unreadable)' : 'not set'}` : ''}</p>
               )}
             </li>
           ))}

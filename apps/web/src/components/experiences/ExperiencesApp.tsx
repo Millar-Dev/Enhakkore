@@ -149,21 +149,21 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
         <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
           <label className="relative block">
             <span className="sr-only">Search places</span>
-            <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#3d4655]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#eceef3] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(15,23,42,0.35)] outline-none placeholder:text-[#6b7383] focus:border-[#ff2d78]" />
+            <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
           </label>
         </form>
       </div>
 
       <div className="mx-auto max-w-5xl px-4">
-        <div className="mt-5 grid grid-cols-4 border-b border-[#eef0f4]" role="tablist" aria-label="Categories">
+        <div className="mt-5 grid grid-cols-4 border-b border-[#f7f4ee]" role="tablist" aria-label="Categories">
           {SECTIONS.map((x) => {
             const on = section === x.key;
             return (
               <button key={x.key} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${x.key}`} onClick={() => set({ section: on ? null : x.key })} className="flex flex-col items-center gap-1.5 pb-3 pt-1">
                 <CategoryIcon kind={x.key} />
                 <span className="text-[0.92rem] font-bold text-[#111521]">{x.short}</span>
-                <span className={`mt-1 h-[3px] w-16 rounded-full ${on ? 'bg-[#ff2d78]' : 'bg-transparent'}`} aria-hidden />
+                <span className={`mt-1 h-[3px] w-16 rounded-full ${on ? 'bg-[#d4b07a]' : 'bg-transparent'}`} aria-hidden />
               </button>
             );
           })}
@@ -171,7 +171,7 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
 
         {browsing && show && (show.featured?.length ?? 0) > 0 && (
           <section className="mt-6" data-testid="xp-featured">
-            <SectionHead title="Featured by Enhakkore" mark={<span className="h-7 w-1.5 rounded-full bg-[#ff3d57]" aria-hidden />} onAll={toList} />
+            <SectionHead title="Featured by Enhakkore" mark={<span className="h-7 w-1.5 rounded-full bg-[#b42318]" aria-hidden />} onAll={toList} />
             <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
               {show.featured!.map((p) => <FeaturedCard key={p.id} place={p} />)}
             </div>
@@ -180,10 +180,10 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
 
         {browsing && show && reel.length > 0 && (
           <section className="mt-7" data-testid="xp-videos">
-            <SectionHead title="Latest Visits & Vlogs" mark={<span className="grid h-8 w-8 place-items-center rounded-full bg-[#ff2d78] text-white" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span>} onAll={toList} />
+            <SectionHead title="Latest Visits & Vlogs" mark={<span className="grid h-8 w-8 place-items-center rounded-full bg-[#d4b07a] text-[#0b0d14]" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span>} onAll={toList} />
             <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1">
               {reel.map((r) => (
-                <Link key={r.key} href={r.href} aria-label={r.label} title={r.label} className="relative block aspect-[16/10.5] w-[31%] min-w-[8.5rem] max-w-[13rem] shrink-0 snap-start overflow-hidden rounded-2xl bg-[#eef0f4]" data-testid={r.video ? 'xp-video' : 'xp-visit'}>
+                <Link key={r.key} href={r.href} aria-label={r.label} title={r.label} className="relative block aspect-[16/10.5] w-[31%] min-w-[8.5rem] max-w-[13rem] shrink-0 snap-start overflow-hidden rounded-2xl bg-[#f7f4ee]" data-testid={r.video ? 'xp-video' : 'xp-visit'}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {r.image ? <img src={r.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-2xl" aria-hidden>📍</span>}
                   {r.video ? <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white ring-2 ring-white/90" aria-hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span> : null}
@@ -197,22 +197,22 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
         <section className="mt-8 scroll-mt-4" id="all-places">
           <div className="mb-3 flex items-baseline justify-between gap-2">
             <h2 className="text-[1.6rem] font-black tracking-tight text-[#111521]">{q ? `Results for “${q}”` : current ? current.label : 'All Places'}</h2>
-            {items && <p className="shrink-0 text-[0.88rem] text-[#6b7383]" data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</p>}
+            {items && <p className="shrink-0 text-[0.88rem] text-[#5d6474]" data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</p>}
           </div>
-          {error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+          {error && <p className="rounded-xl bg-[#fdf0ee] p-3 text-sm text-[#b42318]">{error}</p>}
           {items === null ? (
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-[#eef0f4]" />)}</ul>
+            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-[#f7f4ee]" />)}</ul>
           ) : items.length === 0 && !error ? (
-            <div className="rounded-2xl border border-dashed border-[#d7dbe2] p-6 text-center" data-testid="xp-empty">
+            <div className="rounded-2xl border border-dashed border-[#e9e4da] p-6 text-center" data-testid="xp-empty">
               <p className="font-bold text-[#111521]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
-              {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#ff2d78] underline">See all countries</button> : null}
+              {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#8a6630] underline">See all countries</button> : null}
             </div>
           ) : (
             <>
               <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
                 {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
               </ul>
-              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#ff2d78] px-6 text-sm font-bold text-white shadow-[0_10px_20px_-10px_rgba(255,45,120,0.9)]">Show more</button>}
+              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#d4b07a] px-6 text-sm font-bold text-[#0b0d14] shadow-[0_10px_20px_-10px_rgba(212,176,122,0.9)]">Show more</button>}
             </>
           )}
         </section>
@@ -225,7 +225,7 @@ function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactN
   return (
     <div className="flex items-center justify-between gap-3">
       <h2 className="flex min-w-0 items-center gap-2.5 text-[1.35rem] font-extrabold tracking-tight text-[#111521]">{mark}<span className="truncate">{title}</span></h2>
-      <button type="button" onClick={onAll} className="inline-flex shrink-0 items-center gap-1 text-[0.95rem] font-bold text-[#ff2d78]">See all <span aria-hidden>→</span></button>
+      <button type="button" onClick={onAll} className="inline-flex shrink-0 items-center gap-1 text-[0.95rem] font-bold text-[#8a6630]">See all <span aria-hidden>→</span></button>
     </div>
   );
 }
@@ -233,16 +233,16 @@ function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactN
 /** A wide card for a place the team featured. The tick means Enhakkore really visited it. */
 function FeaturedCard({ place }: { place: PlaceCard }) {
   return (
-    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#1b1b22] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)]" data-testid="xp-card">
+    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#111521] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)]" data-testid="xp-card">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {place.image ? <img src={place.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden>📍</span>}
       <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
       {place.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#a87d45] px-2 py-0.5 text-[0.62rem] font-bold text-white">Paid promotion</span> : null}
       <span className="absolute inset-x-0 bottom-0 p-4">
-        {place.category ? <span className="mb-2 inline-flex rounded-full bg-[#ff2d78] px-3 py-1 text-[0.74rem] font-bold text-white">{place.category}</span> : null}
+        {place.category ? <span className="mb-2 inline-flex rounded-full bg-[#d4b07a] px-3 py-1 text-[0.74rem] font-bold text-[#0b0d14]">{place.category}</span> : null}
         <span className="flex items-center gap-1.5 text-[1.3rem] font-extrabold leading-tight text-white drop-shadow">
           <span className="truncate">{place.name}</span>
-          {place.visitedAt ? <span title="Visited by Enhakkore" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f5b301] text-white" aria-label="Visited by Enhakkore"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span> : null}
+          {place.visitedAt ? <span title="Visited by Enhakkore" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#d4b07a] text-[#0b0d14]" aria-label="Visited by Enhakkore"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span> : null}
         </span>
         {place.where ? <span className="mt-1 flex items-center gap-1.5 text-[0.88rem] text-white/90"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg><span className="truncate">{place.where}</span></span> : null}
       </span>
@@ -254,23 +254,23 @@ function FeaturedCard({ place }: { place: PlaceCard }) {
 function CategoryIcon({ kind }: { kind: string }) {
   const size = { width: 38, height: 38, viewBox: '0 0 40 40', 'aria-hidden': true } as const;
   if (kind === 'FOOD') return (
-    <svg {...size} fill="none" stroke="#ff2d78" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
+    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
   );
   if (kind === 'STAYS') return (
-    <svg {...size} fill="#1f8fff"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
+    <svg {...size} fill="#b38a52"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
   );
   if (kind === 'VENUES') return (
-    <svg {...size} fill="none" stroke="#7b3ff2" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="#7b3ff2" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
+    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="#b38a52" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
   );
   return (
-    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="#22c55e" /><path d="M18 34 28 15l10 19Z" fill="#16a34a" /></svg>
+    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="#217a4d" /><path d="M18 34 28 15l10 19Z" fill="#217a4d" /></svg>
   );
 }
 
 function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
   return (
     <Link href={place.href} className="group block" data-testid="xp-card">
-      <div className={`relative ${wide ? 'aspect-[4/3]' : 'aspect-[4/5]'} overflow-hidden rounded-xl bg-[#eef0f4]`}>
+      <div className={`relative ${wide ? 'aspect-[4/3]' : 'aspect-[4/5]'} overflow-hidden rounded-xl bg-[#f7f4ee]`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {place.image ? <img src={place.image} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-3xl" aria-hidden>📍</span>}
         <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
@@ -279,7 +279,7 @@ function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
         </div>
       </div>
       <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#111521]">{place.name}</p>
-      <p className="truncate text-[0.72rem] text-[#5b6577]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
+      <p className="truncate text-[0.72rem] text-[#5d6474]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
     </Link>
   );
 }

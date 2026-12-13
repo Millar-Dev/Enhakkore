@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <PublicShell app footer={false}>
       <AppBar back={c.href} />
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#222]">
+      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#0b0e16]">
         <h1 className="mb-4 text-[1.75rem] font-extrabold tracking-tight">Create Activity</h1>
         {c.kind === 'GROUP' ? (
           <NewActivityForm group={{ slug: c.slug, name: c.name, parent: data.parent?.name ?? null, category: c.category, country: c.country, region: c.region ?? null }} />

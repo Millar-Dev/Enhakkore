@@ -104,8 +104,8 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
       <section className="relative -mt-6 rounded-t-[1.75rem] bg-white px-5 pb-1 pt-5 md:hidden">
         <h1 className="text-[1.6rem] font-bold leading-tight text-acacia-700">{trip.title}</h1>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-[#fff1c9] px-2.5 py-0.5 text-xs font-bold text-[#7a5a14]">{trip.isPast ? 'Past trip' : 'Group trip'}</span>
-          {trip.stage && <span className="rounded-full bg-[#fdf4e3] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
+          <span className="rounded-full bg-[#f6ecd6] px-2.5 py-0.5 text-xs font-bold text-[#6b4f24]">{trip.isPast ? 'Past trip' : 'Group trip'}</span>
+          {trip.stage && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
         </div>
         <ul className="mt-3 space-y-1.5 text-[0.9375rem] text-ink-soft">
           {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} days{trip.durationNights ? ` / ${trip.durationNights} nights` : ''})</span></li>}
@@ -127,7 +127,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
             <TrackView subjectType="TRIP" subjectId={trip.id} />
             {trip.stage && (
-              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fdf4e3] text-warning'}`}>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
                 {TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}
               </span>
             )}
@@ -162,7 +162,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                           <li key={stop.name}>
                             <p className="font-semibold text-ink">
                               {stop.name}
-                              {stop.provisional && <span className="ml-2 rounded-full bg-[#fdf4e3] px-2 py-0.5 text-[0.6875rem] font-bold text-warning">To be confirmed</span>}
+                              {stop.provisional && <span className="ml-2 rounded-full bg-[#fbf6ec] px-2 py-0.5 text-[0.6875rem] font-bold text-warning">To be confirmed</span>}
                             </p>
                             {stop.detail && <p className="text-sm text-ink-muted">{stop.detail}</p>}
                           </li>
@@ -193,7 +193,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             </div>
           </div>
           {trip.toConfirm.length > 0 && (
-            <div className="rounded-[1.1rem] border border-[#f2e2c0] bg-[#fbf6ec] p-5">
+            <div className="rounded-[1.1rem] border border-[#f6ecd6] bg-[#fbf6ec] p-5">
               <p className="font-bold text-warning">Still being confirmed</p>
               <ul className="mt-2 space-y-1 text-[0.9375rem] text-ink-soft">{trip.toConfirm.map((line) => <li key={line}>{line}</li>)}</ul>
             </div>
@@ -219,7 +219,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                 ))}
                 <p className="mt-1 text-xs text-ink-muted">Per person. Each price is set separately — not a currency conversion.</p>
                 {trip.depositAmount ? (
-                  <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fff8e6] p-3 text-sm">
+                  <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fbf6ec] p-3 text-sm">
                     <p className="font-semibold text-ink">Booking deposit: {formatMoney({ amount: trip.depositAmount, currency: trip.currency })} <span className="font-normal text-ink-muted">/ person</span></p>
                     <p className="text-ink-soft">Deducted from the total price. Balance after the deposit: <strong>{formatMoney({ amount: Math.max(0, (upcoming[0]?.price ?? trip.basePrice) - trip.depositAmount), currency: trip.currency })}</strong></p>
                   </div>
@@ -229,7 +229,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             {trip.isPast ? (
               <>
                 <p className="text-sm text-ink-soft">This trip has taken place. Message us to hear about the next one.</p>
-                <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#1f9d55] text-sm font-bold text-white">
+                <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
                   <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
                 </a>
               </>
@@ -287,7 +287,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
       <div className="h-24 md:hidden" aria-hidden />
       <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {!trip.isPast && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1f9d55] px-5 text-sm font-bold text-white ${trip.isPast ? 'flex-1' : ''}`}>
+        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white ${trip.isPast ? 'flex-1' : ''}`}>
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

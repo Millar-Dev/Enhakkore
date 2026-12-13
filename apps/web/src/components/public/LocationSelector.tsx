@@ -195,7 +195,7 @@ export function LocationSelector({
         createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Choose location">
           <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setOpen(false)} />
-          <div className="enh-fade-in relative flex h-[min(42rem,92svh)] w-full flex-col overflow-hidden rounded-t-3xl bg-[#06172b] text-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+          <div className="enh-fade-in relative flex h-[min(42rem,92svh)] w-full flex-col overflow-hidden rounded-t-3xl bg-[#07090f] text-white shadow-2xl sm:max-w-md sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">✕</button>
               <p className="font-bold">Choose location</p>

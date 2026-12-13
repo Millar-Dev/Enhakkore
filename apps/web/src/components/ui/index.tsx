@@ -117,7 +117,7 @@ const BADGE_TONES: Record<BadgeTone, string> = {
   brand: 'bg-acacia-50 text-acacia-700 border-acacia-100',
   impact: 'bg-clay-50 text-clay-700 border-clay-100',
   success: 'bg-acacia-50 text-acacia-700 border-acacia-100',
-  warning: 'bg-[#fdf4e3] text-warning border-[#f2e2c0]',
+  warning: 'bg-[#fbf6ec] text-warning border-[#f6ecd6]',
   danger: 'bg-danger-soft text-danger border-danger/15',
   dark: 'bg-ink text-white border-ink',
 };
@@ -263,8 +263,8 @@ const AVATAR_TINTS = [
   'bg-acacia-100 text-acacia-700',
   'bg-clay-100 text-clay-700',
   'bg-sand-deep text-ink-soft',
-  'bg-[#e3e9ef] text-[#2f4a63]',
-  'bg-[#eae4f0] text-[#4d3c63]',
+  'bg-[#e9e4da] text-[#6b4f24]',
+  'bg-[#fbf6ec] text-[#6b4f24]',
 ];
 
 function tintFor(name: string): string {

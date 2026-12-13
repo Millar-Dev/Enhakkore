@@ -61,7 +61,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
               {c.subject && <p><span className="text-ink-muted">Subject</span> · <strong>{c.subject}</strong>{c.topic ? ` — ${c.topic}` : ''}{c.institution ? ` · ${c.institution}` : ''}</p>}
               {c.schedule && <p><span aria-hidden>🗓️</span> <strong>{c.schedule}</strong></p>}
               {c.meetingPoint && (
-                <p><span aria-hidden>📍</span> {c.meetingPoint}{c.meetingVerified === false && <span className="ml-2 rounded-full bg-[#fff1c9] px-2 py-0.5 text-[0.6875rem] font-bold text-[#7a5a14]">To be confirmed by the team</span>}</p>
+                <p><span aria-hidden>📍</span> {c.meetingPoint}{c.meetingVerified === false && <span className="ml-2 rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.6875rem] font-bold text-[#6b4f24]">To be confirmed by the team</span>}</p>
               )}
               {c.mode && c.mode !== 'IN_PERSON' && <p><span aria-hidden>💻</span> {c.mode === 'ONLINE' ? 'Online' : 'In person and online'}</p>}
               <p className="text-xs text-ink-muted">Join once — you then see every session, announcement and the group chat. Free casual sessions need no separate registration unless a session says it has limited places.</p>

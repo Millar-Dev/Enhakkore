@@ -169,7 +169,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {STEPS.map((label, index) => (
           <li key={label} className="text-center">
             <button type="button" onClick={() => index < step && setStep(index)} disabled={index > step} className="mx-auto flex flex-col items-center gap-1 disabled:cursor-default">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${index < step ? 'bg-[#1f9a55] text-white' : index === step ? 'bg-clay-400 text-acacia-700 ring-4 ring-clay-400/30' : 'bg-sand text-ink-muted'}`}>{index < step ? '✓' : index + 1}</span>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${index < step ? 'bg-[#217a4d] text-white' : index === step ? 'bg-clay-400 text-acacia-700 ring-4 ring-clay-400/30' : 'bg-sand text-ink-muted'}`}>{index < step ? '✓' : index + 1}</span>
               <span className={`text-xs ${index === step ? 'font-bold text-ink' : 'text-ink-muted'}`}>{label}</span>
             </button>
           </li>

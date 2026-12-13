@@ -54,7 +54,7 @@ export default function MyEnquiries() {
                 <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{ENQUIRY_TYPE_LABELS[row.type] ?? row.type} · <span className="font-mono">{row.reference}</span></span>
                 <span className="font-semibold text-ink">{row.subjectTitle ?? 'Enquiry'}</span>
               </span>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.status === 'CONFIRMED' ? 'bg-safari-50 text-safari-700' : closed ? 'bg-danger-soft text-danger' : 'bg-[#fdf4e3] text-warning'}`}>
+              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.status === 'CONFIRMED' ? 'bg-safari-50 text-safari-700' : closed ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
                 {enquiryStatusLabel(row.type, row.status)}
               </span>
             </div>

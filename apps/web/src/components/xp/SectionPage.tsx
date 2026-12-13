@@ -53,7 +53,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
   return (
     <PublicShell app footer={false}>
       <AppBar back={categoryPage ? path : '/experiences'} />
-      <div className="min-h-[70svh] bg-white text-[#222]">
+      <div className="min-h-[70svh] bg-white text-[#0b0e16]">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
           <XpIntro section={section} kicker={categoryPage ? meta.title : 'Experiences'} title={categoryPage && chosen ? chosen.name : meta.title} blurb={categoryPage && chosen ? `Communities, groups, activities and meetups for ${chosen.name.toLowerCase()} fans — join in or start your own.` : meta.blurb}>
             <XpSearch
@@ -73,7 +73,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
             />
             {section === 'EVENTS' && (
               <div className="mt-3 flex flex-wrap gap-2">
-                <Link href={createHref} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#FFC53D] px-5 text-sm font-bold text-[#222]">📅 Host an Event</Link>
+                <Link href={createHref} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#d4b07a] px-5 text-sm font-bold text-[#0b0e16]">📅 Host an Event</Link>
                 <a href="#upcoming" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/70 px-5 text-sm font-bold text-white">🧭 Explore Events</a>
               </div>
             )}
@@ -87,7 +87,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
                 { href: '/experiences/sports/clubs', title: 'Teams & Clubs', body: 'Verified clubs and supporters', icon: '🛡️' },
               ].map((e) => (
                 <li key={e.href}>
-                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#0f3d2a] to-[#0b6b3a] p-2.5 text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)] min-[380px]:p-3 sm:p-4">
+                  <Link href={e.href} className="flex h-full min-h-[7.5rem] flex-col justify-between rounded-2xl bg-gradient-to-br from-[#1a6340] to-[#1a6340] p-2.5 text-white shadow-[0_10px_24px_-14px_rgba(0,0,0,0.6)] min-[380px]:p-3 sm:p-4">
                     <span aria-hidden className="text-2xl">{e.icon}</span>
                     <span><span className="block text-[0.875rem] font-extrabold leading-tight min-[380px]:text-[0.98rem]">{e.title}</span><span className="mt-0.5 block text-[0.72rem] leading-snug text-white/80">{e.body}</span></span>
                   </Link>
@@ -97,7 +97,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           )}
 
           {section === 'ENTERTAINMENT' && (
-            <Link href="/experiences/gaming" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#0b1026] via-[#3b0f5e] to-[#ff2d7a] p-4 text-white shadow-[0_12px_28px_-16px_rgba(60,10,90,0.9)]">
+            <Link href="/experiences/gaming" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#07090f] via-[#6b4f24] to-[#b38a52] p-4 text-white shadow-[0_12px_28px_-16px_rgba(60,10,90,0.9)]">
               <span aria-hidden className="text-3xl">🎮</span>
               <span className="min-w-0 flex-1"><span className="block font-extrabold">Gaming Hub</span><span className="block text-sm text-white/85">Esports tournaments, guilds, match finder and leaderboards</span></span>
               <span aria-hidden className="text-xl">›</span>
@@ -105,7 +105,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           )}
 
           {section === 'LEARNING' && (
-            <Link href="/experiences/study-groups" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#0b2a4a] via-[#1d4ed8] to-[#0ea5e9] p-4 text-white shadow-[0_12px_28px_-16px_rgba(10,40,90,0.9)]">
+            <Link href="/experiences/study-groups" className="mt-5 flex items-center gap-3 rounded-2xl bg-gradient-to-r from-[#111521] via-[#d4b07a] to-[#b38a52] p-4 text-white shadow-[0_12px_28px_-16px_rgba(10,40,90,0.9)]">
               <span aria-hidden className="text-3xl">🎓</span>
               <span className="min-w-0 flex-1"><span className="block font-extrabold">Study Groups & Course Communities</span><span className="block text-sm text-white/85">A community for every college course in Tanzania, with a group for your college</span></span>
               <span aria-hidden className="text-xl">›</span>
@@ -116,7 +116,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
             <section className="mt-7">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 className="flex min-w-0 items-center gap-2 text-[1.15rem] font-extrabold leading-tight tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Popular communities'}</h2>
-                <a href="#communities" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">See all</a>
+                <a href="#communities" className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#8a6630]">See all</a>
               </div>
               <ul className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 lg:grid-cols-3">{communities.items.slice(0, 6).map((x) => <li key={x.id} className="w-[78vw] max-w-[20rem] shrink-0 snap-start sm:w-auto sm:max-w-none"><CommunityTile c={x} /></li>)}</ul>
             </section>
@@ -125,9 +125,9 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
           <section className="mt-7">
             <div className="mb-3 flex items-end justify-between gap-2">
               <h2 className="text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]">{categoryPage ? 'More categories' : section === 'SPORTS' ? 'Browse Sports' : section === 'EVENTS' ? 'Event Categories' : section === 'NIGHTLIFE' ? 'Explore Categories' : 'Browse Categories'}</h2>
-              {chosen && <Link href={`${path}${params.country ? `?${qs({ country: params.country })}` : ''}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">Show all</Link>}
+              {chosen && <Link href={`${path}${params.country ? `?${qs({ country: params.country })}` : ''}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#8a6630]">Show all</Link>}
             </div>
-            {subs.length ? <SubTiles items={shownSubs} hrefFor={hrefFor} active={params.category} more={section === 'NIGHTLIFE' && subs.length > shownSubs.length ? { href: `${path}/more`, label: 'More' } : undefined} /> : <p className="text-sm text-[#717171]">Categories are loading. Pull to refresh.</p>}
+            {subs.length ? <SubTiles items={shownSubs} hrefFor={hrefFor} active={params.category} more={section === 'NIGHTLIFE' && subs.length > shownSubs.length ? { href: `${path}/more`, label: 'More' } : undefined} /> : <p className="text-sm text-[#5d6474]">Categories are loading. Pull to refresh.</p>}
           </section>
 
           {params.q && (
@@ -171,7 +171,7 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
             <section id="communities" className="mt-8">
               <div className="mb-3 flex items-end justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>👥</span>{chosen ? `${chosen.name} communities` : 'Communities'}</h2>
-                <Link href={`/experiences/communities?${qs({ section, country: params.country })}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#E31C5F]">View all →</Link>
+                <Link href={`/experiences/communities?${qs({ section, country: params.country })}`} className="inline-flex min-h-11 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#8a6630]">View all →</Link>
               </div>
               {communities.items.length ? (
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{communities.items.slice(0, 9).map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
@@ -185,11 +185,11 @@ export async function SectionPage({ section, params, categoryPage = false }: { s
 
           <DiscoverMore
             items={[
-              { href: '/experiences/discover?near=1', title: 'Nearby', body: `Find ${c.short.toLowerCase()} near you`, icon: '📍', tone: 'bg-[#fff0f4]' },
+              { href: '/experiences/discover?near=1', title: 'Nearby', body: `Find ${c.short.toLowerCase()} near you`, icon: '📍', tone: 'bg-[#fbf6ec]' },
               section === 'EVENTS' || section === 'NIGHTLIFE'
-                ? { href: '/experiences/communities', title: 'Communities', body: 'Join interest-based communities', icon: '👥', tone: 'bg-[#eef5ff]' }
-                : { href: `/experiences/suggest?section=${section}`, title: 'Request a Community', body: 'Can’t find yours? Tell us.', icon: '💡', tone: 'bg-[#eef5ff]' },
-              { href: createHref, title: createLabel, body: section === 'SPORTS' ? 'Organise one from your group' : section === 'NIGHTLIFE' ? 'Publish instantly — no approval wait' : section === 'EVENTS' ? 'Publish your event' : 'Host something with your group', icon: '➕', tone: 'bg-[#ecfbf1]' },
+                ? { href: '/experiences/communities', title: 'Communities', body: 'Join interest-based communities', icon: '👥', tone: 'bg-[#fbf6ec]' }
+                : { href: `/experiences/suggest?section=${section}`, title: 'Request a Community', body: 'Can’t find yours? Tell us.', icon: '💡', tone: 'bg-[#fbf6ec]' },
+              { href: createHref, title: createLabel, body: section === 'SPORTS' ? 'Organise one from your group' : section === 'NIGHTLIFE' ? 'Publish instantly — no approval wait' : section === 'EVENTS' ? 'Publish your event' : 'Host something with your group', icon: '➕', tone: 'bg-[#eaf5ef]' },
             ]}
           />
         </div>

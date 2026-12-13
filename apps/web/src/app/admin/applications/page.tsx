@@ -64,7 +64,7 @@ export default function ApplicationsAdmin() {
                   <StatusPill status={item.status} />
                 </button>
                 {open === item.id && (
-                  <div className="mt-3 grid gap-3 rounded-xl bg-[#faf8f3] p-4 text-sm">
+                  <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-4 text-sm">
                     <div className="grid gap-1 sm:grid-cols-2">
                       <p><span className="text-ink-muted">Email:</span> {item.user.email}</p>
                       <p><span className="text-ink-muted">Phone:</span> {item.contactPhone ?? item.user.phone ?? '—'}</p>

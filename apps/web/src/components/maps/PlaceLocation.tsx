@@ -129,7 +129,7 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
   }
 
   return (
-    <div className={full ? 'fixed inset-0 z-[70] flex flex-col bg-[#020a14]' : 'overflow-hidden rounded-[1.1rem] border border-line bg-[#020a14]'}>
+    <div className={full ? 'fixed inset-0 z-[70] flex flex-col bg-[#07090f]' : 'overflow-hidden rounded-[1.1rem] border border-line bg-[#07090f]'}>
       <div className={`relative ${full ? 'flex-1' : 'h-80 md:h-96'}`}>
         <div ref={box} className="absolute inset-0" role="region" aria-label={`Map showing ${name}`} />
         {!ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Loading the globe…</p>}
@@ -157,7 +157,7 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
             <p className="text-xs text-white/60">{route.note}</p>
             {route.steps.length > 0 && (
               <>
-                <button type="button" onClick={() => setShowSteps((v) => !v)} className="mt-1 min-h-10 text-xs font-semibold text-[#f4d78f] underline">{showSteps ? 'Hide steps' : `Show ${route.steps.length} steps`}</button>
+                <button type="button" onClick={() => setShowSteps((v) => !v)} className="mt-1 min-h-10 text-xs font-semibold text-[#ecd9ae] underline">{showSteps ? 'Hide steps' : `Show ${route.steps.length} steps`}</button>
                 {showSteps && <ol className="mt-1 grid max-h-56 gap-1 overflow-y-auto text-xs text-white/85">{route.steps.map((s, i) => <li key={i} className="flex justify-between gap-3 border-b border-white/10 py-1"><span>{say(s)}</span><span className="shrink-0 text-white/50">{s.distance ? km(s.distance) : ''}</span></li>)}</ol>}
               </>
             )}

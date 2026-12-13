@@ -138,14 +138,14 @@ export function CommunityMembership({ slug, memberCount }: { slug: string; membe
         </div>
       )}
       {canManage && requests.length > 0 && (
-        <div className="rounded-[1.1rem] border border-clay-400/60 bg-[#fff8e6] p-4 text-sm">
+        <div className="rounded-[1.1rem] border border-clay-400/60 bg-[#fbf6ec] p-4 text-sm">
           <p className="font-bold text-acacia-700">Join requests ({requests.length})</p>
           <ul className="mt-2 grid gap-2">
             {requests.map((r) => (
               <li key={r.userId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white p-2">
                 <span className="flex min-w-0 items-center gap-2"><Avatar name={r.member.name} src={r.member.avatarUrl} size="xs" /><span className="min-w-0"><span className="block truncate font-semibold">{r.member.name}</span>{r.message && <span className="block truncate text-xs text-ink-muted">“{r.message}”</span>}</span></span>
                 <span className="flex gap-1">
-                  <button type="button" className="h-10 rounded-full bg-[#1f9a55] px-3 text-xs font-bold text-white" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: true }).catch(() => undefined); await Promise.all([loadRequests(), load()]); }}>Accept</button>
+                  <button type="button" className="h-10 rounded-full bg-[#217a4d] px-3 text-xs font-bold text-white" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: true }).catch(() => undefined); await Promise.all([loadRequests(), load()]); }}>Accept</button>
                   <button type="button" className="h-10 rounded-full border border-line px-3 text-xs font-semibold" onClick={async () => { await api.post(`/community/groups/${slug}/requests/${r.userId}`, { accept: false }).catch(() => undefined); await loadRequests(); }}>Decline</button>
                 </span>
               </li>

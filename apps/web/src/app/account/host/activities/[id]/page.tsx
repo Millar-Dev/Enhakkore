@@ -163,7 +163,7 @@ export default function ManageActivityPage() {
               <li key={s.id} className={`rounded-2xl border bg-white p-3 ${s.status === 'CANCELLED' ? 'border-danger/40 opacity-70' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span><span className="block font-semibold">{when(s.startsAt)}</span><span className="text-xs text-ink-muted">{s.meetingPoint ?? a.meetingPoint ?? ''} · {s.registered.length}{s.capacity ? ` / ${s.capacity}` : ''} registered · {s.registered.filter((r) => r.attended).length} attended</span></span>
-                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#c0392b] text-white' : s.status === 'CHANGED' ? 'bg-[#e8a317] text-[#07090f]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#b42318] text-[#0b0d14]' : s.status === 'CHANGED' ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
                 </div>
                 {s.notice && <p className="mt-1 text-xs text-ink-muted">{s.notice}</p>}
                 {s.status !== 'CANCELLED' && new Date(s.startsAt).getTime() > Date.now() && (
@@ -192,11 +192,11 @@ export default function ManageActivityPage() {
                     <span className="min-w-0"><span className="block font-semibold">{who(p.user)}</span><span className="text-xs text-ink-muted">{p.status.toLowerCase()}{p.checkedInAt ? ' · checked in' : p.attendedAt ? ' · attended' : ''}{p.message ? ` · “${p.message}”` : ''}</span></span>
                     {p.status === 'APPROVED' && !p.checkedInAt && p.user.id && (
                       // Confirmed attendance is what shows "Attended" on this person's recaps.
-                      <button type="button" data-testid="mark-attended" className={`min-h-10 rounded-full px-4 text-sm font-semibold ${p.attendedAt ? 'bg-emerald-50 text-emerald-700' : 'border border-line'}`} onClick={() => run(() => api.post(`/recaps/attendance/${id}`, { userId: p.user.id, attended: !p.attendedAt }), p.attendedAt ? 'Attendance removed.' : `${who(p.user)} marked as attended.`)}>{p.attendedAt ? '✓ Attended' : 'Mark attended'}</button>
+                      <button type="button" data-testid="mark-attended" className={`min-h-10 rounded-full px-4 text-sm font-semibold ${p.attendedAt ? 'bg-[#eaf5ef] text-[#1a6340]' : 'border border-line'}`} onClick={() => run(() => api.post(`/recaps/attendance/${id}`, { userId: p.user.id, attended: !p.attendedAt }), p.attendedAt ? 'Attendance removed.' : `${who(p.user)} marked as attended.`)}>{p.attendedAt ? '✓ Attended' : 'Mark attended'}</button>
                     )}
                     {(p.status === 'REQUESTED' || p.status === 'WAITLIST') && (
                       <span className="flex gap-2">
-                        <button type="button" className="min-h-10 rounded-full bg-[#1f9a55] px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
+                        <button type="button" className="min-h-10 rounded-full bg-[#217a4d] px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
                         {p.status === 'REQUESTED' && <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'WAITLIST' }), 'Moved to the waitlist.')}>Waitlist</button>}
                         <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'DECLINED' }), 'Declined.')}>Decline</button>
                       </span>
@@ -216,7 +216,7 @@ export default function ManageActivityPage() {
                     {s.registered.map((r) => (
                       <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
                         <span>{who(r.user)}</span>
-                        {r.attended ? <span className="text-xs font-bold text-[#1f9a55]">✓ Attended</span> : <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold" onClick={() => run(() => api.post(`/host/activities/${id}/attendance`, { registrationId: r.id }), `${who(r.user)} checked in.`)}>Check in</button>}
+                        {r.attended ? <span className="text-xs font-bold text-[#217a4d]">✓ Attended</span> : <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold" onClick={() => run(() => api.post(`/host/activities/${id}/attendance`, { registrationId: r.id }), `${who(r.user)} checked in.`)}>Check in</button>}
                       </li>
                     ))}
                   </ul>

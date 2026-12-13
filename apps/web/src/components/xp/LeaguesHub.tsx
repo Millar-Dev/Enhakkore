@@ -18,7 +18,7 @@ import { Select } from '@/components/ui/Select';
  * community cups, challenges) are managed by the Enhakkore team.
  */
 
-const GREEN = '#16a34a';
+const GREEN = '#217a4d';
 export const BASE = '/experiences/sports/clubs';
 const LEVEL_LABEL: Record<string, string> = { INTERNATIONAL: 'International', CONTINENTAL: 'Continental', DOMESTIC: 'National', CUP: 'Cup' };
 
@@ -39,7 +39,7 @@ export function countryLabel(l: { country: string | null; level?: string; slug?:
 /** Dark stadium hero with the back and bell buttons, like a sports app. */
 export function Hero({ title, blurb, art = false, children }: { title: string; blurb?: string; art?: boolean; children?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-[#06210f] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+    <section className="relative overflow-hidden bg-[#1a6340] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(255,255,255,0.35),transparent_25%),radial-gradient(circle_at_85%_5%,rgba(255,255,255,0.3),transparent_22%),radial-gradient(ellipse_at_50%_115%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12_0%,#0c3a1b_100%)]" />
       {art && <div aria-hidden className="pointer-events-none absolute -right-2 top-14 select-none text-[6.5rem] leading-none drop-shadow-[0_8px_24px_rgba(255,200,60,0.45)] sm:right-10 sm:text-[8rem]">🏆<span className="absolute -bottom-2 -right-1 text-[3.2rem] sm:text-[4rem]">⚽</span></div>}
       <div className="relative mx-auto max-w-3xl">
@@ -54,12 +54,12 @@ export function Hero({ title, blurb, art = false, children }: { title: string; b
 export function SearchPill({ value, onChange, placeholder, onFilter }: { value: string; onChange: (v: string) => void; placeholder: string; onFilter?: () => void }) {
   return (
     <div className="flex gap-2">
-      <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-[#222] shadow-lg">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#222" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#717171]" />
+      <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-[#0b0e16] shadow-lg">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       </label>
       {onFilter && (
-        <button type="button" onClick={onFilter} aria-label="Sort" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#222] shadow-lg">
+        <button type="button" onClick={onFilter} aria-label="Sort" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white text-[#0b0e16] shadow-lg">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 6h16M4 12h16M4 18h16" /><circle cx="9" cy="6" r="2" fill="#fff" /><circle cx="15" cy="12" r="2" fill="#fff" /><circle cx="8" cy="18" r="2" fill="#fff" /></svg>
         </button>
       )}
@@ -71,7 +71,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
   return (
     <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
       {options.map(([k, label]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold shadow-sm ${value === k ? 'text-white' : 'bg-white text-[#222] ring-1 ring-black/5'}`} style={value === k ? { background: GREEN } : undefined}>{label}</button>
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold shadow-sm ${value === k ? 'text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`} style={value === k ? { background: GREEN } : undefined}>{label}</button>
       ))}
     </div>
   );
@@ -112,7 +112,7 @@ const dayTime = (iso: string) => {
 };
 
 function Pill({ children, local }: { children: ReactNode; local?: boolean }) {
-  return <span className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold text-white ${local ? 'bg-[#0f766e]' : 'bg-[#3b1d8f]'}`}>{children}</span>;
+  return <span className={`inline-flex max-w-full items-center truncate rounded-full px-2.5 py-0.5 text-[0.7rem] font-bold text-[#0b0d14] ${local ? 'bg-[#6b4f24]' : 'bg-[#d4b07a]'}`}>{children}</span>;
 }
 
 /** One upcoming fixture card with its Remind bell. */
@@ -125,13 +125,13 @@ export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminde
         <Pill local={f.source === 'LOCAL'}>{f.league.name}</Pill>
         <span className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-1.5">
           <TeamCol name={f.home.name} logo={f.home.logo} />
-          <span className="text-xs font-semibold text-[#717171]">vs</span>
+          <span className="text-xs font-semibold text-[#5d6474]">vs</span>
           <TeamCol name={f.away.name} logo={f.away.logo} />
         </span>
       </Link>
-      <span className="shrink-0 text-right text-[0.8rem] text-[#484848]" suppressHydrationWarning>{f.live ? <span className="font-bold text-[#E31C5F]"><span className="flex items-center justify-end gap-1"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#E31C5F]" />LIVE {f.minute ? `${f.minute}′` : ''}</span><span className="block text-[1.1rem] tabular-nums text-[#111]">{f.score.home ?? 0} - {f.score.away ?? 0}</span></span> : <>{t.day}<span className="block text-[0.95rem] font-bold text-[#111]">{t.time}</span></>}</span>
+      <span className="shrink-0 text-right text-[0.8rem] text-[#232838]" suppressHydrationWarning>{f.live ? <span className="font-bold text-[#8a6630]"><span className="flex items-center justify-end gap-1"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4b07a]" />LIVE {f.minute ? `${f.minute}′` : ''}</span><span className="block text-[1.1rem] tabular-nums text-[#111]">{f.score.home ?? 0} - {f.score.away ?? 0}</span></span> : <>{t.day}<span className="block text-[0.95rem] font-bold text-[#111]">{t.time}</span></>}</span>
       {!f.live && !f.finished && (
-        <button type="button" onClick={() => void reminders.toggle(f)} aria-pressed={on} aria-label={on ? 'Reminder on — tap to cancel' : 'Remind me'} className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-[0.62rem] font-bold ${on ? 'text-white' : 'bg-[#ecfbf1]'}`} style={on ? { background: GREEN } : { color: GREEN }}>
+        <button type="button" onClick={() => void reminders.toggle(f)} aria-pressed={on} aria-label={on ? 'Reminder on — tap to cancel' : 'Remind me'} className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-[0.62rem] font-bold ${on ? 'text-white' : 'bg-[#eaf5ef]'}`} style={on ? { background: GREEN } : { color: GREEN }}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
           {big ? (on ? 'Set' : 'Remind') : ''}
         </button>
@@ -151,7 +151,7 @@ function TeamCol({ name, logo }: { name: string; logo: string | null | undefined
 }
 export function Initials({ name, size = 30 }: { name: string; size?: number }) {
   const text = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-  return <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#e9f9ee] text-[0.7rem] font-extrabold text-[#15803d] ring-1 ring-[#15803d]/20" style={{ width: size, height: size }}>{text}</span>;
+  return <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#eaf5ef] text-[0.7rem] font-extrabold text-[#217a4d] ring-1 ring-[#217a4d]/20" style={{ width: size, height: size }}>{text}</span>;
 }
 
 export function ResultCard({ f }: { f: Fixture }) {
@@ -164,14 +164,14 @@ export function ResultCard({ f }: { f: Fixture }) {
         <span className="text-[1.05rem] tabular-nums">{f.score.home ?? '-'} - {f.score.away ?? '-'}</span>
         <span className="flex min-w-0 items-center justify-end gap-2"><span className="line-clamp-2 text-right leading-tight">{f.away.name}</span>{f.away.logo ? <Crest src={f.away.logo} size={28} /> : <Initials name={f.away.name} size={28} />}</span>
       </div>
-      <p className="mt-1 text-center text-[0.7rem] text-[#717171]" suppressHydrationWarning>{dayTime(f.date).day}{f.source === 'LOCAL' ? ' · result entered by the Enhakkore team' : ''}</p>
+      <p className="mt-1 text-center text-[0.7rem] text-[#5d6474]" suppressHydrationWarning>{dayTime(f.date).day}{f.source === 'LOCAL' ? ' · result entered by the Enhakkore team' : ''}</p>
     </li>
   );
 }
 
 function LeagueTile({ l }: { l: League }) {
   return (
-    <Link href={`${BASE}/${l.slug}`} className="relative flex h-28 w-[8.75rem] shrink-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#2b0f45] to-[#0c0516] p-3 text-center text-white sm:w-auto">
+    <Link href={`${BASE}/${l.slug}`} className="relative flex h-28 w-[8.75rem] shrink-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#111521] to-[#07090f] p-3 text-center text-white sm:w-auto">
       {l.logo ? <span className="rounded-xl bg-white p-1.5"><Crest src={l.logo} size={40} /></span> : <span aria-hidden className="text-3xl">🏆</span>}
       <span className="line-clamp-2 text-[0.85rem] font-extrabold leading-tight">{l.name}</span>
     </Link>
@@ -183,7 +183,7 @@ interface Comp { source: 'PROVIDER' | 'LOCAL'; slug: string; name: string; kindL
 function CompCard({ c }: { c: Comp }) {
   return (
     <Link href={c.href} className="flex w-[8.5rem] shrink-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/5 sm:w-auto">
-      <span className="flex h-20 items-center justify-center bg-gradient-to-br from-[#5b0d0d] to-[#1c0505]">{c.logo ? <span className="rounded-xl bg-white p-1.5"><Crest src={c.logo} size={40} /></span> : <span aria-hidden className="text-4xl drop-shadow">🏆</span>}</span>
+      <span className="flex h-20 items-center justify-center bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-xl bg-white p-1.5"><Crest src={c.logo} size={40} /></span> : <span aria-hidden className="text-4xl drop-shadow">🏆</span>}</span>
       <span className="truncate px-2 py-2 text-center text-[0.85rem] font-bold">{c.name}</span>
     </Link>
   );
@@ -212,13 +212,13 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
   const foundLeagues = term ? leagues.filter((l) => `${l.name} ${l.shortName ?? ''}`.toLowerCase().includes(term)) : [];
   const foundComps = term && comps ? comps.filter((c) => c.name.toLowerCase().includes(term)) : [];
   const tiles = [
-    { href: `${BASE}/leagues`, label: 'All Leagues', icon: '🏆', bg: 'bg-[#e9f9ee]', fg: 'text-[#15803d]' },
-    { href: `${BASE}/competitions`, label: 'Competitions', icon: '👥', bg: 'bg-[#f1ecfd]', fg: 'text-[#5b21b6]' },
-    { href: `${BASE}/fixtures`, label: 'Fixtures & Results', icon: '📅', bg: 'bg-[#fdecef]', fg: 'text-[#be123c]' },
-    { href: `${BASE}/standings`, label: 'Standings', icon: '📊', bg: 'bg-[#e8f1fe]', fg: 'text-[#1d4ed8]' },
+    { href: `${BASE}/leagues`, label: 'All Leagues', icon: '🏆', bg: 'bg-[#eaf5ef]', fg: 'text-[#217a4d]' },
+    { href: `${BASE}/competitions`, label: 'Competitions', icon: '👥', bg: 'bg-[#fbf6ec]', fg: 'text-[#8a6630]' },
+    { href: `${BASE}/fixtures`, label: 'Fixtures & Results', icon: '📅', bg: 'bg-[#fdf0ee]', fg: 'text-[#b42318]' },
+    { href: `${BASE}/standings`, label: 'Standings', icon: '📊', bg: 'bg-[#fbf6ec]', fg: 'text-[#8a6630]' },
   ];
   return (
-    <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
+    <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Leagues & Competitions" blurb="Discover leagues, tournaments and competitions to follow, watch or take part in." art>
         <SearchPill value={q} onChange={setQ} placeholder="Search leagues, competitions…" />
       </Hero>
@@ -226,9 +226,9 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
         {term ? (
           <div className="mt-5 space-y-2">
             {[...foundLeagues.map((l) => ({ key: l.slug, href: `${BASE}/${l.slug}`, name: l.name, sub: `${flag(l.country)} ${countryLabel(l)} · ${LEVEL_LABEL[l.level] ?? ''}`, logo: l.logo })), ...foundComps.map((c) => ({ key: `c-${c.slug}`, href: c.href, name: c.name, sub: c.kindLabel, logo: c.logo })), ...teams.map((t) => ({ key: `t-${t.id}`, href: `${BASE}/team/${t.id}`, name: t.name, sub: t.country, logo: t.logo }))].map((x) => (
-              <Link key={x.key} href={x.href} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3 shadow-sm ring-1 ring-black/5">{x.logo ? <Crest src={x.logo} size={28} /> : <span aria-hidden>🏆</span>}<span className="min-w-0 flex-1"><span className="block truncate font-bold">{x.name}</span><span className="block text-xs text-[#717171]">{x.sub}</span></span><span aria-hidden>›</span></Link>
+              <Link key={x.key} href={x.href} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3 shadow-sm ring-1 ring-black/5">{x.logo ? <Crest src={x.logo} size={28} /> : <span aria-hidden>🏆</span>}<span className="min-w-0 flex-1"><span className="block truncate font-bold">{x.name}</span><span className="block text-xs text-[#5d6474]">{x.sub}</span></span><span aria-hidden>›</span></Link>
             ))}
-            {!foundLeagues.length && !foundComps.length && !teams.length && <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#717171]">Nothing found{connected ? '' : ' (team search needs the live data service)'}.</p>}
+            {!foundLeagues.length && !foundComps.length && !teams.length && <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#5d6474]">Nothing found{connected ? '' : ' (team search needs the live data service)'}.</p>}
           </div>
         ) : (
           <>
@@ -245,15 +245,15 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
             <SectionHead icon="📅" title="Upcoming Matches" href={`${BASE}/fixtures`} />
             {!upcoming ? <Loading /> : upcoming.items.length ? (
               <ul className="grid gap-2.5">{upcoming.items.slice(0, 3).map((f) => <FixtureCard key={`${f.source}-${f.id}`} f={f} reminders={reminders} big />)}</ul>
-            ) : <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#717171]">{upcoming.unavailable ? `No local matches this week. ${upcoming.unavailable}` : 'No matches scheduled this week.'}</p>}
+            ) : <p className="rounded-2xl bg-white p-5 text-center text-sm text-[#5d6474]">{upcoming.unavailable ? `No local matches this week. ${upcoming.unavailable}` : 'No matches scheduled this week.'}</p>}
 
             <SectionHead icon="🔥" title="Popular Competitions" href={`${BASE}/competitions`} />
-            {comps === null ? <Loading /> : comps.length ? <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">{comps.slice(0, 8).map((c) => <CompCard key={`${c.source}-${c.slug}`} c={c} />)}</div> : <p className="text-sm text-[#717171]">No competitions yet.</p>}
+            {comps === null ? <Loading /> : comps.length ? <div className="no-scrollbar -mx-4 flex gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-4 sm:px-0">{comps.slice(0, 8).map((c) => <CompCard key={`${c.source}-${c.slug}`} c={c} />)}</div> : <p className="text-sm text-[#5d6474]">No competitions yet.</p>}
 
             <SectionHead icon="🧭" title="Discover More" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Link href={`${BASE}/leagues`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#e9f9ee] px-3 font-bold text-[#14532d]"><span aria-hidden className="text-2xl">🏆</span>Browse All Leagues</Link>
-              <Link href={`${BASE}/standings`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#e8f1fe] px-3 font-bold text-[#1d4ed8]"><span aria-hidden className="text-2xl">📊</span>All Standings</Link>
+              <Link href={`${BASE}/leagues`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#eaf5ef] px-3 font-bold text-[#1a6340]"><span aria-hidden className="text-2xl">🏆</span>Browse All Leagues</Link>
+              <Link href={`${BASE}/standings`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#fbf6ec] px-3 font-bold text-[#8a6630]"><span aria-hidden className="text-2xl">📊</span>All Standings</Link>
             </div>
             {!connected && <div className="mt-5"><NotConnected reason="Live scores, fixtures and tables for professional leagues are not connected yet." /></div>}
           </>
@@ -275,20 +275,20 @@ export function AllLeagues({ leagues }: { leagues: League[]; connected?: boolean
     return byCountry ? [...l].sort((a, b) => countryLabel(a).localeCompare(countryLabel(b)) || a.name.localeCompare(b.name)) : l;
   }, [leagues, q, level, byCountry]);
   return (
-    <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
+    <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="All Leagues"><SearchPill value={q} onChange={setQ} placeholder="Search leagues…" onFilter={() => setByCountry((v) => !v)} /></Hero>
       <div className="mx-auto max-w-3xl px-4">
         <div className="-mt-1 pt-3"><Chips options={[['ALL', 'All'], ['INTERNATIONAL', 'International'], ['CONTINENTAL', 'Continental'], ['DOMESTIC', 'National']]} value={level} onChange={setLevel} /></div>
-        {byCountry && <p className="mt-1 text-xs text-[#717171]">Sorted by country.</p>}
-        <ul className="mt-3 divide-y divide-[#f0f0f0] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
+        {byCountry && <p className="mt-1 text-xs text-[#5d6474]">Sorted by country.</p>}
+        <ul className="mt-3 divide-y divide-[#f4efe6] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
           {list.map((l) => (
             <li key={l.slug}><Link href={`${BASE}/${l.slug}`} className="flex min-h-[4.5rem] items-center gap-3 px-3">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#2b0f45] to-[#0c0516]">{l.logo ? <span className="rounded-lg bg-white p-1"><Crest src={l.logo} size={34} /></span> : <span aria-hidden className="text-2xl">🏆</span>}</span>
-              <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{l.name}</span><span className="block text-[0.85rem] text-[#484848]">{flag(l.country)} {countryLabel(l)} <span className="text-[#999]">·</span> {LEVEL_LABEL[l.level] ?? ''}</span></span>
-              <span aria-hidden className="text-xl text-[#222]">›</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#111521] to-[#07090f]">{l.logo ? <span className="rounded-lg bg-white p-1"><Crest src={l.logo} size={34} /></span> : <span aria-hidden className="text-2xl">🏆</span>}</span>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{l.name}</span><span className="block text-[0.85rem] text-[#232838]">{flag(l.country)} {countryLabel(l)} <span className="text-[#999]">·</span> {LEVEL_LABEL[l.level] ?? ''}</span></span>
+              <span aria-hidden className="text-xl text-[#0b0e16]">›</span>
             </Link></li>
           ))}
-          {!list.length && <li className="p-6 text-center text-sm text-[#717171]">No league matches.</li>}
+          {!list.length && <li className="p-6 text-center text-sm text-[#5d6474]">No league matches.</li>}
         </ul>
       </div>
     </div>
@@ -308,7 +308,7 @@ export function Competitions() {
   }, [type, q]);
   const items = data ? [...data.provider, ...data.local] : null;
   return (
-    <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
+    <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Competitions"><SearchPill value={q} onChange={setQ} placeholder="Search competitions…" /></Hero>
       <div className="mx-auto max-w-3xl px-4">
         <div className="pt-3"><Chips options={[['all', 'All'], ['cups', 'Cups'], ['tournaments', 'Tournaments'], ['challenges', 'Challenges']]} value={type} onChange={setType} /></div>
@@ -316,13 +316,13 @@ export function Competitions() {
           <ul className="mt-3 grid gap-2.5">
             {items.map((c) => (
               <li key={`${c.source}-${c.slug}`}><Link href={c.href} className="flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-black/5">
-                <span className="flex h-[4.5rem] w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#5b0d0d] to-[#1c0505]">{c.logo ? <span className="rounded-lg bg-white p-1"><Crest src={c.logo} size={36} /></span> : <span aria-hidden className="text-4xl">🏆</span>}</span>
-                <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{c.name}</span><span className="block text-[0.85rem] text-[#484848]">{c.source === 'PROVIDER' ? `${flag(c.country)} ${countryLabel({ country: c.country ?? null, slug: c.slug })}` : c.countryCode ? `${flag(c.countryCode)} ${COUNTRIES.find((x) => x.code === c.countryCode)?.name ?? c.countryCode}${c.region ? ` · ${c.region}` : ''}` : `🌍 ${c.region || 'Regional'}`}</span><span className="mt-1 inline-block rounded-full bg-[#f2f2f2] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#484848]">{c.kindLabel}</span></span>
+                <span className="flex h-[4.5rem] w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-lg bg-white p-1"><Crest src={c.logo} size={36} /></span> : <span aria-hidden className="text-4xl">🏆</span>}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{c.name}</span><span className="block text-[0.85rem] text-[#232838]">{c.source === 'PROVIDER' ? `${flag(c.country)} ${countryLabel({ country: c.country ?? null, slug: c.slug })}` : c.countryCode ? `${flag(c.countryCode)} ${COUNTRIES.find((x) => x.code === c.countryCode)?.name ?? c.countryCode}${c.region ? ` · ${c.region}` : ''}` : `🌍 ${c.region || 'Regional'}`}</span><span className="mt-1 inline-block rounded-full bg-[#f4efe6] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#232838]">{c.kindLabel}</span></span>
                 <span aria-hidden className="text-xl">›</span>
               </Link></li>
             ))}
           </ul>
-        ) : <p className="mt-4 rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">No competitions here yet.</p>}
+        ) : <p className="mt-4 rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">No competitions here yet.</p>}
       </div>
     </div>
   );
@@ -342,23 +342,23 @@ export function FixturesResults({ leagues }: { leagues: League[]; connected?: bo
     setData(null);
     void api.get<{ items: Fixture[]; unavailable: string | null }>(`/public/sports/schedule?mode=${mode}&range=${range}${league ? `&league=${encodeURIComponent(league)}` : ''}`).then(setData).catch(() => setData({ items: [], unavailable: 'The fixtures service did not answer.' }));
   }, [mode, range, league]);
-  const select = 'h-12 w-full appearance-none rounded-2xl bg-white px-4 pr-9 text-[0.95rem] font-semibold text-[#222] shadow-lg outline-none';
+  const select = 'h-12 w-full appearance-none rounded-2xl bg-white px-4 pr-9 text-[0.95rem] font-semibold text-[#0b0e16] shadow-lg outline-none';
   return (
-    <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
+    <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Fixtures & Results">
         <div className="grid grid-cols-2 rounded-full bg-white p-1 shadow-lg" role="tablist">
-          {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'text-white' : 'text-[#222]'}`} style={mode === m ? { background: GREEN } : undefined}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
+          {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'text-white' : 'text-[#0b0e16]'}`} style={mode === m ? { background: GREEN } : undefined}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All Leagues</option>{leagues.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}{locals.length > 0 && <optgroup label="Local competitions">{locals.map((c) => <option key={c.slug} value={`local:${c.slug}`}>{c.name}</option>)}</optgroup>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
-          <label className="relative"><span className="sr-only">When</span><Select value={range} onChange={(e) => setRange(e.target.value as typeof range)} className={select}><option value="today">Today</option><option value="week">This Week</option>{mode === 'fixtures' ? <option value="next">Next Week</option> : <option value="last">Last Week</option>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#222]">⌄</span></label>
+          <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All Leagues</option>{leagues.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}{locals.length > 0 && <optgroup label="Local competitions">{locals.map((c) => <option key={c.slug} value={`local:${c.slug}`}>{c.name}</option>)}</optgroup>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#0b0e16]">⌄</span></label>
+          <label className="relative"><span className="sr-only">When</span><Select value={range} onChange={(e) => setRange(e.target.value as typeof range)} className={select}><option value="today">Today</option><option value="week">This Week</option>{mode === 'fixtures' ? <option value="next">Next Week</option> : <option value="last">Last Week</option>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#0b0e16]">⌄</span></label>
         </div>
       </Hero>
       <div className="mx-auto max-w-3xl px-4">
         <SectionHead icon="📅" title={mode === 'fixtures' ? 'Upcoming Fixtures' : 'Recent Results'} />
         {!data ? <Loading /> : data.items.length ? (
           <ul className="grid gap-2.5">{data.items.map((f) => (mode === 'fixtures' ? <FixtureCard key={`${f.source}-${f.id}`} f={f} reminders={reminders} /> : <ResultCard key={`${f.source}-${f.id}`} f={f} />))}</ul>
-        ) : <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#717171]">{mode === 'fixtures' ? 'No fixtures in this period.' : 'No results in this period.'}</p>}
+        ) : <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{mode === 'fixtures' ? 'No fixtures in this period.' : 'No results in this period.'}</p>}
         {data?.unavailable && <div className="mt-4"><NotConnected reason={data.unavailable} /></div>}
       </div>
     </div>
@@ -369,9 +369,9 @@ export function FixturesResults({ leagues }: { leagues: League[]; connected?: bo
 
 export function Standings({ leagues, connected }: { leagues: League[]; connected: boolean }) {
   return (
-    <div className="min-h-[100svh] bg-[#f6f7f6] pb-8">
+    <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Standings" />
-      <div className="mx-auto max-w-3xl px-4 pt-4">{connected ? <StandingsTab leagues={leagues.filter((l) => l.level !== 'CUP')} /> : <NotConnected reason="League tables come from the live data service, which is not connected yet." />}<p className="mt-4 text-sm text-[#717171]">Tables for local competitions are on each competition’s page.</p></div>
+      <div className="mx-auto max-w-3xl px-4 pt-4">{connected ? <StandingsTab leagues={leagues.filter((l) => l.level !== 'CUP')} /> : <NotConnected reason="League tables come from the live data service, which is not connected yet." />}<p className="mt-4 text-sm text-[#5d6474]">Tables for local competitions are on each competition’s page.</p></div>
     </div>
   );
 }

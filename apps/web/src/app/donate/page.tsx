@@ -78,7 +78,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
             </p>
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
               {numbers.map((number, index) => (
-                <a key={number.digits} href={waHref(settings, 'donation', null, index)} target="_blank" rel="noreferrer noopener" className={index === 0 ? 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1f9d55] px-6 font-bold text-white' : 'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-5 font-semibold text-acacia-700'}>
+                <a key={number.digits} href={waHref(settings, 'donation', null, index)} target="_blank" rel="noreferrer noopener" className={index === 0 ? 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-6 font-bold text-white' : 'inline-flex h-12 items-center justify-center gap-2 rounded-full border border-line-strong bg-white px-5 font-semibold text-acacia-700'}>
                   <SocialIcon platform="whatsapp" size={18} /> {index === 0 ? 'Send confirmation' : number.display}
                 </a>
               ))}
@@ -88,7 +88,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
 
         <aside className="space-y-4">
           {!settings.impact.donationAccountConfirmed && (
-            <div className="rounded-[1.2rem] border border-[#f2e2c0] bg-[#fbf6ec] p-5 text-sm leading-relaxed text-ink-soft">
+            <div className="rounded-[1.2rem] border border-[#f6ecd6] bg-[#fbf6ec] p-5 text-sm leading-relaxed text-ink-soft">
               <p className="font-bold text-warning">Before you give</p>
               <p className="mt-1">Please message us on WhatsApp first to confirm the current donation details and the project they go to. We confirm every donation personally.</p>
             </div>

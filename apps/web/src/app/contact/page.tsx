@@ -20,7 +20,7 @@ export default async function ContactPage() {
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-clay-600">{number.label}</p>
               <p className="mt-1 font-display text-3xl text-acacia-700">{number.display}</p>
               <div className="mt-4 flex flex-wrap gap-2">
-                <a href={waHref(settings, 'general', null, index)} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center gap-2 rounded-full bg-[#1f9d55] px-5 text-sm font-bold text-white"><SocialIcon platform="whatsapp" size={18} /> WhatsApp</a>
+                <a href={waHref(settings, 'general', null, index)} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white"><SocialIcon platform="whatsapp" size={18} /> WhatsApp</a>
                 {number.calls && <a href={`tel:+${number.digits}`} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Call</a>}
               </div>
             </div>

@@ -68,7 +68,7 @@ export default function GamingHubPage() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Gaming Hub">
             {TABS.map((t) => (
-              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-zone-cyan text-zone-bg shadow-[0_0_16px_rgba(0,240,255,.45)]' : 'bg-white/5 text-white ring-1 ring-white/10 hover:ring-zone-cyan/50'}`}>{t.label}</button>
+              <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => choose(t.key)} className={`min-h-14 rounded-xl px-3 py-2 text-left text-sm font-bold leading-tight [overflow-wrap:anywhere] ${tab === t.key ? 'bg-zone-cyan text-zone-bg shadow-[0_0_16px_rgba(212,176,122,.45)]' : 'bg-white/5 text-white ring-1 ring-white/10 hover:ring-zone-cyan/50'}`}>{t.label}</button>
             ))}
           </div>
           <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -363,7 +363,7 @@ function SquadsAndGuilds() {
         {message && <p className="text-sm text-danger">{message}</p>}
         <div className="grid gap-2 sm:grid-cols-3">
           {(['SQUAD', 'GUILD', 'TEAM'] as const).map((kind) => (
-            <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${form.kind === kind ? 'border-acacia-600 bg-[#f1f6fb]' : 'border-line'}`}>
+            <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${form.kind === kind ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
               <input type="radio" name="kind" checked={form.kind === kind} onChange={() => setForm((f) => ({ ...f, kind }))} /> {kind === 'SQUAD' ? 'Squad' : kind === 'GUILD' ? 'Guild' : 'Team'}
             </label>
           ))}
