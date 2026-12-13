@@ -297,6 +297,7 @@
     "blocked": "You can't message each other.",
     "waiting": "Waiting for them to accept your message request.",
     "readOnly": "You can read this chat but not post in it.",
+    "ageRestricted": "For safety, private messages between adults and members under 18 are closed. Earlier messages stay here.",
     "placeholder": "Message",
     "send": "Send",
     "sending": "Sending…",
@@ -498,6 +499,7 @@
       "LT250": "Within 250 m",
       "LT500": "Within 500 m",
       "LT1000": "Within 1 km",
+      "LT2000": "Within 2 km",
       "NEARBY": "Nearby"
     },
     "shared": "You both like {{list}}",

@@ -669,6 +669,8 @@ export interface DirectThread {
   muted: boolean;
   blocked: boolean;
   otherReadAt: string | null;
+  /** Age safety: an adult–minor chat is kept readable but closed for new messages. */
+  ageRestricted?: boolean;
   items: DirectMessage[];
   hasMore: boolean;
 }

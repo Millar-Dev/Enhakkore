@@ -18,6 +18,7 @@ import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat } from '../services/subjectChat';
+import { ageGroup, assertCanConnect, discoverableWhere } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -652,6 +653,8 @@ communityRouter.get(
       { status: 'ACTIVE', isDemo: false, role: { in: ['TRAVELER', 'ORGANIZER', 'STAFF', 'ADMIN'] } },
       { profileVisibility: { not: 'HIDDEN' } },
       { id: { notIn: [req.auth!.id, ...hidden] } },
+      // Age safety: adults never find minors in people search; teens only their own band.
+      discoverableWhere(ageGroup((await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }))?.dateOfBirth)),
     ];
     const country = typeof req.query.country === 'string' && req.query.country ? req.query.country : null;
     if (country) and.push({ country: textContains(country) });
@@ -745,12 +748,13 @@ communityRouter.post(
     const target = await prisma.user.findFirst({ where: { id: userId, status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } });
     if (!target) throw ApiError.notFound('That member is not available.');
     const reverse = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: userId, addresseeId: req.auth!.id } } });
+    if (reverse && reverse.status === 'ACCEPTED') return res.json({ id: reverse.id, status: reverse.status });
+    await assertCanConnect(req.auth!.id, userId);
     if (reverse && reverse.status === 'PENDING') {
       // They already asked us: accepting is the natural reading.
       const accepted = await prisma.connection.update({ where: { id: reverse.id }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
       return res.json({ id: accepted.id, status: accepted.status });
     }
-    if (reverse && reverse.status === 'ACCEPTED') return res.json({ id: reverse.id, status: reverse.status });
     const connection = await prisma.connection.upsert({
       where: { requesterId_addresseeId: { requesterId: req.auth!.id, addresseeId: userId } },
       create: { requesterId: req.auth!.id, addresseeId: userId },
@@ -771,6 +775,7 @@ communityRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound();
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
     const updated = await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     if (accept) await notify({ userId: connection.requesterId, type: 'ANNOUNCEMENT', title: 'Connection accepted', body: `${req.auth!.name} accepted your request.`, link: `/connect/members/${req.auth!.id}` });
     res.json({ id: updated.id, status: updated.status });

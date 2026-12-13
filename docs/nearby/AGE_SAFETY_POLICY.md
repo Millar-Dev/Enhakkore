@@ -72,10 +72,11 @@ The goal of this audit was to make sure the rules do not break legitimate commun
 | `POST /social/friends`, `POST /community/connections` | Refuse adult↔minor and unknown↔minor. Teens connect only within their own band. |
 | Accepting an old pending adult↔minor request | Refused. The row is left as it is. |
 | Friend location band (`social.ts:82-92`) | Not shown for adult↔minor or unknown↔minor pairs. |
-| Gaming "invite friends" (`gaming.ts:1067`) | The temporary private chat includes only recipients the inviter may DM. Others still get the invitation notification and join through the public game space. |
+| Gaming "invite friends" (`gaming.ts:1067`) | A friend invitation opens a small private chat, so it goes only to friends the inviter may message privately. Mixed-age play continues through gaming groups and communities. |
 | Tournament invites to friends | **Kept.** A notification that points to a public, moderated tournament. |
 | Community, group, gaming, tournament and trip group chats | **Kept, all ages.** Existing moderation stays. |
 | Follows | **Kept.** Following gives no private channel and no location. |
+| People search (`/social/players`, `/community/members`, gaming group invite search) | Adults and unknown age never see minors; teens see only their own band. |
 | Existing Connection, Conversation and Message rows | **Untouched.** Tests check that row counts stay the same. |
 
 ---
@@ -152,10 +153,36 @@ Every list query filters by the viewer's group **in the database `where` clause*
 6. Adult→minor and minor→adult friend requests are refused on both endpoints, and so is unknown↔minor. 15→14 is allowed. 17→14 is refused.
 7. An existing adult↔minor friendship stays in the database. Starting a DM between them is refused. Sending in their existing chat is refused, and the history is still readable. No friend location is shown between them.
 8. Community and gaming group chats still work for a mixed-age group, and a minor can post.
-9. Gaming "invite friends" leaves adult↔minor pairs out of the temporary private chat, while the notification is still sent.
+9. Gaming "invite friends" is not sent to adult↔minor pairs; same-band friends still receive it.
 10. Adult↔minor Handshake redemption is refused before any profile data is returned.
 11. Around You for a minor excludes nightlife and `minAge`-gated items.
 12. A "may be under 18" report removes that member from adult discovery.
 13. The `DISABLED` kill switch removes all under-18s from Nearby immediately.
 14. Data is preserved: no user, connection, conversation or message row is deleted or changed by the migration or by the new rules (row counts are checked before and after).
 15. Settings never accept a dating intention, at any age.
+
+---
+
+## 8. Build status (development branch, 13 Dec 2026)
+
+**Built and tested:**
+- shared age groups and the private-interaction rule
+- Nearby: same-group matching inside the database query, 2 km radius and band, teens shown only as "within 2 km" with no arrival alerts, unknown age and under-13 excluded, the admin kill switch
+- friend and connection requests on both routes, including accepting old pending requests
+- people search: `/social/players`, `/community/members` and gaming group invite search
+- direct messages: start, send, accept a request and reactions; existing adult–minor chats are read-only with history kept
+- friend location band
+- gaming friend invitations
+- website and app chat screens explain a read-only age-restricted chat
+
+**Not built yet (later phases):**
+- People Nearby ranking and intentions settings
+- invisible browsing
+- QR Handshake
+- Around You and the `minAge` column on Activity and Community (needs a migration)
+- the "may be under 18" report reason
+- admin date-of-birth correction
+- Bumped Into
+
+**Before production:** the owner confirms a verified Neon backup and approves the release. If production has a saved Nearby setting with `minorPolicy: DISABLED`, teens stay out of Nearby until the owner switches to age groups in the admin page.
+

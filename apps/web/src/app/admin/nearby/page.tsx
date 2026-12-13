@@ -11,7 +11,7 @@ interface Config {
   radiusChoices: number[]; defaultRadiusM: number; minRadiusM: number; maxRadiusM: number;
   freshnessSec: number; minUpdateIntervalSec: number; maxAccuracyM: number; exitMarginPct: number;
   cooldownMin: number; maxNotificationsPerDay: number; sharedInterestNotifications: boolean;
-  minorPolicy: 'DISABLED' | 'MINORS_ONLY'; maxSpeedKmh: number;
+  minorPolicy: 'AGE_GROUPS' | 'DISABLED' | 'MINORS_ONLY'; maxSpeedKmh: number;
 }
 interface Overview {
   config: Config; defaults: Config; canEdit: boolean;
@@ -144,9 +144,9 @@ export default function NearbyAdminPage() {
               </div>
               <fieldset className="grid gap-2 text-sm">
                 <legend className="font-semibold">Members under 18</legend>
-                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy === 'DISABLED'} onChange={() => setDraft({ ...draft, minorPolicy: 'DISABLED' })} className="mt-1" /> <span>Nearby is not available to members under 18 (recommended).</span></label>
-                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy === 'MINORS_ONLY'} onChange={() => setDraft({ ...draft, minorPolicy: 'MINORS_ONLY' })} className="mt-1" /> <span>Members under 18 only see other members under 18. Adults and minors are never matched.</span></label>
-                <p className="text-xs text-[#666]">Members without a date of birth can never use Nearby.</p>
+                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy !== 'DISABLED'} onChange={() => setDraft({ ...draft, minorPolicy: 'AGE_GROUPS' })} className="mt-1" /> <span>Age groups (recommended): members only see their own age group, 13–15, 16–17 or 18+. Adults and minors are never matched. Teens only see “within 2 km” and get no arrival alerts.</span></label>
+                <label className="flex items-start gap-2"><input type="radio" name="minor" checked={draft.minorPolicy === 'DISABLED'} onChange={() => setDraft({ ...draft, minorPolicy: 'DISABLED' })} className="mt-1" /> <span>Pause Nearby for everyone under 18 (emergency switch).</span></label>
+                <p className="text-xs text-[#666]">Members without a date of birth, and members under 13, can never use Nearby.</p>
               </fieldset>
             </fieldset>
           </Panel>
