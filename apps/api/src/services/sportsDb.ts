@@ -168,7 +168,7 @@ const LEAGUE_NAMES: Record<string, RegExp> = {
   'la-liga': /^Spanish La Liga$/i,
   'serie-a': /^Italian Serie A$/i,
   'ligue-1': /^French Ligue 1$/i,
-  'tanzania-premier-league': /^Tanzani\w* (Premier|Ligi Kuu)/i,
+  'tanzania-premier-league': /^(Tanzani\w* (Premier|Ligi Kuu)|NBC Premier League)/i,
   'kenyan-premier-league': /^Kenyan Premier/i,
   'uganda-premier-league': /^Ugand\w* Premier/i,
   'nigeria-premier-football-league': /^Nigeri\w* (Premier|Professional)/i,
@@ -204,8 +204,38 @@ async function ourLeagues() {
       for (const [slug, re] of Object.entries(LEAGUE_NAMES)) if (re.test(l.strLeague) && ![...map.values()].includes(slug)) map.set(Number(l.idLeague), slug);
     }
   } catch { /* the known ids still work */ }
+  await findMissingLeagues(map);
   leagueIds = map;
   return map;
+}
+
+/** TheSportsDB country names for the domestic leagues we follow. */
+const COUNTRY_NAMES: Record<string, string> = { TZ: 'Tanzania', KE: 'Kenya', UG: 'Uganda', NG: 'Nigeria', ZA: 'South Africa', GB: 'England', ES: 'Spain', IT: 'Italy', DE: 'Germany', FR: 'France' };
+/** A club that plays in the league, for when the league's name is not one we recognise. */
+const ANCHOR_TEAMS: Record<string, number> = { 'tanzania-premier-league': 139753 /* Simba */ };
+
+/**
+ * The full league list leaves out many smaller leagues, so any followed
+ * domestic league still missing is looked for among its country's leagues,
+ * then, failing that, read from a club known to play in it. All answers are
+ * kept for a day.
+ */
+async function findMissingLeagues(map: Map<number, string>) {
+  const has = (slug: string) => [...map.values()].includes(slug);
+  const missing = () => FOOTBALL_LEAGUES.filter((l) => l.country && COUNTRY_NAMES[l.country] && !has(l.slug));
+  const countries = [...new Set(missing().map((l) => l.country as string))];
+  const found = await Promise.all(countries.map((c) =>
+    v1<{ countries?: { idLeague: string; strLeague: string }[] | null }>(`search_all_leagues.php?c=${encodeURIComponent(COUNTRY_NAMES[c]!)}&s=Soccer`, 86_400)
+      .then((r) => ({ c, leagues: r.countries ?? [] }), () => ({ c, leagues: [] }))));
+  for (const { c, leagues } of found) {
+    for (const l of leagues) {
+      for (const lg of missing()) if (lg.country === c && LEAGUE_NAMES[lg.slug]?.test(l.strLeague) && !map.has(Number(l.idLeague))) map.set(Number(l.idLeague), lg.slug);
+    }
+  }
+  const anchors = Object.entries(ANCHOR_TEAMS).filter(([slug]) => !has(slug));
+  const teams = await Promise.all(anchors.map(([slug, team]) =>
+    v1<{ teams?: { idLeague?: string | null }[] | null }>(`lookupteam.php?id=${team}`, 86_400).then((r) => ({ slug, id: Number(r.teams?.[0]?.idLeague) }), () => ({ slug, id: 0 }))));
+  for (const { slug, id } of teams) if (id && !map.has(id)) map.set(id, slug);
 }
 const idOf = (map: Map<number, string>, slug: string) => [...map.entries()].find(([, s]) => s === slug)?.[0] ?? null;
 

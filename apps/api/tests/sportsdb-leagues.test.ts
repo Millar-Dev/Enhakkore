@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import { after, before, describe, test } from 'node:test';
+import { leagueInfo, setSportsDbFetch } from '../src/services/sportsDb';
+
+/**
+ * A followed league missing from TheSportsDB's full league list is found
+ * among its country's leagues, or failing that through a club known to play
+ * in it (Simba for the Tanzania Premier League).
+ */
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+let urls: string[] = [];
+
+function serve(countryLeagues: { idLeague: string; strLeague: string }[]) {
+  urls = [];
+  setSportsDbFetch(async (url) => {
+    const u = String(url);
+    urls.push(u);
+    if (u.includes('/all_leagues.php')) return json({ leagues: [{ idLeague: '4328', strLeague: 'English Premier League', strSport: 'Soccer' }] });
+    if (u.includes('search_all_leagues.php?c=Tanzania')) return json({ countries: countryLeagues });
+    if (u.includes('search_all_leagues.php')) return json({ countries: null });
+    if (u.includes('lookupteam.php?id=139753')) return json({ teams: [{ idTeam: '139753', strTeam: 'Simba', idLeague: '6666', strLeague: 'Some Tanzanian Name' }] });
+    if (u.includes('lookupleague.php?id=5555')) return json({ leagues: [{ idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara', strCurrentSeason: '2026-2027', strBadge: 'tz.png' }] });
+    if (u.includes('lookupleague.php?id=6666')) return json({ leagues: [{ idLeague: '6666', strLeague: 'Some Tanzanian Name', strCurrentSeason: '2026-2027' }] });
+    return json({});
+  });
+}
+
+before(() => { process.env.THESPORTSDB_KEY = 'sdbkey'; });
+after(() => { delete process.env.THESPORTSDB_KEY; setSportsDbFetch(null); });
+
+describe('finding followed leagues TheSportsDB names differently', { concurrency: 1 }, () => {
+  test('found among the country\'s leagues', async () => {
+    serve([{ idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara' }, { idLeague: '5556', strLeague: 'Tanzanian Championship' }]);
+    const tz = await leagueInfo('tanzania-premier-league');
+    assert.equal(tz.id, 5555);
+    assert.equal(tz.seasonLabel, '2026-2027');
+    assert.equal((await leagueInfo('tff-championship')).id, 5556);
+    assert.ok(!urls.some((u) => u.includes('lookupteam.php')), 'no club lookup once the name matched');
+  });
+
+  test('found through Simba when no league name matches', async () => {
+    serve([]);
+    const tz = await leagueInfo('tanzania-premier-league');
+    assert.equal(tz.id, 6666);
+  });
+
+  test('looked up once a day, not on every page', async () => {
+    serve([{ idLeague: '5555', strLeague: 'Tanzanian Ligi Kuu Bara' }]);
+    await leagueInfo('tanzania-premier-league');
+    const first = urls.filter((u) => u.includes('search_all_leagues')).length;
+    await leagueInfo('tanzania-premier-league');
+    await leagueInfo('premier-league');
+    assert.equal(urls.filter((u) => u.includes('search_all_leagues')).length, first);
+  });
+});
