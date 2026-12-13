@@ -10,6 +10,7 @@ import {
   currentMatches,
   dismiss,
   eligibility,
+  isTeen,
   nearbyConfig,
   otherInMatch,
   preferenceOf,
@@ -61,6 +62,8 @@ async function state(userId: string) {
     consentVersion: NEARBY_CONSENT_VERSION,
     eligible: ok.ok,
     reason: ok.ok ? null : ok.reason,
+    // Teens only ever see, and are seen as, "within 2 km", and get no arrival alerts.
+    coarseOnly: ok.ok && isTeen(ok.group),
     settings: {
       status,
       invisible: pref?.invisible ?? false,

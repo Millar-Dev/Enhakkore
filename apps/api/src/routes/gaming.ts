@@ -26,6 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds, isAdult } from '../services/social';
+import { ageGroup, canPrivatelyInteract, discoverableWhere } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -879,13 +880,15 @@ gamingMember.get(
     const group = await groupFor(req.params.slug);
     await requireAuthority(group, req.auth!.id, 'INVITE');
     const blocked = await blockedSet(req.auth!.id);
+    // Age safety: search results never show minors to adults, or other bands to teens.
+    const seen = discoverableWhere(ageGroup((await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }))?.dateOfBirth));
     const users = await prisma.user.findMany({
-      where: { status: 'ACTIVE', id: { not: req.auth!.id, notIn: [...blocked] }, profileVisibility: { not: 'HIDDEN' }, OR: [{ username: textContains(q.toLowerCase()) }, { name: textContains(q) }] },
+      where: { AND: [seen], status: 'ACTIVE', id: { not: req.auth!.id, notIn: [...blocked] }, profileVisibility: { not: 'HIDDEN' }, OR: [{ username: textContains(q.toLowerCase()) }, { name: textContains(q) }] },
       select: { id: true, name: true, username: true, avatarUrl: true },
       take: 8,
     });
     const cards = group.gameId ? await prisma.gamingProfile.findMany({
-      where: { gameId: group.gameId, userId: { not: req.auth!.id, notIn: [...blocked] }, user: { status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } }, OR: [{ gameUsername: textContains(q) }, { playerId: textContains(q) }] },
+      where: { gameId: group.gameId, userId: { not: req.auth!.id, notIn: [...blocked] }, user: { AND: [seen], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } }, OR: [{ gameUsername: textContains(q) }, { playerId: textContains(q) }] },
       select: { gameUsername: true, playerId: true, user: { select: { id: true, name: true, username: true, avatarUrl: true } } },
       take: 8,
     }) : [];
@@ -1066,6 +1069,14 @@ gamingMember.post(
     } else if (input.kind === 'FRIENDS') {
       const friends = await friendIds(me.id);
       recipients = input.friendIds?.length ? input.friendIds.filter((id) => friends.includes(id)) : friends;
+      // Age safety: a friend invitation opens a small private chat, so it only goes to
+      // friends this member may talk to privately (never adult–minor or across teen bands).
+      if (recipients.length) {
+        const mine = ageGroup(me.dateOfBirth);
+        const rows = await prisma.user.findMany({ where: { id: { in: recipients } }, select: { id: true, dateOfBirth: true } });
+        const allowed = new Set(rows.filter((r) => canPrivatelyInteract(mine, ageGroup(r.dateOfBirth))).map((r) => r.id));
+        recipients = recipients.filter((id) => allowed.has(id));
+      }
       if (recipients.length === 0) throw ApiError.badRequest('You have no friends to invite yet. Try Nearby Players or an outside link.');
     }
     const token = input.kind === 'EXTERNAL' ? randomToken(18) : null;

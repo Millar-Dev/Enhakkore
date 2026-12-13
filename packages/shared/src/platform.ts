@@ -876,6 +876,66 @@ export function ageFrom(dateOfBirth: string | Date | null | undefined, at = new 
   return age;
 }
 
+/**
+ * Age groups for safety rules (see docs/nearby/AGE_SAFETY_POLICY.md).
+ * Computed from the date of birth whenever needed; never stored.
+ */
+export type AgeGroup = 'UNDER13' | 'TEEN_YOUNG' | 'TEEN_OLDER' | 'ADULT' | 'UNKNOWN';
+export const TEEN_OLDER_AGE = 16;
+export function ageGroup(dateOfBirth: string | Date | null | undefined, at = new Date()): AgeGroup {
+  const age = ageFrom(dateOfBirth, at);
+  if (age === null) return 'UNKNOWN';
+  if (age < MINIMUM_AGE) return 'UNDER13';
+  if (age < TEEN_OLDER_AGE) return 'TEEN_YOUNG';
+  if (age < ADULT_AGE) return 'TEEN_OLDER';
+  return 'ADULT';
+}
+export const isMinorGroup = (g: AgeGroup) => g === 'UNDER13' || g === 'TEEN_YOUNG' || g === 'TEEN_OLDER';
+/**
+ * Whether two members may have a private relationship (new friend request,
+ * direct messages, location sharing, private invite chats).
+ * Teens: only within their own band. Under-13s: never. Unknown age: never with
+ * a minor. Adults with adults or unknown age: allowed (existing rules apply).
+ */
+export function canPrivatelyInteract(a: AgeGroup, b: AgeGroup): boolean {
+  if (a === 'UNDER13' || b === 'UNDER13') return false;
+  if (isMinorGroup(a) || isMinorGroup(b)) return a === b;
+  return true;
+}
+/** Date-of-birth bounds for a group: born after `bornAfter` (exclusive) and on/before `bornOnOrBefore`. */
+export function ageGroupDobRange(group: Exclude<AgeGroup, 'UNKNOWN'>, at = new Date()): { bornAfter?: Date; bornOnOrBefore?: Date } {
+  // Someone is at least N years old when born on or before (at - N years).
+  const yearsAgo = (n: number) => new Date(Date.UTC(at.getUTCFullYear() - n, at.getUTCMonth(), at.getUTCDate(), 23, 59, 59, 999));
+  switch (group) {
+    case 'ADULT':
+      return { bornOnOrBefore: yearsAgo(ADULT_AGE) };
+    case 'TEEN_OLDER':
+      return { bornAfter: yearsAgo(ADULT_AGE), bornOnOrBefore: yearsAgo(TEEN_OLDER_AGE) };
+    case 'TEEN_YOUNG':
+      return { bornAfter: yearsAgo(TEEN_OLDER_AGE), bornOnOrBefore: yearsAgo(MINIMUM_AGE) };
+    case 'UNDER13':
+      return { bornAfter: yearsAgo(MINIMUM_AGE) };
+  }
+}
+
+/**
+ * What members can say they are looking for in Nearby. Enhakkore is not a
+ * dating platform: there is no dating or romantic intention, at any age.
+ */
+export const NEARBY_INTENTIONS = [
+  { key: 'FRIENDS', label: 'Make friends', teens: true },
+  { key: 'GAMING', label: 'Gaming partners and teams', teens: true },
+  { key: 'SPORTS', label: 'Sports and fitness partners', teens: true },
+  { key: 'ACTIVITIES', label: 'Activities nearby', teens: true },
+  { key: 'INTERESTS', label: 'Shared interests', teens: true },
+  { key: 'LEARNING', label: 'Learning and study', teens: true },
+  { key: 'EXPLORING', label: 'Exploring places', teens: true },
+  { key: 'COMMUNITIES', label: 'Communities', teens: true },
+  { key: 'NETWORKING', label: 'Networking', teens: false },
+  { key: 'TRAVEL', label: 'Travel companions', teens: false },
+] as const;
+export type NearbyIntention = (typeof NEARBY_INTENTIONS)[number]['key'];
+
 /** Usernames: 3–20 characters, lowercase letters, numbers, dot and underscore. */
 export const USERNAME_PATTERN = /^[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
 

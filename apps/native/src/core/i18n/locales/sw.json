@@ -291,6 +291,7 @@
     "blocked": "Hamwezi kutumiana ujumbe.",
     "waiting": "Inasubiri akubali ombi lako la ujumbe.",
     "readOnly": "Unaweza kusoma gumzo hili lakini huwezi kuandika.",
+    "ageRestricted": "Kwa usalama, ujumbe binafsi kati ya watu wazima na wanachama walio chini ya miaka 18 umefungwa. Ujumbe wa awali unabaki hapa.",
     "placeholder": "Ujumbe",
     "send": "Tuma",
     "sending": "Inatuma…",
@@ -492,6 +493,7 @@
       "LT250": "Ndani ya mita 250",
       "LT500": "Ndani ya mita 500",
       "LT1000": "Ndani ya kilomita 1",
+      "LT2000": "Ndani ya kilomita 2",
       "NEARBY": "Karibu"
     },
     "shared": "Nyote mnapenda {{list}}",

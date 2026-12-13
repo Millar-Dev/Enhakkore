@@ -75,17 +75,24 @@ describe('Nearby: consent and eligibility', () => {
     assert.equal((await move(a, at(0))).stored, true);
   });
 
-  test('unknown age and under-18s cannot turn Nearby on (default policy)', async () => {
+  test('unknown age and under-13s cannot turn Nearby on; under-18s cannot while the admin kill switch is on', async () => {
+    const cfg = (await api.request('GET', '/cc/nearby', { token: admin })).body.config;
+    assert.equal((await api.request('PUT', '/cc/nearby', { token: admin, body: { ...cfg, minorPolicy: 'DISABLED' } })).status, 200);
     const minor = await member('nbm', { dob: '2012-03-01' });
     const r = await api.request('PUT', '/nearby/settings', { token: minor.token, body: { consent: true, status: 'ACTIVE' } });
     assert.equal(r.status, 403);
+    await prisma.platformSetting.deleteMany({ where: { key: 'nearby.config.v1' } });
+    const child = await member('nbc', { dob: '2012-03-01' });
+    await prisma.user.update({ where: { id: child.id }, data: { dateOfBirth: new Date(Date.UTC(new Date().getUTCFullYear() - 12, 0, 1)) } });
+    const rc = await api.request('PUT', '/nearby/settings', { token: child.token, body: { consent: true, status: 'ACTIVE' } });
+    assert.equal(rc.status, 403);
     const unknown = await member('nbu');
     await prisma.user.update({ where: { id: unknown.id }, data: { dateOfBirth: null } });
     const r2 = await api.request('PUT', '/nearby/settings', { token: unknown.token, body: { consent: true, status: 'ACTIVE' } });
     assert.equal(r2.status, 403);
     // Even if a preference row says ACTIVE, the server ignores their positions.
-    await prisma.nearbyPreference.upsert({ where: { userId: minor.id }, create: { userId: minor.id, status: 'ACTIVE', consentVersion: (await api.request('GET', '/nearby', { token: minor.token })).body.consentVersion }, update: {} });
-    assert.equal((await move(minor, at(0))).stored, false);
+    await prisma.nearbyPreference.upsert({ where: { userId: child.id }, create: { userId: child.id, status: 'ACTIVE', consentVersion: (await api.request('GET', '/nearby', { token: child.token })).body.consentVersion }, update: {} });
+    assert.equal((await move(child, at(0))).stored, false);
   });
 
   test('radius must be one the admin allows', async () => {
@@ -311,7 +318,7 @@ describe('Nearby: alerts', () => {
   });
 });
 
-describe('Nearby: age safety under the minors-only policy', () => {
+describe('Nearby: age safety (legacy MINORS_ONLY value is read as age groups)', () => {
   test('adults never match minors; minors only match minors', async () => {
     const cfg = (await api.request('GET', '/cc/nearby', { token: admin })).body.config;
     assert.equal((await api.request('PUT', '/cc/nearby', { token: admin, body: { ...cfg, minorPolicy: 'MINORS_ONLY' } })).status, 200);

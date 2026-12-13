@@ -55,7 +55,7 @@ const ConfigInput = z.object({
   cooldownMin: z.number().int().min(1).max(1440),
   maxNotificationsPerDay: z.number().int().min(0).max(50),
   sharedInterestNotifications: z.boolean(),
-  minorPolicy: z.enum(['DISABLED', 'MINORS_ONLY']),
+  minorPolicy: z.enum(['AGE_GROUPS', 'DISABLED', 'MINORS_ONLY']).transform((v) => (v === 'MINORS_ONLY' ? 'AGE_GROUPS' : v)),
   maxSpeedKmh: z.number().int().min(50).max(2000),
 });
 

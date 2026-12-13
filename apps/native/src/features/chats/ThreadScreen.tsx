@@ -215,7 +215,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         ) : !canSend ? (
           <View style={{ padding: t.space[4], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.surfaceRaised }}>
             <Text tone="muted" center>
-              {direct?.blocked ? tr('chats.blocked') : direct?.requestStatus === 'PENDING' ? tr('chats.waiting') : tr('chats.readOnly')}
+              {direct?.blocked ? tr('chats.blocked') : direct?.ageRestricted ? tr('chats.ageRestricted') : direct?.requestStatus === 'PENDING' ? tr('chats.waiting') : tr('chats.readOnly')}
             </Text>
           </View>
         ) : (

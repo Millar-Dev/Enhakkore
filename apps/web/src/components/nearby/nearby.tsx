@@ -46,6 +46,7 @@ export const BAND_LABEL: Record<string, string> = {
   LT250: 'Within 250 m',
   LT500: 'Within 500 m',
   LT1000: 'Within 1 km',
+  LT2000: 'Within 2 km',
   NEARBY: 'Nearby',
 };
 

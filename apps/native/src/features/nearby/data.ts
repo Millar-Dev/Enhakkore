@@ -7,7 +7,7 @@ import type { NearbyState } from '@enhakkore/api-client';
  * background. Nobody's coordinates are ever shown, only a distance band.
  */
 
-export const BANDS = ['LT250', 'LT500', 'LT1000', 'NEARBY'] as const;
+export const BANDS = ['LT250', 'LT500', 'LT1000', 'LT2000', 'NEARBY'] as const;
 
 /** i18n key for a distance band; anything unknown reads as plain "Nearby". */
 export function bandKey(band: string): string {

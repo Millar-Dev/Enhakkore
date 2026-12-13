@@ -17,6 +17,7 @@ import {
   isAdult,
   toGrid,
 } from '../services/social';
+import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -75,21 +76,23 @@ async function findTarget(input: { userId?: string; username?: string }) {
 socialRouter.get(
   '/friends',
   route(async (req, res) => {
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } });
+    const myGroup = ageGroup(me.dateOfBirth);
     const rows = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } },
       include: {
-        requester: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true } },
-        addressee: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true } },
+        requester: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
+        addressee: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
     const fresh = (at: Date | null) => !!at && Date.now() - at.getTime() < LOCATION_FRESH_MS;
     const view = (row: (typeof rows)[number]) => {
       const other = row.requesterId === req.auth!.id ? row.addressee : row.requester;
-      // A distance band only when the friend allowed it and both positions are recent.
+      // A distance band only when the friend allowed it, both positions are recent,
+      // and the pair may share location (never adult–minor or unknown–minor).
       const distance =
-        row.status === 'ACCEPTED' && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && me.approxLat !== null
+        row.status === 'ACCEPTED' && canPrivatelyInteract(myGroup, ageGroup(other.dateOfBirth)) && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && me.approxLat !== null
           ? distanceBand(distanceKm(me.approxLat!, me.approxLng!, other.approxLat!, other.approxLng!))
           : null;
       return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: card(other), distance };
@@ -112,6 +115,8 @@ socialRouter.post(
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     const reverse = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: target.id, addresseeId: req.auth!.id } } });
     if (reverse?.status === 'ACCEPTED') return res.json({ id: reverse.id, status: 'ACCEPTED' });
+    // Age safety: no new adult–minor, unknown–minor or cross-band teen requests.
+    await assertCanConnect(req.auth!.id, target.id);
     if (reverse?.status === 'PENDING') {
       // They already asked: sending one back accepts it.
       const accepted = await prisma.connection.update({ where: { id: reverse.id }, data: { status: 'ACCEPTED', respondedAt: new Date() } });
@@ -173,6 +178,8 @@ socialRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id }, include: { requester: { select: { name: true } } } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound('That request is no longer open.');
+    // An old pending request that age safety no longer allows cannot be accepted; the row is left as it is.
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
     await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     const conversationId = accept ? await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name) : null;
     res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED', conversationId });
@@ -246,6 +253,11 @@ socialRouter.get(
       prisma.conversation.findUnique({ where: { directKey: [req.auth!.id, other].sort().join(':') }, select: { id: true, requestStatus: true } }),
       prisma.user.findUnique({ where: { id: other }, select: { username: true } }),
     ]);
+    const [mine, theirs] = await Promise.all([
+      prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }),
+      prisma.user.findUnique({ where: { id: other }, select: { dateOfBirth: true } }),
+    ]);
+    const privateAllowed = canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
     res.json({
       username: person?.username ?? null,
       following: !!iFollow,
@@ -253,7 +265,8 @@ socialRouter.get(
       friend: friendship?.status === 'ACCEPTED',
       friendRequest: friendship?.status === 'PENDING' ? { id: friendship.id, incoming: friendship.addresseeId === req.auth!.id } : null,
       blocked: !!blocked,
-      canMessage: !blocked && (friendship?.status === 'ACCEPTED' || (!!iFollow && !!followsMe)),
+      canMessage: !blocked && privateAllowed && (friendship?.status === 'ACCEPTED' || (!!iFollow && !!followsMe)),
+      canConnect: !blocked && privateAllowed,
       conversation,
     });
   }),
@@ -267,8 +280,11 @@ socialRouter.get(
     const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 60) : '';
     const game = typeof req.query.game === 'string' ? req.query.game.trim().slice(0, 60) : '';
     const blocked = await blockedSet(req.auth!.id);
+    const viewer = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
     const rows = await prisma.user.findMany({
       where: {
+        // Age safety: adults never find minors; teens only find their own band.
+        AND: [discoverableWhere(ageGroup(viewer?.dateOfBirth))],
         status: 'ACTIVE',
         id: { notIn: [req.auth!.id, ...blocked] },
         profileVisibility: { not: 'HIDDEN' },
