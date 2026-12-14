@@ -315,13 +315,35 @@
       },
       "groups": {
         "title": "No group chats yet",
-        "body": "Join a community, group, activity or event and its chat appears here."
+        "body": "Join a community or group and its chat appears here."
       },
       "requests": {
         "title": "No message requests",
         "body": "When someone you don't follow messages you, it waits here until you accept."
+      },
+      "activities": {
+        "title": "No activity or event chats yet",
+        "body": "Join an activity or register for an event, and its group chat appears here. Each one has its own chat."
       }
-    }
+    },
+    "activities": "Activities & Events",
+    "badge": {
+      "ACTIVITY": "Activity",
+      "EVENT": "Event",
+      "GATHERING": "Invitation",
+      "TOURNAMENT": "Tournament",
+      "GAMING_SESSION": "Gaming session",
+      "GAME_INVITE": "Gaming",
+      "GAME_MATCH": "Match"
+    },
+    "lifecycle": {
+      "UPCOMING": "Upcoming",
+      "ONGOING": "Happening now",
+      "COMPLETED": "Ended",
+      "CANCELLED": "Cancelled",
+      "ARCHIVED": "Archived"
+    },
+    "leftReadOnly": "You left · read-only"
   },
   "xp": {
     "tagline": "Eat · Stay · Gather · Explore",

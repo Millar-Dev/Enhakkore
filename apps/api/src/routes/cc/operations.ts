@@ -1,3 +1,4 @@
+import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
@@ -590,6 +591,9 @@ operationsRouter.post(
         notes: `Registration ${registration.reference}`,
       });
     });
+    const after = await prisma.eventRegistration.findUnique({ where: { id: registration.id }, select: { status: true } });
+    // Payment confirmed: the attendee's event chat opens.
+    if (after?.status === 'CONFIRMED' && registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
     await audit(req, { action: 'finance', entityType: 'registrations', entityId: registration.id, summary: `Recorded payment of ${input.amount} ${registration.currency} on ${registration.reference}`, sensitive: true });
     res.json(await prisma.eventRegistration.findUnique({ where: { id: registration.id } }));
   }),
@@ -601,8 +605,14 @@ operationsRouter.post(
     assertPermission(req, 'events.edit');
     const { status, reason } = z.object({ status: z.enum(['CONFIRMED', 'CANCELLED']), reason: z.string().max(500).optional() }).parse(req.body);
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id } });
-    if (status === 'CANCELLED') await releaseRegistration(registration.id, 'CANCELLED');
-    else await prisma.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CONFIRMED' } });
+    if (status === 'CANCELLED') {
+      await releaseRegistration(registration.id, 'CANCELLED');
+      await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
+    }
+    else {
+      await prisma.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CONFIRMED' } });
+      if (registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
+    }
     await audit(req, { action: 'status', entityType: 'registrations', entityId: registration.id, summary: `Registration ${registration.reference} → ${status}${reason ? ` (${reason})` : ''}` });
     res.json(await prisma.eventRegistration.findUnique({ where: { id: registration.id } }));
   }),
@@ -686,6 +696,8 @@ operationsRouter.post(
     assertPermission(req, 'activities.edit');
     const { status } = z.object({ status: z.enum(['APPROVED', 'DECLINED', 'WAITLIST', 'CANCELLED']) }).parse(req.body);
     const { participant, activity } = await decideParticipant(req.params.id, status);
+    if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', activity.id, participant.userId).catch(() => null);
+    else await leaveSubjectChat('ACTIVITY', activity.id, participant.userId);
     await notify({
       userId: participant.userId,
       type: 'TRIP_UPDATE',

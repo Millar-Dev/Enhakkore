@@ -17,7 +17,7 @@ import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
-import { addToSubjectChat } from '../services/subjectChat';
+import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
 
 /**
@@ -451,11 +451,14 @@ communityRouter.post(
       });
     });
 
+    // A free ticket is confirmed at once, so its group chat opens now; a paid one waits for the payment check.
+    const chatId = registration.status === 'CONFIRMED' && req.auth ? await chatOpenedFor('EVENT', event.id, req.auth.id).catch(() => null) : null;
     if (req.auth) await recordActivity({ userId: req.auth.id, action: 'EVENT_REGISTERED', title: `Registered for ${event.title}`, link: `/events/${event.slug}`, subjectType: 'EVENT', subjectId: event.id });
     const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
     res.status(201).json({
       reference: registration.reference,
       status: registration.status,
+      chatId,
       amountDue: registration.amountDue,
       currency: registration.currency,
       paymentInstructions: event.paymentInstructions,
@@ -528,6 +531,8 @@ communityRouter.post(
     const participant = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: activity.id, userId: req.auth!.id } } });
     if (!participant) throw ApiError.notFound();
     await decideParticipant(participant.id, 'CANCELLED');
+    // Out of the group chat at once; what was said while they were in stays readable to them.
+    await leaveSubjectChat('ACTIVITY', activity.id, req.auth!.id);
     res.json({ ok: true });
   }),
 );
@@ -564,6 +569,8 @@ communityRouter.post(
     const participant = await prisma.activityParticipant.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!participant || participant.activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
     const result = await decideParticipant(participant.id, status);
+    if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', participant.activityId, participant.userId).catch(() => null);
+    else await leaveSubjectChat('ACTIVITY', participant.activityId, participant.userId);
     await notify({
       userId: participant.userId,
       type: 'TRIP_UPDATE',

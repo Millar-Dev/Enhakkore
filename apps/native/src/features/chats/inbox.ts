@@ -20,7 +20,15 @@ export interface InboxRow {
   muted: boolean;
   subjectType?: string;
   subjectId?: string;
+  /** Activities & Events rows: when it starts, and where it is in its life. */
+  startsAt?: string | null;
+  lifecycle?: string | null;
+  archived?: boolean;
 }
+
+/** Community chats (and the groups in them); every other group chat belongs under Activities & Events. */
+export const COMMUNITY_SUBJECTS = ['COMMUNITY', 'GAMING_GROUP'];
+export const isCommunityChat = (row: InboxRow) => !!row.subjectType && COMMUNITY_SUBJECTS.includes(row.subjectType);
 
 export const directRow = (d: DirectSummary): InboxRow => ({
   key: `d-${d.id}`,
@@ -41,13 +49,16 @@ export const groupRow = (g: GroupSummary): InboxRow => ({
   id: g.id,
   title: g.title,
   image: g.image,
-  author: g.lastMessage?.author.name ?? null,
+  author: g.lastAuthor ?? g.lastMessage?.author.name ?? null,
   preview: g.lastMessage?.body ?? null,
   at: g.lastMessage?.createdAt ?? null,
   unread: g.unreadCount,
   muted: false,
   subjectType: g.subjectType,
   subjectId: g.subjectId,
+  startsAt: g.startsAt ?? null,
+  lifecycle: g.lifecycle ?? null,
+  archived: g.archived,
 });
 
 /** Newest first; chats with no messages last. */
@@ -87,7 +98,9 @@ export function useInbox() {
 
   return {
     personal: (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directRow).sort(byRecent),
-    groups: (groups.data?.items ?? []).map(groupRow).sort(byRecent),
+    groups: (groups.data?.items ?? []).map(groupRow).filter(isCommunityChat).sort(byRecent),
+    // One row per activity or event (never combined), most recent first.
+    activities: (groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)).sort(byRecent),
     requests: (requests.data?.items ?? []).map(directRow),
     loading: (direct.isPending || groups.isPending) && !direct.data && !groups.data,
     error: direct.error ?? groups.error ?? null,

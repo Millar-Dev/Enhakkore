@@ -5,6 +5,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { ReportButton, SaveButton } from '@/components/public/Actions';
 import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
 import { RegisterForm } from '@/components/public/RegisterForm';
+import { ListingTabs } from '@/components/xp/ListingTabs';
 import { SmartImage } from '@/components/public/SmartImage';
 import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
 import { SocialIcon } from '@/components/site/SocialIcon';
@@ -55,7 +56,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         </div>
       </section>
       <section className="shell grid gap-10 py-10 lg:grid-cols-[1.4fr_1fr]">
-        <div className="space-y-8">
+        {/* Overview · Attendees · Chat (only for people the server lets in) · Updates */}
+        <ListingTabs kind="EVENT" subjectId={String(item.id)} bleed={false} overview={<div className="space-y-8">
           {item.summary && <p className="font-display text-2xl leading-snug text-acacia-700">{item.summary}</p>}
           <Prose text={item.description} />
           <Facts items={[
@@ -68,7 +70,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           ]} />
           <VideoBlock url={item.videoUrl} />
           <Gallery images={(item.gallery ?? []).map((src) => ({ src }))} />
-        </div>
+        </div>} />
         <aside id="register" className="scroll-mt-20 lg:sticky lg:top-28 lg:self-start">
           <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
             <p className="font-display text-2xl text-acacia-700">{ended ? 'Event' : 'Tickets'}</p>

@@ -629,7 +629,7 @@ model ConversationMember {
   id             String    @id @default(cuid())
   conversationId String
   userId         String
-  /// ORGANIZER | TRAVELER | ADMIN
+  /// ORGANIZER | MODERATOR | TRAVELER | ADMIN
   role           String    @default("TRAVELER")
   joinedAt       DateTime  @default(now())
   lastReadAt     DateTime?
@@ -640,6 +640,11 @@ model ConversationMember {
   leftAt         DateTime?
   /// "Delete chat for me": messages before this are hidden for this member.
   clearedAt      DateTime?
+  /// Removed from this group chat by its organiser or a moderator: no access at all, even while still registered.
+  bannedAt       DateTime?
+  bannedById     String?
+  /// Muted by the organiser or a moderator: can read, cannot post until then.
+  silencedUntil  DateTime?
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1015,6 +1020,8 @@ model Activity {
   verification String  @default("NONE")
   /// Group chat for registered participants and the organiser.
   chatEnabled  Boolean @default(false)
+  /// After the activity ends: OPEN (people keep talking) | READ_ONLY (kept as an archive).
+  chatAfterEnd String  @default("OPEN")
   /// INSTANT: Join lets people in at once (straight to the chat). APPROVAL: the organiser accepts each request.
   joinMode     String  @default("INSTANT")
   slug         String  @unique
@@ -1302,6 +1309,10 @@ model Event {
   id                   String    @id @default(cuid())
   verification         String    @default("NONE")
   chatEnabled          Boolean   @default(false)
+  /// Who gets the event chat: CONFIRMED (confirmed or paid registrations) | REGISTERED (every registration not cancelled).
+  chatAccess           String    @default("CONFIRMED")
+  /// After the event ends: OPEN | READ_ONLY (kept as an archive).
+  chatAfterEnd         String    @default("OPEN")
   slug                 String    @unique
   title                String
   categoryId           String?

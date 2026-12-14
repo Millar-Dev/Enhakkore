@@ -93,6 +93,8 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
               website: String(form.get('website') ?? ''),
             }),
           );
+          // A confirmed (free) registration opens the event chat: the section bar picks it up.
+          window.dispatchEvent(new Event('enh:listing-joined'));
         } catch (caught) {
           setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not register. Try again, or message us on WhatsApp.');
         } finally {

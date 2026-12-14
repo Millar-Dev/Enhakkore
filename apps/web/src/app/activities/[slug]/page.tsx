@@ -8,6 +8,7 @@ import { Sessions } from '@/components/public/Sessions';
 import { ShareButton, TrackView } from '@/components/public/Track';
 import { ActivityJoin } from '@/components/xp/ActivityJoin';
 import { ActivityRecaps } from '@/components/recaps/Recaps';
+import { ListingTabs } from '@/components/xp/ListingTabs';
 import { SUB_ICON } from '@/components/xp/XpUI';
 import { apiGet } from '@/lib/api';
 import { placeLabel, priceLabel, type Listing } from '@/lib/public';
@@ -65,6 +66,10 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
         <h1 className="mt-3 text-[1.75rem] font-extrabold leading-tight tracking-tight">{String(a.title)}</h1>
         {a.summary && <p className="mt-2 text-[0.98rem] leading-relaxed text-[#232838]">{a.summary}</p>}
 
+        {/* Overview · Participants · Chat (only for people the server lets in) · Recap */}
+        <div className="mt-4">
+        <ListingTabs kind="ACTIVITY" subjectId={String(a.id)} extra={<ActivityRecaps activityId={String(a.id)} slug={slug} />} overview={<>
+
         <dl className="mt-5 space-y-3 rounded-2xl bg-[#f7f4ee] p-4 text-[0.95rem]">
           {a.startsAt ? (
             <>
@@ -119,7 +124,8 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
             <ul className="mt-2 grid grid-cols-3 gap-2">{gallery.map((g) => <li key={g} className="aspect-square overflow-hidden rounded-xl">{/* eslint-disable-next-line @next/next/no-img-element */}<img src={g} alt="" className="h-full w-full object-cover" /></li>)}</ul>
           </section>
         )}
-        <ActivityRecaps activityId={String(a.id)} slug={slug} />
+        </>} />
+        </div>
         <div className="mt-8"><ReportButton targetType="ACTIVITY" targetId={a.id} /></div>
       </div>
       <ActivityJoin slug={slug} open={open} joinMode={String(a.joinMode ?? 'INSTANT')} initialCount={data.approvedCount} capacity={capacity} chatEnabled={Boolean(a.chatEnabled)} activityId={a.id} />

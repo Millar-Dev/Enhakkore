@@ -75,8 +75,12 @@ export async function strike(input: { userId: string; conversationId: string; re
   await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: '⚠️ Your message was removed', body: `Sexual content is not allowed on Enhakkore (${input.title}). ${recent >= 3 ? 'You have been removed from this chat after repeated warnings.' : `Warning ${recent} of 3: repeated breaks remove you from the chat.`}`, link: input.link });
   if (recent >= 3) {
     // Removed from the chat (history stays); in a community or group, removed from it too.
-    await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, leftAt: null }, data: { leftAt: new Date() } });
+    // Removed for good (like an organiser's removal): history up to now stays readable, nothing newer, no way back by re-opening.
+    const at = new Date();
+    await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, leftAt: null }, data: { leftAt: at } });
     const conv = await prisma.conversation.findUnique({ where: { id: input.conversationId } });
+    // Communities handle it through membership (below); activity and event chats remember the removal.
+    if (conv?.subjectType !== 'COMMUNITY') await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, bannedAt: null }, data: { bannedAt: at } });
     if (conv?.subjectType === 'COMMUNITY' && conv.subjectId) await prisma.communityMember.deleteMany({ where: { communityId: conv.subjectId, userId: input.userId, role: { notIn: ['OWNER'] } } });
     await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: 'Member removed by the safety filter', body: `Three sexual-content strikes in 30 days in ${input.title}.`, link: '/admin/moderation' });
   }
