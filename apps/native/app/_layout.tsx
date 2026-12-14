@@ -129,6 +129,17 @@ function RootNavigator() {
           <Stack.Screen name="host/index" />
           <Stack.Screen name="host/new" />
           <Stack.Screen name="voting/[slug]" />
+          <Stack.Screen name="account/experiences" />
+          <Stack.Screen name="account/help" />
+          <Stack.Screen name="account/hosting/index" />
+          <Stack.Screen name="account/hosting/[kind]/[id]" />
+          <Stack.Screen name="account/password" />
+          <Stack.Screen name="account/payments" />
+          <Stack.Screen name="account/privacy" />
+          <Stack.Screen name="account/saved" />
+          <Stack.Screen name="private-trips" />
+          <Stack.Screen name="study-groups/new" />
+          <Stack.Screen name="study-groups/[slug]/manage" />
         </Stack.Protected>
       </Stack>
     </View>
