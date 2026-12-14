@@ -983,7 +983,9 @@
     "security": "Nenosiri na usalama",
     "passwordBody": "Badilisha nenosiri lako kwenye tovuti. Inafunguka hapa ndani ya programu.",
     "changePassword": "Badilisha nenosiri",
-    "policies": "Sera na masharti"
+    "policies": "Sera na masharti",
+    "version": "Enhakkore {{version}}",
+    "versionBuild": "Enhakkore {{version}} · toleo {{build}}"
   },
   "legal": {
     "title": "Kituo cha Sera",
