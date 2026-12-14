@@ -104,7 +104,8 @@ export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | 
 /** `lastSeenAt` is written at most this often, so reads stay cheap. */
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
-async function resolveUser(token: string): Promise<AuthUser | null> {
+/** Verifies a bearer token against the live session, account and password records. Shared with the realtime handshake. */
+export async function resolveUser(token: string): Promise<AuthUser | null> {
   let payload: TokenPayload;
   try {
     payload = jwt.verify(token, env.jwtSecret) as TokenPayload;

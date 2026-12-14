@@ -11,6 +11,7 @@ import { prisma } from '../lib/prisma';
 import jwt from 'jsonwebtoken';
 import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs } from '../middleware/auth';
 import { recordLogin, sessionPayload } from '../services/sessions';
+import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
 import { decryptSecret, encryptSecret, generateSecret, otpauthUrl, verifyTotp } from '../lib/totp';
 import { timingSafeEqual, createHash } from 'node:crypto';
@@ -217,6 +218,7 @@ authRouter.post(
     }
 
     const updated = await recordPasswordChange(user.id, input.newPassword);
+    await revalidateUserSockets(user.id);
     res.json({ ok: true, token: await issueSession(updated, req) });
   }),
 );
@@ -297,6 +299,7 @@ authRouter.post(
     if (!result.ok) {
       throw ApiError.unprocessable(RESET_FAILURE[result.reason], `reset_${result.reason}`);
     }
+    await revalidateUserSockets(result.userId);
 
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: result.userId },
@@ -330,6 +333,7 @@ authRouter.post(
     const input = codeResetSchema.parse(req.body);
     const result = await completePasswordResetWithCode(input.email, input.code, input.password);
     if (!result.ok) throw ApiError.unprocessable(CODE_FAILURE[result.reason], `reset_code_${result.reason}`);
+    await revalidateUserSockets(result.userId);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { organizer: true } });
     res.json({ token: await issueSession(user, req, { remember: true }), user: toPublicUser(user), organizer: user.organizer ? toOrganizerSummary(user.organizer) : null });
   }),
@@ -344,6 +348,7 @@ authRouter.post(
       where: { id: req.auth!.sessionId },
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
+    await disconnectSession(req.auth!.sessionId);
     res.json({ ok: true });
   }),
 );
@@ -374,6 +379,7 @@ authRouter.post(
     }
     const token = await issueSession({ id: viewer.id, role: viewer.role }, req, { remember: true });
     await prisma.session.update({ where: { id: viewer.sessionId }, data: { revokedAt: new Date(), revokedBy: viewer.id } });
+    await disconnectSession(viewer.sessionId);
     const payload = jwt.decode(token) as { exp?: number } | null;
     res.json({ token, expiresAt: payload?.exp ? new Date(payload.exp * 1000).toISOString() : null });
   }),
@@ -549,6 +555,7 @@ authRouter.post(
       },
     });
     await prisma.session.updateMany({ where: { userId: owner.id, revokedAt: null }, data: { revokedAt: now, revokedBy: owner.id } });
+    await disconnectUser(owner.id);
     await audit(req, {
       action: 'security',
       entityType: 'users',

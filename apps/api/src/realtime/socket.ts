@@ -1,101 +1,239 @@
-import { mayPrivatelyInteract } from '../services/ageSafety';
 import type { Server as HttpServer } from 'node:http';
-import { Server as SocketServer } from 'socket.io';
+import { Server as SocketServer, type Socket } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
-import { isTokenStale } from '../middleware/auth';
+import { resolveUser } from '../middleware/auth';
+import { mayPrivatelyInteract } from '../services/ageSafety';
+import { blockedEither, blockedSet } from '../services/social';
+import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
 
 let io: SocketServer | null = null;
+
+/** How often an open connection re-checks its session (revoked, expired, suspended, password changed). */
+const SESSION_RECHECK_MS = 10 * 60_000;
+/** Largest single message a client may send. Socket payloads here are ids and room names. */
+const MAX_CLIENT_MESSAGE_BYTES = 16 * 1024;
+
+/** Per-socket session re-check, keyed by socket id. Kept off socket.data so the token never leaves this process. */
+const sessionChecks = new Map<string, () => Promise<void>>();
 
 /**
  * Realtime layer for trip group chat.
  *
  * Sockets carry the same bearer token as the REST API and are authorised the
- * same way: a client can only join a room for a conversation it is already a
- * member of. The REST endpoint remains the source of truth — sockets only push
- * messages that were already persisted, so a dropped connection loses nothing.
+ * same way (resolveUser: the session row must exist, not be revoked or expired,
+ * the account must be active and the password unchanged since the token was
+ * issued). A client can only join a room for a conversation it is a member of
+ * and was not banned from. The REST endpoint remains the source of truth —
+ * sockets only push messages that were already persisted, so a dropped
+ * connection loses nothing.
+ *
+ * Every client event is validated, rate-limited and error-proofed by onEvent()
+ * (see ./guard), so a malformed payload can never crash the process.
  */
 export function attachRealtime(server: HttpServer) {
   io = new SocketServer(server, {
     cors: { origin: env.corsOrigins, credentials: true },
     path: '/realtime',
+    maxHttpBufferSize: MAX_CLIENT_MESSAGE_BYTES,
   });
 
   // Live scores: public (no sign-in). Clients watch rooms such as "live:football",
   // "match:football:123" or "local:arusha-cup"; the server pushes changes.
   io.of('/sports').on('connection', (socket) => {
-    socket.on('watch', (name: unknown) => {
-      if (typeof name === 'string' && /^(live:[a-z-]+|match:[a-z-]+:\d{1,12}|local:[a-z0-9-]{1,120})$/.test(name) && socket.rooms.size < 12) socket.join(name);
+    onEvent(socket, 'watch', sportsRoomSchema, (name) => {
+      if (socket.rooms.size < 12) socket.join(name);
     });
-    socket.on('unwatch', (name: unknown) => {
-      if (typeof name === 'string') socket.leave(name);
+    onEvent(socket, 'unwatch', unwatchSchema, (name) => {
+      if (name !== socket.id) socket.leave(name);
     });
   });
 
-  io.use(async (socket, next) => {
-    const token = socket.handshake.auth?.token as string | undefined;
-    if (!token) return next(new Error('unauthorized'));
-
-    try {
-      const payload = jwt.verify(token, env.jwtSecret) as { sub: string; iat?: number };
-      const user = await prisma.user.findUnique({
-        where: { id: payload.sub },
-        select: { id: true, status: true, role: true, passwordChangedAt: true },
-      });
-      if (!user || user.status !== 'ACTIVE') return next(new Error('unauthorized'));
-      // Same rule as the REST API: a session from before the last password
-      // change cannot open a realtime connection either.
-      if (isTokenStale(payload.iat, user.passwordChangedAt)) return next(new Error('unauthorized'));
-      socket.data.userId = user.id;
-      next();
-    } catch {
-      next(new Error('unauthorized'));
-    }
+  io.use((socket, next) => {
+    authenticate(socket).then(
+      (ok) => next(ok ? undefined : new Error('unauthorized')),
+      (error) => {
+        logRealtimeError('handshake', error);
+        next(new Error('unauthorized'));
+      },
+    );
   });
 
   io.on('connection', (socket) => {
-    const userId = socket.data.userId as string;
-    // A personal room, so inboxes and unread badges update on every signed-in device.
-    socket.join(userRoom(userId));
-    // Private (DIRECT) rooms this socket joined → the other member, re-checked on every typing signal.
-    const directPeer = new Map<string, string>();
-
-    socket.on('conversation:join', async (conversationId: string) => {
-      const membership = await prisma.conversationMember.findUnique({
-        where: { conversationId_userId: { conversationId, userId } },
-      });
-      // Left or removed: they keep their read-only history, but not the live channel.
-      if (!membership || membership.leftAt) {
-        socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
-        return;
-      }
-      // Age safety: a private chat between different age categories stays readable but is not
-      // live for interaction (no typing signal), matching the API, which refuses new messages.
-      const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, members: { select: { userId: true } } } });
-      if (conversation?.kind === 'DIRECT') {
-        const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
-        if (otherId) directPeer.set(room(conversationId), otherId);
-      }
-      socket.join(room(conversationId));
-      socket.emit('conversation:joined', { conversationId });
-    });
-
-    socket.on('conversation:leave', (conversationId: string) => {
-      socket.leave(room(conversationId));
-    });
-
-    socket.on('conversation:typing', async (conversationId: string) => {
-      if (!socket.rooms.has(room(conversationId))) return;
-      // Checked each time (not cached), so a corrected date of birth takes effect at once.
-      const peer = directPeer.get(room(conversationId));
-      if (peer && !(await mayPrivatelyInteract(userId, peer))) return;
-      socket.to(room(conversationId)).emit('conversation:typing', { conversationId, userId });
-    });
+    try {
+      onConnection(socket);
+    } catch (error) {
+      logRealtimeError('connection', error);
+      socket.disconnect(true);
+    }
   });
 
   return io;
+}
+
+/** The same checks as the REST API's bearer-token middleware. */
+async function authenticate(socket: Socket): Promise<boolean> {
+  const token: unknown = socket.handshake.auth?.token;
+  if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return false;
+  const user = await resolveUser(token);
+  if (!user || user.status !== 'ACTIVE') return false;
+  socket.data.userId = user.id;
+  socket.data.sid = user.sessionId;
+  const exp = (jwt.decode(token) as { exp?: number } | null)?.exp;
+  socket.data.tokenExpiresAt = typeof exp === 'number' ? exp * 1000 : null;
+  // The token is kept in the re-check closure, never in socket.data.
+  armSessionCheck(socket, token);
+  return true;
+}
+
+/** Re-checks the session now and then (and at token expiry), and on demand via revalidateUserSockets(). */
+function armSessionCheck(socket: Socket, token: string) {
+  let timer: NodeJS.Timeout | null = null;
+  const check = async () => {
+    if (socket.disconnected) return;
+    try {
+      const user = await resolveUser(token);
+      if (!user || user.status !== 'ACTIVE' || user.sessionId !== socket.data.sid) socket.disconnect(true);
+    } catch (error) {
+      logRealtimeError('session-check', error);
+    }
+  };
+  const schedule = () => {
+    const expiresAt = socket.data.tokenExpiresAt as number | null;
+    const untilExpiry = expiresAt ? Math.max(0, expiresAt - Date.now()) + 1000 : SESSION_RECHECK_MS;
+    timer = setTimeout(() => {
+      void check().then(() => {
+        if (!socket.disconnected) schedule();
+      });
+    }, Math.min(SESSION_RECHECK_MS, untilExpiry));
+    timer.unref();
+  };
+  sessionChecks.set(socket.id, check);
+  schedule();
+  socket.on('disconnect', () => {
+    if (timer) clearTimeout(timer);
+    sessionChecks.delete(socket.id);
+  });
+}
+
+function onConnection(socket: Socket) {
+  const userId = socket.data.userId as string;
+  // A personal room, so inboxes and unread badges update on every signed-in device.
+  socket.join(userRoom(userId));
+  // Private (DIRECT) rooms this socket joined → the other member, re-checked on every typing signal.
+  const directPeer = new Map<string, string>();
+
+  onEvent(socket, 'conversation:join', idSchema, async (conversationId, ack) => {
+    const membership = await prisma.conversationMember.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+      select: { leftAt: true, bannedAt: true },
+    });
+    // Left, removed or banned from this chat: they keep (at most) their read-only history, but not the live channel.
+    if (!membership || membership.leftAt || membership.bannedAt) {
+      socket.leave(room(conversationId));
+      socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
+      ack?.({ ok: false, error: 'not_member' });
+      return;
+    }
+    // Age safety: a private chat between different age categories stays readable but is not
+    // live for interaction (no typing signal), matching the API, which refuses new messages.
+    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, members: { select: { userId: true } } } });
+    if (!conversation) {
+      ack?.({ ok: false, error: 'not_found' });
+      return;
+    }
+    if (conversation.kind === 'DIRECT') {
+      const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
+      if (otherId) directPeer.set(room(conversationId), otherId);
+    }
+    if (socket.disconnected) return;
+    socket.join(room(conversationId));
+    socket.emit('conversation:joined', { conversationId });
+    ack?.({ ok: true });
+  });
+
+  onEvent(socket, 'conversation:leave', idSchema, (conversationId) => {
+    socket.leave(room(conversationId));
+    directPeer.delete(room(conversationId));
+  });
+
+  onEvent(socket, 'conversation:typing', idSchema, async (conversationId) => {
+    const name = room(conversationId);
+    if (!socket.rooms.has(name)) return;
+    // Checked each time (not cached): removed, banned or silenced members send no typing signal.
+    const membership = await prisma.conversationMember.findUnique({
+      where: { conversationId_userId: { conversationId, userId } },
+      select: { leftAt: true, bannedAt: true, silencedUntil: true },
+    });
+    if (!membership || membership.leftAt || membership.bannedAt) {
+      socket.leave(name);
+      return;
+    }
+    if (membership.silencedUntil && membership.silencedUntil.getTime() > Date.now()) return;
+    const peer = directPeer.get(name);
+    if (peer) {
+      // A corrected date of birth or a new block takes effect at once.
+      if (!(await mayPrivatelyInteract(userId, peer))) return;
+      if (await blockedEither(userId, peer)) return;
+      socket.to(name).emit('conversation:typing', { conversationId, userId });
+      return;
+    }
+    // Group chats: people who blocked the typist (or whom the typist blocked) do not see it.
+    const blocked = [...(await blockedSet(userId))].map(userRoom);
+    const target = blocked.length ? socket.to(name).except(blocked) : socket.to(name);
+    target.emit('conversation:typing', { conversationId, userId });
+  });
+}
+
+/* ---------------------------- Session enforcement ---------------------------- */
+
+/** Every open socket of one member on this server. Safe before attachRealtime() (returns none). */
+function localSocketsOf(predicate: (socket: Socket) => boolean): Socket[] {
+  if (!io) return [];
+  return [...io.of('/').sockets.values()].filter(predicate);
+}
+
+/**
+ * Closes every live connection of a member at once: suspension, account deletion,
+ * sign-out everywhere. Never throws; a no-op when realtime is not running.
+ */
+export async function disconnectUser(userId: string): Promise<void> {
+  try {
+    if (!io || !userId) return;
+    for (const socket of localSocketsOf((s) => s.data.userId === userId)) socket.disconnect(true);
+    io.in(userRoom(userId)).disconnectSockets(true);
+  } catch (error) {
+    logRealtimeError('disconnectUser', error);
+  }
+}
+
+/** Closes the live connections opened with one session (sign-out on one device, a revoked session). Never throws. */
+export async function disconnectSession(sessionId: string): Promise<void> {
+  try {
+    if (!io || !sessionId) return;
+    for (const socket of localSocketsOf((s) => s.data.sid === sessionId)) socket.disconnect(true);
+  } catch (error) {
+    logRealtimeError('disconnectSession', error);
+  }
+}
+
+/**
+ * Re-runs the REST session checks for every open socket of a member and closes
+ * the ones that no longer pass — e.g. after "sign out other devices" (the current
+ * device stays connected) or a password change. Never throws.
+ */
+export async function revalidateUserSockets(userId: string): Promise<void> {
+  try {
+    if (!io || !userId) return;
+    const checks = localSocketsOf((s) => s.data.userId === userId)
+      .map((s) => sessionChecks.get(s.id))
+      .filter((check): check is () => Promise<void> => !!check);
+    await Promise.all(checks.map((check) => check()));
+  } catch (error) {
+    logRealtimeError('revalidateUserSockets', error);
+  }
 }
 
 /** Pushes an already-persisted message to everyone in the group. */

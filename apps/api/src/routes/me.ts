@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
+import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { withdraw } from '../services/nearby';
@@ -485,6 +486,7 @@ meRouter.post(
       where: { userId: req.auth!.id, revokedAt: null, ...(others ? { id: { not: req.auth!.sessionId } } : { id: req.params.id }) },
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
+    await revalidateUserSockets(req.auth!.id);
     res.json({ ok: true });
   }),
 );
@@ -563,6 +565,7 @@ meRouter.post(
         adminRoleId: null,
       },
     });
+    await disconnectUser(id);
     await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account' });
     res.json({ ok: true });
   }),
