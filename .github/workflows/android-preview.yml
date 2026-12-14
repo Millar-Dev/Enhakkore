@@ -54,6 +54,14 @@ jobs:
         working-directory: apps/native
         run: npm ci
 
+      # The app's own checks come first, so a build that breaks sign-in or the
+      # screen guards never reaches a tester's phone.
+      - name: Check the app (typecheck and tests)
+        working-directory: apps/native
+        run: |
+          npm run typecheck
+          npx jest --ci --forceExit
+
       # Phone notifications need the owner's Firebase file (google-services.json),
       # saved as the repository secret GOOGLE_SERVICES_JSON. Without it the app
       # is built exactly the same, just without push.
