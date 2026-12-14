@@ -50,6 +50,8 @@ describe('Nearby', () => {
     expect(i18n.t(bandKey('LT250'))).toBe('Within 250 m');
     expect(i18n.t(bandKey('SOMETHING'))).toBe('Nearby');
     expect(radiusKey(1000)).toBe('nearby.band.LT1000');
-    expect(radiusKey(2000)).toBeNull();
+    // 2 km is the under-16 Nearby distance (age-safety policy).
+    expect(radiusKey(2000)).toBe('nearby.band.LT2000');
+    expect(radiusKey(5000)).toBeNull();
   });
 });

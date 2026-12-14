@@ -66,12 +66,30 @@ export function channelsOf(user: PublicUser | null): { push: boolean; email: boo
 
 export const USERNAME = /^[a-z0-9_.]{3,20}$/;
 
+/** A real calendar date written YYYY-MM-DD, not in the future. The server checks the age rules. */
+export function validDob(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d && date.getTime() <= Date.now();
+}
+
+/** Typing help: digits only, with the dashes put in as the member types (20010724 → 2001-07-24). */
+export function formatDobInput(raw: string): string {
+  const digits = raw.replace(/\D/g, '').slice(0, 8);
+  if (digits.length <= 4) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+  return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6)}`;
+}
+
 export interface ProfileForm {
   name: string;
   username: string;
   headline: string;
   bio: string;
   city: string;
+  /** YYYY-MM-DD, or empty when none is saved. */
+  dob: string;
   hidden: boolean;
 }
 
@@ -82,6 +100,7 @@ export function formFrom(user: PublicUser | null): ProfileForm {
     headline: user?.headline ?? '',
     bio: user?.bio ?? '',
     city: user?.city ?? '',
+    dob: user?.dateOfBirth ? String(user.dateOfBirth).slice(0, 10) : '',
     hidden: user?.profileVisibility === 'HIDDEN',
   };
 }
@@ -98,6 +117,9 @@ export function changesOf(user: PublicUser | null, form: ProfileForm) {
     const value = form[key].trim();
     if (value !== before[key]) patch[key] = value;
   }
+  // A date of birth can be added or changed, never cleared (age protections need one).
+  const dob = form.dob.trim();
+  if (dob && dob !== before.dob) patch.dateOfBirth = dob;
   if (form.hidden !== before.hidden) patch.profileVisibility = form.hidden ? 'HIDDEN' : 'MEMBERS';
   return patch;
 }

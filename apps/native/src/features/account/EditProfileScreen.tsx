@@ -8,13 +8,13 @@ import { errorMessage, fieldErrors } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Banner, Button, Card, Screen, Text, TextField, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
-import { USERNAME, changesOf, formFrom, type ProfileForm } from './data';
+import { USERNAME, changesOf, formFrom, formatDobInput, validDob, type ProfileForm } from './data';
 
 type Check = { state: 'idle' | 'checking' | 'free' | 'taken' | 'invalid'; reason?: string | null };
 
 /**
- * Edit profile: name, username, headline, introduction, city and whether
- * other members can find the profile. Photo, cover, interests and per-field
+ * Edit profile: name, username, headline, introduction, city, date of birth
+ * and whether other members can find the profile. Photo, cover, interests and per-field
  * privacy stay on the website for now (linked below).
  */
 export function EditProfileScreen() {
@@ -58,6 +58,7 @@ export function EditProfileScreen() {
     setProblem(null);
     setErrors({});
     if (form.name.trim().length < 2) return setErrors({ name: t('profile.nameTooShort') });
+    if (form.dob.trim() && patch.dateOfBirth && !validDob(form.dob.trim())) return setErrors({ dateOfBirth: t('profile.dobInvalid') });
     if (check.state === 'invalid' || check.state === 'taken') return;
     setSaving(true);
     try {
@@ -114,6 +115,16 @@ export function EditProfileScreen() {
         error={errors.bio}
       />
       <TextField label={t('profile.city')} value={form.city} onChangeText={set('city')} maxLength={80} error={errors.city} />
+      <TextField
+        label={t('profile.dob')}
+        value={form.dob}
+        onChangeText={(v) => set('dob')(formatDobInput(v))}
+        placeholder="2001-07-24"
+        keyboardType="number-pad"
+        maxLength={10}
+        hint={t('profile.dobHint')}
+        error={errors.dateOfBirth}
+      />
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[3] }}>
           <View style={{ flex: 1 }}>

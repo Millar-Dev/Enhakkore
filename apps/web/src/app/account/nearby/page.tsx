@@ -137,7 +137,7 @@ export default function NearbyPage() {
               <li>• Your location is kept for a few minutes only, then deleted. Turning Nearby off deletes it at once.</li>
               <li>• You choose what others see: photo, name, username, interests. You can pause, go invisible or turn it off any time.</li>
               <li>• On the website, Nearby only works while Enhakkore is open on your screen. It does not track you in the background.</li>
-              <li>• Members under 18 are never shown to adults, and adults are never shown to them.</li>
+              <li>• Members under 16 are never shown to members aged 16 or over, and the other way round.</li>
             </ul>
             {!state.eligible && state.reason && <p className="mt-3 rounded-xl bg-sand p-3 text-sm text-ink-soft">{state.reason}</p>}
             <button type="button" disabled={busy || !state.eligible} onClick={() => save({ consent: true, status: 'ACTIVE' }, 'Nearby is on. Next, share your location so members around you can be found.')} className="mt-4 h-12 rounded-full bg-acacia-600 px-6 text-sm font-bold text-white disabled:opacity-50">Turn on Nearby</button>

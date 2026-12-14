@@ -1,5 +1,5 @@
 import type { PublicUser } from '@enhakkore/shared';
-import { absoluteLink, canDelete, changesOf, channelsOf, countFor, formFrom, menuFor, nextBefore, USERNAME } from '@/features/account/data';
+import { absoluteLink, canDelete, changesOf, channelsOf, countFor, formFrom, formatDobInput, menuFor, nextBefore, USERNAME, validDob } from '@/features/account/data';
 
 import { resolveIncoming } from '@/core/links';
 
@@ -14,6 +14,27 @@ describe('My Account', () => {
     expect(changesOf(u, formFrom(u))).toEqual({});
     expect(changesOf(u, { ...formFrom(u), bio: '  Loves maps ', username: '' })).toEqual({ bio: 'Loves maps' });
     expect(changesOf(u, { ...formFrom(u), username: 'Asha_T', hidden: true })).toEqual({ username: 'asha_t', profileVisibility: 'HIDDEN' });
+  });
+
+  test('date of birth: added or changed, never cleared; a saved date shows as YYYY-MM-DD', () => {
+    const none = user();
+    expect(formFrom(none).dob).toBe('');
+    expect(changesOf(none, { ...formFrom(none), dob: '2001-07-24' })).toEqual({ dateOfBirth: '2001-07-24' });
+    const saved = user({ dateOfBirth: '2001-07-24T00:00:00.000Z' } as Partial<PublicUser>);
+    expect(formFrom(saved).dob).toBe('2001-07-24');
+    expect(changesOf(saved, formFrom(saved))).toEqual({});
+    expect(changesOf(saved, { ...formFrom(saved), dob: '2001-07-25' })).toEqual({ dateOfBirth: '2001-07-25' });
+    expect(changesOf(saved, { ...formFrom(saved), dob: '' })).toEqual({});
+  });
+
+  test('date of birth typing help and check', () => {
+    expect(formatDobInput('20010724')).toBe('2001-07-24');
+    expect(formatDobInput('2001-07')).toBe('2001-07');
+    expect(formatDobInput('200107241999')).toBe('2001-07-24');
+    expect(validDob('2001-07-24')).toBe(true);
+    expect(validDob('2001-02-30')).toBe(false);
+    expect(validDob('2001-7-24')).toBe(false);
+    expect(validDob('2999-01-01')).toBe(false);
   });
 
   test('username rule matches the website', () => {

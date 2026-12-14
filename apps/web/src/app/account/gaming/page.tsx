@@ -468,12 +468,13 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
 
       {mode === 'NEARBY' && me && (
         <div className="rounded-2xl border border-line bg-white p-4 text-sm">
-          {!me.adult ? (
-            <p className="text-ink-soft">{me.hasDateOfBirth ? 'Nearby invitations are for members aged 18 and over.' : <>Nearby invitations are for adults. <Link href="/account/profile" className="font-semibold text-acacia-700 underline">Add your date of birth</Link> first.</>}</p>
+          {/* Members of any age can use nearby invitations, within their own age group (under 16, or 16 and over); the server checks the group. */}
+          {!me.hasDateOfBirth ? (
+            <p className="text-ink-soft">Nearby invitations need your date of birth, so you only meet members in your own age group. <Link href="/account/profile" className="font-semibold text-acacia-700 underline">Add your date of birth</Link> first.</p>
           ) : (
             <div className="grid gap-3">
               <div className="flex items-center justify-between gap-3">
-                <span><span className="block font-semibold">Receive nearby invitations</span><span className="text-xs text-ink-muted">Other adults within 2 km can invite you. Off by default.</span></span>
+                <span><span className="block font-semibold">Receive nearby invitations</span><span className="text-xs text-ink-muted">Members in your age group within 2 km can invite you. Off by default.</span></span>
                 <button type="button" role="switch" aria-checked={me.nearbyGaming} onClick={toggleNearby} aria-label="Receive nearby invitations" className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center"><span className={`relative h-7 w-12 rounded-full ${me.nearbyGaming ? 'bg-acacia-600' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${me.nearbyGaming ? 'left-6' : 'left-1'}`} /></span></button>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sand p-3">
@@ -503,7 +504,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
         </div>
       )}
 
-      {!(mode === 'NEARBY' && me && !me.adult) && (
+      {!(mode === 'NEARBY' && me && !me.hasDateOfBirth) && (
         <form onSubmit={send} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
           <h3 className="font-bold">{mode === 'NEARBY' ? 'Invite players nearby' : mode === 'FRIENDS' ? 'Invite your friends to play' : 'Create an invitation link'}</h3>
           {error && <p role="status" className="text-sm text-ink-soft">{error}</p>}

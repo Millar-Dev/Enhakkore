@@ -302,7 +302,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
               </>}
             />
           ) : thread?.ageRestricted ? (
-            <p className="border-t border-[#ebe4d6] bg-[#fbf6ec] px-4 py-3 text-center text-xs text-ink-soft">For safety, private messages between adults and members under 18 are closed. Your earlier messages stay here. You can still talk in the groups and communities you share.</p>
+            <p className="border-t border-[#ebe4d6] bg-[#fbf6ec] px-4 py-3 text-center text-xs text-ink-soft">For safety, private messages between members under 16 and members aged 16 or over are closed. Your earlier messages stay here. You can still talk in the groups and communities you share.</p>
           ) : null
         }
       >

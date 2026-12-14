@@ -46,7 +46,7 @@ export default function NearbyPage() {
         <div className="shell max-w-4xl py-6 md:py-10">
           <Link href="/experiences/gaming" className="text-xs font-semibold text-white/70 hover:text-white">← Gaming Hub</Link>
           <h1 className="mt-1 font-display text-[clamp(1.9rem,7vw,3rem)] uppercase leading-none tracking-wide">Nearby</h1>
-          <p className="mt-2 text-sm text-white/70">Players, guilds, gaming sessions and events around you. Only adults who chose to appear are shown, with a distance band — never an exact location.</p>
+          <p className="mt-2 text-sm text-white/70">Players, guilds, gaming sessions and events around you. Only players in your own age group who chose to appear are shown, with a distance band — never an exact location.</p>
           {status !== 'authenticated' ? (
             <div className="mt-5"><DarkEmpty title="Sign in to find players near you" action={<Link href="/signin?next=/experiences/gaming/nearby" className={GOLD_BTN}>Sign in</Link>} /></div>
           ) : (
@@ -62,7 +62,7 @@ export default function NearbyPage() {
                 ) : data.needs === 'location' ? (
                   <DarkEmpty title="Share your approximate position" body="It is rounded to about 500 m and forgotten after two hours." action={<button type="button" onClick={share} className={GOLD_BTN}>Share approximate position</button>} />
                 ) : data.needs === 'adult' || data.needs === 'birthday' ? (
-                  <DarkEmpty title="Nearby players is for adults" body={data.needs === 'birthday' ? 'Add your date of birth in your profile first.' : 'Members under 18 can still join guilds, sessions and tournaments.'} action={data.needs === 'birthday' ? <Link href="/account/profile" className={GHOST_BTN}>Open profile</Link> : undefined} />
+                  <DarkEmpty title={data.needs === 'birthday' ? 'Add your date of birth first' : 'Nearby players is not available'} body={data.needs === 'birthday' ? 'Nearby players only shows people in your own age group (under 16, or 16 and over), so it needs your date of birth. Add it in your profile.' : 'You can still join guilds, sessions and tournaments.'} action={data.needs === 'birthday' ? <Link href="/account/profile" className={GHOST_BTN}>Open profile</Link> : undefined} />
                 ) : data.needs === 'city' ? (
                   <DarkEmpty title="Add your city" body="Guilds, sessions and events are matched to the city in your profile." action={<Link href="/account/profile" className={GHOST_BTN}>Open profile</Link>} />
                 ) : !data.items.length ? (
