@@ -75,12 +75,20 @@ jobs:
           setsid nohup npx tsx src/server.ts > /tmp/android-check-api.log 2>&1 < /dev/null &
           for i in $(seq 1 90); do curl -sf http://localhost:4000/api/health > /dev/null && break; sleep 1; done
           curl -sf -o /dev/null -w 'API health %{http_code}\n' http://localhost:4000/api/health
-          # Test-only account on this throwaway database; interests set so sign-in skips onboarding.
-          curl -s -c /tmp/android-check-cookies.txt -o /dev/null -w 'register %{http_code}\n' -X POST http://localhost:4000/api/auth/register \
+          # Test-only account on this throwaway database, with interests set so sign-in
+          # skips onboarding. The API reads a Bearer token, not a cookie; the token is
+          # kept in a shell variable and never printed.
+          code=$(curl -s -o /tmp/android-check-register.json -w '%{http_code}' -X POST http://localhost:4000/api/auth/register \
             -H 'content-type: application/json' \
-            -d '{"name":"Photo Check","email":"photo.check@example.com","password":"photo-check-123","acceptedTerms":true,"dateOfBirth":"1995-05-05","country":"Tanzania","city":"Dar es Salaam","username":"photocheck"}'
-          curl -s -b /tmp/android-check-cookies.txt -o /dev/null -w 'interests %{http_code}\n' -X PATCH http://localhost:4000/api/me \
-            -H 'content-type: application/json' -d '{"interests":["Travel","Hiking","Culture"]}'
+            -d '{"name":"Photo Check","email":"photo.check@example.com","password":"photo-check-123","acceptedTerms":true,"dateOfBirth":"1995-05-05","country":"Tanzania","city":"Dar es Salaam","username":"photocheck"}')
+          echo "register $code"
+          test "$code" = 201
+          token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' /tmp/android-check-register.json)
+          rm -f /tmp/android-check-register.json
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH http://localhost:4000/api/me \
+            -H "authorization: Bearer $token" -H 'content-type: application/json' -d '{"interests":["Travel","Hiking","Culture"]}')
+          echo "interests $code"
+          case "$code" in 2??) ;; *) echo "Setting the test account's interests failed"; exit 1 ;; esac
           echo "Trips the app will list (title | stored photo):"
           curl -s http://localhost:4000/api/public/trips | python3 -c 'import json,sys; d=json.load(sys.stdin); items=d if isinstance(d,list) else next((v for v in d.values() if isinstance(v,list)),[]); [print(t.get("title"),"|",t.get("heroImage")) for t in items]'
 

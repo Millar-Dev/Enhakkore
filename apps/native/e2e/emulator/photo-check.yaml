@@ -25,6 +25,13 @@ appId: com.enhakkore.app
     notVisible: "Email"
     timeout: 60000
 - takeScreenshot: 01-signed-in
+# The workflow saves the test account's interests so onboarding is skipped; if it
+# shows anyway, skip it here so the check still reaches Travel.
+- runFlow:
+    when:
+      visible: "What are you into?"
+    commands:
+      - tapOn: "Skip for now"
 - openLink: "enhakkore://travel"
 - extendedWaitUntil:
     visible: "Arusha Escape"
