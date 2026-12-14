@@ -13,7 +13,7 @@ import { prisma } from '../lib/prisma';
  */
 export const EVENT_HOLD_MINUTES = 30;
 
-/** Largest number of tickets one signed-out guest may hold unpaid: the per-order maximum, and never more than half a ticket's limit (rounded up). */
+/** Largest number of tickets one signed-out guest may hold unpaid: the per-order maximum, and never more than half a ticket's limit (rounded up). No longer applied to registrations: paid tickets now need an account (M-13); kept for callers that size guest orders. */
 export const MAX_TICKETS_PER_ORDER = 20;
 
 export function guestHoldLimit(ticketCapacity: number | null): number {

@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import { getSettings, saveSettingsGroup } from '../src/services/settings';
 import { pushTestOutbox } from '../src/services/push';
 import { expandQuery, scoreText } from '../src/services/semantic';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * R8 (Account Centre phases 1A–1H): age protections, staff roles and
@@ -59,8 +59,9 @@ describe('1A accounts', () => {
     assert.ok(gaming);
     const created = await api.request('POST', '/cc/people/staff', { token: owner, body: { email: `multi-${stamp}@test.local`, name: 'Multi Role', roleIds: [finance.id, gaming!.id] } });
     assert.equal(created.status, 201, JSON.stringify(created.body));
-    assert.match(created.body.invitationLink, /reset-password\?token=/);
-    const token = await api.login(created.body.email, await api.acceptInvite(created.body.invitationLink));
+    assert.equal(created.body.invitationLink, undefined, 'the invitation is emailed, not returned');
+    assert.match(invitationLinkFor(created.body.email), /reset-password\?token=/);
+    const token = await api.login(created.body.email, await api.acceptInvite(invitationLinkFor(created.body.email)));
     assert.equal((await api.request('GET', '/cc/finance/transactions', { token })).status, 200);
     assert.equal((await api.request('GET', '/cc/gaming/overview', { token })).status, 200);
     assert.equal((await api.request('GET', '/cc/messages/reports', { token })).status, 403, 'no private-message access without the permission');

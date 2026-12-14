@@ -131,6 +131,8 @@
       "submit": "Jisajili",
       "holding": "Tunakushikilia nafasi…",
       "noPayment": "Hakuna malipo yanayochukuliwa kwenye programu. Nafasi zako zinashikiliwa na kuthibitishwa baada ya timu kuhakiki malipo yako.",
+      "signInPaid": "Ingia ili ukate tiketi",
+      "signInPaidBody": "Tiketi za kulipia zinahitaji akaunti ya Enhakkore. Ingia (au fungua akaunti bure) ili uzikate.",
       "problem": {
         "ticket": "Chagua tiketi.",
         "name": "Tuambie jina lako.",

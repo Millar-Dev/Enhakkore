@@ -56,7 +56,8 @@ export function TransactionForm({
             reference: String(form.get('reference') ?? '') || null,
             counterparty: String(form.get('counterparty') ?? '') || null,
             notes: String(form.get('notes') ?? '') || null,
-            status: form.get('verified') ? 'VERIFIED' : 'PENDING',
+            // Maker-checker: every hand-recorded line starts pending; someone else verifies it.
+            status: 'PENDING',
             receiptUrl: receipt,
           });
           onDone();
@@ -105,7 +106,7 @@ export function TransactionForm({
         />
       </label>
       <label className="grid gap-1 text-xs font-semibold sm:col-span-2">Notes<textarea name="notes" className="field" /></label>
-      <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" name="verified" defaultChecked /> I have checked this — mark as verified (counts in reports)</label>
+      <p className="text-sm text-ink-muted sm:col-span-2">Saved as pending. Another member of the team verifies it (from the list) before it counts in reports — nobody verifies money they recorded themselves.</p>
       {message && <p className="text-sm text-ink-soft sm:col-span-2">{message}</p>}
       <div className="flex gap-2 sm:col-span-2">
         <button className={btn.primary} disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>

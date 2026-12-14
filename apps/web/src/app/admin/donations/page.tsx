@@ -40,6 +40,7 @@ export default function DonationsPage() {
       <div className="mb-5 grid gap-3 md:grid-cols-3">
         <div className="rounded-2xl border border-line bg-white p-4"><p className="text-xs text-ink-muted">Verified donations (all time)</p><p className="mt-1 text-lg font-bold text-safari-700">{verified.length ? verified.map((row) => formatMoney({ amount: row.amount, currency: row.currency })).join(' · ') : '—'}</p></div>
       </div>
+      {error && !adding && <p role="alert" className="mb-4 rounded-xl bg-white p-3 text-sm text-danger">{error}</p>}
       {adding && (
         <Panel title="Record a donation" className="mb-5">
           <form
@@ -59,7 +60,8 @@ export default function DonationsPage() {
                   method: String(form.get('method')),
                   reference: String(form.get('reference') ?? '') || null,
                   receivedAt: String(form.get('receivedAt') ?? '') || null,
-                  status: form.get('verified') ? 'SUCCEEDED' : 'PENDING',
+                  // Maker-checker: a hand-recorded donation starts pending; someone else verifies it.
+                  status: 'PENDING',
                   notes: String(form.get('notes') ?? '') || null,
                 });
                 setAdding(false);
@@ -79,7 +81,7 @@ export default function DonationsPage() {
             <label className="grid gap-1 text-xs font-semibold">Received on<input name="receivedAt" type="date" className="field" /></label>
             <label className="grid gap-1 text-xs font-semibold sm:col-span-2">Notes<input name="notes" className="field" /></label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="anonymous" /> Donor wishes to stay anonymous</label>
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="verified" /> I have checked the statement — mark verified</label>
+            <p className="text-sm text-ink-muted">Saved as pending. Another member of the team checks the statement and verifies it before it counts on the project page.</p>
             {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
             <div className="flex gap-2 sm:col-span-2"><button className={btn.primary}>Save</button><button type="button" className={btn.secondary} onClick={() => setAdding(false)}>Cancel</button></div>
           </form>
@@ -100,7 +102,8 @@ export default function DonationsPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill status={row.status} />
-                  {can(user, 'donations.publish') && row.status !== 'SUCCEEDED' && row.method !== 'CHECKOUT' && <button className={btn.green} onClick={async () => { if ((await askConfirm('Mark as verified? Only do this after checking the account statement.'))) { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'SUCCEEDED' }); await reload(); } }}>Verify</button>}
+                  {can(user, 'donations.publish') && row.status !== 'SUCCEEDED' && row.method !== 'CHECKOUT' && row.recordedById !== user?.id && <button className={btn.green} onClick={async () => { if ((await askConfirm('Mark as verified? Only do this after checking the account statement.'))) { try { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'SUCCEEDED' }); } catch (caught) { setError(caught instanceof ApiError ? caught.message : 'Could not verify.'); } await reload(); } }}>Verify</button>}
+                  {row.recordedById === user?.id && row.status === 'PENDING' && <span className="text-xs text-ink-muted">Recorded by you — another person verifies it</span>}
                   {can(user, 'donations.edit') && row.status === 'PENDING' && <button className={btn.secondary} onClick={async () => { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'FAILED' }); await reload(); }}>Not received</button>}
                 </div>
               </li>

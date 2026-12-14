@@ -68,6 +68,13 @@ export function EventRegisterSheet({
   const ticket = available.find((x) => x.id === ticketId);
   const max = maxQuantity(ticket);
   const total = ticket && ticket.price > 0 ? formatMoney({ amount: ticket.price * quantity, currency: ticket.currency } as Money) : null;
+  // Paid tickets need an account (the API answers 401 sign_in_required); free tickets stay open to guests.
+  const [signInNeeded, setSignInNeeded] = useState(false);
+  const mustSignIn = !user && ((!!ticket && ticket.price > 0) || signInNeeded);
+  const goSignIn = () => {
+    onClose();
+    router.push('/(auth)' as never);
+  };
 
   const submit = async () => {
     const issue = registerProblem({ ticketId, name, phone, email });
@@ -79,6 +86,11 @@ export function EventRegisterSheet({
       setResult(r);
       onRegistered(r);
     } catch (error) {
+      if (error instanceof ApiError && error.status === 401) {
+        setSignInNeeded(true);
+        setProblem(tr('listing.register.signInPaidBody'));
+        return;
+      }
       setProblem(error instanceof ApiError ? Object.values(error.fields ?? {})[0] ?? error.message : errorMessage(error));
     } finally {
       setBusy(false);
@@ -152,7 +164,14 @@ export function EventRegisterSheet({
       footer={
         <View style={{ gap: t.space[2] }}>
           {total ? <Text weight="bold" center>{tr('listing.register.total', { total })}</Text> : null}
-          <Button label={busy ? tr('listing.register.holding') : tr('listing.register.submit')} onPress={() => void submit()} loading={busy} disabled={!ticketId} testID="event-register-submit" />
+          {mustSignIn ? (
+            <>
+              <Text variant="caption" tone="muted" center>{tr('listing.register.signInPaidBody')}</Text>
+              <Button label={tr('listing.register.signInPaid')} onPress={goSignIn} testID="event-register-sign-in" />
+            </>
+          ) : (
+            <Button label={busy ? tr('listing.register.holding') : tr('listing.register.submit')} onPress={() => void submit()} loading={busy} disabled={!ticketId} testID="event-register-submit" />
+          )}
           <Text variant="caption" tone="muted" center>{tr('listing.register.noPayment')}</Text>
         </View>
       }

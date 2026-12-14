@@ -277,8 +277,12 @@ peopleRouter.get(
  * Gives a team member access with one or more roles (permissions are the
  * union). Team accounts are invitation-only: a new person receives a one-time
  * link (72 hours) to choose their own password — no password is ever shown or
- * sent by the team. The link is emailed when email is connected and always
- * returned here so the owner can pass it on privately.
+ * sent by the team. The link is EMAILED to the invitee and never returned in
+ * this response (like password links, M-16): whoever holds the owner's session
+ * cannot use it to set the new account's password and act as that person.
+ * The reply says whether the email was handed to the provider and to which
+ * (masked) address. Without an email service connected the invitee cannot
+ * receive it; connect one (RESEND_API_KEY) to invite new team members.
  */
 const roleIdsSchema = z
   .object({ roleIds: z.array(z.string().min(5)).max(10).optional(), roleId: z.string().min(5).nullable().optional() })
@@ -307,6 +311,7 @@ peopleRouter.post(
     if (!roleIds || roleIds.length === 0) throw ApiError.badRequest('Choose at least one role.');
     let user = await prisma.user.findUnique({ where: { email: base.email } });
     let invitation: { link: string; expiresAt: Date } | null = null;
+    let emailed = false;
     if (user) {
       if (user.role === 'ADMIN') throw ApiError.badRequest('That is the owner account, which already has every permission.');
       if (user.role === 'ORGANIZER') throw ApiError.badRequest('That email belongs to a tour-operator account. Use a different email for staff access.');
@@ -319,19 +324,28 @@ peopleRouter.post(
         data: { email: base.email, name: base.name, role: 'STAFF', passwordHash: await hashPassword(crypto.randomBytes(32).toString('hex')) },
       });
       invitation = await createPasswordLink(user.id, 72);
-      void sendEmail({
+      const sent = await sendEmail({
         to: user.email,
         subject: 'You have been invited to the Enhakkore team',
         text: `Hello ${user.name},\n\nYou have been given a team account on Enhakkore. Choose your password here (the link works once, for 72 hours):\n${invitation.link}\n\nThen sign in at ${env.appUrl}/admin/login.`,
         html: `<p>Hello ${user.name.replace(/[<>&]/g, '')},</p><p>You have been given a team account on Enhakkore. <a href="${invitation.link}">Choose your password</a> (the link works once, for 72 hours), then sign in at ${env.appUrl}/admin/login.</p>`,
       });
+      emailed = sent.delivered;
     }
     const roles = await setRoles(user.id, roleIds);
     // A change of role takes effect on the next request; signing them out makes it obvious.
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
     await disconnectUser(user.id);
     await audit(req, { action: 'permissions', entityType: 'staff', entityId: user.id, summary: `Gave ${user.name} (${user.email}) the role(s) ${roles.map((role) => `“${role.name}”`).join(', ')}`, sensitive: true });
-    res.status(201).json({ id: user.id, email: user.email, invitationLink: invitation?.link ?? null, invitationExpiresAt: invitation?.expiresAt ?? null, emailed: env.email.provider === 'resend' && !!invitation });
+    res.status(201).json({
+      id: user.id,
+      email: user.email,
+      invited: !!invitation,
+      emailed,
+      sentTo: invitation ? maskEmail(user.email) : null,
+      emailConnected: env.email.provider === 'resend',
+      invitationExpiresAt: invitation?.expiresAt ?? null,
+    });
   }),
 );
 

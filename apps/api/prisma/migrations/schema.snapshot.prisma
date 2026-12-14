@@ -772,6 +772,9 @@ model Donation {
   method       String    @default("CHECKOUT")
   reference    String?
   receivedAt   DateTime?
+  /// The team member who recorded this donation by hand (null for gifts made
+  /// online). Maker-checker: they can never verify it themselves.
+  recordedById String?
   verifiedById String?
   verifiedAt   DateTime?
   notes        String?

@@ -9,7 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { MAX_TICKETS_PER_ORDER, guestHoldLimit, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
+import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
@@ -382,9 +382,20 @@ communityRouter.post(
       throw ApiError.unprocessable(booking.status === 'CONFIRMED' ? 'Your booking is confirmed — contact Enhakkore on WhatsApp to cancel, under the cancellation policy.' : 'This application is already closed.');
     }
     await prisma.$transaction(async (tx) => {
-      await tx.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' } });
-      const seatsBooked = Math.max(0, booking.departure.seatsBooked - booking.travellers);
-      await tx.tripDate.update({ where: { id: booking.tripDateId }, data: { seatsBooked, status: booking.departure.status === 'CLOSED' ? 'CLOSED' : departureStatus(seatsBooked, booking.departure.capacity) } });
+      // Conditional on the status at the moment of writing: a confirmation
+      // (or a second withdrawal) that lands first wins, and the seats are
+      // given back once, by an atomic decrement rather than a stale total.
+      const moved = await tx.booking.updateMany({
+        where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT'] } },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' },
+      });
+      if (moved.count === 0) throw new ApiError(409, 'This application changed meanwhile (it may have just been confirmed). Refresh to see it.', 'already_decided');
+      const freed = await tx.tripDate.updateMany({ where: { id: booking.tripDateId, seatsBooked: { gte: booking.travellers } }, data: { seatsBooked: { decrement: booking.travellers } } });
+      if (freed.count === 0) await tx.tripDate.update({ where: { id: booking.tripDateId }, data: { seatsBooked: 0 } });
+      const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId } });
+      if (departure.status !== 'CLOSED') {
+        await tx.tripDate.update({ where: { id: departure.id }, data: { status: departureStatus(departure.seatsBooked, departure.capacity) } });
+      }
     });
     res.json({ ok: true });
   }),
@@ -421,9 +432,11 @@ communityRouter.post(
     // One canonical phone and email, so reformatting a number is not a new person.
     const phoneKey = normalizePhone(input.phone);
     const emailKey = normalizeEmail(input.email);
-    // A signed-out guest cannot sit on a large share of a paid ticket unpaid.
-    if (ticket.price > 0 && !req.auth && input.quantity > guestHoldLimit(ticket.capacity)) {
-      throw ApiError.unprocessable(`You can hold up to ${guestHoldLimit(ticket.capacity)} of these tickets without an account. Sign in to book more.`, 'too_many_tickets');
+    // Paid tickets need an account (audit M-13): a held paid ticket is
+    // inventory, and a signed-out guest could hold a whole ticket type unpaid
+    // by changing phone numbers. Free tickets stay open to guests.
+    if (ticket.price > 0 && !req.auth) {
+      throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
     }
 
     const registration = await prisma.$transaction(async (tx) => {

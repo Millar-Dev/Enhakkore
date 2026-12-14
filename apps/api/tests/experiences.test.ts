@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { totpCode } from '../src/lib/totp';
 import { whatsappTestOutbox } from '../src/services/whatsapp';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * The rebuild's additions: hotel and restaurant requests with the team's
@@ -243,7 +243,7 @@ describe('two-factor sign-in for team accounts', () => {
     const role = await prisma.adminRole.findUniqueOrThrow({ where: { name: 'Content Manager' } });
     const invited = await api.request('POST', '/cc/people/staff', { token: owner, body: { email, name: 'Two Factor', roleId: role.id } });
     assert.ok([200, 201].includes(invited.status), JSON.stringify(invited.body));
-    const password = await api.acceptInvite(invited.body.invitationLink);
+    const password = await api.acceptInvite(invitationLinkFor(email));
     const token = await api.login(email, password);
     const setup = await api.request('POST', '/auth/2fa/setup', { token });
     assert.equal(setup.status, 200);
