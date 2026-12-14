@@ -65,6 +65,9 @@ describe('My Account', () => {
     const counts = { unread: 0, messages: 0, requests: 0, updates: 0 };
     expect(nextBefore({ items: [item], unread: 0, counts, hasMore: true })).toBe('2026-12-01T10:00:00Z');
     expect(nextBefore({ items: [item], unread: 0, counts, hasMore: false })).toBeUndefined();
+    // An empty reply from the server: nothing more to load, not a crash.
+    expect(nextBefore(null)).toBeUndefined();
+    expect(nextBefore({ hasMore: true } as never)).toBeUndefined();
     expect(countFor('requests', { unread: 5, messages: 1, requests: 3, updates: 1 })).toBe(3);
     expect(countFor('archived', { unread: 5, messages: 1, requests: 3, updates: 1 })).toBe(0);
   });

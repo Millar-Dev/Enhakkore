@@ -63,7 +63,7 @@ export function ExploreScreen() {
   const items = useMemo(() => {
     // Pages can overlap if something is published between two loads; show each card once.
     const seen = new Set<string>();
-    return (explore.data?.pages ?? []).flatMap((p) => p.items).filter((c) => (seen.has(`${c.type}:${c.id}`) ? false : (seen.add(`${c.type}:${c.id}`), true)));
+    return (explore.data?.pages ?? []).flatMap((p) => p?.items ?? []).filter((c) => (seen.has(`${c.type}:${c.id}`) ? false : (seen.add(`${c.type}:${c.id}`), true)));
   }, [explore.data]);
   const countryName = country ? countries.data?.find((c) => c.code === country)?.name ?? country : tr('explore.allCountries');
   const noun = tr(`explore.noun.${tab}`, { count: first?.total ?? 0 });

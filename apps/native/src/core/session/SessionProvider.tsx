@@ -40,6 +40,41 @@ function readCachedUser(): PublicUser | null {
   }
 }
 
+/** Removes this member's session and saved data from the phone. The account on the server is untouched. */
+async function clearLocalSession(): Promise<void> {
+  disconnectRealtime();
+  outbox.clear();
+  await tokenStore.set(null);
+  getStore().remove(USER_KEY);
+  await wipeCache();
+  resetLanguage();
+}
+
+/** Gives up waiting after `ms`, so a slow or missing network never blocks signing out. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms))]);
+}
+
+/**
+ * Signs out on this phone from outside the app's screens: the crash screen,
+ * where the session context may be gone. The same steps as signOut, but it
+ * never waits long on the network and carries on past any step that fails.
+ */
+export async function signOutOnThisPhone(): Promise<void> {
+  await within(disablePushHere().catch(() => undefined), 3000);
+  await within(api.auth.logout().catch(() => undefined), 3000);
+  try {
+    await clearLocalSession();
+  } catch {
+    // Storage may not have opened. Still drop the session token, which is what keeps the phone signed in.
+    try {
+      await tokenStore.set(null);
+    } catch {
+      // Nothing more can be done from here; the token expires on its own.
+    }
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUserState] = useState<PublicUser | null>(null);
@@ -52,14 +87,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearLocal = useCallback(async () => {
-    disconnectRealtime();
-    outbox.clear();
-    await tokenStore.set(null);
-    setUser(null);
-    await wipeCache();
-    resetLanguage();
+    await clearLocalSession();
+    setUserState(null);
     setStatus('signedOut');
-  }, [setUser]);
+  }, []);
 
   const applyAuth = useCallback(
     async (result: AuthResponse) => {

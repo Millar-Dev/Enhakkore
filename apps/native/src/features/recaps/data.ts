@@ -20,14 +20,15 @@ export function useRecaps(filter: RecapFilter, limit = 12, enabled = true) {
   });
 }
 
-export function nextCursor(page: RecapPage): string | undefined {
-  return page.hasMore && page.next ? page.next : undefined;
+export function nextCursor(page: RecapPage | null | undefined): string | undefined {
+  // An empty reply (no page at all) means there is nothing more to load, not a crash.
+  return page?.hasMore && page.next ? page.next : undefined;
 }
 
 /** Each recap once, even when pages overlap after a new post. */
 export function flattenRecaps(pages: RecapPage[] | undefined): Recap[] {
   const seen = new Set<string>();
-  return (pages ?? []).flatMap((p) => p.items).filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+  return (pages ?? []).flatMap((p) => p?.items ?? []).filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
 }
 
 /** Shown at once when tapped; the server's answer replaces it. */

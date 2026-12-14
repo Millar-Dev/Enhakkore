@@ -50,7 +50,7 @@ export function ExperiencesScreen() {
   const total = first?.total ?? 0;
   const items = useMemo(() => {
     const seen = new Set<string>();
-    return (places.data?.pages ?? []).flatMap((p) => p.items).filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).map(toCard);
+    return (places.data?.pages ?? []).flatMap((p) => p?.items ?? []).filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).map(toCard);
   }, [places.data]);
 
   const countryName = country ? countries.data?.find((c) => c.code === country)?.name ?? country : tr('explore.allCountries');

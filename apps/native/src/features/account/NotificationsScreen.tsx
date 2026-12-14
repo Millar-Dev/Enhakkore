@@ -33,7 +33,7 @@ export function NotificationsScreen() {
   const pull = usePullRefresh(list.refetch);
   const counts = useUnreadCounts();
   const [problem, setProblem] = useState<string | null>(null);
-  const items = useMemo(() => list.data?.pages.flatMap((page) => page.items) ?? [], [list.data]);
+  const items = useMemo(() => list.data?.pages.flatMap((page) => page?.items ?? []) ?? [], [list.data]);
 
   const run = async (work: () => Promise<unknown>) => {
     setProblem(null);

@@ -35,6 +35,12 @@ describe('recaps', () => {
     expect(flattenRecaps([page, { items: [recap('r2'), recap('r3')], hasMore: false, next: null }]).map((r) => r.id)).toEqual(['r1', 'r2', 'r3']);
   });
 
+  test('pages: an empty reply from the server is nothing more to show, not a crash', () => {
+    const page: RecapPage = { items: [recap('r1')], hasMore: true, next: '2026-12-01T09:00:00.000Z' };
+    expect(nextCursor(null)).toBeUndefined();
+    expect(flattenRecaps([page, null as never, {} as never]).map((r) => r.id)).toEqual(['r1']);
+  });
+
   test('time ago', () => {
     const now = new Date('2026-12-10T12:00:00Z').getTime();
     expect(agoParts('2026-12-10T11:59:40Z', now)).toEqual({ key: 'now', count: 0 });

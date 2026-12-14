@@ -13,6 +13,7 @@ module.exports = {
     '^@enhakkore/design-tokens$': pkg('design-tokens'),
   },
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|i18next|react-i18next)',
+    // standard-navigation ships ES modules; expo-router's testing library (renderRouter) needs it compiled.
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|i18next|react-i18next|standard-navigation)',
   ],
 };

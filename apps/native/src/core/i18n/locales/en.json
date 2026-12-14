@@ -2106,5 +2106,13 @@
       "provisional_one": "Provisional totals · counted by the server, not yet verified · {{count}} vote",
       "provisional_other": "Provisional totals · counted by the server, not yet verified · {{count}} votes"
     }
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "body": "Enhakkore ran into a problem on this screen. Your account and everything in it are safe.",
+    "retry": "Try again",
+    "reset": "Sign out and start again",
+    "resetHelp": "If this keeps happening, signing out clears what is saved on this phone. Sign back in to carry on.",
+    "details": "Technical details"
   }
 }

@@ -25,8 +25,9 @@ export function useNotifications(tab: NotificationTab) {
 }
 
 /** Where the next page starts: the oldest notification shown, if the server has more. */
-export function nextBefore(page: NotificationPage): string | undefined {
-  return page.hasMore && page.items.length ? page.items[page.items.length - 1]!.createdAt : undefined;
+export function nextBefore(page: NotificationPage | null | undefined): string | undefined {
+  const items = page?.items ?? [];
+  return page?.hasMore && items.length ? items[items.length - 1]!.createdAt : undefined;
 }
 
 /** Unread counts for the menu and the tabs. Only real numbers; nothing shows until they arrive. */

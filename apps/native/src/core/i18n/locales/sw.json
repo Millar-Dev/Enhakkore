@@ -2106,5 +2106,13 @@
       "provisional_one": "Jumla za muda · zimehesabiwa na seva, bado hazijathibitishwa · kura {{count}}",
       "provisional_other": "Jumla za muda · zimehesabiwa na seva, bado hazijathibitishwa · kura {{count}}"
     }
+  },
+  "crash": {
+    "title": "Hitilafu imetokea",
+    "body": "Enhakkore imekumbana na tatizo kwenye skrini hii. Akaunti yako na vyote vilivyomo viko salama.",
+    "retry": "Jaribu tena",
+    "reset": "Toka na uanze upya",
+    "resetHelp": "Hili likiendelea kutokea, kutoka kunafuta vilivyohifadhiwa kwenye simu hii. Ingia tena ili kuendelea.",
+    "details": "Maelezo ya kiufundi"
   }
 }
