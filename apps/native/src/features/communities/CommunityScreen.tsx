@@ -11,7 +11,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { OPEN_ROUTE, openLink } from '@/core/links';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
@@ -19,6 +18,8 @@ import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
 import { type CommunityTab, accessKey, communityKey, firstTab, joinLabelKey, slugFromHref, sortGroups, tabsFor, useCommunity } from './data';
 import { memberPath } from '../members/data';
+import { appPathFor } from '../explore/appPath';
+import { PrivateJoinSheet } from './PrivateJoinSheet';
 
 type Group = CommunityDetail['groups'][number];
 
@@ -28,7 +29,7 @@ type Group = CommunityDetail['groups'][number];
  * and Invite; then Overview, Groups, Posts, Events and Members. Joining a
  * community never joins its groups: each group is joined on its own.
  */
-export function CommunityScreen({ slug }: { slug: string }) {
+export function CommunityScreen({ slug, invite }: { slug: string; invite?: string | null }) {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const { width } = useWindowDimensions();
@@ -40,6 +41,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
   const [joining, setJoining] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
+  const [privateJoin, setPrivateJoin] = useState(!!invite);
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
   const webUrl = `${WEBSITE_URL}/experiences/communities/${encodeURIComponent(slug)}`;
 
@@ -48,11 +50,9 @@ export function CommunityScreen({ slug }: { slug: string }) {
   const v = data?.viewer ?? null;
   const notify = useQuery({ queryKey: ['community', slug, 'notify'], queryFn: () => api.communities.notifications(slug), enabled: !!v?.isMember });
 
-  // (openLink would bring the address straight back to this screen, so the website is opened directly.)
-  const webPage = `${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}`;
   // Study groups have their own page (sessions, resources, group password).
   useEffect(() => {
-    if (c?.kind === 'STUDY_GROUP') router.replace(`/study-groups/${encodeURIComponent(slug)}`);
+    if (c?.kind === 'STUDY_GROUP') router.replace(`/study-groups/${encodeURIComponent(slug)}` as never);
   }, [c?.kind, slug]);
 
   const circle = (icon: 'chevron-back' | 'share-outline', label: string, onPress: () => void) => (
@@ -166,10 +166,24 @@ export function CommunityScreen({ slug }: { slug: string }) {
 
   const share = () => void Share.share({ message: tr('community.inviteMessage', { name: c.name, url: webUrl }), url: webUrl, title: c.name });
 
+  // Every tile and row opens its app screen; something the app cannot show stays untappable.
   const openTile = (href: string) => {
     const s = slugFromHref(href);
     if (s) router.push(`/communities/${s}`);
-    else void openLink(`${WEBSITE_URL}${href}`, router);
+    else {
+      const route = appPathFor(href);
+      if (route) router.push(route as never);
+    }
+  };
+  const privateJoined = async (r: { joined: boolean; message?: string; chatId?: string | null }) => {
+    setPrivateJoin(false);
+    await qc.invalidateQueries({ queryKey: ['chats'] });
+    await refresh();
+    if (r.joined && r.chatId && c.chatEnabled) {
+      router.push(`/chats/group/${r.chatId}`);
+      return;
+    }
+    setNote(r.joined ? tr(isGroup ? 'community.joinedGroup' : 'community.joinedCommunity') : r.message ?? tr('community.requestSent'));
   };
 
   const meta = [`📍 ${c.country ?? (c.scope === 'GLOBAL' ? tr('community.worldwide') : '—')}`, `👥 ${tr('community.members', { count: c.members })}`, `${c.accessType === 'PRIVATE' ? '🔒' : '🌍'} ${tr(`community.access.${accessKey(c.accessType)}`)}`];
@@ -213,7 +227,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
             ) : v?.status === 'PENDING' ? (
               <Button label={tr('community.requestSent')} variant="secondary" full={false} disabled />
             ) : c.accessType === 'PRIVATE' ? (
-              <Button label={tr('community.privateOnWeb')} variant="secondary" full={false} onPress={() => router.push(webPage as never)} />
+              <Button label={`🔒 ${tr('listing.private.join')}`} full={false} onPress={() => setPrivateJoin(true)} testID="community-private-join" />
             ) : (
               <Button label={tr(`community.${joinLabelKey(c)}`)} full={false} onPress={() => void join()} loading={busy} testID="community-join" />
             )}
@@ -278,7 +292,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
             data.activities.length ? (
               <View style={{ gap: t.space[3] }}>
                 {data.activities.map((a) => (
-                  <Pressable key={a.id} onPress={() => void openLink(`${WEBSITE_URL}${a.href}`, router)} accessibilityRole="link" style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
+                  <Pressable key={a.id} onPress={() => openTile(a.href)} disabled={!appPathFor(a.href)} accessibilityRole="link" style={{ flexDirection: 'row', gap: t.space[3], padding: t.space[3], borderRadius: 16, borderWidth: 1, borderColor: t.colors.border }}>
                     <View style={{ width: 88, height: 72, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
                       {a.image ? <Image source={{ uri: sized(absolute(a.image)!, 88) }} style={{ width: 88, height: 72 }} contentFit="cover" /> : null}
                     </View>
@@ -299,6 +313,7 @@ export function CommunityScreen({ slug }: { slug: string }) {
           {current === 'members' ? <Members slug={c.slug} /> : null}
         </View>
       </ScrollView>
+      <PrivateJoinSheet visible={privateJoin && !v?.isMember} slug={c.slug} name={c.name} initialInvite={invite} onClose={() => setPrivateJoin(false)} onJoined={(r) => void privateJoined(r)} />
     </View>
   );
 }

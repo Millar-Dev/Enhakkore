@@ -14,6 +14,7 @@ import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { absoluteLink } from '../account/data';
+import { enhakkorePath, openAppPath } from '../explore/appPath';
 import { absolute } from '../impact/data';
 import { NIA_SUGGESTIONS, type NiaBubble, bubblesFrom, niaAvailable, niaConfigKey, niaListKey, questionsLeft, recentTurns, resultTypeKey } from './data';
 
@@ -87,7 +88,9 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
     if (openId) router.setParams({ c: '' });
   };
 
+  // Enhakkore pages open on their app screen; other sites (and the few website-only pages) open outside.
   const open = (link: string) => {
+    if (openAppPath(enhakkorePath(link), router)) return;
     const url = absoluteLink(link);
     if (url) void openLink(url, router);
   };

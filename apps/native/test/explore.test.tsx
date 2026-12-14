@@ -21,7 +21,7 @@ jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status
 jest.mock('@/core/storage/store', () => ({
   getStore: () => ({ getString: (k: string) => mockStore.get(k), set: (k: string, v: string) => mockStore.set(k, v), remove: (k: string) => mockStore.delete(k), keys: () => [...mockStore.keys()] }),
 }));
-jest.mock('@/core/links', () => ({ openLink: (...a: unknown[]) => mockOpenLink(...a) }));
+jest.mock('@/core/links', () => ({ ...jest.requireActual('@/core/links'), openLink: (...a: unknown[]) => mockOpenLink(...a) }));
 jest.mock('expo-router', () => { const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => false }; return { router, useRouter: () => router }; });
 
 function card(id: string, extra: Partial<ExploreCard> = {}): ExploreCard {
@@ -88,11 +88,14 @@ describe('Explore', () => {
     expect(savedCountry()).toBe('KE');
   });
 
-  test('a card opens through the safe link handler', async () => {
+  test('a card opens its app screen, never the website', async () => {
+    const { router } = jest.requireMock('expo-router');
+    router.push.mockClear();
     mockList.mockResolvedValue(page([card('a1')]));
     await show();
     await fireEvent.press(await screen.findByLabelText(/^Morning run a1\./));
-    expect(mockOpenLink).toHaveBeenCalledWith('https://www.theenhakkore.com/activities/run-a1', expect.anything());
+    expect(router.push).toHaveBeenCalledWith('/activities/run-a1');
+    expect(mockOpenLink).not.toHaveBeenCalled();
   });
 
   test('hearts show saved items and save new ones; signed-out visitors see none', async () => {

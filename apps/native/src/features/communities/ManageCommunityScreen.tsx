@@ -8,9 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
-import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { OPEN_ROUTE } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
@@ -19,11 +17,13 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { communityKey, roleChangesFor, sortMembers, useCommunity } from './data';
+import { GroupLook } from './GroupLook';
 
 /**
  * Managing a community or group from the phone, for its owner, admins and
  * moderators (and Enhakkore staff): join requests, members and their roles,
- * adding someone by username, announcements and the chat switch. The server
+ * adding someone by username, announcements, the chat switch and (groups)
+ * the cover photo and logo. The server
  * decides every change; the buttons shown follow the same rules.
  */
 export function ManageCommunityScreen({ slug }: { slug: string }) {
@@ -81,7 +81,6 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
   }
 
   const me = { role: v?.status === 'ACTIVE' || v?.isMember ? v?.role ?? null : null, isStaff: !!v?.isStaff, userId: user?.id ?? null };
-  const webUrl = `${WEBSITE_URL}/experiences/communities/${encodeURIComponent(slug)}#manage`;
   const requestsHidden = requests.error instanceof ApiError && requests.error.status === 403;
 
   const changeRole = (m: ManagedMember) => {
@@ -257,9 +256,7 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
             )}
           </Section>
 
-          <Pressable onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}` as never)} accessibilityRole="link">
-            <Text tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('manage.moreOnWeb')}</Text>
-          </Pressable>
+          {c.kind === 'GROUP' && (v?.canManage || v?.isStaff) ? <GroupLook slug={slug} cover={absolute(c.image)} logo={absolute(c.logo ?? null)} onSaved={() => void qc.invalidateQueries({ queryKey: communityKey(slug) })} /> : null}
         </ScrollView>
       )}
     </SafeAreaView>

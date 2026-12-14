@@ -17,7 +17,7 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
   const { t: tr } = useTranslation();
   const recaps = useRecaps(filter, 3);
   const items = flattenRecaps(recaps.data?.pages);
-  if (!recaps.data && !action) return null;
+  if (!recaps.data && !action && !empty) return null;
   if (recaps.data && !items.length && !empty && !action) return null;
   return (
     <View style={{ gap: t.space[3] }} testID="recaps-section">
@@ -38,7 +38,7 @@ export function RecapsSection({ filter, title, showActivity = true, empty, actio
  * participants, checked-in pass holders, the organiser) get "Share a recap",
  * which opens the composer in the app.
  */
-export function ActivityRecaps({ activityId, title }: { activityId: string; title?: string }) {
+export function ActivityRecaps({ activityId, title, empty }: { activityId: string; title?: string; empty?: string }) {
   const { t: tr } = useTranslation();
   const can = useQuery({ queryKey: ['recaps', 'eligibility', activityId], queryFn: () => api.recaps.eligibility(activityId) });
   const action = can.data?.canPost ? (
@@ -48,5 +48,5 @@ export function ActivityRecaps({ activityId, title }: { activityId: string; titl
       testID="recap-start"
     />
   ) : undefined;
-  return <RecapsSection filter={{ activity: activityId }} title={tr('recaps.title')} showActivity={false} action={action} />;
+  return <RecapsSection filter={{ activity: activityId }} title={tr('recaps.title')} showActivity={false} action={action} empty={empty} />;
 }
