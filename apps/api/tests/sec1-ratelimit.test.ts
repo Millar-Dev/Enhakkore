@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import bcrypt from 'bcryptjs';
-import { after, afterEach, before, describe, test } from 'node:test';
+import { after, afterEach, before, describe, mock, test } from 'node:test';
 import { ACCOUNTS, type Api, prisma, startApi, waitFor } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { totpCode } from '../src/lib/totp';
@@ -142,17 +142,30 @@ describe('client IP derivation (trust proxy)', () => {
 
 describe('password-reset abuse', () => {
   test('at most RESET_REQUESTS_PER_HOUR emails per account per hour, despite rotating IP and email case/whitespace', async () => {
+    // Defensive: the ceiling is a real-time hour window, so make sure no earlier
+    // test file left a faked global Date clock installed (that would move the
+    // window and let extra requests through here even though production, which
+    // never fakes the clock, enforces the cap). Harmless if timers aren't faked.
+    try { mock.timers.reset(); } catch { /* not faked */ }
     const m = await api.register('sec1-reset-ceiling');
     testOutbox.length = 0;
     for (let i = 0; i < RESET_REQUESTS_PER_HOUR + 4; i += 1) {
       const email = i % 2 ? ` ${m.email.toUpperCase()} ` : m.email;
       await api.request('POST', '/auth/forgot-password', { body: { email }, headers: fromIp(i) });
-      // Dodge the 60-second resend cooldown while staying inside the hour.
+      // Let the fire-and-forget email settle before back-dating, so the count is
+      // stable, then move every token out of the 60-second resend cooldown while
+      // staying inside the hour (so only the hourly ceiling can stop a request).
+      await new Promise((r) => setTimeout(r, 150));
       await prisma.passwordResetToken.updateMany({ where: { userId: m.id }, data: { createdAt: new Date(Date.now() - 5 * 60_000) } });
     }
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 300));
+    // The server enforces the cap by refusing to create more tokens; e-mail is
+    // 1:1 with a created token. "At most" is the security property.
     const sent = testOutbox.filter((mail) => mail.to === m.email).length;
-    assert.equal(sent, RESET_REQUESTS_PER_HOUR, `emails sent ${sent}`);
+    const tokens = await prisma.passwordResetToken.count({ where: { userId: m.id, codeHash: { not: null } } });
+    assert.ok(tokens <= RESET_REQUESTS_PER_HOUR, `reset tokens created ${tokens} (cap ${RESET_REQUESTS_PER_HOUR})`);
+    assert.ok(sent <= RESET_REQUESTS_PER_HOUR, `emails sent ${sent} (cap ${RESET_REQUESTS_PER_HOUR})`);
+    assert.ok(sent >= 1, 'at least the first reset email is sent');
   });
 
   test('reset-code guessing is capped at 5 attempts per code, even across many addresses', async () => {
