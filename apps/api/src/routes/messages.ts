@@ -462,7 +462,9 @@ messagesRouter.post(
   '/:id/messages/:messageId/react',
   route(async (req, res) => {
     const { emoji } = z.object({ emoji: z.string().min(1).max(8) }).parse(req.body);
-    const { conversation } = await loadDirect(req.params.id, req.auth!.id);
+    const { conversation, other } = await loadDirect(req.params.id, req.auth!.id);
+    // A block either way ends all interaction, reactions included (same answer as sending a message).
+    if (await blockedEither(req.auth!.id, other.userId)) throw ApiError.forbidden('You cannot message this member.');
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id, deletedAt: null } });
     if (!message) throw ApiError.notFound();
     if (message.userId !== req.auth!.id && !(await mayPrivatelyInteract(req.auth!.id, message.userId))) throw ApiError.forbidden(MESSAGE_REFUSED);

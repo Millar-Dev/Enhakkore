@@ -4,6 +4,7 @@ import { ENTRY_STATUSES, SESSION_STATUSES, localToUtc } from '@enhakkore/shared'
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
+import { recheckSubjectChatLive } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { declineMember, removeMember } from '../../services/communityMembership';
 import { notify, notifyMany } from '../../services/notifications';
@@ -165,6 +166,8 @@ ccExperiencesRouter.patch(
         body: before.teamName ? `Team ${before.teamName}` : `Reference ${before.reference}`,
         link: `/experiences/gaming/${before.tournament.slug}`,
       });
+      // Disqualified or withdrawn by staff: the team leaves the tournament's live chat now.
+      await recheckSubjectChatLive('TOURNAMENT', before.tournamentId, [before.captainId, ...before.members.map((member) => member.userId)]);
     }
     await audit(req, { action: 'update', entityType: 'tournaments', entityId: before.tournamentId, summary: `Entry ${before.reference} → ${entry.status}`, before: { status: before.status }, after: { status: entry.status } });
     res.json(entry);

@@ -28,6 +28,7 @@ import { toPublic, type Row } from '../services/resources/engine';
 import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public';
 import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
+import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { locationShown } from '../services/social';
@@ -680,13 +681,17 @@ experiencesMember.post(
   '/tournaments/:slug/withdraw',
   requireAuth,
   route(async (req, res) => {
-    const entry = await prisma.tournamentEntry.findFirst({ where: { tournament: { slug: req.params.slug }, captainId: req.auth!.id } });
+    const entry = await prisma.tournamentEntry.findFirst({ where: { tournament: { slug: req.params.slug }, captainId: req.auth!.id }, include: { members: { select: { userId: true } } } });
     if (entry) {
       await prisma.tournamentEntry.update({ where: { id: entry.id }, data: { status: 'WITHDRAWN' } });
+      // The whole team lost its place: off the tournament's live chat now, not at the next re-join.
+      await recheckSubjectChatLive('TOURNAMENT', entry.tournamentId, [entry.captainId, ...entry.members.map((m) => m.userId)]);
       return res.json({ withdrawn: true });
     }
+    const tournament = await prisma.tournament.findUnique({ where: { slug: req.params.slug }, select: { id: true } });
     const removed = await prisma.tournamentTeamMember.deleteMany({ where: { userId: req.auth!.id, entry: { tournament: { slug: req.params.slug } } } });
     if (removed.count === 0) throw ApiError.notFound('You are not registered for this tournament.');
+    if (tournament) await recheckSubjectChatLive('TOURNAMENT', tournament.id, [req.auth!.id]);
     res.json({ withdrawn: true });
   }),
 );
@@ -768,7 +773,12 @@ experiencesMember.post(
   '/sessions/:id/cancel',
   requireAuth,
   route(async (req, res) => {
-    await prisma.sessionRegistration.updateMany({ where: { sessionId: req.params.id, userId: req.auth!.id }, data: { status: 'CANCELLED' } });
+    const changed = await prisma.sessionRegistration.updateMany({ where: { sessionId: req.params.id, userId: req.auth!.id }, data: { status: 'CANCELLED' } });
+    if (changed.count > 0) {
+      // Their last registration may have been the only thing holding their place in the activity's chat.
+      const session = await prisma.activitySession.findUnique({ where: { id: req.params.id }, select: { activityId: true } });
+      if (session) await recheckSubjectChatLive('ACTIVITY', session.activityId, [req.auth!.id]);
+    }
     res.json({ registered: false });
   }),
 );

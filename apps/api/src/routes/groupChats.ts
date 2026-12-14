@@ -670,6 +670,19 @@ async function moderationTarget(req: { params: Record<string, string>; auth?: Au
   return { ...loaded, user, row, label, actorRuns, targetIsMember: target.isMember };
 }
 
+/** Whether a removal was placed by someone no higher than an appointed moderator, so a moderator may lift it. */
+async function moderatorMayLift(conversationId: string, bannedById: string | null, actorId: string, organiserUserId: string | null): Promise<boolean> {
+  if (!bannedById) return false;
+  if (bannedById === actorId) return true;
+  if (bannedById === organiserUserId) return false;
+  const [banner, bannerRow] = await Promise.all([
+    prisma.user.findUnique({ where: { id: bannedById }, select: { role: true } }),
+    prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId: bannedById } }, select: { role: true } }),
+  ]);
+  if (!banner || banner.role === 'ADMIN' || banner.role === 'STAFF') return false;
+  return bannerRow?.role === 'MODERATOR';
+}
+
 async function systemNotice(conversationId: string, actorId: string, body: string, organiserUserId: string | null) {
   const notice = await prisma.message.create({ data: { conversationId, userId: actorId, kind: 'SYSTEM', body }, include: { author: true } });
   broadcastMessage(conversationId, { ...toMessage(notice, organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1]);
@@ -684,6 +697,11 @@ groupChatsRouter.post(
     const now = new Date();
     if (restore) {
       if (!t.row?.bannedAt) return res.json({ removed: false });
+      // A moderator may only lift a removal made by a moderator (or themselves): a removal by the
+      // organiser, the team or with no recorded author (safety action) stays until they lift it.
+      if (!t.actorRuns && !(await moderatorMayLift(t.conversation.id, t.row.bannedById, req.auth!.id, t.info.organiserUserId))) {
+        throw ApiError.forbidden('The organiser removed this member. Only the organiser can let them back.');
+      }
       await prisma.conversationMember.update({ where: { id: t.row.id }, data: { bannedAt: null, bannedById: null, leftAt: t.targetIsMember ? null : t.row.leftAt } });
       await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: `Let ${t.label} back into the group chat for ${t.info.title}` });
       await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: 'You can take part in the group chat again.', link: `/account/chats/${t.conversation.id}` });
