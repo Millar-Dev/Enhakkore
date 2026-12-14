@@ -84,7 +84,10 @@ function policyIn(envOverrides: Record<string, string | undefined>, useTestHook 
     else childEnv[k] = v;
   }
   childEnv.JWT_SECRET = 'retest-only-secret-0123456789abcdef';
+  // Keep the child hermetic: a developer's apps/api/.env must not fill in the
+  // variables a case deliberately leaves unset (dotenv never overrides set ones).
   const code = `
+    require('dotenv').config = () => ({ parsed: {} });
     const p = require('./src/services/payments/policy');
     const { MockPaymentGateway } = require('./src/services/payments/mock');
     ${useTestHook ? 'p.setSimulatedPaymentsOverride(true);' : ''}
