@@ -7,6 +7,7 @@ import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { requireAdmin, requireAuth } from '../middleware/auth';
+import { disconnectUser } from '../realtime/socket';
 import { notify } from '../services/notifications';
 import { documentsOf, sendDocument } from './organizers';
 import { platformStats } from '../services/stats';
@@ -118,6 +119,7 @@ adminRouter.post(
       include: { organizer: { select: { id: true } } },
     });
 
+    if (input.status === 'SUSPENDED') await disconnectUser(user.id);
     // A suspended operator's listings come down with them.
     if (input.status === 'SUSPENDED' && user.organizer) {
       await prisma.organizer.update({
