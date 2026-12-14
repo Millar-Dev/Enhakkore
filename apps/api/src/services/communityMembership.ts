@@ -91,6 +91,13 @@ export async function canJoin(community: JoinTarget, userId: string, options: Jo
   }
 }
 
+/** Statuses a self-service join never overwrites (removed, banned, declined: see isBarred). */
+const BARRED_STATUSES = ['REMOVED', 'BANNED', 'DECLINED'];
+
+function isUniqueViolation(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: string }).code === 'P2002';
+}
+
 /**
  * Before creating or joining a group inside a community: the person must already be an ACTIVE
  * member of the community, or the community must be FREE (then they are added to it, as joining
@@ -109,21 +116,55 @@ export async function ensureParentAccess(parentId: string, userId: string, autoJ
   if (!autoJoinFree) return false;
   if (row?.status === 'PENDING') throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
   // FREE community: same as joining it. Only a missing or LEFT row becomes ACTIVE (a running mute is kept).
-  await prisma.communityMember.upsert({
-    where: { communityId_userId: { communityId: parent.id, userId } },
-    create: { communityId: parent.id, userId, status: 'ACTIVE' },
-    update: { status: 'ACTIVE', role: 'MEMBER', joinedAt: new Date(), message: null },
-  });
+  // Conditional (TOCTOU): only a missing or LEFT row (never ACTIVE, PENDING or barred), so a removal or request racing this never becomes ACTIVE.
+  const updated = await prisma.communityMember.updateMany({ where: { communityId: parent.id, userId, status: { notIn: ['ACTIVE', 'PENDING', ...BARRED_STATUSES] } }, data: { status: 'ACTIVE', role: 'MEMBER', joinedAt: new Date(), message: null } });
+  if (updated.count > 0) return true;
+  const now = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId } } });
+  if (now?.status === 'ACTIVE') return false;
+  if (now) {
+    if (isBarred(now)) refuse(now, parent.name);
+    throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
+  }
+  try {
+    await prisma.communityMember.create({ data: { communityId: parent.id, userId, status: 'ACTIVE' } });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    // Created by a parallel request: decide again from what is stored now.
+    const raced = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId } } });
+    if (raced?.status === 'ACTIVE') return false;
+    if (isBarred(raced)) refuse(raced, parent.name);
+    throw new ApiError(403, `Join ${parent.name} first. Its groups are for its members.`, 'join_parent_first');
+  }
   return true;
 }
 
-/** Sets a membership to ACTIVE/PENDING after canJoin said yes. Keeps a running mute; a returning leaver comes back as a plain member. */
-export async function saveJoin(communityId: string, userId: string, status: 'ACTIVE' | 'PENDING', message: string | null = null) {
-  return prisma.communityMember.upsert({
-    where: { communityId_userId: { communityId, userId } },
-    create: { communityId, userId, status, message },
-    update: { status, message, joinedAt: new Date() },
-  });
+/**
+ * Sets a membership to ACTIVE/PENDING after canJoin said yes. Keeps a running mute; a returning leaver comes back as a plain member.
+ * The write is conditional (TOCTOU): a removal, ban or decline that lands between the checks and this write is never undone,
+ * and the join is refused instead. Only `allowBarred` (an owner, an admin or the team taking someone back) overrides that.
+ */
+export async function saveJoin(communityId: string, userId: string, status: 'ACTIVE' | 'PENDING', message: string | null = null, options: { allowBarred?: boolean } = {}) {
+  const where = { communityId, userId, ...(options.allowBarred ? {} : { status: { notIn: BARRED_STATUSES } }) };
+  const data = { status, message, joinedAt: new Date() };
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const updated = await prisma.communityMember.updateMany({ where, data });
+    if (updated.count > 0) return prisma.communityMember.findUniqueOrThrow({ where: { communityId_userId: { communityId, userId } } });
+    const row = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId } } });
+    if (row && isBarred(row)) {
+      // Removed or declined since the checks ran: they stay out.
+      const community = await prisma.community.findUnique({ where: { id: communityId }, select: { name: true } });
+      refuse(row, community?.name ?? 'this community');
+    }
+    // A row created by a parallel request since the update: apply the same conditional update again.
+    if (row) continue;
+    try {
+      return await prisma.communityMember.create({ data: { communityId, userId, status, message } });
+    } catch (error) {
+      // Another request created the row first: go round once more and apply the same conditional update.
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+  throw ApiError.conflict('Please try again.');
 }
 
 async function leaveChat(communityId: string, userId: string) {

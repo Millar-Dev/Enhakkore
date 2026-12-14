@@ -5,7 +5,8 @@ import { decryptText } from '../../lib/crypto';
 import { readJsonSetting, writeJsonSetting } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission, changeAccountKeepingAnOwner } from '../../middleware/auth';
+import { assertCanActOn, assertPermission, assertRecentAuth, changeAccountKeepingAnOwner } from '../../middleware/auth';
+import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { notify, notifyMany } from '../../services/notifications';
 import { baseUrlOf, fileStorage } from '../../services/storage';
@@ -340,10 +341,19 @@ r8AdminRouter.post(
     }
     if (input.suspendUserId) {
       assertPermission(req, 'members.edit');
-      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId } });
+      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true } }, extraRoles: { select: { role: { select: { permissions: true } } } } } });
       if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
+      if (target.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
+      if (target.role === 'STAFF') {
+        // Same rule as the members page: team accounts only by someone who strictly out-ranks them, after re-authenticating.
+        assertPermission(req, 'staff.edit');
+        assertCanActOn(req, target);
+        await assertRecentAuth(req);
+      }
       await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } }));
       await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      // Like every other suspension path: open live connections close now, not at the next session re-check.
+      await disconnectUser(target.id);
     }
     await prisma.report.update({ where: { id: report.id }, data: { status: input.status, resolution: input.resolution, handledById: req.auth!.id } });
     if (report.reporterId) await notify({ userId: report.reporterId, type: 'SYSTEM_ALERT', title: 'Your report was reviewed', body: 'Thank you. The safety team reviewed your report and took the action they judged appropriate.', link: '/account/notifications', dedupeKey: `report-closed:${report.id}` });

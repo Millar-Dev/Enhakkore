@@ -594,6 +594,7 @@ xpMember.post(
     // In a group: adding to the group never opens its community by itself. They must already be in it,
     // the community must be FREE (as if they joined it), or the person adding must run the community too.
     let parentGrant = false;
+    let parentOverride = false;
     if (c.parentId) {
       const parent = await prisma.community.findUniqueOrThrow({ where: { id: c.parentId } });
       const theirParent = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: person.id } } });
@@ -603,10 +604,11 @@ xpMember.post(
         const freeOpen = parent.accessType === 'FREE' && !parent.isDemo && parent.status === 'PUBLISHED' && !isBarred(theirParent) && theirParent?.status !== 'PENDING';
         if (!runsParent && !freeOpen) throw new ApiError(403, `They need to join ${parent.name} first. Share its page with them.`, 'join_parent_first');
         parentGrant = true;
+        parentOverride = !!runsParent;
       }
     }
-    await saveJoin(c.id, person.id, 'ACTIVE');
-    if (parentGrant && c.parentId) await saveJoin(c.parentId, person.id, 'ACTIVE');
+    await saveJoin(c.id, person.id, 'ACTIVE', null, { allowBarred: canOverride });
+    if (parentGrant && c.parentId) await saveJoin(c.parentId, person.id, 'ACTIVE', null, { allowBarred: parentOverride });
     if (c.chatEnabled || c.kind === 'GROUP') await addToChat(c, person.id);
     await notify({ userId: person.id, type: 'ANNOUNCEMENT', title: `You were added to ${c.name}`, body: 'You can leave at any time.', link: `/experiences/communities/${c.slug}` });
     await audit(req, { action: 'COMMUNITY_ADD', entityType: 'Community', entityId: c.id, summary: `Added ${person.name} to ${c.name}` });

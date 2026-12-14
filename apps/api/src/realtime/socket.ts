@@ -209,6 +209,15 @@ function onConnection(socket: Socket) {
       ack?.({ ok: true });
       return;
     }
+    // Community chats: a member the community's admins muted cannot post, so sends no typing signal either.
+    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { subjectType: true, subjectId: true } });
+    if (conversation?.subjectType === 'COMMUNITY' && conversation.subjectId) {
+      const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: conversation.subjectId, userId } }, select: { mutedUntil: true } });
+      if (member?.mutedUntil && member.mutedUntil.getTime() > Date.now()) {
+        ack?.({ ok: false, error: 'silenced' });
+        return;
+      }
+    }
     // Group chats: people who blocked the typist (or whom the typist blocked) do not see it.
     const blocked = [...(await blockedSet(userId))].map(userRoom);
     const target = blocked.length ? socket.to(name).except(blocked) : socket.to(name);
@@ -319,6 +328,31 @@ export async function removeFromConversation(conversationId: string, userId: str
   if (!io) return;
   const sockets = await io.in(room(conversationId)).fetchSockets();
   for (const socket of sockets) if (socket.data.userId === userId) socket.leave(room(conversationId));
+}
+
+/**
+ * Someone lost their place in what a subject chat belongs to (withdrew from a tournament, cancelled
+ * their last session, was disqualified...): re-runs the conversation:join checks for each of their
+ * live sockets in that chat and takes the ones that no longer pass off the channel at once. People who
+ * keep access another way (organiser, staff, another registration) stay connected. Never throws.
+ */
+export async function recheckSubjectChatLive(subjectType: string, subjectId: string, userIds: (string | null | undefined)[]): Promise<void> {
+  try {
+    if (!io) return;
+    const ids = new Set(userIds.filter((id): id is string => !!id));
+    if (ids.size === 0) return;
+    const conversation = await prisma.conversation.findUnique({
+      where: { subjectType_subjectId: { subjectType, subjectId } },
+      select: { id: true, kind: true, tripDateId: true, subjectType: true, subjectId: true },
+    });
+    if (!conversation) return;
+    const name = room(conversation.id);
+    for (const socket of localSocketsOf((s) => ids.has(s.data.userId) && s.rooms.has(name))) {
+      if (!(await stillHasPlace(socket, conversation.id, conversation))) await removeFromConversation(conversation.id, socket.data.userId);
+    }
+  } catch (error) {
+    logRealtimeError('recheckSubjectChatLive', error);
+  }
 }
 
 function room(conversationId: string): string {
