@@ -1,16 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Share, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
+import { resolveImage } from '@/core/images';
 import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { extraDescription, tripLength, leadPrice, money, stageLabel, tripDates, tripWhatsApp, upcomingDepartures, useSite, useTrip } from './data';
+import { TripCover } from './TripCover';
 
 /**
  * One trip, as on the website's trip page: photos, the key facts, then
@@ -60,7 +61,7 @@ export function TripScreen({ slug }: { slug: string }) {
 
   const upcoming = upcomingDepartures(trip.departures);
   const next = upcoming[0];
-  const photos = [trip.heroImage, ...trip.galleryItems.map((g) => g.src)].filter((src, i, all) => !!src && all.indexOf(src) === i);
+  const photos = [trip.heroImage, ...trip.galleryItems.map((g) => g.src)].map(resolveImage).filter((src, i, all): src is string => !!src && all.indexOf(src) === i);
   const wa = tripWhatsApp(site.data, trip.title);
   const stage = stageLabel(trip.stage);
   const length = tripLength(tr, trip.durationDays, trip.durationNights);
@@ -95,7 +96,11 @@ export function TripScreen({ slug }: { slug: string }) {
               pagingEnabled
               showsHorizontalScrollIndicator={false}
               onMomentumScrollEnd={(e) => setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
-              renderItem={({ item }) => <Image source={{ uri: item }} style={{ width, height: width * 0.66 }} contentFit="cover" transition={150} accessibilityLabel={trip.title} />}
+              renderItem={({ item }) => (
+                <View style={{ width, height: width * 0.66 }}>
+                  <TripCover uri={item} slug={trip.slug} label={trip.destinationLabel} accessibilityLabel={trip.title} />
+                </View>
+              )}
             />
           ) : null}
           <SafeAreaView edges={['top']} style={{ position: 'absolute', left: 0, right: 0, top: 0, flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: t.space[4], paddingTop: t.space[2] }}>
