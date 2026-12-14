@@ -1,4 +1,3 @@
-import bcrypt from 'bcryptjs';
 import { hashPassword } from '../lib/passwords';
 import { Router } from 'express';
 import { actionLimiter } from '../middleware/rateLimits';
@@ -12,6 +11,7 @@ import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
+import { canJoin, ensureParentAccess, saveJoin } from '../services/communityMembership';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { expandQuery, scoreText } from '../services/semantic';
 
@@ -192,34 +192,21 @@ groupsMember.post(
     const key = { communityId_userId: { communityId: group.id, userId: req.auth!.id } };
     const existing = await prisma.communityMember.findUnique({ where: key });
     if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(group, req.auth!.id) });
-    if (existing?.status === 'DECLINED' && existing.message === 'REMOVED') throw ApiError.forbidden('You were removed from this group and cannot rejoin.');
-
-    if (group.accessType === 'PAID') throw ApiError.badRequest('This is a paid community. Use the membership request on its page.');
-    if (group.accessType === 'APPROVAL') {
-      if (existing?.status === 'PENDING') return res.json({ joined: false, status: 'PENDING', message: 'Your request is with the group admins.' });
-      await prisma.communityMember.upsert({ where: key, create: { communityId: group.id, userId: req.auth!.id, status: 'PENDING', message: input.message || null }, update: { status: 'PENDING', message: input.message || null, joinedAt: new Date() } });
+    if (group.accessType === 'APPROVAL' && existing?.status === 'PENDING') return res.json({ joined: false, status: 'PENDING', message: 'Your request is with the group admins.' });
+    // A group inside a community that is not FREE is only for that community's ACTIVE members
+    // (checked before an invitation is used up). Joining here never adds anyone to the community.
+    if (group.parentId) await ensureParentAccess(group.parentId, req.auth!.id, false);
+    // The one join rule (services/communityMembership): removed/declined stay out, private needs a valid
+    // invitation or the password, APPROVAL is a request, PAID goes through the membership request.
+    const decision = await canJoin(group, req.auth!.id, { invite: input.invite, password: input.password, paidRequests: false }, existing);
+    if (decision.status === 'PENDING') {
+      await saveJoin(group.id, req.auth!.id, 'PENDING', input.message || null);
       const admins = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, select: { userId: true } });
       await notifyMany(admins.map((a) => a.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `Join request · ${group.name}`, body: `${req.auth!.name} would like to join.`, link: `/experiences/communities/${group.slug}?requests=1` });
       return res.json({ joined: false, status: 'PENDING', message: 'Request sent. You will be notified when an admin accepts it.' });
     }
-    let via: 'PUBLIC' | 'INVITE' | 'PASSWORD' = 'PUBLIC';
-    if (group.accessType === 'PRIVATE') {
-      if (input.invite) {
-        const invite = await prisma.communityInvite.findUnique({ where: { tokenHash: sha256(input.invite) } });
-        const valid = invite && invite.communityId === group.id && !invite.revokedAt && (!invite.expiresAt || invite.expiresAt > new Date()) && (invite.maxUses === null || invite.uses < invite.maxUses);
-        if (!valid) throw ApiError.forbidden('This invitation link is no longer valid. Ask the group for a new one.');
-        // Count the use atomically, so a limited link cannot be over-used.
-        const used = await prisma.communityInvite.updateMany({ where: { id: invite!.id, ...(invite!.maxUses !== null ? { uses: { lt: invite!.maxUses } } : {}) }, data: { uses: { increment: 1 } } });
-        if (used.count === 0) throw ApiError.forbidden('This invitation link has been used up. Ask the group for a new one.');
-        via = 'INVITE';
-      } else if (input.password) {
-        if (!group.passwordHash || !(await bcrypt.compare(input.password, group.passwordHash))) throw ApiError.forbidden('That password is not right.');
-        via = 'PASSWORD';
-      } else {
-        throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
-      }
-    }
-    await prisma.communityMember.upsert({ where: key, create: { communityId: group.id, userId: req.auth!.id, status: 'ACTIVE' }, update: { status: 'ACTIVE', joinedAt: new Date(), message: null } });
+    const via = decision.via;
+    await saveJoin(group.id, req.auth!.id, 'ACTIVE');
     const chatId = await addToChat(group, req.auth!.id);
     await recordActivity({ userId: req.auth!.id, action: group.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : group.kind === 'GROUP' ? 'JOINED_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${group.name}`, link: `/experiences/communities/${group.slug}`, subjectType: 'COMMUNITY', subjectId: group.id });
     res.json({ joined: true, status: 'ACTIVE', via, chatId });

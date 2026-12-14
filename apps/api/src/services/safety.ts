@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import sharp from 'sharp';
 import { prisma } from '../lib/prisma';
 import { notify, notifyStaff } from './notifications';
+import { removeMember } from './communityMembership';
 
 /**
  * Sexual content is not allowed in communities and groups.
@@ -81,7 +82,11 @@ export async function strike(input: { userId: string; conversationId: string; re
     const conv = await prisma.conversation.findUnique({ where: { id: input.conversationId } });
     // Communities handle it through membership (below); activity and event chats remember the removal.
     if (conv?.subjectType !== 'COMMUNITY') await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, bannedAt: null }, data: { bannedAt: at } });
-    if (conv?.subjectType === 'COMMUNITY' && conv.subjectId) await prisma.communityMember.deleteMany({ where: { communityId: conv.subjectId, userId: input.userId, role: { notIn: ['OWNER'] } } });
+    // Kept as REMOVED so rejoining does not undo it (the owner account is never removed).
+    if (conv?.subjectType === 'COMMUNITY' && conv.subjectId) {
+      const community = await prisma.community.findUnique({ where: { id: conv.subjectId }, select: { id: true, parentId: true } });
+      if (community) await removeMember(community, input.userId).catch(() => undefined);
+    }
     await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: 'Member removed by the safety filter', body: `Three sexual-content strikes in 30 days in ${input.title}.`, link: '/admin/moderation' });
   }
   return recent;

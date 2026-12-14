@@ -24,6 +24,7 @@ import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } 
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 import { discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
+import { canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
  * Experiences, restructured: six categories, one shared discovery engine,
@@ -400,17 +401,15 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' } });
     if (!c) throw ApiError.notFound('That community is not listed.');
     if (c.isDemo) throw ApiError.conflict('This community cannot be joined.');
-    if (c.accessType === 'PRIVATE') throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
     const uid = req.auth!.id;
-    // Joining a group also makes you a member of its community (never the other way round).
-    if (c.parentId) {
-      const parent = await prisma.community.findUnique({ where: { id: c.parentId } });
-      if (parent) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: parent.id, userId: uid } }, create: { communityId: parent.id, userId: uid, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
-    }
-    const status = c.accessType === 'APPROVAL' || c.accessType === 'PAID' ? 'PENDING' : 'ACTIVE';
     const existing = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: uid } } });
     if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(c, uid) });
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: uid } }, create: { communityId: c.id, userId: uid, status }, update: { status, joinedAt: new Date() } });
+    // One rule for every join path: removed/declined people stay out; private needs an invitation (see /community/groups/:slug/join).
+    const { status } = await canJoin(c, uid, {}, existing);
+    // A group inside a community that is not FREE is only for that community's ACTIVE members.
+    // In a FREE community, joining one of its groups also joins the community (never the other way round).
+    if (c.parentId) await ensureParentAccess(c.parentId, uid);
+    await saveJoin(c.id, uid, status);
     if (status === 'PENDING') {
       const admins = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, select: { userId: true } });
       await notifyMany(admins.map((a) => a.userId), { type: 'INVITATION', title: `Request to join ${c.name}`, body: `${req.auth!.name} asked to join.`, link: `/experiences/communities/${c.slug}` });
@@ -431,11 +430,8 @@ xpMember.post(
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
     if (me?.role === 'OWNER') throw ApiError.conflict('The owner account cannot leave its own community.');
-    await prisma.communityMember.deleteMany({ where: { communityId: c.id, userId: req.auth!.id } });
-    // Leaving a community also leaves its groups.
-    if (!c.parentId) await prisma.communityMember.deleteMany({ where: { userId: req.auth!.id, community: { parentId: c.id }, role: { not: 'OWNER' } } });
-    const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
-    if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: req.auth!.id, leftAt: null }, data: { leftAt: new Date() } });
+    // Leaving a community also leaves its groups. A removal or a running mute is never erased by leaving.
+    await leaveCommunity(c, req.auth!.id);
     res.json({ joined: false });
   }),
 );
@@ -471,6 +467,14 @@ xpMember.post(
     const uid = req.auth!.id;
     const user = await prisma.user.findUnique({ where: { id: uid }, select: { status: true } });
     if (user?.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot create groups right now.');
+    // Only members can start a group inside a community that is not FREE (and nobody removed or declined).
+    // Checked before anything is created; a FREE community is joined as if directly.
+    const parentRow = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: uid } } });
+    if (parentRow?.status !== 'ACTIVE') {
+      if (isBarred(parentRow)) await canJoin(parent, uid, {}, parentRow);
+      if (parent.accessType !== 'FREE') throw new ApiError(403, `Join ${parent.name} first. Its groups are started by its members.`, 'join_parent_first');
+      if (parentRow?.status === 'PENDING') throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
+    }
     if ((await prisma.community.count({ where: { kind: 'GROUP', createdById: uid, createdAt: { gt: new Date(Date.now() - 86_400_000) } } })) >= 5) throw ApiError.conflict('You have created several groups today. Try again tomorrow.');
     if (await prisma.community.findFirst({ where: { parentId: parent.id, name: textContains(input.name), status: { not: 'ARCHIVED' } } })) throw ApiError.conflict('A group with that name already exists in this community. Join it instead.');
     let slug = slugify(`${input.name}`) || `group-${shortCode(4).toLowerCase()}`;
@@ -486,8 +490,8 @@ xpMember.post(
         members: { create: { userId: uid, role: 'ADMIN', status: 'ACTIVE' } },
       },
     });
-    // The creator is also in the community, and in the group's chat.
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: parent.id, userId: uid } }, create: { communityId: parent.id, userId: uid, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
+    // The creator is also in the community (FREE communities only; checked above), and in the group's chat.
+    await ensureParentAccess(parent.id, uid);
     await addToChat(group, uid);
     await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `New group in ${parent.name}: ${group.name}`, body: 'Created by a member. It is live; moderate it if needed.', link: `/experiences/communities/${group.slug}` });
     res.status(201).json({ slug: group.slug, href: `/experiences/communities/${group.slug}` });
@@ -540,11 +544,11 @@ xpMember.post(
     if (!allowed && c.kind === 'COMMUNITY' && myRole === 'ADMIN') allowed = input.role !== 'ADMIN' && target.role !== 'ADMIN';
     if (!allowed && myRole === 'MODERATOR') allowed = input.role === 'REMOVE' && target.role === 'MEMBER';
     if (!allowed) throw ApiError.forbidden(c.kind === 'GROUP' ? 'Only the group admin, the community admins or Enhakkore can do that.' : 'Only Enhakkore can appoint or remove community admins.');
+    // Someone removed or no longer in it only gets a role back through being let in again.
+    if (input.role !== 'REMOVE' && target.status !== 'ACTIVE') throw ApiError.conflict('That person is not an active member.');
     if (input.role === 'REMOVE') {
-      await prisma.communityMember.delete({ where: { id: target.id } });
-      // Removed from the community or group's chat too (history stays).
-      const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
-      if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: input.userId, leftAt: null }, data: { leftAt: new Date() } });
+      // Kept as REMOVED so no join path lets them back in; off the chat at once (history stays).
+      await removeMember(c, input.userId);
       await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: `You were removed from ${c.name}`, body: '', link: `/experiences/communities/${c.slug}` });
     }
     else await prisma.communityMember.update({ where: { id: target.id }, data: { role: input.role } });
@@ -566,7 +570,8 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
+    const actorStaff = await staffIn(req.auth, c);
+    if (!actorStaff && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
     const person = await prisma.user.findFirst({ where: { username: username.replace(/^@/, '').toLowerCase(), status: 'ACTIVE' }, select: { id: true, name: true } });
     if (!person) throw ApiError.notFound('No member has that username.');
     const blocked = await prisma.block.findFirst({ where: { OR: [{ blockerId: person.id, blockedId: req.auth!.id }, { blockerId: req.auth!.id, blockedId: person.id }] } }).catch(() => null);
@@ -574,9 +579,26 @@ xpMember.post(
     // Age safety: adding someone without their consent puts both in one chat, which in a small group is
     // private contact. Only within the same age category; anyone else can join through the group's page.
     if (!(await staffIn(req.auth, c)) && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.forbidden('You cannot add this member. Share the group link so they can join themselves.');
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: person.id } }, create: { communityId: c.id, userId: person.id, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
-    // In a group, they are also in its community.
-    if (c.parentId) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.parentId, userId: person.id } }, create: { communityId: c.parentId, userId: person.id, status: 'ACTIVE' }, update: {} });
+    // Only the owner, an admin or the team can take back someone who was removed or declined (not a moderator).
+    const canOverride = actorStaff || (me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role));
+    const theirs = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: person.id } } });
+    if (isBarred(theirs) && !canOverride) throw ApiError.forbidden(isRemoved(theirs) ? 'This member was removed. Only an admin can add them back.' : 'This member’s request was declined. Only an admin can add them.');
+    // In a group: adding to the group never opens its community by itself. They must already be in it,
+    // the community must be FREE (as if they joined it), or the person adding must run the community too.
+    let parentGrant = false;
+    if (c.parentId) {
+      const parent = await prisma.community.findUniqueOrThrow({ where: { id: c.parentId } });
+      const theirParent = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: person.id } } });
+      if (theirParent?.status !== 'ACTIVE') {
+        const myParent = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: req.auth!.id } } });
+        const runsParent = (await staffIn(req.auth, parent)) || (myParent?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(myParent.role));
+        const freeOpen = parent.accessType === 'FREE' && !parent.isDemo && parent.status === 'PUBLISHED' && !isBarred(theirParent) && theirParent?.status !== 'PENDING';
+        if (!runsParent && !freeOpen) throw new ApiError(403, `They need to join ${parent.name} first. Share its page with them.`, 'join_parent_first');
+        parentGrant = true;
+      }
+    }
+    await saveJoin(c.id, person.id, 'ACTIVE');
+    if (parentGrant && c.parentId) await saveJoin(c.parentId, person.id, 'ACTIVE');
     if (c.chatEnabled || c.kind === 'GROUP') await addToChat(c, person.id);
     await notify({ userId: person.id, type: 'ANNOUNCEMENT', title: `You were added to ${c.name}`, body: 'You can leave at any time.', link: `/experiences/communities/${c.slug}` });
     await audit(req, { action: 'COMMUNITY_ADD', entityType: 'Community', entityId: c.id, summary: `Added ${person.name} to ${c.name}` });
