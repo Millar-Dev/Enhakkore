@@ -51,6 +51,12 @@ appId: com.enhakkore.app
       visible: ".*isn.t responding.*"
     commands:
       - tapOn: "Wait"
+# Pressing Enter above leaves Android in keyboard mode, which draws a focus box
+# on the first tab. One tap on the tab already open puts it back in touch mode,
+# so the screenshots show what someone using the phone sees.
+- tapOn:
+    id: "tab-index"
+    optional: true
 - openLink: "enhakkore://travel"
 - extendedWaitUntil:
     visible: "Arusha Escape"
