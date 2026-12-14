@@ -1,6 +1,9 @@
 import { appRouteFor, isEnhakkoreUrl, linkAction } from '@enhakkore/shared';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import { ACCOUNT_ROUTES } from './areas/account';
+import { GAMING_ROUTES } from './areas/gaming';
+import { LISTINGS_ROUTES } from './areas/listings';
 
 /**
  * Links (A7). Website addresses come in from iOS/Android (universal links /
@@ -11,7 +14,7 @@ import * as WebBrowser from 'expo-web-browser';
  * Add a pattern here when its screen is built. Until then, its address opens
  * in the in-app browser, so a link never lands on a blank screen.
  */
-export const READY_ROUTES: readonly string[] = ['/', '/experiences', '/chats', '/travel', '/impact', '/predictions', '/nearby', '/me', '/chats/direct/:id', '/chats/group/:id', '/experiences/places/:slug', '/travel/:slug', '/travel/:slug/apply', '/impact/:slug', '/communities/:slug', '/communities/:slug/manage', '/activities/:slug', '/events/:slug', '/members/:username', '/recaps/new', '/recaps/:id', '/study-groups', '/nia', '/nia/history', '/study-groups/:slug', '/predictions/match/:id', '/account/notifications', '/account/profile', '/account/settings', '/account/friends', '/account/trips', '/account/reservations', '/account/requests', '/account/passes', '/account/passes/:reference', '/account/applications/:reference', '/account/scanner', '/gaming', '/gaming/communities', '/gaming/games/:slug', '/legal', '/legal/:doc', '/account/delete', '/host', '/voting/:slug'];
+export const READY_ROUTES: readonly string[] = ['/', '/experiences', '/chats', '/travel', '/impact', '/predictions', '/nearby', '/me', '/chats/direct/:id', '/chats/group/:id', '/experiences/places/:slug', '/travel/:slug', '/travel/:slug/apply', '/impact/:slug', '/communities/:slug', '/communities/:slug/manage', '/activities/:slug', '/events/:slug', '/members/:username', '/recaps/new', '/recaps/:id', '/study-groups', '/nia', '/nia/history', '/study-groups/:slug', '/predictions/match/:id', '/account/notifications', '/account/profile', '/account/settings', '/account/friends', '/account/trips', '/account/reservations', '/account/requests', '/account/passes', '/account/passes/:reference', '/account/applications/:reference', '/account/scanner', '/gaming', '/gaming/communities', '/gaming/games/:slug', '/legal', '/legal/:doc', '/account/delete', '/host', '/voting/:slug', ...ACCOUNT_ROUTES, ...GAMING_ROUTES, ...LISTINGS_ROUTES];
 
 function matches(pattern: string, path: string): boolean {
   const want = pattern.split('/').filter(Boolean);
