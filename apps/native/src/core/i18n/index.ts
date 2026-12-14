@@ -3,6 +3,12 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import en from './locales/en.json';
 import sw from './locales/sw.json';
+import accountEn from './locales/areas/account.en.json';
+import accountSw from './locales/areas/account.sw.json';
+import gamingEn from './locales/areas/gaming.en.json';
+import gamingSw from './locales/areas/gaming.sw.json';
+import listingsEn from './locales/areas/listings.en.json';
+import listingsSw from './locales/areas/listings.sw.json';
 
 /**
  * The app's languages.
@@ -17,7 +23,22 @@ import sw from './locales/sw.json';
  * Adding a language: add it to APP_LANGUAGES, add `locales/<code>.json` (start
  * by copying en.json), and register it in RESOURCES. Nothing else changes.
  */
-const RESOURCES: Record<string, Record<string, unknown>> = { en, sw };
+type Tree = Record<string, unknown>;
+/** Area files (locales/areas) add keys to the main file; a key in both keeps the area's text. */
+function merge(base: Tree, ...extra: Tree[]): Tree {
+  const out: Tree = { ...base };
+  for (const part of extra) {
+    for (const [key, value] of Object.entries(part)) {
+      const prev = out[key];
+      out[key] = prev && typeof prev === 'object' && value && typeof value === 'object' ? merge(prev as Tree, value as Tree) : value;
+    }
+  }
+  return out;
+}
+const RESOURCES: Record<string, Tree> = {
+  en: merge(en, accountEn, gamingEn, listingsEn),
+  sw: merge(sw, accountSw, gamingSw, listingsSw),
+};
 
 /** Languages a member can pick in this app, English first. */
 export const LANGUAGES: readonly LanguageInfo[] = APP_LANGUAGES.filter((l) => RESOURCES[l.code]);
