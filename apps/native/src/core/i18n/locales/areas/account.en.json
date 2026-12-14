@@ -1,1 +1,474 @@
-{}
+{
+  "me": {
+    "items": {
+      "hosting": {
+        "label": "Hosting dashboard",
+        "body": "Requests, participants and everything you host."
+      },
+      "help": {
+        "label": "Help & support",
+        "body": "Questions, WhatsApp support and a message to the team."
+      },
+      "editProfile": {
+        "label": "Edit profile",
+        "body": "Photo, cover, name, username, interests and more."
+      }
+    }
+  },
+  "settings": {
+    "passwordBody": "Change your password here. Your other devices are signed out; this phone stays signed in.",
+    "profilePrivacy": "Who sees your profile details: Privacy settings"
+  },
+  "acct": {
+    "status": {
+      "DRAFT": "Draft",
+      "PUBLISHED": "Published",
+      "FULL": "Full",
+      "PAUSED": "Paused",
+      "PENDING_REVIEW": "Pending review",
+      "CHANGES_REQUESTED": "Changes requested",
+      "REJECTED": "Rejected",
+      "CANCELLED": "Cancelled",
+      "COMPLETED": "Completed",
+      "ARCHIVED": "Archived",
+      "SUSPENDED": "Suspended",
+      "ACTIVE": "Active",
+      "REQUESTED": "Requested",
+      "APPROVED": "Approved",
+      "WAITLIST": "Waitlist",
+      "DECLINED": "Declined",
+      "REGISTERED": "Registered",
+      "CONFIRMED": "Confirmed",
+      "PENDING_PAYMENT": "Awaiting payment",
+      "VALID": "Valid",
+      "CHECKED_IN": "Checked in",
+      "EXPIRED": "Expired",
+      "SUBMITTED": "Submitted",
+      "UNDER_REVIEW": "Under review",
+      "MORE_INFO": "More information needed",
+      "NEW": "New",
+      "IN_PROGRESS": "In progress",
+      "CLOSED": "Closed",
+      "OPEN": "Open",
+      "PENDING": "Pending"
+    },
+    "payments": {
+      "tab": {
+        "due": "To complete",
+        "paid": "Paid"
+      },
+      "note": "A payment shows as paid only after Enhakkore has verified the money arrived. Sending a receipt does not mark it paid by itself.",
+      "none": "No payment records yet.",
+      "nothingDue": "Nothing left to pay.",
+      "myTrips": "My trips",
+      "due": "Due {{date}}",
+      "totalOutstanding": "Total outstanding {{amount}}",
+      "ref": "Ref {{ref}}",
+      "payOrReceipt": "Pay or send a receipt",
+      "seeReceipts": "See receipt status",
+      "kind": {
+        "depositDue": "Deposit due",
+        "balanceDue": "Balance due"
+      },
+      "paidKind": {
+        "Depositpayment": "Deposit payment",
+        "Depositandbalance": "Deposit and balance",
+        "Balancepayment": "Balance payment",
+        "Payment": "Payment"
+      },
+      "state": {
+        "underVerification": "Receipt under verification",
+        "awaiting": "Awaiting payment",
+        "refunded": "Refunded",
+        "verified": "Paid · verified",
+        "other": "Pending"
+      }
+    },
+    "saved": {
+      "empty": "Your saved places and experiences will appear here. Tap the heart on anything you like.",
+      "discover": "Discover",
+      "emptyList": "Nothing saved here yet.",
+      "everything": "Everything",
+      "unsorted": "Not in a list",
+      "count_one": "{{count}} saved",
+      "count_other": "{{count}} saved",
+      "rename": "Rename wishlist",
+      "delete": "Delete",
+      "deleteTitle": "Delete this wishlist?",
+      "deleteBody_one": "“{{name}}” and the {{count}} item saved in it will be removed.",
+      "deleteBody_other": "“{{name}}” and the {{count}} items saved in it will be removed.",
+      "remove": "Remove {{title}} from your wishlist",
+      "notInApp": "Coming to the app",
+      "tab": {
+        "ALL": "All",
+        "TRIP": "Trips",
+        "PLACE": "Places",
+        "EVENT": "Events",
+        "ACTIVITY": "Activities"
+      },
+      "kind": {
+        "TRIP": "Trip",
+        "PLACE": "Place",
+        "EXPERIENCE": "Experience",
+        "EVENT": "Event",
+        "ACTIVITY": "Activity",
+        "COUNTRY": "Destination",
+        "CITY": "Destination",
+        "COMMUNITY": "Community"
+      }
+    },
+    "experiences": {
+      "tab": {
+        "upcoming": "Upcoming",
+        "past": "Past",
+        "groups": "Teams & groups",
+        "hosting": "I organise"
+      },
+      "kind": {
+        "Activity": "Activity",
+        "Session": "Session",
+        "Event": "Event",
+        "Gaming": "Gaming"
+      },
+      "noneUpcoming": "Nothing booked yet.",
+      "nonePast": "Nothing yet.",
+      "find": "Find something to do",
+      "teams": "Teams & squads",
+      "noTeams": "No teams yet.",
+      "gaming": "See gaming tournaments",
+      "team": "Team",
+      "captain": "You are the captain",
+      "member": "Member",
+      "teamCode": "Team code: {{code}}",
+      "communities": "My communities",
+      "noCommunities": "None yet.",
+      "findCommunity": "Find a community",
+      "openHosting": "Open the hosting dashboard",
+      "published": "My published activities",
+      "nonePublished": "Nothing published yet.",
+      "publish": "Publish an activity",
+      "plans": "My event plans",
+      "nonePlans": "No event plans.",
+      "saved_one": "Saved items ({{count}})",
+      "saved_other": "Saved items ({{count}})"
+    },
+    "hosting": {
+      "title": "Host & organise",
+      "hero": "Turn your ideas into real experiences",
+      "heroBody": "Create, manage and grow your activities, events, trips, groups and communities.",
+      "create": "Create new",
+      "live": "Live now",
+      "waiting": "Waiting for you",
+      "participants": "Participants",
+      "checkedIn": "Checked in",
+      "scanner": "Scanner",
+      "requestsTile": "Requests",
+      "new": "New",
+      "verification": "Organiser verification: {{status}}",
+      "tab": {
+        "requests": "Requests",
+        "activities": "Activities",
+        "events": "Events",
+        "trips": "Trips",
+        "gaming": "Gaming",
+        "groups": "Groups"
+      },
+      "noRequests": "No one is waiting for an answer.",
+      "noActivities": "Nothing yet. Tap Create new to publish your first activity.",
+      "noDate": "No date",
+      "next": "Next: ",
+      "going": "{{count}}{{capacity}} going",
+      "waitingCount": "{{count}} waiting",
+      "registered_one": "{{count}} registered",
+      "registered_other": "{{count}} registered",
+      "bookings_one": "{{count}} booking",
+      "bookings_other": "{{count}} bookings",
+      "entries_one": "{{count}} entry",
+      "entries_other": "{{count}} entries",
+      "players_one": "{{count}} player",
+      "players_other": "{{count}} players",
+      "members_one": "{{count}} member",
+      "members_other": "{{count}} members",
+      "manage": "Manage this activity",
+      "gamingKind": {
+        "tournament": "Tournament",
+        "session": "Gaming session"
+      },
+      "groupKind": {
+        "community": "Community",
+        "group": "Group",
+        "study": "Study group"
+      },
+      "role": {
+        "OWNER": "Owner",
+        "ADMIN": "Admin",
+        "MODERATOR": "Moderator"
+      }
+    },
+    "manage": {
+      "title": "Manage",
+      "eventTitle": "Manage event",
+      "tab": {
+        "overview": "Overview",
+        "sessions": "Dates",
+        "people": "Participants"
+      },
+      "tile": {
+        "people": "Participants",
+        "checkIn": "Check-in",
+        "announce": "Announce",
+        "edit": "Edit",
+        "schedule": "Dates",
+        "export": "Export",
+        "chat": "Group chat",
+        "page": "Event page"
+      },
+      "action": {
+        "publish": "Publish",
+        "unpublish": "Unpublish",
+        "pause": "Pause",
+        "resume": "Resume",
+        "complete": "Mark completed",
+        "cancel": "Cancel activity",
+        "cancelDraft": "Delete draft",
+        "cancelReview": "Withdraw"
+      },
+      "confirm": {
+        "publish": "Publish it now?",
+        "unpublish": "Take it off Discover and back to a draft?",
+        "pause": "Pause it for now? Everyone taking part is told.",
+        "resume": "Put it back on?",
+        "complete": "Mark it as completed? Registration closes.",
+        "cancel": "Cancel it? Everyone registered is told and passes stop working."
+      },
+      "done": {
+        "publish": "Done. It is published, or sent to the Enhakkore team for a check first.",
+        "unpublish": "Unpublished. It is a draft again.",
+        "pause": "Paused. Everyone taking part was told.",
+        "resume": "It is back on.",
+        "complete": "Marked as completed.",
+        "cancel": "Cancelled. Everyone registered was told."
+      },
+      "reason": "Message for participants (optional)",
+      "viewPage": "View public page",
+      "waiting_one": "{{count}} person is waiting for your answer",
+      "waiting_other": "{{count}} people are waiting for your answer",
+      "joinMode": "When someone taps Join",
+      "join": {
+        "INSTANT": "Accept automatically",
+        "APPROVAL": "I approve each person"
+      },
+      "joinSaved": {
+        "INSTANT": "Saved. People who tap Join are in at once.",
+        "APPROVAL": "Saved. You will approve each person."
+      },
+      "chat": "Group chat for participants",
+      "chatHint": "People who join land in the activity's chat.",
+      "chatOn": "Group chat is on.",
+      "chatOff": "Group chat is off.",
+      "openChat": "Open the group chat",
+      "meetingPoint": "Meeting place",
+      "schedule": {
+        "RECURRING": "Recurring",
+        "ONGOING": "Ongoing"
+      },
+      "oneTime": "One-time activity on {{when}}. Add a date below to turn it into a series.",
+      "ongoing": "Ongoing — no fixed dates. Add a date if you want people to register for a specific meeting.",
+      "sessionCounts": "{{registered}}{{capacity}} registered · {{attended}} attended",
+      "session": {
+        "SCHEDULED": "Scheduled",
+        "CHANGED": "Changed",
+        "CANCELLED": "Cancelled",
+        "COMPLETED": "Completed"
+      },
+      "cancelDate": "Cancel this date only",
+      "cancelDateBody": "Only this date is cancelled. The other dates go ahead, and the people registered for it are told.",
+      "dateCancelled": "That date is cancelled. The people registered were told.",
+      "addDate": "Add a date",
+      "add": "Add",
+      "day": "Day",
+      "time": "Start time",
+      "dateAdded": "Date added.",
+      "requests": "Requests and participants",
+      "noRequests": "No one has asked to join yet.",
+      "decision": {
+        "APPROVED": "Approve",
+        "WAITLIST": "Waitlist",
+        "DECLINED": "Decline"
+      },
+      "decided": {
+        "APPROVED": "{{name}} approved.",
+        "WAITLIST": "{{name}} moved to the waitlist.",
+        "DECLINED": "{{name}} declined."
+      },
+      "checkedIn": "checked in",
+      "attended": "attended",
+      "markAttended": "Mark attended",
+      "attendedTick": "✓ Attended",
+      "markedAttended": "{{name}} marked as attended.",
+      "attendanceRemoved": "Attendance removed.",
+      "perDate": "Registered per date — attendance",
+      "checkIn": "Check in",
+      "checkedInName": "{{name}} checked in.",
+      "send": "Send",
+      "announceHint": "Sent to everyone taking part, in the app and as a push notification where they allow it.",
+      "announcePlaceholder": "Meet 10 minutes early — we start on time.",
+      "announced_one": "Announcement sent to {{count}} person.",
+      "announced_other": "Announcement sent to {{count}} people.",
+      "saved": "Saved. Anyone registered was told if the time or meeting place changed.",
+      "exportFailed": "Could not export the list.",
+      "field": {
+        "title": "Title",
+        "summary": "Summary",
+        "description": "Description",
+        "meetingPoint": "Meeting place",
+        "capacity": "Capacity",
+        "capacityHint": "Leave empty for no limit.",
+        "notice": "Note to participants if the place changes",
+        "noticeHint": "Optional."
+      },
+      "editProblem": {
+        "title": "Give it a title of at least 4 characters.",
+        "description": "Describe it in a few sentences (at least 20 characters).",
+        "capacity_one": "{{count}} person is already approved; the capacity cannot be lower.",
+        "capacity_other": "{{count}} people are already approved; the capacity cannot be lower."
+      },
+      "eventNote": "Registrations and payments for events are handled by the Enhakkore team. Here you can check people in, open the chat and see the event page.",
+      "attendees": "Passes",
+      "search": "Search by name, @username or reference",
+      "noAttendees": "No one here yet.",
+      "noList": "The check-in list for this event is managed by the Enhakkore team.",
+      "notYours": "This event is not one you manage. Ask the Enhakkore team if you think it should be.",
+      "checkedInAt": "Checked in {{when}}",
+      "filter": {
+        "all": "All",
+        "in": "Checked in",
+        "waiting": "Not yet"
+      },
+      "scan": {
+        "VALID": "{{name}} checked in.",
+        "ALREADY_CHECKED_IN": "{{name}} was already checked in.",
+        "CANCELLED": "This pass is cancelled.",
+        "EXPIRED": "This pass has expired.",
+        "NOT_FOUND": "Pass not found.",
+        "REVIEW": "Check this pass by hand."
+      }
+    },
+    "privacy": {
+      "intro": "“Everyone” includes people who are not signed in, on your public card (@{{username}}). Your phone number and email are never shown to anyone.",
+      "whoSees": "Who can see each part",
+      "field": {
+        "bio": "About you",
+        "interests": "Interests",
+        "location": "Country and city",
+        "communities": "Communities you belong to",
+        "activities": "Activities you are going to"
+      },
+      "level": {
+        "PUBLIC": "Everyone",
+        "MEMBERS": "Members",
+        "PRIVATE": "Only me"
+      },
+      "hiddenHint": "Hide your profile from member search and your public card. People you are already connected with can still see it.",
+      "saving": "Saving…",
+      "savedNote": "Changes are saved at once and show on the website too.",
+      "seeCard": "See your public card",
+      "blocked": "Blocked members and devices: Settings"
+    },
+    "help": {
+      "hero": "How can we help?",
+      "heroBody": "Find a quick answer, ask Nia, or reach the Enhakkore team on WhatsApp.",
+      "ask": "Ask Nia",
+      "message": "Message the team",
+      "messageHint": "We reply by email or phone, using the details on your account.",
+      "yourMessage": "Your message",
+      "min": "At least 10 characters.",
+      "sent": "Sent. Your reference is {{ref}}. We will reply soon.",
+      "faq": "Frequently asked questions",
+      "contact": "Contact the team",
+      "call": "Call",
+      "notBooking": "A WhatsApp message or enquiry is not a confirmed booking. We reply to confirm availability and details.",
+      "q": {
+        "free": "Is joining Enhakkore free?",
+        "enquiry": "Is an enquiry or reservation request a booking?",
+        "trip": "How do I join a trip?",
+        "publish": "Can I publish my own activity?",
+        "gaming": "Do gaming tournaments cost money?",
+        "business": "Can my business be listed?",
+        "donate": "How do donations work?",
+        "privacy": "How is my information protected?"
+      },
+      "a": {
+        "free": "Yes. A member account, browsing, joining communities, free activities and gaming tournaments, and sending enquiries are all free.",
+        "enquiry": "No. Hotel enquiries and restaurant reservation requests are requests. A room or table is confirmed only when the property accepts it, and we pass that on to you. You can follow every request under My Account → My booking requests.",
+        "trip": "Open the trip under Travel and apply. The team reviews your application, confirms your payment, and then you get access to that departure's private group chat.",
+        "publish": "Yes — publish an event or activity from Host & organise. Every submission is reviewed before it goes live. Large or paid events need enhanced review.",
+        "gaming": "Not at launch. Every tournament is free to enter.",
+        "business": "Message the team below. Businesses cannot publish themselves: our team verifies and publishes every listing. Sponsored listings are always labelled.",
+        "donate": "Donations support Enhakkore Impact's community projects, including WSC — We Save Children, and are kept separate from Enhakkore's business income.",
+        "privacy": "Your phone number, email and registrations are never shown publicly. Read the privacy policy for the details."
+      },
+      "go": {
+        "enquiry": "My booking requests",
+        "trip": "Open Travel",
+        "publish": "Host & organise",
+        "gaming": "Gaming Hub",
+        "donate": "Donate",
+        "privacy": "Privacy policy"
+      }
+    },
+    "password": {
+      "intro": "Changing your password signs you out on every other device. This phone stays signed in.",
+      "mode": {
+        "change": "I know my password",
+        "code": "Email me a code"
+      },
+      "current": "Current password",
+      "new": "New password",
+      "again": "New password again",
+      "rule": "At least 8 characters.",
+      "strength": {
+        "0": "Too short",
+        "1": "OK",
+        "2": "Good",
+        "3": "Strong"
+      },
+      "problem": {
+        "current": "Enter your current password.",
+        "short": "Use at least 8 characters.",
+        "same": "Choose a password different from the current one.",
+        "mismatch": "The two new passwords are not the same.",
+        "code": "Enter the 6-digit code from the email."
+      },
+      "changed": "Password changed. You were signed out on your other devices.",
+      "codeIntro": "We email a 6-digit code to {{email}}. Enter it with your new password.",
+      "codeSent": "Code sent to {{email}}. It works for a short time.",
+      "resend": "Send a new code",
+      "code": "6-digit code",
+      "othersSignedOut": "For your safety, every other signed-in device is signed out after a change."
+    },
+    "profile": {
+      "photo": "Profile picture",
+      "cover": "Cover photo",
+      "addCover": "Add a cover photo",
+      "changeCover": "Change cover",
+      "removePhoto": "Remove photo",
+      "nameHint": "Seen by signed-in members and the organisers of things you join. Public visitors see your username.",
+      "country": "Country",
+      "chooseCountry": "Choose your country",
+      "searchCountry": "Type a country…",
+      "cityHint": "Pick a town below or type your own.",
+      "countryFirst": "Choose the country first for suggestions.",
+      "phone": "Phone (private)",
+      "phoneHint": "Never shown to members. Used by the team to reach you about bookings.",
+      "interests": "Interests & activities",
+      "interestsEmpty": "Add a few so people with the same interests can find you.",
+      "customInterest": "Add your own (e.g. PUBG Mobile)",
+      "add": "Add",
+      "edit": "Edit",
+      "done": "Done",
+      "privacyBody": "Choose who sees each part of your profile.",
+      "gaming": "Gaming profiles: your gaming cards"
+    }
+  }
+}

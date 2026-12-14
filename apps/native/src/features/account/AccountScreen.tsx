@@ -1,8 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, View } from 'react-native';
-import { APP_VERSION, WEBSITE_URL } from '@/core/config/env';
+import { APP_VERSION } from '@/core/config/env';
 import { LANGUAGES } from '@/core/i18n';
 import { useSession } from '@/core/session/SessionProvider';
 import { setLanguage } from '@/core/settings/language';
@@ -13,9 +12,8 @@ import { menuFor, useUnreadCounts, type MenuItem } from './data';
 import { MenuRow } from './MenuRow';
 
 /**
- * My Account: the website's Account Centre, in the same groups. Notifications,
- * Nearby, Edit profile and Delete account are phone screens; the rest open the
- * website in the in-app browser until their phone screens are built.
+ * My Account: the website's Account Centre, in the same groups. Every item is
+ * a phone screen; nothing here opens the website.
  */
 export function AccountScreen() {
   const { t, i18n } = useTranslation();
@@ -24,10 +22,7 @@ export function AccountScreen() {
   const router = useRouter();
   const counts = useUnreadCounts();
 
-  const open = (item: MenuItem) => {
-    if (item.app) router.push(item.app as Href);
-    else if (item.web) void WebBrowser.openBrowserAsync(`${WEBSITE_URL}${item.web}`);
-  };
+  const open = (item: MenuItem) => router.push(item.app as Href);
 
   const confirmSignOut = () =>
     Alert.alert(t('me.signOut'), t('me.signOutConfirm'), [
@@ -82,7 +77,6 @@ export function AccountScreen() {
                 label={t(`me.items.${item.key}.label`)}
                 body={t(`me.items.${item.key}.body`)}
                 count={item.key === 'notifications' ? counts.data?.unread : undefined}
-                external={!item.app}
                 danger={item.danger}
                 last={i === group.items.length - 1}
                 onPress={() => open(item)}

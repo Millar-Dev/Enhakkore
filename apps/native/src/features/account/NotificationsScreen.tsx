@@ -9,12 +9,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
+import { notificationTarget } from './records';
 import { disablePushHere, enablePush, hasPushToken, pushPermission, pushSupported, type PushResult } from '@/core/push';
 import { useSession } from '@/core/session/SessionProvider';
 import { inboxTime } from '@/features/chats/format';
 import { Banner, Button, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
-import { NOTIFICATION_TABS, absoluteLink, channelsOf, countFor, iconFor, notificationsKey, useNotifications, useUnreadCounts } from './data';
+import { NOTIFICATION_TABS, channelsOf, countFor, iconFor, notificationsKey, useNotifications, useUnreadCounts } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 
 /**
@@ -47,8 +48,9 @@ export function NotificationsScreen() {
 
   const openItem = (item: NotificationItem) => {
     if (!item.read) void run(() => api.me.markRead([item.id]));
-    const link = absoluteLink(item.link);
-    if (link) void openLink(link, router);
+    const target = notificationTarget(item.link);
+    if (target?.kind === 'app') router.push(target.route as never);
+    else if (target?.kind === 'external') void openLink(target.url, router);
   };
 
   const actions = (item: NotificationItem) =>

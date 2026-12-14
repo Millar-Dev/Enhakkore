@@ -22,3 +22,22 @@ export function legalGroups(): { group: string; pages: { key: string; title: str
 }
 
 export const legalPage = (key: string) => LEGAL_PAGES.find((p) => p.key === key) ?? null;
+
+/** The website's password rules, checked first so the screen can say what to fix: at least 8 characters, typed twice. */
+export function passwordProblem(current: string, next: string, again: string): 'current' | 'short' | 'same' | 'mismatch' | null {
+  if (!current) return 'current';
+  if (next.length < 8) return 'short';
+  if (next === current) return 'same';
+  if (next !== again) return 'mismatch';
+  return null;
+}
+
+/** A gentle strength hint (0–3): length, mixed case, digits and symbols. Never blocks; the server's rule is 8+. */
+export function passwordStrength(value: string): 0 | 1 | 2 | 3 {
+  if (value.length < 8) return 0;
+  let score = 1;
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1;
+  if (/\d/.test(value) && /[^A-Za-z0-9]/.test(value)) score += 1;
+  else if (value.length >= 12) score += 1;
+  return Math.min(3, score) as 0 | 1 | 2 | 3;
+}

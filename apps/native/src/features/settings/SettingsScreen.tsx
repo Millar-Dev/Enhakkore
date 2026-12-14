@@ -2,20 +2,17 @@ import type { PrivacySwitches } from '@enhakkore/api-client';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
 import { api } from '@/core/api';
-import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
 import { deviceKind } from './data';
 
 /**
  * Settings, as on the website's Settings page: privacy switches, blocked
- * members and signed-in devices. Changing the password stays on the website
- * (it renews the sign-in there). Language, notifications and Nearby have
- * their own places in My Account.
+ * members, signed-in devices and changing the password (its own screen).
+ * Language, notifications and Nearby have their own places in My Account.
  */
 export function SettingsScreen() {
   const t = useTheme();
@@ -78,7 +75,7 @@ export function SettingsScreen() {
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.privacy')}</Text>
         {privacy.isPending ? <ActivityIndicator color={t.colors.primary} /> : privacy.isError ? <Text tone="muted">{errorMessage(privacy.error)}</Text> : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
-        <Pressable onPress={() => router.push('/account/profile')} accessibilityRole="link" hitSlop={6}>
+        <Pressable onPress={() => router.push('/account/privacy' as never)} accessibilityRole="link" hitSlop={6}>
           <Text variant="caption" weight="semibold" style={{ color: t.colors.primary }}>{tr('settings.profilePrivacy')}</Text>
         </Pressable>
       </Card>
@@ -120,7 +117,7 @@ export function SettingsScreen() {
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.security')}</Text>
         <Text tone="muted">{tr('settings.passwordBody')}</Text>
-        <Button label={tr('settings.changePassword')} variant="secondary" onPress={() => void WebBrowser.openBrowserAsync(`${WEBSITE_URL}/account/settings`)} />
+        <Button label={tr('settings.changePassword')} variant="secondary" onPress={() => router.push('/account/password' as never)} testID="settings-change-password" />
       </Card>
 
       <Button label={tr('settings.policies')} variant="ghost" onPress={() => router.push('/legal')} />
