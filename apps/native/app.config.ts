@@ -8,7 +8,7 @@ import { APP_LINK_HOSTS, APP_LINK_RULES } from '@enhakkore/shared';
  * Nothing secret lives here: the app holds no keys.
  */
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://enhakkore.onrender.com/api';
-const NIGHT = '#07090f'; // the Champagne Night ground, behind the icon and splash
+const NIGHT = '#080A10'; // the Midnight Horizon ground (obsidian), behind the icon and splash
 
 /**
  * App links (A7): the website addresses Android may open in the app, built
@@ -34,7 +34,7 @@ const config: ExpoConfig = {
   version: '0.1.0',
   scheme: 'enhakkore',
   orientation: 'portrait',
-  userInterfaceStyle: 'automatic',
+  userInterfaceStyle: 'dark',
   icon: './assets/brand/icon.png',
   backgroundColor: NIGHT,
   ios: {
@@ -126,7 +126,7 @@ const config: ExpoConfig = {
     ],
     // Phone notifications. The Android build needs the owner's Firebase file
     // (google-services.json); without it the app works and simply has no push.
-    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#d4b07a', icon: './assets/brand/notification-icon.png' }],
+    ['expo-notifications', { defaultChannel: 'enhakkore', color: '#E7CD91', icon: './assets/brand/notification-icon.png' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
   ],
   experiments: { typedRoutes: true },

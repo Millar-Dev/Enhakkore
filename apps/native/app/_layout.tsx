@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CACHE_MAX_AGE, persister, queryClient, shouldPersistQuery, wireAppLifecycle } from '@/core/cache';
 import { useAppConfig } from '@/core/config/useAppConfig';
@@ -51,6 +52,8 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      {/* Every Reanimated animation follows the phone's reduce-motion setting. */}
+      <ReducedMotionConfig mode={ReduceMotion.System} />
       <KeyboardProvider>
       <ThemeProvider>
         <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
@@ -82,7 +85,7 @@ function RootNavigator() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
+      <StatusBar style="light" />
       {maintenance ? <Banner message={maintenance} tone="warning" /> : null}
       {access.members ? <PushBridge /> : null}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>

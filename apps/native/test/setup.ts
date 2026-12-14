@@ -1,4 +1,10 @@
 /* Native modules replaced for unit tests. Nothing here reaches the network. */
+import { setUpTests } from 'react-native-reanimated';
+
+// Reanimated 4 runs its plain JavaScript animations in tests (the resolver in jest.config.js
+// picks them); this adds its matchers, such as expect(view).toHaveAnimatedStyle({ opacity: 1 }).
+setUpTests();
+
 jest.mock('expo-secure-store', () => {
   const items = new Map<string, string>();
   return {

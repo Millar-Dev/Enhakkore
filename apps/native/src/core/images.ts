@@ -1,4 +1,6 @@
+import { layout } from '@enhakkore/design-tokens';
 import { PixelRatio } from 'react-native';
+import { WEBSITE_URL } from '@/core/config/env';
 
 /**
  * Photos at the size they are shown.
@@ -24,4 +26,38 @@ export function sized(uri: string | null | undefined, points: number): string | 
 export function sized(uri: string | null | undefined, points: number): string | null {
   if (!uri) return null;
   return sizedUrl(uri, Math.ceil(points * PixelRatio.get()));
+}
+
+/**
+ * A stored image value as a full address the phone can load.
+ *
+ * Paths on the website ("/packages/arusha/…", "/impact/…", "/media/…": seed data
+ * and site settings) are files in the website's public folder, so they resolve
+ * against the website, as Impact's `absolute()` does. "//host/…" gets https.
+ * Full addresses (https:, file:, data:, content:) come back unchanged, and an
+ * empty value gives null. Use it before `sized()`: `sized(absoluteUrl(uri), width)`.
+ */
+export function absoluteUrl(uri: string | null | undefined): string | null {
+  const value = uri?.trim();
+  if (!value) return null;
+  if (value.startsWith('//')) return `https:${value}`;
+  if (value.startsWith('/')) return `${WEBSITE_URL}${value}`;
+  return value;
+}
+
+/** The shared photo shapes (layout.ratio): hero 16:9, poster 4:5, square 1:1, card 3:2. */
+export type ImageRatioName = keyof typeof layout.ratio;
+
+/** A named shape, or any width ÷ height. */
+export type ImageRatio = ImageRatioName | number;
+
+/** Width ÷ height for a shape. A number that cannot be one (0, negative, NaN) gives the card shape. */
+export function ratioOf(ratio: ImageRatio): number {
+  if (typeof ratio === 'number') return Number.isFinite(ratio) && ratio > 0 ? ratio : layout.ratio.card;
+  return layout.ratio[ratio] ?? layout.ratio.card;
+}
+
+/** The height, in points, of a photo `width` points wide in this shape. */
+export function heightFor(width: number, ratio: ImageRatio): number {
+  return Math.round(width / ratioOf(ratio));
 }

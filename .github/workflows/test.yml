@@ -8,9 +8,11 @@
 # The PostgreSQL run rebuilds the database by applying the real migrations, so
 # it also proves the migrations still produce a working database.
 #
-# The phone app (apps/native) and its API client (packages/api-client) are not
-# root workspaces, so they have their own job: typecheck and tests, including
-# the real-router tests that keep the post-sign-up redirect loop from coming back.
+# The phone app (apps/native), its API client (packages/api-client) and its
+# design tokens (packages/design-tokens) are not root workspaces, so they have
+# their own job: typecheck and tests, including the real-router tests that keep
+# the post-sign-up redirect loop from coming back and the colour-contrast tests
+# that keep every text and control colour readable.
 
 name: Tests
 
@@ -124,6 +126,7 @@ jobs:
             package-lock.json
             apps/native/package-lock.json
             packages/api-client/package-lock.json
+            packages/design-tokens/package-lock.json
 
       # The app reads @enhakkore/shared, which is a root workspace.
       - name: Install the repository and build the shared package
@@ -137,6 +140,14 @@ jobs:
           npm ci
           npm run typecheck
           npm test
+
+      # Every text and control colour pair in the theme must stay readable (WCAG contrast).
+      - name: Design tokens typecheck and contrast tests
+        working-directory: packages/design-tokens
+        run: |
+          npm ci
+          npm run typecheck
+          npx tsx --test test/*.test.ts
 
       - name: Install the app
         working-directory: apps/native
