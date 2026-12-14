@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { api } from '@/core/api';
@@ -10,7 +10,6 @@ import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
 import { PushPrompt } from '../account/PushPrompt';
-import { Segmented } from '../explore/Chips';
 import { Avatar } from './Avatar';
 import { inboxTime } from './format';
 import { type InboxRow, useInbox } from './inbox';
@@ -18,14 +17,15 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { useSession } from '@/core/session/SessionProvider';
 import { prefetchThread } from './useThread';
 
-type Tab = 'personal' | 'groups' | 'requests';
+type Tab = 'personal' | 'groups' | 'activities' | 'requests';
 
 /** How many of the newest chats in each list are loaded ahead of a tap. */
 const PREFETCH_TOP = 6;
 
 /**
- * Chats, as on the website: Personal chats, Communities (group, community and
- * activity chats) and message Requests, newest first, updated live.
+ * Chats, as on the website: Personal, Communities (community and group chats),
+ * Activities & Events (one chat per activity or event) and message Requests,
+ * newest first, updated live.
  */
 export function InboxScreen() {
   const t = useTheme();
@@ -38,10 +38,10 @@ export function InboxScreen() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const rows = useMemo(() => {
-    const list = tab === 'personal' ? inbox.personal : tab === 'groups' ? inbox.groups : inbox.requests;
+    const list = tab === 'personal' ? inbox.personal : tab === 'groups' ? inbox.groups : tab === 'activities' ? inbox.activities : inbox.requests;
     const needle = search.trim().toLowerCase();
     return needle ? list.filter((r) => r.title.toLowerCase().includes(needle)) : list;
-  }, [tab, inbox.personal, inbox.groups, inbox.requests, search]);
+  }, [tab, inbox.personal, inbox.groups, inbox.activities, inbox.requests, search]);
 
   const open = async (row: InboxRow) => {
     if (row.kind === 'direct' && row.id) return router.push(`/chats/direct/${row.id}`);
@@ -77,7 +77,7 @@ export function InboxScreen() {
   const prefetched = useRef(new Set<string>());
   useEffect(() => {
     if (!meId) return;
-    const top = [...inbox.personal.slice(0, PREFETCH_TOP), ...inbox.groups.slice(0, PREFETCH_TOP)].filter((r) => r.id && !prefetched.current.has(r.key));
+    const top = [...inbox.personal.slice(0, PREFETCH_TOP), ...inbox.groups.slice(0, PREFETCH_TOP), ...inbox.activities.slice(0, PREFETCH_TOP)].filter((r) => r.id && !prefetched.current.has(r.key));
     if (!top.length) return;
     const timer = setTimeout(() => {
       void (async () => {
@@ -89,9 +89,9 @@ export function InboxScreen() {
       })();
     }, 800);
     return () => clearTimeout(timer);
-  }, [inbox.personal, inbox.groups, meId, qc]);
+  }, [inbox.personal, inbox.groups, inbox.activities, meId, qc]);
 
-  const counts = { personal: unreadOf(inbox.personal), groups: unreadOf(inbox.groups), requests: inbox.requests.length };
+  const counts = { personal: unreadOf(inbox.personal), groups: unreadOf(inbox.groups), activities: unreadOf(inbox.activities), requests: inbox.requests.length };
   const label = (key: Tab, text: string) => (counts[key] ? `${text} (${counts[key]})` : text);
 
   return (
@@ -115,13 +115,14 @@ export function InboxScreen() {
           accessibilityLabel={tr('chats.search')}
           style={{ minHeight: 44, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4], color: t.colors.text, fontFamily: t.fonts.body }}
         />
-        <Segmented<Tab>
+        <ScrollTabs
           label={tr('chats.title')}
           selected={tab}
           onSelect={setTab}
           items={[
             ['personal', label('personal', tr('chats.personal'))],
             ['groups', label('groups', tr('chats.communities'))],
+            ['activities', label('activities', tr('chats.activities'))],
             ['requests', label('requests', tr('chats.requests'))],
           ]}
         />
@@ -161,6 +162,24 @@ export function InboxScreen() {
   );
 }
 
+/** Four tabs that scroll sideways on small phones, so no label is cut. */
+function ScrollTabs({ items, selected, onSelect, label }: { items: [Tab, string][]; selected: Tab; onSelect: (key: Tab) => void; label: string }) {
+  const t = useTheme();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} accessibilityRole="tablist" accessibilityLabel={label} contentContainerStyle={{ gap: t.space[2], paddingRight: t.space[2] }}>
+      {items.map(([key, text]) => {
+        const on = key === selected;
+        return (
+          <Pressable key={key} onPress={() => onSelect(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`chats-tab-${key}`}
+            style={{ minHeight: 40, paddingHorizontal: t.space[4], borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? t.colors.primary : t.colors.surfaceRaised, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border }}>
+            <Text variant="label" weight="bold" style={{ color: on ? t.colors.onPrimary : t.colors.textMuted }} numberOfLines={1}>{text}</Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 const unreadOf = (rows: InboxRow[]) => rows.reduce((n, r) => n + (r.unread > 0 ? 1 : 0), 0);
 
 function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: () => void; busy: boolean; locale: string; request?: { accept: () => void; decline: () => void } }) {
@@ -194,6 +213,16 @@ function Row({ row, onPress, busy, locale, request }: { row: InboxRow; onPress: 
               {inboxTime(row.at, locale)}
             </Text>
           </View>
+          {row.kind === 'group' && row.subjectType && !['COMMUNITY', 'GAMING_GROUP'].includes(row.subjectType) ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+              <View style={{ paddingHorizontal: 8, paddingVertical: 1, borderRadius: t.radius.pill, backgroundColor: row.subjectType === 'EVENT' ? t.colors.primary : t.colors.surfaceRaised }}>
+                <Text style={{ fontSize: 11, color: row.subjectType === 'EVENT' ? t.colors.onPrimary : t.colors.highlightText }} weight="bold">{tr(`chats.badge.${row.subjectType}`, { defaultValue: row.subjectType })}</Text>
+              </View>
+              <Text variant="caption" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
+                {row.archived ? tr('chats.leftReadOnly') : [row.startsAt ? new Date(row.startsAt).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : null, row.lifecycle ? tr(`chats.lifecycle.${row.lifecycle}`) : null].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+          ) : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
             <Text variant="caption" tone={unread ? 'default' : 'muted'} weight={unread ? 'semibold' : undefined} numberOfLines={1} style={{ flex: 1 }}>
               {preview}

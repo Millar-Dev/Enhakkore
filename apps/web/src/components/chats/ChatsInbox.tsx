@@ -39,10 +39,17 @@ interface Row {
   gamingKind?: string;
   subjectType?: string;
   subjectId?: string;
+  /** Which tab a group chat belongs to: Communities, or Activities & Events. */
+  bucket?: 'COMMUNITY' | 'ACTIVITY';
+  /** Activities & Events: type badge, when it starts, and where it is in its life. */
+  badge?: string;
+  startsAt?: string | null;
+  lifecycle?: string | null;
+  archived?: boolean;
 }
 
 interface Direct { id: string; member: { id: string; name: string; username: string | null; avatarUrl: string | null }; muted?: boolean; incomingRequest: boolean; unread: number; lastMessage: { mine: boolean; preview: string; createdAt: string } | null; updatedAt: string }
-interface GroupChat { id: string | null; subjectType: string; subjectId: string; category: string; section: string | null; image: string | null; gaming: boolean; game: string | null; archived: boolean; title: string; unreadCount: number; lastMessage: { body: string; createdAt: string; author: { name: string } } | null }
+interface GroupChat { id: string | null; subjectType: string; subjectId: string; category: string; section: string | null; image: string | null; gaming: boolean; game: string | null; archived: boolean; title: string; unreadCount: number; lastMessage: { body: string; createdAt: string; author: { name: string } } | null; lifecycle?: string | null; startsAt?: string | null; readOnly?: boolean; lastAuthor?: string | null }
 interface TripGroup { id: string; title: string; heroImage: string | null; unreadCount: number; lastMessage: { body: string; createdAt: string; author: { name: string } } | null }
 
 const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COMMUNITY: 'Community', STUDY_GROUP: 'Study group', TEAM: 'Team', GUILD: 'Guild', TOURNAMENT: 'Tournament', GAMING_TEMP: 'Gaming', MATCH: 'Match', COMPETITION: 'Competition', SESSION: 'Gaming session', INVITE: 'Invitation', GROUP: 'Group' };
@@ -50,10 +57,23 @@ const KIND: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', COM
 const SECTION: Record<string, string> = { PARTIES: 'NIGHTLIFE', OUTDOOR: 'SPORTS', COMMUNITIES: 'OTHER' };
 
 const TABS = [
-  { key: 'personal', label: 'Personal Chats' },
+  { key: 'personal', label: 'Personal' },
   { key: 'communities', label: 'Communities' },
+  { key: 'activities', label: 'Activities & Events' },
   { key: 'requests', label: 'Requests' },
 ] as const;
+
+/** Communities and the groups inside them; everything with a date (activities, events, invitations, gaming sessions, matches, trips) goes under Activities & Events. */
+const COMMUNITY_SUBJECTS = new Set(['COMMUNITY', 'GAMING_GROUP']);
+const BADGE: Record<string, string> = { ACTIVITY: 'Activity', EVENT: 'Event', GATHERING: 'Invitation', TOURNAMENT: 'Tournament', GAMING_SESSION: 'Gaming session', GAME_INVITE: 'Gaming', GAME_MATCH: 'Match' };
+const LIFECYCLE: Record<string, string> = { UPCOMING: 'Upcoming', ONGOING: 'Happening now', COMPLETED: 'Ended', CANCELLED: 'Cancelled', ARCHIVED: 'Archived' };
+
+function dateLine(r: { startsAt?: string | null; lifecycle?: string | null; archived?: boolean }) {
+  if (r.archived) return 'You left · read-only';
+  const status = r.lifecycle ? LIFECYCLE[r.lifecycle] : null;
+  const date = r.startsAt ? new Date(r.startsAt).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : null;
+  return [date, status].filter(Boolean).join(' · ');
+}
 
 function when(iso: string | null) {
   if (!iso) return '';
@@ -109,6 +129,7 @@ export function ChatsInbox() {
     const t = sp.get('tab');
     // Older links: ?tab=groups / ?tab=all → Communities and groups.
     if (t === 'groups' || t === 'communities') setTab('communities');
+    else if (t === 'activities' || t === 'events') setTab('activities');
     else if (t === 'requests') setTab('requests');
     // /chats?section=GAMING&kind=GUILD — the Gaming Hub's "Gaming Chats" opens here.
     if (sp.get('section')) { setSection(sp.get('section')!.toUpperCase()); setTab('communities'); }
@@ -140,17 +161,23 @@ export function ChatsInbox() {
             href: g.id ? `/account/chats/${g.id}` : `/account/chats/open?type=${g.subjectType}&id=${g.subjectId}`,
             image: g.image,
             initials: initialsOf(g.title),
-            preview: g.lastMessage ? `${g.lastMessage.author.name}: ${g.lastMessage.body}` : g.archived ? 'You left this chat' : 'No messages yet',
+            // The sender as the chat shows them (@username, or first name), never a full name.
+            preview: g.lastMessage ? `${g.lastAuthor ?? g.lastMessage.author.name}: ${g.lastMessage.body}` : g.archived ? 'You left this chat' : 'No messages yet',
             at: g.lastMessage?.createdAt ?? null,
             unread: g.unreadCount,
             section: sec,
             tag: [g.game, KIND[g.category] ?? 'Group'].filter(Boolean).join(' · '),
             subjectType: g.subjectType,
             subjectId: g.subjectId,
+            bucket: COMMUNITY_SUBJECTS.has(g.subjectType) ? 'COMMUNITY' as const : 'ACTIVITY' as const,
+            badge: BADGE[g.subjectType] ?? KIND[g.category] ?? 'Group',
+            startsAt: g.startsAt ?? null,
+            lifecycle: g.lifecycle ?? null,
+            archived: g.archived,
             gamingKind: g.gaming ? ({ GAMING_GROUP: g.category === 'TEAM' ? 'COMMUNITY' : 'GUILD', TOURNAMENT: 'TOURNAMENT', GAME_MATCH: g.category === 'COMPETITION' ? 'COMPETITION' : 'MATCH', COMMUNITY: 'COMMUNITY', GAMING_SESSION: 'SESSION', GAME_INVITE: 'SESSION' } as Record<string, string>)[g.subjectType] : undefined,
           };
         }),
-        ...trips.items.map((t) => ({ key: `t-${t.id}`, kind: 'GROUP' as const, title: t.title, href: `/account/groups/${t.id}`, image: t.heroImage, initials: initialsOf(t.title), preview: t.lastMessage ? `${t.lastMessage.author.name}: ${t.lastMessage.body}` : 'Trip group', at: t.lastMessage?.createdAt ?? null, unread: t.unreadCount, section: 'TRAVEL', tag: 'Trip group' })),
+        ...trips.items.map((t) => ({ key: `t-${t.id}`, kind: 'GROUP' as const, title: t.title, href: `/account/groups/${t.id}`, image: t.heroImage, initials: initialsOf(t.title), preview: t.lastMessage ? `${t.lastMessage.author.name}: ${t.lastMessage.body}` : 'Trip group', at: t.lastMessage?.createdAt ?? null, unread: t.unreadCount, section: 'TRAVEL', tag: 'Trip group', bucket: 'ACTIVITY' as const, badge: 'Trip' })),
       ];
       all.sort((a, b) => (b.at ?? '').localeCompare(a.at ?? ''));
       if (!live) return;
@@ -214,11 +241,15 @@ export function ChatsInbox() {
   const announcementsOf = useMemo(() => new Map((rows ?? []).filter((r) => r.subjectType === 'COMMUNITY' && r.subjectId).map((r) => [r.subjectId!, r])), [rows]);
   const communityIds = useMemo(() => new Set((communities ?? []).map((c) => c.id)), [communities]);
   const personalRows = (rows ?? []).filter((r) => r.kind === 'PERSONAL' && match(`${r.title} ${r.username ?? ''} ${r.preview}`));
-  const groupRows = (rows ?? []).filter((r) => r.kind === 'GROUP' && !(r.subjectId && communityIds.has(r.subjectId)) && (!section || r.section === section) && (section !== 'GAMING' || !gamingKind || r.gamingKind === gamingKind) && match(`${r.title} ${r.preview}`));
+  // A filtered view (e.g. Gaming Hub → Gaming chats) lists every matching group chat; otherwise Communities shows community groups only.
+  const groupRows = (rows ?? []).filter((r) => r.kind === 'GROUP' && (section || r.bucket === 'COMMUNITY') && !(r.subjectId && communityIds.has(r.subjectId)) && (!section || r.section === section) && (section !== 'GAMING' || !gamingKind || r.gamingKind === gamingKind) && match(`${r.title} ${r.preview}`));
+  // Activities & Events: one row per activity or event, never combined; most recent first.
+  const activityRows = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'ACTIVITY' && match(`${r.title} ${r.preview} ${r.badge ?? ''}`));
   const communityRows = (communities ?? []).filter((c) => !section && match(c.name));
   const requestRows = requests.filter((r) => match(`${r.title} ${r.username ?? ''} ${r.preview}`));
   const personalUnread = (rows ?? []).filter((r) => r.kind === 'PERSONAL').reduce((n, r) => n + r.unread, 0);
-  const groupUnread = (rows ?? []).filter((r) => r.kind === 'GROUP').reduce((n, r) => n + r.unread, 0);
+  const groupUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'COMMUNITY').reduce((n, r) => n + r.unread, 0);
+  const activityUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'ACTIVITY').reduce((n, r) => n + r.unread, 0);
 
   if (status === 'loading') return <div className={`min-h-[60svh] ${PURPLE}`} />;
   if (status !== 'authenticated') {
@@ -261,12 +292,13 @@ export function ChatsInbox() {
 
         <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
         <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24">
-          <div role="tablist" aria-label="Chats" className="flex gap-2 rounded-t-[1.75rem] bg-[#f7f4ee] px-3 py-3 sm:px-5">
+          {/* Scrolls sideways on small phones so no label is cut. */}
+          <div role="tablist" aria-label="Chats" className="flex gap-2 overflow-x-auto rounded-t-[1.75rem] bg-[#f7f4ee] px-3 py-3 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
             {TABS.map((t) => {
               const on = tab === t.key;
-              const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : !on && groupUnread > 0;
+              const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : t.key === 'activities' ? !on && activityUnread > 0 : !on && groupUnread > 0;
               return (
-                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} className={`relative min-h-11 flex-1 whitespace-nowrap rounded-2xl px-1.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_6px_16px_-6px_rgba(212,176,122,0.7)]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
+                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} data-tab={t.key} className={`relative min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-2xl px-3.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_6px_16px_-6px_rgba(212,176,122,0.7)]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
                   {t.label}
                   {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" />}
                   {t.key === 'requests' && requests.length + friendReqs.length > 0 && <span className="sr-only"> ({requests.length + friendReqs.length})</span>}
@@ -307,6 +339,35 @@ export function ChatsInbox() {
               {personalRows.length ? <ul>{personalRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : (
                 <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Find people by name or @username in the search box above, add them as friends, and your chats appear here." href="/account/messages" cta="New message" />
               )}
+            </section>
+          ) : tab === 'activities' ? (
+            <section className="px-4 pt-4 sm:px-6" data-testid="activities-tab">
+              <Head title="Activities & Events" href="/" link="Find more" />
+              {activityRows.length ? (
+                <ul>
+                  {activityRows.map((r) => (
+                    <li key={r.key} className="border-b border-[#f4efe6] last:border-0">
+                      <Link href={r.href} className="flex min-h-[5.25rem] items-center gap-3 py-3" data-testid="activity-chat-row">
+                        <Thumb image={r.image} initials={r.initials} square />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-baseline justify-between gap-2">
+                            <span className="truncate text-[1rem] font-bold">{r.title}</span>
+                            <span className={`shrink-0 text-xs ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
+                          </span>
+                          <span className="mt-0.5 flex items-center gap-1.5 text-[0.75rem]">
+                            <span className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${r.badge === 'Event' ? 'bg-[#0b1a33] text-[#e3c891]' : 'bg-[#fbf3e3] text-[#8a6630]'}`}>{r.badge}</span>
+                            <span className="truncate text-[#8d93a1]">{dateLine(r)}</span>
+                          </span>
+                          <span className="mt-0.5 flex items-center justify-between gap-2">
+                            <span className={`truncate text-[0.875rem] ${r.unread ? 'font-medium text-[#0b0e16]' : 'text-[#5d6474]'}`}>{r.preview}</span>
+                            {r.unread > 0 && <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-1.5 text-xs font-bold text-[#0b0d14]">{r.unread > 99 ? '99+' : r.unread}</span>}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : <Empty title={needle ? 'No chats match your search' : 'No activity or event chats yet'} body="Join an activity or register for an event, and its group chat appears here. Each one has its own chat." href="/" cta="Find activities and events" />}
             </section>
           ) : tab === 'requests' ? (
             <section className="px-4 pt-4 sm:px-6">
@@ -367,7 +428,7 @@ export function ChatsInbox() {
 
               {(groupRows.length > 0 || section) && (
                 <div className={section ? '' : 'mt-6'}>
-                  <Head title="Groups & activity chats" />
+                  <Head title={section ? 'Chats' : 'Groups'} />
                   {groupRows.length ? (
                     <ul>
                       {groupRows.map((r) => (
@@ -391,7 +452,7 @@ export function ChatsInbox() {
                         </li>
                       ))}
                     </ul>
-                  ) : <Empty title="No chats here yet" body="Join a group, an activity or an event and its chat appears here." href="/experiences" cta="Explore experiences" />}
+                  ) : <Empty title="No chats here yet" body="Join a group and its chat appears here." href="/experiences/communities" cta="Find communities" />}
                 </div>
               )}
             </section>

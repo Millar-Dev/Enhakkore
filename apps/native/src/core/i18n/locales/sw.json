@@ -309,13 +309,35 @@
       },
       "groups": {
         "title": "Bado huna gumzo za vikundi",
-        "body": "Jiunge na jumuiya, kikundi, shughuli au tukio na gumzo lake litaonekana hapa."
+        "body": "Jiunge na jumuiya au kikundi na gumzo lake litaonekana hapa."
       },
       "requests": {
         "title": "Hakuna maombi ya ujumbe",
         "body": "Mtu usiyemfuata akikutumia ujumbe, unasubiri hapa hadi ukubali."
+      },
+      "activities": {
+        "title": "Bado hakuna gumzo za shughuli au matukio",
+        "body": "Jiunge na shughuli au jisajili kwa tukio, na gumzo lake la kikundi litaonekana hapa. Kila moja lina gumzo lake."
       }
-    }
+    },
+    "activities": "Shughuli na Matukio",
+    "badge": {
+      "ACTIVITY": "Shughuli",
+      "EVENT": "Tukio",
+      "GATHERING": "Mwaliko",
+      "TOURNAMENT": "Mashindano",
+      "GAMING_SESSION": "Kipindi cha michezo",
+      "GAME_INVITE": "Michezo",
+      "GAME_MATCH": "Mechi"
+    },
+    "lifecycle": {
+      "UPCOMING": "Inakuja",
+      "ONGOING": "Inaendelea sasa",
+      "COMPLETED": "Imeisha",
+      "CANCELLED": "Imefutwa",
+      "ARCHIVED": "Imehifadhiwa"
+    },
+    "leftReadOnly": "Umeondoka · kusoma tu"
   },
   "xp": {
     "tagline": "Kula · Lala · Kutana · Gundua",

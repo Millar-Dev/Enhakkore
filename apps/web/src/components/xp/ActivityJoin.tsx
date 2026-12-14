@@ -34,6 +34,8 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
       const r = await api.post<{ status: string; message?: string }>(`/community/activities/${slug}/join`, {});
       setNote(r.status === 'APPROVED' ? 'You’re in! See you there.' : r.status === 'WAITLIST' ? 'It’s full — you are on the waiting list.' : 'Request sent to the organiser.');
       await load();
+      // The page's section bar shows Chat as soon as the server lets them in.
+      window.dispatchEvent(new Event('enh:listing-joined'));
     } catch (e) {
       setNote(e instanceof ApiError ? e.message : 'Could not join. Try again.');
     } finally {
@@ -43,7 +45,7 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
   const leave = async () => {
     if (!(await askConfirm('Leave this activity?'))) return;
     setBusy(true);
-    try { await api.post(`/community/activities/${slug}/leave`, {}); setNote('You left the activity.'); await load(); } finally { setBusy(false); }
+    try { await api.post(`/community/activities/${slug}/leave`, {}); setNote('You left the activity.'); await load(); window.dispatchEvent(new Event('enh:listing-joined')); } finally { setBusy(false); }
   };
   return (
     <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-[#e9e4da] bg-white/97 px-4 py-3 backdrop-blur md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))]">

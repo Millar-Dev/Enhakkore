@@ -8,7 +8,7 @@ import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
-import { broadcastMessage } from '../realtime/socket';
+import { broadcastMessage, emitToUser, removeFromConversation } from '../realtime/socket';
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
@@ -53,12 +53,40 @@ interface Access {
   section?: string | null;
   /** A picture for the inbox row. */
   image?: string | null;
+  /** Activities and events: UPCOMING | ONGOING | COMPLETED | CANCELLED | ARCHIVED. */
+  lifecycle?: Lifecycle;
+  /** Cancelled, archived, or completed with the organiser's "read-only after it ends" choice: history reads, nobody posts. */
+  readOnly?: boolean;
+  /** When it starts, for the inbox row. */
+  startsAt?: Date | null;
+}
+
+type Lifecycle = 'UPCOMING' | 'ONGOING' | 'COMPLETED' | 'CANCELLED' | 'ARCHIVED';
+
+/** Where an activity or event is in its life, from its status and dates. */
+export function lifecycleOf(status: string, startsAt: Date | null, endsAt: Date | null, now = Date.now()): Lifecycle {
+  if (status === 'CANCELLED' || status === 'REJECTED') return 'CANCELLED';
+  if (status === 'ARCHIVED') return 'ARCHIVED';
+  if (status === 'COMPLETED') return 'COMPLETED';
+  // Without an end time, a listing counts as finished a day after it starts.
+  const end = endsAt?.getTime() ?? (startsAt ? startsAt.getTime() + 86_400_000 : null);
+  if (end !== null && end < now) return 'COMPLETED';
+  if (startsAt && startsAt.getTime() <= now) return 'ONGOING';
+  return 'UPCOMING';
+}
+
+function readOnlyFor(lifecycle: Lifecycle, chatAfterEnd: string) {
+  return lifecycle === 'CANCELLED' || lifecycle === 'ARCHIVED' || (lifecycle === 'COMPLETED' && chatAfterEnd === 'READ_ONLY');
+}
+
+function parseIds(json: string): string[] {
+  try { const list = JSON.parse(json); return Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []; } catch { return []; }
 }
 
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
   let isStaff = hasPermission(viewer.permissions, `${MODULE[subjectType]}.edit`) && viewer.scope !== 'OWN';
   if (subjectType === 'ACTIVITY') {
-    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true, coverImage: true } });
+    const activity = await prisma.activity.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, organiserUserId: true, categoryId: true, coverImage: true, status: true, startsAt: true, endsAt: true, chatAfterEnd: true } });
     if (!activity) return null;
     // An activity in the Gaming section also shows under Gaming Hub → Chats.
     const category = activity.categoryId ? await prisma.category.findUnique({ where: { id: activity.categoryId }, select: { section: true, kind: true, name: true } }) : null;
@@ -67,13 +95,16 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
       prisma.activityParticipant.findFirst({ where: { activityId: subjectId, userId: viewer.id, status: 'APPROVED' }, select: { id: true } }),
       prisma.sessionRegistration.findFirst({ where: { userId: viewer.id, status: 'REGISTERED', session: { activityId: subjectId } }, select: { id: true } }),
     ]);
-    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage };
+    const lifecycle = lifecycleOf(activity.status, activity.startsAt, activity.endsAt);
+    return { title: activity.title, href: `/activities/${activity.slug}`, enabled: activity.chatEnabled, isMember: !!(participant || session), isOrganiser: activity.organiserUserId === viewer.id, isStaff, organiserUserId: activity.organiserUserId, category: 'ACTIVITY', gaming: gamingActivity, game: category?.kind === 'GAME' ? category.name : null, section: category?.section ?? null, image: activity.coverImage, lifecycle, readOnly: readOnlyFor(lifecycle, activity.chatAfterEnd), startsAt: activity.startsAt };
   }
   if (subjectType === 'EVENT') {
-    const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true, poster: true, category: { select: { section: true } } } });
+    const event = await prisma.event.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, chatEnabled: true, managerId: true, createdById: true, coHostIds: true, poster: true, status: true, startsAt: true, endsAt: true, chatAccess: true, chatAfterEnd: true, category: { select: { section: true } } } });
     if (!event) return null;
-    const registration = await prisma.eventRegistration.findFirst({ where: { eventId: subjectId, userId: viewer.id, status: 'CONFIRMED' }, select: { id: true } });
-    return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: !!event.managerId && event.managerId === viewer.id, isStaff, organiserUserId: event.managerId, category: 'EVENT', section: event.category?.section ?? 'EVENTS', image: event.poster };
+    const registration = await prisma.eventRegistration.findFirst({ where: eventAttendeeWhere(subjectId, event.chatAccess, viewer.id), select: { id: true } });
+    const hosts = [event.managerId, event.createdById, ...parseIds(event.coHostIds)].filter((id): id is string => !!id);
+    const lifecycle = lifecycleOf(event.status, event.startsAt, event.endsAt);
+    return { title: event.title, href: `/events/${event.slug}`, enabled: event.chatEnabled, isMember: !!registration, isOrganiser: hosts.includes(viewer.id), isStaff, organiserUserId: event.managerId ?? event.createdById, category: 'EVENT', section: event.category?.section ?? 'EVENTS', image: event.poster, lifecycle, readOnly: readOnlyFor(lifecycle, event.chatAfterEnd), startsAt: event.startsAt };
   }
   if (subjectType === 'TOURNAMENT') {
     const tournament = await prisma.tournament.findUnique({ where: { id: subjectId }, select: { title: true, slug: true, createdById: true, status: true } });
@@ -120,6 +151,17 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
   return communityAccess(community, member, viewer, isStaff);
 }
 
+/**
+ * Who counts as an attendee for an event's chat. CONFIRMED (the default): confirmed registrations only,
+ * so a paid ticket opens the chat once the payment is confirmed. REGISTERED: also registrations still
+ * being processed that owe nothing (free or fully paid, waiting for the team to confirm). Unpaid tickets never do.
+ */
+export function eventAttendeeWhere(eventId: string, chatAccess: string, userId?: string) {
+  const base = { eventId, ...(userId ? { userId } : {}) };
+  if (chatAccess !== 'REGISTERED') return { ...base, status: 'CONFIRMED' };
+  return { ...base, OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', amountDue: 0 }] };
+}
+
 const COMMUNITY_SELECT = { id: true, name: true, slug: true, chatEnabled: true, createdById: true, kind: true, status: true, coverImage: true, parentId: true, defaultKey: true, category: { select: { kind: true, name: true, section: true } } } as const;
 type CommunityRow = NonNullable<Awaited<ReturnType<typeof prisma.community.findUnique<{ where: { id: string }; select: typeof COMMUNITY_SELECT }>>>>;
 type CommunityMemberRow = { status: string; role: string; mutedUntil: Date | null } | null;
@@ -158,29 +200,48 @@ async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean):
   return { title: `${name(match.homeGuildId)} vs ${name(match.awayGuildId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: open && (match.roster.length > 0 || canRun), isOrganiser: canRun, isStaff, organiserUserId: null, category: 'COMPETITION', gaming: true, game: match.game.name };
 }
 
+/** Subjects whose chat has the organiser roles of this file (activities and events): appointed moderators, removal and timed mutes. */
+const MANAGED: Subject[] = ['ACTIVITY', 'EVENT', 'GATHERING'];
+
 async function loadConversation(id: string, viewer: AuthUser) {
   const conversation = await prisma.conversation.findUnique({ where: { id } });
   if (!conversation || !conversation.subjectType || !conversation.subjectId) throw ApiError.notFound('That group chat does not exist.');
   const subjectType = conversation.subjectType as Subject;
-  const info = await access(subjectType, conversation.subjectId, viewer);
-  // Someone without a place in the group does not learn that it exists.
-  if (!info || (!info.isMember && !info.isOrganiser && !info.isStaff)) {
-    // Left or removed from a guild or team: their own history up to that moment stays readable, nothing newer.
-    const past = await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } } });
-    if (info && past?.leftAt) return { conversation, subjectType, info, canPost: false, canModerate: false, historyUntil: past.leftAt };
-    // Lost their place (cancelled, removed): drop the live-channel membership too.
-    await prisma.conversationMember.deleteMany({ where: { conversationId: id, userId: viewer.id } });
+  const [info, membership] = await Promise.all([
+    access(subjectType, conversation.subjectId, viewer),
+    prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } } }),
+  ]);
+  const allowed = !!info && (info.isMember || info.isOrganiser || info.isStaff);
+  // Removed by the organiser or a moderator: no access to anything newer, even while still registered.
+  // The organiser and Enhakkore's team cannot be shut out of a chat they run.
+  const banned = !!membership?.bannedAt && !info?.isOrganiser && !info?.isStaff;
+  if (!info || !allowed || banned) {
+    // Left, withdrew, or was removed: their history up to that moment stays readable (never deleted), nothing newer.
+    if (info && membership) {
+      const until = membership.leftAt ?? membership.bannedAt ?? new Date();
+      if (!membership.leftAt) {
+        await prisma.conversationMember.update({ where: { id: membership.id }, data: { leftAt: until } });
+        await removeFromConversation(id, viewer.id);
+      }
+      return { conversation, subjectType, info, membership, canPost: false, canModerate: false, historyUntil: until };
+    }
+    // Someone without a place in the group does not learn that it exists.
     throw ApiError.notFound('That group chat does not exist.');
   }
+  const silenced = !!membership?.silencedUntil && membership.silencedUntil.getTime() > Date.now();
+  if (silenced) info.muted = true;
+  const isModerator = MANAGED.includes(subjectType) && membership?.role === 'MODERATOR' && info.isMember;
   // The team (staff with access) can post too, so the Super Admin is never locked out of a group they oversee.
   // A closed community chat still reads; its owner, admins and the team can post (announcements and notices).
-  const canPost = (info.isMember || info.isOrganiser || info.isStaff) && (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted;
+  // Cancelled or archived listings, and finished ones the organiser made read-only, keep their history but take no posts.
+  const canPost = (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted && !info.readOnly;
   // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
+  // Someone who left and has a place again (re-joined, re-registered) is back in from now.
   await prisma.conversationMember
-    .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: {} })
+    .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: membership?.leftAt ? { leftAt: null } : {} })
     .catch(() => undefined);
-  const canModerate = info.isOrganiser || info.isStaff;
-  return { conversation, subjectType, info, canPost, canModerate, historyUntil: null as Date | null };
+  const canModerate = info.isOrganiser || info.isStaff || isModerator;
+  return { conversation, subjectType, info, membership, canPost, canModerate, historyUntil: null as Date | null };
 }
 
 /** Runs `work` over `list`, at most `limit` at a time, and returns the results in the list's order. */
@@ -205,14 +266,17 @@ groupChatsRouter.get(
     const [participants, sessions, events, communities, organised] = await Promise.all([
       prisma.activityParticipant.findMany({ where: { userId, status: 'APPROVED', activity: { chatEnabled: true } }, select: { activityId: true } }),
       prisma.sessionRegistration.findMany({ where: { userId, status: 'REGISTERED', session: { activity: { chatEnabled: true } } }, select: { session: { select: { activityId: true } } } }),
-      prisma.eventRegistration.findMany({ where: { userId, status: 'CONFIRMED', event: { chatEnabled: true } }, select: { eventId: true } }),
+      // Each event's own chat policy is checked by access() below; this only narrows the candidates.
+      prisma.eventRegistration.findMany({ where: { userId, event: { chatEnabled: true }, OR: [{ status: 'CONFIRMED' }, { status: 'PENDING_PAYMENT', amountDue: 0 }] }, select: { eventId: true } }),
       prisma.communityMember.findMany({ where: { userId, status: 'ACTIVE', community: { status: { in: ['PUBLISHED', 'RESTRICTED'] } } }, select: { communityId: true } }),
       prisma.activity.findMany({ where: { organiserUserId: userId, chatEnabled: true }, select: { id: true } }),
     ]);
     const subjects: { subjectType: Subject; subjectId: string }[] = [
       ...new Set([...participants.map((r) => r.activityId), ...sessions.map((r) => r.session.activityId), ...organised.map((r) => r.id)]),
     ].map((subjectId) => ({ subjectType: 'ACTIVITY' as const, subjectId }));
-    subjects.push(...[...new Set(events.map((r) => r.eventId))].map((subjectId) => ({ subjectType: 'EVENT' as const, subjectId })));
+    // Events they run (manager, creator or co-host) appear too.
+    const hosted = await prisma.event.findMany({ where: { chatEnabled: true, OR: [{ managerId: userId }, { createdById: userId }, { coHostIds: { contains: userId } }] }, select: { id: true }, take: 60 });
+    subjects.push(...[...new Set([...events.map((r) => r.eventId), ...hosted.map((r) => r.id)])].map((subjectId) => ({ subjectType: 'EVENT' as const, subjectId })));
     subjects.push(...communities.map((r) => ({ subjectType: 'COMMUNITY' as const, subjectId: r.communityId })));
     // Social & Nightlife chats: hosting, or Going, with chat on.
     const gatherings = await prisma.gathering.findMany({ where: { chatEnabled: true, status: 'PUBLISHED', OR: [{ hostId: userId }, { rsvps: { some: { userId, status: 'GOING' } } }] }, select: { id: true }, take: 60 });
@@ -238,7 +302,9 @@ groupChatsRouter.get(
     });
     subjects.push(...matches.map((r) => ({ subjectType: 'GAME_MATCH' as const, subjectId: r.id })));
     // Chats they have left or were removed from: kept as read-only history.
-    const formerRows = await prisma.conversationMember.findMany({ where: { userId, leftAt: { not: null } }, include: { conversation: { select: { id: true, subjectType: true, subjectId: true } } }, take: 40, orderBy: { leftAt: 'desc' } });
+    const formerRows = await prisma.conversationMember.findMany({ where: { userId, OR: [{ leftAt: { not: null } }, { bannedAt: { not: null } }] }, include: { conversation: { select: { id: true, subjectType: true, subjectId: true } } }, take: 40, orderBy: { leftAt: 'desc' } });
+    // Removed from a chat by its organiser: it shows only as history up to then, never live.
+    const bannedFrom = new Set(formerRows.filter((r) => r.bannedAt).map((r) => r.conversationId));
     const only = typeof req.query.type === 'string' ? req.query.type.toUpperCase() : '';
     const seen = new Set(subjects.map((x) => `${x.subjectType}:${x.subjectId}`));
 
@@ -315,24 +381,31 @@ groupChatsRouter.get(
     const current = visible.map((subject) => {
       const info = infos.get(key(subject))!;
       const conversation = bySubject.get(key(subject)) ?? null;
+      if (conversation && bannedFrom.has(conversation.id) && !info.isOrganiser && !info.isStaff) { seen.delete(key(subject)); return null; }
       const last = conversation ? lastOf.get(conversation.id) ?? null : null;
       const unreadCount = conversation ? unread.get(conversation.id) ?? 0 : 0;
-      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
+      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: false, id: conversation?.id ?? null, title: info.title, href: info.href, unreadCount, lastMessage: last ? toMessage(last, info.organiserUserId) : null, lastAuthor: last ? author(last.author).name : null, ...rowExtras(info) };
     });
     const former = await inBatches(formerRows, async (row) => {
       const subject = { subjectType: row.conversation.subjectType as Subject, subjectId: row.conversation.subjectId! };
       if (!subject.subjectId || seen.has(`${subject.subjectType}:${subject.subjectId}`) || !SUBJECTS.includes(subject.subjectType)) return null;
       const info = await access(subject.subjectType, subject.subjectId, req.auth!);
-      if (!info || (info.isMember && info.enabled)) return null;
+      if (!info || (info.isMember && info.enabled && !row.bannedAt)) return null;
       if (only && info.category !== only && !(only === 'GAMING' && info.gaming)) return null;
-      const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: row.leftAt! } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
-      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null };
+      const until = row.leftAt ?? row.bannedAt!;
+      const last = await prisma.message.findFirst({ where: { conversationId: row.conversationId, createdAt: { lte: until } }, orderBy: { createdAt: 'desc' }, include: { author: true } });
+      return { ...subject, category: info.category ?? subject.subjectType, gaming: !!info.gaming, game: info.game ?? null, section: info.gaming ? 'GAMING' : info.section ?? null, image: info.image ?? null, archived: true, id: row.conversationId, title: info.title, href: info.href, unreadCount: 0, lastMessage: last ? toMessage(last, info.organiserUserId) : null, lastAuthor: last ? author(last.author).name : null, ...rowExtras(info) };
     }, 2);
     const items = [...current, ...former].filter((item): item is NonNullable<typeof item> => item !== null);
     items.sort((a, b) => (b.lastMessage?.createdAt ?? '').localeCompare(a.lastMessage?.createdAt ?? ''));
     res.json({ items });
   }),
 );
+
+/** Activity and event rows: type badge, where it is in its life, and when it starts. */
+function rowExtras(info: Access) {
+  return { lifecycle: info.lifecycle ?? null, readOnly: !!info.readOnly, startsAt: info.startsAt ? info.startsAt.toISOString() : null };
+}
 
 const subjectSchema = z.object({ subjectType: z.enum(SUBJECTS), subjectId: z.string().min(5).max(60) });
 
@@ -346,6 +419,9 @@ groupChatsRouter.post(
     // A closed community chat still opens read-only, so members can follow the announcements.
     if (!info.enabled && !info.isOrganiser && !info.isStaff && subject.subjectType !== 'COMMUNITY') throw ApiError.forbidden('The organiser has not switched on the group chat.');
     let conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } });
+    const mine = conversation ? await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } } }) : null;
+    // Removed by the organiser: their history stays readable, but they do not come back in by opening it again.
+    if (conversation && mine?.bannedAt && !info.isOrganiser && !info.isStaff) return res.json({ id: conversation.id, removed: true });
     if (!conversation) {
       conversation = await prisma.conversation
         .create({ data: { ...subject, title: info.title } })
@@ -355,27 +431,260 @@ groupChatsRouter.post(
       await prisma.conversationMember.upsert({
         where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } },
         create: { conversationId: conversation.id, userId: req.auth!.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' },
-        update: {},
+        update: mine?.leftAt ? { leftAt: null } : {},
       });
     }
     res.json({ id: conversation.id });
   }),
 );
 
-/** The organiser (or staff) switches the chat on or off. */
+/**
+ * The organiser (or staff) changes the chat: on or off, and for activities and events who may take part
+ * (events: confirmed attendees only, or every registration that owes nothing) and what happens after it ends
+ * (stays open, or becomes read-only history). Every change is audited.
+ */
 groupChatsRouter.post(
   '/settings',
   route(async (req, res) => {
-    const input = subjectSchema.extend({ enabled: z.boolean() }).parse(req.body);
+    const input = subjectSchema.extend({
+      enabled: z.boolean().optional(),
+      chatAccess: z.enum(['CONFIRMED', 'REGISTERED']).optional(),
+      chatAfterEnd: z.enum(['OPEN', 'READ_ONLY']).optional(),
+    }).parse(req.body);
     const info = await access(input.subjectType, input.subjectId, req.auth!);
     if (!info || (!info.isOrganiser && !info.isStaff)) throw ApiError.forbidden('Only the organiser can change the group chat.');
-    if (ALWAYS_ON.includes(input.subjectType)) throw ApiError.badRequest('This chat is part of the listing and stays on. Close it instead.');
-    const data = { chatEnabled: input.enabled };
-    if (input.subjectType === 'ACTIVITY') await prisma.activity.update({ where: { id: input.subjectId }, data });
-    if (input.subjectType === 'EVENT') await prisma.event.update({ where: { id: input.subjectId }, data });
-    if (input.subjectType === 'COMMUNITY') await prisma.community.update({ where: { id: input.subjectId }, data });
-    await audit(req, { action: 'update', entityType: MODULE[input.subjectType], entityId: input.subjectId, summary: `Group chat ${input.enabled ? 'switched on' : 'switched off'} for ${info.title}` });
-    res.json({ enabled: input.enabled });
+    if (input.enabled !== undefined && ALWAYS_ON.includes(input.subjectType)) throw ApiError.badRequest('This chat is part of the listing and stays on. Close it instead.');
+    if (input.chatAccess && input.subjectType !== 'EVENT') throw ApiError.badRequest('Only events have a choice of who joins the chat.');
+    if (input.chatAfterEnd && input.subjectType !== 'EVENT' && input.subjectType !== 'ACTIVITY') throw ApiError.badRequest('Only activities and events end.');
+    const data: Record<string, unknown> = {};
+    if (input.enabled !== undefined) data.chatEnabled = input.enabled;
+    if (input.chatAccess) data.chatAccess = input.chatAccess;
+    if (input.chatAfterEnd) data.chatAfterEnd = input.chatAfterEnd;
+    if (!Object.keys(data).length) throw ApiError.badRequest('Nothing to change.');
+    let before: Record<string, unknown> | null = null;
+    if (input.subjectType === 'ACTIVITY') { before = await prisma.activity.findUnique({ where: { id: input.subjectId }, select: { chatEnabled: true, chatAfterEnd: true } }); await prisma.activity.update({ where: { id: input.subjectId }, data }); }
+    if (input.subjectType === 'EVENT') { before = await prisma.event.findUnique({ where: { id: input.subjectId }, select: { chatEnabled: true, chatAccess: true, chatAfterEnd: true } }); await prisma.event.update({ where: { id: input.subjectId }, data }); }
+    if (input.subjectType === 'COMMUNITY') { before = await prisma.community.findUnique({ where: { id: input.subjectId }, select: { chatEnabled: true } }); await prisma.community.update({ where: { id: input.subjectId }, data: { chatEnabled: data.chatEnabled as boolean | undefined } }); }
+    if (input.subjectType === 'GATHERING' && data.chatEnabled !== undefined) { before = await prisma.gathering.findUnique({ where: { id: input.subjectId }, select: { chatEnabled: true } }); await prisma.gathering.update({ where: { id: input.subjectId }, data: { chatEnabled: data.chatEnabled as boolean } }); }
+    const parts = [
+      input.enabled !== undefined ? (input.enabled ? 'switched on' : 'switched off') : null,
+      input.chatAccess ? `open to ${input.chatAccess === 'CONFIRMED' ? 'confirmed attendees only' : 'every registered attendee who owes nothing'}` : null,
+      input.chatAfterEnd ? `after it ends: ${input.chatAfterEnd === 'READ_ONLY' ? 'read-only' : 'stays open'}` : null,
+    ].filter(Boolean);
+    await audit(req, { action: 'update', entityType: MODULE[input.subjectType], entityId: input.subjectId, summary: `Group chat ${parts.join(', ')} for ${info.title}`, before, after: data });
+    res.json({ enabled: input.enabled ?? info.enabled, ...data });
+  }),
+);
+
+/**
+ * For an activity or event page: whether the viewer can open its chat (the same conversation as in
+ * Chats, never a second one), why not if they cannot, and the organiser's settings when they run it.
+ * Nothing about the conversation is created here.
+ */
+groupChatsRouter.get(
+  '/subject',
+  route(async (req, res) => {
+    const subject = subjectSchema.parse({ subjectType: String(req.query.type ?? '').toUpperCase(), subjectId: req.query.id });
+    const info = await access(subject.subjectType, subject.subjectId, req.auth!);
+    if (!info) throw ApiError.notFound();
+    const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject }, select: { id: true, archivedAt: true } });
+    const mine = conversation ? await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: conversation.id, userId: req.auth!.id } } }) : null;
+    const runs = info.isOrganiser || info.isStaff;
+    const removed = !!mine?.bannedAt && !runs;
+    const inside = info.isMember || runs;
+    // Former members (left, withdrew, removed) can still open their read-only history.
+    const history = !!mine && (!inside || removed);
+    let reason: string | null = null;
+    if (removed) reason = 'REMOVED';
+    else if (!inside) reason = subject.subjectType === 'EVENT' ? 'NOT_ATTENDING' : 'NOT_JOINED';
+    else if (!info.enabled && !runs && subject.subjectType !== 'COMMUNITY') reason = 'DISABLED';
+    const canOpen = (inside && !removed && (info.enabled || runs || subject.subjectType === 'COMMUNITY')) || history;
+    const settings = runs && (subject.subjectType === 'EVENT' || subject.subjectType === 'ACTIVITY')
+      ? subject.subjectType === 'EVENT'
+        ? await prisma.event.findUnique({ where: { id: subject.subjectId }, select: { chatAccess: true, chatAfterEnd: true } })
+        : await prisma.activity.findUnique({ where: { id: subject.subjectId }, select: { chatAfterEnd: true } })
+      : null;
+    res.json({
+      canOpen,
+      conversationId: canOpen ? conversation?.id ?? null : null,
+      reason,
+      history,
+      enabled: info.enabled,
+      canModerate: runs || (MANAGED.includes(subject.subjectType) && mine?.role === 'MODERATOR' && info.isMember && !removed),
+      isOrganiser: info.isOrganiser,
+      lifecycle: info.lifecycle ?? null,
+      readOnly: !!info.readOnly || !!conversation?.archivedAt,
+      settings,
+    });
+  }),
+);
+
+/**
+ * Participants of an activity, or attendees of an event: usernames and pictures only, never contact
+ * details. Members and the organiser see the list; an event whose organiser hid its attendee list shows
+ * it to the organiser and the team only. Everyone else sees the count.
+ */
+groupChatsRouter.get(
+  '/subject/people',
+  route(async (req, res) => {
+    const subject = subjectSchema.parse({ subjectType: String(req.query.type ?? '').toUpperCase(), subjectId: req.query.id });
+    if (subject.subjectType !== 'ACTIVITY' && subject.subjectType !== 'EVENT') throw ApiError.badRequest('Only activities and events have participant lists.');
+    const info = await access(subject.subjectType, subject.subjectId, req.auth!);
+    if (!info) throw ApiError.notFound();
+    const runs = info.isOrganiser || info.isStaff;
+    let userIds: string[] = [];
+    let visible = runs || info.isMember;
+    if (subject.subjectType === 'ACTIVITY') {
+      const [participants, sessions] = await Promise.all([
+        prisma.activityParticipant.findMany({ where: { activityId: subject.subjectId, status: 'APPROVED' }, select: { userId: true }, orderBy: { createdAt: 'asc' } }),
+        prisma.sessionRegistration.findMany({ where: { status: 'REGISTERED', session: { activityId: subject.subjectId } }, select: { userId: true } }),
+      ]);
+      userIds = [...new Set([...participants.map((p) => p.userId), ...sessions.map((r) => r.userId)])];
+    } else {
+      const event = await prisma.event.findUniqueOrThrow({ where: { id: subject.subjectId }, select: { chatAccess: true, attendeesVisible: true } });
+      if (!event.attendeesVisible && !runs) visible = false;
+      const rows = await prisma.eventRegistration.findMany({ where: eventAttendeeWhere(subject.subjectId, event.chatAccess), select: { userId: true }, orderBy: { createdAt: 'asc' } });
+      userIds = [...new Set(rows.map((r) => r.userId).filter((id): id is string => !!id))];
+    }
+    const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject }, select: { id: true } });
+    if (!visible) return res.json({ count: userIds.length, visible: false, items: [] });
+    // Someone who blocked the viewer, or whom the viewer blocked, is left out of the list (still counted).
+    const blocks = await prisma.block.findMany({ where: { OR: [{ blockerId: req.auth!.id }, { blockedId: req.auth!.id }] }, select: { blockerId: true, blockedId: true } });
+    const hidden = new Set(blocks.map((b) => (b.blockerId === req.auth!.id ? b.blockedId : b.blockerId)));
+    const [users, chatRows] = await Promise.all([
+      prisma.user.findMany({ where: { id: { in: userIds.filter((id) => !hidden.has(id)).slice(0, 300) } }, select: { id: true, name: true, username: true, avatarUrl: true, role: true } }),
+      conversation ? prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { in: userIds } }, select: { userId: true, role: true, bannedAt: true, silencedUntil: true } }) : Promise.resolve([]),
+    ]);
+    const chatOf = new Map(chatRows.map((r) => [r.userId, r]));
+    const order = new Map(userIds.map((id, i) => [id, i]));
+    users.sort((a, b) => order.get(a.id)! - order.get(b.id)!);
+    res.json({
+      count: userIds.length,
+      visible: true,
+      conversationId: conversation?.id ?? null,
+      items: users.filter((u) => !isHiddenOwner(u.id) || u.id === req.auth!.id).map((u) => {
+        const chat = chatOf.get(u.id);
+        return {
+          ...author(u),
+          isOrganizer: u.id === info.organiserUserId,
+          moderator: chat?.role === 'MODERATOR',
+          // Moderation state only for those who run the chat.
+          ...(runs ? { removed: !!chat?.bannedAt, silencedUntil: chat?.silencedUntil && chat.silencedUntil.getTime() > Date.now() ? chat.silencedUntil.toISOString() : null } : {}),
+        };
+      }),
+    });
+  }),
+);
+
+/** Event updates: the organiser's announcements in the chat, for the event page's Updates tab. */
+groupChatsRouter.get(
+  '/subject/updates',
+  route(async (req, res) => {
+    const subject = subjectSchema.parse({ subjectType: String(req.query.type ?? '').toUpperCase(), subjectId: req.query.id });
+    const conversation = await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject }, select: { id: true } });
+    if (!conversation) {
+      const info = await access(subject.subjectType, subject.subjectId, req.auth!);
+      if (!info || (!info.isMember && !info.isOrganiser && !info.isStaff)) throw ApiError.forbidden('Updates are for people taking part.');
+      return res.json({ items: [] });
+    }
+    const { info, historyUntil } = await loadConversation(conversation.id, req.auth!);
+    const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
+    res.json({ items: rows.map((m) => ({ ...toMessage(m, info.organiserUserId), author: { ...author(m.author), isOrganizer: m.author.id === info.organiserUserId } })) });
+  }),
+);
+
+/**
+ * Organiser and moderator controls over one member of an activity or event chat.
+ * The organiser and the team can do everything; an appointed moderator can mute and remove ordinary
+ * members only. Nobody can act on the organiser or the team. Each change is audited and the member told.
+ */
+async function moderationTarget(req: { params: Record<string, string>; auth?: AuthUser }) {
+  const loaded = await loadConversation(req.params.id, req.auth!);
+  if (!MANAGED.includes(loaded.subjectType)) throw ApiError.badRequest('Community chats are managed from the community’s member list.');
+  if (!loaded.canModerate) throw ApiError.forbidden('Only the organiser and moderators can do that.');
+  const targetId = req.params.userId;
+  if (targetId === req.auth!.id) throw ApiError.badRequest('You cannot do that to yourself.');
+  const user = await prisma.user.findUnique({ where: { id: targetId }, select: { id: true, name: true, username: true, role: true } });
+  if (!user) throw ApiError.notFound('That member does not exist.');
+  const target = await access(loaded.subjectType, loaded.conversation.subjectId!, { ...(req.auth as AuthUser), id: user.id, permissions: [], scope: 'OWN' } as AuthUser);
+  if (!target) throw ApiError.notFound();
+  if (target.isOrganiser || user.id === loaded.info.organiserUserId) throw ApiError.forbidden('The organiser cannot be removed or muted.');
+  const row = await prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId: loaded.conversation.id, userId: user.id } } });
+  const actorRuns = loaded.info.isOrganiser || loaded.info.isStaff;
+  if (!actorRuns && row?.role === 'MODERATOR') throw ApiError.forbidden('Only the organiser can act on another moderator.');
+  if (!target.isMember && !row) throw ApiError.notFound('That person is not in this chat.');
+  const label = user.username ? `@${user.username}` : user.name.split(' ')[0];
+  return { ...loaded, user, row, label, actorRuns, targetIsMember: target.isMember };
+}
+
+async function systemNotice(conversationId: string, actorId: string, body: string, organiserUserId: string | null) {
+  const notice = await prisma.message.create({ data: { conversationId, userId: actorId, kind: 'SYSTEM', body }, include: { author: true } });
+  broadcastMessage(conversationId, { ...toMessage(notice, organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1]);
+}
+
+/** Remove a member from the chat at once (history up to now stays readable for them), or let them back. */
+groupChatsRouter.post(
+  '/:id/members/:userId/remove',
+  route(async (req, res) => {
+    const restore = req.body?.restore === true;
+    const t = await moderationTarget(req);
+    const now = new Date();
+    if (restore) {
+      if (!t.row?.bannedAt) return res.json({ removed: false });
+      await prisma.conversationMember.update({ where: { id: t.row.id }, data: { bannedAt: null, bannedById: null, leftAt: t.targetIsMember ? null : t.row.leftAt } });
+      await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: `Let ${t.label} back into the group chat for ${t.info.title}` });
+      await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: 'You can take part in the group chat again.', link: `/account/chats/${t.conversation.id}` });
+      return res.json({ removed: false });
+    }
+    await prisma.conversationMember.upsert({
+      where: { conversationId_userId: { conversationId: t.conversation.id, userId: t.user.id } },
+      create: { conversationId: t.conversation.id, userId: t.user.id, bannedAt: now, bannedById: req.auth!.id, leftAt: now, role: 'TRAVELER' },
+      update: { bannedAt: now, bannedById: req.auth!.id, leftAt: t.row?.leftAt ?? now, role: 'TRAVELER' },
+    });
+    // Off the live channel straight away: no new messages, no typing, nothing to post with.
+    await removeFromConversation(t.conversation.id, t.user.id);
+    emitToUser(t.user.id, 'inbox:changed', { conversationId: t.conversation.id, mine: false });
+    await systemNotice(t.conversation.id, req.auth!.id, `${t.label} was removed from the group chat.`, t.info.organiserUserId);
+    await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: `Removed ${t.label} from the group chat for ${t.info.title}`, after: { userId: t.user.id } });
+    await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: 'The organiser removed you from the group chat. Your registration is not affected.', link: t.info.href });
+    res.json({ removed: true });
+  }),
+);
+
+/** Mute a member for a while (they read but cannot post), or lift it. */
+groupChatsRouter.post(
+  '/:id/members/:userId/silence',
+  route(async (req, res) => {
+    const { minutes } = z.object({ minutes: z.number().int().min(0).max(60 * 24 * 30) }).parse(req.body);
+    const t = await moderationTarget(req);
+    const until = minutes > 0 ? new Date(Date.now() + minutes * 60_000) : null;
+    await prisma.conversationMember.upsert({
+      where: { conversationId_userId: { conversationId: t.conversation.id, userId: t.user.id } },
+      create: { conversationId: t.conversation.id, userId: t.user.id, silencedUntil: until },
+      update: { silencedUntil: until },
+    });
+    await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: until ? `Muted ${t.label} for ${minutes} minutes in ${t.info.title}` : `Unmuted ${t.label} in ${t.info.title}` });
+    await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: until ? 'A moderator muted you in the group chat for now. You can still read it.' : 'You can post in the group chat again.', link: `/account/chats/${t.conversation.id}` });
+    res.json({ silencedUntil: until?.toISOString() ?? null });
+  }),
+);
+
+/** The organiser appoints or stands down a moderator. */
+groupChatsRouter.post(
+  '/:id/members/:userId/role',
+  route(async (req, res) => {
+    const { role } = z.object({ role: z.enum(['MODERATOR', 'MEMBER']) }).parse(req.body);
+    const t = await moderationTarget(req);
+    if (!t.actorRuns) throw ApiError.forbidden('Only the organiser can choose moderators.');
+    if (role === 'MODERATOR' && (!t.targetIsMember || t.row?.bannedAt)) throw ApiError.badRequest('Only current participants can be moderators.');
+    await prisma.conversationMember.upsert({
+      where: { conversationId_userId: { conversationId: t.conversation.id, userId: t.user.id } },
+      create: { conversationId: t.conversation.id, userId: t.user.id, role: role === 'MODERATOR' ? 'MODERATOR' : 'TRAVELER' },
+      update: { role: role === 'MODERATOR' ? 'MODERATOR' : 'TRAVELER' },
+    });
+    await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: `${role === 'MODERATOR' ? 'Made' : 'Stood down'} ${t.label} ${role === 'MODERATOR' ? 'a moderator' : 'as moderator'} in ${t.info.title}` });
+    if (role === 'MODERATOR') await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: 'The organiser made you a moderator of the group chat.', link: `/account/chats/${t.conversation.id}` });
+    res.json({ role });
   }),
 );
 
@@ -389,9 +698,10 @@ function author(user: { id: string; name: string; username: string | null; avata
 groupChatsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const { conversation, subjectType, info, canPost, canModerate, historyUntil } = await loadConversation(req.params.id, req.auth!);
+    const { conversation, subjectType, info, membership, canPost, canModerate, historyUntil } = await loadConversation(req.params.id, req.auth!);
     const [members, pinned] = await Promise.all([
-      prisma.conversationMember.findMany({ where: { conversationId: conversation.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true } } }, orderBy: { joinedAt: 'asc' } }),
+      // Current members only: people who left or were removed are not listed.
+      prisma.conversationMember.findMany({ where: { conversationId: conversation.id, leftAt: null, bannedAt: null }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, role: true } } }, orderBy: { joinedAt: 'asc' } }),
       prisma.message.findMany({ where: { conversationId: conversation.id, pinned: true }, include: { author: true }, orderBy: { createdAt: 'desc' } }),
     ]);
     // Communities and groups: their picture, which kind they are and who runs them, for the chat header and "(Admin)" labels.
@@ -421,7 +731,19 @@ groupChatsRouter.get(
       canModerate,
       muted: !!info.muted,
       viewerIsOrganiser: info.isOrganiser,
-      members: members.filter((member) => !isHiddenOwner(member.user.id) || member.user.id === req.auth!.id).map((member) => ({ ...author(member.user), groupRole: member.role })),
+      members: members.filter((member) => !isHiddenOwner(member.user.id) || member.user.id === req.auth!.id).map((member) => ({
+        ...author(member.user),
+        groupRole: member.role,
+        // Mute state only for those who moderate.
+        ...(canModerate ? { silencedUntil: member.silencedUntil && member.silencedUntil.getTime() > Date.now() ? member.silencedUntil.toISOString() : null } : {}),
+      })),
+      // Activities and events: where it is in its life, and whether the chat is read-only because of it.
+      lifecycle: info.lifecycle ?? null,
+      readOnly: !!info.readOnly,
+      startsAt: info.startsAt ? info.startsAt.toISOString() : null,
+      viewerIsModerator: membership?.role === 'MODERATOR' && canModerate && !info.isOrganiser,
+      moderatorIds: MANAGED.includes(subjectType) ? members.filter((m) => m.role === 'MODERATOR').map((m) => m.userId) : [],
+      silencedUntil: membership?.silencedUntil && membership.silencedUntil.getTime() > Date.now() ? membership.silencedUntil.toISOString() : null,
       // For a community or group: everyone who belongs to it, not only those who opened the chat.
       memberCount: subjectType === 'COMMUNITY' ? await prisma.communityMember.count({ where: { communityId: conversation.subjectId!, status: 'ACTIVE' } }) : members.length,
       pinned: pinned.map((message) => ({ ...toMessage(message, info.organiserUserId), author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } })),
@@ -502,14 +824,16 @@ groupChatsRouter.post(
   '/:id/messages',
   route(async (req, res) => {
     const input = postSchema.parse(req.body);
-    const { conversation, info, canPost } = await loadConversation(req.params.id, req.auth!);
+    const { conversation, info, canPost, historyUntil } = await loadConversation(req.params.id, req.auth!);
     if (input.clientId) {
       const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
       if (already && already.userId === req.auth!.id) {
         return res.status(200).json({ ...toMessage(already, info.organiserUserId), clientId: already.clientId, author: { ...author(already.author), isOrganizer: already.author.id === info.organiserUserId }, replayed: true });
       }
     }
+    if (historyUntil) throw ApiError.forbidden('You are no longer in this group. You can still read what was said while you were in it.');
     if (info.muted) throw ApiError.forbidden('A moderator has muted you in this group for now. You can still read it.');
+    if (info.readOnly) throw ApiError.forbidden(info.lifecycle === 'CANCELLED' ? 'This was cancelled, so its chat is read-only.' : info.lifecycle === 'ARCHIVED' ? 'This has been archived, so its chat is read-only.' : 'This has ended and the organiser made its chat read-only.');
     if (!canPost) throw ApiError.forbidden(info.enabled ? 'You cannot post in this group.' : 'The organiser has switched off this group chat. You can still read it.');
     if (tooFast(req.auth!.id)) throw new ApiError(429, 'You are sending messages very quickly. Wait a moment.', 'rate_limited');
     if (input.kind === 'ANNOUNCEMENT' && !info.isOrganiser) throw ApiError.forbidden('Only the organiser can post announcements.');
@@ -640,8 +964,8 @@ groupChatsRouter.post(
 groupChatsRouter.post(
   '/:id/archive',
   route(async (req, res) => {
-    const { conversation, info, canModerate } = await loadConversation(req.params.id, req.auth!);
-    if (!canModerate) throw ApiError.forbidden('Only the organiser can close the group.');
+    const { conversation, subjectType, info, canModerate } = await loadConversation(req.params.id, req.auth!);
+    if (!canModerate || (MANAGED.includes(subjectType) && !info.isOrganiser && !info.isStaff)) throw ApiError.forbidden('Only the organiser can close the group.');
     const archive = req.body?.archive !== false;
     await prisma.conversation.update({ where: { id: conversation.id }, data: { archivedAt: archive ? new Date() : null } });
     await audit(req, { action: 'update', entityType: 'conversations', entityId: conversation.id, summary: `${archive ? 'Closed' : 'Reopened'} the group chat for ${info.title}` });

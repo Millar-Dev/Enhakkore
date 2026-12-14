@@ -111,13 +111,15 @@ interface Relationship { username?: string | null; friend: boolean; friendReques
  * Enhakkore's team only) Make admin — like a WhatsApp group.
  */
 export function MemberSheet({
-  member, onClose, meId, community, onChanged,
+  member, onClose, meId, community, listing, onChanged,
 }: {
   member: SheetMember | null;
   onClose: () => void;
   meId?: string | null;
   /** The community or group the member was tapped in, with the viewer's powers there. */
   community?: { slug: string; name: string; myRole?: string | null; isStaff?: boolean } | null;
+  /** An activity or event chat the viewer moderates: mute, remove and (organiser only) moderators. */
+  listing?: { chatId: string; title: string; runs: boolean; organiserId?: string | null; moderatorIds: string[]; silenced: Record<string, string | null | undefined> } | null;
   onChanged?: () => void;
 }) {
   const router = useRouter();
@@ -147,6 +149,9 @@ export function MemberSheet({
     setBusy(true);
     try { await fn(); setNote(done); onChanged?.(); } catch (e) { setNote(e instanceof ApiError ? e.message : 'That did not work.'); } finally { setBusy(false); }
   }
+  const listingTarget = !!listing && !self && member.id !== listing.organiserId && (listing.runs || !listing.moderatorIds.includes(member.id));
+  const silencedNow = !!listing?.silenced[member.id];
+  const chatAct = (path: string, body: unknown, done: string) => run(() => api.post(`/experience-chats/${listing!.chatId}/members/${member.id}/${path}`, body), done);
   const setRole = (role: 'ADMIN' | 'MODERATOR' | 'MEMBER' | 'REMOVE', done: string) => run(() => api.post(`/community/xp/communities/${community!.slug}/roles`, { userId: member.id, role }), done);
   const handle = member.username ? `@${member.username}` : null;
   const profileName = member.username ?? rel?.username ?? null;
@@ -184,6 +189,9 @@ export function MemberSheet({
             {canAdmin && theirRole !== 'ADMIN' && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void setRole('ADMIN', `${member.name} is now an admin.`)}>Make admin</SheetButton>}
             {canAdmin && theirRole === 'ADMIN' && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void setRole('MEMBER', `${member.name} is no longer an admin.`)}>Dismiss as admin</SheetButton>}
             {canRemove && <SheetButton tone="danger" icon={ICONS.remove} disabled={busy} onClick={() => setConfirm({ title: `Remove ${member.name}?`, body: `They will be removed from ${community!.name} and its chat. They are told, and can ask to join again.`, label: 'Remove', run: () => setRole('REMOVE', `${member.name} was removed.`) })}>Remove (kick out) from {community!.name}</SheetButton>}
+            {listingTarget && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void chatAct('silence', { minutes: silencedNow ? 0 : 24 * 60 }, silencedNow ? `${member.name} can post again.` : `${member.name} is muted for 24 hours.`)}>{silencedNow ? 'Unmute in this chat' : 'Mute for 24 hours'}</SheetButton>}
+            {listingTarget && listing!.runs && <SheetButton icon={ICONS.shield} disabled={busy} onClick={() => void chatAct('role', { role: listing!.moderatorIds.includes(member.id) ? 'MEMBER' : 'MODERATOR' }, listing!.moderatorIds.includes(member.id) ? `${member.name} is no longer a moderator.` : `${member.name} is now a moderator.`)}>{listing!.moderatorIds.includes(member.id) ? 'Stand down as moderator' : 'Make moderator'}</SheetButton>}
+            {listingTarget && <SheetButton tone="danger" icon={ICONS.remove} disabled={busy} onClick={() => setConfirm({ title: `Remove ${member.name} from the chat?`, body: `They lose access to the ${listing!.title} chat at once and keep only what was said before. Their place is not affected.`, label: 'Remove', run: () => chatAct('remove', {}, `${member.name} was removed from the chat.`) })}>Remove from chat</SheetButton>}
             {profileName && <SheetButton href={`/u/${profileName}`} icon={ICONS.person}>View profile</SheetButton>}
             <SheetButton icon={ICONS.flag} onClick={() => setReporting(true)}>Report</SheetButton>
             {!rel?.blocked && <SheetButton tone="danger" icon={ICONS.block} disabled={busy} onClick={() => setConfirm({ title: `Block ${member.name}?`, body: 'You will no longer see their messages, and they cannot message you.', label: 'Block', run: () => run(async () => { await api.post('/community/blocks', { userId: member.id }); setRel((v) => v && { ...v, blocked: true }); }, 'Blocked.') })}>Block</SheetButton>}

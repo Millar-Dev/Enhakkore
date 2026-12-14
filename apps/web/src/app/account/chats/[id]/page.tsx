@@ -15,7 +15,7 @@ import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, MemberSheet,
 
 interface Message { id: string; clientId?: string | null; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
-interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string; groupRole?: string }[]; pinned: Message[]; viewerRole?: string | null; isStaff?: boolean; roles?: Record<string, string> }
+interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string; groupRole?: string; silencedUntil?: string | null }[]; pinned: Message[]; viewerRole?: string | null; isStaff?: boolean; roles?: Record<string, string>; lifecycle?: string | null; readOnly?: boolean; startsAt?: string | null; viewerIsModerator?: boolean; moderatorIds?: string[]; silencedUntil?: string | null }
 
 /**
  * A group chat for an event, activity or community. `open` resolves a listing
@@ -246,7 +246,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const [person, setPerson] = useState<SheetMember | null>(null);
   const [emoji, setEmoji] = useState(false);
   const selected = messages.find((m) => m.id === openActions) ?? null;
-  const roleOf = (userId: string) => chat?.roles?.[userId] ?? (chat?.adminIds?.includes(userId) ? 'ADMIN' : 'MEMBER');
+  const roleOf = (userId: string) => chat?.roles?.[userId] ?? (chat?.adminIds?.includes(userId) ? 'ADMIN' : chat?.moderatorIds?.includes(userId) ? 'MODERATOR' : 'MEMBER');
   function copy(message: Message) {
     const text = message.attachments?.[0] ?? message.body;
     void navigator.clipboard?.writeText(text).then(() => setError('Copied.'), () => setError('Could not copy on this device.'));
@@ -304,6 +304,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           <>
             {chat && !chat.enabled && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">The organiser has switched this chat off. You can still read it.</p>}
             {chat?.archivedAt && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">This chat is closed and read-only.</p>}
+            {chat?.readOnly && !chat.archivedAt && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft" data-testid="read-only">{chat.lifecycle === 'CANCELLED' ? 'This was cancelled. The chat is read-only.' : chat.lifecycle === 'ARCHIVED' ? 'This has been archived. The chat is read-only.' : 'This has ended. The organiser made the chat read-only.'}</p>}
             {chat && chat.pinned.length > 0 && <p className="truncate border-b border-line bg-white px-4 py-2 text-xs text-ink-soft">📌 {chat.pinned[0]!.body}</p>}
             {error && <p role="status" className="bg-white px-4 py-2 text-center text-xs text-ink-soft">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
           </>
@@ -337,9 +338,11 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
               }
             />
           ) : chat?.historyUntil ? (
-            <p className="py-2 text-center text-sm text-ink-soft">You left this group on {new Date(chat.historyUntil).toLocaleDateString('en-GB')}. This is your read-only history.</p>
+            <p className="py-2 text-center text-sm text-ink-soft">You are no longer in this group (since {new Date(chat.historyUntil).toLocaleDateString('en-GB')}). This is your read-only history.</p>
           ) : chat?.muted ? (
-            <p className="py-2 text-center text-sm text-ink-soft">A moderator has muted you in this group for now.</p>
+            <p className="py-2 text-center text-sm text-ink-soft">A moderator has muted you in this group{chat.silencedUntil ? ` until ${new Date(chat.silencedUntil).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ' for now'}. You can still read it.</p>
+          ) : chat?.readOnly ? (
+            <p className="py-2 text-center text-sm text-ink-soft">This chat is read-only now.</p>
           ) : chat ? (
             <p className="py-2 text-center text-sm text-ink-soft">Only members can send messages here.</p>
           ) : null
@@ -431,7 +434,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       <ReportSheet open={!!reporting} onClose={() => setReporting(null)} onSubmit={async (reason) => { await api.post(`/experience-chats/${id}/messages/${reporting!.id}/report`, { reason }); setError('Reported. The safety team will review it.'); }} />
       <ConfirmSheet open={!!deleting} onClose={() => setDeleting(null)} title="Delete this message?" body={deleting && deleting.author.id === user?.id ? 'It will be removed for everyone in this chat.' : 'You are removing another member’s message as a moderator.'} confirm="Delete" danger onConfirm={async () => { if (deleting) await act(deleting, 'remove'); }} />
       <ForwardSheet message={forwarding} onClose={() => setForwarding(null)} />
-      <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} community={chat?.subjectType === 'COMMUNITY' && chat.communitySlug ? { slug: chat.communitySlug, name: chat.title, myRole: chat.viewerRole ?? null, isStaff: chat.isStaff } : null} onChanged={() => void load()} />
+      <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} community={chat?.subjectType === 'COMMUNITY' && chat.communitySlug ? { slug: chat.communitySlug, name: chat.title, myRole: chat.viewerRole ?? null, isStaff: chat.isStaff } : null} listing={chat && chat.canModerate && ['ACTIVITY', 'EVENT', 'GATHERING'].includes(chat.subjectType) ? { chatId: chat.id, title: chat.title, runs: chat.viewerIsOrganiser || !!chat.isStaff, organiserId: chat.adminIds?.[0] ?? null, moderatorIds: chat.moderatorIds ?? [], silenced: Object.fromEntries(chat.members.map((m) => [m.id, m.silencedUntil])) } : null} onChanged={() => void load()} />
     </DashboardShell>
   );
 }

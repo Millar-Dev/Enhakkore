@@ -641,6 +641,12 @@ export interface GroupSummary {
   href: string;
   unreadCount: number;
   lastMessage: { body: string; createdAt: string; kind?: string; author: { id: string; name: string } } | null;
+  /** Activities and events: UPCOMING | ONGOING | COMPLETED | CANCELLED | ARCHIVED. */
+  lifecycle?: string | null;
+  startsAt?: string | null;
+  readOnly?: boolean;
+  /** The last sender as the chat shows them: @username, or first name. */
+  lastAuthor?: string | null;
 }
 
 export interface ChatReaction { emoji: string; count: number; mine: boolean }
