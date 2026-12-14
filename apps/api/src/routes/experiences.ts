@@ -29,6 +29,8 @@ import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public
 import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
+import { appearsTo, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { locationShown } from '../services/social';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -392,13 +394,18 @@ experiencesPublic.get(
         orderBy: { startsAt: 'asc' },
         take: 12,
       }),
-      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, include: { user: { select: { name: true, username: true } } }, take: 10 }),
+      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, include: { user: { select: { name: true, username: true, dateOfBirth: true } } }, take: 10 }),
     ]);
+    // Age safety: the viewer's category decides who is named. Organisers only if they may appear to
+    // the viewer (signed-out visitors count as not under 16).
+    const viewer = await viewerGroup(req.auth?.id);
     // Members are listed to signed-in members only, and only those whose profile is not hidden. No contact details.
+    // The member list is a people directory (like /community/xp/communities/:slug/people): own age
+    // category only and a valid date of birth only; a viewer without one sees no members.
     const members = req.auth
       ? await prisma.communityMember.findMany({
-          where: { communityId: row.id, status: 'ACTIVE', user: { profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
-          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } },
+          where: { communityId: row.id, status: 'ACTIVE', user: { AND: [discoverableWhere(viewer)], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
+          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } },
           orderBy: { joinedAt: 'asc' },
           take: 100,
         })
@@ -410,8 +417,9 @@ experiencesPublic.get(
       activities: activities.map(toActivity),
       // Every upcoming dated session of the community's published activities.
       sessions: sessions.map((session) => ({ id: session.id, startsAt: session.startsAt, endsAt: session.endsAt, meetingPoint: session.meetingPoint ?? session.activity.meetingPoint, route: session.route, status: session.status, notice: session.notice, capacity: session.capacity, activity: { title: session.activity.title, slug: session.activity.slug } })),
-      organisers: organisers.map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),
-      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.city, role: item.role })),
+      organisers: organisers.filter((item) => appearsTo(viewer, item.user.dateOfBirth)).map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),
+      // "Location: private" is respected (M-9): no city for members who made it private.
+      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.id === req.auth?.id || locationShown(item.user) ? item.user.city : null, role: item.role })),
       viewer: req.auth ? { isMember: membership?.status === 'ACTIVE', status: membership?.status ?? null, role: membership?.role ?? null } : null,
     });
   }),

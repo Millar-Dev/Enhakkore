@@ -270,10 +270,11 @@ describe('friend requests, people search and player directories', () => {
     const s30 = await member('fd', 30);
     const unknown = await member('fe', null);
     for (const [from, to] of [[s30, u14], [u14, s30], [s16, u15], [u15, s16], [unknown, u14]] as const) {
+      // Round 48: refused with the same 404 as a member that does not exist, so it is no age oracle.
       const r1 = await api.request('POST', '/social/friends', { token: from.token, body: { userId: to.id } });
-      assert.equal(r1.status, 403, `social ${from.username}→${to.username}`);
-      assert.equal(r1.body.error.message, "You can't send a request to this member.");
-      assert.equal((await api.request('POST', '/community/connections', { token: from.token, body: { userId: to.id } })).status, 403, `community ${from.username}→${to.username}`);
+      assert.equal(r1.status, 404, `social ${from.username}→${to.username}`);
+      assert.equal(r1.body.error.message, 'That member is not available.');
+      assert.equal((await api.request('POST', '/community/connections', { token: from.token, body: { userId: to.id } })).status, 404, `community ${from.username}→${to.username}`);
     }
     const ok1 = await api.request('POST', '/social/friends', { token: u15.token, body: { userId: u14.id } });
     assert.equal(ok1.status, 201);

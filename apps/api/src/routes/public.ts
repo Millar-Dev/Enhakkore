@@ -28,6 +28,7 @@ import { popularityScores, rankByPopularity } from '../services/popularity';
 import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
+import { appearsTo, viewerGroup } from '../services/ageSafety';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
 const placeHasImage = () => ({ OR: [{ AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] }, ...(googleEnabled() ? [{ googlePhotoCount: { gt: 0 } }] : [])] });
@@ -339,11 +340,14 @@ publicRouter.get(
     // Who runs it: the hosting group (and its community) and the organiser's public name.
     const [group, organiser] = await Promise.all([
       row.communityId ? prisma.community.findUnique({ where: { id: row.communityId }, select: { name: true, slug: true, coverImage: true, parent: { select: { name: true, slug: true } } } }) : null,
-      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { name: true, username: true, avatarUrl: true, profileVisibility: true } }) : null,
+      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { id: true, name: true, username: true, avatarUrl: true, profileVisibility: true, dateOfBirth: true } }) : null,
     ]);
+    // Age safety: an organiser is named only to viewers they may appear to by age (an under-16
+    // organiser never to adults or signed-out visitors).
+    const organiserAgeOk = !!organiser && (organiser.id === req.auth?.id || appearsTo(await viewerGroup(req.auth?.id), organiser.dateOfBirth));
     const host = {
       group: group ? { name: group.name, slug: group.slug, parent: group.parent } : null,
-      organiser: organiser && organiser.profileVisibility !== 'HIDDEN' ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
+      organiser: organiser && organiserAgeOk && organiser.profileVisibility !== 'HIDDEN' ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
     };
     res.json({ activity, viewer, approvedCount: approved, host });
   }),

@@ -18,7 +18,7 @@ import {
   toGrid,
 } from '../services/social';
 import { checkMove, recordMove } from '../services/locationPrivacy';
-import { ageGroup, assertCanConnect, assertNoAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
+import { ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -188,7 +188,7 @@ socialRouter.post(
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id }, include: { requester: { select: { name: true } } } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound('That request is no longer open.');
     // An old pending request that age safety no longer allows cannot be accepted; the row is left as it is.
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     const conversationId = accept ? await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name) : null;
     res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED', conversationId });
@@ -233,7 +233,12 @@ socialRouter.post(
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     // Age safety: following sends a personal notification and can lead to a message request,
     // so it stays within one age category (existing follows are kept).
-    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw ApiError.notFound('That member is not available.');
+    // The same answer as for a member that does not exist, so the refusal reveals nothing.
+    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw memberUnavailable();
+    // The 14-day pause after a change of age category covers new follows too (like friend requests):
+    // the actor is told about their own pause; the other member's is never revealed.
+    await assertUserNotInAgeCooldown(req.auth!.id);
+    if (await userInAgeCooldown(target.id)) throw memberUnavailable();
     const existing = await prisma.follow.findUnique({ where: { followerId_followingId: { followerId: req.auth!.id, followingId: target.id } } });
     if (!existing) {
       await prisma.follow.create({ data: { followerId: req.auth!.id, followingId: target.id } });
@@ -263,16 +268,19 @@ socialRouter.get(
       prisma.connection.findFirst({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: other }, { requesterId: other, addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } } }),
       prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other } } }),
       prisma.conversation.findUnique({ where: { directKey: [req.auth!.id, other].sort().join(':') }, select: { id: true, requestStatus: true } }),
-      prisma.user.findUnique({ where: { id: other }, select: { username: true, dateOfBirth: true } }),
+      prisma.user.findUnique({ where: { id: other }, select: { username: true, dateOfBirth: true, status: true } }),
     ]);
     const [mine, theirs] = await Promise.all([
       prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }),
       prisma.user.findUnique({ where: { id: other }, select: { dateOfBirth: true } }),
     ]);
-    const privateAllowed = canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
+    // A member that does not exist (or is not active) answers exactly like one across the age
+    // boundary: no username, cannot connect, cannot message. So the answer is no age oracle.
+    const exists = !!person && person.status === 'ACTIVE';
+    const privateAllowed = exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
     // An under-16's username is never given to a 16+ or unknown-age viewer who only has their id.
     const theirGroup = ageGroup(person?.dateOfBirth);
-    const nameVisible = other === req.auth!.id || theirGroup !== 'UNDER16' || ageGroup(mine?.dateOfBirth) === 'UNDER16';
+    const nameVisible = other === req.auth!.id || (exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), theirGroup));
     res.json({
       username: nameVisible ? (person?.username ?? null) : null,
       following: !!iFollow,

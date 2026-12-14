@@ -1,4 +1,5 @@
 import { hashPassword } from '../lib/passwords';
+import { locationShown } from '../services/social';
 import { Router } from 'express';
 import { actionLimiter } from '../middleware/rateLimits';
 import { z } from 'zod';
@@ -602,8 +603,9 @@ groupsMember.get(
   requireAuth,
   route(async (req, res) => {
     const { group } = await manager(req.params.slug, req.auth!);
-    const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' } });
-    res.json({ items: rows.map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: r.user.city } })) });
+    const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } }, orderBy: { joinedAt: 'asc' } });
+    // "Location: private" is respected for managers too (M-9).
+    res.json({ items: rows.map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: locationShown(r.user) ? r.user.city : null } })) });
   }),
 );
 

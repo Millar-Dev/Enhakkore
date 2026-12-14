@@ -667,17 +667,20 @@ export function memberCard(user: CardUser, audience: 'MEMBERS' | 'PUBLIC' | 'SEL
 const MEMBER_FIELDS = { id: true, name: true, username: true, coverImage: true, profileFields: true, avatarUrl: true, country: true, city: true, headline: true, bio: true, interests: true, activityPrefs: true, createdAt: true } as const;
 
 /**
- * Age safety for profiles opened directly (by id or username): an under-16's
- * profile is only ever returned to the member themselves or to another
- * under-16. Signed-out visitors, 16+ members and members without a valid date
- * of birth get the same 404 as for a profile that does not exist.
+ * Age safety for profiles opened directly (by id or username), following the
+ * age policy (docs/nearby/AGE_SAFETY_POLICY.md):
+ *  - an under-16's profile only to the member themselves or another under-16;
+ *  - an under-16 viewer only sees other under-16s' profiles;
+ *  - a profile without a valid date of birth is excluded from discovery, so it
+ *    is only returned to the member themselves and to the team.
+ * Everyone else gets the same 404 as for a profile that does not exist.
  */
-async function mayViewProfile(viewerId: string | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
-  if (viewerId && viewerId === target.id) return true;
-  if (ageGroup(target.dateOfBirth) !== 'UNDER16') return true;
-  if (!viewerId) return false;
-  const viewer = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true } });
-  return ageGroup(viewer?.dateOfBirth) === 'UNDER16';
+async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[] } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
+  if (viewer && viewer.id === target.id) return true;
+  const theirs = ageGroup(target.dateOfBirth);
+  if (theirs === 'UNKNOWN') return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || viewer.role === 'STAFF');
+  const mine = viewer ? ageGroup((await prisma.user.findUnique({ where: { id: viewer.id }, select: { dateOfBirth: true } }))?.dateOfBirth ?? null) : 'UNKNOWN';
+  return canPrivatelyInteract(mine, theirs);
 }
 
 communityRouter.get(
@@ -732,7 +735,7 @@ communityRouter.get(
       where: { id: req.params.id, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: req.auth!.id }] },
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user || !(await mayViewProfile(req.auth!.id, user))) throw ApiError.notFound('That member is not available.');
+    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That member is not available.');
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
@@ -817,7 +820,7 @@ communityRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound();
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     const updated = await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     if (accept) await notify({ userId: connection.requesterId, type: 'ANNOUNCEMENT', title: 'Connection accepted', body: `${req.auth!.name} accepted your request.`, link: `/connect/members/${req.auth!.id}` });
     res.json({ id: updated.id, status: updated.status });
@@ -1119,7 +1122,10 @@ communityRouter.post(
     for (const user of recipients) {
       await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
-    const found = new Set(users.map((u) => u.username));
+    // A username the sender may not reach (other age category, or a block) is reported exactly like
+    // one that does not exist, so the reply never reveals someone's age category.
+    const found = new Set(recipients.map((u) => u.username));
+    if (users.some((u) => u.id === req.auth!.id) && me.username) found.add(me.username);
     res.json({ sent: recipients.length, notFound: usernames.filter((u) => !found.has(u)) });
   }),
 );
@@ -1186,7 +1192,7 @@ profilePublic.get(
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
     // Age safety: under-16 profiles are never shown to signed-out visitors or 16+ members (same 404).
-    if (!user || !(await mayViewProfile(req.auth?.id, user))) throw ApiError.notFound('That profile is not available.');
+    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That profile is not available.');
     const card = memberCard(user, 'PUBLIC');
     // Signed-in members get the id so they can follow, add or message; visitors do not.
     res.json({ ...card, id: req.auth ? user.id : undefined });

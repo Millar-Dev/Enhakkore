@@ -1,4 +1,5 @@
 import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, type AgeGroup, ageGroup, ageGroupDobRange, canPrivatelyInteract, inAgeCategoryCooldown } from '@enhakkore/shared';
+import type { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
 
@@ -108,13 +109,64 @@ export const CONNECT_REFUSED = "You can't send a request to this member.";
 export const MESSAGE_REFUSED = "You can't message this member privately. You can still talk in the groups and communities you share.";
 export const INVITE_REFUSED = "You can't join this invitation.";
 
-export async function assertCanConnect(a: string, b: string) {
+/**
+ * The refusal for a member the actor may not reach (other category, or inside
+ * their pause). Identical, status and body, to the one for a username or id
+ * that does not exist, so a refusal never reveals someone's age category.
+ */
+export const MEMBER_UNAVAILABLE = 'That member is not available.';
+export const memberUnavailable = () => ApiError.notFound(MEMBER_UNAVAILABLE);
+
+/**
+ * Refuses a new private connection across categories, or while either member
+ * is in the pause. `refusal`: 'not_found' (default) when the actor reached the
+ * member by id or username, so the answer matches a member that does not exist;
+ * 'forbidden' for answering a request the actor can already see.
+ */
+export async function assertCanConnect(a: string, b: string, refusal: 'not_found' | 'forbidden' = 'not_found') {
   const rows = await prisma.user.findMany({ where: { id: { in: [a, b] } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
   const row = (id: string) => rows.find((r) => r.id === id);
   // The acting member is told about their own pause; the other member's is never revealed.
   assertNoAgeCooldown(row(a)?.ageCategoryChangedAt);
-  if (inAgeCategoryCooldown(row(b)?.ageCategoryChangedAt)) throw ApiError.forbidden(CONNECT_REFUSED);
-  if (!canPrivatelyInteract(ageGroup(row(a)?.dateOfBirth ?? null), ageGroup(row(b)?.dateOfBirth ?? null))) throw ApiError.forbidden(CONNECT_REFUSED);
+  const refuse = () => (refusal === 'forbidden' ? ApiError.forbidden(CONNECT_REFUSED) : memberUnavailable());
+  if (inAgeCategoryCooldown(row(b)?.ageCategoryChangedAt)) throw refuse();
+  if (!canPrivatelyInteract(ageGroup(row(a)?.dateOfBirth ?? null), ageGroup(row(b)?.dateOfBirth ?? null))) throw refuse();
+}
+
+/** Whether a member is inside the pause after a change of category (for checks on the other member). */
+export async function userInAgeCooldown(userId: string) {
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { ageCategoryChangedAt: true } });
+  return inAgeCategoryCooldown(row?.ageCategoryChangedAt);
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Who appears to whom in live lists (participants, guests, members, organisers, recaps).
+ *
+ * The rule is the private-interaction rule: an under-16 appears only to other under-16s, and an
+ * under-16 viewer sees only other under-16s. Signed-out visitors and members without a valid date
+ * of birth are never shown an under-16 (they count as "not under 16").
+ * ---------------------------------------------------------------------------------------- */
+
+/** The viewer's category for list filtering; signed-out visitors are UNKNOWN (never shown under-16s). */
+export async function viewerGroup(viewerId: string | null | undefined): Promise<AgeGroup> {
+  if (!viewerId) return 'UNKNOWN';
+  const me = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true } });
+  return ageGroup(me?.dateOfBirth ?? null);
+}
+
+/** Whether a member with this date of birth may appear, by name, to a viewer of this category. */
+export function appearsTo(viewer: AgeGroup, subjectDob: Date | string | null | undefined) {
+  return canPrivatelyInteract(viewer, ageGroup(subjectDob ?? null));
+}
+
+/**
+ * Prisma `where` on User matching appearsTo(viewer, user.dateOfBirth). Uses the `OR` key for
+ * viewers who are not under 16: wrap it in `AND: [...]` next to any other `OR`.
+ */
+export function appearsToWhere(viewer: AgeGroup, at = new Date()): Prisma.UserWhereInput {
+  const minors = ageGroupDobRange('UNDER16', at);
+  if (viewer === 'UNDER16') return { dateOfBirth: { not: null, gt: minors.bornAfter, lte: minors.bornOnOrBefore } };
+  return { OR: [{ dateOfBirth: null }, { dateOfBirth: { lte: minors.bornAfter } }, { dateOfBirth: { gt: minors.bornOnOrBefore } }] };
 }
 
 export async function assertCanDirectMessage(a: string, b: string) {
