@@ -9,6 +9,10 @@ import { useEffect, useRef, useState } from 'react';
  * line), and when the real page is ready the sketch fades away to reveal it.
  * Back and forward show only the progress line. Nothing moves for people who
  * prefer reduced motion — they get the progress line alone.
+ *
+ * After a tap the sketch stays until the new page has rendered (it never lifts
+ * to show the old page again); a switch still stuck after 10 seconds becomes a
+ * full page load.
  */
 export function PageTransition() {
   const pathname = usePathname();
@@ -21,6 +25,7 @@ export function PageTransition() {
   // A new route has rendered: reveal it.
   useEffect(() => {
     if (first.current) { first.current = false; return; }
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     setBar(false);
     setState((s) => (s === 'enter' ? 'leave' : 'idle'));
     const t = setTimeout(() => setState('idle'), 260);
@@ -29,11 +34,24 @@ export function PageTransition() {
 
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const start = (slide: boolean) => {
+    const here = () => window.location.pathname + window.location.search;
+    const start = (slide: boolean, target?: string) => {
       setBar(true);
       if (slide && !reduced) setState('enter');
       if (timer.current) clearTimeout(timer.current);
-      // Never leave the sketch up if a navigation is cancelled or fails.
+      if (target) {
+        // A tapped link: keep the sketch up until the new page is really
+        // there. On a slow phone connection the switch can take longer than a
+        // few seconds; lifting the sketch early showed the old page again, as
+        // if the tap had bounced back. If the page still has not changed after
+        // 10 seconds, load it in full instead of leaving the member waiting.
+        const from = here();
+        timer.current = setTimeout(() => {
+          if (here() === from) window.location.assign(target);
+        }, 10000);
+        return;
+      }
+      // Back and forward: never leave the sketch up if one is cancelled or fails.
       timer.current = setTimeout(() => { setState((st) => (st === 'enter' ? 'leave' : st)); setTimeout(() => setState('idle'), 260); }, 6000);
       setTimeout(() => setBar(false), 15000);
     };
@@ -47,7 +65,7 @@ export function PageTransition() {
       if (url.origin !== window.location.origin) return;
       if (url.pathname === window.location.pathname && url.search === window.location.search) return;
       // Same page with only a different query (filters, tabs): just the progress line.
-      start(url.pathname !== window.location.pathname);
+      start(url.pathname !== window.location.pathname, url.href);
     };
     const onPop = () => start(false);
     document.addEventListener('click', onClick, true);

@@ -297,7 +297,7 @@
     "blocked": "Hamwezi kutumiana ujumbe.",
     "waiting": "Inasubiri akubali ombi lako la ujumbe.",
     "readOnly": "Unaweza kusoma gumzo hili lakini huwezi kuandika.",
-    "ageRestricted": "Kwa usalama, ujumbe binafsi kati ya watu wazima na wanachama walio chini ya miaka 18 umefungwa. Ujumbe wa awali unabaki hapa.",
+    "ageRestricted": "Kwa usalama, ujumbe binafsi kati ya wanachama walio chini ya miaka 16 na wenye miaka 16 au zaidi umefungwa. Ujumbe wa awali unabaki hapa.",
     "placeholder": "Ujumbe",
     "send": "Tuma",
     "sending": "Inatuma…",
@@ -443,6 +443,9 @@
     "hiddenNote": "Ikiwa imewashwa, wanachama wengine hawawezi kupata au kufungua wasifu wako.",
     "checking": "Inakagua…",
     "usernameRule": "Herufi 3–20, namba, nukta au mistari ya chini.",
+    "dob": "Tarehe ya kuzaliwa (MMMM-MM-SS)",
+    "dobHint": "Haionyeshwi kwa wanachama wengine. Hutumika kutenganisha walio chini ya miaka 16 na wenye miaka 16 au zaidi. Ukihamia kundi lingine la umri, Karibu inazimwa.",
+    "dobInvalid": "Andika tarehe halisi kama MMMM-MM-SS, kwa mfano 2001-07-24.",
     "nameTooShort": "Andika angalau herufi 2.",
     "saved": "Imehifadhiwa. Tovuti inaonyesha hivyo hivyo.",
     "moreOnWebsite": "Picha, jalada, mapendeleo na faragha ya kila taarifa: hariri kwenye tovuti"
@@ -466,7 +469,7 @@
       "kept": "Mahali ulipo hutunzwa kwa dakika chache tu, kisha hufutwa. Kuzima Karibu kunaufuta mara moja.",
       "choose": "Unachagua kile wengine wanaona: picha, jina, jina la mtumiaji, mapendeleo. Unaweza kusitisha, kujificha au kuzima wakati wowote.",
       "open": "Kwenye programu, Karibu hukagua tu wakati Enhakkore iko wazi kwenye skrini yako. Kamwe haikufuatilii chinichini.",
-      "age": "Wanachama walio chini ya miaka 18 hawaonyeshwi kwa watu wazima, na watu wazima hawaonyeshwi kwao."
+      "age": "Wanachama walio chini ya miaka 16 hawaonyeshwi kwa wenye miaka 16 au zaidi, na kinyume chake."
     },
     "turnOn": "Washa Karibu",
     "turnOnNote": "Kuwasha Karibu hakushiriki mahali ulipo bado — hiyo ni hatua tofauti.",

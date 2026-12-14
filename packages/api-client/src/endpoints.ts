@@ -736,6 +736,8 @@ export interface NotificationPage {
 export type ProfilePatch = Partial<
   Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale' | 'headline' | 'username'> & {
     profileVisibility: 'MEMBERS' | 'HIDDEN';
+    /** YYYY-MM-DD. Members can change it themselves; never shown to others. */
+    dateOfBirth: string;
   }
 >;
 
