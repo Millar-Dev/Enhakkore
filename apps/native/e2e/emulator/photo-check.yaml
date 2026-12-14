@@ -7,10 +7,24 @@ appId: com.enhakkore.app
     clearState: true
     permissions:
       all: allow
-# The brand intro plays first, then the sign-in form.
-- extendedWaitUntil:
-    visible: "Email"
-    timeout: 120000
+# The brand intro plays first, then the sign-in form. If the emulator shows
+# "... isn't responding" for its own home screen on top of the app, answer
+# "Wait" and keep waiting (up to 12 x 10 seconds).
+- repeat:
+    while:
+      notVisible: "Email"
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: ".*isn.t responding.*"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible: "Email"
+          timeout: 10000
+          optional: true
+- assertVisible: "Email"
 - takeScreenshot: 00-sign-in
 # The visible "Email" label comes first, the text box (labelled "Email" for screen readers) second.
 - tapOn:
@@ -32,15 +46,30 @@ appId: com.enhakkore.app
       visible: "What are you into?"
     commands:
       - tapOn: "Skip for now"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
 - openLink: "enhakkore://travel"
 - extendedWaitUntil:
     visible: "Arusha Escape"
     timeout: 90000
 # Time for the photo to download and fade in.
 - evalScript: "${(function () { var end = Date.now() + 8000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
 - takeScreenshot: 02-travel-list
 - tapOn: "Arusha Escape"
 - evalScript: "${(function () { var end = Date.now() + 10000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
 - takeScreenshot: 03-trip-page
 # Swipe the photo carousel at the top of the trip page to the second photo.
 - swipe:
