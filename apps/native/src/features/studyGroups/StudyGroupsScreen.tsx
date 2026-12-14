@@ -7,9 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
-import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { OPEN_ROUTE } from '@/core/links';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
@@ -32,7 +30,7 @@ export function StudyGroupsScreen() {
   const discover = useQuery({ queryKey: ['studyGroups', 'discover', q], queryFn: () => api.studyGroups.discover(q), enabled: tab === 'discover' });
   const current = tab === 'mine' ? mine : discover;
   const pull = usePullRefresh(current.refetch);
-  const startUrl = `${WEBSITE_URL}/experiences/study-groups/new`;
+  const start = () => router.push('/study-groups/new' as never);
 
   const openGroup = (g: StudyGroupInboxItem) => router.push(g.conversationId ? `/chats/group/${g.conversationId}` : `/study-groups/${g.slug}`);
 
@@ -42,7 +40,7 @@ export function StudyGroupsScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
         <BackButton />
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('studyGroups.title')}</Text>
-        <Pressable onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(startUrl)}` as never)} accessibilityRole="button" accessibilityLabel={tr('studyGroups.start')} hitSlop={8}>
+        <Pressable onPress={start} accessibilityRole="button" accessibilityLabel={tr('studyGroups.start')} hitSlop={8}>
           <Ionicons name="add-circle-outline" size={28} color={t.colors.primary} />
         </Pressable>
       </View>
@@ -98,7 +96,7 @@ export function StudyGroupsScreen() {
         ) : (
           discover.data!.items.map((g) => <DiscoverRow key={g.id} g={g} />)
         )}
-        <Button label={tr('studyGroups.start')} variant="ghost" onPress={() => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(startUrl)}` as never)} />
+        <Button label={tr('studyGroups.start')} variant="ghost" onPress={start} />
       </ScrollView>
     </SafeAreaView>
   );

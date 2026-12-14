@@ -2,12 +2,10 @@ import type { TripListing } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
 import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
@@ -51,7 +49,7 @@ export function TravelScreen() {
       <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('travel.privateTitle')}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('travel.privateBody')}</Text>
       {privateWa ? <Button label={tr('travel.planOnWhatsApp')} onPress={() => void openLink(privateWa, router)} /> : null}
-      <Button label={tr('travel.sendRequest')} variant="secondary" onPress={() => void WebBrowser.openBrowserAsync(`${WEBSITE_URL}/private-trips`)} />
+      <Button label={tr('travel.sendRequest')} variant="secondary" onPress={() => router.push('/private-trips' as never)} testID="private-trip-start" />
     </View>
   );
 

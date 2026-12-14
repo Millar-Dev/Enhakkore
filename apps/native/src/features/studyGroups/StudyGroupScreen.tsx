@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { OPEN_ROUTE, openLink } from '@/core/links';
+import { openLink } from '@/core/links';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
@@ -22,8 +22,8 @@ import { RSVP_OPTIONS, canManage, cleanUrl, joinAction, modeKey, sessionModeKey,
 /**
  * A study group, as on the website: what it studies, where and when it meets,
  * and how to join (open, by request, or with the group password). Members get
- * the chat, upcoming sessions with RSVP, and shared notes and links. Admin
- * tools stay on the website.
+ * the chat, upcoming sessions with RSVP, and shared notes and links. Admins
+ * and moderators manage it in the app (ManageStudyGroupScreen).
  */
 export function StudyGroupScreen({ slug }: { slug: string }) {
   const t = useTheme();
@@ -43,7 +43,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
   const [message, setMessage] = useState('');
   const [askPassword, setAskPassword] = useState(false);
   const webUrl = `${WEBSITE_URL}/experiences/communities/${encodeURIComponent(slug)}`;
-  const openWeb = () => router.push(`${OPEN_ROUTE}?url=${encodeURIComponent(webUrl)}` as never);
+  const manage = () => router.push(`/study-groups/${encodeURIComponent(slug)}/manage` as never);
 
   if (!data) {
     return (
@@ -150,7 +150,7 @@ export function StudyGroupScreen({ slug }: { slug: string }) {
           {action === 'member' ? (
             <View style={{ gap: t.space[2] }}>
               {c.chatEnabled !== false ? <Button label={tr('studyGroups.openChat')} onPress={() => void openChat()} loading={busy === 'chat'} full /> : null}
-              {canManage(role) ? <Button label={tr('studyGroups.manage')} variant="secondary" onPress={openWeb} full /> : null}
+              {canManage(role) ? <Button label={tr('studyGroups.manage')} variant="secondary" onPress={manage} full testID="study-group-manage" /> : null}
             </View>
           ) : action === 'pending' ? (
             <Card><Text>{tr('studyGroups.pending')}</Text></Card>

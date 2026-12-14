@@ -1,6 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,11 +11,14 @@ import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { Badge } from './ExperiencesScreen';
 import { hoursOf, mediaOf, offersOf, socialsOf, usePlace, whereOf, youTubeThumb } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
+import { ReportLink } from '../happenings/parts';
+import { ReviewSheet } from './ReviewSheet';
 
 /**
  * One place, as on the website's place page: photos, then Overview, Media,
  * Our Visit and Contact. Only what the place's own record says is shown.
- * Writing a review and reporting a place open the website page.
+ * Writing a review and reporting a place happen in the app (ReviewSheet and
+ * the report sheet), with the website's endpoints.
  */
 
 type Tab = 'overview' | 'media' | 'visit' | 'contact';
@@ -30,6 +32,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
   const { width } = useWindowDimensions();
   const [tab, setTab] = useState<Tab>(TABS.find((x) => x === initialTab) ?? 'overview');
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [reviewing, setReviewing] = useState(false);
   const query = usePlace(slug);
   const pull = usePullRefresh(query.refetch);
   const webUrl = `${WEBSITE_URL}/experiences/places/${encodeURIComponent(slug)}`;
@@ -95,8 +98,6 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
     </Pressable>
   );
   const external = (url: string) => void openLink(url, router);
-  // The website's own page (review form, report): always the browser, never this screen again.
-  const onWebsite = (url: string) => void WebBrowser.openBrowserAsync(url);
 
   const phone = str(place.phone);
   const whatsapp = str(place.whatsapp);
@@ -230,7 +231,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
                     <Text variant="caption" tone="muted">{`${r.author.name}${r.author.country ? `, ${r.author.country}` : ''} · ${new Date(r.createdAt).toLocaleDateString(locale, { month: 'short', year: 'numeric' })}`}</Text>
                   </View>
                 ))}
-                <Button label={tr('xp.writeReview')} variant="secondary" onPress={() => onWebsite(webUrl)} />
+                <Button label={`★ ${tr('xp.writeReview')}`} variant="secondary" onPress={() => setReviewing(true)} testID="place-write-review" />
               </View>
             </>
           ) : null}
@@ -292,13 +293,12 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
               ) : null}
               {address ? <View style={{ borderRadius: 14, padding: t.space[4], backgroundColor: t.colors.surfaceRaised }}><Text>📍 {address}</Text></View> : null}
               {!hasContact ? <Text tone="muted">{tr('xp.noContact')}</Text> : null}
-              <Pressable onPress={() => onWebsite(`${webUrl}?tab=contact`)} accessibilityRole="link" style={{ paddingVertical: t.space[3] }}>
-                <Text variant="label" tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('xp.report')}</Text>
-              </Pressable>
+              <ReportLink targetType="PLACE" targetId={place.id} name={name} />
             </View>
           ) : null}
         </View>
       </ScrollView>
+      <ReviewSheet visible={reviewing} slug={slug} name={name} onClose={() => setReviewing(false)} />
     </View>
   );
 }

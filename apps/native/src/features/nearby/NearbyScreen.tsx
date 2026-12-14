@@ -5,9 +5,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Linking, Pressable, Switch, View } from 'react-native';
 import { api } from '@/core/api';
-import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { openLink } from '@/core/links';
+import { memberPath } from '../members/data';
 import { Avatar } from '@/features/chats/Avatar';
 import { Banner, Button, Card, ReportSheet, Screen, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
@@ -309,7 +308,7 @@ function Matches({ cards, onChange, onNote }: { cards: NearbyCard[]; onChange: (
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2] }}>
             {card.username ? (
-              <Button label={t('nearby.viewProfile')} full={false} onPress={() => void openLink(`${WEBSITE_URL}/u/${encodeURIComponent(card.username!)}`, router)} />
+              <Button label={t('nearby.viewProfile')} full={false} onPress={() => router.push(memberPath(card.username)! as never)} />
             ) : null}
             <Button label={t('nearby.connect')} variant="secondary" full={false} onPress={() => void act(() => api.nearby.follow(card.userId), t('nearby.following', { name: card.name }), false, card)} />
             <Button label={t('nearby.dismiss')} variant="secondary" full={false} onPress={() => void act(() => api.nearby.dismiss(card.matchId), null, true, card)} />

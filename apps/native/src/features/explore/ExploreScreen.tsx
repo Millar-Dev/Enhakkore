@@ -5,8 +5,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { WEBSITE_URL } from '@/core/config/env';
-import { openLink } from '@/core/links';
+import { openAppPath } from './appPath';
 import { useSession } from '@/core/session/SessionProvider';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
@@ -81,7 +80,8 @@ export function ExploreScreen() {
     setFilters((f) => ({ ...f, city: '' }));
     setSheet(null);
   };
-  const open = (card: ExploreCard) => void openLink(`${WEBSITE_URL}${card.href}`, router);
+  // Activities, events and communities all have app screens; nothing here opens the website.
+  const open = (card: ExploreCard) => void openAppPath(card.href, router);
   const heart = (card: ExploreCard) => {
     const type = SAVE_TYPE[card.type];
     if (!type) return undefined;
