@@ -40,8 +40,21 @@ function readCachedUser(): PublicUser | null {
   }
 }
 
+/**
+ * Which session the phone is on. It moves on whenever signing out starts and whenever a member
+ * signs in. Work begun for an earlier session (a launch check or a token renewal still waiting on a
+ * slow network, even after its screen has gone) compares it before writing anything, so a late
+ * answer can never put a signed-out member's profile, language or token back on the phone, or onto
+ * the next member's session.
+ */
+let sessionGeneration = 0;
+function beginNewSession(): void {
+  sessionGeneration += 1;
+}
+
 /** Removes this member's session and saved data from the phone. The account on the server is untouched. */
 async function clearLocalSession(): Promise<void> {
+  beginNewSession();
   disconnectRealtime();
   outbox.clear();
   await tokenStore.set(null);
@@ -52,7 +65,11 @@ async function clearLocalSession(): Promise<void> {
 
 /** Gives up waiting after `ms`, so a slow or missing network never blocks signing out. */
 function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
-  return Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms))]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUp = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  return Promise.race([promise, giveUp]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -61,6 +78,7 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
  * never waits long on the network and carries on past any step that fails.
  */
 export async function signOutOnThisPhone(): Promise<void> {
+  beginNewSession();
   await within(disablePushHere().catch(() => undefined), 3000);
   await within(api.auth.logout().catch(() => undefined), 3000);
   try {
@@ -94,6 +112,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const applyAuth = useCallback(
     async (result: AuthResponse) => {
+      beginNewSession();
       await wipeCache(); // never show one member's cached screens to another
       await tokenStore.set(result.token);
       setUser(result.user);
@@ -104,11 +123,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const maybeRenew = useCallback(async () => {
+    const generation = sessionGeneration;
     const token = await tokenStore.get();
     if (!token || renewing.current || !shouldRenew(token)) return;
     renewing.current = true;
     try {
       const fresh = await api.auth.renew();
+      // Signed out, or another member signed in, while the renewal was on its way: drop it.
+      if (generation !== sessionGeneration) return;
       await tokenStore.set(fresh.token);
     } catch {
       // Not fatal: the current token keeps working until it expires.
@@ -118,7 +140,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    const generation = sessionGeneration;
+    /** True once the phone has signed out or another member has signed in since this check began. */
+    const outdated = () => generation !== sessionGeneration;
     const token = await tokenStore.get();
+    if (outdated()) return;
     if (!token) {
       setStatus('signedOut');
       return;
@@ -132,11 +158,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     try {
       const session = await api.auth.session();
+      if (outdated()) return;
       setUser(session.user);
       void syncLanguage(session.user.locale);
       setStatus('signedIn');
       void maybeRenew();
     } catch (error) {
+      if (outdated()) return;
       if (error instanceof ApiError && error.status === 401) {
         await clearLocal();
       } else {
@@ -172,6 +200,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       register: async (input) => applyAuth(await api.auth.register(input)),
       resetWithCode: async (email, code, password, totpCode) => applyAuth(await api.auth.resetWithCode(email, code, password, totpCode)),
       signOut: async () => {
+        beginNewSession();
         // Stop notifications to this phone first, while still signed in.
         await disablePushHere().catch(() => undefined);
         try {
