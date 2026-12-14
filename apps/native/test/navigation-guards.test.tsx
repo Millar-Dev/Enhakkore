@@ -185,6 +185,23 @@ describe('where the app opens', () => {
     expect(errors.filter(crashLike)).toEqual([]);
   });
 
+  it('signing in to an older account that never chose interests: the interests step, not a crash', async () => {
+    // e.g. registered on the website and skipped the interests step there.
+    const older = { ...fresh, id: 'member-web', username: 'webmember', email: 'web@example.com' };
+    const login = jest.spyOn(api.auth, 'login').mockResolvedValue({ token: 'header.payload.signature', user: older, organizer: null } as never);
+    const app = await open(null);
+
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'web@example.com');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'a-long-password');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    await settle();
+
+    expect(login).toHaveBeenCalledWith('web@example.com', 'a-long-password', undefined);
+    expect(loops).toBe(0);
+    expect(app.getPathname()).toBe('/onboarding');
+    expect(screen.getByText('What are you into?')).toBeTruthy();
+  });
+
   it('skipping the interests step then opens Explore', async () => {
     const app = await open(fresh);
     expect(app.getPathname()).toBe('/onboarding');
