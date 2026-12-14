@@ -666,6 +666,20 @@ export function memberCard(user: CardUser, audience: 'MEMBERS' | 'PUBLIC' | 'SEL
 
 const MEMBER_FIELDS = { id: true, name: true, username: true, coverImage: true, profileFields: true, avatarUrl: true, country: true, city: true, headline: true, bio: true, interests: true, activityPrefs: true, createdAt: true } as const;
 
+/**
+ * Age safety for profiles opened directly (by id or username): an under-16's
+ * profile is only ever returned to the member themselves or to another
+ * under-16. Signed-out visitors, 16+ members and members without a valid date
+ * of birth get the same 404 as for a profile that does not exist.
+ */
+async function mayViewProfile(viewerId: string | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
+  if (viewerId && viewerId === target.id) return true;
+  if (ageGroup(target.dateOfBirth) !== 'UNDER16') return true;
+  if (!viewerId) return false;
+  const viewer = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true } });
+  return ageGroup(viewer?.dateOfBirth) === 'UNDER16';
+}
+
 communityRouter.get(
   '/members',
   requireAuth,
@@ -688,7 +702,11 @@ communityRouter.get(
     if (interest) and.push({ OR: [{ interests: textContains(interest) }, { activityPrefs: textContains(interest) }] });
     const q = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : null;
     if (q) and.push({ OR: [{ name: textContains(q) }, { username: textContains(q.replace(/^@/, '').toLowerCase()) }, { headline: textContains(q) }] });
-    const rows = await prisma.user.findMany({ where: { AND: and }, select: MEMBER_FIELDS, orderBy: { lastLoginAt: 'desc' }, take: 60 });
+    // A city or country filter never matches members who made their location private (M-9):
+    // otherwise the filter itself would reveal where they are.
+    const placeFilter = !!(country || city);
+    const found = await prisma.user.findMany({ where: { AND: and }, select: MEMBER_FIELDS, orderBy: { lastLoginAt: 'desc' }, take: placeFilter ? 200 : 60 });
+    const rows = placeFilter ? found.filter((row) => (fieldVisibility(row).location ?? 'MEMBERS') !== 'PRIVATE').slice(0, 60) : found;
     const connections = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }] },
     });
@@ -712,9 +730,9 @@ communityRouter.get(
     if (hidden.includes(req.params.id)) throw ApiError.notFound('That member is not available.');
     const user = await prisma.user.findFirst({
       where: { id: req.params.id, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: req.auth!.id }] },
-      select: MEMBER_FIELDS,
+      select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user) throw ApiError.notFound('That member is not available.');
+    if (!user || !(await mayViewProfile(req.auth!.id, user))) throw ApiError.notFound('That member is not available.');
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
@@ -1138,7 +1156,7 @@ communityRouter.get(
     const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const rows = await prisma.user.findMany({
-      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, id: { notIn: [req.auth!.id, ...hidden] } },
+      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden] } },
       select: { username: true, name: true, avatarUrl: true },
       take: 8,
       orderBy: { username: 'asc' },
@@ -1165,9 +1183,10 @@ profilePublic.get(
   route(async (req, res) => {
     const user = await prisma.user.findFirst({
       where: { username: req.params.username.toLowerCase(), status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' } },
-      select: MEMBER_FIELDS,
+      select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user) throw ApiError.notFound('That profile is not available.');
+    // Age safety: under-16 profiles are never shown to signed-out visitors or 16+ members (same 404).
+    if (!user || !(await mayViewProfile(req.auth?.id, user))) throw ApiError.notFound('That profile is not available.');
     const card = memberCard(user, 'PUBLIC');
     // Signed-in members get the id so they can follow, add or message; visitors do not.
     res.json({ ...card, id: req.auth ? user.id : undefined });

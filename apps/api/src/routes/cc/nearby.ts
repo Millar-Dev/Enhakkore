@@ -30,7 +30,7 @@ nearbyAdminRouter.get('/nearby', route(async (req, res) => {
   ]);
   const today = now.toISOString().slice(0, 10);
   const sum = (key: string, day?: string) => stats.filter((s) => s.key === key && (!day || s.day === day)).reduce((n, s) => n + s.count, 0);
-  const keys = ['enabled', 'location_updates', 'matches', 'notifications', 'notifications_grouped', 'notifications_suppressed', 'push_delivered', 'push_not_delivered', 'permission_denied', 'rejected_implausible', 'reports'];
+  const keys = ['enabled', 'location_updates', 'matches', 'notifications', 'notifications_grouped', 'notifications_suppressed', 'push_delivered', 'push_not_delivered', 'permission_denied', 'rejected_implausible', 'rejected_rate', 'reports'];
   res.json({
     config,
     defaults: NEARBY_DEFAULTS,
@@ -59,6 +59,8 @@ const ConfigInput = z.object({
   maxNotificationsPerDay: z.number().int().min(0).max(50),
   sharedInterestNotifications: z.boolean(),
   maxSpeedKmh: z.number().int().min(50).max(2000),
+  // Minutes before a pair that separated can match again (anti-probing). Never below 5.
+  rematchMin: z.number().int().min(5).max(240).default(15),
 });
 
 // Only the owner (Super Admin) changes Nearby: it affects members' safety.

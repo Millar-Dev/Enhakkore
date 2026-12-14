@@ -36,7 +36,7 @@ export default function NearbyPage() {
     if (!navigator.geolocation) return setMsg('This browser cannot share a location. Set your city in your profile instead.');
     setMsg('Finding your approximate position…');
     navigator.geolocation.getCurrentPosition(async (pos) => {
-      try { await api.post('/social/location', { lat: pos.coords.latitude, lng: pos.coords.longitude }); setMsg('Approximate position shared for two hours.'); load(); } catch { setMsg('Could not share it.'); }
+      try { const r = await api.post<{ ok: boolean; reason?: string }>('/social/location', { lat: pos.coords.latitude, lng: pos.coords.longitude }); setMsg(r.ok === false && r.reason ? r.reason : 'Approximate position shared for two hours.'); load(); } catch { setMsg('Could not share it.'); }
     }, () => setMsg('Location permission was not given. You can still browse guilds, sessions and events in your city.'), { enableHighAccuracy: false, timeout: 15_000, maximumAge: 300_000 });
   };
 
@@ -60,7 +60,9 @@ export default function NearbyPage() {
                 {!data ? <p className="text-sm text-white/70">Looking…</p> : data.needs === 'opt_in' ? (
                   <DarkEmpty title="You are not visible to nearby players" body="Switch on nearby gaming to see players near you — they will be able to see you too (distance band and city only). You can switch it off any time in Settings." action={<button type="button" onClick={() => void optIn()} className={GOLD_BTN}>Switch on nearby gaming</button>} />
                 ) : data.needs === 'location' ? (
-                  <DarkEmpty title="Share your approximate position" body="It is rounded to about 500 m and forgotten after two hours." action={<button type="button" onClick={share} className={GOLD_BTN}>Share approximate position</button>} />
+                  <DarkEmpty title="Share your approximate position" body="It is rounded to an area of about 500 m (1.5 km for under-16s) and forgotten after two hours." action={<button type="button" onClick={share} className={GOLD_BTN}>Share approximate position</button>} />
+                ) : data.needs === 'visible' ? (
+                  <DarkEmpty title="Your profile is hidden" body="Nearby players is mutual: you only see players who can also see you. Make your profile visible to members in your privacy settings to use it." action={<Link href="/account/profile" className={GHOST_BTN}>Open profile</Link>} />
                 ) : data.needs === 'adult' || data.needs === 'birthday' ? (
                   <DarkEmpty title={data.needs === 'birthday' ? 'Add your date of birth first' : 'Nearby players is not available'} body={data.needs === 'birthday' ? 'Nearby players only shows people in your own age group (under 16, or 16 and over), so it needs your date of birth. Add it in your profile.' : 'You can still join guilds, sessions and tournaments.'} action={data.needs === 'birthday' ? <Link href="/account/profile" className={GHOST_BTN}>Open profile</Link> : undefined} />
                 ) : data.needs === 'city' ? (

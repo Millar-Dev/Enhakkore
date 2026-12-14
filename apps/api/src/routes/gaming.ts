@@ -25,7 +25,7 @@ import { recordActivity } from '../services/activity';
 import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
-import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds } from '../services/social';
+import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
 import { INVITE_REFUSED, ageGroup, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
@@ -1043,7 +1043,7 @@ gamingMember.post(
     for (const text of [input.message, input.meetingArea]) {
       if (text && looksLikeExactLocation(text)) throw ApiError.badRequest('Do not share exact coordinates or map pins. Describe a public area instead (for example “near Mlimani City”).');
     }
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, name: true, username: true, dateOfBirth: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, name: true, username: true, dateOfBirth: true, nearbyGaming: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
     const expiresAt = new Date(Date.now() + input.minutes * 60_000);
     let recipients: string[] = [];
     let grid: { lat: number; lng: number } | null = null;
@@ -1052,14 +1052,16 @@ gamingMember.post(
       const myGroup = ageGroup(me.dateOfBirth);
       if (myGroup === 'UNKNOWN') throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
       await assertUserNotInAgeCooldown(me.id);
+      // Mutual opt-in: only members who can themselves receive nearby invitations may send them.
+      if (!me.nearbyGaming) throw new ApiError(403, 'Switch on nearby gaming first. Nearby invitations go both ways: people near you can then invite you too.', 'opt_in');
       if (input.minutes > 60) throw ApiError.badRequest('Nearby invitations last at most an hour.');
       if (!me.approxLocatedAt || Date.now() - me.approxLocatedAt.getTime() > LOCATION_FRESH_MS || me.approxLat === null || me.approxLng === null) {
         throw new ApiError(409, 'Share your approximate location first so we can find players near you.', 'location_needed');
       }
       grid = { lat: me.approxLat, lng: me.approxLng };
       const blocked = await blockedSet(me.id);
-      // A coarse box first, then the exact 2 km check on the rounded positions.
-      const box = NEARBY_RADIUS_KM / 111 + 0.01;
+      // A coarse box first, then the 2 km check on the snapped cells with a per-pair offset.
+      const box = (NEARBY_RADIUS_KM + 1) / 111 + 0.02;
       const candidates = await prisma.user.findMany({
         where: {
           id: { not: me.id },
@@ -1074,7 +1076,7 @@ gamingMember.post(
         take: 500,
       });
       recipients = candidates
-        .filter((c) => !blocked.has(c.id) && ageGroup(c.dateOfBirth) === myGroup && distanceKm(grid!.lat, grid!.lng, c.approxLat!, c.approxLng!) <= NEARBY_RADIUS_KM)
+        .filter((c) => !blocked.has(c.id) && ageGroup(c.dateOfBirth) === myGroup && approxBand({ id: me.id, lat: grid!.lat, lng: grid!.lng, group: myGroup }, { id: c.id, lat: c.approxLat!, lng: c.approxLng!, group: myGroup }, 'gaming').km <= NEARBY_RADIUS_KM)
         .slice(0, 50)
         .map((c) => c.id);
     } else if (input.kind === 'FRIENDS') {
@@ -1128,8 +1130,9 @@ gamingMember.post(
     res.status(201).json({
       id: invite.id,
       expiresAt,
-      // How many people were reached is not shown for nearby invitations — only whether anyone was.
-      reached: recipients.length > 0,
+      // Whether anyone was reached is not disclosed for nearby invitations (it would say
+      // "someone is within 2 km"): always true. Friend invitations always reach someone.
+      reached: true,
       link: token ? `${env.appUrl}/join/game/${token}` : null,
     });
   }),

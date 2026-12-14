@@ -560,8 +560,8 @@ describe('security review fixes', () => {
     assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } })).radiusM, 2000);
     await prisma.nearbyPreference.updateMany({ where: { userId: { in: [a.id, b.id] } }, data: { radiusM: 250 } }); // an older saved value
     await move(a, at(0));
-    await move(b, at(1500));
-    assert.deepEqual((await seen(a)).map((x) => x.userId), [b.id], '1.5 km apart still matches: 2 km, never 250 m');
+    await move(b, at(1000));
+    assert.deepEqual((await seen(a)).map((x) => x.userId), [b.id], '1 km apart (same 1.5 km cell) still matches: 2 km, never 250 m');
   });
 
   test('Gaming Hub nearby players: under-16s only see "Within 2 km"', async () => {
