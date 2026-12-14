@@ -1,5 +1,6 @@
 import { MINIMUM_AGE, type AgeGroup, ageFrom, ageGroup } from '@enhakkore/shared';
 import { dobWhere } from './ageSafety';
+import { CELL_M, MOVEMENT, checkMove, clampAccuracy, fuzzyDistanceM, recordMove, snapFor } from './locationPrivacy';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { emitToUser } from '../realtime/socket';
@@ -13,8 +14,15 @@ import { notify } from './notifications';
  *    not invisible, consented to the current terms, and their account is eligible.
  *  - Discovery is mutual: you can only see people who could also see you.
  *  - Coordinates are kept for minutes in one row per member (no history),
- *    rounded to about 11 m, and never leave this file: members see a distance
- *    band ("under 250 m"), staff see counts only.
+ *    snapped to a coarse grid cell (about 500 m for 16+, 1.5 km for under-16s,
+ *    services/locationPrivacy.ts) and never leave this file: members see a
+ *    distance band ("under 500 m") worked out from cell centres plus a per-pair
+ *    daily offset, staff see counts only.
+ *  - Fake positions: client accuracy under 50 m is not believed, moves are
+ *    speed- and distance-capped per hour, repeated "teleports" lock the
+ *    account out of updates, and a pair that separated cannot match again for
+ *    `rematchMin` minutes, so open/close events cannot be used as a fast
+ *    "is this person within X metres?" test.
  *  - Blocks in either direction, age rules and profile privacy apply to every
  *    match, notification and list.
  */
@@ -46,6 +54,8 @@ export interface NearbyConfig {
   sharedInterestNotifications: boolean;
   /** Moves faster than this between two updates are rejected as implausible. */
   maxSpeedKmh: number;
+  /** After a pair separates, minutes before the same pair can match again. */
+  rematchMin: number;
 }
 
 export const NEARBY_DEFAULTS: NearbyConfig = {
@@ -65,7 +75,8 @@ export const NEARBY_DEFAULTS: NearbyConfig = {
   cooldownMin: 30,
   maxNotificationsPerDay: 6,
   sharedInterestNotifications: true,
-  maxSpeedKmh: 900,
+  maxSpeedKmh: 300,
+  rematchMin: 15,
 };
 
 export async function nearbyConfig(): Promise<NearbyConfig> {
@@ -111,6 +122,9 @@ export function eligibility(user: EligibilityUser, config: NearbyConfig): { ok: 
   if (group === 'UNKNOWN') return { ok: false, code: 'age_unknown', reason: 'Add your date of birth in your profile first. Nearby needs it to keep members safe.' };
   // Sign-up already requires the minimum age; this only guards a corrected date of birth.
   if ((ageFrom(user.dateOfBirth) ?? 0) < MINIMUM_AGE) return { ok: false, code: 'too_young', reason: `Enhakkore is for members aged ${MINIMUM_AGE} and over.` };
+  // A 16+ member who hid their profile is not shown to anyone, Nearby included.
+  // Under-16s start hidden by policy and Nearby only ever shows them to other under-16s, so they stay eligible.
+  if (group === 'SIXTEEN_PLUS' && user.profileVisibility === 'HIDDEN') return { ok: false, code: 'hidden', reason: 'Your profile is hidden. Make it visible to members in Privacy settings to use Nearby.' };
   return { ok: true, group };
 }
 
@@ -128,11 +142,15 @@ export function distanceM(aLat: number, aLng: number, bLat: number, bLng: number
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** A distance band is only claimed when both positions are accurate enough for it. */
+/**
+ * A distance band from the fuzzed cell-centre distance (services/locationPrivacy.ts).
+ * It is only claimed when both positions are accurate enough for it; the cell
+ * size and per-pair offset already cover the remaining uncertainty.
+ */
 export function bandFor(d: number, accA: number, accB: number): 'LT250' | 'LT500' | 'LT1000' | 'LT2000' | 'NEARBY' {
   const uncertainty = accA + accB;
   if (uncertainty > 120) return 'NEARBY';
-  const worst = d + uncertainty / 2;
+  const worst = d;
   if (worst < 250) return 'LT250';
   if (worst < 500) return 'LT500';
   if (worst < 1000) return 'LT1000';
@@ -141,8 +159,6 @@ export function bandFor(d: number, accA: number, accB: number): 'LT250' | 'LT500
 }
 
 export const UNDER16_BAND = 'LT2000';
-
-const round = (v: number) => Math.round(v * 1e4) / 1e4;
 const pair = (a: string, b: string) => (a < b ? { userAId: a, userBId: b } : { userAId: b, userBId: a });
 
 /* --------------------------------------------------------- preferences */
@@ -193,17 +209,17 @@ export async function updateLocation(userId: string, input: { lat: number; lng: 
   if (!config.autoDetect && !config.manualDiscovery) return { stored: false, throttled: false, reason: 'Nearby discovery is paused for everyone.' };
   const now = new Date();
   if (prev && now.getTime() - prev.updatedAt.getTime() < config.minUpdateIntervalSec * 1000) return { stored: false, throttled: true };
-  // A jump faster than an airliner between two fresh updates is not a real move.
-  if (prev && prev.expiresAt > now) {
-    const seconds = Math.max(1, (now.getTime() - prev.updatedAt.getTime()) / 1000);
-    const kmh = (distanceM(prev.lat, prev.lng, input.lat, input.lng) / seconds) * 3.6;
-    if (kmh > config.maxSpeedKmh) {
-      await bump('rejected_implausible');
-      return { stored: false, throttled: false, reason: 'That location update looked wrong and was ignored.' };
-    }
+  // Only the cell centre is kept: the exact position is dropped here.
+  const cell = snapFor(input.lat, input.lng, ok.group);
+  // Impossible speed, too much movement in an hour, too many updates, or a locked account.
+  const move = await checkMove(userId, 'nearby', cell, prev ? { lat: prev.lat, lng: prev.lng, at: prev.updatedAt } : null, { maxSpeedKmh: Math.min(config.maxSpeedKmh, MOVEMENT.maxSpeedKmh), now });
+  if (!move.ok) {
+    await bump(move.code === 'too_many' ? 'rejected_rate' : 'rejected_implausible');
+    return { stored: false, throttled: move.code === 'too_many', reason: move.reason };
   }
-  const row = { lat: round(input.lat), lng: round(input.lng), accuracyM: Math.round(input.accuracy), updatedAt: now, expiresAt: new Date(now.getTime() + config.freshnessSec * 1000) };
+  const row = { lat: cell.lat, lng: cell.lng, accuracyM: clampAccuracy(input.accuracy), updatedAt: now, expiresAt: new Date(now.getTime() + config.freshnessSec * 1000) };
   await prisma.nearbyLocation.upsert({ where: { userId }, create: { userId, ...row }, update: row });
+  recordMove(userId, 'nearby', cell, now);
   await bump('location_updates');
   await evaluate(userId, config, ok.group);
   return { stored: true, throttled: false };
@@ -262,13 +278,16 @@ export async function evaluate(userId: string, config?: NearbyConfig, group?: Ne
     if (!theirPref || !theirUser || !active(theirPref) || blocked.has(other)) continue;
     const theirOk = eligibility(theirUser, config);
     if (!theirOk.ok || theirOk.group !== group) continue;
-    const d = distanceM(me.lat, me.lng, loc.lat, loc.lng);
+    // Between cell centres, plus a stable per-pair daily offset: repeated probing never narrows it below a cell.
+    const d = fuzzyDistanceM({ id: userId, lat: me.lat, lng: me.lng }, { id: other, lat: loc.lat, lng: loc.lng }, CELL_M[group], 'nearby', now);
     // Under-16s: always the full 2 km, whatever distance is saved, so a match never narrows where another child is.
     const radius = isUnder16(group) ? config.maxRadiusM : Math.min(myPref.radiusM, theirPref.radiusM, config.maxRadiusM);
     const accurate = me.accuracyM <= config.maxAccuracyM && loc.accuracyM <= config.maxAccuracyM;
     const match = matchOf.get(other);
     const wasNear = match?.status === 'NEAR';
-    const near = wasNear ? d <= radius * (1 + config.exitMarginPct / 100) : accurate && d <= radius;
+    // A pair that just separated cannot match again straight away (open/close is not a fast oracle).
+    const resting = !wasNear && match?.status === 'LEFT' && !!match.leftAt && now.getTime() - match.leftAt.getTime() < Math.max(5, config.rematchMin ?? NEARBY_DEFAULTS.rematchMin) * 60_000;
+    const near = wasNear ? d <= radius * (1 + config.exitMarginPct / 100) : !resting && accurate && d <= radius;
     if (!near) continue;
     stillNear.add(other);
     const band = bandFor(d, me.accuracyM, loc.accuracyM);

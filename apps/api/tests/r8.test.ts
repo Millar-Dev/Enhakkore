@@ -356,7 +356,8 @@ describe('1G gaming', () => {
     const teen = await member('nteen', `${new Date().getUTCFullYear() - 15}-01-01`); // 15: under 16
     // Mlimani City area (-6.774, 39.229); far = Arusha.
     const spots: [typeof requester, number, number][] = [[requester, -6.774, 39.229], [near1, -6.776, 39.231], [near2, -6.78, 39.235], [near3, -6.77, 39.225], [far, -3.387, 36.683], [teen, -6.775, 39.23]];
-    for (const [who] of spots.slice(1)) {
+    // Everyone opts in, the requester included: nearby invitations are mutual opt-in.
+    for (const [who] of spots) {
       const optIn = await api.request('PUT', '/social/me', { token: who.token, body: { nearbyGaming: true } });
       assert.equal(optIn.status, 200, 'minors may opt in; they are only matched within their own category');
     }
