@@ -5,6 +5,7 @@ import { PublicShell } from '@/components/layout/PublicShell';
 import { ReportButton, SaveButton } from '@/components/public/Actions';
 import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
 import { RegisterForm } from '@/components/public/RegisterForm';
+import { EventRegisterBar } from '@/components/public/EventRegisterBar';
 import { ListingTabs } from '@/components/xp/ListingTabs';
 import { SmartImage } from '@/components/public/SmartImage';
 import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
@@ -97,9 +98,11 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
       <div className="h-24 md:hidden" aria-hidden />
       <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {!ended && item.status !== 'CANCELLED' && (item.registrationMode === 'ENHAKKORE' || item.externalUrl) ? (
-          <a href={item.registrationMode === 'EXTERNAL' && item.externalUrl ? String(item.externalUrl) : '#register'} className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">
-            {tickets.length && tickets.some((ticket) => ticket.price > 0) ? 'Get tickets' : 'Register now (free)'}
-          </a>
+          <EventRegisterBar
+            slug={slug}
+            href={item.registrationMode === 'EXTERNAL' && item.externalUrl ? String(item.externalUrl) : '#register'}
+            paid={tickets.some((ticket) => ticket.price > 0)}
+          />
         ) : null}
         <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
