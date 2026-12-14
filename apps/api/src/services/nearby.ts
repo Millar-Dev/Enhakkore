@@ -1,5 +1,5 @@
 import { MINIMUM_AGE, type AgeGroup, ageFrom, ageGroup } from '@enhakkore/shared';
-import { dobWhere } from './ageSafety';
+import { AGE_COOLDOWN, dobWhere, inAgeCategoryCooldown } from './ageSafety';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { emitToUser } from '../realtime/socket';
@@ -94,7 +94,7 @@ export async function bump(key: string, by = 1) {
 
 /* ------------------------------------------------------------ eligibility */
 
-type EligibilityUser = { id: string; status: string; dateOfBirth: Date | null; profileVisibility: string };
+type EligibilityUser = { id: string; status: string; dateOfBirth: Date | null; profileVisibility: string; ageCategoryChangedAt?: Date | null };
 export type NearbyGroup = Exclude<AgeGroup, 'UNKNOWN'>;
 
 /**
@@ -111,6 +111,8 @@ export function eligibility(user: EligibilityUser, config: NearbyConfig): { ok: 
   if (group === 'UNKNOWN') return { ok: false, code: 'age_unknown', reason: 'Add your date of birth in your profile first. Nearby needs it to keep members safe.' };
   // Sign-up already requires the minimum age; this only guards a corrected date of birth.
   if ((ageFrom(user.dateOfBirth) ?? 0) < MINIMUM_AGE) return { ok: false, code: 'too_young', reason: `Enhakkore is for members aged ${MINIMUM_AGE} and over.` };
+  // Paused for 14 days after an approved change of age category (services/ageSafety.ts).
+  if (inAgeCategoryCooldown(user.ageCategoryChangedAt)) return { ok: false, code: 'age_cooldown', reason: AGE_COOLDOWN };
   return { ok: true, group };
 }
 
@@ -180,7 +182,7 @@ export type LocationResult =
 export async function updateLocation(userId: string, input: { lat: number; lng: number; accuracy: number }): Promise<LocationResult> {
   const config = await nearbyConfig();
   const [user, pref, prev] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true } }),
     preferenceOf(userId),
     prisma.nearbyLocation.findUnique({ where: { userId } }),
   ]);
@@ -225,7 +227,7 @@ export async function evaluate(userId: string, config?: NearbyConfig, group?: Ne
   const [me, myPref, myUser] = await Promise.all([
     prisma.nearbyLocation.findUnique({ where: { userId } }),
     preferenceOf(userId),
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true, interests: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true, interests: true } }),
   ]);
   if (!me || me.expiresAt <= now || !myPref || !myUser || !active(myPref)) return;
   if (!group) {
@@ -244,7 +246,7 @@ export async function evaluate(userId: string, config?: NearbyConfig, group?: Ne
   const ids = nearbyRows.map((r) => r.userId);
   const [prefs, users, blocks, existing] = await Promise.all([
     prisma.nearbyPreference.findMany({ where: { userId: { in: ids } } }),
-    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true, interests: true } }),
+    prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true, interests: true } }),
     prisma.block.findMany({ where: { OR: [{ blockerId: userId, blockedId: { in: ids } }, { blockedId: userId, blockerId: { in: ids } }] }, select: { blockerId: true, blockedId: true } }),
     prisma.nearbyMatch.findMany({ where: { OR: [{ userAId: userId }, { userBId: userId }] } }),
   ]);
@@ -364,7 +366,7 @@ export async function currentMatches(userId: string): Promise<NearbyCard[]> {
   const [pref, me, myUser] = await Promise.all([
     preferenceOf(userId),
     prisma.nearbyLocation.findUnique({ where: { userId } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true, interests: true } }),
+    prisma.user.findUnique({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true, interests: true } }),
   ]);
   if (!pref || !myUser || !active(pref) || !me || me.expiresAt <= now) return [];
   const mine = eligibility(myUser, config);
@@ -375,7 +377,7 @@ export async function currentMatches(userId: string): Promise<NearbyCard[]> {
   const ids = visible.map((m) => (m.userAId === userId ? m.userBId : m.userAId));
   if (!ids.length) return [];
   const [users, prefs, locs, blocks] = await Promise.all([
-    prisma.user.findMany({ where: { id: { in: ids }, ...dobWhere(mine.group, now) }, select: { id: true, name: true, username: true, avatarUrl: true, status: true, dateOfBirth: true, profileVisibility: true, interests: true, profileFields: true } }),
+    prisma.user.findMany({ where: { id: { in: ids }, ...dobWhere(mine.group, now) }, select: { id: true, name: true, username: true, avatarUrl: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true, interests: true, profileFields: true } }),
     prisma.nearbyPreference.findMany({ where: { userId: { in: ids } } }),
     prisma.nearbyLocation.findMany({ where: { userId: { in: ids }, expiresAt: { gt: now } }, select: { userId: true } }),
     prisma.block.findMany({ where: { OR: [{ blockerId: userId, blockedId: { in: ids } }, { blockedId: userId, blockerId: { in: ids } }] } }),

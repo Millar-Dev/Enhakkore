@@ -26,7 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, blockedSet, distanceKm, friendIds } from '../services/social';
-import { INVITE_REFUSED, ageGroup, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
+import { INVITE_REFUSED, ageGroup, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -1051,6 +1051,7 @@ gamingMember.post(
       // Age category from the stored date of birth; invitations only reach the same category.
       const myGroup = ageGroup(me.dateOfBirth);
       if (myGroup === 'UNKNOWN') throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
+      await assertUserNotInAgeCooldown(me.id);
       if (input.minutes > 60) throw ApiError.badRequest('Nearby invitations last at most an hour.');
       if (!me.approxLocatedAt || Date.now() - me.approxLocatedAt.getTime() > LOCATION_FRESH_MS || me.approxLat === null || me.approxLng === null) {
         throw new ApiError(409, 'Share your approximate location first so we can find players near you.', 'location_needed');

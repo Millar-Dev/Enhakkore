@@ -1,0 +1,110 @@
+'use client';
+
+import { useState } from 'react';
+import { AdminShell } from '@/components/admin/AdminShell';
+import { ago, fail, useCached, useToast } from '@/components/admin/kit';
+import { INK } from '@/components/ui/canvas';
+import { askConfirm, askText } from '@/components/ui/AskSheet';
+import { api } from '@/lib/api';
+
+type Status = 'PENDING' | 'APPROVED' | 'REJECTED';
+type Group = 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
+interface Item {
+  id: string; status: Status; reason: string; note: string | null; createdAt: string; reviewedAt: string | null; reviewer: string | null;
+  currentDob: string; requestedDob: string; currentAge: number | null; requestedAge: number | null;
+  categoryBefore: Group; categoryAfter: Group; changesCategory: boolean; stale: boolean; own: boolean; requests: number;
+  member: { id: string; name: string; username: string | null; email: string; status: string; memberSince: string };
+}
+interface Queue { pending: number; canDecide: boolean; items: Item[] }
+
+const GROUP: Record<Group, string> = { UNDER16: 'Under 16', SIXTEEN_PLUS: '16 and over', UNKNOWN: 'Unknown' };
+const TABS: { key: Status; label: string }[] = [{ key: 'PENDING', label: 'Waiting' }, { key: 'APPROVED', label: 'Approved' }, { key: 'REJECTED', label: 'Rejected' }];
+const pretty = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Date-of-birth corrections. Members cannot change a saved date of birth; they
+ * ask, and the team decides here. A change of age group switches Nearby off,
+ * cancels cross-group requests and pauses discovery for 14 days. Nobody can
+ * decide their own request. Every decision is audited (without the dates).
+ */
+export default function AgeReviewsPage() {
+  const [tab, setTab] = useState<Status>('PENDING');
+  const queue = useCached<Queue>(`/cc/age-reviews?status=${tab}`);
+  const toast = useToast('age-toast');
+  const [gone, setGone] = useState<Set<string>>(new Set());
+
+  const decide = async (it: Item, approve: boolean) => {
+    let note: string | null = null;
+    if (approve) {
+      const warn = it.changesCategory
+        ? `Approve and move ${it.member.name} from “${GROUP[it.categoryBefore]}” to “${GROUP[it.categoryAfter]}”? Nearby is switched off, requests across the groups are cancelled and finding people pauses for 14 days.`
+        : `Approve the new date of birth for ${it.member.name}? Their age group stays the same.`;
+      if (!(await askConfirm(warn))) return;
+    } else {
+      note = await askText('Why is it not approved? The member sees this note.');
+      if (!note?.trim()) return;
+    }
+    setGone((s) => new Set(s).add(it.id));
+    try {
+      await api.post(`/cc/age-reviews/${it.id}/${approve ? 'approve' : 'reject'}`, approve ? {} : { note });
+      toast.show(approve ? 'Approved. The new date of birth is in place.' : 'Rejected. The member was told.');
+    } catch (e) {
+      toast.show(fail(e), 'bad');
+    } finally {
+      void queue.reload().then(() => setGone((s) => { const n = new Set(s); n.delete(it.id); return n; }));
+    }
+  };
+
+  const items = (queue.data?.items ?? []).filter((x) => !gone.has(x.id));
+
+  return (
+    <AdminShell title="Date-of-birth corrections" permission="ages.view">
+      <style>{'@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
+      <div className="mx-auto grid max-w-3xl gap-4" data-testid="age-reviews">
+        <section className="rounded-[22px] bg-[#111521] p-5 text-white md:p-6">
+          <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-[#d4b07a]">Age safety</p>
+          <h1 className="mt-1 text-[1.5rem] font-bold leading-tight">{queue.data ? (queue.data.pending ? `${queue.data.pending} correction${queue.data.pending === 1 ? '' : 's'} waiting` : 'Nothing waiting ✨') : 'Loading…'}</h1>
+          <p className="mt-1 text-[0.85rem] text-white/70">Members cannot change a saved date of birth themselves. Check each request; be most careful with anyone moving into the under-16 group.</p>
+        </section>
+
+        <nav className="flex gap-2" aria-label="Filter">
+          {TABS.map((t) => (
+            <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`h-10 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#111521] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da]'}`}>{t.label}</button>
+          ))}
+        </nav>
+
+        {queue.error && !queue.data && <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{queue.error}</p>}
+        {!queue.data && !queue.error && <div className="grid gap-3">{[0, 1].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>}
+        {queue.data && !items.length && <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">Nothing here right now.</p>}
+
+        {items.map((it, i) => (
+          <article key={it.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" style={{ animation: `vaRise .3s ease-out ${Math.min(i, 8) * 30}ms both` }} data-testid="age-review">
+            <p className="flex flex-wrap items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[#5d6474]">
+              <span>🎂 {ago(it.createdAt)}</span>
+              {it.changesCategory && <span className={`rounded-full px-2 py-0.5 ${it.categoryAfter === 'UNDER16' ? 'bg-[#fdf0ee] text-[#b42318]' : 'bg-[#fbf6ec] text-[#8a6630]'}`}>Changes age group</span>}
+              {it.requests > 1 && <span className="rounded-full bg-[#f4efe6] px-2 py-0.5 text-[#232838]">{it.requests} requests so far</span>}
+              {it.own && <span className="rounded-full bg-[#f4efe6] px-2 py-0.5 text-[#232838]">Your own request</span>}
+            </p>
+            <h3 className={`mt-1 text-[1rem] font-bold ${INK}`}>{it.member.name}{it.member.username ? <span className="font-normal text-[#5d6474]"> @{it.member.username}</span> : null}</h3>
+            <p className="text-[0.78rem] text-[#5d6474]">{it.member.email} · member since {new Date(it.member.memberSince).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}</p>
+            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl bg-[#f7f4ee] p-3 text-center">
+              <span><span className="block text-[0.7rem] uppercase tracking-wide text-[#5d6474]">Saved</span><span className={`block font-semibold ${INK}`}>{pretty(it.currentDob)}</span><span className="block text-[0.75rem] text-[#5d6474]">{it.currentAge ?? '?'} · {GROUP[it.categoryBefore]}</span></span>
+              <span aria-hidden className="text-lg text-[#8a6630]">→</span>
+              <span><span className="block text-[0.7rem] uppercase tracking-wide text-[#5d6474]">Requested</span><span className={`block font-semibold ${INK}`}>{pretty(it.requestedDob)}</span><span className="block text-[0.75rem] text-[#5d6474]">{it.requestedAge ?? '?'} · {GROUP[it.categoryAfter]}</span></span>
+            </div>
+            <p className="mt-3 rounded-xl bg-white text-[0.88rem] text-[#232838]">“{it.reason}”</p>
+            {it.stale && it.status === 'PENDING' && <p className="mt-2 text-[0.78rem] text-[#b42318]">The saved date changed after this was sent. Reject it and ask the member to send a new one.</p>}
+            {it.status !== 'PENDING' && <p className="mt-2 text-[0.78rem] text-[#5d6474]">{it.status === 'APPROVED' ? 'Approved' : 'Rejected'} by {it.reviewer ?? 'a team member'}{it.reviewedAt ? ` ${ago(it.reviewedAt)}` : ''}{it.note ? ` — ${it.note}` : ''}</p>}
+            {it.status === 'PENDING' && queue.data?.canDecide && !it.own && (
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" disabled={it.stale} onClick={() => decide(it, true)} className="h-10 rounded-full bg-[#111521] px-5 text-[0.85rem] font-semibold text-white transition active:scale-[0.98] disabled:opacity-40" data-testid="age-approve">Approve</button>
+                <button type="button" onClick={() => decide(it, false)} className="h-10 rounded-full px-5 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#f3d4cf]" data-testid="age-reject">Reject</button>
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+      {toast.node}
+    </AdminShell>
+  );
+}

@@ -17,7 +17,7 @@ import {
   isAdult,
   toGrid,
 } from '../services/social';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
+import { ageGroup, assertCanConnect, assertNoAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -347,10 +347,12 @@ socialRouter.put(
         readReceipts: z.boolean().optional(),
       })
       .parse(req.body);
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true, ageCategoryChangedAt: true } });
     if (input.nearbyGaming && !me.dateOfBirth) {
       throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
     }
+    // Paused for 14 days after an approved change of age category.
+    if (input.nearbyGaming) assertNoAgeCooldown(me.ageCategoryChangedAt);
     await prisma.user.update({
       where: { id: req.auth!.id },
       data: {

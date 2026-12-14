@@ -36,6 +36,7 @@ Enhakkore is **not a dating platform**. There are no dating features, romantic m
 7. **Existing members keep their profile visibility.** Nothing is made public. The only automatic change is the safety rule in 6 for under-16s.
 8. **No valid date of birth = no discovery at all.** Such members do not appear in Nearby, people search, player directories, community member lists, the username picker or age-based recommendations for anyone. When they open one of those features the API answers `403 dob_required` ("Add your date of birth in your profile to use this.") and the website shows that message with a link to their profile. Everything works once they add a valid date of birth.
 9. **One classification everywhere.** Discovery, messaging, invitations, notifications and realtime all use the same server-side two-category check (`services/ageSafety.ts` and `ageGroup` in `packages/shared`).
+10. **A saved date of birth is locked** (security audit H-5, 14 Dec 2026; replaces the 13 Dec decision that let members change it freely). See section 5.
 
 ---
 
@@ -85,22 +86,34 @@ Enhakkore is **not a dating platform**. There are no dating features, romantic m
 - **Find an account** by name, username or email, or list suspended accounts. Shows the category, whether a date of birth exists and the Nearby status (the date itself is shown to the owner/admin role only), with the note "Dates of birth are entered by members and are not verified."
 - **Suspend Nearby** for one account, with a reason (permission `members.edit`). Their card disappears at once and their stored position is deleted. They cannot turn Nearby on again until restored.
 - **Restore Nearby.** Nearby is left off; the member turns it on themselves.
-- The list shows how many times a member has changed their date of birth into another age group.
-- **Correct a date of birth** (owner/admin role only, reason required). Nearby is switched off for that member. The audit log records the category change, for example `UNDER16 → SIXTEEN_PLUS`, but not the dates.
+- The list shows how many times an approved correction (or the owner) moved a member into another age group.
+- **Correct a date of birth directly** (owner/admin role only, reason required; for exceptional cases such as a checked ID document). Nearby is switched off for that member, and a change of category has exactly the consequences of an approved request (section 5). The audit log records the category change, for example `UNDER16 → SIXTEEN_PLUS`, but not the dates.
+- **Date-of-birth corrections** (Control Centre → Today → Date-of-birth corrections, `/admin/age-reviews`): the review queue described in section 5.
 - The earlier `minorPolicy` kill switch is removed. A value saved in production is ignored.
 
-## 5. Age assurance
-- A date of birth is self-declared. **Members can change their own date of birth at any time, with no admin approval** (owner decision, 13 Dec 2026). The system never claims an age is verified (`ageVerified: false` in admin responses).
-- Each change must still be a real date and age 13+. Every change is written to the audit log with the category before and after, never the dates.
-- A change that moves a member to the other group takes effect at once everywhere. Their Nearby and gaming Nearby are switched off and their Nearby cards removed, so they rejoin in the right group. A member who moves into the under-16 group gets a hidden profile again. A fix within the same group changes nothing else.
-- **Risk accepted by the owner:** an adult could change their date of birth to appear under 16, or a minor to appear 16+. The audit log and the change count in Control Centre → Nearby help staff spot this, but nothing blocks it.
-- Real age verification and a "this member may be under 16" report reason are future steps.
+## 5. Age assurance and date-of-birth changes
+- A date of birth is self-declared. The system never claims an age is verified (`ageVerified: false` in admin responses).
+- **First date of birth:** a member who has none (or no valid one) adds it once, at sign-up or later in Edit profile (`PATCH /me`). It must be a real date and age 13+. An under-16 gets a hidden profile.
+- **After that it is locked.** `PATCH /me` with the same date is ignored; with a different date the whole request is refused (`409 dob_locked`). There is no self-service change, not even within the same category: every correction goes through review. (A same-category self-correction was considered and rejected: it adds a second code path for little benefit, and the review queue is small.)
+- **Correction request** (`POST /me/date-of-birth/correction`, a real date 13+, different from the saved one, and a reason): stored as a `DobCorrectionRequest` (`PENDING`, `APPROVED` or `REJECTED`) with the current and requested dates, for the reviewer. Only one pending request at a time and at most 3 requests in any 365 days (`409 correction_limit`). The saved date and the category do not change while it waits. Edit profile on the website and in the app shows the date locked, a **Request a correction** action and the request's status (`GET /me/date-of-birth`).
+- **Staff review** (`/cc/age-reviews`): permission `ages.view` to see the queue, `ages.edit` to approve or reject (a dedicated permission module, `ages`; only the owner holds it by default). Nobody can decide their own request. A request whose saved date changed after it was sent (e.g. after an owner correction) cannot be approved. A rejection needs a note, which the member sees. Every decision is audited with the categories, never the dates. Members are notified of the decision; the team is notified of new requests.
+- **On approval of a change of category** (also on an owner's direct correction), in `services/dobCorrection.ts`:
+  - the new date is saved; `User.ageCategoryChangedAt` is set;
+  - Nearby is switched off **and Nearby consent is withdrawn** (the member must accept it again), gaming Nearby is switched off and the approximate position cleared, the Nearby position is deleted and open matches end;
+  - pending friend requests (either direction) and pending message requests with members now across the boundary are cancelled; same-category ones stay;
+  - existing cross-category conversations are kept but become read-only through the normal age rules (decision 1);
+  - a member who moves into the under-16 group gets a hidden profile;
+  - **a 14-day discovery pause:** while `ageCategoryChangedAt` is less than 14 days old the member is left out of every discovery list and Nearby for everyone (`dobWhere` / `discoverableWhere`), cannot use discovery, Nearby or gaming Nearby themselves (`403 age_cooldown`, `discoveryGroupOf`, Nearby `eligibility`), and cannot send or accept friend requests, nor receive them (`assertCanConnect`). These are the central helpers in `services/ageSafety.ts`, so every discovery path inherits the pause.
+- An approved correction within the same category changes only the date (no pause, nothing switched off).
+- The earlier accepted risk (members switching category at will) is withdrawn. What remains: a member can still give a false date **at sign-up**, and a reviewer can be persuaded by a false reason. Real age verification and a "this member may be under 16" report reason are future steps.
 
 ---
 
-## 6. Database migration
+## 6. Database migrations
 
-One migration, additive only: `20261213153546_nearby_account_suspension`
+`20261214080539_dob_correction_requests` (H-5), additive only: a nullable `User.ageCategoryChangedAt` column (existing rows get NULL = never changed category, so nobody is paused) and a new `DobCorrectionRequest` table with two indexes and a cascading foreign key to `User`. No existing row is changed or deleted; adding a nullable column without a default is a metadata-only change in PostgreSQL.
+
+`20261213153546_nearby_account_suspension`, additive only:
 
 ```sql
 ALTER TABLE "NearbyPreference" ADD COLUMN "suspendedAt" TIMESTAMP(3),
@@ -128,7 +141,8 @@ Three nullable columns with no default on the existing `NearbyPreference` table.
 - no valid date of birth: never appears in search, the username picker or directories for any category; gets `dob_required` on discovery features; works after adding a date of birth
 - privacy defaults: 13/15/16/17 start hidden, 18 unchanged, a hidden 16-year-old is still 16+, a 17-year-old can make their profile visible, existing settings are kept
 - invitations by username, community admin adds, community member lists, gaming group invitations, follows and two-player sessions stay within one category
-- members changing their own date of birth: same-group fix, change of group (Nearby off, cards removed, new group applies at once, change counted for staff), moving back under 16 hides the profile, invalid and under-13 dates refused, the audit never contains the date
+- members cannot change a saved date of birth: a different date is refused (`409 dob_locked`) in and across groups, nothing is half-applied; invalid and under-13 dates refused; the same date is ignored
+- `apps/api/tests/h5-dob-corrections.test.ts`: first date set once; adult asking for an under-16 date and a minor asking for 16+ only create a request (date, category and discovery unchanged); one pending request and the yearly limit; members, staff without `ages.*` and reviewers of their own request refused; rejection; approval applies the date, withdraws Nearby consent, deletes the position, cancels cross-boundary friend and message requests (same-category kept), makes the old chat read-only, hides an under-16 profile and pauses discovery, Nearby, gaming Nearby and friend requests both ways for 14 days, then everything reopens in the new category; same-category approval changes only the date; stale requests cannot be approved; owner corrections start the pause too; audits never contain the dates
 - under-16 Nearby radius is always 2 km; gaming Nearby shows under-16s only "Within 2 km"
 
 Older tests updated for the new split: `r8` (messaging and gaming Nearby now use a 15-year-old) and `r12` (Match Finder).
@@ -137,7 +151,7 @@ Older tests updated for the new split: `r8` (messaging and gaming Nearby now use
 - Dates of birth are self-declared, not verified.
 - A member with no date of birth and a 16+ member who already know each other can still send friend requests and messages (this is not discovery; under-16s are never reachable this way).
 - Different refusal wording for messages and friend requests can hint that a member is in the other category. Directories and invitations give neutral answers.
-- Members can change their date of birth freely, so the two groups depend on members telling the truth. Changes are logged and counted for staff but not blocked.
+- The date given at sign-up is not verified, so the two groups still depend on members telling the truth the first time. Later changes need staff review and pause discovery for 14 days.
 
 ## 9. Not built yet
 QR Handshake, Around You with `minAge` on Activity/Community, the "may be under 16" report reason, People Nearby ranking and intention settings screens, invisible browsing UI, Bumped Into, real age verification.
