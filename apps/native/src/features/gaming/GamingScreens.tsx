@@ -2,42 +2,19 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { errorMessage } from '@/core/errors';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { Chips } from '../explore/Chips';
 import { absolute } from '../impact/data';
-import { genresOf, isLocked, openCommunities, openWeb, popularGames, useGame, useGamingCommunities, useGamingHub, type CommunityFilters } from './data';
+import { genresOf, go, isLocked, openCommunities, popularGames, useGame, useGamingCommunities, useGamingHub, type CommunityFilters } from './data';
+import { filterGames, paths, type GameSort } from './logic';
+import { ChipRow, FilterChip, GamingPage, Header, Loading, PickSheet, SearchBox } from './ui';
 import { CommunityRow, Empty, GameTile, GuildRow, LeaderRow, MatchRow, Section, SessionRow, TournamentRow } from './parts';
-
-function Header({ title }: { title: string }) {
-  const t = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2] }}>
-      <BackButton />
-      <Text variant="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
-    </View>
-  );
-}
-
-function Loading({ query, children }: { query: { isPending: boolean; isError: boolean; error: unknown; data: unknown; refetch: () => Promise<unknown> }; children: () => ReactNode }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  if (query.data) return <>{children()}</>;
-  if (query.isError)
-    return (
-      <Card>
-        <Text>{errorMessage(query.error)}</Text>
-        <Button label={tr('common.retry')} variant="secondary" onPress={() => void query.refetch()} />
-      </Card>
-    );
-  return <ActivityIndicator style={{ marginTop: t.space[6] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
-}
 
 /** One of the three big tiles: Communities, Tournaments, Leaderboard (the last two locked until the threshold). */
 function Tile({ icon, title, note, onPress, locked, testID }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; note: string; onPress?: () => void; locked?: boolean; testID: string }) {
@@ -68,7 +45,7 @@ function LinkChip({ label, onPress }: { label: string; onPress: () => void }) {
  * The Gaming Hub, as on the website: communities first (one per game,
  * worldwide), popular games, verified guilds, guild challenges and sessions.
  * Tournaments and the leaderboard open when the gaming communities reach the
- * member threshold. Pages the app does not have yet open the website.
+ * member threshold. Every link opens an app screen.
  */
 export function GamingHubScreen() {
   const t = useTheme();
@@ -89,14 +66,15 @@ export function GamingHubScreen() {
             const locked = isLocked(data.unlock);
             const genres = genresOf(data.games);
             const more = [
-              { label: tr('gaming.more.guilds'), path: '/experiences/gaming/guilds' },
-              { label: tr('gaming.more.matchFinder'), path: '/experiences/gaming/match-finder' },
-              { label: tr('gaming.more.sessions'), path: '/experiences/gaming/sessions' },
-              { label: tr('gaming.more.games'), path: '/experiences/gaming/games' },
-              { label: tr('gaming.more.squads'), path: '/experiences/gaming/groups' },
-              { label: tr('gaming.more.profile'), path: '/account/gaming' },
-              ...(locked ? [] : [{ label: tr('gaming.more.createTournament'), path: '/experiences/gaming/tournaments/new' }]),
-              { label: tr('gaming.more.registerGuild'), path: '/experiences/gaming/guilds/register' },
+              { label: tr('gaming.more.guilds'), path: paths.guilds() },
+              { label: tr('gaming.more.matchFinder'), path: paths.matchFinder() },
+              { label: tr('gaming.more.sessions'), path: paths.sessions() },
+              { label: tr('gaming.more.games'), path: paths.games },
+              { label: tr('gaming.more.squads'), path: paths.groups },
+              { label: tr('gaming.more.profile'), path: paths.me() },
+              { label: tr('gaming.more.competitions'), path: paths.competitions },
+              ...(locked ? [] : [{ label: tr('gaming.more.createTournament'), path: paths.newTournament }]),
+              { label: tr('gaming.more.registerGuild'), path: paths.registerGuild() },
             ];
             return (
               <>
@@ -105,14 +83,14 @@ export function GamingHubScreen() {
                   {data.stats.players > 0 || data.stats.verifiedGuilds > 0 ? (
                     <Text variant="caption" tone="muted">{`${tr('gaming.cards', { count: data.stats.players })} · ${tr('gaming.verifiedGuilds', { count: data.stats.verifiedGuilds })}`}</Text>
                   ) : null}
-                  <Button label={tr('gaming.createProfile')} variant="secondary" onPress={() => openWeb('/account/gaming?tab=cards&new=1')} />
+                  <Button label={tr('gaming.createProfile')} variant="secondary" onPress={() => go(paths.me({ tab: 'cards', newCard: true }))} />
                 </View>
 
                 <View style={{ gap: t.space[2] }}>
                   <View style={{ flexDirection: 'row', gap: t.space[2] }}>
                     <Tile icon="people-outline" title={tr('gaming.tiles.communities')} note={tr('gaming.tiles.communitiesNote')} onPress={() => openCommunities()} testID="gaming-tile-communities" />
-                    <Tile icon="trophy-outline" title={tr('gaming.tiles.tournaments')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.tournamentsNote')} onPress={() => openWeb('/experiences/gaming/tournaments')} locked={locked} testID="gaming-tile-tournaments" />
-                    <Tile icon="podium-outline" title={tr('gaming.tiles.leaderboard')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.leaderboardNote')} onPress={() => openWeb('/experiences/gaming/leaderboards')} locked={locked} testID="gaming-tile-leaderboard" />
+                    <Tile icon="trophy-outline" title={tr('gaming.tiles.tournaments')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.tournamentsNote')} onPress={() => go(paths.tournaments)} locked={locked} testID="gaming-tile-tournaments" />
+                    <Tile icon="podium-outline" title={tr('gaming.tiles.leaderboard')} note={locked ? tr('gaming.tiles.locked') : tr('gaming.tiles.leaderboardNote')} onPress={() => go(paths.leaderboards())} locked={locked} testID="gaming-tile-leaderboard" />
                   </View>
                   {locked && data.unlock ? (
                     <Text variant="caption" tone="muted" testID="gaming-locked">
@@ -120,7 +98,7 @@ export function GamingHubScreen() {
                     </Text>
                   ) : null}
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
-                    {more.map((m) => <LinkChip key={m.path} label={m.label} onPress={() => openWeb(m.path)} />)}
+                    {more.map((m) => <LinkChip key={m.path} label={m.label} onPress={() => go(m.path)} />)}
                   </ScrollView>
                 </View>
 
@@ -129,12 +107,12 @@ export function GamingHubScreen() {
                     <Chips label={tr('gaming.genre')} selected="" onSelect={(g) => openCommunities(g ? { genre: g } : {})} items={[{ key: '', label: tr('gaming.all') }, ...genres.map((g) => ({ key: g, label: g }))]} />
                   ) : null}
                   {data.communities.length ? data.communities.map((c) => <CommunityRow key={c.slug} c={c} />) : <Empty text={tr('gaming.empty.communities')} />}
-                  <Pressable onPress={() => openWeb('/experiences/suggest?section=GAMING&scope=world')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+                  <Pressable onPress={() => go(paths.suggest('GAMING', 'world'))} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
                     <Text weight="semibold" style={{ color: t.colors.primary }}>{tr('gaming.request')}</Text>
                   </Pressable>
                 </Section>
 
-                <Section title={tr('gaming.popular')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/games')}>
+                <Section title={tr('gaming.popular')} more={tr('gaming.seeAll')} onMore={() => go(paths.games)}>
                   {data.games.length ? (
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[3] }}>
                       {popularGames(data.games).map((g) => <GameTile key={g.slug} game={g} width={tile} />)}
@@ -145,32 +123,32 @@ export function GamingHubScreen() {
                 </Section>
 
                 {!locked ? (
-                  <Section title={tr('gaming.tournaments')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/tournaments')}>
+                  <Section title={tr('gaming.tournaments')} more={tr('gaming.seeAll')} onMore={() => go(paths.tournaments)}>
                     {data.tournaments.length ? data.tournaments.map((x) => <TournamentRow key={x.slug} x={x} />) : <Empty text={tr('gaming.empty.tournaments')} />}
                   </Section>
                 ) : null}
 
-                <Section title={tr('gaming.guilds')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/guilds')}>
+                <Section title={tr('gaming.guilds')} more={tr('gaming.seeAll')} onMore={() => go(paths.guilds())}>
                   {data.guilds.length ? data.guilds.map((g) => <GuildRow key={g.slug} g={g} />) : <Empty text={tr('gaming.empty.guilds')} />}
                 </Section>
 
-                <Section title={tr('gaming.challenges')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/competitions')}>
+                <Section title={tr('gaming.challenges')} more={tr('gaming.seeAll')} onMore={() => go(paths.competitions)}>
                   {data.guildMatches.length ? data.guildMatches.map((m) => <MatchRow key={m.id} m={m} />) : <Empty text={tr('gaming.empty.challenges')} />}
                 </Section>
 
                 {!locked && data.leaderboard.length ? (
-                  <Section title={tr('gaming.leaderboard')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/leaderboards')}>
+                  <Section title={tr('gaming.leaderboard')} more={tr('gaming.seeAll')} onMore={() => go(paths.leaderboards())}>
                     <Card>{data.leaderboard.map((r) => <LeaderRow key={r.guild.slug} r={r} />)}</Card>
                   </Section>
                 ) : null}
 
                 {data.sessions.length ? (
-                  <Section title={tr('gaming.sessions')} more={tr('gaming.seeAll')} onMore={() => openWeb('/experiences/gaming/sessions')}>
+                  <Section title={tr('gaming.sessions')} more={tr('gaming.seeAll')} onMore={() => go(paths.sessions())}>
                     {data.sessions.map((s) => <SessionRow key={s.slug} s={s} />)}
                   </Section>
                 ) : null}
 
-                <Pressable onPress={() => openWeb('/legal/gaming')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+                <Pressable onPress={() => go(paths.legal)} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
                   <Text variant="caption" tone="muted" center>{tr('gaming.rules')}</Text>
                 </Pressable>
               </>
@@ -217,7 +195,7 @@ export function GamingCommunitiesScreen({ initial }: { initial: CommunityFilters
         <Loading query={list}>
           {() => (list.data!.items.length ? list.data!.items.map((c) => <CommunityRow key={c.slug} c={c} />) : <Empty text={tr('gaming.empty.search')} />)}
         </Loading>
-        <Pressable onPress={() => openWeb('/experiences/suggest?section=GAMING&scope=world')} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Pressable onPress={() => go(paths.suggest('GAMING', 'world'))} accessibilityRole="link" style={{ minHeight: 44, justifyContent: 'center' }}>
           <Text weight="semibold" style={{ color: t.colors.primary }}>{tr('gaming.request')}</Text>
         </Pressable>
       </ScrollView>
@@ -257,9 +235,9 @@ export function GameScreen({ slug }: { slug: string }) {
                       {g.modes.map((m) => <Badge key={m.key} label={m.label} />)}
                     </View>
                   ) : null}
-                  <Button label={tr('gaming.createCard', { game: g.name })} onPress={() => openWeb(`/account/gaming?tab=cards&new=1&game=${g.id}`)} />
-                  <Button label={tr('gaming.findPlayers')} variant="secondary" onPress={() => openWeb(`/experiences/gaming/match-finder?game=${g.slug}`)} />
-                  {g.supportsGuilds ? <Button label={tr('gaming.registerGuild')} variant="ghost" onPress={() => openWeb(`/experiences/gaming/guilds/register?game=${g.id}`)} /> : null}
+                  <Button label={tr('gaming.createCard', { game: g.name })} onPress={() => go(paths.me({ tab: 'cards', newCard: true, game: g.id }))} />
+                  <Button label={tr('gaming.findPlayers')} variant="secondary" onPress={() => go(paths.matchFinder(g.slug))} />
+                  {g.supportsGuilds ? <Button label={tr('gaming.registerGuild')} variant="ghost" onPress={() => go(paths.registerGuild(g.id))} /> : null}
                 </View>
 
                 <Section title={tr('gaming.communities')} more={tr('gaming.seeAll')} onMore={() => openCommunities({ game: g.slug })}>
@@ -273,7 +251,7 @@ export function GameScreen({ slug }: { slug: string }) {
                 ) : null}
 
                 {g.supportsGuilds ? (
-                  <Section title={tr('gaming.gameGuilds', { game: g.name })} more={tr('gaming.seeAll')} onMore={() => openWeb(`/experiences/gaming/guilds?game=${g.slug}`)}>
+                  <Section title={tr('gaming.gameGuilds', { game: g.name })} more={tr('gaming.seeAll')} onMore={() => go(paths.guilds(g.slug))}>
                     {d.guilds.length ? d.guilds.map((x) => <GuildRow key={x.slug} g={x} />) : <Empty text={tr('gaming.empty.guilds')} />}
                   </Section>
                 ) : null}
@@ -291,7 +269,7 @@ export function GameScreen({ slug }: { slug: string }) {
                 ) : null}
 
                 {!locked && g.supportsGuilds && d.leaderboard.length ? (
-                  <Section title={tr('gaming.leaderboard')} more={tr('gaming.seeAll')} onMore={() => openWeb(`/experiences/gaming/leaderboards?game=${g.slug}`)}>
+                  <Section title={tr('gaming.leaderboard')} more={tr('gaming.seeAll')} onMore={() => go(paths.leaderboards(g.slug))}>
                     <Card>{d.leaderboard.map((r) => <LeaderRow key={r.guild.slug} r={r} />)}</Card>
                   </Section>
                 ) : null}
@@ -301,5 +279,46 @@ export function GameScreen({ slug }: { slug: string }) {
         </Loading>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+const GUILD_FILTERS = ['', 'yes', 'no'] as const;
+
+/** Games Directory: search, genre, guild support and order; each game opens its own hub. */
+export function GamesScreen() {
+  const t = useTheme();
+  const { t: tr } = useTranslation();
+  const { width } = useWindowDimensions();
+  const hub = useGamingHub();
+  const [q, setQ] = useState('');
+  const [type, setType] = useState('');
+  const [guilds, setGuilds] = useState<(typeof GUILD_FILTERS)[number]>('');
+  const [sort, setSort] = useState<GameSort>('');
+  const [sheet, setSheet] = useState(false);
+  const tile = (width - t.space[4] * 2 - t.space[3]) / 2;
+  const all = hub.data?.games ?? [];
+  const types = genresOf(all).sort();
+  return (
+    <GamingPage title={tr('gaming.more.games')} testID="gaming-games" refresh={hub.refetch}>
+      <SearchBox value={q} onChange={setQ} placeholder={tr('gaming.games.search')} testID="gaming-games-search" />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
+        <FilterChip label={tr('gaming.games.allTypes')} value={type || undefined} onPress={() => setSheet(true)} />
+        <ChipRow label={tr('gaming.games.order')} value={sort} onChange={setSort} items={[['', tr('gaming.games.az')], ['popular', tr('gaming.games.popular')]]} />
+      </View>
+      <ChipRow label={tr('gaming.games.guilds')} value={guilds} onChange={setGuilds} items={GUILD_FILTERS.map((k) => [k, tr(`gaming.games.guild.${k || 'any'}`)] as [(typeof GUILD_FILTERS)[number], string])} />
+      <Loading query={hub}>
+        {() => {
+          const games = filterGames(all, { q, type, guilds, sort });
+          return games.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[3] }}>
+              {games.map((g) => <GameTile key={g.slug} game={g} width={tile} />)}
+            </View>
+          ) : (
+            <Empty text={tr('gaming.games.none')} />
+          );
+        }}
+      </Loading>
+      <PickSheet visible={sheet} title={tr('gaming.games.type')} value={type} onClose={() => setSheet(false)} onPick={setType} items={[{ key: '', label: tr('gaming.games.allTypes') }, ...types.map((x) => ({ key: x, label: x }))]} />
+    </GamingPage>
   );
 }

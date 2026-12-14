@@ -8,7 +8,8 @@ import { Pressable, View } from 'react-native';
 import { Card, Text, useTheme } from '@/ui';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
-import { matchTitle, openCommunity, openGame, openWeb, shortWhen } from './data';
+import { go, matchTitle, openCommunity, openGame, shortWhen } from './data';
+import { counted, paths } from './logic';
 
 /** A section title with an optional "See all". */
 export function Section({ title, more, onMore, children }: { title: string; more?: string; onMore?: () => void; children: ReactNode }) {
@@ -100,7 +101,7 @@ export function GuildRow({ g }: { g: GamingGuildCard }) {
   const { t: tr } = useTranslation();
   const lines = [g.game?.name, tr('gaming.members', { count: g.members }), [g.city, g.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ');
   return (
-    <Row onPress={() => openWeb(`/experiences/gaming/groups/${g.slug}`)} label={g.name} testID={`gaming-guild-${g.slug}`}>
+    <Row onPress={() => go(paths.group(g.slug))} label={g.name} testID={`gaming-guild-${g.slug}`}>
       <Thumb uri={g.logoUrl} size={48} round />
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -118,7 +119,7 @@ export function GuildRow({ g }: { g: GamingGuildCard }) {
 export function MatchRow({ m }: { m: GamingMatchCard }) {
   const { t: tr, i18n } = useTranslation();
   return (
-    <Row onPress={() => openWeb(`/experiences/gaming/matches/${m.id}`)} label={matchTitle(m, tr('gaming.tbc'))} testID={`gaming-match-${m.id}`}>
+    <Row onPress={() => go(paths.match(m.id))} label={matchTitle(m, tr('gaming.tbc'))} testID={`gaming-match-${m.id}`}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="semibold">{matchTitle(m, tr('gaming.tbc'))}</Text>
         <Text variant="caption" tone="muted">{[m.game?.name, m.modeLabel, shortWhen(m.scheduledAt, i18n.language)].filter(Boolean).join(' · ')}</Text>
@@ -130,7 +131,7 @@ export function MatchRow({ m }: { m: GamingMatchCard }) {
 export function SessionRow({ s }: { s: GamingSessionCard }) {
   const { t: tr, i18n } = useTranslation();
   return (
-    <Row onPress={() => openWeb(`/experiences/gaming/sessions/${s.slug}`)} label={s.title} testID={`gaming-session-${s.slug}`}>
+    <Row onPress={() => go(paths.session(s.slug))} label={s.title} testID={`gaming-session-${s.slug}`}>
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="semibold">{s.title}</Text>
         <Text variant="caption" tone="muted">{[s.game, s.platform, shortWhen(s.startsAt, i18n.language)].filter(Boolean).join(' · ')}</Text>
@@ -144,7 +145,7 @@ export function TournamentRow({ x }: { x: GamingTournamentCard }) {
   const { t: tr, i18n } = useTranslation();
   const state = x.status === 'REGISTRATION_OPEN' ? tr('gaming.tournament.open') : x.status === 'IN_PROGRESS' ? tr('gaming.tournament.live') : tr('gaming.tournament.closed');
   return (
-    <Row onPress={() => openWeb(`/experiences/gaming/${x.slug}`)} label={x.title} testID={`gaming-tournament-${x.slug}`}>
+    <Row onPress={() => go(paths.tournament(x.slug))} label={x.title} testID={`gaming-tournament-${x.slug}`}>
       <Thumb uri={x.coverImage} />
       <View style={{ flex: 1, gap: 2 }}>
         <Text weight="semibold" numberOfLines={2}>{x.title}</Text>
@@ -161,12 +162,42 @@ export function LeaderRow({ r }: { r: GamingLeaderRow }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   return (
-    <Pressable onPress={() => openWeb(`/experiences/gaming/groups/${r.guild.slug}`)} accessibilityRole="button" accessibilityLabel={`${r.position}. ${r.guild.name}`}>
+    <Pressable onPress={() => go(paths.group(r.guild.slug))} accessibilityRole="button" accessibilityLabel={`${r.position}. ${r.guild.name}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.colors.border, minHeight: 44 }}>
         <Text weight="bold" style={{ width: 24, textAlign: 'center', color: t.colors.highlightText }}>{r.position}</Text>
         <Text weight="semibold" numberOfLines={1} style={{ flex: 1 }}>{r.guild.name}</Text>
         {r.guild.game?.name ? <Text variant="caption" tone="muted">{r.guild.game.name}</Text> : null}
         <Text weight="bold">{tr('gaming.points', { count: r.points })}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+/** A guild-versus-guild (or player) match card: both sides, the score once it counts, and when. */
+export function MatchCard({ m }: { m: GamingMatchCard }) {
+  const t = useTheme();
+  const { t: tr, i18n } = useTranslation();
+  const done = counted(m.resultStatus);
+  const side = (s: GamingMatchCard['home']) => (
+    <View style={{ flex: 1, alignItems: 'center', gap: 4 }}>
+      <Thumb uri={s?.logoUrl ?? s?.avatarUrl ?? null} size={44} round />
+      <Text variant="caption" weight="semibold" center numberOfLines={2} style={{ color: '#fff' }}>{s?.name ?? '—'}</Text>
+    </View>
+  );
+  return (
+    <Pressable onPress={() => go(paths.match(m.id))} accessibilityRole="button" accessibilityLabel={matchTitle(m, tr('gaming.tbc'))} testID={`gaming-matchcard-${m.id}`}>
+      <View style={{ backgroundColor: t.colors.header, borderRadius: t.radius.card, padding: t.space[3], gap: t.space[2] }}>
+        <Text variant="caption" weight="bold" center style={{ color: t.colors.gradientStart, textTransform: 'uppercase', letterSpacing: 1 }}>{[m.game?.name, m.modeLabel].filter(Boolean).join(' · ') || ' '}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+          {side(m.home)}
+          <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.3)' }}>
+            <Text variant="heading" weight="bold" style={{ color: t.colors.gradientStart }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
+          </View>
+          {side(m.away)}
+        </View>
+        <Text variant="caption" center style={{ color: 'rgba(255,255,255,0.72)' }}>
+          {done ? tr(m.resultStatus === 'VERIFIED' ? 'gaming.match.state.verified' : 'gaming.match.state.confirmed') : shortWhen(m.scheduledAt, i18n.language) ?? tr('gaming.match.state.unscheduled')}
+        </Text>
       </View>
     </Pressable>
   );
