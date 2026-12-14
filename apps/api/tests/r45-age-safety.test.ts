@@ -321,8 +321,11 @@ describe('existing cross-category friendships: preserved, private contact closed
     });
     const before = await counts();
     const friends = await api.request('GET', '/social/friends', { token: adult.token });
-    const row = friends.body.friends.find((f: { member: { id: string } }) => f.member.id === teen.id);
+    // r49: the friendship is still listed, but as an unavailable member with no card details.
+    const row = friends.body.friends.find((f: { id: string }) => f.id === connection.id);
     assert.ok(row, 'still listed as a friend');
+    assert.equal(row.unavailable, true);
+    assert.ok(!JSON.stringify(row).includes(teen.id) && !JSON.stringify(row).includes(teen.username), 'no card details across categories');
     assert.equal(row.distance, null, 'no location sharing');
     const start = await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } });
     assert.equal(start.body.readOnly, true);
@@ -356,7 +359,7 @@ describe('existing cross-category friendships: preserved, private contact closed
     const unknown = await member('ua', null);
     const teen = await member('ub', 14);
     await prisma.follow.createMany({ data: [{ followerId: unknown.id, followingId: teen.id }, { followerId: teen.id, followingId: unknown.id }] });
-    assert.equal((await api.request('POST', '/messages/start', { token: unknown.token, body: { userId: teen.id } })).status, 403);
+    assert.equal((await api.request('POST', '/messages/start', { token: unknown.token, body: { userId: teen.id } })).status, 404, 'answers like a missing member (r49)');
   });
 });
 
@@ -369,11 +372,13 @@ describe('group spaces and gaming', () => {
       body: { kind: 'COMMUNITY', name: `Mixed Age Football ${stamp}`, description: 'Football for everyone in the neighbourhood, all ages.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000998' },
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
+    // r49: member-created groups are single-category; an approved (official) community stays mixed-age.
+    await prisma.community.update({ where: { slug: created.body.slug }, data: { official: true } });
     const joined = await api.request('POST', `/community/groups/${created.body.slug}/join`, { token: teen.token, body: {} });
     assert.equal(joined.status, 200);
     assert.equal((await api.request('POST', `/experience-chats/${joined.body.chatId}/messages`, { token: teen.token, body: { body: 'Training Saturday?' } })).status, 201);
     assert.equal((await api.request('POST', `/experience-chats/${joined.body.chatId}/messages`, { token: adult.token, body: { body: '9am at the field.' } })).status, 201);
-    assert.equal((await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } })).status, 403, 'sharing a group does not open DMs');
+    assert.equal((await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } })).status, 404, 'sharing a group does not open DMs');
   });
 
   test('gaming friend invitations and outside links stay within one category', async () => {
@@ -509,7 +514,7 @@ describe('security review fixes', () => {
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const slug = created.body.slug;
     const add = (u: M) => api.request('POST', `/community/xp/communities/${slug}/add`, { token: adult.token, body: { username: u.username } });
-    assert.equal((await add(minor)).status, 403);
+    assert.equal((await add(minor)).status, 404, 'answers like an unknown username (r49)');
     assert.equal(await prisma.communityMember.count({ where: { userId: minor.id, community: { slug } } }), 0);
     assert.equal((await add(adult2)).status, 201);
   });
@@ -523,6 +528,8 @@ describe('security review fixes', () => {
       body: { kind: 'COMMUNITY', name: `Directory ${stamp}`, description: 'A community for testing the member directory filter.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000996' },
     });
     const slug = created.body.slug;
+    // r49: only an approved mixed-age (official) community admits both categories.
+    await prisma.community.update({ where: { slug }, data: { official: true } });
     for (const who of [minor, unknown]) await api.request('POST', `/community/xp/communities/${slug}/join`, { token: who.token, body: {} });
     assert.equal(await prisma.communityMember.count({ where: { userId: { in: [minor.id, unknown.id] }, community: { slug } } }), 2, 'both really joined');
     const list = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: adult.token });

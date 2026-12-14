@@ -5,7 +5,7 @@ import { ApiError, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { dayOf, writeDateOfBirth } from '../../services/dobCorrection';
+import { dayOf, dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 import { notify } from '../../services/notifications';
 
 /**
@@ -81,6 +81,9 @@ ageReviewRouter.post('/age-reviews/:id/approve', route(async (req, res) => {
   const request = await claim(req.auth!.id, req.params.id);
   const user = await prisma.user.findUnique({ where: { id: request.userId }, select: { id: true, dateOfBirth: true } });
   if (!user) throw ApiError.notFound('That member no longer exists.');
+  // The requested date must still pass the entry rules today (it may have aged past the maximum).
+  const problem = dobProblem(request.requestedDob);
+  if (problem) throw ApiError.unprocessable(`The requested date can no longer be accepted: ${problem} Reject it and ask the member to send a new one.`);
   if (dayOf(user.dateOfBirth) !== dayOf(request.currentDob)) {
     throw ApiError.conflict('The member’s saved date of birth changed after this request was sent. Reject it and ask them to send a new one.', 'stale_request');
   }

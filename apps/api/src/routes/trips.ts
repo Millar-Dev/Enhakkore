@@ -5,7 +5,9 @@ import type { Prisma } from '@prisma/client';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
-import { toTripDetail, toTripSummary } from '../serializers';
+import { toReview, toTripDetail, toTripSummary } from '../serializers';
+import { viewerGroup } from '../services/ageSafety';
+import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, travellerBadgeFor } from '../services/travellerPrivacy';
 
 export const tripsRouter = Router();
 
@@ -142,7 +144,7 @@ tripsRouter.get(
         impactProject: true,
         reviews: {
           where: { published: true },
-          include: { user: true },
+          include: { user: { select: TRAVELLER_SELECT } },
           orderBy: { createdAt: 'desc' },
           take: 8,
         },
@@ -161,15 +163,20 @@ tripsRouter.get(
     }
 
     // "Who's coming" shows only travellers with a confirmed booking, and only
-    // their name, avatar and country.
+    // their name, avatar and country — and only those who may appear to this viewer by age
+    // (never an under-16 to a signed-out visitor or a 16+ member), hidden profiles anonymised, and
+    // the country only when the traveller's location setting allows it (services/travellerPrivacy.ts).
     const travellerRows = await prisma.booking.findMany({
       where: { tripId: trip.id, status: { in: ['CONFIRMED', 'COMPLETED'] } },
-      select: { user: { select: { id: true, name: true, avatarUrl: true, country: true } } },
+      select: { user: { select: TRAVELLER_SELECT } },
       distinct: ['userId'],
+      orderBy: { createdAt: 'desc' },
       take: 24,
     });
-
-    res.json(toTripDetail(trip, travellerRows.map((row) => row.user)));
+    const who = { id: viewer?.id ?? null, group: await viewerGroup(viewer?.id), seesAll: isOwner || isAdmin };
+    const travellers = travellerRows.map((row) => travellerBadgeFor(row.user, who)).filter((t): t is NonNullable<typeof t> => !!t);
+    const detail = toTripDetail({ ...trip, reviews: [] }, []);
+    res.json({ ...detail, travellers, reviews: trip.reviews.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: travellerBadgeFor(review.user, who) ?? ANONYMOUS_TRAVELLER })) });
   }),
 );
 
@@ -185,7 +192,7 @@ tripsRouter.get(
     const [rows, total] = await Promise.all([
       prisma.review.findMany({
         where,
-        include: { user: true },
+        include: { user: { select: TRAVELLER_SELECT } },
         orderBy: { createdAt: 'desc' },
         skip: page.skip,
         take: page.take,
@@ -193,8 +200,8 @@ tripsRouter.get(
       prisma.review.count({ where }),
     ]);
 
-    const { toReview } = await import('../serializers');
-    res.json(paginated(rows.map(toReview), total, page));
+    const who = { id: req.auth?.id ?? null, group: await viewerGroup(req.auth?.id), seesAll: req.auth?.role === 'ADMIN' };
+    res.json(paginated(rows.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: travellerBadgeFor(review.user, who) ?? ANONYMOUS_TRAVELLER })), total, page));
   }),
 );
 

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { PASSWORD_COST, hashPassword, needsRehash } from '../lib/passwords';
 import { z } from 'zod';
+import { dobProblem } from '../services/dobCorrection';
 import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom } from '@enhakkore/shared';
 import { credentialAddressCeiling, credentialLimiter as perAccountCredentialLimiter } from '../middleware/rateLimits';
 import { ApiError, route } from '../lib/http';
@@ -50,11 +51,12 @@ const registerSchema = z.object({
   dateOfBirth: z
     .string({ required_error: 'Enter your date of birth.' })
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth.')
-    .refine((value) => {
-      const age = ageFrom(value);
-      return age !== null && age <= 120;
-    }, 'Enter a real date of birth.')
-    .refine((value) => (ageFrom(value) ?? 0) >= MINIMUM_AGE, `You need to be at least ${MINIMUM_AGE} to create an Enhakkore account.`),
+    // Same rules as every other date-of-birth entry point (services/dobCorrection.ts dobProblem):
+    // a real calendar date, 13 or over, and under 100.
+    .superRefine((value, ctx) => {
+      const problem = dobProblem(value);
+      if (problem) ctx.addIssue({ code: z.ZodIssueCode.custom, message: problem.startsWith('Enhakkore is for') ? `You need to be at least ${MINIMUM_AGE} to create an Enhakkore account.` : problem });
+    }),
 });
 
 authRouter.post(

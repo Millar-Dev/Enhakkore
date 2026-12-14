@@ -10,6 +10,7 @@ import { requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
 import { removeMember } from '../services/communityMembership';
+import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * Study groups: any signed-in member can start one without prior approval.
@@ -137,12 +138,14 @@ studyGroupsRouter.get(
     const { group, role, staff } = await managed(req.params.slug, req.auth!);
     const rows = await prisma.communityMember.findMany({
       where: { communityId: group.id, status: { in: ['ACTIVE', 'PENDING'] } },
-      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } },
+      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } },
       orderBy: [{ status: 'desc' }, { joinedAt: 'asc' }],
     });
+    // Age safety: a member-created study group is single-category; its managers see only their own category.
+    const sees = staff ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(group));
     res.json({
       viewerRole: role ?? (staff ? 'STAFF' : null),
-      items: rows.map((row) => ({
+      items: rows.filter((row) => sees(row.user)).map((row) => ({
         userId: row.user.id,
         name: row.user.username ? `@${row.user.username}` : row.user.name.split(' ')[0],
         avatarUrl: row.user.avatarUrl,
@@ -170,6 +173,7 @@ studyGroupsRouter.post(
     const { group, role, staff } = await managed(req.params.slug, req.auth!, needsAdmin);
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: group.id, userId: req.params.userId } } });
     if (!target) throw ApiError.notFound('That person is not in this group.');
+    if (input.action === 'approve' && !(await spaceAdmits(await communitySpaceHost(group), target.userId))) throw ApiError.notFound('That person is not in this group.');
     if (target.role === 'OWNER' && !staff) throw ApiError.forbidden('The owner account cannot be changed here.');
     if (target.role === 'ADMIN' && req.params.userId !== req.auth!.id && !staff && role !== 'OWNER') throw ApiError.forbidden('The group admin cannot be changed here. Ask the Enhakkore team.');
     // Moderators act on ordinary members only: never on the owner, the admin or another moderator.

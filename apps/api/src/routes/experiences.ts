@@ -29,7 +29,7 @@ import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public
 import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
-import { appearsTo, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { locationShown } from '../services/social';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -737,6 +737,8 @@ experiencesMember.post(
     if (session.activity.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
+    // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
+    await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'));
     const capacity = session.capacity ?? session.activity.capacity;
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });

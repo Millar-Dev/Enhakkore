@@ -89,7 +89,8 @@ describe('1D private messages', () => {
     const a = await member('dma');
     const b = await member('dmb');
     const refused = await api.request('POST', '/messages/start', { token: a.token, body: { userId: b.id } });
-    assert.equal(refused.status, 403);
+    // r49: every refusal answers like a missing member, so it cannot reveal a member's age category.
+    assert.equal(refused.status, 404);
     assert.equal((await api.request('POST', `/social/follows/${b.id}`, { token: a.token })).status, 201);
     const back = await api.request('POST', `/social/follows/${a.id}`, { token: b.token });
     assert.equal(back.body.mutual, true);
@@ -154,7 +155,7 @@ describe('1D private messages', () => {
     await api.request('POST', `/social/follows/${teen.id}`, { token: a.token });
     await api.request('POST', `/social/follows/${a.id}`, { token: teen.token });
     const toTeen = await api.request('POST', '/messages/start', { token: a.token, body: { userId: teen.id } });
-    assert.equal(toTeen.status, 403);
+    assert.equal(toTeen.status, 404);
     const activity = await api.request('GET', '/me/activity', { token: a.token });
     assert.ok(activity.body.items.some((i: { action: string }) => i.action === 'FRIEND_ADDED'));
   });

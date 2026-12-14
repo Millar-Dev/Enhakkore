@@ -1,6 +1,7 @@
 import { hashPassword } from '../lib/passwords';
 import { locationShown } from '../services/social';
 import { Router } from 'express';
+import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
 import { actionLimiter } from '../middleware/rateLimits';
 import { z } from 'zod';
 import { COUNTRIES, slugify } from '@enhakkore/shared';
@@ -199,7 +200,7 @@ groupsMember.post(
     if (group.parentId) await ensureParentAccess(group.parentId, req.auth!.id, false);
     // The one join rule (services/communityMembership): removed/declined stay out, private needs a valid
     // invitation or the password, APPROVAL is a request, PAID goes through the membership request.
-    const decision = await canJoin(group, req.auth!.id, { invite: input.invite, password: input.password, paidRequests: false }, existing);
+    const decision = await canJoin(group, req.auth!.id, { invite: input.invite, password: input.password, paidRequests: false, unavailable: 'That group is not available.' }, existing);
     if (decision.status === 'PENDING') {
       await saveJoin(group.id, req.auth!.id, 'PENDING', input.message || null);
       const admins = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, select: { userId: true } });
@@ -602,10 +603,13 @@ groupsMember.get(
   '/:slug/requests',
   requireAuth,
   route(async (req, res) => {
-    const { group } = await manager(req.params.slug, req.auth!);
-    const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } }, orderBy: { joinedAt: 'asc' } });
+    const { group, staff } = await manager(req.params.slug, req.auth!);
+    const rows = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'PENDING' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true, dateOfBirth: true } } }, orderBy: { joinedAt: 'asc' } });
+    // Age safety: managers of a member-created group never see the other category (requests from
+    // before a change of category included); in an approved mixed-age community they see everyone.
+    const sees = staff ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(group));
     // "Location: private" is respected for managers too (M-9).
-    res.json({ items: rows.map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: locationShown(r.user) ? r.user.city : null } })) });
+    res.json({ items: rows.filter((r) => sees(r.user)).map((r) => ({ userId: r.userId, message: r.message, requestedAt: r.joinedAt, member: { name: r.user.username ? `@${r.user.username}` : r.user.name.split(' ')[0], avatarUrl: r.user.avatarUrl, city: locationShown(r.user) ? r.user.city : null } })) });
   }),
 );
 
@@ -615,6 +619,7 @@ groupsMember.post(
   route(async (req, res) => {
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const { group } = await manager(req.params.slug, req.auth!);
+    if (accept && !(await spaceAdmits(await communitySpaceHost(group), req.params.userId))) throw ApiError.conflict('That request was already answered.');
     const changed = await prisma.communityMember.updateMany({ where: { communityId: group.id, userId: req.params.userId, status: 'PENDING' }, data: { status: accept ? 'ACTIVE' : 'DECLINED', joinedAt: new Date() } });
     if (!changed.count) throw ApiError.conflict('That request was already answered.');
     const chatId = accept ? await addToChat(group, req.params.userId) : null;

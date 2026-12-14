@@ -18,7 +18,7 @@ import {
   toGrid,
 } from '../services/social';
 import { checkMove, recordMove } from '../services/locationPrivacy';
-import { ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
+import { inAgeCategoryCooldown, ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -83,13 +83,13 @@ async function findTarget(input: { userId?: string; username?: string }) {
 socialRouter.get(
   '/friends',
   route(async (req, res) => {
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, friendLocation: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, friendLocation: true, ageCategoryChangedAt: true } });
     const myGroup = ageGroup(me.dateOfBirth);
     const rows = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } },
       include: {
-        requester: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
-        addressee: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
+        requester: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
+        addressee: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -100,8 +100,15 @@ socialRouter.get(
       // are recent, and the pair may share location (never adult–minor or unknown–minor).
       // Bands come from snapped cells plus a per-pair offset; under-16 pairs get "Within 2 km" only.
       const otherGroup = ageGroup(other.dateOfBirth);
+      // Age safety: a friendship from before one of them changed category (or any adult–minor pair)
+      // stays as a row, but shows nothing about the other member: no name, username, id or picture.
+      if (!canPrivatelyInteract(myGroup, otherGroup)) {
+        return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: { id: '', name: 'Member unavailable', username: null, avatarUrl: null, city: null, country: null, headline: null, games: [], platforms: [] }, distance: null, unavailable: true };
+      }
+      // No distance band while either friend is inside the pause after a change of category.
+      const paused = inAgeCategoryCooldown(me.ageCategoryChangedAt) || inAgeCategoryCooldown(other.ageCategoryChangedAt);
       const distance =
-        row.status === 'ACCEPTED' && canPrivatelyInteract(myGroup, otherGroup) && me.friendLocation && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && other.approxLng !== null && me.approxLat !== null && me.approxLng !== null
+        row.status === 'ACCEPTED' && !paused && canPrivatelyInteract(myGroup, otherGroup) && me.friendLocation && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && other.approxLng !== null && me.approxLat !== null && me.approxLng !== null
           ? approxBand({ id: req.auth!.id, lat: me.approxLat, lng: me.approxLng, group: myGroup }, { id: other.id, lat: other.approxLat, lng: other.approxLng, group: otherGroup }, 'friends').band
           : null;
       return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: card(other), distance };
@@ -371,8 +378,8 @@ socialRouter.put(
     if (input.nearbyGaming && !me.dateOfBirth) {
       throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
     }
-    // Paused for 14 days after an approved change of age category.
-    if (input.nearbyGaming) assertNoAgeCooldown(me.ageCategoryChangedAt);
+    // Paused for 14 days after an approved change of age category (friends' distance too).
+    if (input.nearbyGaming || input.friendLocation) assertNoAgeCooldown(me.ageCategoryChangedAt);
     await prisma.user.update({
       where: { id: req.auth!.id },
       data: {
