@@ -1,7 +1,7 @@
 import { Image, type ImageContentFit } from 'expo-image';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { absoluteUrl, ratioOf, sized, type ImageRatio } from '@/core/images';
+import { ratioOf, sized, type ImageRatio } from '@/core/images';
 import { initialsOf } from './Avatar';
 import { Icon, type IconName } from './Icon';
 import { GradientFill, ImageScrim } from './ImageScrim';
@@ -69,7 +69,7 @@ export function ImageWithFallback({
 }: ImageWithFallbackProps) {
   const t = useTheme();
   const reduce = useReducedMotion();
-  const src = sized(absoluteUrl(uri), width);
+  const src = sized(uri, width);
   // The address that failed: a new address gets a fresh try.
   const [failed, setFailed] = useState<string | null>(null);
   const showPhoto = !!src && failed !== src;

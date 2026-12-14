@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
-import { absoluteUrl, sized } from '@/core/images';
+import { sized } from '@/core/images';
 import { Icon } from './Icon';
 import { useReducedMotion } from './motion';
 import { Text } from './Text';
@@ -55,7 +55,7 @@ export function Avatar({ uri, name, size = 40, ring = 'none', status, accessibil
   const ringWidth = ring === 'gold' ? (size >= 40 ? 2 : 1.5) : 0;
   // The ring and an equal gap sit inside the avatar's size, so rows line up with or without one.
   const inner = size - 4 * ringWidth;
-  const src = sized(absoluteUrl(uri), inner);
+  const src = sized(uri, inner);
   const [failed, setFailed] = useState<string | null>(null);
   const showPhoto = !!src && failed !== src;
   const initials = initialsOf(name, size <= 24 ? 1 : 2);
