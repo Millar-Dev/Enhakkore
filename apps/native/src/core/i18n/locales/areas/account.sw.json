@@ -1,1 +1,474 @@
-{}
+{
+  "me": {
+    "items": {
+      "hosting": {
+        "label": "Dashibodi ya uandaaji",
+        "body": "Maombi, washiriki na kila kitu unachoandaa."
+      },
+      "help": {
+        "label": "Msaada",
+        "body": "Maswali, msaada kwa WhatsApp na ujumbe kwa timu."
+      },
+      "editProfile": {
+        "label": "Hariri wasifu",
+        "body": "Picha, picha ya jalada, jina, jina la mtumiaji, mambo unayopenda na zaidi."
+      }
+    }
+  },
+  "settings": {
+    "passwordBody": "Badilisha nenosiri lako hapa. Vifaa vyako vingine vitatolewa; simu hii itabaki imeingia.",
+    "profilePrivacy": "Nani anaona maelezo ya wasifu wako: Mipangilio ya faragha"
+  },
+  "acct": {
+    "status": {
+      "DRAFT": "Rasimu",
+      "PUBLISHED": "Imechapishwa",
+      "FULL": "Imejaa",
+      "PAUSED": "Imesitishwa",
+      "PENDING_REVIEW": "Inasubiri ukaguzi",
+      "CHANGES_REQUESTED": "Mabadiliko yameombwa",
+      "REJECTED": "Imekataliwa",
+      "CANCELLED": "Imeghairiwa",
+      "COMPLETED": "Imekamilika",
+      "ARCHIVED": "Imehifadhiwa",
+      "SUSPENDED": "Imesimamishwa",
+      "ACTIVE": "Hai",
+      "REQUESTED": "Imeombwa",
+      "APPROVED": "Imekubaliwa",
+      "WAITLIST": "Orodha ya kusubiri",
+      "DECLINED": "Imekataliwa",
+      "REGISTERED": "Amesajiliwa",
+      "CONFIRMED": "Imethibitishwa",
+      "PENDING_PAYMENT": "Inasubiri malipo",
+      "VALID": "Halali",
+      "CHECKED_IN": "Ameingia",
+      "EXPIRED": "Imeisha muda",
+      "SUBMITTED": "Imetumwa",
+      "UNDER_REVIEW": "Inakaguliwa",
+      "MORE_INFO": "Maelezo zaidi yanahitajika",
+      "NEW": "Mpya",
+      "IN_PROGRESS": "Inaendelea",
+      "CLOSED": "Imefungwa",
+      "OPEN": "Wazi",
+      "PENDING": "Inasubiri"
+    },
+    "payments": {
+      "tab": {
+        "due": "Ya kukamilisha",
+        "paid": "Yaliyolipwa"
+      },
+      "note": "Malipo yanaonekana kuwa yamelipwa tu baada ya Enhakkore kuthibitisha kwamba pesa imefika. Kutuma risiti peke yake hakuyafanyi yalipwe.",
+      "none": "Bado hakuna kumbukumbu za malipo.",
+      "nothingDue": "Hakuna kilichobaki kulipa.",
+      "myTrips": "Safari zangu",
+      "due": "Mwisho {{date}}",
+      "totalOutstanding": "Jumla inayodaiwa {{amount}}",
+      "ref": "Kumb. {{ref}}",
+      "payOrReceipt": "Lipa au tuma risiti",
+      "seeReceipts": "Angalia hali ya risiti",
+      "kind": {
+        "depositDue": "Amana inadaiwa",
+        "balanceDue": "Salio linadaiwa"
+      },
+      "paidKind": {
+        "Depositpayment": "Malipo ya amana",
+        "Depositandbalance": "Amana na salio",
+        "Balancepayment": "Malipo ya salio",
+        "Payment": "Malipo"
+      },
+      "state": {
+        "underVerification": "Risiti inathibitishwa",
+        "awaiting": "Inasubiri malipo",
+        "refunded": "Yamerejeshwa",
+        "verified": "Yamelipwa · yamethibitishwa",
+        "other": "Inasubiri"
+      }
+    },
+    "saved": {
+      "empty": "Maeneo na matukio uliyohifadhi yataonekana hapa. Gusa moyo kwenye chochote unachopenda.",
+      "discover": "Gundua",
+      "emptyList": "Bado hakuna kilichohifadhiwa hapa.",
+      "everything": "Vyote",
+      "unsorted": "Visivyo kwenye orodha",
+      "count_one": "{{count}} kimehifadhiwa",
+      "count_other": "{{count}} vimehifadhiwa",
+      "rename": "Badilisha jina la orodha",
+      "delete": "Futa",
+      "deleteTitle": "Futa orodha hii?",
+      "deleteBody_one": "“{{name}}” na kitu {{count}} kilichohifadhiwa ndani yake vitaondolewa.",
+      "deleteBody_other": "“{{name}}” na vitu {{count}} vilivyohifadhiwa ndani yake vitaondolewa.",
+      "remove": "Ondoa {{title}} kwenye orodha yako",
+      "notInApp": "Kinakuja kwenye programu",
+      "tab": {
+        "ALL": "Vyote",
+        "TRIP": "Safari",
+        "PLACE": "Maeneo",
+        "EVENT": "Matukio",
+        "ACTIVITY": "Shughuli"
+      },
+      "kind": {
+        "TRIP": "Safari",
+        "PLACE": "Eneo",
+        "EXPERIENCE": "Uzoefu",
+        "EVENT": "Tukio",
+        "ACTIVITY": "Shughuli",
+        "COUNTRY": "Kituo",
+        "CITY": "Kituo",
+        "COMMUNITY": "Jumuiya"
+      }
+    },
+    "experiences": {
+      "tab": {
+        "upcoming": "Zijazo",
+        "past": "Zilizopita",
+        "groups": "Timu na vikundi",
+        "hosting": "Ninaandaa"
+      },
+      "kind": {
+        "Activity": "Shughuli",
+        "Session": "Kipindi",
+        "Event": "Tukio",
+        "Gaming": "Michezo"
+      },
+      "noneUpcoming": "Bado hujaweka chochote.",
+      "nonePast": "Bado hakuna.",
+      "find": "Tafuta kitu cha kufanya",
+      "teams": "Timu na vikosi",
+      "noTeams": "Bado hakuna timu.",
+      "gaming": "Angalia mashindano ya michezo",
+      "team": "Timu",
+      "captain": "Wewe ni nahodha",
+      "member": "Mwanachama",
+      "teamCode": "Msimbo wa timu: {{code}}",
+      "communities": "Jumuiya zangu",
+      "noCommunities": "Bado hakuna.",
+      "findCommunity": "Tafuta jumuiya",
+      "openHosting": "Fungua dashibodi ya uandaaji",
+      "published": "Shughuli nilizochapisha",
+      "nonePublished": "Bado hujachapisha chochote.",
+      "publish": "Chapisha shughuli",
+      "plans": "Mipango yangu ya matukio",
+      "nonePlans": "Hakuna mipango ya matukio.",
+      "saved_one": "Vilivyohifadhiwa ({{count}})",
+      "saved_other": "Vilivyohifadhiwa ({{count}})"
+    },
+    "hosting": {
+      "title": "Andaa na panga",
+      "hero": "Geuza mawazo yako kuwa matukio halisi",
+      "heroBody": "Unda, simamia na kuza shughuli, matukio, safari, vikundi na jumuiya zako.",
+      "create": "Unda mpya",
+      "live": "Hai sasa",
+      "waiting": "Wanakusubiri",
+      "participants": "Washiriki",
+      "checkedIn": "Wameingia",
+      "scanner": "Kichanganuzi",
+      "requestsTile": "Maombi",
+      "new": "Mpya",
+      "verification": "Uthibitisho wa mwandaaji: {{status}}",
+      "tab": {
+        "requests": "Maombi",
+        "activities": "Shughuli",
+        "events": "Matukio",
+        "trips": "Safari",
+        "gaming": "Michezo",
+        "groups": "Vikundi"
+      },
+      "noRequests": "Hakuna anayesubiri jibu.",
+      "noActivities": "Bado hakuna. Gusa Unda mpya kuchapisha shughuli yako ya kwanza.",
+      "noDate": "Hakuna tarehe",
+      "next": "Ijayo: ",
+      "going": "{{count}}{{capacity}} wanakwenda",
+      "waitingCount": "{{count}} wanasubiri",
+      "registered_one": "{{count}} amesajiliwa",
+      "registered_other": "{{count}} wamesajiliwa",
+      "bookings_one": "Uhifadhi {{count}}",
+      "bookings_other": "Uhifadhi {{count}}",
+      "entries_one": "Ushiriki {{count}}",
+      "entries_other": "Ushiriki {{count}}",
+      "players_one": "Mchezaji {{count}}",
+      "players_other": "Wachezaji {{count}}",
+      "members_one": "Mwanachama {{count}}",
+      "members_other": "Wanachama {{count}}",
+      "manage": "Simamia shughuli hii",
+      "gamingKind": {
+        "tournament": "Mashindano",
+        "session": "Kipindi cha michezo"
+      },
+      "groupKind": {
+        "community": "Jumuiya",
+        "group": "Kikundi",
+        "study": "Kikundi cha kujisomea"
+      },
+      "role": {
+        "OWNER": "Mmiliki",
+        "ADMIN": "Msimamizi",
+        "MODERATOR": "Mratibu"
+      }
+    },
+    "manage": {
+      "title": "Simamia",
+      "eventTitle": "Simamia tukio",
+      "tab": {
+        "overview": "Muhtasari",
+        "sessions": "Tarehe",
+        "people": "Washiriki"
+      },
+      "tile": {
+        "people": "Washiriki",
+        "checkIn": "Kuingiza",
+        "announce": "Tangaza",
+        "edit": "Hariri",
+        "schedule": "Tarehe",
+        "export": "Hamisha",
+        "chat": "Gumzo la kikundi",
+        "page": "Ukurasa wa tukio"
+      },
+      "action": {
+        "publish": "Chapisha",
+        "unpublish": "Ondoa uchapishaji",
+        "pause": "Sitisha",
+        "resume": "Endelea",
+        "complete": "Weka kuwa imekamilika",
+        "cancel": "Ghairi shughuli",
+        "cancelDraft": "Futa rasimu",
+        "cancelReview": "Iondoe"
+      },
+      "confirm": {
+        "publish": "Ichapishe sasa?",
+        "unpublish": "Iondoe kwenye Gundua na irudi kuwa rasimu?",
+        "pause": "Isitishe kwa sasa? Kila anayeshiriki ataambiwa.",
+        "resume": "Irudishe tena?",
+        "complete": "Iweke kuwa imekamilika? Usajili utafungwa.",
+        "cancel": "Ighairi? Kila aliyesajiliwa ataambiwa na pasi zitaacha kufanya kazi."
+      },
+      "done": {
+        "publish": "Imekamilika. Imechapishwa, au imetumwa kwa timu ya Enhakkore ikaguliwe kwanza.",
+        "unpublish": "Imeondolewa. Ni rasimu tena.",
+        "pause": "Imesitishwa. Kila anayeshiriki ameambiwa.",
+        "resume": "Imerudi tena.",
+        "complete": "Imewekwa kuwa imekamilika.",
+        "cancel": "Imeghairiwa. Kila aliyesajiliwa ameambiwa."
+      },
+      "reason": "Ujumbe kwa washiriki (si lazima)",
+      "viewPage": "Tazama ukurasa wa umma",
+      "waiting_one": "Mtu {{count}} anasubiri jibu lako",
+      "waiting_other": "Watu {{count}} wanasubiri jibu lako",
+      "joinMode": "Mtu akigusa Jiunge",
+      "join": {
+        "INSTANT": "Kubali moja kwa moja",
+        "APPROVAL": "Ninakubali kila mtu"
+      },
+      "joinSaved": {
+        "INSTANT": "Imehifadhiwa. Wanaogusa Jiunge wanaingia mara moja.",
+        "APPROVAL": "Imehifadhiwa. Utakubali kila mtu."
+      },
+      "chat": "Gumzo la kikundi kwa washiriki",
+      "chatHint": "Wanaojiunga wanaingia kwenye gumzo la shughuli.",
+      "chatOn": "Gumzo la kikundi limewashwa.",
+      "chatOff": "Gumzo la kikundi limezimwa.",
+      "openChat": "Fungua gumzo la kikundi",
+      "meetingPoint": "Mahali pa kukutana",
+      "schedule": {
+        "RECURRING": "Inajirudia",
+        "ONGOING": "Inaendelea"
+      },
+      "oneTime": "Shughuli ya mara moja tarehe {{when}}. Ongeza tarehe hapa chini kuifanya mfululizo.",
+      "ongoing": "Inaendelea — hakuna tarehe maalum. Ongeza tarehe ukitaka watu wasajili kwa mkutano fulani.",
+      "sessionCounts": "{{registered}}{{capacity}} wamesajiliwa · {{attended}} walihudhuria",
+      "session": {
+        "SCHEDULED": "Imepangwa",
+        "CHANGED": "Imebadilishwa",
+        "CANCELLED": "Imeghairiwa",
+        "COMPLETED": "Imekamilika"
+      },
+      "cancelDate": "Ghairi tarehe hii tu",
+      "cancelDateBody": "Tarehe hii tu ndiyo inaghairiwa. Tarehe nyingine zinaendelea, na waliosajiliwa kwa tarehe hii wataambiwa.",
+      "dateCancelled": "Tarehe hiyo imeghairiwa. Waliosajiliwa wameambiwa.",
+      "addDate": "Ongeza tarehe",
+      "add": "Ongeza",
+      "day": "Siku",
+      "time": "Saa ya kuanza",
+      "dateAdded": "Tarehe imeongezwa.",
+      "requests": "Maombi na washiriki",
+      "noRequests": "Bado hakuna aliyeomba kujiunga.",
+      "decision": {
+        "APPROVED": "Kubali",
+        "WAITLIST": "Orodha ya kusubiri",
+        "DECLINED": "Kataa"
+      },
+      "decided": {
+        "APPROVED": "{{name}} amekubaliwa.",
+        "WAITLIST": "{{name}} amewekwa kwenye orodha ya kusubiri.",
+        "DECLINED": "{{name}} amekataliwa."
+      },
+      "checkedIn": "ameingia",
+      "attended": "alihudhuria",
+      "markAttended": "Weka alihudhuria",
+      "attendedTick": "✓ Alihudhuria",
+      "markedAttended": "{{name}} amewekwa kuwa alihudhuria.",
+      "attendanceRemoved": "Mahudhurio yameondolewa.",
+      "perDate": "Waliosajiliwa kwa kila tarehe — mahudhurio",
+      "checkIn": "Mwingize",
+      "checkedInName": "{{name}} ameingizwa.",
+      "send": "Tuma",
+      "announceHint": "Inatumwa kwa kila anayeshiriki, kwenye programu na kama arifa ya simu pale wanaporuhusu.",
+      "announcePlaceholder": "Fika dakika 10 mapema — tunaanza kwa wakati.",
+      "announced_one": "Tangazo limetumwa kwa mtu {{count}}.",
+      "announced_other": "Tangazo limetumwa kwa watu {{count}}.",
+      "saved": "Imehifadhiwa. Waliosajiliwa wameambiwa kama saa au mahali pa kukutana pamebadilika.",
+      "exportFailed": "Imeshindwa kuhamisha orodha.",
+      "field": {
+        "title": "Kichwa",
+        "summary": "Muhtasari",
+        "description": "Maelezo",
+        "meetingPoint": "Mahali pa kukutana",
+        "capacity": "Idadi ya nafasi",
+        "capacityHint": "Acha wazi kwa bila kikomo.",
+        "notice": "Ujumbe kwa washiriki mahali pakibadilika",
+        "noticeHint": "Si lazima."
+      },
+      "editProblem": {
+        "title": "Weka kichwa chenye herufi angalau 4.",
+        "description": "Ielezee kwa sentensi chache (herufi angalau 20).",
+        "capacity_one": "Mtu {{count}} ameshakubaliwa; idadi ya nafasi haiwezi kuwa chini ya hapo.",
+        "capacity_other": "Watu {{count}} wameshakubaliwa; idadi ya nafasi haiwezi kuwa chini ya hapo."
+      },
+      "eventNote": "Usajili na malipo ya matukio yanashughulikiwa na timu ya Enhakkore. Hapa unaweza kuwaingiza watu, kufungua gumzo na kuona ukurasa wa tukio.",
+      "attendees": "Pasi",
+      "search": "Tafuta kwa jina, @jinalamtumiaji au kumbukumbu",
+      "noAttendees": "Bado hakuna mtu hapa.",
+      "noList": "Orodha ya kuingiza ya tukio hili inasimamiwa na timu ya Enhakkore.",
+      "notYours": "Hili si tukio unalosimamia. Uliza timu ya Enhakkore kama unadhani linapaswa kuwa lako.",
+      "checkedInAt": "Aliingia {{when}}",
+      "filter": {
+        "all": "Wote",
+        "in": "Wameingia",
+        "waiting": "Bado"
+      },
+      "scan": {
+        "VALID": "{{name}} ameingizwa.",
+        "ALREADY_CHECKED_IN": "{{name}} alikuwa ameshaingia.",
+        "CANCELLED": "Pasi hii imeghairiwa.",
+        "EXPIRED": "Pasi hii imeisha muda.",
+        "NOT_FOUND": "Pasi haikupatikana.",
+        "REVIEW": "Kagua pasi hii kwa mkono."
+      }
+    },
+    "privacy": {
+      "intro": "“Kila mtu” inajumuisha watu ambao hawajaingia, kwenye kadi yako ya umma (@{{username}}). Namba yako ya simu na barua pepe hazionyeshwi kwa mtu yeyote.",
+      "whoSees": "Nani anaweza kuona kila sehemu",
+      "field": {
+        "bio": "Kuhusu wewe",
+        "interests": "Mambo unayopenda",
+        "location": "Nchi na mji",
+        "communities": "Jumuiya unazoshiriki",
+        "activities": "Shughuli unazokwenda"
+      },
+      "level": {
+        "PUBLIC": "Kila mtu",
+        "MEMBERS": "Wanachama",
+        "PRIVATE": "Mimi tu"
+      },
+      "hiddenHint": "Ficha wasifu wako kwenye utafutaji wa wanachama na kadi yako ya umma. Watu mliounganishwa tayari bado wanaweza kuuona.",
+      "saving": "Inahifadhi…",
+      "savedNote": "Mabadiliko yanahifadhiwa mara moja na yanaonekana kwenye tovuti pia.",
+      "seeCard": "Tazama kadi yako ya umma",
+      "blocked": "Wanachama uliowazuia na vifaa: Mipangilio"
+    },
+    "help": {
+      "hero": "Tukusaidie vipi?",
+      "heroBody": "Pata jibu la haraka, muulize Nia, au wasiliana na timu ya Enhakkore kwa WhatsApp.",
+      "ask": "Muulize Nia",
+      "message": "Tuma ujumbe kwa timu",
+      "messageHint": "Tunajibu kwa barua pepe au simu, kwa kutumia maelezo yaliyo kwenye akaunti yako.",
+      "yourMessage": "Ujumbe wako",
+      "min": "Angalau herufi 10.",
+      "sent": "Imetumwa. Kumbukumbu yako ni {{ref}}. Tutajibu hivi karibuni.",
+      "faq": "Maswali yanayoulizwa mara kwa mara",
+      "contact": "Wasiliana na timu",
+      "call": "Piga simu",
+      "notBooking": "Ujumbe wa WhatsApp au ombi si uhifadhi uliothibitishwa. Tunajibu kuthibitisha upatikanaji na maelezo.",
+      "q": {
+        "free": "Je, kujiunga na Enhakkore ni bure?",
+        "enquiry": "Je, ombi au ombi la kuhifadhi ni uhifadhi?",
+        "trip": "Ninajiungaje na safari?",
+        "publish": "Je, ninaweza kuchapisha shughuli yangu mwenyewe?",
+        "gaming": "Je, mashindano ya michezo yanalipiwa?",
+        "business": "Je, biashara yangu inaweza kuorodheshwa?",
+        "donate": "Michango inafanyaje kazi?",
+        "privacy": "Taarifa zangu zinalindwaje?"
+      },
+      "a": {
+        "free": "Ndiyo. Akaunti ya mwanachama, kuvinjari, kujiunga na jumuiya, shughuli za bure na mashindano ya michezo, na kutuma maombi yote ni bure.",
+        "enquiry": "Hapana. Maombi ya hoteli na ya kuhifadhi meza ya mgahawa ni maombi tu. Chumba au meza inathibitishwa pale tu mwenye mali anapokubali, nasi tunakujulisha. Unaweza kufuatilia kila ombi kwenye Akaunti Yangu → Maombi yangu ya kuhifadhi.",
+        "trip": "Fungua safari kwenye Safari na utume ombi. Timu inakagua ombi lako, inathibitisha malipo yako, kisha unapata gumzo la kikundi la faragha la safari hiyo.",
+        "publish": "Ndiyo — chapisha tukio au shughuli kutoka Andaa na panga. Kila kinachotumwa kinakaguliwa kabla ya kuonekana. Matukio makubwa au ya kulipia yanahitaji ukaguzi wa ziada.",
+        "gaming": "Si wakati wa uzinduzi. Kila shindano ni bure kuingia.",
+        "business": "Tuma ujumbe kwa timu hapa chini. Biashara haziwezi kujichapisha zenyewe: timu yetu inathibitisha na kuchapisha kila orodha. Orodha zilizodhaminiwa huwekwa alama kila mara.",
+        "donate": "Michango inasaidia miradi ya jamii ya Enhakkore Impact, ikiwemo WSC — We Save Children, na inawekwa tofauti na mapato ya biashara ya Enhakkore.",
+        "privacy": "Namba yako ya simu, barua pepe na usajili wako havionyeshwi hadharani kamwe. Soma sera ya faragha kwa maelezo zaidi."
+      },
+      "go": {
+        "enquiry": "Maombi yangu ya kuhifadhi",
+        "trip": "Fungua Safari",
+        "publish": "Andaa na panga",
+        "gaming": "Kituo cha Michezo",
+        "donate": "Changia",
+        "privacy": "Sera ya faragha"
+      }
+    },
+    "password": {
+      "intro": "Kubadilisha nenosiri kunakutoa kwenye kila kifaa kingine. Simu hii itabaki imeingia.",
+      "mode": {
+        "change": "Ninajua nenosiri langu",
+        "code": "Nitumie msimbo kwa barua pepe"
+      },
+      "current": "Nenosiri la sasa",
+      "new": "Nenosiri jipya",
+      "again": "Nenosiri jipya tena",
+      "rule": "Angalau herufi 8.",
+      "strength": {
+        "0": "Fupi mno",
+        "1": "Sawa",
+        "2": "Zuri",
+        "3": "Imara"
+      },
+      "problem": {
+        "current": "Weka nenosiri lako la sasa.",
+        "short": "Tumia angalau herufi 8.",
+        "same": "Chagua nenosiri tofauti na la sasa.",
+        "mismatch": "Manenosiri mawili mapya hayafanani.",
+        "code": "Weka msimbo wa tarakimu 6 kutoka kwenye barua pepe."
+      },
+      "changed": "Nenosiri limebadilishwa. Umetolewa kwenye vifaa vyako vingine.",
+      "codeIntro": "Tunatuma msimbo wa tarakimu 6 kwa {{email}}. Uweke pamoja na nenosiri lako jipya.",
+      "codeSent": "Msimbo umetumwa kwa {{email}}. Unafanya kazi kwa muda mfupi.",
+      "resend": "Tuma msimbo mpya",
+      "code": "Msimbo wa tarakimu 6",
+      "othersSignedOut": "Kwa usalama wako, kila kifaa kingine kilichoingia kinatolewa baada ya mabadiliko."
+    },
+    "profile": {
+      "photo": "Picha ya wasifu",
+      "cover": "Picha ya jalada",
+      "addCover": "Ongeza picha ya jalada",
+      "changeCover": "Badilisha jalada",
+      "removePhoto": "Ondoa picha",
+      "nameHint": "Inaonekana na wanachama walioingia na waandaaji wa unachojiunga nacho. Wageni wa umma wanaona jina lako la mtumiaji.",
+      "country": "Nchi",
+      "chooseCountry": "Chagua nchi yako",
+      "searchCountry": "Andika nchi…",
+      "cityHint": "Chagua mji hapa chini au andika wako.",
+      "countryFirst": "Chagua nchi kwanza upate mapendekezo.",
+      "phone": "Simu (ya faragha)",
+      "phoneHint": "Haionyeshwi kwa wanachama. Inatumiwa na timu kukufikia kuhusu uhifadhi.",
+      "interests": "Mambo unayopenda na shughuli",
+      "interestsEmpty": "Ongeza machache ili watu wenye mapendeleo kama yako wakupate.",
+      "customInterest": "Ongeza lako (mf. PUBG Mobile)",
+      "add": "Ongeza",
+      "edit": "Hariri",
+      "done": "Tayari",
+      "privacyBody": "Chagua nani anaona kila sehemu ya wasifu wako.",
+      "gaming": "Wasifu wa michezo: kadi zako za michezo"
+    }
+  }
+}

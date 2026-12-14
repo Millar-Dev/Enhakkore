@@ -124,11 +124,56 @@ export function changesOf(user: PublicUser | null, form: ProfileForm) {
   return patch;
 }
 
-/** The Account Centre menu, in the website's groups. `app` items open a phone screen; the rest open the website. */
+/**
+ * The rest of the website's profile form: photo, cover, country, private
+ * phone and interests. Kept apart from ProfileForm so each part only sends
+ * what changed.
+ */
+export interface ProfileExtras {
+  avatarUrl: string;
+  coverImage: string;
+  country: string;
+  phone: string;
+  interests: string[];
+}
+
+export function extrasFrom(user: PublicUser | null): ProfileExtras {
+  return { avatarUrl: user?.avatarUrl ?? '', coverImage: user?.coverImage ?? '', country: user?.country ?? '', phone: user?.phone ?? '', interests: [...(user?.interests ?? [])] };
+}
+
+export function extrasChanges(user: PublicUser | null, form: ProfileExtras): Record<string, string | string[]> {
+  const before = extrasFrom(user);
+  const patch: Record<string, string | string[]> = {};
+  for (const key of ['avatarUrl', 'coverImage', 'country', 'phone'] as const) {
+    const value = form[key].trim();
+    if (value !== before[key]) patch[key] = value;
+  }
+  const same = before.interests.length === form.interests.length && before.interests.every((tag, i) => tag === form.interests[i]);
+  if (!same) patch.interests = form.interests;
+  return patch;
+}
+
+/** Adds or removes one interest; a custom one is trimmed, kept to 60 characters and never doubled (any case). */
+export function toggleInterest(list: string[], tag: string): string[] {
+  const clean = tag.trim().slice(0, 60);
+  if (!clean) return list;
+  const has = list.find((x) => x.toLowerCase() === clean.toLowerCase());
+  if (has) return list.filter((x) => x !== has);
+  return list.length >= 80 ? list : [...list, clean];
+}
+
+/** Suggested interests first, then the member's own ones that are not in the list. */
+export function interestChoices(suggested: readonly string[], chosen: string[]): string[] {
+  const lower = new Set(suggested.map((s) => s.toLowerCase()));
+  return [...suggested, ...chosen.filter((c) => !lower.has(c.toLowerCase()))];
+}
+
+/** The Account Centre menu, in the website's groups. Every item opens a phone screen. */
 export interface MenuItem {
   key: string;
   icon: string;
-  app?: string;
+  app: string;
+  /** The website page it matches (for reference; the app never opens it). */
   web?: string;
   danger?: boolean;
 }
@@ -141,16 +186,16 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
         { key: 'reservations', icon: 'restaurant-outline', app: '/account/reservations', web: '/account/reservations' },
         { key: 'requests', icon: 'mail-outline', app: '/account/requests', web: '/account/requests' },
         { key: 'trips', icon: 'compass-outline', app: '/account/trips', web: '/account/trips' },
-        { key: 'payments', icon: 'card-outline', web: '/account/payments' },
+        { key: 'payments', icon: 'card-outline', app: '/account/payments', web: '/account/payments' },
         { key: 'passes', icon: 'ticket-outline', app: '/account/passes', web: '/account/passes' },
-        { key: 'saved', icon: 'heart-outline', web: '/account/saved' },
+        { key: 'saved', icon: 'heart-outline', app: '/account/saved', web: '/account/saved' },
       ],
     },
     { key: 'gaming', items: [{ key: 'gamingHub', icon: 'game-controller-outline', web: '/experiences/gaming', app: '/gaming' }] },
     {
       key: 'experiences',
       items: [
-        { key: 'myExperiences', icon: 'list-outline', web: '/account/experiences' },
+        { key: 'myExperiences', icon: 'list-outline', app: '/account/experiences', web: '/account/experiences' },
         { key: 'studyGroups', icon: 'book-outline', web: '/account/study-groups', app: '/study-groups' },
       ],
     },
@@ -168,8 +213,8 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
     {
       key: 'host',
       items: [
-        { key: 'host', icon: 'flag-outline', web: '/account/host' },
-        { key: 'hosting', icon: 'folder-open-outline', web: '/account/hosting' },
+        { key: 'host', icon: 'flag-outline', app: '/host', web: '/account/host' },
+        { key: 'hosting', icon: 'folder-open-outline', app: '/account/hosting', web: '/account/hosting' },
         { key: 'scanner', icon: 'qr-code-outline', web: '/account/scanner', app: '/account/scanner' },
       ],
     },
@@ -178,11 +223,11 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
       items: [
         ...(user?.username ? [{ key: 'publicProfile', icon: 'id-card-outline', app: `/members/${encodeURIComponent(user.username)}` }] : []),
         { key: 'editProfile', icon: 'create-outline', app: '/account/profile' },
-        { key: 'privacy', icon: 'shield-checkmark-outline', web: '/account/profile#privacy' },
+        { key: 'privacy', icon: 'shield-checkmark-outline', app: '/account/privacy', web: '/account/profile#privacy' },
         { key: 'settings', icon: 'settings-outline', app: '/account/settings' },
         { key: 'legal', icon: 'document-text-outline', app: '/legal' },
         { key: 'nia', icon: 'sparkles-outline', app: '/nia' },
-        { key: 'help', icon: 'help-circle-outline', web: '/faq' },
+        { key: 'help', icon: 'help-circle-outline', app: '/account/help', web: '/faq' },
         { key: 'delete', icon: 'trash-outline', app: '/account/delete', danger: true },
       ],
     },
