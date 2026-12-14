@@ -321,7 +321,7 @@ describe('Teams & Clubs league pages show only real data', () => {
       { slug: 'tanzania-premier-league', name: 'Tanzania Premier League', shortName: 'NBC PL', level: 'DOMESTIC', country: 'TZ', countryName: 'Tanzania', logo: null, seasonLabel: '2026-2027', coverage: 'partial' },
       { slug: 'caf-champions-league', name: 'CAF Champions League', shortName: 'CAF CL', level: 'CONTINENTAL', country: null, countryName: null, logo: null, seasonLabel: null, coverage: 'none' },
     ] });
-    await show(<ClubsView />);
+    await show();
     await fireEvent.press(await screen.findByText(en.clubs.tab.leagues));
     expect(await screen.findByText('Tanzania · 2026-2027')).toBeTruthy();
     expect(screen.getByText(`Continental · ${en.clubs.noData}`)).toBeTruthy();

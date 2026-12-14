@@ -1,7 +1,8 @@
 import type { PublicUser } from '@enhakkore/shared';
+import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { Alert } from 'react-native';
-import { api } from '@/core/api';
+import { api, client } from '@/core/api';
 import { tokenStore } from '@/core/session/tokenStore';
 import { getStore, memoryStore, setStoreForTests } from '@/core/storage/store';
 
@@ -16,6 +17,18 @@ import { getStore, memoryStore, setStoreForTests } from '@/core/storage/store';
  * open route it found, the `open` link screen, which sent it to "/", which was
  * closed, and so on forever.
  */
+
+// Offline: every request a test does not answer itself fails the way it does on a phone with no
+// connection. The api client keeps the fetch it finds when it is created, so the stand-in has to be
+// in place before '@/core/api' loads; jest.mock runs this factory at that moment.
+const mockOffline = { calls: 0 };
+jest.mock('@/core/api', () => {
+  (globalThis as { fetch: unknown }).fetch = () => {
+    mockOffline.calls += 1;
+    return Promise.reject(new TypeError('Network request failed'));
+  };
+  return jest.requireActual('@/core/api');
+});
 
 jest.mock('@/ui/BrandIntro', () => {
   const { useEffect } = jest.requireActual('react');
@@ -46,7 +59,6 @@ jest.setTimeout(30_000);
 
 let loops = 0;
 let errors: string[] = [];
-const realFetch = global.fetch;
 
 beforeAll(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -54,6 +66,7 @@ beforeAll(() => {
 beforeEach(() => {
   loops = 0;
   errors = [];
+  mockOffline.calls = 0;
   jest.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     const message = args.map(String).join(' ');
     errors.push(message);
@@ -63,14 +76,11 @@ beforeEach(() => {
       throw new Error('navigation loop');
     }
   });
-  // Offline: nothing here may wait on the real network.
-  global.fetch = jest.fn(() => Promise.reject(new Error('offline in test'))) as never;
   setStoreForTests(memoryStore());
   jest.spyOn(api.auth, 'renew').mockResolvedValue({ token: 'header.payload.signature' } as never);
   jest.spyOn(api.auth, 'usernameAvailable').mockResolvedValue({ available: true } as never);
 });
 afterEach(() => {
-  global.fetch = realFetch;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -118,6 +128,8 @@ describe('where the app opens', () => {
     expect(loops).toBe(0);
     expect(app.getSegments()[0]).toBe('(auth)');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+    // The requests nobody answers (the app settings) really went through the offline stand-in.
+    expect(mockOffline.calls).toBeGreaterThan(0);
   });
 
   it('a member who has used the app before: Explore', async () => {
@@ -209,6 +221,25 @@ describe('where the app opens', () => {
     await settle();
     expect(loops).toBe(0);
     expect(app.getSegments()).toContain('(tabs)');
+    expect(errors.filter(crashLike)).toEqual([]);
+  });
+
+  it('a member who removes every interest in Edit profile goes to the interests step instead of crashing', async () => {
+    // The other way an account ends up with no interests. Before the fix this looped like a new account.
+    const tags = ['Chess club', 'Birdwatching', 'Pottery'];
+    const hobbyist: PublicUser = { ...existing, interests: tags };
+    const app = await open(hobbyist);
+    const patch = jest.spyOn(client, 'patch').mockImplementation(async (_path: string, body: unknown) => ({ ...hobbyist, ...(body as object) }) as never);
+    await act(async () => {
+      router.push('/account/profile');
+    });
+    await settle();
+    for (const tag of tags) await fireEvent.press(screen.getByRole('button', { name: tag }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(patch).toHaveBeenCalledWith('/me', expect.objectContaining({ interests: [] }));
+    expect(loops).toBe(0);
+    expect(app.getSegments()[0]).toBe('onboarding');
     expect(errors.filter(crashLike)).toEqual([]);
   });
 

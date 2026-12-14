@@ -10,6 +10,18 @@ import { getStore, memoryStore, setStoreForTests } from '@/core/storage/store';
  * start again" gets a phone out of a saved state that breaks on every launch.
  */
 
+// Offline: every request a test does not answer itself fails the way it does on a phone with no
+// connection. The api client keeps the fetch it finds when it is created, so the stand-in has to be
+// in place before '@/core/api' loads; jest.mock runs this factory at that moment.
+const mockOffline = { calls: 0 };
+jest.mock('@/core/api', () => {
+  (globalThis as { fetch: unknown }).fetch = () => {
+    mockOffline.calls += 1;
+    return Promise.reject(new TypeError('Network request failed'));
+  };
+  return jest.requireActual('@/core/api');
+});
+
 jest.mock('@/ui/BrandIntro', () => {
   const { useEffect } = jest.requireActual('react');
   return {
@@ -43,16 +55,13 @@ const member: PublicUser = {
   nearbyMode: 'OFF', locale: 'en', notificationPrefs: {}, dateOfBirth: '1995-05-10',
 } as PublicUser;
 
-const realFetch = global.fetch;
 beforeEach(() => {
   jest.spyOn(console, 'error').mockImplementation(() => undefined); // React reports the caught error
-  global.fetch = jest.fn(() => Promise.reject(new Error('offline in test'))) as never;
   setStoreForTests(memoryStore());
   jest.spyOn(api.auth, 'session').mockResolvedValue({ user: { ...member, permissions: [], organiserSections: [], adminRoleName: null, adminScope: 'ALL' } } as never);
   jest.spyOn(api.auth, 'renew').mockResolvedValue({ token: 'header.payload.signature' } as never);
 });
 afterEach(() => {
-  global.fetch = realFetch;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
