@@ -14,6 +14,7 @@ import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { BAND_ORDER, approxBand, blockedSet, locationShown } from '../services/social';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { addToSubjectChat } from '../services/subjectChat';
+import { removeFromConversation } from '../realtime/socket';
 import { gamingUnlock } from '../services/gamingUnlock';
 
 /**
@@ -775,7 +776,11 @@ hubMember.post(
     const chatId = await openMatchChat(match);
     // Players dropped from the roster leave the match chat (unless they run the guild's competitions).
     const keep = new Set([...(await sidePeople(match, 'HOME')), ...(await sidePeople(match, 'AWAY')), ...userIds]);
-    if (chatId) for (const r of before) if (!keep.has(r.userId)) await prisma.conversationMember.deleteMany({ where: { conversationId: chatId, userId: r.userId } });
+    for (const r of before) {
+      if (!chatId || keep.has(r.userId)) continue;
+      await prisma.conversationMember.deleteMany({ where: { conversationId: chatId, userId: r.userId } });
+      await removeFromConversation(chatId, r.userId).catch(() => undefined);
+    }
     await notifyMany(userIds.filter((id) => !before.some((b) => b.userId === id)), { type: 'MATCH_UPDATE', title: 'You are playing in a guild match', body: 'Your guild picked you. The match chat is open.', link: chatId ? `/account/chats/${chatId}` : matchLink(match.id) });
     res.json({ ok: true, count: userIds.length });
   }),

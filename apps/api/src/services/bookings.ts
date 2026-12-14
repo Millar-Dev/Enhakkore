@@ -5,6 +5,7 @@ import { bookingReference } from '../lib/ids';
 import { paymentGateway } from './payments';
 import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from './payments/policy';
 import { notify } from './notifications';
+import { removeFromConversation } from '../realtime/socket';
 
 export interface CreateBookingInput {
   userId: string;
@@ -341,5 +342,10 @@ export async function releaseBooking(
     return true;
   });
 
+  // Off the trip group's live channel at once (the chat row went with the booking).
+  if (released) {
+    const conversation = await prisma.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
+    if (conversation) await removeFromConversation(conversation.id, booking.userId).catch(() => undefined);
+  }
   return { booking, released };
 }

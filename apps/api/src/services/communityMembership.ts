@@ -153,6 +153,15 @@ export async function leaveCommunity(community: Pick<Community, 'id' | 'parentId
   }
 }
 
+/** Ends sub-group memberships of someone who is no longer in a main community: rows go LEFT (role cleared) and off each chat. */
+async function endSubGroups(communityId: string, userId: string) {
+  const groups = await prisma.communityMember.findMany({ where: { userId, status: { in: ['ACTIVE', 'PENDING'] }, role: { not: 'OWNER' }, community: { parentId: communityId } }, select: { id: true, communityId: true } });
+  for (const g of groups) {
+    await prisma.communityMember.update({ where: { id: g.id }, data: { status: 'LEFT', role: 'MEMBER' } });
+    await leaveChat(g.communityId, userId);
+  }
+}
+
 /**
  * Removes someone for good: the row stays as REMOVED (so no join path lets them back in), and
  * they are taken off the chat at once. Removed from a main community, they also leave its groups.
@@ -167,11 +176,29 @@ export async function removeMember(community: Pick<Community, 'id' | 'parentId'>
     update: { status: 'REMOVED', role: 'MEMBER', message: 'REMOVED' },
   });
   await leaveChat(community.id, userId);
-  if (!community.parentId) {
-    const groups = await prisma.communityMember.findMany({ where: { userId, status: { in: ['ACTIVE', 'PENDING'] }, role: { not: 'OWNER' }, community: { parentId: community.id } }, select: { id: true, communityId: true } });
-    for (const g of groups) {
-      await prisma.communityMember.update({ where: { id: g.id }, data: { status: 'LEFT', role: 'MEMBER' } });
-      await leaveChat(g.communityId, userId);
-    }
-  }
+  if (!community.parentId) await endSubGroups(community.id, userId);
+}
+
+/**
+ * The team declines someone (a request, or an ACTIVE member). Declining a member has the same
+ * effect as removing them: any role they held is cleared, they leave the chat and its live channel
+ * at once and, for a main community, its groups. The row stays DECLINED (an earlier removal marker
+ * is kept), so they cannot let themselves back in. Returns false when the row was already DECLINED
+ * or does not exist. The owner account is never declined.
+ */
+export async function declineMember(community: Pick<Community, 'id' | 'parentId'>, userId: string): Promise<boolean> {
+  const row = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: community.id, userId } } });
+  if (!row || row.status === 'DECLINED') return false;
+  if (row.role === 'OWNER') throw ApiError.forbidden('The owner account cannot be declined.');
+  const changed = await prisma.communityMember.updateMany({ where: { id: row.id, status: { not: 'DECLINED' } }, data: { status: 'DECLINED', role: 'MEMBER' } });
+  if (!changed.count) return false;
+  await leaveChat(community.id, userId);
+  if (!community.parentId) await endSubGroups(community.id, userId);
+  return true;
+}
+
+/** The role someone holds in a community, only while their membership is ACTIVE (else null): for every actor-permission check. */
+export async function activeRoleIn(communityId: string, userId: string): Promise<string | null> {
+  const row = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId, userId } }, select: { status: true, role: true } });
+  return row?.status === 'ACTIVE' ? row.role : null;
 }

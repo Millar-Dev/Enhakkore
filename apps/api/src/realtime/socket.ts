@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
-import { resolveUser } from '../middleware/auth';
+import { resolveUser, type AuthUser } from '../middleware/auth';
 import { mayPrivatelyInteract } from '../services/ageSafety';
 import { blockedEither, blockedSet } from '../services/social';
 import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
@@ -16,8 +16,13 @@ const SESSION_RECHECK_MS = 10 * 60_000;
 /** Largest single message a client may send. Socket payloads here are ids and room names. */
 const MAX_CLIENT_MESSAGE_BYTES = 16 * 1024;
 
+/** Open connections one member may hold at once on this server (phones, tabs, laptops). */
+export const MAX_SOCKETS_PER_USER = 20;
+
 /** Per-socket session re-check, keyed by socket id. Kept off socket.data so the token never leaves this process. */
 const sessionChecks = new Map<string, () => Promise<void>>();
+/** Per-socket live viewer (permissions as of now), keyed by socket id, for the access checks on conversation:join. */
+const viewers = new Map<string, () => Promise<AuthUser | null>>();
 
 /**
  * Realtime layer for trip group chat.
@@ -26,7 +31,9 @@ const sessionChecks = new Map<string, () => Promise<void>>();
  * same way (resolveUser: the session row must exist, not be revoked or expired,
  * the account must be active and the password unchanged since the token was
  * issued). A client can only join a room for a conversation it is a member of
- * and was not banned from. The REST endpoint remains the source of truth —
+ * and was not banned from, and only while it still has its place in what the
+ * chat belongs to (community or group membership, booking, registration,
+ * guest list...), checked with the same rules as the REST chat routes. The REST endpoint remains the source of truth —
  * sockets only push messages that were already persisted, so a dropped
  * connection loses nothing.
  *
@@ -53,7 +60,7 @@ export function attachRealtime(server: HttpServer) {
 
   io.use((socket, next) => {
     authenticate(socket).then(
-      (ok) => next(ok ? undefined : new Error('unauthorized')),
+      (refusal) => next(refusal ? new Error(refusal) : undefined),
       (error) => {
         logRealtimeError('handshake', error);
         next(new Error('unauthorized'));
@@ -73,19 +80,21 @@ export function attachRealtime(server: HttpServer) {
   return io;
 }
 
-/** The same checks as the REST API's bearer-token middleware. */
-async function authenticate(socket: Socket): Promise<boolean> {
+/** The same checks as the REST API's bearer-token middleware. Returns why the handshake is refused, or null. */
+async function authenticate(socket: Socket): Promise<string | null> {
   const token: unknown = socket.handshake.auth?.token;
-  if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return false;
+  if (typeof token !== 'string' || token.length === 0 || token.length > 4096) return 'unauthorized';
   const user = await resolveUser(token);
-  if (!user || user.status !== 'ACTIVE') return false;
+  if (!user || user.status !== 'ACTIVE') return 'unauthorized';
+  // A modest cap per member, so one account cannot hold an unbounded number of connections.
+  if (localSocketsOf((s) => s.data.userId === user.id).length >= MAX_SOCKETS_PER_USER) return 'too_many_connections';
   socket.data.userId = user.id;
   socket.data.sid = user.sessionId;
   const exp = (jwt.decode(token) as { exp?: number } | null)?.exp;
   socket.data.tokenExpiresAt = typeof exp === 'number' ? exp * 1000 : null;
   // The token is kept in the re-check closure, never in socket.data.
   armSessionCheck(socket, token);
-  return true;
+  return null;
 }
 
 /** Re-checks the session now and then (and at token expiry), and on demand via revalidateUserSockets(). */
@@ -111,10 +120,12 @@ function armSessionCheck(socket: Socket, token: string) {
     timer.unref();
   };
   sessionChecks.set(socket.id, check);
+  viewers.set(socket.id, () => resolveUser(token));
   schedule();
   socket.on('disconnect', () => {
     if (timer) clearTimeout(timer);
     sessionChecks.delete(socket.id);
+    viewers.delete(socket.id);
   });
 }
 
@@ -126,24 +137,31 @@ function onConnection(socket: Socket) {
   const directPeer = new Map<string, string>();
 
   onEvent(socket, 'conversation:join', idSchema, async (conversationId, ack) => {
+    const refuse = () => {
+      socket.leave(room(conversationId));
+      directPeer.delete(room(conversationId));
+      socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
+      ack?.({ ok: false, error: 'not_member' });
+    };
     const membership = await prisma.conversationMember.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
       select: { leftAt: true, bannedAt: true },
     });
     // Left, removed or banned from this chat: they keep (at most) their read-only history, but not the live channel.
-    if (!membership || membership.leftAt || membership.bannedAt) {
-      socket.leave(room(conversationId));
-      socket.emit('conversation:error', { conversationId, message: 'You are not in this group any more.' });
-      ack?.({ ok: false, error: 'not_member' });
-      return;
-    }
-    // Age safety: a private chat between different age categories stays readable but is not
-    // live for interaction (no typing signal), matching the API, which refuses new messages.
-    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, members: { select: { userId: true } } } });
+    if (!membership || membership.leftAt || membership.bannedAt) return refuse();
+    const conversation = await prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { kind: true, tripDateId: true, subjectType: true, subjectId: true, members: { select: { userId: true } } },
+    });
     if (!conversation) {
       ack?.({ ok: false, error: 'not_found' });
       return;
     }
+    // Defence in depth: the chat row alone is not enough. Declined, removed or cancelled people whose
+    // chat row was missed by some path still do not get the live channel.
+    if (!(await stillHasPlace(socket, conversationId, conversation))) return refuse();
+    // Age safety: a private chat between different age categories stays readable but is not
+    // live for interaction (no typing signal), matching the API, which refuses new messages.
     if (conversation.kind === 'DIRECT') {
       const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
       if (otherId) directPeer.set(room(conversationId), otherId);
@@ -159,9 +177,12 @@ function onConnection(socket: Socket) {
     directPeer.delete(room(conversationId));
   });
 
-  onEvent(socket, 'conversation:typing', idSchema, async (conversationId) => {
+  onEvent(socket, 'conversation:typing', idSchema, async (conversationId, ack) => {
     const name = room(conversationId);
-    if (!socket.rooms.has(name)) return;
+    if (!socket.rooms.has(name)) {
+      ack?.({ ok: false, error: 'not_joined' });
+      return;
+    }
     // Checked each time (not cached): removed, banned or silenced members send no typing signal.
     const membership = await prisma.conversationMember.findUnique({
       where: { conversationId_userId: { conversationId, userId } },
@@ -169,22 +190,53 @@ function onConnection(socket: Socket) {
     });
     if (!membership || membership.leftAt || membership.bannedAt) {
       socket.leave(name);
+      ack?.({ ok: false, error: 'not_member' });
       return;
     }
-    if (membership.silencedUntil && membership.silencedUntil.getTime() > Date.now()) return;
+    if (membership.silencedUntil && membership.silencedUntil.getTime() > Date.now()) {
+      ack?.({ ok: false, error: 'silenced' });
+      return;
+    }
     const peer = directPeer.get(name);
     if (peer) {
       // A corrected date of birth or a new block takes effect at once.
-      if (!(await mayPrivatelyInteract(userId, peer))) return;
-      if (await blockedEither(userId, peer)) return;
-      socket.to(name).emit('conversation:typing', { conversationId, userId });
+      if (!(await mayPrivatelyInteract(userId, peer))) {
+        ack?.({ ok: false, error: 'not_allowed' });
+        return;
+      }
+      // A block is not revealed to the typist: the signal is simply not relayed.
+      if (!(await blockedEither(userId, peer))) socket.to(name).emit('conversation:typing', { conversationId, userId });
+      ack?.({ ok: true });
       return;
     }
     // Group chats: people who blocked the typist (or whom the typist blocked) do not see it.
     const blocked = [...(await blockedSet(userId))].map(userRoom);
     const target = blocked.length ? socket.to(name).except(blocked) : socket.to(name);
     target.emit('conversation:typing', { conversationId, userId });
+    ack?.({ ok: true });
   });
+}
+
+/**
+ * Whether the member still has their place in what a chat belongs to, by the same rules as the REST
+ * chat routes (routes/groupChats for events, activities, communities, gaming and gatherings;
+ * routes/conversations for trip groups, plus a booking that still holds a seat). Private (DIRECT)
+ * chats have nothing behind them: the participant row is the place. Chats with no subject at all
+ * (older or system chats) are decided by the chat row, already checked by the caller.
+ */
+async function stillHasPlace(socket: Socket, conversationId: string, conversation: { kind: string; tripDateId: string | null; subjectType: string | null; subjectId: string | null }): Promise<boolean> {
+  if (conversation.kind === 'DIRECT') return true;
+  if (!conversation.tripDateId && !(conversation.subjectType && conversation.subjectId)) return true;
+  const viewer = await viewers.get(socket.id)?.();
+  if (!viewer || viewer.status !== 'ACTIVE') return false;
+  if (conversation.tripDateId) {
+    // Loaded when first needed: the route modules import this one.
+    const { mayUseTripChatLive } = await import('../routes/conversations');
+    return mayUseTripChatLive(conversationId, viewer);
+  }
+  const { maySeeSubjectChat } = await import('../routes/groupChats');
+  const allowed = await maySeeSubjectChat(conversation.subjectType!, conversation.subjectId!, viewer);
+  return allowed ?? true;
 }
 
 /* ---------------------------- Session enforcement ---------------------------- */

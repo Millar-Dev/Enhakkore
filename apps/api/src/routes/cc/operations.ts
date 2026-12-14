@@ -1,4 +1,5 @@
 import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
+import { removeFromConversation } from '../../realtime/socket';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
@@ -208,7 +209,7 @@ operationsRouter.get(
 
 /** Returns seats to the departure and takes the traveller out of the group. */
 async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
-  await prisma.$transaction(async (tx) => {
+  const chatId = await prisma.$transaction(async (tx) => {
     const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
     // Guarded so two people cancelling or declining at once cannot release the seats twice.
     const moved = await tx.booking.updateMany({
@@ -224,7 +225,10 @@ async function releaseSeats(booking: { id: string; tripDateId: string; traveller
     if (departure.conversation) {
       await tx.conversationMember.deleteMany({ where: { conversationId: departure.conversation.id, userId: booking.userId } });
     }
+    return departure.conversation?.id ?? null;
   });
+  // Off the trip group's live channel at once.
+  if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
 }
 
 const decisionSchema = z.object({
