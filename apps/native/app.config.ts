@@ -130,7 +130,9 @@ const config: ExpoConfig = {
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
   ],
   experiments: { typedRoutes: true },
-  extra: { apiUrl: API_URL },
+  // APP_BUILD names the preview build (run number and commit) so Settings can show which one is installed.
+  // Left out when unset: Expo turns a null here into {}.
+  extra: { apiUrl: API_URL, ...(process.env.APP_BUILD ? { build: process.env.APP_BUILD } : {}) },
 };
 
 export default config;

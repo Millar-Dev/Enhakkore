@@ -5,9 +5,10 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
 import { api } from '@/core/api';
+import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
-import { deviceKind } from './data';
+import { deviceKind, versionLabel } from './data';
 
 /**
  * Settings, as on the website's Settings page: privacy switches, blocked
@@ -121,6 +122,9 @@ export function SettingsScreen() {
       </Card>
 
       <Button label={tr('settings.policies')} variant="ghost" onPress={() => router.push('/legal')} />
+      <Text variant="caption" tone="muted" style={{ textAlign: 'center' }} testID="settings-version">
+        {versionLabel(tr, APP_VERSION, APP_BUILD)}
+      </Text>
     </Screen>
   );
 }

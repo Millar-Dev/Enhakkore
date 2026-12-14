@@ -983,7 +983,9 @@
     "security": "Password & security",
     "passwordBody": "Change your password on the website. It opens here in the app.",
     "changePassword": "Change password",
-    "policies": "Policies & terms"
+    "policies": "Policies & terms",
+    "version": "Enhakkore {{version}}",
+    "versionBuild": "Enhakkore {{version}} · build {{build}}"
   },
   "legal": {
     "title": "Policy Centre",

@@ -1,0 +1,150 @@
+# Opens the phone app on a real Android system (an emulator) and takes
+# screenshots, to check what unit tests and the web preview cannot see — for
+# example whether trip photos actually load on Android.
+#
+# The app is built for the emulator and talks to a throwaway API started in
+# this job: SQLite, the same starter content as a fresh install, and one
+# test-only account. No live data is read or changed. Photos stored as website
+# paths (/packages/…) still load from the live website, exactly as on a phone.
+#
+# Runs by hand (Actions → Android check → Run workflow), and by itself when the
+# check's own files change, so a change to the check is proven at once.
+# Evidence: the "android-check" artifact (screenshots, phone log, API log); the
+# screenshots are also printed as text in the log of the "Report" step.
+
+name: Android check
+
+on:
+  push:
+    paths:
+      - '.github/workflows/android-check.yml'
+      - 'apps/native/e2e/emulator/**'
+  workflow_dispatch:
+
+concurrency:
+  group: android-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: App on an Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    env:
+      # Inside the emulator, 10.0.2.2 is this machine (where the test API runs).
+      EXPO_PUBLIC_API_URL: http://10.0.2.2:4000/api
+    steps:
+      - uses: actions/checkout@v5
+
+      # The emulator image, the Android build and two node_modules folders need
+      # more room than a fresh runner leaves; these preinstalled tools are unused.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Start a throwaway API with a test account
+        working-directory: apps/api
+        env:
+          DATABASE_URL: file:/tmp/android-check.db
+          NODE_ENV: development
+          SEED_DEMO_DATA: 'true'
+          PAYMENT_PROVIDER: mock
+          PORT: '4000'
+        run: |
+          npm run db:generate
+          npx prisma db push --skip-generate --accept-data-loss
+          npx tsx prisma/seed.ts
+          npx tsx prisma/bootstrap.ts
+          setsid nohup npx tsx src/server.ts > /tmp/android-check-api.log 2>&1 < /dev/null &
+          for i in $(seq 1 90); do curl -sf http://localhost:4000/api/health > /dev/null && break; sleep 1; done
+          curl -sf -o /dev/null -w 'API health %{http_code}\n' http://localhost:4000/api/health
+          # Test-only account on this throwaway database, with interests set so sign-in
+          # skips onboarding. The API reads a Bearer token, not a cookie; the token is
+          # kept in a shell variable and never printed.
+          code=$(curl -s -o /tmp/android-check-register.json -w '%{http_code}' -X POST http://localhost:4000/api/auth/register \
+            -H 'content-type: application/json' \
+            -d '{"name":"Photo Check","email":"photo.check@example.com","password":"photo-check-123","acceptedTerms":true,"dateOfBirth":"1995-05-05","country":"Tanzania","city":"Dar es Salaam","username":"photocheck"}')
+          echo "register $code"
+          test "$code" = 201
+          token=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["token"])' /tmp/android-check-register.json)
+          rm -f /tmp/android-check-register.json
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X PATCH http://localhost:4000/api/me \
+            -H "authorization: Bearer $token" -H 'content-type: application/json' -d '{"interests":["Travel","Hiking","Culture"]}')
+          echo "interests $code"
+          case "$code" in 2??) ;; *) echo "Setting the test account's interests failed"; exit 1 ;; esac
+          echo "Trips the app will list (title | stored photo):"
+          curl -s http://localhost:4000/api/public/trips | python3 -c 'import json,sys; d=json.load(sys.stdin); items=d if isinstance(d,list) else next((v for v in d.values() if isinstance(v,list)),[]); [print(t.get("title"),"|",t.get("heroImage")) for t in items]'
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      - name: Generate the Android project
+        working-directory: apps/native
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      # Release builds only speak HTTPS; this emulator build must also reach the
+      # test API over plain HTTP. Phone builds (android-preview.yml) are unchanged.
+      - name: Let the emulator build reach the test API
+        run: python3 apps/native/e2e/emulator/allow-local-api.py apps/native/android/app/src/main/AndroidManifest.xml
+
+      # The same release build as a phone gets, for the emulator's processor.
+      - name: Build for the emulator
+        working-directory: apps/native/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+
+      # Maestro taps and types in the app the way a person does.
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run the app on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash apps/native/e2e/emulator/run.sh
+
+      - name: Report
+        if: always()
+        run: python3 apps/native/e2e/emulator/report.py android-check
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-check
+          path: android-check
+          retention-days: 14

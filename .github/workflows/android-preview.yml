@@ -78,6 +78,10 @@ jobs:
             echo "No GOOGLE_SERVICES_JSON secret: building without notifications."
           fi
 
+      # Settings shows this line ("build 58 (dd0a9bb)"), so a tester can tell which preview is installed.
+      - name: Name the build
+        run: echo "APP_BUILD=${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
       - name: Generate the Android project
         working-directory: apps/native
         run: npx expo prebuild --platform android --no-install
