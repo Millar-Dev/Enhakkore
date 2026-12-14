@@ -24,7 +24,7 @@ import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } 
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 import { discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
-import { canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
+import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
  * Experiences, restructured: six categories, one shared discovery engine,
@@ -531,7 +531,7 @@ xpMember.post(
     if (!c) throw ApiError.notFound();
     const staff = (await staffIn(req.auth, c));
     const mine = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    const parentRole = c.parentId ? (await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.parentId, userId: req.auth!.id } } }))?.role : null;
+    const parentRole = c.parentId ? await activeRoleIn(c.parentId, req.auth!.id) : null; // a declined, removed or departed parent admin manages nothing
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: input.userId } } });
     if (!target) throw ApiError.notFound('That person is not a member.');
     if (target.role === 'OWNER') throw ApiError.forbidden('The owner account cannot be changed.');
@@ -1008,10 +1008,10 @@ xpMember.post(
     }
     if (status === 'REQUESTED') await notify({ userId: g.hostId, type: 'INVITATION', title: `${req.auth!.name} wants to come to ${g.title}`, body: 'Approve or decline in your guest list.', link: `/experiences/nightlife/${g.slug}` });
     if (status === 'GOING') void recordEngagement(req, 'EVENT', g.id, 'REGISTER').catch(() => undefined);
-    // Leaving the guest list leaves the chat (history kept).
+    // Leaving the guest list leaves the chat (history kept) and its live channel at once.
     if (status !== 'GOING' && rsvp?.status === 'GOING') {
-      const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GATHERING', subjectId: g.id } } });
-      if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: req.auth!.id, leftAt: null }, data: { leftAt: new Date() } });
+      const { leaveSubjectChat } = await import('../services/subjectChat');
+      await leaveSubjectChat('GATHERING', g.id, req.auth!.id);
     }
     res.json({ status: result.status, notify: result.notify });
   }),

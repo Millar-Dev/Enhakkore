@@ -152,6 +152,17 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
 }
 
 /**
+ * The live-channel gate for an event, activity, community or gaming chat (socket conversation:join):
+ * the same rule as the REST routes (a place in the listing, its organiser, or staff with access).
+ * Returns null for a subject type these routes do not serve. A chat ban is checked by the caller.
+ */
+export async function maySeeSubjectChat(subjectType: string, subjectId: string, viewer: AuthUser): Promise<boolean | null> {
+  if (!(SUBJECTS as readonly string[]).includes(subjectType)) return null;
+  const info = await access(subjectType as Subject, subjectId, viewer);
+  return !!info && (info.isMember || info.isOrganiser || info.isStaff);
+}
+
+/**
  * Who counts as an attendee for an event's chat. CONFIRMED (the default): confirmed registrations only,
  * so a paid ticket opens the chat once the payment is confirmed. REGISTERED: also registrations still
  * being processed that owe nothing (free or fully paid, waiting for the team to confirm). Unpaid tickets never do.

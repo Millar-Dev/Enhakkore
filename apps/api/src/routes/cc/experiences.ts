@@ -5,7 +5,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { removeMember } from '../../services/communityMembership';
+import { declineMember, removeMember } from '../../services/communityMembership';
 import { notify, notifyMany } from '../../services/notifications';
 import { engagementTotals } from '../../services/popularity';
 import { whatsappConfigured } from '../../services/whatsapp';
@@ -243,9 +243,11 @@ ccExperiencesRouter.post(
     const input = z.object({ role: z.enum(['MEMBER', 'MODERATOR', 'REMOVE', 'APPROVE', 'DECLINE']) }).parse(req.body);
     if (input.role === 'APPROVE' || input.role === 'DECLINE') {
       const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
-      const status = input.role === 'APPROVE' ? 'ACTIVE' : 'DECLINED';
-      const changed = await prisma.communityMember.updateMany({ where: { communityId: community.id, userId: req.params.userId, status: { not: status } }, data: { status } });
-      if (changed.count) {
+      // Declining an ACTIVE member works like a removal: role cleared, off the chat and its live channel, out of sub-groups.
+      const changed = input.role === 'APPROVE'
+        ? (await prisma.communityMember.updateMany({ where: { communityId: community.id, userId: req.params.userId, status: { not: 'ACTIVE' } }, data: { status: 'ACTIVE' } })).count > 0
+        : await declineMember(community, req.params.userId);
+      if (changed) {
         await notify({
           userId: req.params.userId,
           type: 'ENQUIRY_UPDATE',

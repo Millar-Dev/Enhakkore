@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import { prisma } from '../lib/prisma';
 import { notify, notifyStaff } from './notifications';
 import { removeMember } from './communityMembership';
+import { removeFromConversation } from '../realtime/socket';
 
 /**
  * Sexual content is not allowed in communities and groups.
@@ -82,6 +83,8 @@ export async function strike(input: { userId: string; conversationId: string; re
     const conv = await prisma.conversation.findUnique({ where: { id: input.conversationId } });
     // Communities handle it through membership (below); activity and event chats remember the removal.
     if (conv?.subjectType !== 'COMMUNITY') await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, bannedAt: null }, data: { bannedAt: at } });
+    // Off the live channel at once, whatever kind of chat it is.
+    await removeFromConversation(input.conversationId, input.userId).catch(() => undefined);
     // Kept as REMOVED so rejoining does not undo it (the owner account is never removed).
     if (conv?.subjectType === 'COMMUNITY' && conv.subjectId) {
       const community = await prisma.community.findUnique({ where: { id: conv.subjectId }, select: { id: true, parentId: true } });
