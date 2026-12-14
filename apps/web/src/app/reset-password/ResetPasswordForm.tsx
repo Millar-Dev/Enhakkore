@@ -52,6 +52,9 @@ export function ResetPasswordForm() {
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [show, setShow] = useState(false);
+  /** Accounts with two-factor sign-in also need the authenticator code to finish a reset. */
+  const [needsTotp, setNeedsTotp] = useState(false);
+  const [totp, setTotp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,12 +72,13 @@ export function ResetPasswordForm() {
     let cancelled = false;
     (async () => {
       try {
-        const result = await api.post<{ valid: boolean; reason?: 'invalid' | 'used' | 'expired' }>(
+        const result = await api.post<{ valid: boolean; twoFactor?: boolean; reason?: 'invalid' | 'used' | 'expired' }>(
           '/auth/reset-password/check',
           { token },
           { token: null },
         );
         if (cancelled) return;
+        if (result.twoFactor) setNeedsTotp(true);
         setState(result.valid ? { kind: 'valid' } : { kind: 'invalid', reason: result.reason ?? 'invalid' });
       } catch {
         // If the check itself fails (network), let them try — the reset call
@@ -89,7 +93,7 @@ export function ResetPasswordForm() {
 
   const tooShort = password.length > 0 && password.length < 8;
   const mismatch = confirm.length > 0 && confirm !== password;
-  const ready = password.length >= 8 && confirm === password;
+  const ready = password.length >= 8 && confirm === password && (!needsTotp || totp.length === 6);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -97,13 +101,16 @@ export function ResetPasswordForm() {
     setBusy(true);
     setError(null);
     try {
-      const result = await api.post<AuthResponse>('/auth/reset-password', { token, password }, { token: null });
+      const result = await api.post<AuthResponse>('/auth/reset-password', { token, password, ...(needsTotp ? { totpCode: totp } : {}) }, { token: null });
       applyAuth(result);
       const destination = homeFor(result.user.role);
       setState({ kind: 'done', destination });
       window.setTimeout(() => router.push(destination), 2500);
     } catch (caught) {
-      if (caught instanceof ApiError && caught.code.startsWith('reset_')) {
+      if (caught instanceof ApiError && caught.code === 'two_factor_required') {
+        setNeedsTotp(true);
+        setError(caught.message);
+      } else if (caught instanceof ApiError && caught.code.startsWith('reset_')) {
         const reason = caught.code.replace('reset_', '') as 'invalid' | 'used' | 'expired';
         setState({ kind: 'invalid', reason });
       } else {
@@ -199,6 +206,19 @@ export function ResetPasswordForm() {
           onChange={(event) => setConfirm(event.target.value)}
           error={mismatch ? 'The two passwords do not match.' : undefined}
         />
+
+        {needsTotp && (
+          <Input
+            label="Authenticator code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            required
+            value={totp}
+            onChange={(event) => setTotp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+            hint="Two-factor sign-in is on for this account. Enter the 6-digit code from your authenticator app."
+          />
+        )}
 
         <label className="flex cursor-pointer items-center gap-2.5 text-[0.875rem] text-ink-soft">
           <input

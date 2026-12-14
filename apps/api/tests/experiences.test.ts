@@ -259,7 +259,8 @@ describe('two-factor sign-in for team accounts', () => {
     assert.equal((noCode.body as any).error.code, 'two_factor_required');
     const badCode = await api.request('POST', '/auth/login', { body: { email, password, code: '123456' } });
     assert.equal(badCode.status, 401);
-    const ok = await api.request('POST', '/auth/login', { body: { email, password, code: totpCode(setup.body.secret) } });
+    // The enabling code is used up (no replay, audit L-2): sign in with the next step's code.
+    const ok = await api.request('POST', '/auth/login', { body: { email, password, code: totpCode(setup.body.secret, Date.now() + 30_000) } });
     assert.equal(ok.status, 200);
   });
 });

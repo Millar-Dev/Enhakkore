@@ -76,10 +76,10 @@ export default function MembersPage() {
                     <button
                       className={btn.secondary}
                       onClick={async () => {
-                        if (!(await askConfirm('Create a one-time password link for this member? Use it when they cannot receive the reset email. Send it only to them, privately. This is recorded.'))) return;
+                        if (!(await askConfirm('Email this member a one-time link to set a new password? It goes only to their own email address and is recorded.'))) return;
                         try {
-                          const result = await api.post<{ link: string; expiresAt: string }>(`/cc/people/people/${openId}/password-link`);
-                          setError(`One-time link (expires ${new Date(result.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}): ${result.link}`);
+                          const result = await api.post<{ emailed: boolean; sentTo: string; expiresAt: string }>(`/cc/people/people/${openId}/password-link`);
+                          setError(result.emailed ? `Link emailed to ${result.sentTo} (expires ${new Date(result.expiresAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}).` : 'Email is not connected, so the link could not be delivered. Connect email first.');
                         } catch (caught) {
                           setError(caught instanceof ApiError ? caught.message : 'Could not create a link.');
                         }

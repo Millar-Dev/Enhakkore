@@ -1293,8 +1293,9 @@ export function endpoints(client: ApiClient) {
       renew: () => client.post<{ token: string; expiresAt: string | null }>('/auth/session/renew'),
       forgotPassword: (email: string) =>
         client.post<{ ok: true; message: string; emailConnected: boolean }>('/auth/forgot-password', { email }, { token: null }),
-      resetWithCode: (email: string, code: string, password: string) =>
-        client.post<AuthResponse>('/auth/reset-password/code', { email, code, password }, { token: null }),
+      /** `totpCode`: the authenticator code, required when the account has two-factor sign-in on (API answers two_factor_required). */
+      resetWithCode: (email: string, code: string, password: string, totpCode?: string) =>
+        client.post<AuthResponse>('/auth/reset-password/code', { email, code, password, ...(totpCode ? { totpCode } : {}) }, { token: null }),
       usernameAvailable: (username: string) =>
         client.get<{ username: string; available: boolean; reason: string | null }>(`/public/username-available${query({ u: username })}`, { token: null }),
     },

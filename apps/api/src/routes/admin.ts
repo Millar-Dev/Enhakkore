@@ -6,7 +6,8 @@ import { uniqueSlug } from '../lib/ids';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
-import { requireAdmin, requireAuth } from '../middleware/auth';
+import { assertNotLastAdmin, assertRecentAuth, requireAdmin, requireAuth } from '../middleware/auth';
+import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
 import { documentsOf, sendDocument } from './organizers';
 import { platformStats } from '../services/stats';
@@ -112,11 +113,20 @@ adminRouter.post(
       throw ApiError.badRequest('You cannot change your own account status.');
     }
 
+    // Team and owner accounts: re-authentication first, and never the last owner (audit item 5).
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, role: true, status: true, name: true } });
+    if (target.role === 'ADMIN' || target.role === 'STAFF') await assertRecentAuth(req);
+    if (target.role === 'ADMIN' && input.status === 'SUSPENDED') await assertNotLastAdmin(target.id);
+
     const user = await prisma.user.update({
-      where: { id: req.params.id },
-      data: { status: input.status },
+      where: { id: target.id },
+      data: { status: input.status, ...(input.reason ? { statusReason: input.reason } : {}) },
       include: { organizer: { select: { id: true } } },
     });
+    if (input.status === 'SUSPENDED') {
+      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    }
+    await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: `${input.status === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} ${user.name}${input.reason ? `: ${input.reason}` : ''}`, before: { status: target.status }, after: { status: input.status }, sensitive: true });
 
     // A suspended operator's listings come down with them.
     if (input.status === 'SUSPENDED' && user.organizer) {
