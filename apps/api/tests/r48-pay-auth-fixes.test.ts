@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { after, before, describe, test } from 'node:test';
 import { toMajor, toMinor } from '@enhakkore/shared';
-import { ACCOUNTS, type Api, openDeparture, prisma, startApi, waitFor } from './helpers';
+import { ACCOUNTS, type Api, openDeparture, prisma, startApi, waitFor, invitationLinkFor } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { changeAccountKeepingAnOwner, isTokenStale } from '../src/middleware/auth';
 import { isTransactionConflict, retryOnConflict } from '../src/lib/txConflict';
@@ -52,7 +52,7 @@ async function staffWith(prefix: string, permissions: string[]) {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`;
   const created = await api.request('POST', '/cc/people/staff', { token: owner, body: { email, name: `Staff ${prefix}`, roleId: role.id } });
   assert.equal(created.status, 201, JSON.stringify(created.body));
-  const password = await api.acceptInvite(created.body.invitationLink);
+  const password = await api.acceptInvite(invitationLinkFor(email));
   const token = await api.login(email, password);
   return { id: created.body.id as string, email, token };
 }
@@ -264,33 +264,38 @@ describe('fix 6: unpaid event holds', () => {
     assert.equal(guestHoldLimit(1), 1);
   });
 
-  test('the same email in another case, or a national-format number, cannot open a second hold; a guest cannot hold more than half a ticket', async () => {
+  // Round 2 (M-13): paid tickets need an account, so these run signed in. Each
+  // attempt uses a DIFFERENT account, so only the phone/email matching stops it.
+  test('the same email in another case, or a national-format number, cannot open a second hold; a guest cannot hold a paid ticket at all', async () => {
     const { ticket, slug } = await paidEvent('hold-email', 30);
-    const first = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '+255 713 111 222', email: 'Guest.One@Example.com' } });
+    const [a, b, c] = await Promise.all([api.register('hold-email-a'), api.register('hold-email-b'), api.register('hold-email-c')]);
+    const first = await api.request('POST', `/community/events/${slug}/register`, { token: a.token, body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '+255 713 111 222', email: 'Guest.One@Example.com' } });
     assert.equal(first.status, 201, JSON.stringify(first.body));
-    const sameEmail = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '+255 799 999 999', email: 'guest.one@example.com' } });
+    const sameEmail = await api.request('POST', `/community/events/${slug}/register`, { token: b.token, body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '+255 799 999 999', email: 'guest.one@example.com' } });
     assert.equal(sameEmail.status, 409);
     assert.equal(sameEmail.body.error.code, 'pending_hold');
-    const national = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '0713 111 222' } });
+    const national = await api.request('POST', `/community/events/${slug}/register`, { token: c.token, body: { ticketId: ticket.id, quantity: 2, name: 'Guest One', phone: '0713 111 222' } });
     assert.equal(national.status, 409);
     const stored = await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: first.body.reference } });
     assert.equal(stored.phone, '+255713111222');
     assert.equal(stored.email, 'guest.one@example.com');
-    const greedy = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 16, name: 'Greedy Guest', phone: '+255 744 000 111' } });
-    assert.equal(greedy.status, 422);
+    const guest = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 1, name: 'Greedy Guest', phone: '+255 744 000 111' } });
+    assert.equal(guest.status, 401);
+    assert.equal(guest.body.error.code, 'sign_in_required');
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
   });
 
   test(`an unpaid hold expires after ${EVENT_HOLD_MINUTES} minutes: its tickets return, and the person may hold again`, async () => {
     const { ticket, slug, event } = await paidEvent('hold-expiry', 20);
+    const [slow, part, someone] = await Promise.all([api.register('hold-slow'), api.register('hold-part'), api.register('hold-someone')]);
     const phone = '+255 715 000 321';
-    const first = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 10, name: 'Slow Payer', phone } });
+    const first = await api.request('POST', `/community/events/${slug}/register`, { token: slow.token, body: { ticketId: ticket.id, quantity: 10, name: 'Slow Payer', phone } });
     assert.equal(first.status, 201);
-    const again = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 1, name: 'Slow Payer', phone } });
+    const again = await api.request('POST', `/community/events/${slug}/register`, { token: slow.token, body: { ticketId: ticket.id, quantity: 1, name: 'Slow Payer', phone } });
     assert.equal(again.status, 409, 'a live hold still blocks a second one');
 
     // A partly paid hold never expires; an unpaid one does.
-    const other = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Part Payer', phone: '+255 716 000 654' } });
+    const other = await api.request('POST', `/community/events/${slug}/register`, { token: part.token, body: { ticketId: ticket.id, quantity: 2, name: 'Part Payer', phone: '+255 716 000 654' } });
     assert.equal(other.status, 201);
     const old = new Date(Date.now() - (EVENT_HOLD_MINUTES + 1) * 60_000);
     await prisma.eventRegistration.update({ where: { reference: first.body.reference }, data: { createdAt: old } });
@@ -307,14 +312,14 @@ describe('fix 6: unpaid event holds', () => {
     assert.equal((await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: other.body.reference } })).status, 'PENDING_PAYMENT');
 
     // The same person can now hold again, and releasing twice never returns tickets twice.
-    const renewed = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 10, name: 'Slow Payer', phone: '255715000321' } });
+    const renewed = await api.request('POST', `/community/events/${slug}/register`, { token: slow.token, body: { ticketId: ticket.id, quantity: 10, name: 'Slow Payer', phone: '255715000321' } });
     assert.equal(renewed.status, 201, JSON.stringify(renewed.body));
     await api.request('GET', `/public/events/${slug}`);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 12);
 
     // An expired hold also releases on registration itself (no read in between).
     await prisma.eventRegistration.update({ where: { reference: renewed.body.reference }, data: { createdAt: old } });
-    const third = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 8, name: 'Someone Else', phone: '+255 717 000 987' } });
+    const third = await api.request('POST', `/community/events/${slug}/register`, { token: someone.token, body: { ticketId: ticket.id, quantity: 8, name: 'Someone Else', phone: '+255 717 000 987' } });
     assert.equal(third.status, 201, JSON.stringify(third.body));
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 10);
     assert.equal((await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: renewed.body.reference } })).status, 'CANCELLED');

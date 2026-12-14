@@ -23,6 +23,12 @@ export interface AuthUser {
   /** ALL, or OWN for partner roles limited to their assigned listings. */
   scope: 'ALL' | 'OWN';
   adminRoleName: string | null;
+  /**
+   * When this session's holder last proved who they are with a full sign-in
+   * (password, plus the authenticator code when two-factor is on), in ms.
+   * Null for sessions minted any other way (password change, reset, renew).
+   */
+  authAt: number | null;
 }
 
 declare global {
@@ -43,6 +49,13 @@ interface TokenPayload {
   iat?: number;
   /** Issued-at in milliseconds, so staleness can be judged more finely than `iat` allows. */
   iatMs?: number;
+  /**
+   * Set only on sessions opened by a full sign-in (password + authenticator
+   * code when two-factor is on): when that happened, in ms. Sessions handed
+   * out by a password change, a reset or a renewal never carry it, so they
+   * never count as "recently authenticated" (see assertRecentAuth).
+   */
+  authAt?: number;
 }
 
 /** Session lifetime, matching the token's own expiry. */
@@ -55,8 +68,10 @@ export function sessionLifetimeMs(): number {
   return n * unit;
 }
 
-export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number): string {
-  return jwt.sign({ sub: userId, role, sid: sessionId, iatMs: Date.now() } satisfies TokenPayload, env.jwtSecret, {
+export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number, authAt?: number): string {
+  const now = Date.now();
+  const payload: TokenPayload = { sub: userId, role, sid: sessionId, iatMs: now, ...(authAt ? { authAt } : {}) };
+  return jwt.sign(payload, env.jwtSecret, {
     expiresIn: lifetimeMs ? Math.floor(lifetimeMs / 1000) : env.jwtExpiresIn,
   } as jwt.SignOptions);
 }
@@ -75,11 +90,17 @@ export function rememberedLifetime(role: string, remember: boolean): number | un
 /**
  * Starts a session and returns its token. Called on sign-in, sign-up and
  * password resets — never anywhere a token could be minted without a row.
+ *
+ * `fullAuth: true` only where the caller has just checked the password AND,
+ * for a two-factor account, a fresh authenticator code (sign-in, sign-up,
+ * founder setup). Such a session satisfies assertRecentAuth for
+ * REAUTH_WINDOW_MS. Every other session (password change, reset, renewal)
+ * must step up with POST /auth/reauth before a sensitive change.
  */
 export async function issueSession(
   user: { id: string; role: string },
   req?: Pick<Request, 'ip' | 'headers'>,
-  options: { remember?: boolean } = {},
+  options: { remember?: boolean; fullAuth?: boolean } = {},
 ): Promise<string> {
   const lifetime = rememberedLifetime(user.role, !!options.remember) ?? sessionLifetimeMs();
   const session = await prisma.session.create({
@@ -90,7 +111,7 @@ export async function issueSession(
       expiresAt: new Date(Date.now() + lifetime),
     },
   });
-  return signToken(user.id, user.role as Role, session.id, lifetime);
+  return signToken(user.id, user.role as Role, session.id, lifetime, options.fullAuth ? session.createdAt.getTime() : undefined);
 }
 
 /**
@@ -180,6 +201,7 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     permissions,
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
+    authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
   };
 }
 
@@ -282,7 +304,12 @@ export function can(req: Request, permission: string): boolean {
  * resetting someone's two-factor, suspending a team account) need proof that
  * the person at the keyboard signed in recently (audit L-3). Either:
  *  - this session was opened by a full sign-in (password, plus the
- *    authenticator code when two-factor is on) within REAUTH_WINDOW_MS, or
+ *    authenticator code when two-factor is on) within REAUTH_WINDOW_MS —
+ *    marked by the signed `authAt` claim, which only the sign-in, sign-up and
+ *    founder-setup routes set. A session from a password change, a reset or
+ *    a renewal is new but carries no such claim, so it does not count
+ *    (round-2 finding: changing the password with only the password must not
+ *    stand in for the authenticator code), or
  *  - the request carries an `X-Reauth` step-up token from POST /auth/reauth
  *    (password, plus a fresh authenticator code when two-factor is on),
  *    bound to this account and this session, valid for REAUTH_WINDOW_MS.
@@ -324,8 +351,13 @@ function validReauthHeader(req: Request): boolean {
 export async function assertRecentAuth(req: Request): Promise<void> {
   if (!req.auth) throw ApiError.unauthorized();
   if (validReauthHeader(req)) return;
-  const session = await prisma.session.findUnique({ where: { id: req.auth.sessionId }, select: { createdAt: true } });
-  if (session && Date.now() - session.createdAt.getTime() <= REAUTH_WINDOW_MS) return;
+  const authAt = req.auth.authAt;
+  if (authAt !== null && authAt <= Date.now() + 60_000 && Date.now() - authAt <= REAUTH_WINDOW_MS) {
+    // The claim is stamped from the session row's creation time; the row is
+    // re-checked too, so a token can only count for the session it names.
+    const session = await prisma.session.findUnique({ where: { id: req.auth.sessionId }, select: { createdAt: true } });
+    if (session && session.createdAt.getTime() === authAt) return;
+  }
   throw new ApiError(
     403,
     'For your security, confirm it is you: sign in again (or confirm your password and authenticator code) and repeat this within 10 minutes.',

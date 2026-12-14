@@ -428,8 +428,12 @@ describe('M-13: paid event ticket holds', () => {
     const second = await api.request('POST', `/community/events/${slug}/register`, { token: member.token, body });
     assert.equal(second.status, 409);
     assert.equal(second.body.error.code, 'pending_hold');
+    // Paid tickets need an account now (M-13 round 2), so a guest is stopped even earlier.
     const guestSamePhone = await api.request('POST', `/community/events/${slug}/register`, { body });
-    assert.equal(guestSamePhone.status, 409, 'a guest cannot stack holds on the same phone');
+    assert.equal(guestSamePhone.status, 401, 'a guest cannot hold paid tickets');
+    const other = await api.register('holder-other');
+    const otherSamePhone = await api.request('POST', `/community/events/${slug}/register`, { token: other.token, body });
+    assert.equal(otherSamePhone.status, 409, 'a second account cannot stack holds on the same phone');
     const sold = await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } });
     assert.equal(sold.sold, 2);
   });

@@ -131,6 +131,8 @@
       "submit": "Register",
       "holding": "Holding your places…",
       "noPayment": "No payment is taken in the app. Your places are held and confirmed once the team verifies your payment.",
+      "signInPaid": "Sign in to book",
+      "signInPaidBody": "Paid tickets need an Enhakkore account. Sign in (or create a free one) to book them.",
       "problem": {
         "ticket": "Choose a ticket.",
         "name": "Tell us your name.",

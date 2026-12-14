@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
+import { ApiError } from '@enhakkore/api-client';
 import { api, client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
@@ -32,6 +33,9 @@ export function ChangePasswordScreen() {
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [code, setCode] = useState('');
+  // The authenticator code, asked for once the server says two-factor sign-in is on.
+  const [totp, setTotp] = useState('');
+  const [needsTotp, setNeedsTotp] = useState(false);
   const [codeSent, setCodeSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -56,9 +60,12 @@ export function ChangePasswordScreen() {
     if (issue) return setProblem(tr(`acct.password.problem.${issue}`));
     setBusy(true);
     try {
-      const result = await client.post<{ ok: true; token: string }>('/auth/password', { currentPassword: current, newPassword: next });
+      const result = await client.post<{ ok: true; token: string }>('/auth/password', { currentPassword: current, newPassword: next, ...(totp.trim() ? { code: totp.trim() } : {}) });
+      setTotp('');
+      setNeedsTotp(false);
       await finish(result.token, tr('acct.password.changed'));
     } catch (error) {
+      if (error instanceof ApiError && (error.code === 'two_factor_required' || error.code === 'two_factor_invalid')) setNeedsTotp(true);
       setProblem(errorMessage(error));
     } finally {
       setBusy(false);
@@ -122,7 +129,10 @@ export function ChangePasswordScreen() {
       {done ? <Banner message={done} /> : null}
 
       {mode === 'change' ? (
-        <TextField label={tr('acct.password.current')} value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" testID="pw-current" />
+        <>
+          <TextField label={tr('acct.password.current')} value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" autoComplete="current-password" textContentType="password" testID="pw-current" />
+          {needsTotp ? <TextField label={tr('auth.code')} hint={tr('auth.twoFactorBody')} value={totp} onChangeText={(v) => setTotp(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" textContentType="oneTimeCode" maxLength={6} testID="pw-totp" /> : null}
+        </>
       ) : (
         <>
           <Text tone="muted">{tr('acct.password.codeIntro', { email: user?.email ?? '' })}</Text>

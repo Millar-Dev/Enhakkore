@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { ACCOUNTS, type Api, prisma, startApi, waitFor } from './helpers';
+import { ACCOUNTS, type Api, prisma, startApi, waitFor, invitationLinkFor } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { totpCode } from '../src/lib/totp';
 import { DUMMY_PASSWORD_HASH } from '../src/routes/auth';
@@ -184,7 +184,7 @@ async function staffWith(prefix: string, permissions: string[]) {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`;
   const created = await api.request('POST', '/cc/people/staff', { token: owner, body: { email, name: `Staff ${prefix}`, roleId: role.id } });
   assert.equal(created.status, 201, JSON.stringify(created.body));
-  const token = await api.login(email, await api.acceptInvite(created.body.invitationLink));
+  const token = await api.login(email, await api.acceptInvite(invitationLinkFor(email)));
   return { id: created.body.id as string, email, token, roleId: role.id };
 }
 

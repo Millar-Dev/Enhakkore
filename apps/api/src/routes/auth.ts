@@ -119,7 +119,7 @@ authRouter.post(
     });
 
     res.status(201).json({
-      token: await issueSession(user, req, { remember: true }),
+      token: await issueSession(user, req, { remember: true, fullAuth: true }),
       user: toPublicUser(user),
       organizer: user.organizer ? toOrganizerSummary(user.organizer) : null,
     });
@@ -187,7 +187,7 @@ authRouter.post(
     }
 
     // The session and the account details are independent: fetch them together.
-    const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember }), sessionPayload(user.id)]);
+    const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember, fullAuth: true }), sessionPayload(user.id)]);
     res.json({ token, ...payload });
     // After answering: the sign-in record, and re-saving an older, slower password hash.
     void recordLogin(req, input.email, user.id, true, 'ok').catch(() => undefined);
@@ -208,11 +208,20 @@ authRouter.get(
 const passwordSchema = z.object({
   currentPassword: z.string().min(1),
   newPassword: z.string().min(8, 'Use at least 8 characters.').max(200),
+  /** The authenticator code, required when two-factor sign-in is on. */
+  code: z.string().trim().max(10).optional(),
 });
 
 /**
  * Change password while signed in. Every other session is signed out, so the
  * caller gets a fresh token back to stay signed in on this device.
+ *
+ * On a two-factor account the current authenticator code is required too
+ * (consumed once, like sign-in), so the password alone never replaces every
+ * session. The new session does not count as a recent full sign-in
+ * (assertRecentAuth): sensitive changes still need POST /auth/reauth.
+ * A missing or wrong code is a 403 (not 401): the session itself is fine,
+ * and clients treat 401 as "signed out".
  */
 authRouter.post(
   '/password',
@@ -224,6 +233,14 @@ authRouter.post(
 
     if (!(await bcrypt.compare(input.currentPassword, user.passwordHash))) {
       throw ApiError.badRequest('Your current password is not correct.');
+    }
+    if (user.totpEnabled) {
+      if (!input.code) throw new ApiError(403, 'Enter the 6-digit code from your authenticator app to change your password.', 'two_factor_required');
+      const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
+      if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
+        await recordLogin(req, user.email, user.id, false, 'password_change_bad_2fa_code');
+        throw new ApiError(403, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+      }
     }
 
     const updated = await recordPasswordChange(user.id, input.newPassword);
@@ -574,7 +591,7 @@ authRouter.post(
     await prisma.platformSetting.upsert({ where: { key: SETUP_MARKER }, create: { key: SETUP_MARKER, value: new Date().toISOString() }, update: {} });
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Founder Super Admin account created through the one-time setup', sensitive: true });
     await recordLogin(req, input.email, user.id, true, 'setup');
-    const token = await issueSession(user, req);
+    const token = await issueSession(user, req, { fullAuth: true });
     res.status(201).json({ token, ...(await sessionPayload(user.id)) });
   }),
 );

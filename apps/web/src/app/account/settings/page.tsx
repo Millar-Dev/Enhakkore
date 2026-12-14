@@ -149,7 +149,9 @@ function LanguageSection() {
 /** Notifications, privacy, devices, Enhakkore Nearby and password. */
 export default function SettingsPage() {
   const { user, refresh } = useSession();
-  const [password, setPassword] = useState({ current: '', next: '' });
+  const [password, setPassword] = useState({ current: '', next: '', code: '' });
+  // Shown once the server says this account has two-factor sign-in on.
+  const [needsCode, setNeedsCode] = useState(false);
   const [pwMessage, setPwMessage] = useState<string | null>(null);
   const [message] = useState<string | null>(null);
 
@@ -185,14 +187,16 @@ export default function SettingsPage() {
               event.preventDefault();
               setPwMessage(null);
               try {
-                const result = await api.post<{ token: string }>('/auth/password', { currentPassword: password.current, newPassword: password.next });
+                const result = await api.post<{ token: string }>('/auth/password', { currentPassword: password.current, newPassword: password.next, ...(password.code.trim() ? { code: password.code.trim() } : {}) });
                 // Other sessions end; this device keeps working with the fresh token.
                 setToken(result.token);
                 if (user?.email) await savePasswordInBrowser(user.email, password.next, user.name);
                 await refresh();
-                setPassword({ current: '', next: '' });
+                setPassword({ current: '', next: '', code: '' });
+                setNeedsCode(false);
                 setPwMessage('Password changed. You were signed out on your other devices.');
               } catch (caught) {
+                if (caught instanceof ApiError && (caught.code === 'two_factor_required' || caught.code === 'two_factor_invalid')) setNeedsCode(true);
                 setPwMessage(caught instanceof ApiError ? caught.message : 'Could not change the password.');
               }
             }}
@@ -200,6 +204,9 @@ export default function SettingsPage() {
             <input type="email" name="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">Current password<input type="password" autoComplete="current-password" required value={password.current} onChange={(event) => setPassword((p) => ({ ...p, current: event.target.value }))} className="field" /></label>
             <label className="grid gap-1 text-sm font-semibold text-ink-soft">New password<input type="password" autoComplete="new-password" required minLength={8} value={password.next} onChange={(event) => setPassword((p) => ({ ...p, next: event.target.value }))} className="field" /><span className="text-xs font-normal text-ink-muted">At least 8 characters.</span></label>
+            {needsCode && (
+              <label className="grid gap-1 text-sm font-semibold text-ink-soft">Authenticator code<input inputMode="numeric" autoComplete="one-time-code" required maxLength={6} value={password.code} onChange={(event) => setPassword((p) => ({ ...p, code: event.target.value.replace(/\D/g, '').slice(0, 6) }))} className="field" /><span className="text-xs font-normal text-ink-muted">The 6-digit code from your authenticator app.</span></label>
+            )}
             {pwMessage && <p role="status" className="text-sm text-ink-soft">{pwMessage}</p>}
             <div className="flex flex-wrap items-center gap-3">
               <button className="h-12 w-fit rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">Change password</button>

@@ -2,8 +2,20 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
+import { testOutbox } from '../src/services/email';
 
 export { prisma };
+
+/**
+ * The staff invitation link emailed to `email` (POST /cc/people/staff emails
+ * it and no longer returns it). Reads the newest invitation in the test outbox.
+ */
+export function invitationLinkFor(email: string): string {
+  const mail = [...testOutbox].reverse().find((item) => item.to === email && /invited to the Enhakkore team/.test(item.subject));
+  const link = mail?.text.match(/https?:\/\/\S*reset-password\?token=\S+/)?.[0];
+  if (!link) throw new Error(`no invitation email for ${email}`);
+  return link;
+}
 
 /** Password shared by every demonstration account in the seed. */
 export const DEMO_PASSWORD = 'Enhakkore2026!';

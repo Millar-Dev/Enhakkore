@@ -61,6 +61,59 @@ function transactionWhere(query: Record<string, unknown>) {
 
 /* ------------------------------ Transactions ------------------------------ */
 
+/*
+ * Maker-checker for hand-recorded money (audit L-9), the same rule for
+ * everyone, the owner included:
+ *  - A line or donation recorded by hand always starts PENDING, whatever
+ *    status was asked for. Asking for VERIFIED / SUCCEEDED on creation would
+ *    be the recorder verifying their own entry.
+ *  - Only someone OTHER than the recorder can verify it (403 maker_checker).
+ *    Only verified lines count in reports; only verified donations count
+ *    towards a project's public total.
+ *  - The figures (amount, currency, date, type, category, division; for a
+ *    donation amount, currency, project) can be corrected only by the person
+ *    who recorded them, and only while not yet verified — so whoever verifies
+ *    is never the person who chose the figures. A verified line is locked:
+ *    to correct it, cancel it and record a new line (a reversal), or move it
+ *    back to pending (needs finance.publish) for its recorder to correct.
+ *    Lines with no recorded maker (written before this rule) cannot have
+ *    their figures changed: cancel and re-record.
+ * With only one active person holding the permission, nothing hand-recorded
+ * can be verified until a second person is given it. That is deliberate.
+ */
+/** True when a PATCH would change a transaction's figures (fields sent unchanged do not count). */
+function transactionFiguresChange(
+  input: { amount?: number; currency?: string; date?: string; type?: string; category?: string; division?: string },
+  before: { amount: number; currency: string; date: Date; type: string; category: string; division: string },
+): boolean {
+  const currency = input.currency ?? before.currency;
+  return (
+    (input.amount !== undefined && toMinor(input.amount, currency) !== before.amount) ||
+    (input.currency !== undefined && input.currency !== before.currency) ||
+    (input.date !== undefined && input.date !== before.date.toISOString().slice(0, 10)) ||
+    (input.type !== undefined && input.type !== before.type) ||
+    (input.category !== undefined && input.category !== before.category) ||
+    (input.division !== undefined && input.division !== before.division)
+  );
+}
+
+/** True when a PATCH would change a donation's figures. */
+function donationFiguresChange(
+  input: { amount?: number; currency?: string; projectId?: string | null },
+  before: { amount: number; currency: string; projectId: string | null },
+): boolean {
+  const currency = input.currency ?? before.currency;
+  return (
+    (input.amount !== undefined && toMinor(input.amount, currency) !== before.amount) ||
+    (input.currency !== undefined && input.currency !== before.currency) ||
+    (input.projectId !== undefined && (input.projectId || null) !== before.projectId)
+  );
+}
+
+function makerChecker(message: string) {
+  return new ApiError(403, message, 'maker_checker');
+}
+
 financeRouter.get(
   '/transactions',
   route(async (req, res) => {
@@ -123,27 +176,28 @@ financeRouter.post(
     assertPermission(req, 'finance.create');
     const input = transactionSchema.parse(req.body);
     checkCategory(input.type, input.category);
-    if (input.status === 'VERIFIED') assertPermission(req, 'finance.publish');
+    // Maker-checker: a hand-recorded line starts PENDING; someone else verifies it.
+    const status = input.status === 'VERIFIED' ? 'PENDING' : input.status;
     const row = await prisma.financeTransaction.create({
       data: {
         ...input,
+        status,
         amount: toMinor(input.amount, input.currency),
         date: new Date(`${input.date}T12:00:00Z`),
         relatedId: input.relatedType === 'NONE' ? null : (input.relatedId ?? null),
         relatedLabel: (await relatedLabelFor(input.relatedType, input.relatedId)) ?? input.relatedLabel ?? null,
         createdById: req.auth!.id,
-        ...(input.status === 'VERIFIED' ? { verifiedById: req.auth!.id, verifiedAt: new Date() } : {}),
       },
     });
     await audit(req, {
       action: 'finance',
       entityType: 'transactions',
       entityId: row.id,
-      summary: `Recorded ${input.type.toLowerCase()} of ${input.amount} ${input.currency} (${input.category})`,
+      summary: `Recorded ${input.type.toLowerCase()} of ${input.amount} ${input.currency} (${input.category})${input.status === 'VERIFIED' ? ' — saved as pending: another person verifies it' : ''}`,
       after: row,
       sensitive: true,
     });
-    res.status(201).json(row);
+    res.status(201).json({ ...row, needsVerificationByAnother: row.status === 'PENDING' });
   }),
 );
 
@@ -165,6 +219,22 @@ financeRouter.patch(
     if (input.category || input.type) checkCategory(type, input.category ?? before.category);
     if (input.status && input.status !== before.status && (input.status === 'VERIFIED' || before.status === 'VERIFIED')) {
       assertPermission(req, 'finance.publish');
+    }
+    // Re-valuing (L-9): figures change only on a pending line, only by its recorder.
+    const changesFigures = transactionFiguresChange(input, before);
+    if (changesFigures) {
+      if (before.status !== 'PENDING' || (input.status && input.status !== 'PENDING')) {
+        throw ApiError.unprocessable(
+          'A verified or cancelled line is locked. To correct it, cancel it and record a new line, or move it back to pending first (needs finance.publish).',
+          'verified_locked',
+        );
+      }
+      if (!before.createdById || before.createdById !== req.auth!.id) {
+        throw makerChecker('Only the person who recorded this line can change its figures. Cancel it and record a corrected line instead.');
+      }
+    }
+    if (input.status === 'VERIFIED' && before.status !== 'VERIFIED' && before.createdById === req.auth!.id) {
+      throw makerChecker('You recorded this line, so someone else has to verify it.');
     }
     const data: Record<string, unknown> = { ...input };
     if (input.amount !== undefined) data.amount = toMinor(input.amount, currency);
@@ -391,20 +461,23 @@ financeRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'donations.create');
     const input = donationSchema.parse(req.body);
-    if (input.status === 'SUCCEEDED') assertPermission(req, 'donations.publish');
     if (input.projectId && !(await prisma.impactProject.findUnique({ where: { id: input.projectId } }))) throw ApiError.badRequest('Choose a project from the list.');
+    // Maker-checker: a donation recorded by hand starts PENDING (it does not
+    // count towards any total) until someone other than the recorder verifies it.
+    const status = input.status === 'SUCCEEDED' ? 'PENDING' : input.status;
     const donation = await prisma.donation.create({
       data: {
         ...input,
+        status,
         projectId: input.projectId || null,
         amount: toMinor(input.amount, input.currency),
         receivedAt: input.receivedAt ? new Date(`${input.receivedAt}T12:00:00Z`) : null,
-        ...(input.status === 'SUCCEEDED' ? { verifiedById: req.auth!.id, verifiedAt: new Date() } : {}),
+        recordedById: req.auth!.id,
       },
     });
     await refreshProjectTotals(donation.projectId);
-    await audit(req, { action: 'donation', entityType: 'donations', entityId: donation.id, summary: `Recorded donation of ${input.amount} ${input.currency} (${input.status})`, after: donation, sensitive: true });
-    res.status(201).json(donation);
+    await audit(req, { action: 'donation', entityType: 'donations', entityId: donation.id, summary: `Recorded donation of ${input.amount} ${input.currency} (${status}${input.status === 'SUCCEEDED' ? ' — another person verifies it' : ''})`, after: donation, sensitive: true });
+    res.status(201).json({ ...donation, needsVerificationByAnother: donation.status === 'PENDING' });
   }),
 );
 
@@ -419,6 +492,19 @@ financeRouter.patch(
     const input = donationSchema.partial().parse(req.body);
     if (input.status && input.status !== before.status && (input.status === 'SUCCEEDED' || before.status === 'SUCCEEDED')) {
       assertPermission(req, 'donations.publish');
+    }
+    // Figures change only before verification, only by the person who recorded them.
+    const changesFigures = donationFiguresChange(input, before);
+    if (changesFigures) {
+      if (before.status === 'SUCCEEDED' || input.status === 'SUCCEEDED') {
+        throw ApiError.unprocessable('A verified donation is locked. Mark it pending first (needs donations.publish), or record a correction.', 'verified_locked');
+      }
+      if (!before.recordedById || before.recordedById !== req.auth!.id) {
+        throw makerChecker('Only the person who recorded this donation can change its amount, currency or project.');
+      }
+    }
+    if (input.status === 'SUCCEEDED' && before.status !== 'SUCCEEDED' && before.recordedById === req.auth!.id) {
+      throw makerChecker('You recorded this donation, so someone else has to verify it.');
     }
     const currency = input.currency ?? before.currency;
     const data: Record<string, unknown> = { ...input };

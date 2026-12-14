@@ -5,7 +5,7 @@ import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
-import { ACCOUNTS, type Api, openDeparture, prisma, startApi, waitFor } from './helpers';
+import { ACCOUNTS, type Api, openDeparture, prisma, startApi, waitFor, invitationLinkFor } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { totpCode } from '../src/lib/totp';
 import { MAX_CONTRIBUTION, setSimulatedPaymentsOverride } from '../src/services/payments/policy';
@@ -447,9 +447,16 @@ describe('RT M-13: paid event holds', () => {
     });
     const ticket = await prisma.eventTicket.create({ data: { eventId: event.id, name: 'Paid', price: 20000, currency: 'TZS', active: true, capacity: 60 } });
     const phones = ['+255712000999', '+255 712 000 999', '255712000999', '+255-712-000-999'];
-    const statuses: number[] = [];
+    // Round 2 (M-13): a signed-out guest cannot hold paid tickets at all...
     for (const phone of phones) {
       const r = await api.request('POST', `/community/events/${slug}/register`, { body: { ticketId: ticket.id, quantity: 20, name: 'Guest Holder', phone } });
+      assert.equal(r.status, 401, phone);
+    }
+    // ...and separate accounts reformatting the same number still get only one hold.
+    const statuses: number[] = [];
+    for (const [i, phone] of phones.entries()) {
+      const m = await api.register(`rt-e1-${i}`);
+      const r = await api.request('POST', `/community/events/${slug}/register`, { token: m.token, body: { ticketId: ticket.id, quantity: 20, name: 'Guest Holder', phone } });
       statuses.push(r.status);
     }
     const sold = (await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold;
@@ -697,7 +704,7 @@ async function staffWith(prefix: string, permissions: string[]) {
   const email = `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@test.local`;
   const created = await api.request('POST', '/cc/people/staff', { token: owner, body: { email, name: `Staff ${prefix}`, roleId: role.id } });
   assert.equal(created.status, 201, JSON.stringify(created.body));
-  const password = await api.acceptInvite(created.body.invitationLink);
+  const password = await api.acceptInvite(invitationLinkFor(email));
   const token = await api.login(email, password);
   return { id: created.body.id as string, email, token, password, roleId: role.id };
 }

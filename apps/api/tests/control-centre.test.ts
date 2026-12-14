@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * The control centre and the public platform around it: who may do what,
@@ -39,9 +39,11 @@ describe('who may use the control centre', () => {
       body: { email: `finance-${Date.now()}@test.local`, name: 'Finance Person', roleId: role.id },
     });
     assert.equal(created.status, 201);
-    assert.ok(created.body.invitationLink, 'a new team account gets a one-time invitation link — no password is shown');
+    // The one-time invitation link is emailed to the invitee, never returned to the owner (no password is shown either).
+    assert.equal(created.body.invitationLink, undefined);
     assert.equal(created.body.temporaryPassword, undefined);
-    const token = await api.login(created.body.email, await api.acceptInvite(created.body.invitationLink));
+    assert.equal(created.body.invited, true);
+    const token = await api.login(created.body.email, await api.acceptInvite(invitationLinkFor(created.body.email)));
 
     assert.equal((await api.request('GET', '/cc/finance/transactions', { token })).status, 200);
     assert.equal((await api.request('GET', '/cc/r/activities', { token })).status, 403, 'finance cannot manage activities');
@@ -253,6 +255,14 @@ describe('Enhakkore trips: price, applications, payment and profit', () => {
       body: { type: 'EXPENSE', date: '2026-12-01', amount: 200000, currency: 'TZS', division: 'TRAVEL', category: 'TRANSPORT', relatedType: 'TRIP_DEPARTURE', relatedId: departure.id, status: 'VERIFIED' },
     });
     assert.equal(cost.status, 201, JSON.stringify(cost.body));
+    // Maker-checker (L-9): a hand-recorded line starts pending; someone other than the recorder verifies it.
+    assert.equal(cost.body.status, 'PENDING');
+    assert.equal((await api.request('PATCH', `/cc/finance/transactions/${cost.body.id}`, { token: owner, body: { status: 'VERIFIED' } })).status, 403);
+    const checkerRole = await prisma.adminRole.create({ data: { name: `Checker ${Date.now()}`, permissions: JSON.stringify(['finance.*']) } });
+    const checkerEmail = `checker-${Date.now()}@test.local`;
+    assert.equal((await api.request('POST', '/cc/people/staff', { token: owner, body: { email: checkerEmail, name: 'Finance Checker', roleId: checkerRole.id } })).status, 201);
+    const checker = await api.login(checkerEmail, await api.acceptInvite(invitationLinkFor(checkerEmail)));
+    assert.equal((await api.request('PATCH', `/cc/finance/transactions/${cost.body.id}`, { token: checker, body: { status: 'VERIFIED' } })).status, 200);
     const summary = await api.request('GET', `/cc/departures/${departure.id}`, { token: owner });
     assert.equal(summary.body.finance.actualProfit.TZS, 10_000 - 200_000, "profit counts only money actually verified");
     assert.equal(summary.body.summary.confirmedParticipants, 2);
@@ -289,10 +299,12 @@ describe('events and tickets', () => {
     const ticket = event.body.tickets[0];
     assert.equal(ticket.remaining, 3);
 
-    const first = await api.request('POST', `/community/events/${created.body.row.slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Neema', phone: '+255 700 000 001' } });
+    // Paid tickets need an account (M-13).
+    const [neema, juma] = await Promise.all([api.register('neema'), api.register('juma')]);
+    const first = await api.request('POST', `/community/events/${created.body.row.slug}/register`, { token: neema.token, body: { ticketId: ticket.id, quantity: 2, name: 'Neema', phone: '+255 700 000 001' } });
     assert.equal(first.status, 201);
     assert.equal(first.body.amountDue, 40_000);
-    const tooMany = await api.request('POST', `/community/events/${created.body.row.slug}/register`, { body: { ticketId: ticket.id, quantity: 2, name: 'Juma', phone: '+255 700 000 002' } });
+    const tooMany = await api.request('POST', `/community/events/${created.body.row.slug}/register`, { token: juma.token, body: { ticketId: ticket.id, quantity: 2, name: 'Juma', phone: '+255 700 000 002' } });
     assert.equal(tooMany.status, 409, 'only one ticket is left');
 
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: first.body.reference } });
@@ -364,7 +376,7 @@ describe('settings, history and sessions', () => {
   test('a partner role sees only the listings assigned to it', async () => {
     const role = await prisma.adminRole.findUniqueOrThrow({ where: { name: 'Property Manager' } });
     const staff = await api.request('POST', '/cc/people/staff', { token: owner, body: { email: `hotel-${Date.now()}@test.local`, name: 'Hotel Manager', roleId: role.id } });
-    const token = await api.login(staff.body.email, await api.acceptInvite(staff.body.invitationLink));
+    const token = await api.login(staff.body.email, await api.acceptInvite(invitationLinkFor(staff.body.email)));
     const tz = await prisma.country.findUniqueOrThrow({ where: { code: 'TZ' } });
     const hotels = await category('PLACE', 'hotels');
     const mine = await prisma.place.create({ data: { slug: `mine-${Date.now()}`, name: 'Their hotel', categoryId: hotels.id, countryId: tz.id, managerId: staff.body.id } });
