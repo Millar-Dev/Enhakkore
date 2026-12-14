@@ -53,10 +53,20 @@ export function resolveIncoming(raw: string): string {
   }
   if (isEnhakkoreUrl(url)) {
     const route = appRouteFor(url);
+    // Website pages the app has no screen for open the app's first screen,
+    // never the website.
     if (route && isReady(route)) return route;
-    return `${OPEN_ROUTE}?url=${encodeURIComponent(url.toString())}`;
+    return url.pathname.startsWith('/account/chats/open') ? '/chats' : '/';
   }
   return '/';
+}
+
+function isEnhakkoreAddress(raw: string): boolean {
+  try {
+    return isEnhakkoreUrl(new URL(raw));
+  } catch {
+    return false;
+  }
 }
 
 export interface Navigator {
@@ -69,16 +79,16 @@ export interface Navigator {
  * stays visible); phone, email and maps in the phone's own apps; anything
  * else is refused. Returns what was done.
  */
-export async function openLink(raw: string, router: Navigator): Promise<'app' | 'browser' | 'system' | 'refused'> {
+export async function openLink(raw: string, router: Navigator, fallback?: string): Promise<'app' | 'browser' | 'system' | 'refused'> {
   const action = linkAction(raw);
-  if (action === 'app') {
-    const route = appRouteFor(raw)!;
-    if (isReady(route)) {
-      router.push(route);
-      return 'app';
-    }
-    await WebBrowser.openBrowserAsync(raw);
-    return 'browser';
+  // Enhakkore's own pages never open the website: the app screen, else the
+  // caller's fallback screen, else nothing.
+  if (action === 'app' || (action === 'in-app-browser' && isEnhakkoreAddress(raw))) {
+    const route = appRouteFor(raw) ?? (/^https:\/\/[^/]+\/account\/chats\/open/i.test(raw) ? '/chats' : null);
+    const target = route && isReady(route) ? route : fallback && isReady(fallback) ? fallback : null;
+    if (!target) return 'refused';
+    router.push(target);
+    return 'app';
   }
   if (action === 'in-app-browser') {
     await WebBrowser.openBrowserAsync(raw);

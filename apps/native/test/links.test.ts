@@ -15,8 +15,14 @@ describe('incoming links (A7)', () => {
     expect(resolveIncoming('https://theenhakkore.com/experiences?x=1')).toBe('/experiences');
   });
 
-  test('Enhakkore pages the app cannot show yet open in the in-app browser', () => {
-    expect(resolveIncoming('https://theenhakkore.com/donate')).toBe(`/open?url=${encodeURIComponent('https://theenhakkore.com/donate')}`);
+  test('Enhakkore pages the app cannot show never open the website', async () => {
+    expect(resolveIncoming('https://theenhakkore.com/donate')).toBe('/');
+    const push = jest.fn();
+    mockOpenBrowser.mockClear();
+    expect(await openLink('https://www.theenhakkore.com/admin', { push })).toBe('refused');
+    expect(await openLink('https://www.theenhakkore.com/no-such-page', { push }, '/account/notifications')).toBe('app');
+    expect(push).toHaveBeenCalledWith('/account/notifications');
+    expect(mockOpenBrowser).not.toHaveBeenCalled();
   });
 
   test('member links open the member profile screen', () => {
@@ -33,8 +39,8 @@ describe('incoming links (A7)', () => {
     // Chats screens are native now.
     expect(resolveIncoming('https://theenhakkore.com/account/messages/abc123')).toBe('/chats/direct/abc123');
     expect(resolveIncoming('https://theenhakkore.com/account/chats/xyz789')).toBe('/chats/group/xyz789');
-    // "Open this group's chat" needs its query string, so it stays on the website.
-    expect(resolveIncoming('https://theenhakkore.com/account/chats/open?type=ACTIVITY&id=1')).toMatch(/^\/open\?url=/);
+    // "Open this group's chat" lands on the app's Chats tab, never the website.
+    expect(resolveIncoming('https://theenhakkore.com/account/chats/open?type=ACTIVITY&id=1')).toBe('/chats');
     expect(resolveIncoming('/me?token=abc')).toBe('/me');
     expect(resolveIncoming('/whatever')).toBe('/');
   });

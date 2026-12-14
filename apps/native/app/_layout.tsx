@@ -140,6 +140,22 @@ function RootNavigator() {
           <Stack.Screen name="private-trips" />
           <Stack.Screen name="study-groups/new" />
           <Stack.Screen name="study-groups/[slug]/manage" />
+          <Stack.Screen name="gaming/groups/index" />
+          <Stack.Screen name="gaming/groups/[slug]" />
+          <Stack.Screen name="gaming/guilds/index" />
+          <Stack.Screen name="gaming/guilds/register" />
+          <Stack.Screen name="gaming/matches/[id]" />
+          <Stack.Screen name="gaming/match-finder" />
+          <Stack.Screen name="gaming/sessions/index" />
+          <Stack.Screen name="gaming/sessions/[slug]" />
+          <Stack.Screen name="gaming/tournaments/index" />
+          <Stack.Screen name="gaming/tournaments/new" />
+          <Stack.Screen name="gaming/tournaments/[slug]" />
+          <Stack.Screen name="gaming/leaderboards" />
+          <Stack.Screen name="gaming/competitions" />
+          <Stack.Screen name="gaming/games/index" />
+          <Stack.Screen name="gaming/me" />
+          <Stack.Screen name="suggest" />
         </Stack.Protected>
       </Stack>
     </View>

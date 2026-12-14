@@ -41,10 +41,8 @@ describe('Gaming Hub links', () => {
     expect(resolveIncoming('https://theenhakkore.com/experiences/gaming/games/free-fire')).toBe('/gaming/games/free-fire');
   });
 
-  it('keeps pages the app does not have yet on the website', () => {
-    const url = 'https://theenhakkore.com/experiences/gaming/guilds';
-    expect(resolveIncoming(url)).toBe(`/open?url=${encodeURIComponent(url)}`);
-    const t = 'https://theenhakkore.com/experiences/gaming/some-tournament';
-    expect(resolveIncoming(t)).toBe(`/open?url=${encodeURIComponent(t)}`);
+  it('opens guilds and tournaments in the app', () => {
+    expect(resolveIncoming('https://theenhakkore.com/experiences/gaming/guilds')).toBe('/gaming/guilds');
+    expect(resolveIncoming('https://theenhakkore.com/experiences/gaming/some-tournament')).toBe('/gaming/tournaments/some-tournament');
   });
 });
