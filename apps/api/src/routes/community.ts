@@ -19,7 +19,8 @@ import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
+import { locationShown } from '../services/social';
+import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -516,6 +517,9 @@ communityRouter.post(
       throw ApiError.unprocessable('This activity has already happened.');
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
+    // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
+    // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
+    await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'));
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -576,9 +580,12 @@ communityRouter.get(
   route(async (req, res) => {
     const rows = await prisma.activity.findMany({
       where: { organiserUserId: req.auth!.id },
-      include: { participants: { include: { user: { select: { id: true, name: true, avatarUrl: true, city: true, country: true } } }, orderBy: { createdAt: 'asc' } } },
+      include: { participants: { include: { user: { select: { id: true, name: true, avatarUrl: true, city: true, country: true, dateOfBirth: true, profileFields: true } } }, orderBy: { createdAt: 'asc' } } },
       orderBy: { startsAt: 'desc' },
     });
+    // Age safety: in a single-category activity the organiser sees only their own category; in an
+    // approved mixed-age one everyone they are responsible for. The city follows the member's choice.
+    const filters = new Map(await Promise.all(rows.map(async (row) => [row.id, await rosterFilter(req.auth!.id, await activityIsMixedAge(row))] as const)));
     const checkedIn = await prisma.pass.groupBy({ by: ['listingId'], where: { listingType: 'ACTIVITY', listingId: { in: rows.map((row) => row.id) }, status: 'CHECKED_IN' }, _count: { _all: true } });
     const attendance = new Map(checkedIn.map((row) => [row.listingId, row._count._all]));
     res.json(
@@ -587,7 +594,9 @@ communityRouter.get(
         verification: row.verification, chatEnabled: row.chatEnabled, checkedIn: attendance.get(row.id) ?? 0,
         // The team's note is shown to the organiser when it asks for changes.
         reviewNotes: row.status === 'CHANGES_REQUESTED' || row.status === 'REJECTED' ? row.reviewNotes : null,
-        participants: row.participants.map((p) => ({ ...p, user: { ...p.user, country: undefined } })),
+        participants: row.participants
+          .filter((p) => filters.get(row.id)!(p.user))
+          .map((p) => ({ ...p, user: { id: p.user.id, name: p.user.name, avatarUrl: p.user.avatarUrl, city: locationShown(p.user) ? p.user.city : null } })),
       })),
     );
   }),
@@ -600,6 +609,7 @@ communityRouter.post(
     const { status } = z.object({ status: z.enum(['APPROVED', 'DECLINED', 'WAITLIST']) }).parse(req.body);
     const participant = await prisma.activityParticipant.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!participant || participant.activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
+    if (status === 'APPROVED' && !(await spaceAdmits(await activitySpaceHost(participant.activity), participant.userId))) throw ApiError.notFound();
     const result = await decideParticipant(participant.id, status);
     if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', participant.activityId, participant.userId).catch(() => null);
     else await leaveSubjectChat('ACTIVITY', participant.activityId, participant.userId);
@@ -692,14 +702,6 @@ const MEMBER_FIELDS = { id: true, name: true, username: true, coverImage: true, 
  *    is only returned to the member themselves and to the team.
  * Everyone else gets the same 404 as for a profile that does not exist.
  */
-async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[] } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
-  if (viewer && viewer.id === target.id) return true;
-  const theirs = ageGroup(target.dateOfBirth);
-  if (theirs === 'UNKNOWN') return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || viewer.role === 'STAFF');
-  const mine = viewer ? ageGroup((await prisma.user.findUnique({ where: { id: viewer.id }, select: { dateOfBirth: true } }))?.dateOfBirth ?? null) : 'UNKNOWN';
-  return canPrivatelyInteract(mine, theirs);
-}
-
 communityRouter.get(
   '/members',
   requireAuth,

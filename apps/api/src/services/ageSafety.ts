@@ -24,6 +24,8 @@ import { prisma } from '../lib/prisma';
  */
 
 export type { AgeGroup };
+/** A viewer's category for list filtering: an age group, or PAUSED during the 14 days after a change of category. */
+export type ViewerGroup = AgeGroup | 'PAUSED';
 export { ageGroup, canPrivatelyInteract, inAgeCategoryCooldown };
 
 /** Members whose category changed after this moment are still in the discovery pause. */
@@ -88,8 +90,8 @@ export async function discoveryGroupOf(userId: string) {
  * only members with a valid date of birth. A viewer without one finds nobody
  * (routes refuse them first with knownGroup()).
  */
-export function discoverableWhere(viewer: AgeGroup, at = new Date()) {
-  if (viewer === 'UNKNOWN') return { id: { in: [] as string[] } };
+export function discoverableWhere(viewer: ViewerGroup, at = new Date()) {
+  if (viewer === 'UNKNOWN' || viewer === 'PAUSED') return { id: { in: [] as string[] } };
   return dobWhere(viewer, at);
 }
 
@@ -147,15 +149,22 @@ export async function userInAgeCooldown(userId: string) {
  * of birth are never shown an under-16 (they count as "not under 16").
  * ---------------------------------------------------------------------------------------- */
 
-/** The viewer's category for list filtering; signed-out visitors are UNKNOWN (never shown under-16s). */
-export async function viewerGroup(viewerId: string | null | undefined): Promise<AgeGroup> {
+/**
+ * The viewer's category for list filtering; signed-out visitors are UNKNOWN (never shown under-16s).
+ * A member inside the 14-day pause after a change of category is PAUSED: they are shown nobody but
+ * themselves in discovery-style lists and profiles until the pause ends (appearsTo / appearsToWhere /
+ * discoverableWhere all match no one for PAUSED; callers keep their own `id === viewer` exceptions).
+ */
+export async function viewerGroup(viewerId: string | null | undefined): Promise<ViewerGroup> {
   if (!viewerId) return 'UNKNOWN';
-  const me = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true } });
+  const me = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true, ageCategoryChangedAt: true } });
+  if (inAgeCategoryCooldown(me?.ageCategoryChangedAt)) return 'PAUSED';
   return ageGroup(me?.dateOfBirth ?? null);
 }
 
 /** Whether a member with this date of birth may appear, by name, to a viewer of this category. */
-export function appearsTo(viewer: AgeGroup, subjectDob: Date | string | null | undefined) {
+export function appearsTo(viewer: ViewerGroup, subjectDob: Date | string | null | undefined) {
+  if (viewer === 'PAUSED') return false;
   return canPrivatelyInteract(viewer, ageGroup(subjectDob ?? null));
 }
 
@@ -163,12 +172,166 @@ export function appearsTo(viewer: AgeGroup, subjectDob: Date | string | null | u
  * Prisma `where` on User matching appearsTo(viewer, user.dateOfBirth). Uses the `OR` key for
  * viewers who are not under 16: wrap it in `AND: [...]` next to any other `OR`.
  */
-export function appearsToWhere(viewer: AgeGroup, at = new Date()): Prisma.UserWhereInput {
+export function appearsToWhere(viewer: ViewerGroup, at = new Date()): Prisma.UserWhereInput {
+  if (viewer === 'PAUSED') return { id: { in: [] as string[] } };
   const minors = ageGroupDobRange('UNDER16', at);
   if (viewer === 'UNDER16') return { dateOfBirth: { not: null, gt: minors.bornAfter, lte: minors.bornOnOrBefore } };
   return { OR: [{ dateOfBirth: null }, { dateOfBirth: { lte: minors.bornAfter } }, { dateOfBirth: { gt: minors.bornOnOrBefore } }] };
 }
 
+/** Staff and the owner (any admin role or permission): may see members of every category in moderation views. */
+export function isStaffViewer(viewer: { role?: string | null; permissions?: string[] } | null | undefined) {
+  return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || viewer.role === 'STAFF');
+}
+
+/**
+ * Whether `viewer` may open `target`'s profile (by id or username). Never across categories, never
+ * a member without a valid date of birth (staff excepted), and never anyone but themselves while the
+ * viewer is inside the pause after a change of category. Refusals use the not-found response.
+ */
+export async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[] } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
+  if (viewer && viewer.id === target.id) return true;
+  const theirs = ageGroup(target.dateOfBirth);
+  if (theirs === 'UNKNOWN') return isStaffViewer(viewer);
+  const mine = await viewerGroup(viewer?.id);
+  return appearsTo(mine, target.dateOfBirth);
+}
+
 export async function assertCanDirectMessage(a: string, b: string) {
   if (!(await mayPrivatelyInteract(a, b))) throw ApiError.forbidden(MESSAGE_REFUSED);
+}
+
+/* ------------------------------------------------------------------------------------------
+ * Single-category member spaces (docs/nearby/AGE_SAFETY_POLICY.md, "Member-created spaces").
+ *
+ * Spaces any member can create and run themselves — gatherings, member-hosted activities, guilds,
+ * squads and teams, study groups, member-created groups and communities — belong to the host's
+ * category. Nobody from the other category can join, RSVP, ask or be invited (the refusal matches
+ * the one for a space that does not exist), and the host's rosters never list the other category.
+ *
+ * The policy's "approved mixed-age" spaces keep mixing ages:
+ *  - communities, groups and study groups with `official = true`, without a creator (seeded), or
+ *    created by a staff or owner account (role STAFF / ADMIN);
+ *  - activities with `source = 'ADMIN'` (created by the team), without an owner, or owned by a
+ *    staff account or by a verified organiser: an OrganiserApplication with status APPROVED and a
+ *    recorded identity check (identityCheckedAt), which the team sets after checking identity.
+ * There, the responsible organiser or managers may see every participant (location respecting the
+ * member's privacy choice), and ordinary participants still see only their own category.
+ * ---------------------------------------------------------------------------------------- */
+
+export async function isStaffAccount(userId: string | null | undefined) {
+  if (!userId) return false;
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+  return row?.role === 'STAFF' || row?.role === 'ADMIN';
+}
+
+/** A member the team approved as an organiser after checking their identity. */
+export async function isVerifiedOrganiser(userId: string | null | undefined) {
+  if (!userId) return false;
+  return (await prisma.organiserApplication.count({ where: { userId, status: 'APPROVED', identityCheckedAt: { not: null } } })) > 0;
+}
+
+/** Approved mixed-age community, group or study group: official, seeded, or created by staff. */
+export async function communityIsMixedAge(c: { official?: boolean | null; createdById?: string | null }) {
+  if (c.official || !c.createdById) return true;
+  return isStaffAccount(c.createdById);
+}
+
+/** Approved mixed-age activity: made by the team, or run by staff or a verified organiser. */
+export async function activityIsMixedAge(a: { source?: string | null; organiserUserId?: string | null; createdById?: string | null }) {
+  if (a.source === 'ADMIN') return true;
+  const owner = a.organiserUserId ?? a.createdById;
+  if (!owner) return true;
+  return (await isStaffAccount(owner)) || (await isVerifiedOrganiser(owner));
+}
+
+/**
+ * Whether `joinerId` may enter a single-category space hosted by `hostId`: same category (by the
+ * private-interaction rule), and neither of them inside the pause after a change of category.
+ * The joiner is told about their own pause (403 age_cooldown); everything else is `refuse()`.
+ */
+export async function assertSpaceAdmits(hostId: string | null | undefined, joinerId: string, refuse: () => Error = memberUnavailable) {
+  if (!hostId || hostId === joinerId) return;
+  const rows = await prisma.user.findMany({ where: { id: { in: [hostId, joinerId] } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const host = rows.find((r) => r.id === hostId);
+  const joiner = rows.find((r) => r.id === joinerId);
+  assertNoAgeCooldown(joiner?.ageCategoryChangedAt);
+  if (!host || inAgeCategoryCooldown(host.ageCategoryChangedAt)) throw refuse();
+  if (!canPrivatelyInteract(ageGroup(host.dateOfBirth ?? null), ageGroup(joiner?.dateOfBirth ?? null))) throw refuse();
+}
+
+/** Non-throwing assertSpaceAdmits (for filtering invitations and lists). */
+export async function spaceAdmits(hostId: string | null | undefined, joinerId: string) {
+  try {
+    await assertSpaceAdmits(hostId, joinerId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Prisma `where` on User for a roster this viewer may see: themselves, plus members appearsTo() allows. */
+export async function rosterWhere(viewerId: string | null | undefined): Promise<Prisma.UserWhereInput> {
+  const group = await viewerGroup(viewerId);
+  return viewerId ? { OR: [{ id: viewerId }, { AND: [appearsToWhere(group)] }] } : appearsToWhere(group);
+}
+
+/** The host whose category a member-hosted activity belongs to, or null for an approved mixed-age activity. */
+export async function activitySpaceHost(a: { source?: string | null; organiserUserId?: string | null; createdById?: string | null }) {
+  return (await activityIsMixedAge(a)) ? null : a.organiserUserId ?? a.createdById ?? null;
+}
+
+/** The creator whose category a member-created community, group or study group belongs to, or null when it is approved mixed-age. */
+export async function communitySpaceHost(c: { official?: boolean | null; createdById?: string | null }) {
+  return (await communityIsMixedAge(c)) ? null : c.createdById ?? null;
+}
+
+/**
+ * Who an organiser or manager may see on their own rosters (participants, requests, invitations,
+ * history). In an approved mixed-age space (`mixedAge`) everyone they are responsible for; in a
+ * single-category member space only members appearsTo() allows (themselves always).
+ */
+export async function rosterFilter(viewerId: string, mixedAge: boolean): Promise<(user: { id: string; dateOfBirth?: Date | null }) => boolean> {
+  if (mixedAge) return () => true;
+  const group = await viewerGroup(viewerId);
+  return (user) => user.id === viewerId || appearsTo(group, user.dateOfBirth ?? null);
+}
+
+/** Same category by the private-interaction rule (no pause check): for keeping a single-category space's existing members apart. */
+export async function sameCategory(hostId: string | null | undefined, userId: string) {
+  if (!hostId || hostId === userId) return true;
+  const [a, b] = await groupsOf(hostId, userId);
+  return canPrivatelyInteract(a, b);
+}
+
+/**
+ * Whether a chat's listing is an approved mixed-age space (services/ageSafety.ts): official or
+ * staff-created communities, team-made or verified-organiser activities, and the team's events and
+ * tournaments. Everything else (gatherings, guilds and teams, member-hosted activities, member-created
+ * groups, gaming sessions and invitations) is single-category: its organiser's category.
+ */
+export async function subjectMixedAge(subjectType: string, subjectId: string): Promise<boolean> {
+  if (subjectType === 'EVENT' || subjectType === 'TOURNAMENT') return true;
+  if (subjectType === 'ACTIVITY') {
+    const a = await prisma.activity.findUnique({ where: { id: subjectId }, select: { source: true, organiserUserId: true, createdById: true } });
+    return !!a && (await activityIsMixedAge(a));
+  }
+  if (subjectType === 'COMMUNITY') {
+    const c = await prisma.community.findUnique({ where: { id: subjectId }, select: { official: true, createdById: true } });
+    return !!c && (await communityIsMixedAge(c));
+  }
+  return false;
+}
+
+/** The member whose category a chat's single-category space belongs to (its host, owner or organiser), or null. */
+export async function subjectHostId(subjectType: string, subjectId: string): Promise<string | null> {
+  switch (subjectType) {
+    case 'GATHERING': return (await prisma.gathering.findUnique({ where: { id: subjectId }, select: { hostId: true } }))?.hostId ?? null;
+    case 'GAMING_GROUP': return (await prisma.gamingGroup.findUnique({ where: { id: subjectId }, select: { ownerId: true } }))?.ownerId ?? null;
+    case 'GAMING_SESSION': return (await prisma.gamingSession.findUnique({ where: { id: subjectId }, select: { organiserId: true } }))?.organiserId ?? null;
+    case 'GAME_INVITE': return (await prisma.gameInvite.findUnique({ where: { id: subjectId }, select: { requesterId: true } }))?.requesterId ?? null;
+    case 'ACTIVITY': { const a = await prisma.activity.findUnique({ where: { id: subjectId }, select: { organiserUserId: true, createdById: true } }); return a?.organiserUserId ?? a?.createdById ?? null; }
+    case 'COMMUNITY': return (await prisma.community.findUnique({ where: { id: subjectId }, select: { createdById: true } }))?.createdById ?? null;
+    default: return null;
+  }
 }

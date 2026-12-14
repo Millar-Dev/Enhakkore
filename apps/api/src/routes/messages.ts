@@ -9,7 +9,7 @@ import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
 import { notify } from '../services/notifications';
 import { areFriends, blockedEither, mutualFollow } from '../services/social';
-import { MESSAGE_REFUSED, ageGroup, canPrivatelyInteract, mayPrivatelyInteract } from '../services/ageSafety';
+import { MESSAGE_REFUSED, ageGroup, assertNoAgeCooldown, canPrivatelyInteract, inAgeCategoryCooldown, mayPrivatelyInteract, memberUnavailable } from '../services/ageSafety';
 import { isMinorGroup } from '@enhakkore/shared';
 
 /**
@@ -102,24 +102,32 @@ function view(message: MessageRow, viewerId: string, replies: Map<string, Messag
   };
 }
 
+/**
+ * Whether a new private conversation (or message request) may start. Every refusal that concerns the
+ * other member — missing, inactive, blocked, another age category, inside their pause, or no
+ * friendship or mutual follow — is the same not-found answer (memberUnavailable), so this route never
+ * reveals whether an id belongs to a member, or that member's age category. The UI explains the
+ * friends / follow-back rule itself (it shows "Message" only when /social/relationship says canMessage).
+ * Only the actor's own pause after a change of category is told to them (403 age_cooldown).
+ */
 async function canStart(meId: string, otherId: string) {
   const [me, other] = await Promise.all([
-    prisma.user.findUnique({ where: { id: meId }, select: { dateOfBirth: true } }),
-    prisma.user.findUnique({ where: { id: otherId }, select: { id: true, status: true, dateOfBirth: true } }),
+    prisma.user.findUnique({ where: { id: meId }, select: { dateOfBirth: true, ageCategoryChangedAt: true } }),
+    prisma.user.findUnique({ where: { id: otherId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true } }),
   ]);
-  if (!other || other.status !== 'ACTIVE') throw ApiError.notFound('That member is not available.');
-  if (await blockedEither(meId, otherId)) throw ApiError.notFound('That member is not available.');
+  assertNoAgeCooldown(me?.ageCategoryChangedAt);
+  if (!other || other.status !== 'ACTIVE') throw memberUnavailable();
+  if (await blockedEither(meId, otherId)) throw memberUnavailable();
   const mine = ageGroup(me?.dateOfBirth);
   const theirs = ageGroup(other.dateOfBirth);
-  // Age safety: never adult–minor, unknown–minor or across teen bands, even between friends.
-  if (!canPrivatelyInteract(mine, theirs)) throw ApiError.forbidden(MESSAGE_REFUSED);
+  // Age safety: never adult–minor, unknown–minor, even between friends; never with a member in their pause.
+  if (!canPrivatelyInteract(mine, theirs) || inAgeCategoryCooldown(other.ageCategoryChangedAt)) throw memberUnavailable();
   const friends = await areFriends(meId, otherId);
   if (friends) return { status: 'ACCEPTED' as const };
-  if (isMinorGroup(mine) || isMinorGroup(theirs)) {
-    throw ApiError.forbidden('Members under 16 can only message their friends. Send a friend request first.');
-  }
+  // Under-16s message only their friends.
+  if (isMinorGroup(mine) || isMinorGroup(theirs)) throw memberUnavailable();
   if (await mutualFollow(meId, otherId)) return { status: 'PENDING' as const };
-  throw ApiError.forbidden('You can message your friends, or members who follow you back. Follow them, or send a friend request.');
+  throw memberUnavailable();
 }
 
 /* ----------------------------------- Inbox ---------------------------------- */
@@ -219,7 +227,7 @@ messagesRouter.post(
     const directKey = pairKey(req.auth!.id, userId);
     const existing = await prisma.conversation.findUnique({ where: { directKey } });
     if (existing) {
-      if (await blockedEither(req.auth!.id, userId)) throw ApiError.notFound('That member is not available.');
+      if (await blockedEither(req.auth!.id, userId)) throw memberUnavailable();
       // Age safety: an existing chat the rules no longer allow opens read-only (history kept, nothing re-opened).
       if (!(await mayPrivatelyInteract(req.auth!.id, userId))) return res.json({ id: existing.id, readOnly: true });
       // A declined request can be re-sent after the rules allow it again.

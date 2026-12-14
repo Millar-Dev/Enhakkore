@@ -253,8 +253,12 @@ describe('M-8: gaming Nearby and friends’ distance', () => {
     await prisma.user.update({ where: { id: k2.id }, data: { approxLat: BASE.lat + 0.2 } });
     assert.equal(await distanceSeenBy(k1, k2), null);
     // Adult ↔ minor: never.
-    await prisma.connection.create({ data: { requesterId: a.id, addresseeId: k1.id, status: 'ACCEPTED', respondedAt: new Date() } });
-    assert.equal(await distanceSeenBy(a, k1), null);
+    const cross = await prisma.connection.create({ data: { requesterId: a.id, addresseeId: k1.id, status: 'ACCEPTED', respondedAt: new Date() } });
+    // r49: an adult–minor friendship is listed only as an unavailable member, never with a distance.
+    const row = ((await api.request('GET', '/social/friends', { token: a.token })).body.friends as { id: string; member: { id: string }; distance: string | null; unavailable?: boolean }[]).find((f) => f.id === cross.id)!;
+    assert.equal(row.unavailable, true);
+    assert.equal(row.member.id, '');
+    assert.equal(row.distance, null);
   });
 });
 

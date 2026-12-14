@@ -135,7 +135,10 @@ describe('Social & Nightlife: age restrictions and guest lists', () => {
     const kid2 = await member('x4l', 15);
     const adult = await member('x4a', 25);
     const slug = await gathering(host, '');
-    assert.equal((await rsvp(kid, slug)).status, 200);
+    // r49: a gathering is single-category, so an under-16 cannot RSVP to an adult's gathering; the row
+    // is written directly (as from before the rule) to check that guest lists still filter it.
+    assert.equal((await rsvp(kid, slug)).status, 404);
+    await prisma.gatheringRsvp.create({ data: { gatheringId: (await prisma.gathering.findUniqueOrThrow({ where: { slug } })).id, userId: kid.id, status: 'GOING' } });
     assert.equal((await rsvp(adult, slug)).status, 200);
     const names = async (token?: string) => ((await api.request('GET', `/public/xp/gatherings/${slug}`, { token })).body.guests as { username: string }[]).map((g) => g.username);
     assert.ok(!(await names()).includes(kid.username));

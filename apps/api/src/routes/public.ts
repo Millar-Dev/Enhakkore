@@ -30,6 +30,7 @@ import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
 import { appearsTo, viewerGroup } from '../services/ageSafety';
+import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
 const placeHasImage = () => ({ OR: [{ AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] }, ...(googleEnabled() ? [{ googlePhotoCount: { gt: 0 } }] : [])] });
@@ -414,10 +415,17 @@ publicRouter.get(
     const row = await prisma.place.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, include: GEO });
     if (!row) throw ApiError.notFound('That place is not listed.');
     const today = new Date();
+    // Reviewers: first name and picture; never an under-16 by name to a signed-out visitor or 16+
+    // member, hidden profiles anonymised, and the country only when their location setting allows it.
+    const reviewViewer = { id: req.auth?.id ?? null, group: await viewerGroup(req.auth?.id) };
+    const placeAuthor = (user: TravellerUser) => {
+      const badge = travellerBadgeFor(user, reviewViewer) ?? ANONYMOUS_TRAVELLER;
+      return { name: badge.id ? badge.name.split(' ')[0] : badge.name, avatarUrl: badge.avatarUrl, country: badge.country };
+    };
     const [reviews, deals, aggregate] = await Promise.all([
       prisma.placeReview.findMany({
         where: { placeId: row.id, status: 'PUBLISHED' },
-        include: { user: { select: { name: true, avatarUrl: true, country: true } } },
+        include: { user: { select: TRAVELLER_SELECT } },
         orderBy: { createdAt: 'desc' },
         take: 30,
       }),
@@ -447,7 +455,7 @@ publicRouter.get(
       photoCredits,
       // Ratings only from real, moderated member reviews; none means none.
       rating: aggregate._count._all > 0 ? { average: Math.round((aggregate._avg.rating ?? 0) * 10) / 10, count: aggregate._count._all } : null,
-      reviews: reviews.map((review) => ({ id: review.id, rating: review.rating, body: review.body, createdAt: review.createdAt, author: { name: review.user.name.split(' ')[0], avatarUrl: review.user.avatarUrl, country: review.user.country } })),
+      reviews: reviews.map((review) => ({ id: review.id, rating: review.rating, body: review.body, createdAt: review.createdAt, author: placeAuthor(review.user) })),
       deals: deals.map((deal) => toPublic(DEAL_RESOURCE, deal)),
     });
   }),

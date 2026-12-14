@@ -12,6 +12,7 @@ import { recordActivity } from '../services/activity';
 import { notifyMany, notifyStaff } from '../services/notifications';
 import { syncPassesForListing } from '../services/passes';
 import { organiserSections } from './hosting';
+import { activityIsMixedAge, rosterFilter } from '../services/ageSafety';
 
 /**
  * Host & Organise (Phase 2A): one dashboard for everything a member hosts,
@@ -27,6 +28,8 @@ export const hostRouter = Router();
 hostRouter.use(requireAuth);
 
 const limiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: env.isProduction ? 30 : 1000, standardHeaders: true, legacyHeaders: false, message: { error: { code: 'rate_limited', message: 'You have created a lot in the last hour. Please try again later.' } } });
+
+const USER = { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } as const;
 
 /** Activities owned by this member (organiser, or the account that created them). */
 async function ownActivity(id: string, userId: string) {
@@ -389,19 +392,23 @@ hostRouter.get(
       prisma.activitySession.findMany({
         where: { activityId: activity.id },
         orderBy: { startsAt: 'asc' },
-        include: { registrations: { where: { status: 'REGISTERED' }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } } } },
+        include: { registrations: { where: { status: 'REGISTERED' }, include: { user: { select: USER } } } },
       }),
-      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' } }),
+      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: USER } }, orderBy: { createdAt: 'asc' } }),
       prisma.pass.findMany({ where: { listingType: 'ACTIVITY', listingId: activity.id }, select: { userId: true, subjectType: true, subjectId: true, status: true, checkedInAt: true } }),
     ]);
     const checked = new Map(scans.filter((p) => p.status === 'CHECKED_IN').map((p) => [`${p.subjectType}:${p.subjectId}`, p.checkedInAt]));
+    // Age safety: a member-hosted activity is single-category, so its organiser sees only their own
+    // category; in an approved mixed-age activity they see everyone they are responsible for.
+    const sees = await rosterFilter(req.auth!.id, await activityIsMixedAge(activity));
+    const person = (u: { id: string; name: string; username: string | null; avatarUrl: string | null }) => ({ id: u.id, name: u.name, username: u.username, avatarUrl: u.avatarUrl });
     res.json({
       activity: { ...activity, repeatDays: parseList(activity.repeatDays), organiserPhone: undefined },
       sessions: sessions.map((s) => ({
         id: s.id, startsAt: s.startsAt, endsAt: s.endsAt, meetingPoint: s.meetingPoint, status: s.status, notice: s.notice, capacity: s.capacity ?? activity.capacity,
-        registered: s.registrations.map((r) => ({ id: r.id, attended: r.attended || checked.has(`SESSION_REGISTRATION:${r.id}`), user: r.user })),
+        registered: s.registrations.filter((r) => sees(r.user)).map((r) => ({ id: r.id, attended: r.attended || checked.has(`SESSION_REGISTRATION:${r.id}`), user: person(r.user) })),
       })),
-      participants: participants.map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, attendedAt: p.attendedAt, user: p.user })),
+      participants: participants.filter((p) => sees(p.user)).map((p) => ({ id: p.id, status: p.status, message: p.message, createdAt: p.createdAt, checkedInAt: checked.get(`ACTIVITY_PARTICIPANT:${p.id}`) ?? null, attendedAt: p.attendedAt, user: person(p.user) })),
     });
   }),
 );
@@ -467,14 +474,15 @@ hostRouter.get(
   route(async (req, res) => {
     const activity = await ownActivity(req.params.id, req.auth!.id);
     const [participants, registrations] = await Promise.all([
-      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: { name: true, username: true } } } }),
-      prisma.sessionRegistration.findMany({ where: { session: { activityId: activity.id } }, include: { user: { select: { name: true, username: true } }, session: { select: { startsAt: true, status: true } } } }),
+      prisma.activityParticipant.findMany({ where: { activityId: activity.id }, include: { user: { select: { id: true, name: true, username: true, dateOfBirth: true } } } }),
+      prisma.sessionRegistration.findMany({ where: { session: { activityId: activity.id } }, include: { user: { select: { id: true, name: true, username: true, dateOfBirth: true } }, session: { select: { startsAt: true, status: true } } } }),
     ]);
+    const sees = await rosterFilter(req.auth!.id, await activityIsMixedAge(activity));
     const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
     const rows = [
       ['Type', 'Name', 'Username', 'Session', 'Status', 'Attended', 'Joined'],
-      ...participants.map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', p.createdAt.toISOString().slice(0, 10)]),
-      ...registrations.map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', r.session.startsAt.toLocaleString('en-GB', { timeZone: activity.timezone || 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' }), r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', r.createdAt.toISOString().slice(0, 10)]),
+      ...participants.filter((p) => sees(p.user)).map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', p.createdAt.toISOString().slice(0, 10)]),
+      ...registrations.filter((r) => sees(r.user)).map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', r.session.startsAt.toLocaleString('en-GB', { timeZone: activity.timezone || 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' }), r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', r.createdAt.toISOString().slice(0, 10)]),
     ];
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${activity.slug}-participants.csv"`);

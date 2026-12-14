@@ -4,10 +4,10 @@ import { ApiError, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { MINIMUM_AGE, ageFrom, ageGroup } from '@enhakkore/shared';
+import { ageGroup } from '@enhakkore/shared';
 import { textContains } from '../../lib/search';
 import { NEARBY_DEFAULTS, nearbyConfig, saveNearbyConfig, withdraw, type NearbyConfig } from '../../services/nearby';
-import { writeDateOfBirth } from '../../services/dobCorrection';
+import { dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 
 /**
  * Admin → Platform settings → Enhakkore Nearby. Settings and counts only:
@@ -159,13 +159,13 @@ nearbyAdminRouter.put('/members/:userId/date-of-birth', route(async (req, res) =
   assertPermission(req, 'members.edit');
   if (req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can correct a date of birth.');
   const input = z.object({ dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), reason: z.string().trim().min(5).max(300) }).parse(req.body);
+  // The same rules as every other entry point (real date, 13 or over, under 100).
+  const problem = dobProblem(input.dateOfBirth);
+  if (problem) throw ApiError.badRequest(problem.startsWith('Enhakkore is for') ? problem : 'That date of birth is not valid.');
   const dob = new Date(`${input.dateOfBirth}T00:00:00.000Z`);
-  if (Number.isNaN(dob.getTime()) || dob > new Date()) throw ApiError.badRequest('That date of birth is not valid.');
-  const age = ageFrom(dob);
-  if (age === null || age > 120) throw ApiError.badRequest('That date of birth is not valid.');
   const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true } });
   if (!user) throw ApiError.notFound('That member does not exist.');
-  const result = await writeDateOfBirth(req, user.id, dob, `Date of birth corrected by the owner${age < MINIMUM_AGE ? ' — below the minimum age' : ''}: ${input.reason}`);
+  const result = await writeDateOfBirth(req, user.id, dob, `Date of birth corrected by the owner: ${input.reason}`);
   // Nearby is switched off in every case so the member re-joins in the right category.
   await prisma.nearbyPreference.updateMany({ where: { userId: user.id }, data: { status: 'OFF' } });
   await withdraw(user.id);

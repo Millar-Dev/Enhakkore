@@ -26,7 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
-import { INVITE_REFUSED, type AgeGroup, ageGroup, appearsTo, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
+import { INVITE_REFUSED, type AgeGroup, type ViewerGroup, ageGroup, appearsTo, assertSpaceAdmits, spaceAdmits, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -535,7 +535,7 @@ const sessionCard = (row: Awaited<ReturnType<typeof prisma.gamingSession.findMan
 });
 
 /** A session is shown to its organiser and players, and otherwise only to viewers of the organiser's age category. */
-function sessionVisibleTo(row: { organiserId: string; players: { userId: string }[] }, organiserDob: Date | null | undefined, viewer: AgeGroup, viewerId?: string) {
+function sessionVisibleTo(row: { organiserId: string; players: { userId: string }[] }, organiserDob: Date | null | undefined, viewer: ViewerGroup, viewerId?: string) {
   if (viewerId && (row.organiserId === viewerId || row.players.some((p) => p.userId === viewerId))) return true;
   return appearsTo(viewer, organiserDob);
 }
@@ -773,8 +773,14 @@ gamingPublic.get(
       const theirs = r.homeGuildId === group.id ? r.awayScore! : r.homeScore!;
       if (mine === theirs) record.draws++; else if (mine > theirs) record.wins++; else record.losses++;
     }
-    const invited = canInvite ? group.members.filter((m) => m.status === 'INVITED') : [];
-    const history = isLeader || canMembers ? await prisma.gamingMembershipEvent.findMany({ where: { groupId: group.id }, orderBy: { createdAt: 'desc' }, take: 30 }) : [];
+    // Age safety: guilds, squads and teams are single-category member spaces (the owner's category).
+    // Nobody — the people who run it included — is shown a member, request, invitation or history
+    // entry of the other category (rows from before a change of category, for example).
+    const shown = (userId: string | null | undefined) => !!userId && (userId === req.auth?.id || appearsTo(viewer, users.get(userId)?.dateOfBirth));
+    const invited = canInvite ? group.members.filter((m) => m.status === 'INVITED' && shown(m.userId)) : [];
+    const historyRows = isLeader || canMembers ? await prisma.gamingMembershipEvent.findMany({ where: { groupId: group.id }, orderBy: { createdAt: 'desc' }, take: 30 }) : [];
+    const historyAges = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(historyRows.flatMap((h) => [h.userId, h.byId].filter((x): x is string => !!x)))] } }, select: { id: true, dateOfBirth: true } })).map((u) => [u.id, u.dateOfBirth]));
+    const history = historyRows.filter((h) => h.userId === req.auth?.id || appearsTo(viewer, historyAges.get(h.userId)));
     const historyUsers = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(history.flatMap((h) => [h.userId, h.byId].filter((x): x is string => !!x)))] } }, select: { id: true, name: true, username: true } })).map((u) => [u.id, playerName(u)]));
     res.json({
       group: {
@@ -785,11 +791,11 @@ gamingPublic.get(
       },
       // Age safety: other members see only those who may appear to them by age; the people who run
       // the group (leader, member managers) see the whole roster to moderate it.
-      members: req.auth ? active.filter((m) => m.userId === req.auth!.id || isLeader || canMembers || appearsTo(viewer, users.get(m.userId)?.dateOfBirth)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
+      members: req.auth ? active.filter((m) => shown(m.userId)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
       invited: invited.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null })),
       inviteCode: canInvite ? group.inviteCode : null,
-      requests: canRequests ? group.members.filter((m) => m.status === 'PENDING').map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
-      history: history.map((h) => ({ action: h.action, member: historyUsers.get(h.userId) ?? 'Member', by: h.byId ? historyUsers.get(h.byId) ?? null : null, at: h.createdAt })),
+      requests: canRequests ? group.members.filter((m) => m.status === 'PENDING' && shown(m.userId)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
+      history: history.map((h) => ({ action: h.action, member: historyUsers.get(h.userId) ?? 'Member', by: h.byId && (h.byId === req.auth?.id || appearsTo(viewer, historyAges.get(h.byId))) ? historyUsers.get(h.byId) ?? null : null, at: h.createdAt })),
       viewer: req.auth ? { status: me?.status ?? null, role: me?.role ?? null, roleLabel: me?.status === 'ACTIVE' ? ROLE_LABEL(group, me.role) : null, canManage, isLeader, canRequests, canMembers, canCompete, canInvite, conversationId: conversation?.id ?? null } : null,
     });
   }),
@@ -818,6 +824,8 @@ gamingMember.post(
     const viaLink = !!invite && !!group.inviteCode && invite === group.inviteCode;
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', joined: true, chatId: await addToSubjectChat({ subjectType: 'GAMING_GROUP', subjectId: group.id }, group.name, req.auth!.id, true) });
+    // Age safety: single-category member space (the owner's category); refused like a group that does not exist.
+    await assertSpaceAdmits(group.ownerId, req.auth!.id, () => ApiError.notFound('Not found.'));
     if (existing?.status === 'REMOVED' && group.verification === 'VERIFIED') throw ApiError.forbidden('You were removed from this guild. Ask its Leader to invite you again.');
     const leaders = await prisma.gamingGroupMember.findMany({ where: { groupId: group.id, status: 'ACTIVE', role: { in: ['OWNER', 'CAPTAIN'] } }, select: { userId: true } });
     const link = `/experiences/gaming/groups/${group.slug}`;
@@ -896,6 +904,8 @@ gamingMember.post(
     // told about their own pause; the invited member's pause gets the not-found answer.
     await assertUserNotInAgeCooldown(req.auth!.id);
     if (await userInAgeCooldown(user.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
+    // The group belongs to its owner's category, whoever sends the invitation.
+    if (!(await spaceAdmits(group.ownerId, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: user.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', name: playerName(user) });
     if (existing?.status === 'INVITED') return res.json({ status: 'INVITED', name: playerName(user) });
@@ -981,6 +991,7 @@ gamingMember.post(
       await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { status: 'DECLINED' } });
     } else if (action === 'approve') {
       if (target.status !== 'PENDING') throw ApiError.conflict('This request has already been answered.');
+      if (!(await spaceAdmits(group.ownerId, target.userId))) throw ApiError.notFound();
       // Accepting someone already in another guild of this game moves them (they asked to join).
       const result = await activate(group, target.userId, { byId: req.auth!.id, allowTransfer: true, event: 'APPROVED', requirePending: true });
       await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `Welcome to ${group.name}`, body: result.transferredFrom ? `Your request was accepted. You moved from ${result.transferredFrom.name}.` : 'Your request was accepted. The guild chat is open.', link: result.chatId ? `/account/chats/${result.chatId}` : link });

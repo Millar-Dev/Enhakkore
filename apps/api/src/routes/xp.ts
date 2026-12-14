@@ -24,7 +24,7 @@ import { writeJsonSetting } from '../lib/json';
 import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
-import { ageGroup, appearsTo, appearsToWhere, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, viewerGroup } from '../services/ageSafety';
+import { ageGroup, appearsTo, appearsToWhere, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
 import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
@@ -586,7 +586,10 @@ xpMember.post(
     if (blocked) throw ApiError.forbidden('You cannot add this member.');
     // Age safety: adding someone without their consent puts both in one chat, which in a small group is
     // private contact. Only within the same age category; anyone else can join through the group's page.
-    if (!(await staffIn(req.auth, c)) && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.forbidden('You cannot add this member. Share the group link so they can join themselves.');
+    // Answered exactly like a username that does not exist, so it never reveals someone's age category.
+    if (!actorStaff && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.notFound('No member has that username.');
+    // A member-created group or community is single-category (its creator's): nobody from the other category is added, even by the team.
+    if (!(await spaceAdmits(await communitySpaceHost(c), person.id))) throw ApiError.notFound('No member has that username.');
     // Only the owner, an admin or the team can take back someone who was removed or declined (not a moderator).
     const canOverride = actorStaff || (me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role));
     const theirs = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: person.id } } });
@@ -621,11 +624,15 @@ xpMember.get(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
-    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
+    const teamView = await staffIn(req.auth, c);
+    if (!teamView && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
     // Community admins do not see the invisible owner; Enhakkore's team does.
-    const hiddenOwners = (await staffIn(req.auth, c)) ? new Set<string>() : await hiddenOwnerIds();
-    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
+    const hiddenOwners = teamView ? new Set<string>() : await hiddenOwnerIds();
+    // Age safety: managers of a member-created group see only their own category; managers of an
+    // approved mixed-age (official) community see everyone they are responsible for.
+    const sees = teamView ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(c));
+    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) && sees(r.user)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
   }),
 );
 
@@ -962,8 +969,9 @@ xpPublic.get(
   '/xp/gatherings/:slug',
   route(async (req, res) => {
     const { g, staff, isHost, rsvp, group, hostShown } = await loadGathering(req.params.slug, str(req.query.code), req.auth);
-    // Guests are filtered by the viewer's age category (the host and the team see everyone).
-    const guestAge = isHost || staff ? {} : appearsToWhere(group);
+    // Guests are filtered by the viewer's age category; a gathering is a single-category space, so
+    // the host too sees only their own category (the team sees everyone).
+    const guestAge = staff ? {} : appearsToWhere(group);
     const [counts, updates, category, guests] = await Promise.all([
       prisma.gatheringRsvp.groupBy({ by: ['status'], where: { gatheringId: g.id }, _count: true }),
       prisma.gatheringUpdate.findMany({ where: { gatheringId: g.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
@@ -1018,8 +1026,12 @@ xpMember.post(
     if (g.status !== 'PUBLISHED') throw ApiError.conflict(g.status === 'CANCELLED' ? 'This experience was cancelled.' : 'This experience is not open.');
     if ((g.endsAt ?? g.startsAt).getTime() < Date.now()) throw ApiError.conflict('This experience has already happened.');
     if (isHost) throw ApiError.badRequest('You are the host.');
-    // The host's age restriction is enforced: no Going or Maybe below the age, or without a valid date of birth.
+    // The host's age restriction is enforced first (it is shown on the page, so it reveals nothing): no Going or Maybe below the age, or without a valid date of birth.
     if (input.status !== 'NOT_GOING') await assertMeetsAgeRestriction(g.ageRestriction, req.auth!.id);
+    // Age safety: a gathering belongs to its host's age category (single-category member space).
+    // Nobody from the other category, and nobody inside the pause after a change of category, can
+    // answer Going or Maybe; the refusal matches a gathering that is not available.
+    if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'));
     let status: string = input.status;
     const result = await prisma.$transaction(async (tx) => {
       if (input.status === 'GOING') {
@@ -1063,7 +1075,9 @@ xpMember.get(
   '/xp/gatherings/:slug/guests',
   route(async (req, res) => {
     const g = await hostOrStaff(req.params.slug, req.auth!);
-    const rows = await prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' } });
+    // The host sees only guests of their own category (the team sees everyone).
+    const staffView = isStaff(req.auth, 'experiences') || isStaff(req.auth);
+    const rows = await prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, ...(staffView ? {} : { user: await rosterWhere(req.auth!.id) }) }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' } });
     res.json({ items: rows.map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, status: r.status })) });
   }),
 );
@@ -1075,6 +1089,7 @@ xpMember.post(
     const g = await hostOrStaff(req.params.slug, req.auth!);
     const row = await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.params.userId } } });
     if (!row || !['REQUESTED', 'WAITLIST'].includes(row.status)) throw ApiError.notFound('No request from that member.');
+    if (approve && !(await spaceAdmits(g.hostId, row.userId))) throw ApiError.notFound('No request from that member.');
     if (approve) await assertMeetsAgeRestriction(g.ageRestriction, row.userId).catch(() => { throw ApiError.conflict(`This member cannot be approved: the experience is for ages ${g.ageRestriction} only.`); });
     if (approve && g.capacity && (await prisma.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } })) >= g.capacity) throw ApiError.conflict('The experience is full.');
     await prisma.gatheringRsvp.update({ where: { id: row.id }, data: { status: approve ? 'GOING' : 'DECLINED' } });

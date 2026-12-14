@@ -5,7 +5,7 @@ import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { resolveUser, type AuthUser } from '../middleware/auth';
-import { mayPrivatelyInteract } from '../services/ageSafety';
+import { type ViewerGroup, ageGroup, appearsTo, inAgeCategoryCooldown, mayPrivatelyInteract } from '../services/ageSafety';
 import { blockedEither, blockedSet } from '../services/social';
 import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
 
@@ -289,10 +289,39 @@ export async function revalidateUserSockets(userId: string): Promise<void> {
 }
 
 /** Pushes an already-persisted message to everyone in the group. */
-export function broadcastMessage(conversationId: string, message: MessageDto) {
-  io?.to(room(conversationId)).emit('message:new', { conversationId, message });
+/**
+ * Age safety for live group-chat copies: viewers who may not see the author by name (another
+ * category, or inside their pause) get `anonymous` as the author instead, with no id or username.
+ * The author, the team (STAFF / ADMIN accounts) and `seesAllIds` (the organiser of an approved
+ * mixed-age space) get the full copy.
+ */
+export interface AuthorRedaction {
+  author: { id: string; dateOfBirth?: Date | null };
+  seesAllIds: string[];
+  anonymous: Record<string, unknown>;
+}
+
+export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
+  if (redact) void redactedBroadcast(conversationId, message, redact).catch((error) => console.error('[realtime] broadcast failed', error));
+  else io?.to(room(conversationId)).emit('message:new', { conversationId, message });
   // Group messages carry author.id; private messages carry authorId.
   void notifyInboxes(conversationId, message.author?.id ?? (message as { authorId?: string }).authorId ?? null);
+}
+
+async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction) {
+  if (!io) return;
+  const sockets = await io.in(room(conversationId)).fetchSockets();
+  const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
+  const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
+  const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;
+  const anonymous = { ...message, author: redact.anonymous, ...(reply ? { replyTo: { ...reply, author: (redact.anonymous as { name?: string }).name ?? 'Member' } } : {}) } as unknown as MessageDto;
+  for (const socket of sockets) {
+    const uid = socket.data.userId as string;
+    const viewer = viewers.get(uid);
+    const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
+    const full = uid === redact.author.id || redact.seesAllIds.includes(uid) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN' || appearsTo(group, redact.author.dateOfBirth ?? null);
+    socket.emit('message:new', { conversationId, message: full ? message : anonymous });
+  }
 }
 
 /**
