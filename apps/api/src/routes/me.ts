@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
 import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage } from '@enhakkore/shared';
-import { DOB_LOCKED_MESSAGE, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
+import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
@@ -109,12 +109,16 @@ meRouter.patch(
     // is refused (409 dob_locked) and the member sends a correction request for staff review
     // (POST /me/date-of-birth/correction). The age category always follows the saved date.
     let firstDob: Date | undefined;
+    let firstDobFrom: Date | null = null;
     if (input.dateOfBirth) {
       const current = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
       const dob = parseDob(input.dateOfBirth);
       if (dobIsLocked(current.dateOfBirth)) {
         if (dayOf(current.dateOfBirth) !== input.dateOfBirth) throw ApiError.conflict(DOB_LOCKED_MESSAGE, 'dob_locked');
-      } else firstDob = dob;
+      } else {
+        firstDob = dob;
+        firstDobFrom = current.dateOfBirth;
+      }
     }
     const user = await prisma.user.update({
       where: { id: req.auth!.id },
@@ -137,7 +141,12 @@ meRouter.patch(
       include: { organizer: { select: { id: true } } },
     });
     if (firstDob) {
-      await writeDateOfBirth(req, user.id, firstDob, 'Date of birth added by the member');
+      // Conditional on the date still being the one checked above (none or invalid): of concurrent
+      // first writes exactly one wins; the others get 409 dob_locked (or succeed as a no-op when the
+      // winner saved the same date).
+      await writeDateOfBirth(req, user.id, firstDob, 'Date of birth added by the member', { firstSetFrom: firstDobFrom }).catch((error) => {
+        if (!(error instanceof DobAlreadySaved)) throw error;
+      });
       return res.json(toPublicUser(await prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { organizer: { select: { id: true } } } })));
     }
     res.json(toPublicUser(user));
@@ -172,18 +181,23 @@ meRouter.post(
   '/date-of-birth/correction',
   route(async (req, res) => {
     const input = z.object({ dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth.'), reason: z.string().trim().min(10, 'Tell the team briefly why the saved date is wrong.').max(500) }).parse(req.body);
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, dateOfBirth: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, dateOfBirth: true, updatedAt: true } });
     if (!dobIsLocked(me.dateOfBirth)) throw ApiError.badRequest('You have no date of birth saved yet. Add it in your profile instead.');
     const requestedDob = parseDob(input.dateOfBirth);
     if (dayOf(me.dateOfBirth) === input.dateOfBirth) throw ApiError.badRequest('That is the date already saved.');
     const problem = await correctionLimitProblem(me.id);
     if (problem) throw ApiError.conflict(problem, 'correction_limit');
+    // One pending request at a time, even under concurrent sends. The member's own row is the lock
+    // token: the request is written first, then claimed with a conditional update on User.updatedAt
+    // (the value read above, before the limit check). Of the requests that read the same value exactly
+    // one claim succeeds; the others remove their row. A request that read the row after a claim also
+    // finds the winner's row in the limit check (it was written before the claim), so it is refused.
     const created = await prisma.dobCorrectionRequest.create({ data: { userId: me.id, currentDob: me.dateOfBirth!, requestedDob, reason: input.reason } });
-    // A second request racing this one: keep the oldest pending one only.
-    const pending = await prisma.dobCorrectionRequest.findMany({ where: { userId: me.id, status: 'PENDING' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
-    if (pending.length > 1 && pending[0]!.id !== created.id) {
+    const claimed = await prisma.user.updateMany({ where: { id: me.id, updatedAt: me.updatedAt }, data: { updatedAt: new Date(Math.max(Date.now(), me.updatedAt.getTime() + 1)) } });
+    if (claimed.count !== 1) {
       await prisma.dobCorrectionRequest.delete({ where: { id: created.id } });
-      throw ApiError.conflict('You already have a correction request waiting for review.', 'correction_limit');
+      const other = await prisma.dobCorrectionRequest.findFirst({ where: { userId: me.id, status: 'PENDING' }, select: { id: true } });
+      throw other ? ApiError.conflict('You already have a correction request waiting for review.', 'correction_limit') : ApiError.conflict('Your profile changed at the same time. Try again.', 'dob_conflict');
     }
     const before = ageGroup(me.dateOfBirth);
     const after = ageGroup(requestedDob);

@@ -38,6 +38,13 @@ export function dobIsLocked(current: Date | null | undefined) {
   return ageGroup(current ?? null) !== 'UNKNOWN';
 }
 
+/** A member's first-date write that lost: 409 dob_locked, unless the winning write saved this very date. */
+export class DobAlreadySaved extends Error {}
+function dobLockedOrSame(current: Date | null, dob: Date) {
+  if (current && dobIsLocked(current) && dayOf(current) === dayOf(dob)) return new DobAlreadySaved();
+  return ApiError.conflict(DOB_LOCKED_MESSAGE, 'dob_locked');
+}
+
 export const DOB_LOCKED_MESSAGE = 'Your date of birth is already saved. To correct it, send a correction request from your profile; the safety team reviews it.';
 
 /**
@@ -82,8 +89,17 @@ export async function applyCategoryChange(userId: string, after: AgeGroup, at = 
  * Writes a new date of birth (staff paths only, or a member's first one) and,
  * when the category changes, applies every consequence above. Returns what changed.
  */
-export async function writeDateOfBirth(req: Request | null, userId: string, dob: Date, summary: string) {
+export async function writeDateOfBirth(req: Request | null, userId: string, dob: Date, summary: string, opts: { firstSetFrom?: Date | null } = {}) {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, dateOfBirth: true, profileVisibility: true } });
+  // The member's own first date of birth: only while the value they were checked against (none, or
+  // an invalid one) is still the one on file. A concurrent first write that already won makes every
+  // other one a locked-date refusal, never an unreviewed change of category.
+  const memberFirstSet = 'firstSetFrom' in opts;
+  if (memberFirstSet) {
+    const expected = opts.firstSetFrom ?? null;
+    if (dobIsLocked(expected) || (user.dateOfBirth?.getTime() ?? null) !== (expected?.getTime() ?? null)) throw dobLockedOrSame(user.dateOfBirth, dob);
+    user.dateOfBirth = expected;
+  }
   const before = ageGroup(user.dateOfBirth);
   const after = ageGroup(dob);
   const changed = before !== 'UNKNOWN' && before !== after;
@@ -98,7 +114,10 @@ export async function writeDateOfBirth(req: Request | null, userId: string, dob:
       ...(becomesUnder16 ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}),
     },
   });
-  if (written.count !== 1) throw ApiError.conflict('The date of birth was changed at the same time. Reload and try again.', 'dob_conflict');
+  if (written.count !== 1) {
+    if (memberFirstSet) throw dobLockedOrSame((await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } }))?.dateOfBirth ?? null, dob);
+    throw ApiError.conflict('The date of birth was changed at the same time. Reload and try again.', 'dob_conflict');
+  }
   let effects = { friendRequestsCancelled: 0, messageRequestsCancelled: 0 };
   if (changed) effects = await applyCategoryChange(userId, after, now);
   await audit(req, {

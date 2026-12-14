@@ -101,7 +101,8 @@ describe('a change of category is never applied directly', () => {
     assert.equal(ageGroup(await dobOf(adult)), 'SIXTEEN_PLUS');
     assert.equal((await finds(adult, minor)).found, false);
     assert.equal((await finds(adult, otherAdult)).found, true);
-    assert.equal((await api.request('POST', '/social/friends', { token: adult.token, body: { userId: minor.id } })).status, 403);
+    // Round 48: a cross-category request gets the same 404 as a missing member (no age oracle).
+    assert.equal((await api.request('POST', '/social/friends', { token: adult.token, body: { userId: minor.id } })).status, 404);
     const status = await api.request('GET', '/me/date-of-birth', { token: adult.token });
     assert.equal(status.body.request.status, 'PENDING');
     assert.equal(status.body.ageCategory, 'SIXTEEN_PLUS');
@@ -245,7 +246,8 @@ describe('staff review', () => {
     const fr = await api.request('POST', '/social/friends', { token: a.token, body: { userId: minorPeer.id } });
     assert.equal(fr.status, 403);
     assert.equal(fr.body.error.code, 'age_cooldown');
-    assert.equal((await api.request('POST', '/social/friends', { token: minorPeer.token, body: { userId: a.id } })).status, 403);
+    // The other member's pause is never revealed: the same 404 as a missing member (round 48).
+    assert.equal((await api.request('POST', '/social/friends', { token: minorPeer.token, body: { userId: a.id } })).status, 404);
     assert.equal((await api.request('PUT', '/social/me', { token: a.token, body: { nearbyGaming: true } })).body.error?.code, 'age_cooldown');
     assert.equal((await api.request('GET', '/gaming/nearby?tab=players', { token: a.token })).body.needs, 'age_cooldown');
     await prisma.user.update({ where: { id: a.id }, data: { profileVisibility: 'MEMBERS' } });

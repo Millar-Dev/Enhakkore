@@ -13,7 +13,7 @@ import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
-import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
+import { ageGroup, appearsToWhere, canPrivatelyInteract, viewerGroup } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -551,8 +551,11 @@ groupChatsRouter.get(
     // Someone who blocked the viewer, or whom the viewer blocked, is left out of the list (still counted).
     const blocks = await prisma.block.findMany({ where: { OR: [{ blockerId: req.auth!.id }, { blockedId: req.auth!.id }] }, select: { blockerId: true, blockedId: true } });
     const hidden = new Set(blocks.map((b) => (b.blockerId === req.auth!.id ? b.blockedId : b.blockerId)));
+    const viewerAge = await viewerGroup(req.auth!.id);
     const [users, chatRows] = await Promise.all([
-      prisma.user.findMany({ where: { id: { in: userIds.filter((id) => !hidden.has(id)).slice(0, 300) } }, select: { id: true, name: true, username: true, avatarUrl: true, role: true } }),
+      // Age safety: participants who run the activity or event (organiser, team) see everyone; other
+      // participants see only those who may appear to them by age, and never hidden profiles.
+      prisma.user.findMany({ where: { id: { in: userIds.filter((id) => !hidden.has(id)).slice(0, 300) }, ...(runs ? {} : { OR: [{ id: req.auth!.id }, { AND: [appearsToWhere(viewerAge)], profileVisibility: { not: 'HIDDEN' } }] }) }, select: { id: true, name: true, username: true, avatarUrl: true, role: true } }),
       conversation ? prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { in: userIds } }, select: { userId: true, role: true, bannedAt: true, silencedUntil: true } }) : Promise.resolve([]),
     ]);
     const chatOf = new Map(chatRows.map((r) => [r.userId, r]));

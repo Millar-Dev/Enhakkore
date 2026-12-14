@@ -26,7 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
-import { INVITE_REFUSED, ageGroup, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, mayPrivatelyInteract } from '../services/ageSafety';
+import { INVITE_REFUSED, type AgeGroup, ageGroup, appearsTo, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -534,6 +534,12 @@ const sessionCard = (row: Awaited<ReturnType<typeof prisma.gamingSession.findMan
   joinedByMe: viewerId ? row.players.some((p) => p.userId === viewerId) : false,
 });
 
+/** A session is shown to its organiser and players, and otherwise only to viewers of the organiser's age category. */
+function sessionVisibleTo(row: { organiserId: string; players: { userId: string }[] }, organiserDob: Date | null | undefined, viewer: AgeGroup, viewerId?: string) {
+  if (viewerId && (row.organiserId === viewerId || row.players.some((p) => p.userId === viewerId))) return true;
+  return appearsTo(viewer, organiserDob);
+}
+
 gamingMember.post(
   '/sessions',
   requireAuth,
@@ -563,8 +569,12 @@ gamingPublic.get(
       orderBy: { startsAt: 'asc' },
       take: 80,
     });
-    const organisers = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.organiserId) } }, select: { id: true, name: true, username: true } })).map((u) => [u.id, u]));
-    res.json({ items: rows.map((row) => sessionCard(row, organisers.get(row.organiserId), req.auth?.id)) });
+    const organisers = new Map((await prisma.user.findMany({ where: { id: { in: rows.map((r) => r.organiserId) } }, select: { id: true, name: true, username: true, dateOfBirth: true } })).map((u) => [u.id, u]));
+    // Age safety: a session belongs to its organiser's age category. It is listed only to viewers of
+    // that category (signed-out visitors count as not under 16), plus its own organiser and players.
+    const viewer = await viewerGroup(req.auth?.id);
+    const listed = rows.filter((row) => sessionVisibleTo(row, organisers.get(row.organiserId)?.dateOfBirth, viewer, req.auth?.id));
+    res.json({ items: listed.map((row) => sessionCard(row, organisers.get(row.organiserId), req.auth?.id)) });
   }),
 );
 
@@ -573,9 +583,18 @@ gamingPublic.get(
   route(async (req, res) => {
     const row = await prisma.gamingSession.findUnique({ where: { slug: req.params.slug }, include: { players: { select: { userId: true } } } });
     if (!row || row.status === 'HIDDEN') throw ApiError.notFound('That session is not available.');
-    const organiser = await prisma.user.findUnique({ where: { id: row.organiserId }, select: { name: true, username: true } });
-    const players = await prisma.user.findMany({ where: { id: { in: row.players.map((p) => p.userId) } }, select: { name: true, username: true } });
-    res.json({ session: sessionCard(row, organiser, req.auth?.id), players: req.auth ? players.map(playerName) : [] });
+    const organiser = await prisma.user.findUnique({ where: { id: row.organiserId }, select: { name: true, username: true, dateOfBirth: true } });
+    const viewer = await viewerGroup(req.auth?.id);
+    const players = await prisma.user.findMany({ where: { id: { in: row.players.map((p) => p.userId) } }, select: { id: true, name: true, username: true, dateOfBirth: true } });
+    // Players are named only to signed-in viewers, and only those who may appear to them by age.
+    const named = req.auth ? players.filter((p) => p.id === req.auth!.id || appearsTo(viewer, p.dateOfBirth)).map(playerName) : [];
+    if (!sessionVisibleTo(row, organiser?.dateOfBirth, viewer, req.auth?.id)) {
+      // A session of the other age category: nothing that identifies the organiser, the players or
+      // where it happens, and it cannot be joined (POST /join refuses it).
+      const card = sessionCard(row, null, req.auth?.id);
+      return res.json({ session: { ...card, location: null, onlinePlatform: null, description: null, restricted: true }, players: named });
+    }
+    res.json({ session: sessionCard(row, organiser, req.auth?.id), players: named });
   }),
 );
 
@@ -586,8 +605,11 @@ gamingMember.post(
     const row = await prisma.gamingSession.findUnique({ where: { slug: req.params.slug }, include: { _count: { select: { players: true } } } });
     if (!row || row.status !== 'OPEN') throw ApiError.conflict('This session is not open.');
     if ((await blockedSet(req.auth!.id)).has(row.organiserId)) throw ApiError.notFound('That session is not available.');
-    // Age safety: a two-player session is effectively a private chat, so only within the same age category.
-    if (row.capacity <= 2 && !(await mayPrivatelyInteract(req.auth!.id, row.organiserId))) throw ApiError.notFound('That session is not available.');
+    // Age safety: a session belongs to its organiser's age category, at any size. A member of the
+    // other category cannot join (same answer as a session that does not exist), nor during the
+    // 14-day pause after a change of their own category.
+    if (!(await mayPrivatelyInteract(req.auth!.id, row.organiserId))) throw ApiError.notFound('That session is not available.');
+    await assertUserNotInAgeCooldown(req.auth!.id);
     try {
       await prisma.gamingSessionPlayer.create({ data: { sessionId: row.id, userId: req.auth!.id } });
     } catch (error) {
@@ -732,12 +754,13 @@ gamingPublic.get(
     });
     if (!group) throw ApiError.notFound('Not found.');
     const active = group.members.filter((m) => m.status === 'ACTIVE');
-    const users = new Map((await prisma.user.findMany({ where: { id: { in: group.members.map((m) => m.userId) } }, select: { id: true, name: true, username: true, avatarUrl: true } })).map((u) => [u.id, u]));
+    const users = new Map((await prisma.user.findMany({ where: { id: { in: group.members.map((m) => m.userId) } }, select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } })).map((u) => [u.id, u]));
     const me = req.auth ? group.members.find((m) => m.userId === req.auth!.id) : null;
     const [isLeader, canRequests, canMembers, canCompete, canInvite] = req.auth
       ? await Promise.all((['LEADER', 'REQUESTS', 'MEMBERS', 'COMPETITIONS', 'INVITE'] as const).map(async (p) => !!(await authority(group, req.auth!.id, p))))
       : [false, false, false, false, false];
     const canManage = canRequests || canMembers || isLeader;
+    const viewer = await viewerGroup(req.auth?.id);
     const conversation = me?.status === 'ACTIVE' ? await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GAMING_GROUP', subjectId: group.id } } }) : null;
     const verified = group.verification === 'VERIFIED';
     const modes = parseObjects<{ key: string; label: string }>(group.gameRef?.gameConfig?.modes);
@@ -760,7 +783,9 @@ gamingPublic.get(
         modes: parseList(group.modes).map((k) => modes.find((m) => m.key === k) ?? { key: k, label: k }), gameModes: modes,
         country: country?.name ?? null, city: group.city, foundedOn: group.foundedOn, recruiting: group.recruiting, record, memberCount: active.length,
       },
-      members: req.auth ? active.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
+      // Age safety: other members see only those who may appear to them by age; the people who run
+      // the group (leader, member managers) see the whole roster to moderate it.
+      members: req.auth ? active.filter((m) => m.userId === req.auth!.id || isLeader || canMembers || appearsTo(viewer, users.get(m.userId)?.dateOfBirth)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
       invited: invited.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null })),
       inviteCode: canInvite ? group.inviteCode : null,
       requests: canRequests ? group.members.filter((m) => m.status === 'PENDING').map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
@@ -867,6 +892,10 @@ gamingMember.post(
     if (mine.has(user.id) || theirs.has(req.auth!.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     // Age safety: a named invitation (and a small team chat) only within the same age category.
     if (!(await mayPrivatelyInteract(req.auth!.id, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
+    // The 14-day pause after a change of age category covers named invitations too: the inviter is
+    // told about their own pause; the invited member's pause gets the not-found answer.
+    await assertUserNotInAgeCooldown(req.auth!.id);
+    if (await userInAgeCooldown(user.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: user.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', name: playerName(user) });
     if (existing?.status === 'INVITED') return res.json({ status: 'INVITED', name: playerName(user) });
@@ -1080,14 +1109,16 @@ gamingMember.post(
         .slice(0, 50)
         .map((c) => c.id);
     } else if (input.kind === 'FRIENDS') {
+      // The 14-day pause after a change of age category covers personal invitations too.
+      await assertUserNotInAgeCooldown(me.id);
       const friends = await friendIds(me.id);
       recipients = input.friendIds?.length ? input.friendIds.filter((id) => friends.includes(id)) : friends;
       // Age safety: a friend invitation opens a small private chat, so it only goes to
       // friends this member may talk to privately (never adult–minor or across teen bands).
       if (recipients.length) {
         const mine = ageGroup(me.dateOfBirth);
-        const rows = await prisma.user.findMany({ where: { id: { in: recipients } }, select: { id: true, dateOfBirth: true } });
-        const allowed = new Set(rows.filter((r) => canPrivatelyInteract(mine, ageGroup(r.dateOfBirth))).map((r) => r.id));
+        const rows = await prisma.user.findMany({ where: { id: { in: recipients } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+        const allowed = new Set(rows.filter((r) => canPrivatelyInteract(mine, ageGroup(r.dateOfBirth)) && !inAgeCategoryCooldown(r.ageCategoryChangedAt)).map((r) => r.id));
         recipients = recipients.filter((id) => allowed.has(id));
       }
       if (recipients.length === 0) throw ApiError.badRequest('You have no friends to invite yet. Try Nearby Players or an outside link.');
@@ -1148,8 +1179,11 @@ async function expireIfDue(invite: { id: string; status: string; expiresAt: Date
 
 async function inviteView(invite: Awaited<ReturnType<typeof prisma.gameInvite.findUniqueOrThrow>>, viewerId: string | null) {
   const status = await expireIfDue(invite);
-  const requester = await prisma.user.findUnique({ where: { id: invite.requesterId }, select: { id: true, name: true, username: true, avatarUrl: true } });
+  const requester = await prisma.user.findUnique({ where: { id: invite.requesterId }, select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } });
   const isRequester = viewerId === invite.requesterId;
+  // Age safety: a forwarded invitation link never names a requester of the other age category
+  // (signed-out visitors count as not under 16); accepting it is refused anyway.
+  const requesterShown = !!requester && (isRequester || appearsTo(await viewerGroup(viewerId), requester.dateOfBirth));
   const mine = viewerId ? await prisma.gameInviteResponse.findUnique({ where: { inviteId_userId: { inviteId: invite.id, userId: viewerId } } }) : null;
   // Accepted players are shown to the requester and to the other accepted players. Declines are never shown.
   const accepted = isRequester || mine?.status === 'ACCEPTED'
@@ -1168,7 +1202,7 @@ async function inviteView(invite: Awaited<ReturnType<typeof prisma.gameInvite.fi
     slotsRemaining: invite.slotsRemaining,
     expiresAt: invite.expiresAt,
     status,
-    requester: requester ? { id: requester.id, name: playerName(requester), avatarUrl: requester.avatarUrl } : null,
+    requester: requester && requesterShown ? { id: requester.id, name: playerName(requester), avatarUrl: requester.avatarUrl } : null,
     isRequester,
     myResponse: mine?.status ?? null,
     accepted: acceptedUsers.map((u) => ({ id: u.id, name: playerName(u), avatarUrl: u.avatarUrl })),
@@ -1245,6 +1279,8 @@ gamingMember.post(
     // Age safety: accepting joins a small private chat, so only within the same age category
     // (this also stops a forwarded outside link from bypassing the rule).
     if (!(await mayPrivatelyInteract(req.auth!.id, invite.requesterId))) throw ApiError.forbidden(INVITE_REFUSED);
+    // Nor during the 14-day pause after a change of the member's own age category.
+    await assertUserNotInAgeCooldown(req.auth!.id);
     const existing = await prisma.gameInviteResponse.findUnique({ where: { inviteId_userId: { inviteId: invite.id, userId: req.auth!.id } } });
     if (existing?.status === 'ACCEPTED') return res.json({ accepted: true, conversationId: invite.conversationId });
     if (existing) await prisma.gameInviteResponse.delete({ where: { id: existing.id } });
