@@ -419,6 +419,21 @@ communityRouter.post(
     if (!ticket) throw ApiError.badRequest('Choose a ticket.');
 
     const registration = await prisma.$transaction(async (tx) => {
+      // Lock the event row first, so registrations for one event run one at a
+      // time and the event-wide capacity check below cannot be raced.
+      await tx.event.update({ where: { id: event.id }, data: { updatedAt: new Date() } });
+      // A paid ticket is held unpaid until the team checks the money. One
+      // unpaid hold per person (account, or phone for a guest) per event, so
+      // nobody can sit on the whole event without paying.
+      if (ticket.price > 0) {
+        const holding = await tx.eventRegistration.findFirst({
+          where: { eventId: event.id, status: 'PENDING_PAYMENT', OR: [...(req.auth ? [{ userId: req.auth.id }] : []), { phone: input.phone }] },
+          select: { reference: true },
+        });
+        if (holding) {
+          throw ApiError.conflict(`You already have tickets waiting for payment (${holding.reference}). Pay for those, or ask us to change them.`, 'pending_hold');
+        }
+      }
       if (ticket.capacity !== null) {
         const claimed = await tx.eventTicket.updateMany({
           where: { id: ticket.id, sold: { lte: ticket.capacity - input.quantity } },

@@ -275,24 +275,51 @@ tripPaymentsAdmin.post(
     if (!receipt) throw ApiError.notFound('Receipt not found.');
     if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status)) throw ApiError.unprocessable(`This receipt was already ${receipt.status.toLowerCase()}.`);
     if (input.action === 'reject' && !input.note) throw ApiError.badRequest('Give a reason — the traveller sees it.');
+    // Maker-checker: nobody decides on money they paid themselves.
+    if (receipt.userId === req.auth!.id || receipt.booking.userId === req.auth!.id) {
+      throw ApiError.forbidden('You cannot verify a payment on your own booking. Ask another member of the team.');
+    }
     const booking = receipt.booking;
     const link = `/account/applications/${booking.reference}`;
+    const OPEN_RECEIPT = { in: ['SUBMITTED', 'UNDER_VERIFICATION'] };
+    const alreadyDecided = () =>
+      new ApiError(409, 'Someone has already decided this receipt. Refresh to see its current status.', 'already_decided');
 
     if (input.action === 'verify') {
-      await prisma.$transaction([
-        prisma.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } }),
-        prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } }),
-      ]);
+      await prisma.$transaction(async (tx) => {
+        const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } });
+        if (moved.count === 0) throw alreadyDecided();
+        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } });
+      });
     } else if (input.action === 'reject') {
-      await prisma.$transaction([
-        prisma.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } }),
-        prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } }),
-      ]);
+      await prisma.$transaction(async (tx) => {
+        const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } });
+        if (moved.count === 0) throw alreadyDecided();
+        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } });
+      });
       await notify({ userId: booking.userId, type: 'PAYMENT_FAILED', title: `Payment not verified · ${booking.trip.title}`, body: input.note!, link });
     } else {
       if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed.');
       const amount = input.amount ?? receipt.amount;
+      const receiptTag = `Receipt ${receipt.reference}`;
       await prisma.$transaction(async (tx) => {
+        // The receipt moves to APPROVED exactly once. A double click or two
+        // staff approving at the same moment: the second finds nothing to
+        // move and records no second payment, ledger line or paid amount.
+        const moved = await tx.paymentReceipt.updateMany({
+          where: { id: receipt.id, status: OPEN_RECEIPT },
+          data: { status: 'APPROVED', amount, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() },
+        });
+        if (moved.count === 0) throw alreadyDecided();
+        // Belt and braces: one manual payment per receipt, ever.
+        const duplicate = await tx.payment.findFirst({ where: { bookingId: booking.id, provider: 'manual', note: { startsWith: receiptTag } } });
+        if (duplicate) throw alreadyDecided();
+        // The booking must still be open at the moment the money is recorded.
+        const open = await tx.booking.updateMany({
+          where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] } },
+          data: { amountPaid: { increment: amount }, paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() },
+        });
+        if (open.count === 0) throw ApiError.unprocessable('This booking is closed.');
         const payment = await tx.payment.create({
           data: {
             bookingId: booking.id,
@@ -305,11 +332,9 @@ tripPaymentsAdmin.post(
             simulated: false,
             settledAt: new Date(),
             recordedById: req.auth!.id,
-            note: `Receipt ${receipt.reference}${input.note ? ` · ${input.note}` : ''}`,
+            note: `${receiptTag}${input.note ? ` · ${input.note}` : ''}`,
           },
         });
-        await tx.booking.update({ where: { id: booking.id }, data: { amountPaid: { increment: amount }, paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() } });
-        await tx.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'APPROVED', amount, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() } });
         await ledgerIncome(tx, {
           amount,
           currency: booking.currency,
