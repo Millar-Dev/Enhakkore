@@ -79,7 +79,8 @@ describe('My Account never opens the website', () => {
     expect(appPathFor('https://www.theenhakkore.com/activities/run#top')).toBe('/activities/run');
     expect(appPathFor('/account/payments')).toBe('/account/payments');
     expect(appPathFor('/account/host/activities/ck9')).toBe('/account/hosting/activity/ck9');
-    expect(appPathFor('/account/host/activities/..')).toBeNull();
+    // `..` is resolved by the URL parser to the parent page (the dashboard), never to a listing.
+    expect(appPathFor('/account/host/activities/..')).toBe('/account/hosting');
     expect(appPathFor('/faq')).toBe('/account/help');
     expect(appPathFor('/destinations/tanzania')).toBeNull();
     expect(appPathFor('https://evil.example/events/x')).toBeNull();

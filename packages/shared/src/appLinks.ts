@@ -66,10 +66,27 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/nia', app: '/nia' },
   { web: '/host', app: '/host' },
   { web: '/voting/:slug', app: '/voting/:slug' },
+  // My Account screens in the app.
+  { web: '/account/payments', app: '/account/payments' },
+  { web: '/account/saved', app: '/account/saved' },
+  { web: '/account/experiences', app: '/account/experiences' },
+  { web: '/account/hosting', app: '/account/hosting' },
+  { web: '/account/host', app: '/account/hosting' },
+  { web: '/account/host/new', app: '/host' },
+  { web: '/account/host/activities/:id', app: '/account/hosting/activity/:id' },
+  { web: '/faq', app: '/account/help' },
+  { web: '/contact', app: '/account/help' },
+  // Listing screens in the app.
+  { web: '/experiences/study-groups/new', app: '/study-groups/new' },
+  { web: '/private-trips', app: '/private-trips' },
+  { web: '/account/messages', app: '/chats' },
+  { web: '/account/chats', app: '/chats' },
+  { web: '/account/gaming', app: '/gaming' },
+  { web: '/discovery', app: '/' },
 ];
 
 /** Never claimed by the app, even if a rule above would match. */
-export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/payments', '/account/chats/open', '/donate', '/.well-known'] as const;
+export const WEB_ONLY_PREFIXES = ['/admin', '/signin', '/join', '/forgot-password', '/reset-password', '/account/chats/open', '/donate', '/.well-known'] as const;
 
 /** Slugs, ids and usernames only: no encoded characters, no `.` or `..`. */
 const SEGMENT = /^(?!\.{1,2}$)[A-Za-z0-9._~-]{1,120}$/;
