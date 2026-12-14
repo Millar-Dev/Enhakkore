@@ -8,6 +8,8 @@ import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY
 import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
+import { isPrivateIp } from '../lib/urlGuard';
+import net from 'node:net';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
@@ -374,7 +376,28 @@ meRouter.get(
 meRouter.post(
   '/push/subscribe',
   route(async (req, res) => {
-    const input = z.object({ endpoint: z.string().url().max(1000), keys: z.object({ p256dh: z.string().min(10).max(300), auth: z.string().min(4).max(100) }) }).parse(req.body);
+    const input = z
+      .object({
+        // Web-push endpoints are always https to a public push service. Refuse
+        // non-https and any endpoint that literally points at a private/loopback
+        // address, so a stored subscription cannot turn the sender into an SSRF.
+        endpoint: z
+          .string()
+          .url()
+          .max(1000)
+          .refine((raw) => {
+            try {
+              const u = new URL(raw);
+              if (u.protocol !== 'https:') return false;
+              const host = u.hostname.replace(/^\[|\]$/g, '');
+              return !(net.isIP(host) && isPrivateIp(host));
+            } catch {
+              return false;
+            }
+          }, 'That is not a valid push endpoint.'),
+        keys: z.object({ p256dh: z.string().min(10).max(300), auth: z.string().min(4).max(100) }),
+      })
+      .parse(req.body);
     await prisma.pushSubscription.upsert({
       where: { endpoint: input.endpoint },
       create: { userId: req.auth!.id, endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth, userAgent: String(req.headers['user-agent'] ?? '').slice(0, 200) },
