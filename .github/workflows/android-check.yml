@@ -96,6 +96,10 @@ jobs:
         working-directory: apps/native
         run: npm ci
 
+      # Settings shows this label, so the screenshots say which build they are.
+      - name: Name the build
+        run: echo "APP_BUILD=check ${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
       - name: Generate the Android project
         working-directory: apps/native
         run: npx expo prebuild --platform android --no-install

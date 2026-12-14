@@ -77,3 +77,75 @@ appId: com.enhakkore.app
     end: "10%, 22%"
 - evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
 - takeScreenshot: 04-trip-second-photo
+# A look at each main tab and Settings on Android, for the redesign. These
+# waits are optional: a changed heading must not fail the photo check above.
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
+- openLink:
+    link: "enhakkore://"
+    optional: true
+- extendedWaitUntil:
+    visible: "Explore"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 05-explore
+- openLink:
+    link: "enhakkore://experiences"
+    optional: true
+- extendedWaitUntil:
+    visible: "Experiences"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 06-experiences
+- openLink:
+    link: "enhakkore://chats"
+    optional: true
+- extendedWaitUntil:
+    visible: "Chats"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 07-chats
+- openLink:
+    link: "enhakkore://impact"
+    optional: true
+- extendedWaitUntil:
+    visible: "Impact"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 08-impact
+- openLink:
+    link: "enhakkore://predictions"
+    optional: true
+- extendedWaitUntil:
+    visible: "Predictions"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 09-predictions
+- openLink:
+    link: "enhakkore://me"
+    optional: true
+- extendedWaitUntil:
+    visible: "My Account"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 10-account
+# Settings ends with the app version and build label.
+- openLink:
+    link: "enhakkore://account/settings"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-version"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- takeScreenshot: 11-settings
