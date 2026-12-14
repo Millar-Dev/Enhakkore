@@ -9,6 +9,21 @@ import gamingEn from './locales/areas/gaming.en.json';
 import gamingSw from './locales/areas/gaming.sw.json';
 import listingsEn from './locales/areas/listings.en.json';
 import listingsSw from './locales/areas/listings.sw.json';
+// The six main tabs (Midnight Horizon redesign): each tab adds its own text here.
+import exploreEn from './locales/areas/explore.en.json';
+import exploreSw from './locales/areas/explore.sw.json';
+import exploreFeedsEn from './locales/areas/explorefeeds.en.json';
+import exploreFeedsSw from './locales/areas/explorefeeds.sw.json';
+import experiencesEn from './locales/areas/experiences.en.json';
+import experiencesSw from './locales/areas/experiences.sw.json';
+import chatsEn from './locales/areas/chats.en.json';
+import chatsSw from './locales/areas/chats.sw.json';
+import travelEn from './locales/areas/travel.en.json';
+import travelSw from './locales/areas/travel.sw.json';
+import impactEn from './locales/areas/impact.en.json';
+import impactSw from './locales/areas/impact.sw.json';
+import predictionsEn from './locales/areas/predictions.en.json';
+import predictionsSw from './locales/areas/predictions.sw.json';
 
 /**
  * The app's languages.
@@ -36,8 +51,8 @@ function merge(base: Tree, ...extra: Tree[]): Tree {
   return out;
 }
 const RESOURCES: Record<string, Tree> = {
-  en: merge(en, accountEn, gamingEn, listingsEn),
-  sw: merge(sw, accountSw, gamingSw, listingsSw),
+  en: merge(en, accountEn, gamingEn, listingsEn, exploreEn, exploreFeedsEn, experiencesEn, chatsEn, travelEn, impactEn, predictionsEn),
+  sw: merge(sw, accountSw, gamingSw, listingsSw, exploreSw, exploreFeedsSw, experiencesSw, chatsSw, travelSw, impactSw, predictionsSw),
 };
 
 /** Languages a member can pick in this app, English first. */

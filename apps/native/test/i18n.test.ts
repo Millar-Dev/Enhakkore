@@ -19,6 +19,37 @@ describe('translations', () => {
   });
 });
 
+// Area files (locales/areas/<area>.<lang>.json) add text for one part of the app.
+// Every English area file needs a Swahili twin with the same keys and placeholders.
+import fs from 'fs';
+import path from 'path';
+
+const AREAS = path.join(__dirname, '../src/core/i18n/locales/areas');
+const areaNames = [...new Set(fs.readdirSync(AREAS).filter((f) => f.endsWith('.json')).map((f) => f.split('.')[0]))];
+
+describe('area translations', () => {
+  it('every area has both an English and a Swahili file, and both are registered', () => {
+    const index = fs.readFileSync(path.join(__dirname, '../src/core/i18n/index.ts'), 'utf8');
+    for (const area of areaNames) {
+      for (const lang of ['en', 'sw']) {
+        expect(fs.existsSync(path.join(AREAS, `${area}.${lang}.json`))).toBe(true);
+        expect(index).toContain(`./locales/areas/${area}.${lang}.json`);
+      }
+    }
+  });
+  it.each(areaNames)('%s: Swahili has exactly the English keys, the same placeholders and no empty text', (area) => {
+    const read = (lang: string) => JSON.parse(fs.readFileSync(path.join(AREAS, `${area}.${lang}.json`), 'utf8'));
+    const aEn = read('en');
+    const aSw = read('sw');
+    expect(keys(aSw).sort()).toEqual(keys(aEn).sort());
+    const get = (o: any, p: string) => p.split('.').reduce((a, k) => a[k], o);
+    for (const key of keys(aEn)) {
+      expect(String(get(aSw, key)).trim()).not.toBe('');
+      expect(placeholders(get(aSw, key))).toEqual(placeholders(get(aEn, key)));
+    }
+  });
+});
+
 import { APP_LANGUAGES } from '@enhakkore/shared';
 import { initI18n, i18n, LANGUAGES, resolveLanguage } from '@/core/i18n';
 
