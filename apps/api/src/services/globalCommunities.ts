@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { goodCover } from './defaultCommunities';
 import { ownerAccount } from './owner';
 import { searchCommons } from './osm';
+import { isBarred } from './communityMembership';
 
 /**
  * Worldwide communities, one per interest, owned by the Enhakkore account:
@@ -208,10 +209,14 @@ export async function mergeEntertainment() {
     for (const c of children) ids.add(c.id);
     if (!ids.size) { merged += 1; continue; }
     const people = await prisma.communityMember.findMany({ where: { communityId: { in: [...ids] }, status: 'ACTIVE', userId: { not: owner } }, select: { userId: true }, distinct: ['userId'] });
-    const already = new Set((await prisma.communityMember.findMany({ where: { communityId: main.id, userId: { in: people.map((p) => p.userId) } }, select: { userId: true, status: true } })).filter((m) => m.status === 'ACTIVE').map((m) => m.userId));
+    const mainRows = await prisma.communityMember.findMany({ where: { communityId: main.id, userId: { in: people.map((p) => p.userId) } }, select: { userId: true, status: true, message: true, role: true, mutedUntil: true } });
+    const already = new Set(mainRows.filter((m) => m.status === 'ACTIVE').map((m) => m.userId));
+    // Removed or declined from the main community: never forced back in by the merge.
+    const barred = new Set(mainRows.filter((m) => isBarred(m)).map((m) => m.userId));
     const subject = { subjectType: 'COMMUNITY', subjectId: main.id };
     const conversation = (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ?? (await prisma.conversation.create({ data: { ...subject, title: main.name, kind: 'GROUP' } }));
     for (const { userId } of people) {
+      if (barred.has(userId)) continue;
       if (!already.has(userId)) {
         await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: main.id, userId } }, create: { communityId: main.id, userId, role: 'MEMBER', status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
         moved += 1;

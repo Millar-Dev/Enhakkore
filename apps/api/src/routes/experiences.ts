@@ -28,6 +28,7 @@ import { toPublic, type Row } from '../services/resources/engine';
 import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public';
 import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
+import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -427,16 +428,12 @@ experiencesMember.post(
     const key = { communityId_userId: { communityId: community.id, userId: req.auth!.id } };
     const existing = await prisma.communityMember.findUnique({ where: key });
     if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(community, req.auth!.id) });
-    // Private groups are joined with an invitation link or the group password (see /community/groups/:slug/join).
-    if (community.accessType === 'PRIVATE') throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
-    if (community.status !== 'PUBLISHED') throw ApiError.forbidden('This group is not accepting new members at the moment.');
-    // Free (the default): in at once and straight to the chat. APPROVAL: an admin accepts. Paid: the team approves.
-    const status = community.accessType === 'FREE' ? 'ACTIVE' : 'PENDING';
-    await prisma.communityMember.upsert({
-      where: key,
-      create: { communityId: community.id, userId: req.auth!.id, status, message: input.message || null },
-      update: { status, message: input.message || null, joinedAt: new Date() },
-    });
+    // One rule for every join path (services/communityMembership): free in at once, APPROVAL/PAID a request,
+    // private only with an invitation or password (see /community/groups/:slug/join), removed/declined stay out.
+    const { status } = await canJoin(community, req.auth!.id, {}, existing);
+    // A group inside a community that is not FREE is for that community's members only.
+    if (community.parentId) await ensureParentAccess(community.parentId, req.auth!.id);
+    await saveJoin(community.id, req.auth!.id, status, input.message || null);
     if (status === 'ACTIVE') {
       await recordEngagement(req, 'COMMUNITY', community.id, 'REGISTER');
       await recordActivity({ userId: req.auth!.id, action: community.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${community.name}`, link: `/experiences/communities/${community.slug}`, subjectType: 'COMMUNITY', subjectId: community.id });
@@ -464,7 +461,10 @@ experiencesMember.post(
   route(async (req, res) => {
     const community = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!community) throw ApiError.notFound('That community is not listed.');
-    await prisma.communityMember.deleteMany({ where: { communityId: community.id, userId: req.auth!.id } });
+    const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: community.id, userId: req.auth!.id } } });
+    if (me?.role === 'OWNER') throw ApiError.conflict('The owner account cannot leave its own community.');
+    // Leaving never erases a removal or a running mute.
+    await leaveCommunity(community, req.auth!.id);
     res.json({ joined: false });
   }),
 );
@@ -880,7 +880,7 @@ experiencesMember.get(
       prisma.eventRegistration.findMany({ where: { userId }, include: { event: true }, orderBy: { createdAt: 'desc' } }),
       prisma.tournamentEntry.findMany({ where: { captainId: userId }, include: { tournament: { include: { game: true } }, members: { select: { playerName: true } } } }),
       prisma.tournamentTeamMember.findMany({ where: { userId }, include: { entry: { include: { tournament: { include: { game: true } } } } } }),
-      prisma.communityMember.findMany({ where: { userId, status: { not: 'DECLINED' } }, include: { community: true } }),
+      prisma.communityMember.findMany({ where: { userId, status: { in: ['ACTIVE', 'PENDING'] } }, include: { community: true } }),
       prisma.enquiry.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
       prisma.activity.findMany({ where: { organiserUserId: userId }, orderBy: { createdAt: 'desc' } }),
       prisma.savedItem.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),

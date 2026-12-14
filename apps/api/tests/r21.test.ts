@@ -218,7 +218,8 @@ describe('worldwide club communities', () => {
     await req('POST', `/community/xp/communities/${c.slug}/join`, outsider.token);
     assert.equal((await req('POST', `/community/xp/communities/${c.slug}/roles`, fan.token, { userId: outsider.id, role: 'ADMIN' })).status, 403);
     assert.equal((await req('POST', `/community/xp/communities/${c.slug}/roles`, fan.token, { userId: outsider.id, role: 'REMOVE' })).status, 200);
-    assert.equal(await prisma.communityMember.count({ where: { communityId: c.id, userId: outsider.id } }), 0);
+    // Kept as a REMOVED tombstone so the removal sticks; no longer an active member.
+    assert.equal((await prisma.communityMember.findUniqueOrThrow({ where: { communityId_userId: { communityId: c.id, userId: outsider.id } } })).status, 'REMOVED');
   });
 });
 
@@ -249,7 +250,8 @@ describe('sexual content is removed from community chats', () => {
     // Third strike: removed from the community and its chat.
     await req('POST', `/experience-chats/${conv.id}/messages`, member.token, { body: 'send nudes' });
     assert.ok((await prisma.moderationStrike.count({ where: { userId: member.id } })) >= 3);
-    assert.equal(await prisma.communityMember.count({ where: { communityId: c.id, userId: member.id } }), 0);
+    assert.equal(await prisma.communityMember.count({ where: { communityId: c.id, userId: member.id, status: 'ACTIVE' } }), 0);
+    assert.equal((await prisma.communityMember.findUniqueOrThrow({ where: { communityId_userId: { communityId: c.id, userId: member.id } } })).status, 'REMOVED', 'the removal sticks');
     const strikes = await req('GET', '/cc/xp/safety', admin);
     assert.ok(strikes.body.items.length >= 3);
   });

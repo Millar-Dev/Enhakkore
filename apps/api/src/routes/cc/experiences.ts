@@ -5,6 +5,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
+import { removeMember } from '../../services/communityMembership';
 import { notify, notifyMany } from '../../services/notifications';
 import { engagementTotals } from '../../services/popularity';
 import { whatsappConfigured } from '../../services/whatsapp';
@@ -254,7 +255,9 @@ ccExperiencesRouter.post(
         });
       }
     } else if (input.role === 'REMOVE') {
-      await prisma.communityMember.deleteMany({ where: { communityId: req.params.id, userId: req.params.userId } });
+      // Kept as REMOVED (so they cannot rejoin by themselves) and taken off the chat at once.
+      const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
+      await removeMember(community, req.params.userId);
     } else {
       await prisma.communityMember.updateMany({ where: { communityId: req.params.id, userId: req.params.userId }, data: { role: input.role } });
     }
