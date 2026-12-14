@@ -4,14 +4,15 @@ import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { NOTIFICATION_TOPICS, AGE_SAFETY_SPLIT, MAX_VALID_AGE, MINIMUM_AGE, ageGroup, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageFrom, isSupportedLanguage } from '@enhakkore/shared';
+import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage } from '@enhakkore/shared';
+import { DOB_LOCKED_MESSAGE, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
+import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
-import { withdraw } from '../services/nearby';
 import { refreshRatings } from '../services/stats';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
@@ -34,7 +35,7 @@ const profileSchema = z.object({
   username: z.string().trim().toLowerCase().max(20).optional(),
   coverImage: z.string().max(600).optional().or(z.literal('')),
   profileFields: z.record(z.enum(PROFILE_FIELDS), z.enum(VISIBILITY_LEVELS)).optional(),
-  /** Can be added once; to correct it afterwards the member contacts support (age protections depend on it). */
+  /** Can be added once; to correct it afterwards the member sends a correction request (age protections depend on it). */
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** Preferred language (A3). Must be one Enhakkore offers; English is the default. */
   locale: z.string().trim().refine(isSupportedLanguage, 'That language is not available yet.').optional(),
@@ -102,24 +103,17 @@ meRouter.patch(
       const problem = await usernameProblem(input.username, req.auth!.id);
       if (problem) throw ApiError.conflict(problem, 'username_unavailable');
     }
-    // Members may set or change their own date of birth at any time (owner decision, 13 Dec 2026).
-    // The age category always follows the saved date on the server. Each change is audited with
-    // the category before and after (never the dates). A change of category switches Nearby and
-    // gaming Nearby off and removes the member's Nearby cards, so they rejoin in the right group.
-    let dateOfBirth: Date | undefined;
-    let categoryChange: { before: string; after: string } | null = null;
-    let previousDob: Date | null = null;
+    // Date of birth (docs/nearby/AGE_SAFETY_POLICY.md): a member adds it once, while no valid
+    // date is on file. After that it is locked: sending the same date is ignored, a different one
+    // is refused (409 dob_locked) and the member sends a correction request for staff review
+    // (POST /me/date-of-birth/correction). The age category always follows the saved date.
+    let firstDob: Date | undefined;
     if (input.dateOfBirth) {
       const current = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
-      previousDob = current.dateOfBirth;
-      const age = ageFrom(input.dateOfBirth);
-      if (age === null || age < 0 || age > MAX_VALID_AGE) throw ApiError.badRequest('Enter a real date of birth.');
-      if (age < MINIMUM_AGE) throw ApiError.badRequest(`Enhakkore is for members aged ${MINIMUM_AGE} and over.`);
-      dateOfBirth = new Date(`${input.dateOfBirth}T00:00:00Z`);
-      if (current.dateOfBirth && current.dateOfBirth.getTime() === dateOfBirth.getTime()) dateOfBirth = undefined;
-      else if (current.dateOfBirth && ageGroup(current.dateOfBirth) !== ageGroup(dateOfBirth)) {
-        categoryChange = { before: ageGroup(current.dateOfBirth), after: ageGroup(dateOfBirth) };
-      }
+      const dob = parseDob(input.dateOfBirth);
+      if (dobIsLocked(current.dateOfBirth)) {
+        if (dayOf(current.dateOfBirth) !== input.dateOfBirth) throw ApiError.conflict(DOB_LOCKED_MESSAGE, 'dob_locked');
+      } else firstDob = dob;
     }
     const user = await prisma.user.update({
       where: { id: req.auth!.id },
@@ -138,26 +132,63 @@ meRouter.patch(
         ...(input.coverImage !== undefined ? { coverImage: input.coverImage || null } : {}),
         ...(input.profileFields ? { profileFields: JSON.stringify(input.profileFields) } : {}),
         ...(input.locale ? { locale: input.locale } : {}),
-        ...(dateOfBirth ? { dateOfBirth, ...(categoryChange ? { nearbyGaming: false } : {}), ...((ageFrom(input.dateOfBirth!) ?? 0) < AGE_SAFETY_SPLIT && ageGroup(previousDob) !== 'UNDER16' ? { profileVisibility: 'HIDDEN', nearbyGaming: false } : {}) } : {}),
       },
       include: { organizer: { select: { id: true } } },
     });
-    if (dateOfBirth) {
-      if (categoryChange) {
-        await prisma.nearbyPreference.updateMany({ where: { userId: user.id }, data: { status: 'OFF' } });
-        await withdraw(user.id);
-      }
-      await audit(req, {
-        action: 'update',
-        entityType: 'user',
-        entityId: user.id,
-        summary: previousDob
-          ? `Date of birth changed by the member (category ${categoryChange ? `${categoryChange.before} → ${categoryChange.after}; Nearby switched off` : `${ageGroup(dateOfBirth)}, unchanged`})`
-          : `Date of birth added by the member (category ${ageGroup(dateOfBirth)})`,
-        sensitive: true,
-      });
+    if (firstDob) {
+      await writeDateOfBirth(req, user.id, firstDob, 'Date of birth added by the member');
+      return res.json(toPublicUser(await prisma.user.findUniqueOrThrow({ where: { id: user.id }, include: { organizer: { select: { id: true } } } })));
     }
     res.json(toPublicUser(user));
+  }),
+);
+
+/* --------------------------- Date-of-birth corrections --------------------------- */
+
+/** The member's date-of-birth status: locked or not, their latest correction request, and any discovery pause. */
+meRouter.get(
+  '/date-of-birth',
+  route(async (req, res) => {
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true, ageCategoryChangedAt: true } });
+    const latest = await prisma.dobCorrectionRequest.findFirst({ where: { userId: req.auth!.id }, orderBy: { createdAt: 'desc' } });
+    const paused = inAgeCategoryCooldown(me.ageCategoryChangedAt);
+    res.json({
+      dateOfBirth: dayOf(me.dateOfBirth),
+      locked: dobIsLocked(me.dateOfBirth),
+      ageCategory: ageGroup(me.dateOfBirth),
+      request: latest ? toMemberRequest(latest) : null,
+      discoveryPausedUntil: paused && me.ageCategoryChangedAt ? new Date(me.ageCategoryChangedAt.getTime() + AGE_CATEGORY_CHANGE_COOLDOWN_DAYS * 86_400_000).toISOString() : null,
+    });
+  }),
+);
+
+/**
+ * Ask the safety team to correct a saved date of birth. Never applied
+ * directly: staff review it (/cc/age-reviews). One pending request at a time,
+ * at most a few a year. Audited without the dates.
+ */
+meRouter.post(
+  '/date-of-birth/correction',
+  route(async (req, res) => {
+    const input = z.object({ dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Enter your date of birth.'), reason: z.string().trim().min(10, 'Tell the team briefly why the saved date is wrong.').max(500) }).parse(req.body);
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, dateOfBirth: true } });
+    if (!dobIsLocked(me.dateOfBirth)) throw ApiError.badRequest('You have no date of birth saved yet. Add it in your profile instead.');
+    const requestedDob = parseDob(input.dateOfBirth);
+    if (dayOf(me.dateOfBirth) === input.dateOfBirth) throw ApiError.badRequest('That is the date already saved.');
+    const problem = await correctionLimitProblem(me.id);
+    if (problem) throw ApiError.conflict(problem, 'correction_limit');
+    const created = await prisma.dobCorrectionRequest.create({ data: { userId: me.id, currentDob: me.dateOfBirth!, requestedDob, reason: input.reason } });
+    // A second request racing this one: keep the oldest pending one only.
+    const pending = await prisma.dobCorrectionRequest.findMany({ where: { userId: me.id, status: 'PENDING' }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true } });
+    if (pending.length > 1 && pending[0]!.id !== created.id) {
+      await prisma.dobCorrectionRequest.delete({ where: { id: created.id } });
+      throw ApiError.conflict('You already have a correction request waiting for review.', 'correction_limit');
+    }
+    const before = ageGroup(me.dateOfBirth);
+    const after = ageGroup(requestedDob);
+    await audit(req, { action: 'create', entityType: 'user', entityId: me.id, summary: `Date-of-birth correction requested by the member (category ${before === after ? `${after}, unchanged` : `${before} → ${after}`})`, sensitive: true });
+    void notifyStaff('ages.edit', { type: 'SYSTEM_ALERT', title: 'Date-of-birth correction to review', body: before === after ? 'A member asked to correct their date of birth.' : 'A member asked for a date-of-birth correction that changes their age category.', link: '/admin/age-reviews' }).catch(() => undefined);
+    res.status(201).json(toMemberRequest(created));
   }),
 );
 

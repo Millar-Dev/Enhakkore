@@ -16,6 +16,7 @@ import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from '../chats/Avatar';
 import { Input, Pill, Sheet, tap } from '../host/parts';
 import { absolute } from '../impact/data';
+import { DobCorrection } from './DobCorrection';
 import { USERNAME, changesOf, extrasChanges, extrasFrom, formFrom, formatDobInput, interestChoices, toggleInterest, validDob, type ProfileExtras, type ProfileForm } from './data';
 
 type Check = { state: 'idle' | 'checking' | 'free' | 'taken' | 'invalid'; reason?: string | null };
@@ -219,16 +220,21 @@ export function EditProfileScreen() {
         </View>
       ) : null}
 
-      <TextField
-        label={t('profile.dob')}
-        value={form.dob}
-        onChangeText={(v) => set('dob')(formatDobInput(v))}
-        placeholder="2001-07-24"
-        keyboardType="number-pad"
-        maxLength={10}
-        hint={t('profile.dobHint')}
-        error={errors.dateOfBirth}
-      />
+      {/* Date of birth: added once; after that it is locked and corrected only through a reviewed request. */}
+      {user?.dateOfBirth ? (
+        <DobCorrection saved={String(user.dateOfBirth)} />
+      ) : (
+        <TextField
+          label={t('profile.dob')}
+          value={form.dob}
+          onChangeText={(v) => set('dob')(formatDobInput(v))}
+          placeholder="2001-07-24"
+          keyboardType="number-pad"
+          maxLength={10}
+          hint={`${t('profile.dobHint')} ${t('profile.dobAddOnce')}`}
+          error={errors.dateOfBirth}
+        />
+      )}
       <TextField label={t('acct.profile.phone')} value={extras.phone} onChangeText={(v) => setExtra('phone', v)} keyboardType="phone-pad" autoComplete="tel" maxLength={40} hint={t('acct.profile.phoneHint')} error={errors.phone} />
 
       {/* Interests: what is chosen, and a sheet with suggestions and your own. */}

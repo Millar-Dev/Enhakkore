@@ -7,6 +7,7 @@ import { audit } from '../../services/audit';
 import { MINIMUM_AGE, ageFrom, ageGroup } from '@enhakkore/shared';
 import { textContains } from '../../lib/search';
 import { NEARBY_DEFAULTS, nearbyConfig, saveNearbyConfig, withdraw, type NearbyConfig } from '../../services/nearby';
+import { writeDateOfBirth } from '../../services/dobCorrection';
 
 /**
  * Admin → Platform settings → Enhakkore Nearby. Settings and counts only:
@@ -96,9 +97,9 @@ nearbyAdminRouter.get('/nearby/accounts', route(async (req, res) => {
     take: 25,
     orderBy: { createdAt: 'desc' },
   });
-  // Members change their own date of birth freely; staff see how often it moved them between categories.
+  // How often a reviewed correction (or the owner) moved them between categories.
   const changes = rows.length
-    ? await prisma.auditLog.groupBy({ by: ['entityId'], where: { entityType: 'user', entityId: { in: rows.map((r) => r.id) }, summary: { startsWith: 'Date of birth changed by the member (category' }, NOT: { summary: { contains: 'unchanged' } } }, _count: { _all: true } })
+    ? await prisma.auditLog.groupBy({ by: ['entityId'], where: { entityType: 'user', entityId: { in: rows.map((r) => r.id) }, summary: { startsWith: 'Date of birth' }, AND: [{ summary: { contains: ' → ' } }] }, _count: { _all: true } })
     : [];
   const changeCount = new Map(changes.map((c) => [c.entityId, c._count._all]));
   res.json({
@@ -144,10 +145,13 @@ nearbyAdminRouter.post('/nearby/accounts/:userId/restore', route(async (req, res
 }));
 
 /**
- * Correct a member's date of birth (owner only). The age category follows from
- * it on the server. Nearby is switched off so the member re-joins in the right
- * category; friendships, chats and messages are not changed. Audited, with the
- * reason and the category before and after (never the dates themselves).
+ * Correct a member's date of birth directly (owner only, e.g. after checking a
+ * document; everyday corrections go through /cc/age-reviews). The age category
+ * follows from it on the server. A change of category applies the same
+ * consequences as an approved request (services/dobCorrection.ts): Nearby off
+ * and consent withdrawn, cross-category pending requests cancelled, under-16
+ * profiles hidden and a 14-day discovery pause. Audited, with the reason and
+ * the category before and after (never the dates themselves).
  */
 nearbyAdminRouter.put('/members/:userId/date-of-birth', route(async (req, res) => {
   assertPermission(req, 'members.edit');
@@ -157,13 +161,11 @@ nearbyAdminRouter.put('/members/:userId/date-of-birth', route(async (req, res) =
   if (Number.isNaN(dob.getTime()) || dob > new Date()) throw ApiError.badRequest('That date of birth is not valid.');
   const age = ageFrom(dob);
   if (age === null || age > 120) throw ApiError.badRequest('That date of birth is not valid.');
-  const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true, dateOfBirth: true } });
+  const user = await prisma.user.findUnique({ where: { id: req.params.userId }, select: { id: true } });
   if (!user) throw ApiError.notFound('That member does not exist.');
-  const before = ageGroup(user.dateOfBirth);
-  const after = ageGroup(dob);
-  await prisma.user.update({ where: { id: user.id }, data: { dateOfBirth: dob } });
+  const result = await writeDateOfBirth(req, user.id, dob, `Date of birth corrected by the owner${age < MINIMUM_AGE ? ' — below the minimum age' : ''}: ${input.reason}`);
+  // Nearby is switched off in every case so the member re-joins in the right category.
   await prisma.nearbyPreference.updateMany({ where: { userId: user.id }, data: { status: 'OFF' } });
   await withdraw(user.id);
-  await audit(req, { action: 'update', entityType: 'user', entityId: user.id, summary: `Date of birth corrected (category ${before} → ${after})${age < MINIMUM_AGE ? ' — below the minimum age' : ''}: ${input.reason}`, sensitive: true });
-  res.json({ ok: true, ageCategory: after });
+  res.json({ ok: true, ageCategory: result.after });
 }));

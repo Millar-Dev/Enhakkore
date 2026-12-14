@@ -1,4 +1,4 @@
-import { ageGroup, discoverableWhere, discoveryGroupOf, dobWhere, knownGroup } from '../services/ageSafety';
+import { ageGroup, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, knownGroup } from '../services/ageSafety';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -917,10 +917,11 @@ hubMember.get(
   route(async (req, res) => {
     const tab = typeof req.query.tab === 'string' ? req.query.tab : 'players';
     const gameSlug = typeof req.query.game === 'string' ? req.query.game : '';
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, city: true, country: true, dateOfBirth: true, nearbyGaming: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { id: true, city: true, country: true, dateOfBirth: true, ageCategoryChangedAt: true, nearbyGaming: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
     const game = gameSlug ? await prisma.category.findFirst({ where: { kind: 'GAME', slug: gameSlug } }) : null;
     if (tab === 'players') {
       if (ageGroup(me.dateOfBirth) === 'UNKNOWN') return res.json({ items: [], needs: 'birthday' });
+      if (inAgeCategoryCooldown(me.ageCategoryChangedAt)) return res.json({ items: [], needs: 'age_cooldown' });
       if (!me.nearbyGaming) return res.json({ items: [], needs: 'opt_in' });
       const fresh = me.approxLocatedAt && Date.now() - me.approxLocatedAt.getTime() < 2 * 3600_000 && me.approxLat !== null && me.approxLng !== null;
       if (!fresh) return res.json({ items: [], needs: 'location' });

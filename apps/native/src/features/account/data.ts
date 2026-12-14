@@ -117,9 +117,10 @@ export function changesOf(user: PublicUser | null, form: ProfileForm) {
     const value = form[key].trim();
     if (value !== before[key]) patch[key] = value;
   }
-  // A date of birth can be added or changed, never cleared (age protections need one).
+  // A date of birth can be added once, never changed or cleared here: once saved, corrections go
+  // through a request the safety team reviews (POST /me/date-of-birth/correction).
   const dob = form.dob.trim();
-  if (dob && dob !== before.dob) patch.dateOfBirth = dob;
+  if (dob && !before.dob) patch.dateOfBirth = dob;
   if (form.hidden !== before.hidden) patch.profileVisibility = form.hidden ? 'HIDDEN' : 'MEMBERS';
   return patch;
 }
@@ -239,4 +240,19 @@ export const CONFIRM_WORD = 'DELETE';
 
 export function canDelete(password: string, typed: string): boolean {
   return password.length > 0 && typed.trim() === CONFIRM_WORD;
+}
+
+/** The member's date-of-birth status (GET /me/date-of-birth). */
+export interface DobStatus {
+  dateOfBirth: string | null;
+  locked: boolean;
+  ageCategory: 'UNDER16' | 'SIXTEEN_PLUS' | 'UNKNOWN';
+  request: { id: string; requestedDob: string; reason: string; status: 'PENDING' | 'APPROVED' | 'REJECTED'; note: string | null; createdAt: string; reviewedAt: string | null } | null;
+  discoveryPausedUntil: string | null;
+}
+
+/** Whether a date of birth is saved and so locked: set once, then only corrected through a reviewed request. */
+export function dobLocked(user: PublicUser | null, status?: DobStatus | null): boolean {
+  if (status) return status.locked;
+  return !!user?.dateOfBirth;
 }

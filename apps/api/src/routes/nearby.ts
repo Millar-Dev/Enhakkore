@@ -42,7 +42,7 @@ async function state(userId: string) {
   const [config, pref, user, location] = await Promise.all([
     nearbyConfig(),
     preferenceOf(userId),
-    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true } }),
+    prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true } }),
     prisma.nearbyLocation.findUnique({ where: { userId }, select: { updatedAt: true, expiresAt: true } }),
   ]);
   const checked = eligibility(user, config);
@@ -120,7 +120,7 @@ nearbyRouter.put(
     const [config, pref, user] = await Promise.all([
       nearbyConfig(),
       preferenceOf(userId),
-      prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, profileVisibility: true } }),
+      prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { id: true, status: true, dateOfBirth: true, ageCategoryChangedAt: true, profileVisibility: true } }),
     ]);
     const consented = input.consent === true || pref?.consentVersion === NEARBY_CONSENT_VERSION;
     if (input.status === 'ACTIVE') {

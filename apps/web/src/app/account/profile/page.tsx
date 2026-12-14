@@ -7,6 +7,7 @@ import type { PublicUser } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { CountryCity } from '@/components/public/CountryCity';
 import { CropUpload } from '@/components/uploads/CropUpload';
+import { DateOfBirthField } from '@/components/account/DateOfBirthField';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -97,6 +98,7 @@ export default function ProfilePage() {
               activityPrefs: [],
               profileVisibility: form.get('hidden') ? 'HIDDEN' : 'MEMBERS',
               profileFields: visibility,
+              // The input exists only while no date is saved; afterwards corrections go through a reviewed request.
               ...(form.get('dateOfBirth') ? { dateOfBirth: String(form.get('dateOfBirth')) } : {}),
               ...(username.trim() && username.trim().toLowerCase() !== user.username ? { username: username.trim().toLowerCase() } : {}),
             });
@@ -125,7 +127,7 @@ export default function ProfilePage() {
           </span>
         </label>
         <label className="grid gap-1 text-sm font-semibold text-ink-soft">Full name<input name="name" defaultValue={user.name} required className="field" /><span className="text-xs font-normal text-ink-muted">Seen by signed-in members and the organisers of things you join. Public visitors see your username.</span></label>
-        <label className="grid gap-1 text-sm font-semibold text-ink-soft">Date of birth<input name="dateOfBirth" type="date" defaultValue={user.dateOfBirth ? user.dateOfBirth.slice(0, 10) : ''} max={new Date(Date.now() - 13 * 365.25 * 86_400_000).toISOString().slice(0, 10)} className="field" /><span className="text-xs font-normal text-ink-muted">Never shown to other members. It decides your age group (under 16 or 16 and over), which controls who you can find and message. If a change moves you to another age group, Nearby is switched off so you can rejoin in the right group.</span></label>
+        <DateOfBirthField saved={user.dateOfBirth ?? null} />
         <label className="grid gap-1 text-sm font-semibold text-ink-soft">One-line introduction<input name="headline" defaultValue={user.headline ?? ''} maxLength={120} placeholder="Weekend hooper, always up for a hike" className="field" /></label>
         <label className="grid gap-1 text-sm font-semibold text-ink-soft">About you<textarea name="bio" defaultValue={user.bio ?? ''} maxLength={600} className="field" /></label>
         <CountryCity country={place.country} city={place.city} onChange={setPlace} />
