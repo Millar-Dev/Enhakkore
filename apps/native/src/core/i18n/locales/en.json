@@ -2114,5 +2114,15 @@
     "reset": "Sign out and start again",
     "resetHelp": "If this keeps happening, signing out clears what is saved on this phone. Sign back in to carry on.",
     "details": "Technical details"
+  },
+  "states": {
+    "error": {
+      "title": "Something went wrong",
+      "body": "This could not load right now. Please try again in a moment."
+    },
+    "offline": {
+      "title": "You're offline",
+      "body": "Nothing here is saved on this phone yet. Connect to the internet and try again."
+    }
   }
 }

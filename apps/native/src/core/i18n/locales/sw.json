@@ -2114,5 +2114,15 @@
     "reset": "Toka na uanze upya",
     "resetHelp": "Hili likiendelea kutokea, kutoka kunafuta vilivyohifadhiwa kwenye simu hii. Ingia tena ili kuendelea.",
     "details": "Maelezo ya kiufundi"
+  },
+  "states": {
+    "error": {
+      "title": "Hitilafu imetokea",
+      "body": "Imeshindikana kupakia sasa hivi. Tafadhali jaribu tena baada ya muda mfupi."
+    },
+    "offline": {
+      "title": "Huna mtandao",
+      "body": "Bado hakuna kilichohifadhiwa kwenye simu hii. Unganisha kwenye mtandao kisha ujaribu tena."
+    }
   }
 }

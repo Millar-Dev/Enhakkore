@@ -84,21 +84,25 @@ const FADE: ReadonlyArray<readonly [at: number, opacity: number]> = [
   [0.75, 0.55],
 ];
 
+/** The gradient stops of a scrim, top to bottom, from the theme's two scrim colours. */
+export function scrimStops(colors: { scrim: string; scrimSoft: string }, variant: 'bottom' | 'full' = 'bottom', solid = 0.5): GradientStop[] {
+  const top = 1 - Math.min(1, Math.max(0, Number.isFinite(solid) ? solid : 0.5));
+  if (variant === 'full') {
+    return [
+      { offset: 0, color: colors.scrimSoft },
+      { offset: top, color: colors.scrim },
+      { offset: 1, color: colors.scrim },
+    ];
+  }
+  return [
+    ...FADE.map(([at, opacity]) => ({ offset: at * top, color: colors.scrim, opacity })),
+    { offset: top, color: colors.scrim },
+    { offset: 1, color: colors.scrim },
+  ];
+}
+
 /** A dark veil over a photo so the text on it reads, drawn from the theme's scrim colours. */
 export function ImageScrim({ variant = 'bottom', solid = 0.5, style, testID }: ImageScrimProps) {
   const t = useTheme();
-  const top = 1 - Math.min(1, Math.max(0, Number.isFinite(solid) ? solid : 0.5));
-  const stops: GradientStop[] =
-    variant === 'full'
-      ? [
-          { offset: 0, color: t.colors.scrimSoft },
-          { offset: top, color: t.colors.scrim },
-          { offset: 1, color: t.colors.scrim },
-        ]
-      : [
-          ...FADE.map(([at, opacity]) => ({ offset: at * top, color: t.colors.scrim, opacity })),
-          { offset: top, color: t.colors.scrim },
-          { offset: 1, color: t.colors.scrim },
-        ];
-  return <GradientFill stops={stops} style={style} testID={testID} />;
+  return <GradientFill stops={scrimStops(t.colors, variant, solid)} style={style} testID={testID} />;
 }

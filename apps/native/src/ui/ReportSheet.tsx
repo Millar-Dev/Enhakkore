@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, Switch, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Switch, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Button } from './Button';
+import { PressableScale } from './PressableScale';
+import { Sheet } from './Sheet';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
@@ -16,10 +16,15 @@ export interface ReportReason {
   sendAs: string;
 }
 
+/** The radio circle beside each reason, and the dot inside it when chosen. */
+const RADIO = 22;
+const RADIO_DOT = 10;
+
 /**
  * A report form that works the same on iPhone and Android (Android alerts
  * show at most three buttons, so a list of reasons needs its own sheet).
  * With `blockName`, the member can also block that person in the same step.
+ * It slides up as the app's Sheet; Send stays pinned at the bottom.
  */
 export function ReportSheet({
   visible,
@@ -68,46 +73,82 @@ export function ReportSheet({
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[4], gap: t.space[3] }}>
-          <Text variant="heading" style={{ flex: 1 }} accessibilityRole="header">
-            {title}
-          </Text>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('common.close')} hitSlop={10} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-            <Ionicons name="close" size={24} color={t.colors.text} />
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: t.space[4], paddingBottom: t.space[6], gap: t.space[3] }} testID="report-sheet">
-          <Text tone="muted">{body}</Text>
-          <View accessibilityRole="radiogroup" style={{ gap: t.space[2] }}>
-            {reasons.map((r) => {
-              const on = r.key === reason;
-              return (
-                <Pressable
-                  key={r.key}
-                  onPress={() => setReason(r.key)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: on }}
-                  testID={`report-reason-${r.key}`}
-                  style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], minHeight: 52, paddingHorizontal: t.space[3], borderRadius: t.radius.field, borderWidth: 1, borderColor: on ? t.colors.primary : t.colors.border, backgroundColor: t.colors.surface }}
-                >
-                  <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? t.colors.primary : t.colors.textMuted} />
-                  <Text style={{ flex: 1 }}>{r.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {blockName ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] }}>
-              <Text style={{ flex: 1 }}>{tr('report.alsoBlock', { name: blockName })}</Text>
-              <Switch value={alsoBlock} onValueChange={setAlsoBlock} accessibilityLabel={tr('report.alsoBlock', { name: blockName })} testID="report-also-block" />
-            </View>
+    <Sheet
+      visible={visible}
+      onClose={onClose}
+      title={title}
+      testID="report-sheet"
+      footer={
+        <>
+          {problem ? (
+            <Text tone="danger" accessibilityLiveRegion="polite">
+              {problem}
+            </Text>
           ) : null}
-          {problem ? <Text style={{ color: t.colors.danger }}>{problem}</Text> : null}
           <Button label={tr('report.send')} onPress={() => void send()} disabled={!reason} loading={busy} testID="report-send" />
-        </ScrollView>
-      </SafeAreaView>
-    </Modal>
+        </>
+      }
+    >
+      <View style={{ gap: t.space[3] }}>
+        <Text tone="muted">{body}</Text>
+        <View accessibilityRole="radiogroup" style={{ gap: t.space[2] }}>
+          {reasons.map((r) => {
+            const on = r.key === reason;
+            return (
+              <PressableScale
+                key={r.key}
+                onPress={() => setReason(r.key)}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                haptic={on ? false : 'selection'}
+                scaleTo={t.motion.scale.card}
+                testID={`report-reason-${r.key}`}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: t.space[3],
+                  minHeight: 52,
+                  paddingHorizontal: t.space[4],
+                  paddingVertical: t.space[2],
+                  borderRadius: t.radius.field,
+                  borderWidth: 1,
+                  borderColor: on ? t.colors.gold : t.colors.border,
+                  backgroundColor: on ? t.colors.goldSoft : t.colors.surface,
+                }}
+              >
+                <View
+                  style={{
+                    width: RADIO,
+                    height: RADIO,
+                    borderRadius: RADIO / 2,
+                    borderWidth: 2,
+                    borderColor: on ? t.colors.gold : t.colors.borderControl,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {on ? <View style={{ width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: t.colors.gold }} /> : null}
+                </View>
+                <Text style={{ flex: 1 }}>{r.label}</Text>
+              </PressableScale>
+            );
+          })}
+        </View>
+        {blockName ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[2] }}>
+            <Text style={{ flex: 1 }}>{tr('report.alsoBlock', { name: blockName })}</Text>
+            <Switch
+              value={alsoBlock}
+              onValueChange={setAlsoBlock}
+              accessibilityLabel={tr('report.alsoBlock', { name: blockName })}
+              testID="report-also-block"
+              trackColor={{ false: t.colors.borderControl, true: t.colors.gold }}
+              thumbColor={t.colors.text}
+              ios_backgroundColor={t.colors.borderControl}
+            />
+          </View>
+        ) : null}
+      </View>
+    </Sheet>
   );
 }

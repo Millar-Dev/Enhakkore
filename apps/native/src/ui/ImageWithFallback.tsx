@@ -24,12 +24,14 @@ export interface ImageWithFallbackProps {
   recyclingKey?: string;
   /** Load this photo before others (a hero: 'high'). */
   priority?: 'low' | 'normal' | 'high';
-  /** Without a photo: 'icon' (default, slate gradient and an icon), 'initials' of `label`, or the plain slate 'gradient'. */
+  /** Without a photo: 'icon' (default, slate gradient and an icon), 'initials' of `name`, or the plain slate 'gradient'. */
   fallback?: 'icon' | 'initials' | 'gradient';
   /** The fallback icon. Default 'image'. */
   fallbackIcon?: IconName;
   /** What the photo shows, for screen readers. Leave it out for a decorative photo (most card photos). */
   label?: string;
+  /** Whose photo it is: the 'initials' fallback takes its letters from it. Default `label`. With neither, the icon shows. */
+  name?: string;
   /** A veil so text over the photo reads: 'bottom' (text along the bottom half) or 'full' (whole photo dimmed). Default 'none'. */
   scrim?: 'none' | 'bottom' | 'full';
   /** Content drawn over the photo (and its scrim), in a layer that fills the box. Lay it out with `contentStyle`. */
@@ -60,6 +62,7 @@ export function ImageWithFallback({
   fallback = 'icon',
   fallbackIcon = 'image',
   label,
+  name,
   scrim = 'none',
   children,
   contentStyle,
@@ -104,7 +107,7 @@ export function ImageWithFallback({
             style={StyleSheet.absoluteFill}
           />
         ) : (
-          <Fallback kind={fallback} icon={fallbackIcon} name={label} width={width} testID={testID ? `${testID}-fallback` : undefined} />
+          <Fallback kind={fallback} icon={fallbackIcon} name={name ?? label} width={width} testID={testID ? `${testID}-fallback` : undefined} />
         )}
       </View>
       {scrim !== 'none' ? <ImageScrim variant={scrim} testID={testID ? `${testID}-scrim` : undefined} /> : null}

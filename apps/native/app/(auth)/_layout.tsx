@@ -1,12 +1,19 @@
 import { Stack } from 'expo-router';
-import { palette } from '@enhakkore/design-tokens';
-import { ThemeProvider } from '@/ui';
+import { Platform } from 'react-native';
+import { useTheme } from '@/ui';
+import { useReducedMotion } from '@/ui/motion';
 
-/** The welcome flow always uses the night look, so the brand opens the same way on every phone. */
+/** The welcome flow on the Midnight Horizon ground, with the same page slide as the rest of the app. */
 export default function AuthLayout() {
+  const t = useTheme();
+  const reduce = useReducedMotion();
   return (
-    <ThemeProvider override="dark">
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: palette.night950 } }} />
-    </ThemeProvider>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: t.colors.background },
+        animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
+      }}
+    />
   );
 }

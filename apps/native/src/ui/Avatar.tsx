@@ -9,12 +9,19 @@ import { useTheme } from './theme';
 
 export type AvatarSize = 24 | 32 | 40 | 48 | 64 | 96;
 
+/** Symbols in front of a word ("@kade", "(Admin)", "#run"). Letters of any script, digits and emoji are kept. */
+const LEADING_SYMBOLS = /^[^0-9A-Za-z\u00C0-\uFFFF]+/;
+
 /**
  * Capital letters for a picture-less person or group: "Amina Juma" → "AJ",
  * "@kade" → "KA", or one letter when `letters` is 1. Empty when the name has none.
  */
 export function initialsOf(name: string, letters: 1 | 2 = 2): string {
-  const words = name.replace(/^@/, '').trim().split(/\s+/).filter(Boolean);
+  const words = (name || '')
+    .trim()
+    .split(/\s+/)
+    .map((word) => word.replace(LEADING_SYMBOLS, ''))
+    .filter(Boolean);
   // Array.from splits by character, so a name starting with an emoji or accent stays whole.
   const first = Array.from(words[0] ?? '');
   const second = words.length > 1 ? Array.from(words[words.length - 1] ?? '') : first.slice(1);
@@ -34,6 +41,11 @@ export interface AvatarProps {
   /** 'online': a small green dot. Only when the app really knows it. */
   status?: 'online';
   /**
+   * The colour right behind the avatar. The online dot gets a ring of it, so it
+   * looks cut out. Default the page background; pass t.colors.surface on a card.
+   */
+  backdrop?: string;
+  /**
    * What a screen reader says, from the caller (say it when the dot shows:
    * "Amina Juma, online"). Without it the avatar is decorative, because the name
    * usually sits right beside it.
@@ -49,7 +61,7 @@ export interface AvatarProps {
 const INITIALS: Record<AvatarSize, number> = { 24: 12, 32: 13, 40: 15, 48: 18, 64: 24, 96: 34 };
 
 /** A round photo of a person or group, or their initials on slate. */
-export function Avatar({ uri, name, size = 40, ring = 'none', status, accessibilityLabel, recyclingKey, testID, style }: AvatarProps) {
+export function Avatar({ uri, name, size = 40, ring = 'none', status, backdrop, accessibilityLabel, recyclingKey, testID, style }: AvatarProps) {
   const t = useTheme();
   const reduce = useReducedMotion();
   const ringWidth = ring === 'gold' ? (size >= 40 ? 2 : 1.5) : 0;
@@ -60,7 +72,8 @@ export function Avatar({ uri, name, size = 40, ring = 'none', status, accessibil
   const showPhoto = !!src && failed !== src;
   const initials = initialsOf(name, size <= 24 ? 1 : 2);
   const fontSize = Math.max(12, Math.round(((INITIALS[size] ?? size * 0.38) * inner) / size));
-  const dot = Math.max(8, Math.round(size * 0.26));
+  // A quarter of the avatar, between 8 and 18 points.
+  const dot = Math.min(18, Math.max(8, Math.round(size / 4)));
   const labelled = !!accessibilityLabel;
 
   return (
@@ -112,7 +125,7 @@ export function Avatar({ uri, name, size = 40, ring = 'none', status, accessibil
       {status === 'online' ? (
         <View
           testID={testID ? `${testID}-online` : undefined}
-          style={{ position: 'absolute', right: 0, bottom: 0, width: dot, height: dot, borderRadius: dot / 2, borderWidth: 2, borderColor: t.colors.background, backgroundColor: t.colors.success }}
+          style={{ position: 'absolute', right: 0, bottom: 0, width: dot, height: dot, borderRadius: dot / 2, borderWidth: 2, borderColor: backdrop ?? t.colors.background, backgroundColor: t.colors.success }}
         />
       ) : null}
     </View>

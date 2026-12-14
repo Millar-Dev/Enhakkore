@@ -5,7 +5,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -23,6 +23,9 @@ import { Banner, ThemeProvider, useTheme } from '@/ui';
 import { BrandIntro } from '@/ui/BrandIntro';
 import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
+import { useReducedMotion } from '@/ui/motion';
+import { ToastProvider } from '@/ui/Toast';
+import { ConfirmProvider } from '@/ui/useConfirm';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -56,11 +59,16 @@ export default function RootLayout() {
       <ReducedMotionConfig mode={ReduceMotion.System} />
       <KeyboardProvider>
       <ThemeProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
-          <SessionProvider>
-            <RootNavigator />
-          </SessionProvider>
-        </PersistQueryClientProvider>
+        {/* Toasts and confirmation dialogs, available to every screen. */}
+        <ToastProvider>
+          <ConfirmProvider>
+            <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
+              <SessionProvider>
+                <RootNavigator />
+              </SessionProvider>
+            </PersistQueryClientProvider>
+          </ConfirmProvider>
+        </ToastProvider>
       </ThemeProvider>
       {intro ? <BrandIntro onDone={() => setIntro(false)} /> : null}
       </KeyboardProvider>
@@ -72,6 +80,7 @@ function RootNavigator() {
   const { status, user } = useSession();
   const { updateRequired, maintenance } = useAppConfig();
   const theme = useTheme();
+  const reduce = useReducedMotion();
   useTranslation(); // re-render on language change
 
   if (updateRequired) return <UpdateRequired />;
@@ -86,9 +95,17 @@ function RootNavigator() {
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <StatusBar style="light" />
-      {maintenance ? <Banner message={maintenance} tone="warning" /> : null}
+      {/* Edge to edge across the top, as before the restyle (Banner's default is now a rounded inline box). */}
+      {maintenance ? <Banner message={maintenance} tone="warning" variant="strip" /> : null}
       {access.members ? <PushBridge /> : null}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
+      {/* Pages slide in from the right on both platforms (Android's own default is a fade-up); with reduced motion they simply appear. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.background },
+          animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
+        }}
+      >
         <Stack.Protected guard={access.auth} redirectTo={landing}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>

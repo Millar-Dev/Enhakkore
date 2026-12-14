@@ -1,68 +1,83 @@
 import { Link } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Animated, Easing, ScrollView, View } from 'react-native';
+import { Animated, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { palette } from '@enhakkore/design-tokens';
 import { useSession } from '@/core/session/SessionProvider';
 import { signInFailure } from '@/features/auth/signInFlow';
 import { Button, OfflineBanner, Text, TextField, useTheme } from '@/ui';
 import { Aurora } from '@/ui/Aurora';
 import { BrandMark, Wordmark } from '@/ui/Logo';
-import { useReducedMotion, useRiseIn } from '@/ui/motion';
+import { timing, useReducedMotion, useRiseIn } from '@/ui/motion';
 import type { TextFieldHandle } from '@/ui/TextField';
 
+/** How long each promise stays before the next one takes its place. */
+const HEADLINE_HOLD_MS = 3200;
+/** The paging dots: the current one stretches into a pill. */
+const DOT = 6;
+const DOT_ON = 22;
+
+/** One paging dot under the headline. */
+function Dot({ on }: { on: boolean }) {
+  const t = useTheme();
+  const reduce = useReducedMotion();
+  const width = useSharedValue(on ? DOT_ON : DOT);
+  useEffect(() => {
+    width.value = reduce ? (on ? DOT_ON : DOT) : withTiming(on ? DOT_ON : DOT, timing.card);
+  }, [on, reduce, width]);
+  const stretch = useAnimatedStyle(() => ({ width: width.value }));
+  return <Reanimated.View style={[{ height: DOT, borderRadius: DOT / 2, backgroundColor: on ? t.colors.gold : t.colors.borderControl }, stretch]} />;
+}
+
 /**
- * Three short promises that take turns, each sliding up as the last one fades —
- * with paging dots underneath where the current one stretches into a pill.
+ * Three short promises, each shown once: one fades away, the next rises into
+ * its place, and the last one stays. Paging dots underneath show which one it
+ * is. With reduced motion the last one is there from the start.
  */
 function RotatingHeadline({ lines }: { lines: string[] }) {
   const t = useTheme();
-  const still = useReducedMotion();
+  const reduce = useReducedMotion();
+  const last = Math.max(0, lines.length - 1);
   const [index, setIndex] = useState(0);
-  const fade = useRef(new Animated.Value(1)).current;
+  const current = reduce ? last : Math.min(index, last);
+  const shown = useSharedValue(1);
+  // The next line takes over once the old one has faded away.
+  const swapAt = HEADLINE_HOLD_MS + (timing.exit.duration ?? t.motion.duration.micro);
   useEffect(() => {
-    if (still || lines.length < 2) return;
-    const timer = setInterval(() => {
-      Animated.timing(fade, { toValue: 0, duration: 260, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => {
-        setIndex((i) => (i + 1) % lines.length);
-        Animated.timing(fade, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      });
-    }, 3200);
-    return () => clearInterval(timer);
-  }, [fade, lines.length, still]);
-  const line = lines[index] ?? '';
+    if (reduce) {
+      shown.value = 1;
+      return;
+    }
+    if (index >= last) return;
+    // Hold this line, fade it away, then bring the next one up into its place.
+    const fade = setTimeout(() => {
+      shown.value = withTiming(0, timing.exit);
+    }, HEADLINE_HOLD_MS);
+    const next = setTimeout(() => {
+      setIndex(index + 1);
+      shown.value = withTiming(1, timing.page);
+    }, swapAt);
+    return () => {
+      clearTimeout(fade);
+      clearTimeout(next);
+    };
+  }, [index, last, reduce, shown, swapAt]);
+  const rise = useAnimatedStyle(() => ({ opacity: shown.value, transform: [{ translateY: t.space[3] * (1 - shown.value) }] }));
   return (
     <View style={{ gap: t.space[3] }}>
-      <View style={{ minHeight: 92, justifyContent: 'flex-end' }}>
-        <Animated.Text
-          accessibilityRole="header"
-          accessibilityLiveRegion="none"
-          style={{
-            fontFamily: t.fonts.display,
-            fontSize: 44,
-            lineHeight: 48,
-            color: palette.ivory100,
-            opacity: fade,
-            transform: [{ translateY: fade.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }],
-          }}
-        >
-          {line}
-        </Animated.Text>
+      <View style={{ minHeight: t.type.display.lineHeight * 2, justifyContent: 'flex-end' }}>
+        <Reanimated.View style={rise}>
+          <Text variant="display" accessibilityRole="header" accessibilityLiveRegion="none" testID="sign-in-headline">
+            {lines[current] ?? ''}
+          </Text>
+        </Reanimated.View>
       </View>
       {lines.length > 1 ? (
-        <View style={{ flexDirection: 'row', gap: 6 }} accessible={false}>
+        <View style={{ flexDirection: 'row', gap: DOT }} accessible={false}>
           {lines.map((_, i) => (
-            <View
-              key={i}
-              style={{
-                width: i === index ? 22 : 6,
-                height: 6,
-                borderRadius: 3,
-                backgroundColor: i === index ? palette.champagne300 : 'rgba(255,255,255,0.18)',
-              }}
-            />
+            <Dot key={i} on={i === current} />
           ))}
         </View>
       ) : null}
@@ -103,7 +118,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: palette.night950 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
       <Aurora />
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1 }}>
         <OfflineBanner />
@@ -124,7 +139,7 @@ export default function SignInScreen() {
             </View>
 
             <Animated.View style={[{ flexGrow: 1, justifyContent: 'flex-end', gap: theme.space[3], paddingTop: theme.space[6] }, heroIn]}>
-              <Text style={{ color: palette.champagne300, letterSpacing: 2.4, fontSize: 12 }} weight="bold">
+              <Text variant="micro" tone="gold" weight="bold" style={{ letterSpacing: 2.4 }}>
                 {t('auth.kicker')}
               </Text>
               <RotatingHeadline lines={lines} />
@@ -134,10 +149,10 @@ export default function SignInScreen() {
             <Animated.View
               style={[
                 {
-                  backgroundColor: 'rgba(17,21,33,0.78)',
-                  borderColor: 'rgba(255,255,255,0.06)',
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
                   borderWidth: 1,
-                  borderRadius: 28,
+                  borderRadius: theme.radius.card,
                   padding: theme.space[5],
                   gap: theme.space[4],
                 },

@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import { timing, useReducedMotion } from './motion';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
 /**
  * The Enhakkore mark: an open ring (the world, and a journey that keeps going),
  * the E inside it, and a single point of light where the ring opens — the next
- * place. Drawn in the champagne gradient, so it is crisp at every size.
+ * place. Drawn in Midnight Horizon's champagne gold, deepening towards the
+ * bottom right, so it is crisp at every size and glows on the obsidian ground.
  */
 export function BrandMark({ size = 64, id = 'mark' }: { size?: number; id?: string }) {
   const t = useTheme();
@@ -30,7 +33,7 @@ export function BrandMark({ size = 64, id = 'mark' }: { size?: number; id?: stri
   );
 }
 
-/** The wordmark: ENHAKKORE in the display serif, widely spaced. */
+/** The wordmark: ENHAKKORE in the display serif, widely spaced, in warm ivory. */
 export function Wordmark({ size = 18 }: { size?: number }) {
   const t = useTheme();
   return (
@@ -44,33 +47,29 @@ export function Wordmark({ size = 18 }: { size?: number }) {
   );
 }
 
+/** How far the lockup rises as it appears, in points. */
+const RISE = 8;
+
 /**
- * The full lockup — mark above wordmark — for sign-in and update screens.
- * It fades and rises in once; skipped when the phone asks for reduced motion.
+ * The full lockup — the gold mark above the ivory wordmark — for sign-in and update
+ * screens. It fades and rises in once (a page-length 280 ms); with reduced motion it is
+ * simply there from the first frame.
  */
 export function Logo({ width = 160 }: { width?: number }) {
   const { t } = useTranslation();
-  const appear = useRef(new Animated.Value(0)).current;
+  const reduce = useReducedMotion();
+  const appear = useSharedValue(reduce ? 1 : 0);
   useEffect(() => {
-    let cancelled = false;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((reduce) => {
-        if (cancelled) return;
-        if (reduce) appear.setValue(1);
-        else Animated.timing(appear, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [appear]);
+    appear.value = reduce ? 1 : withTiming(1, timing.page);
+  }, [appear, reduce]);
+  const rise = useAnimatedStyle(() => ({ opacity: appear.value, transform: [{ translateY: (1 - appear.value) * RISE }] }));
   const mark = Math.round(width * 0.46);
   return (
     <Animated.View
       accessible
       accessibilityRole="image"
       accessibilityLabel={t('common.appName')}
-      style={{ alignSelf: 'center', alignItems: 'center', gap: Math.round(width * 0.07), opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] }}
+      style={[{ alignSelf: 'center', alignItems: 'center', gap: Math.round(width * 0.07) }, rise]}
     >
       <BrandMark size={mark} id="logo-mark" />
       <View>

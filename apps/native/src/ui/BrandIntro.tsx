@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { Easing, ReduceMotion, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Defs, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { fonts, palette } from '@enhakkore/design-tokens';
+import { scheduleOnRN } from 'react-native-worklets';
+import { timing, useReducedMotion } from './motion';
+import { useTheme } from './theme';
 
 const APath = Animated.createAnimatedComponent(Path);
 const ARect = Animated.createAnimatedComponent(Rect);
@@ -9,136 +12,161 @@ const ACircle = Animated.createAnimatedComponent(Circle);
 
 /** On-screen size of the mark: the same as on the native splash, so the hand-over is seamless. */
 export const INTRO_MARK = 125;
+/** How long the intro plays before the stage fades into the app (milliseconds); the fade adds 150. */
+export const INTRO_PLAY = 700;
+/** The app is never kept behind the intro longer than this, even if an animation never reports back. */
+const SAFETY_NET = INTRO_PLAY + 1600;
 const RING = 100; // a little longer than the ring's arc, so it starts fully hidden
+const ARC = 'M44 13.5A22 22 0 1 0 44 50.5';
 const LETTERS = 'ENHAKKORE'.split('');
+/** The three strokes of the E: where each sits, how long it is and when it starts (ms). */
+const BARS = [
+  { y: 19, width: 22, start: 160 },
+  { y: 29.8, width: 34, start: 220 },
+  { y: 40.6, width: 22, start: 280 },
+] as const;
+
+/** How far the clock is through a step that starts at `start` and lasts `length` (0 to 1). */
+function step(now: number, start: number, length: number) {
+  'worklet';
+  return Math.min(1, Math.max(0, (now - start) / length));
+}
+function easeOut(p: number) {
+  'worklet';
+  return 1 - (1 - p) ** 3;
+}
+function easeInOut(p: number) {
+  'worklet';
+  return p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
+}
+/** Overshoots a little, then settles: the point of light popping. */
+function backOut(p: number) {
+  'worklet';
+  const c = 1.70158;
+  return 1 + (c + 1) * (p - 1) ** 3 + c * (p - 1) ** 2;
+}
+/** Light catching the gold: up quickly, then fading away. */
+function glintAt(now: number) {
+  'worklet';
+  return now < 520 ? step(now, 440, 80) : 1 - step(now, 520, 180);
+}
 
 /**
- * The opening animation, played once each time the app starts (about 2 s,
- * tap to skip, skipped when the phone asks for reduced motion):
+ * The opening animation, played once each time the app starts (850 ms, tap to
+ * skip, not shown at all when the phone asks for reduced motion):
  *
  *   1. the faint mark from the splash screen is already there;
- *   2. a line of champagne light draws the ring around it;
+ *   2. a line of gold light draws the ring around it;
  *   3. the three strokes of the E slide out, the point of light pops;
  *   4. light catches the gold and a soft glow blooms behind it;
  *   5. ENHAKKORE spells itself out, letter by letter;
  *   6. the mark lifts and the whole stage fades into the app.
  *
- * The app keeps loading underneath the whole time, so nothing waits for it.
+ * Everything runs on the UI thread from one clock, and the app keeps loading
+ * underneath the whole time, so nothing waits for it.
  */
 export function BrandIntro({ onDone }: { onDone: () => void }) {
-  const ring = useRef(new Animated.Value(RING)).current;
-  const bars = [useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current, useRef(new Animated.Value(0)).current];
-  const dot = useRef(new Animated.Value(0)).current;
-  const glint = useRef(new Animated.Value(0)).current;
-  const glow = useRef(new Animated.Value(0)).current;
-  const letters = useRef(LETTERS.map(() => new Animated.Value(0))).current;
-  const exit = useRef(new Animated.Value(0)).current;
+  const t = useTheme();
+  const reduce = useReducedMotion();
+  const clock = useSharedValue(0);
+  const exit = useSharedValue(0);
   const [gone, setGone] = useState(false);
+  const leaving = useRef(false);
   const finished = useRef(false);
+  const done = useRef(onDone);
+  useEffect(() => {
+    done.current = onDone;
+  }, [onDone]);
 
-  const finish = () => {
+  // Hands over to the app exactly once, however the intro ends.
+  const finish = useCallback(() => {
     if (finished.current) return;
     finished.current = true;
-    Animated.timing(exit, { toValue: 1, duration: 420, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
-      setGone(true);
-      onDone();
-    });
-  };
-
-  useEffect(() => {
-    let live = true;
-    void AccessibilityInfo.isReduceMotionEnabled()
-      .catch(() => false)
-      .then((reduce) => {
-        if (!live) return;
-        if (reduce) return finish();
-        const ease = Easing.out(Easing.cubic);
-        Animated.sequence([
-          Animated.timing(ring, { toValue: 0, duration: 650, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-          Animated.stagger(90, bars.map((b, i) => Animated.timing(b, { toValue: 1, duration: 320, delay: i === 1 ? 20 : 0, easing: ease, useNativeDriver: false }))),
-          Animated.spring(dot, { toValue: 1, speed: 18, bounciness: 14, useNativeDriver: false }),
-          Animated.parallel([
-            Animated.sequence([
-              Animated.timing(glint, { toValue: 1, duration: 220, easing: ease, useNativeDriver: false }),
-              Animated.timing(glint, { toValue: 0, duration: 420, easing: Easing.in(Easing.quad), useNativeDriver: false }),
-            ]),
-            Animated.timing(glow, { toValue: 1, duration: 700, easing: ease, useNativeDriver: true }),
-            Animated.stagger(45, letters.map((l) => Animated.timing(l, { toValue: 1, duration: 360, easing: ease, useNativeDriver: true }))),
-          ]),
-          Animated.delay(380),
-        ]).start(() => live && finish());
-      });
-    return () => {
-      live = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setGone(true);
+    done.current();
   }, []);
 
-  if (gone) return null;
-  const barWidth = (b: Animated.Value, full: number) => b.interpolate({ inputRange: [0, 1], outputRange: [0.01, full] });
+  // The stage fades away (a tap starts this early).
+  const leave = useCallback(() => {
+    if (leaving.current) return;
+    leaving.current = true;
+    exit.value = withTiming(1, timing.exit, (complete) => {
+      if (complete) scheduleOnRN(finish);
+    });
+  }, [exit, finish]);
+
+  useEffect(() => {
+    if (reduce) {
+      finish();
+      return;
+    }
+    clock.value = withTiming(INTRO_PLAY, { duration: INTRO_PLAY, easing: Easing.linear, reduceMotion: ReduceMotion.System }, (complete) => {
+      if (complete) scheduleOnRN(leave);
+    });
+    const safety = setTimeout(finish, SAFETY_NET);
+    return () => clearTimeout(safety);
+  }, [reduce, clock, leave, finish]);
+
+  const stage = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
+  const lift = useAnimatedStyle(() => ({ transform: [{ scale: 1 + 0.08 * exit.value }] }));
+  const bloom = useAnimatedStyle(() => {
+    const p = easeOut(step(clock.value, 300, 400));
+    return { opacity: 0.9 * p, transform: [{ scale: 0.6 + 0.4 * p }] };
+  });
+  const ring = useAnimatedProps(() => ({ strokeDashoffset: RING * (1 - easeInOut(step(clock.value, 0, 320))) }));
+  const dot = useAnimatedProps(() => ({ r: 2.6 * Math.max(0, backOut(step(clock.value, 360, 180))) }));
+  const glintRing = useAnimatedProps(() => ({ strokeOpacity: 0.75 * glintAt(clock.value) }));
+  const glintDot = useAnimatedProps(() => ({ fillOpacity: 0.5 * glintAt(clock.value) }));
+
+  if (gone || reduce) return null;
+  const c = t.colors;
   return (
-    <Animated.View
-      testID="brand-intro"
-      style={[StyleSheet.absoluteFill, styles.stage, { opacity: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) }]}
-    >
-      <Pressable style={StyleSheet.absoluteFill} onPress={finish} accessibilityRole="button" accessibilityLabel="Enhakkore" accessibilityHint="Skip">
+    <Animated.View testID="brand-intro" style={[StyleSheet.absoluteFill, styles.stage, { backgroundColor: c.background }, stage]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={leave} accessibilityRole="button" accessibilityLabel="Enhakkore" accessibilityHint="Skip">
         <View style={styles.centre}>
           {/* The glow that blooms behind the mark. */}
-          <Animated.View
-            style={[
-              styles.glow,
-              { opacity: glow.interpolate({ inputRange: [0, 1], outputRange: [0, 0.9] }), transform: [{ scale: glow.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] },
-            ]}
-          >
+          <Animated.View style={[styles.glow, bloom]}>
             <Svg width={360} height={360}>
               <Defs>
                 <RadialGradient id="intro-glow" cx="50%" cy="50%" r="50%">
-                  <Stop offset="0" stopColor={palette.champagne400} stopOpacity={0.28} />
-                  <Stop offset="0.45" stopColor={palette.champagne500} stopOpacity={0.08} />
-                  <Stop offset="1" stopColor={palette.night950} stopOpacity={0} />
+                  <Stop offset="0" stopColor={c.gradientStart} stopOpacity={0.28} />
+                  <Stop offset="0.45" stopColor={c.gradientEnd} stopOpacity={0.08} />
+                  <Stop offset="1" stopColor={c.background} stopOpacity={0} />
                 </RadialGradient>
               </Defs>
               <Rect width={360} height={360} fill="url(#intro-glow)" />
             </Svg>
           </Animated.View>
-          <Animated.View style={{ transform: [{ scale: exit.interpolate({ inputRange: [0, 1], outputRange: [1, 1.12] }) }] }}>
+          <Animated.View style={lift}>
             <Svg width={INTRO_MARK} height={INTRO_MARK} viewBox="0 0 64 64">
               <Defs>
                 <LinearGradient id="intro-gold" x1="0" y1="0" x2="1" y2="1">
-                  <Stop offset="0" stopColor={palette.champagne200} />
-                  <Stop offset="0.55" stopColor={palette.champagne400} />
-                  <Stop offset="1" stopColor={palette.champagne500} />
+                  <Stop offset="0" stopColor={c.gradientStart} />
+                  <Stop offset="1" stopColor={c.gradientEnd} />
                 </LinearGradient>
               </Defs>
               {/* The faint mark left by the splash screen. */}
-              <Path d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke={palette.champagne300} strokeOpacity={0.14} strokeWidth={3.2} strokeLinecap="round" />
-              <Rect x={20} y={19} width={22} height={4.4} rx={2.2} fill={palette.champagne300} fillOpacity={0.14} />
-              <Rect x={20} y={29.8} width={34} height={4.4} rx={2.2} fill={palette.champagne300} fillOpacity={0.14} />
-              <Rect x={20} y={40.6} width={22} height={4.4} rx={2.2} fill={palette.champagne300} fillOpacity={0.14} />
-              <Circle cx={56.5} cy={32} r={2.6} fill={palette.champagne300} fillOpacity={0.14} />
+              <Path d={ARC} fill="none" stroke={c.gold} strokeOpacity={0.14} strokeWidth={3.2} strokeLinecap="round" />
+              {BARS.map((bar) => (
+                <Rect key={bar.y} x={20} y={bar.y} width={bar.width} height={4.4} rx={2.2} fill={c.gold} fillOpacity={0.14} />
+              ))}
+              <Circle cx={56.5} cy={32} r={2.6} fill={c.gold} fillOpacity={0.14} />
               {/* The gold, drawn in. */}
-              <APath d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="url(#intro-gold)" strokeWidth={3.2} strokeLinecap="round" strokeDasharray={`${RING} ${RING}`} strokeDashoffset={ring} />
-              <ARect x={20} y={19} width={barWidth(bars[0], 22)} height={4.4} rx={2.2} fill="url(#intro-gold)" />
-              <ARect x={20} y={29.8} width={barWidth(bars[1], 34)} height={4.4} rx={2.2} fill="url(#intro-gold)" />
-              <ARect x={20} y={40.6} width={barWidth(bars[2], 22)} height={4.4} rx={2.2} fill="url(#intro-gold)" />
-              <ACircle cx={56.5} cy={32} r={dot.interpolate({ inputRange: [0, 1], outputRange: [0, 2.6] })} fill="url(#intro-gold)" />
+              <APath d={ARC} fill="none" stroke="url(#intro-gold)" strokeWidth={3.2} strokeLinecap="round" strokeDasharray={`${RING} ${RING}`} animatedProps={ring} />
+              {BARS.map((bar) => (
+                <Bar key={bar.y} clock={clock} y={bar.y} full={bar.width} start={bar.start} />
+              ))}
+              <ACircle cx={56.5} cy={32} fill="url(#intro-gold)" animatedProps={dot} />
               {/* Light catching the gold. */}
-              <APath d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="#fff8e8" strokeOpacity={glint.interpolate({ inputRange: [0, 1], outputRange: [0, 0.75] })} strokeWidth={3.2} strokeLinecap="round" />
-              <ACircle cx={56.5} cy={32} r={4.2} fill="#fff8e8" fillOpacity={glint.interpolate({ inputRange: [0, 1], outputRange: [0, 0.5] })} />
+              <APath d={ARC} fill="none" stroke={c.text} strokeWidth={3.2} strokeLinecap="round" animatedProps={glintRing} />
+              <ACircle cx={56.5} cy={32} r={4.2} fill={c.text} animatedProps={glintDot} />
             </Svg>
           </Animated.View>
           <View style={styles.word} pointerEvents="none">
             {LETTERS.map((ch, i) => (
-              <Animated.Text
-                key={i}
-                allowFontScaling={false}
-                style={[
-                  styles.letter,
-                  { opacity: letters[i], transform: [{ translateY: letters[i].interpolate({ inputRange: [0, 1], outputRange: [8, 0] }) }] },
-                ]}
-              >
+              <Letter key={i} clock={clock} index={i} color={c.text} family={t.fonts.display}>
                 {ch}
-              </Animated.Text>
+              </Letter>
             ))}
           </View>
         </View>
@@ -147,11 +175,30 @@ export function BrandIntro({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** One stroke of the E, sliding out from the left. */
+function Bar({ clock, y, full, start }: { clock: SharedValue<number>; y: number; full: number; start: number }) {
+  const grow = useAnimatedProps(() => ({ width: Math.max(0.01, full * easeOut(step(clock.value, start, 200))) }));
+  return <ARect x={20} y={y} height={4.4} rx={2.2} fill="url(#intro-gold)" animatedProps={grow} />;
+}
+
+/** One letter of ENHAKKORE, rising into place a moment after the one before it. */
+function Letter({ clock, index, color, family, children }: { clock: SharedValue<number>; index: number; color: string; family: string; children: string }) {
+  const rise = useAnimatedStyle(() => {
+    const p = easeOut(step(clock.value, 280 + index * 30, 180));
+    return { opacity: p, transform: [{ translateY: 8 * (1 - p) }] };
+  });
+  return (
+    <Animated.Text allowFontScaling={false} style={[styles.letter, { color, fontFamily: family }, rise]}>
+      {children}
+    </Animated.Text>
+  );
+}
+
 const styles = StyleSheet.create({
-  stage: { backgroundColor: palette.night950, zIndex: 1000, elevation: 1000 },
+  stage: { zIndex: 1000, elevation: 1000 },
   centre: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   glow: { position: 'absolute', width: 360, height: 360, alignItems: 'center', justifyContent: 'center' },
   // Sits below the mark without moving it off-centre (the splash has the mark dead centre).
   word: { position: 'absolute', top: '50%', marginTop: INTRO_MARK / 2 + 18, flexDirection: 'row' },
-  letter: { fontFamily: fonts.display, fontSize: 26, letterSpacing: 26 * 0.22, color: palette.ivory200 },
+  letter: { fontSize: 26, letterSpacing: 26 * 0.22 },
 });

@@ -19,9 +19,12 @@
 import fs from 'fs';
 import path from 'path';
 
-/** Measured on 2026-12-14 at the start of the Midnight Horizon redesign (Stage 2). */
+/**
+ * Measured on 2026-12-14 at the start of the Midnight Horizon redesign (Stage 2): 115 hex, 68 rgb/rgba.
+ * Lowered at the end of Stage 2, when the sign-in screen moved onto theme colours: 115 hex, 65 rgb/rgba.
+ */
 const HEX_CEILING = 115;
-const RGB_CEILING = 68;
+const RGB_CEILING = 65;
 
 const ROOT = path.resolve(__dirname, '..');
 const SKIP = path.join(ROOT, 'src', 'ui');

@@ -66,7 +66,11 @@ export function badgeColors(t: Theme, tone: BadgeTone, variant: BadgeVariant): B
   return { background: cat.soft, text: c.text };
 }
 
-/** A short label in a pill: a category, "Featured", "Group trip", a count. */
+/**
+ * A short label in a pill: a category, "Featured", "Group trip", a count.
+ * It keeps to its own width (alignSelf flex-start); in a row with taller
+ * neighbours pass style={{ alignSelf: 'center' }}.
+ */
 export function Badge({ label, tone = 'neutral', variant = 'soft', icon, dot, size = 'md', testID, style }: BadgeProps) {
   const t = useTheme();
   const colors = badgeColors(t, tone, variant);
@@ -81,11 +85,13 @@ export function Badge({ label, tone = 'neutral', variant = 'soft', icon, dot, si
           alignItems: 'center',
           gap: t.space[1],
           paddingHorizontal: small ? t.space[2] : t.space[3],
-          paddingVertical: small ? 3 : t.space[1],
+          paddingVertical: small ? 2 : 3,
           borderRadius: t.radius.chip,
+          // Every variant has the 1-point edge (the fill's own colour when there is no outline), so all are the same height.
+          borderWidth: 1,
+          borderColor: colors.border ?? colors.background ?? 'transparent',
           backgroundColor: colors.background,
         },
-        colors.border ? { borderWidth: 1, borderColor: colors.border } : null,
         style,
       ]}
     >
