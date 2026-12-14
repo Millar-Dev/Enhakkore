@@ -1,0 +1,43 @@
+# Android check: signs in to the throwaway API that .github/workflows/android-check.yml
+# starts, opens Travel and the Arusha trip, and keeps screenshots of each step.
+# Trip photos stored as website paths load from the live website, as on a phone.
+appId: com.enhakkore.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# The brand intro plays first, then the sign-in form.
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 120000
+- takeScreenshot: 00-sign-in
+# The visible "Email" label comes first, the text box (labelled "Email" for screen readers) second.
+- tapOn:
+    text: "Email"
+    index: 1
+- inputText: "photo.check@example.com"
+# Enter moves to the password box; Enter there signs in.
+- pressKey: Enter
+- inputText: "photo-check-123"
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "Email"
+    timeout: 60000
+- takeScreenshot: 01-signed-in
+- openLink: "enhakkore://travel"
+- extendedWaitUntil:
+    visible: "Arusha Escape"
+    timeout: 90000
+# Time for the photo to download and fade in.
+- evalScript: "${(function () { var end = Date.now() + 8000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 02-travel-list
+- tapOn: "Arusha Escape"
+- evalScript: "${(function () { var end = Date.now() + 10000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 03-trip-page
+# Swipe the photo carousel at the top of the trip page to the second photo.
+- swipe:
+    start: "85%, 22%"
+    end: "10%, 22%"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 04-trip-second-photo
