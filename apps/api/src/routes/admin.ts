@@ -11,7 +11,8 @@ import { notify } from '../services/notifications';
 import { documentsOf, sendDocument } from './organizers';
 import { platformStats } from '../services/stats';
 import { releaseBooking } from '../services/bookings';
-import { paymentGateway } from '../services/payments';
+import { paymentGateway, refundableThroughGateway } from '../services/payments';
+import { audit } from '../services/audit';
 import { ORGANIZER_WITH_COUNT } from '../lib/includes';
 import {
   toBooking,
@@ -440,22 +441,46 @@ adminRouter.post(
       throw ApiError.unprocessable('There is no settled payment to refund.', 'no_payment');
     }
 
-    const result = await paymentGateway().refund({
-      providerRef: payment.providerRef,
-      amount: payment.amount,
-      currency: payment.currency,
-      reason: input.reason,
-    });
+    const gateway = paymentGateway();
+    // Only the gateway that took the money can send it back. A manual
+    // (receipt / transfer) payment is returned by finance, by hand — saying
+    // "refunded" here would be untrue.
+    if (!refundableThroughGateway(gateway, payment)) {
+      throw ApiError.unprocessable(
+        'This payment was not taken through an online gateway, so it cannot be refunded here. Return it by hand and record it in Finance.',
+        'manual_refund_required',
+      );
+    }
 
-    if (result.status !== 'REFUNDED') {
+    // Claim the payment atomically: of two refunds racing, only one proceeds.
+    const claimed = await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'SUCCEEDED' },
+      data: { status: 'REFUNDED', refundedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new ApiError(409, 'This payment has already been refunded.', 'already_refunded');
+    }
+
+    const result = await gateway
+      .refund({ providerRef: payment.providerRef, amount: payment.amount, currency: payment.currency, reason: input.reason })
+      .catch(() => null);
+
+    if (result?.status !== 'REFUNDED') {
+      await prisma.payment.updateMany({ where: { id: payment.id, status: 'REFUNDED' }, data: { status: 'SUCCEEDED', refundedAt: null } });
       throw ApiError.unprocessable('The refund could not be completed.', 'refund_failed');
     }
 
-    await prisma.payment.update({
-      where: { id: payment.id },
-      data: { status: 'REFUNDED', refundedAt: new Date() },
-    });
     await releaseBooking(booking.id, input.reason, 'REFUNDED');
+
+    await audit(req, {
+      action: 'payment',
+      entityType: 'bookings',
+      entityId: booking.id,
+      summary: `Refunded ${payment.amount} ${payment.currency} on booking ${booking.reference} through ${gateway.name}${result.simulated ? ' (simulated)' : ''}`,
+      before: { bookingStatus: booking.status, paymentStatus: 'SUCCEEDED' },
+      after: { paymentId: payment.id, paymentStatus: 'REFUNDED', reason: input.reason },
+      sensitive: true,
+    });
 
     await notify({
       userId: booking.userId,

@@ -31,3 +31,4 @@ export function paymentGateway(): PaymentGateway {
   cached = factory();
   return cached;
 }
+export * from './policy';
