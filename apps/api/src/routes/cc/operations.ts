@@ -2,16 +2,18 @@ import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
-  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMinor } from '@enhakkore/shared';
+  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMajor, toMinor } from '@enhakkore/shared';
 import { notifyEnquiry, notifyTeam } from '../../services/whatsapp';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { paymentReference } from '../../lib/ids';
 import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { confirmBooking } from '../../services/bookings';
+import { releaseExpiredHolds } from '../../services/eventHolds';
+import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { notify } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
@@ -245,6 +247,11 @@ operationsRouter.post(
     const { action, reason } = decisionSchema.parse(req.body);
     const booking = await loadApplication(req.params.id);
     const from = booking.status;
+    // Maker-checker: nobody moves their own application towards a confirmed place.
+    // (Declining or cancelling one's own only gives the seats back.)
+    if (action === 'approve' || action === 'confirm' || action === 'complete') {
+      assertNotOwnMoney(req, booking.userId, 'You cannot decide on your own booking. Ask another member of the team.');
+    }
 
     const allowed: Record<string, string[]> = {
       approve: ['APPLIED'],
@@ -290,7 +297,10 @@ operationsRouter.post(
 );
 
 const paymentSchema = z.object({
+  /** Major units (e.g. 150.50 USD, 20000 TZS). Checked against the booking's currency below. */
   amount: z.number().positive().max(1e12),
+  /** Optional; when given it must be the booking's (or registration's) own currency. */
+  currency: z.string().trim().length(3).optional(),
   method: z.enum(PAYMENT_RECORD_METHODS),
   reference: z.string().trim().max(120).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
@@ -298,6 +308,26 @@ const paymentSchema = z.object({
   /** Confirm the booking once this payment covers it in full. */
   confirmWhenPaid: z.boolean().default(true),
 });
+
+/**
+ * Turns a recorded payment's amount into minor units, refusing anything that
+ * is not a whole number of minor units, is zero, is larger than the whole
+ * amount due (or MAX_MANUAL_PAYMENT), or names a different currency.
+ */
+function manualPaymentAmount(input: { amount: number; currency?: string }, currency: string, due: number): number {
+  if (input.currency && input.currency.toUpperCase() !== currency.toUpperCase()) {
+    throw ApiError.unprocessable(`This is recorded in ${currency}. Convert the amount to ${currency} first.`, 'currency_mismatch');
+  }
+  const amount = toMinor(input.amount, currency);
+  // A whole number of minor units: 10.5 TZS or 1.005 USD is a typo, not money.
+  if (!Number.isSafeInteger(amount) || amount <= 0 || Math.abs(toMajor(amount, currency) - input.amount) > 1e-9) {
+    throw ApiError.unprocessable('Enter the amount that arrived, to the smallest unit of the currency.', 'invalid_amount');
+  }
+  if (amount > MAX_MANUAL_PAYMENT || amount > Math.max(0, due)) {
+    throw ApiError.unprocessable('That is more than is due on this booking. Check the amount.', 'invalid_amount');
+  }
+  return amount;
+}
 
 /**
  * Records a payment someone made by transfer, after a person has checked it
@@ -310,10 +340,12 @@ operationsRouter.post(
     assertPermission(req, 'bookings.edit');
     const input = paymentSchema.parse(req.body);
     const booking = await loadApplication(req.params.id);
+    // Maker-checker: nobody records money on their own booking (it would confirm their place).
+    assertNotOwnMoney(req, booking.userId);
     if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) {
       throw ApiError.unprocessable('Payments can only be recorded on an open or confirmed booking.');
     }
-    const amount = toMinor(input.amount, booking.currency);
+    const amount = manualPaymentAmount(input, booking.currency, booking.totalAmount);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
 
     await prisma.$transaction(async (tx) => {
@@ -397,6 +429,7 @@ operationsRouter.post(
       .object({ amount: z.number().positive(), reference: z.string().max(120).optional(), reason: z.string().max(1000).optional(), cancel: z.boolean().default(true) })
       .parse(req.body);
     const booking = await loadApplication(req.params.id);
+    assertNotOwnMoney(req, booking.userId, 'You cannot refund your own booking. Ask another member of the team.');
     const amount = toMinor(input.amount, booking.currency);
     if (amount > booking.amountPaid) throw ApiError.unprocessable('That is more than has been paid on this booking.');
     await prisma.$transaction(async (tx) => {
@@ -492,6 +525,8 @@ operationsRouter.get(
     const page = pageParams(req.query as Record<string, unknown>, 50, 200);
     const where: Record<string, unknown> = {};
     const eventId = str(req.query.eventId);
+    // Expired unpaid holds are released before the team sees the list.
+    await releaseExpiredHolds(eventId);
     if (eventId) where.eventId = eventId;
     const status = str(req.query.status);
     if (status && status !== 'all') where.status = status;
@@ -516,6 +551,7 @@ operationsRouter.get(
   '/events/:id/summary',
   route(async (req, res) => {
     assertPermission(req, 'events.view');
+    await releaseExpiredHolds(req.params.id);
     const event = await prisma.event.findUnique({ where: { id: req.params.id }, include: { tickets: { orderBy: { sortOrder: 'asc' } } } });
     if (!event) throw ApiError.notFound();
     const registrations = await prisma.eventRegistration.findMany({ where: { eventId: event.id } });
@@ -563,8 +599,10 @@ operationsRouter.post(
     const input = paymentSchema.parse(req.body);
     const registration = await prisma.eventRegistration.findUnique({ where: { id: req.params.id }, include: { event: true } });
     if (!registration) throw ApiError.notFound();
+    // Maker-checker: nobody records money on their own registration.
+    assertNotOwnMoney(req, registration.userId, 'You cannot record a payment on your own registration. Ask another member of the team.');
     if (!['PENDING_PAYMENT', 'CONFIRMED'].includes(registration.status)) throw ApiError.unprocessable('This registration is cancelled.');
-    const amount = toMinor(input.amount, registration.currency);
+    const amount = manualPaymentAmount(input, registration.currency, registration.amountDue);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
     await prisma.$transaction(async (tx) => {
       const updated = await tx.eventRegistration.update({
@@ -605,6 +643,8 @@ operationsRouter.post(
     assertPermission(req, 'events.edit');
     const { status, reason } = z.object({ status: z.enum(['CONFIRMED', 'CANCELLED']), reason: z.string().max(500).optional() }).parse(req.body);
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id } });
+    // Confirming a registration lets the person in without paying: never one's own.
+    if (status === 'CONFIRMED') assertNotOwnMoney(req, registration.userId, 'You cannot confirm your own registration. Ask another member of the team.');
     if (status === 'CANCELLED') {
       await releaseRegistration(registration.id, 'CANCELLED');
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);

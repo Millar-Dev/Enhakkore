@@ -7,7 +7,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertCanActOn, assertPermission, assertRecentAuth, can, requireAdmin, requireRecentAuth } from '../../middleware/auth';
+import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -149,7 +149,8 @@ peopleRouter.post(
       assertCanActOn(req, target);
       await assertRecentAuth(req);
     }
-    const user = await prisma.user.update({ where: { id: target.id }, data: { status, statusReason: reason } });
+    // Re-checked under the account lock: the owner is never changed through this route, even by a racing promotion.
+    const user = await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status, statusReason: reason } }));
     if (status === 'SUSPENDED') {
       await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
       await disconnectUser(user.id);
@@ -286,12 +287,13 @@ const roleIdsSchema = z
 async function setRoles(userId: string, roleIds: string[]) {
   const roles = await prisma.adminRole.findMany({ where: { id: { in: roleIds } } });
   if (roles.length !== roleIds.length) throw ApiError.badRequest('Choose roles from the list.');
-  await prisma.$transaction([
-    prisma.userAdminRole.deleteMany({ where: { userId } }),
+  // Under the account lock, and never on an owner: making an owner STAFF would demote them.
+  await changeAccountKeepingAnOwner(userId, 'refuse', async (tx) => {
+    await tx.userAdminRole.deleteMany({ where: { userId } });
     // Status is never touched here: giving someone a role must not quietly lift a suspension.
-    prisma.user.update({ where: { id: userId }, data: { role: 'STAFF', adminRoleId: roles[0]!.id } }),
-    ...roles.slice(1).map((role) => prisma.userAdminRole.create({ data: { userId, roleId: role.id } })),
-  ]);
+    await tx.user.update({ where: { id: userId }, data: { role: 'STAFF', adminRoleId: roles[0]!.id } });
+    for (const role of roles.slice(1)) await tx.userAdminRole.create({ data: { userId, roleId: role.id } });
+  });
   return roles;
 }
 
@@ -347,10 +349,10 @@ peopleRouter.patch(
     if (target.role !== 'STAFF') throw ApiError.badRequest('That account is not a team member. Use “Add team member” instead.');
     if (roleIds.length === 0) {
       // Revoke access: back to an ordinary member account.
-      await prisma.$transaction([
-        prisma.userAdminRole.deleteMany({ where: { userId: target.id } }),
-        prisma.user.update({ where: { id: target.id }, data: { role: 'TRAVELER', adminRoleId: null } }),
-      ]);
+      await changeAccountKeepingAnOwner(target.id, 'refuse', async (tx) => {
+        await tx.userAdminRole.deleteMany({ where: { userId: target.id } });
+        await tx.user.update({ where: { id: target.id }, data: { role: 'TRAVELER', adminRoleId: null } });
+      });
       await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
       await disconnectUser(target.id);
       await audit(req, { action: 'permissions', entityType: 'staff', entityId: target.id, summary: `Revoked control-centre access for ${target.name}`, sensitive: true });

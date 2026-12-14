@@ -9,14 +9,33 @@ import type { ChargeResult, PaymentGateway } from './types';
  * production.
  *
  * Simulation is allowed only outside production, and only when the process is
- * running as `development` or `test`, or someone explicitly opted in with
- * ALLOW_SIMULATED_PAYMENTS=true (e.g. a staging demo). ALLOW_SIMULATED_PAYMENTS
+ * running as `development` or `test` (NODE_ENV, trimmed, any case), or someone
+ * explicitly opted in with ALLOW_SIMULATED_PAYMENTS=true (e.g. a staging demo).
+ * An unset or unrecognised NODE_ENV refuses unless that opt-in is given. ALLOW_SIMULATED_PAYMENTS
  * =false turns it off anywhere. Production ignores both: there is no switch
  * that lets the simulator settle money there.
  */
 
 /** Largest contribution, in minor units, accepted in one go (checkout add-on or standalone gift). */
 export const MAX_CONTRIBUTION = 10_000_000;
+
+/**
+ * Largest single payment, in minor units, the team may record by hand (a
+ * transfer or cash they checked). Also never more than the amount due on the
+ * booking or registration it is recorded against.
+ */
+export const MAX_MANUAL_PAYMENT = 1_000_000_000;
+
+/**
+ * Impact project statuses that take contributions (checkout add-ons and
+ * standalone gifts). DRAFT and PAUSED are not public or not open; FUNDED and
+ * COMPLETED projects are finished and must not keep collecting money.
+ */
+export const OPEN_PROJECT_STATUSES: readonly string[] = ['ACTIVE'];
+
+export function projectAcceptsContributions<T extends { status: string }>(project: T | null | undefined): project is T {
+  return !!project && OPEN_PROJECT_STATUSES.includes(project.status);
+}
 
 let override: boolean | null = null;
 
@@ -29,13 +48,33 @@ export function setSimulatedPaymentsOverride(value: boolean | null) {
   override = value;
 }
 
+/**
+ * NODE_ENV as this policy reads it: trimmed and lower-cased, so `Production`,
+ * ` PRODUCTION ` and `production` all count as production. `null` when unset or
+ * blank. Read straight from the process rather than `env.nodeEnv`, which
+ * defaults an unset NODE_ENV to `development` — fine for logging and rate
+ * limits, but too permissive for deciding whether fake money may settle.
+ */
+function normalizedNodeEnv(): string | null {
+  const value = process.env.NODE_ENV?.trim().toLowerCase();
+  return value ? value : null;
+}
+
+/** Production as far as payments are concerned (case- and whitespace-insensitive). */
+export function isProductionForPayments(): boolean {
+  return env.isProduction || normalizedNodeEnv() === 'production';
+}
+
 export function simulatedPaymentsAllowed(): boolean {
-  if (env.isProduction) return false;
+  if (isProductionForPayments()) return false;
   if (override !== null) return override;
   const flag = process.env.ALLOW_SIMULATED_PAYMENTS?.trim().toLowerCase();
   if (flag === 'false' || flag === '0') return false;
   if (flag === 'true' || flag === '1') return true;
-  return env.nodeEnv === 'development' || env.nodeEnv === 'test';
+  // Fail closed: only a recognised development or test process simulates by
+  // default. Unset, blank, `staging`, `prod`, typos… need the explicit opt-in.
+  const nodeEnv = normalizedNodeEnv();
+  return nodeEnv === 'development' || nodeEnv === 'test';
 }
 
 /** True when this gateway may be used to take money (or simulate it) right now. */

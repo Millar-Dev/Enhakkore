@@ -6,6 +6,8 @@ import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
+import type { Prisma } from '@prisma/client';
 
 export interface AuthUser {
   id: string;
@@ -39,6 +41,8 @@ interface TokenPayload {
   sid: string;
   /** Issued-at, in whole seconds. Added by jsonwebtoken on sign. */
   iat?: number;
+  /** Issued-at in milliseconds, so staleness can be judged more finely than `iat` allows. */
+  iatMs?: number;
 }
 
 /** Session lifetime, matching the token's own expiry. */
@@ -52,7 +56,7 @@ export function sessionLifetimeMs(): number {
 }
 
 export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number): string {
-  return jwt.sign({ sub: userId, role, sid: sessionId } satisfies TokenPayload, env.jwtSecret, {
+  return jwt.sign({ sub: userId, role, sid: sessionId, iatMs: Date.now() } satisfies TokenPayload, env.jwtSecret, {
     expiresIn: lifetimeMs ? Math.floor(lifetimeMs / 1000) : env.jwtExpiresIn,
   } as jwt.SignOptions);
 }
@@ -92,12 +96,20 @@ export async function issueSession(
 /**
  * True when a session token predates the account's last password change.
  *
- * `iat` is whole seconds, so the change time is floored to match: a token
- * issued in the same second as the change (the new session handed back by a
- * reset) stays valid.
+ * Tokens signed by this version carry `iatMs` (milliseconds), and are judged at
+ * millisecond precision: a token minted before the change, even in the same
+ * second, is stale; the new session handed back by a reset (minted after the
+ * change) is not. Older tokens only have jsonwebtoken's whole-second `iat`, so
+ * the change time is floored to match and a token from the same second as the
+ * change survives this check. That gap is closed elsewhere: every password
+ * change and reset also revokes all of the account's existing Session rows
+ * (services/passwordReset.ts), and a revoked session fails before this runs.
  */
-export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | null): boolean {
+export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | null, iatMs?: number): boolean {
   if (!passwordChangedAt) return false;
+  if (typeof iatMs === 'number' && Number.isFinite(iatMs)) {
+    return iatMs < passwordChangedAt.getTime();
+  }
   if (typeof iat !== 'number') return true;
   return iat < Math.floor(passwordChangedAt.getTime() / 1000);
 }
@@ -145,7 +157,7 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
   if (!session || session.userId !== payload.sub) return null;
   if (session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
   const user = session.user;
-  if (isTokenStale(payload.iat, user.passwordChangedAt)) return null;
+  if (isTokenStale(payload.iat, user.passwordChangedAt, payload.iatMs)) return null;
 
   if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     void prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
@@ -367,8 +379,67 @@ export function assertCanActOn(req: Request, target: TargetAccount): void {
   if (!covered || !more) throw ApiError.forbidden('You cannot do this to a team member whose access is equal to or greater than yours.');
 }
 
-/** Refuses a change that would leave no active, real owner account. */
-export async function assertNotLastAdmin(targetId: string): Promise<void> {
-  const others = await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', isDemo: false, id: { not: targetId } } });
+/**
+ * Maker-checker for money (audit L-9): nobody on the team confirms, records a
+ * payment on, refunds or verifies money on their own booking, registration or
+ * donation. Another member of the team has to. Same answer as the receipt
+ * self-approval refusal.
+ */
+export function assertNotOwnMoney(req: Request, ownerUserId: string | null | undefined, message = 'You cannot verify a payment on your own booking. Ask another member of the team.'): void {
+  if (!req.auth) throw ApiError.unauthorized();
+  if (ownerUserId && ownerUserId === req.auth.id) throw ApiError.forbidden(message);
+}
+
+/** Refuses a change that would leave no active, real owner account. Pass `db` to check inside a transaction. */
+export async function assertNotLastAdmin(targetId: string, db: Prisma.TransactionClient = prisma): Promise<void> {
+  const others = await db.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', isDemo: false, id: { not: targetId } } });
   if (others === 0) throw ApiError.unprocessable('This is the last owner account. Add another owner before changing it.', 'last_admin');
+}
+
+/** The PlatformSetting row every change to a team account's status or role locks first. */
+const ACCOUNT_LOCK_KEY = 'lock.team-accounts';
+
+/**
+ * Runs a change to another account's status or role so that it can never
+ * leave the platform without an active, real owner, even when two owners act
+ * on each other at the same moment (audit item 5, last-owner race).
+ *
+ * How: one transaction that first writes a shared lock row. On PostgreSQL the
+ * row lock queues concurrent changes behind each other, and each statement
+ * after it reads committed data, so the second change sees the first one's
+ * result; on SQLite the first write takes the database's single writer lock,
+ * with the same effect. Only then is the target re-read and the check made, so
+ * the check and the update are atomic. A losing transaction that hits a
+ * database-level conflict is retried, and then fails the check cleanly.
+ *
+ *  - `owner: 'protect'` (suspending or demoting someone who may be an owner):
+ *    refused with 422 last_admin if the target is an active real owner and no
+ *    other one exists.
+ *  - `owner: 'refuse'` (routes that never act on the owner): refused with 403
+ *    if the target is an owner by the time the lock is held.
+ */
+export async function changeAccountKeepingAnOwner<T>(
+  targetId: string,
+  owner: 'protect' | 'refuse',
+  apply: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  // Make sure the lock row exists (outside the transaction: two first-ever
+  // creations racing each other is harmless, the loser's insert just fails).
+  await prisma.platformSetting
+    .upsert({ where: { key: ACCOUNT_LOCK_KEY }, create: { key: ACCOUNT_LOCK_KEY, value: '0' }, update: {} })
+    .catch(() => undefined);
+  return retryOnConflict(() =>
+    prisma.$transaction(
+      async (tx) => {
+        await tx.platformSetting.update({ where: { key: ACCOUNT_LOCK_KEY }, data: { value: String(Date.now()) } });
+        const target = await tx.user.findUniqueOrThrow({ where: { id: targetId }, select: { id: true, role: true, status: true, isDemo: true } });
+        if (target.role === 'ADMIN') {
+          if (owner === 'refuse') throw ApiError.forbidden('The owner account cannot be changed here.');
+          if (target.status === 'ACTIVE' && !target.isDemo) await assertNotLastAdmin(target.id, tx);
+        }
+        return apply(tx);
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    ),
+  );
 }

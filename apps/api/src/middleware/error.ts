@@ -3,6 +3,7 @@ import { ZodError } from 'zod';
 import { Prisma } from '@prisma/client';
 import { env } from '../env';
 import { ApiError } from '../lib/http';
+import { isTransactionConflict } from '../lib/txConflict';
 
 export function notFoundHandler(req: Request, _res: Response, next: NextFunction) {
   next(ApiError.notFound(`No route for ${req.method} ${req.path}`));
@@ -56,6 +57,15 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     if (error.code === 'P2025') {
       return res.status(404).json({ error: { code: 'not_found', message: 'Not found.' } });
     }
+  }
+
+  // Lost a race at the database level (SQLite writer lock, PostgreSQL
+  // serialization or deadlock) and nobody handled it: the failed statement or
+  // transaction was not applied, so say "busy, try again" rather than
+  // reporting a server fault.
+  if (isTransactionConflict(error)) {
+    res.setHeader('Retry-After', '1');
+    return res.status(503).json({ error: { code: 'database_busy', message: 'We are busy saving another change. Please try again in a moment.' } });
   }
 
   // Anything reaching here is a bug. Log it in full, tell the client nothing.

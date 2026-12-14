@@ -27,7 +27,8 @@ import { consumeTotp, decryptSecret } from '../lib/totp';
  *   Someone who lost their authenticator goes through team-assisted recovery
  *   (see docs in routes/cc/people.ts, POST /people/:id/two-factor/reset).
  * - Completing a reset stamps `passwordChangedAt`, which invalidates every
- *   session issued before it (see isTokenStale), and emails the owner.
+ *   session issued before it (see isTokenStale), revokes every existing
+ *   Session row outright, and emails the owner.
  */
 
 export const RESET_TTL_MINUTES = 30;
@@ -230,10 +231,10 @@ export async function completePasswordReset(
   });
   if (consumed.count === 0) return { ok: false, reason: 'used' };
 
-  const user = await prisma.user.update({
-    where: { id: found.userId },
-    data: { passwordHash, passwordChangedAt: now },
-  });
+  const [user] = await prisma.$transaction([
+    prisma.user.update({ where: { id: found.userId }, data: { passwordHash, passwordChangedAt: now } }),
+    revokeAllSessions(found.userId, now),
+  ]);
 
   // Any other outstanding links for this account are now pointless.
   await prisma.passwordResetToken.updateMany({
@@ -248,12 +249,25 @@ export async function completePasswordReset(
   return { ok: true, userId: user.id };
 }
 
-/** Used by the signed-in "change password" route, which has the same effects. */
+/**
+ * Ends every existing session of the account. Done on each password change and
+ * reset, so no earlier token survives it — including one issued in the same
+ * whole second as the change, which a seconds-only staleness check alone
+ * cannot tell apart (see isTokenStale). The caller issues the new session
+ * afterwards.
+ */
+function revokeAllSessions(userId: string, at: Date) {
+  return prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at, revokedBy: userId } });
+}
+
+/** Used by the signed-in "change password" route and the code reset, which have the same effects. */
 export async function recordPasswordChange(userId: string, newPassword: string) {
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash: await hashPassword(newPassword), passwordChangedAt: new Date() },
-  });
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date();
+  const [user] = await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: now } }),
+    revokeAllSessions(userId, now),
+  ]);
   await prisma.passwordResetToken.updateMany({
     where: { userId, usedAt: null },
     data: { usedAt: new Date() },

@@ -7,7 +7,7 @@ import { textContains } from '../lib/search';
 import rateLimit from 'express-rate-limit';
 import { env } from '../env';
 import { paymentGateway } from '../services/payments';
-import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles } from '../services/payments/policy';
+import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from '../services/payments/policy';
 import { paymentReference } from '../lib/ids';
 import { requireAuth } from '../middleware/auth';
 import { toImpactProjectDetail, toImpactProjectSummary } from '../serializers';
@@ -175,7 +175,8 @@ impactRouter.post(
 
     const project = await prisma.impactProject.findUnique({ where: { slug: req.params.slug } });
     if (!project) throw ApiError.notFound('We could not find that project.');
-    if (project.status === 'DRAFT' || project.status === 'PAUSED') {
+    // Only open projects collect money: not drafts or paused ones, nor finished (FUNDED / COMPLETED) ones.
+    if (!projectAcceptsContributions(project)) {
       throw ApiError.unprocessable('This project is not accepting contributions right now.', 'project_closed');
     }
     const currency = input.currency ?? project.currency;

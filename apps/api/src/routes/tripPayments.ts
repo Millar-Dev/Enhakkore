@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { formatMoney } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
 import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
@@ -284,15 +286,29 @@ tripPaymentsAdmin.post(
     const OPEN_RECEIPT = { in: ['SUBMITTED', 'UNDER_VERIFICATION'] };
     const alreadyDecided = () =>
       new ApiError(409, 'Someone has already decided this receipt. Refresh to see its current status.', 'already_decided');
+    // Every write below is conditional on the receipt still being open, so a
+    // transaction that loses a database-level race (SQLite's writer lock,
+    // PostgreSQL serialization) is simply retried: by then the winner has
+    // committed and the retry ends in a clean 409, never a 500.
+    const decide = async (work: (tx: Prisma.TransactionClient) => Promise<void>) => {
+      try {
+        await retryOnConflict(() => prisma.$transaction(work, { maxWait: 10_000, timeout: 20_000 }));
+      } catch (error) {
+        if (!isTransactionConflict(error)) throw error;
+        const now = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id }, select: { status: true } });
+        if (now && !['SUBMITTED', 'UNDER_VERIFICATION'].includes(now.status)) throw alreadyDecided();
+        throw new ApiError(409, 'Another decision on this receipt is being saved. Refresh and try again.', 'decision_busy');
+      }
+    };
 
     if (input.action === 'verify') {
-      await prisma.$transaction(async (tx) => {
+      await decide(async (tx) => {
         const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } });
         if (moved.count === 0) throw alreadyDecided();
         await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } });
       });
     } else if (input.action === 'reject') {
-      await prisma.$transaction(async (tx) => {
+      await decide(async (tx) => {
         const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } });
         if (moved.count === 0) throw alreadyDecided();
         await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } });
@@ -302,7 +318,7 @@ tripPaymentsAdmin.post(
       if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed.');
       const amount = input.amount ?? receipt.amount;
       const receiptTag = `Receipt ${receipt.reference}`;
-      await prisma.$transaction(async (tx) => {
+      await decide(async (tx) => {
         // The receipt moves to APPROVED exactly once. A double click or two
         // staff approving at the same moment: the second finds nothing to
         // move and records no second payment, ledger line or paid amount.

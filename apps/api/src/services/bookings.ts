@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma';
 import { ApiError } from '../lib/http';
 import { bookingReference } from '../lib/ids';
 import { paymentGateway } from './payments';
-import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles } from './payments/policy';
+import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from './payments/policy';
 import { notify } from './notifications';
 
 export interface CreateBookingInput {
@@ -80,7 +80,7 @@ export async function createBooking(input: CreateBookingInput) {
   }
   if (impactProjectId) {
     const project = await prisma.impactProject.findUnique({ where: { id: impactProjectId } });
-    if (!project || project.status === 'DRAFT' || project.status === 'PAUSED') {
+    if (!projectAcceptsContributions(project)) {
       throw ApiError.badRequest('That project is not accepting contributions right now.');
     }
     // One project total must never mix currencies.

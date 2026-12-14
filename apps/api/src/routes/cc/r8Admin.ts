@@ -5,7 +5,7 @@ import { decryptText } from '../../lib/crypto';
 import { readJsonSetting, writeJsonSetting } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission } from '../../middleware/auth';
+import { assertPermission, changeAccountKeepingAnOwner } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { notify, notifyMany } from '../../services/notifications';
 import { baseUrlOf, fileStorage } from '../../services/storage';
@@ -342,7 +342,7 @@ r8AdminRouter.post(
       assertPermission(req, 'members.edit');
       const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId } });
       if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
-      await prisma.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } });
+      await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } }));
       await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
     }
     await prisma.report.update({ where: { id: report.id }, data: { status: input.status, resolution: input.resolution, handledById: req.auth!.id } });
