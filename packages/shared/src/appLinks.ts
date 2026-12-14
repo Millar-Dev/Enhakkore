@@ -81,8 +81,26 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   { web: '/private-trips', app: '/private-trips' },
   { web: '/account/messages', app: '/chats' },
   { web: '/account/chats', app: '/chats' },
-  { web: '/account/gaming', app: '/gaming' },
+  { web: '/account/gaming', app: '/gaming/me' },
   { web: '/discovery', app: '/' },
+  // Gaming screens in the app (the tournament catch-all last).
+  { web: '/experiences/gaming/groups', app: '/gaming/groups' },
+  { web: '/experiences/gaming/groups/:slug', app: '/gaming/groups/:slug' },
+  { web: '/experiences/gaming/guilds', app: '/gaming/guilds' },
+  { web: '/experiences/gaming/guilds/register', app: '/gaming/guilds/register' },
+  { web: '/experiences/gaming/guilds/:slug', app: '/gaming/groups/:slug' },
+  { web: '/experiences/gaming/matches/:id', app: '/gaming/matches/:id' },
+  { web: '/experiences/gaming/match-finder', app: '/gaming/match-finder' },
+  { web: '/experiences/gaming/competitions', app: '/gaming/competitions' },
+  { web: '/experiences/gaming/sessions', app: '/gaming/sessions' },
+  { web: '/experiences/gaming/sessions/:slug', app: '/gaming/sessions/:slug' },
+  { web: '/experiences/gaming/tournaments', app: '/gaming/tournaments' },
+  { web: '/experiences/gaming/tournaments/new', app: '/gaming/tournaments/new' },
+  { web: '/experiences/gaming/tournaments/:slug', app: '/gaming/tournaments/:slug' },
+  { web: '/experiences/gaming/leaderboards', app: '/gaming/leaderboards' },
+  { web: '/experiences/gaming/games', app: '/gaming/games' },
+  { web: '/experiences/suggest', app: '/suggest' },
+  { web: '/experiences/gaming/:slug', app: '/gaming/tournaments/:slug' },
 ];
 
 /** Never claimed by the app, even if a rule above would match. */

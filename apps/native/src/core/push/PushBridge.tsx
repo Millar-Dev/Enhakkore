@@ -39,7 +39,7 @@ export function PushBridge() {
       const data = response.notification.request.content.data as Record<string, unknown>;
       const id = pushNotificationId(data);
       if (id) void api.me.markRead([id]).catch(() => undefined);
-      void openLink(pushTarget(data), router);
+      void openLink(pushTarget(data), router, '/account/notifications');
       void qc.invalidateQueries({ queryKey: ['me', 'notifications'] });
     };
     void Notifications.getLastNotificationResponseAsync().then(open).catch(() => undefined);
