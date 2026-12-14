@@ -91,7 +91,30 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
+    // Baseline security headers for every response. These are the
+    // non-breaking ones — they do not restrict what the page may load, only
+    // how browsers frame, sniff and refer to it. A Content-Security-Policy is
+    // deliberately NOT set here: this app loads MapLibre, a Google Maps embed
+    // iframe and Tailwind inline styles, so a policy has to be authored and
+    // tested against those before it can be enforced (start in report-only).
+    const securityHeaders = [
+      // Force HTTPS for two years, subdomains included; eligible for preload.
+      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+      // Never let the browser second-guess a declared content type.
+      { key: 'X-Content-Type-Options', value: 'nosniff' },
+      // This site is never meant to be framed by another origin.
+      { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+      { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+      // Turn off device APIs the web client does not use (the native app uses them, not the site).
+      { key: 'Permissions-Policy', value: 'camera=(), microphone=(), payment=(), usb=(), magnetometer=(), gyroscope=()' },
+      // Modern equivalent of X-Frame-Options; blocks framing by any other origin.
+      { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" },
+    ];
     return [
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
       {
         source: '/media/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
