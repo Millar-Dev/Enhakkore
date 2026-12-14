@@ -4,8 +4,8 @@ import { api } from '@/core/api';
 
 /**
  * Activity recaps: the same /recaps feed, reactions and comments as the
- * website. Posting a recap (picking photos and videos) still happens on the
- * activity's page on the website.
+ * website. Posting a recap (picking photos and videos) happens in the app too,
+ * on /recaps/new (NewRecapScreen), opened from the activity's Recap tab.
  */
 
 export const recapsKey = (filter: RecapFilter = {}) => ['recaps', filter.activity ?? '', filter.user ?? '', filter.community ?? ''];

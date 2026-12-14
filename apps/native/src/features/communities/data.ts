@@ -1,6 +1,6 @@
 import type { CommunityDetail, CommunityTile, RoleChange } from '@enhakkore/api-client';
 import { useQuery } from '@tanstack/react-query';
-import { api } from '@/core/api';
+import { api, client } from '@/core/api';
 
 /**
  * Communities and their groups: the same endpoints as the website's community
@@ -83,3 +83,24 @@ export function sortMembers<T extends { role: string; status: string; name: stri
     .filter((r) => r.status === 'ACTIVE' && (!q || r.name.toLowerCase().includes(q) || ((r as { username?: string | null }).username ?? '').toLowerCase().includes(q)))
     .sort((a, b) => (ROLE_ORDER[a.role] ?? 9) - (ROLE_ORDER[b.role] ?? 9) || a.name.localeCompare(b.name));
 }
+
+/* --------------------------- Private groups ---------------------------- */
+
+/**
+ * The invitation token from what a member pastes: the whole invitation link
+ * (…/experiences/communities/<slug>?invite=<token>) or just the token.
+ */
+export function inviteToken(raw: string): string | null {
+  const v = raw.trim();
+  if (!v) return null;
+  const m = /[?&]invite=([A-Za-z0-9_-]{8,100})(?:[&#]|$)/.exec(v);
+  if (m) return m[1]!;
+  return /^[A-Za-z0-9_-]{8,100}$/.test(v) ? v : null;
+}
+
+/** POST /community/groups/:slug/join with the group password or an invitation, as the website does. */
+export const joinPrivate = (slug: string, input: { password: string } | { invite: string }) =>
+  client.post<{ joined: boolean; status?: string; message?: string; chatId?: string | null }>(`/community/groups/${encodeURIComponent(slug)}/join`, input);
+
+/** Group pictures (cover and logo) — POST /community/xp/communities/:slug/look. */
+export const saveLook = (slug: string, input: { coverImage?: string; logoUrl?: string }) => client.post<{ ok: true }>(`/community/xp/communities/${encodeURIComponent(slug)}/look`, input);
