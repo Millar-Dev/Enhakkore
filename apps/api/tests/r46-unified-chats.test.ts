@@ -314,4 +314,21 @@ describe('unified activity and event chats', () => {
     assert.equal(await prisma.notification.count({ where: { userId: a1.id, link, type: 'CHAT_MESSAGE' } }), 1, 'one unread notice, not one per message');
     assert.equal(await prisma.notification.count({ where: { userId: a2.id, link, type: 'CHAT_MESSAGE' } }), 0, 'muted: nothing');
   });
+  test('the event page tells a signed-in member where their registration stands', async () => {
+    const host = await member('evhost');
+    const guest = await member('evguest');
+    const free = await event(host.id, 0);
+    const paid = await event(host.id, 15000);
+    const before = await api.request('GET', `/public/events/${free.slug}`, { token: guest.token });
+    assert.equal(before.status, 200);
+    assert.equal(before.body.viewer.registration, null);
+    assert.equal((await api.request('GET', `/public/events/${free.slug}`)).body.viewer, undefined, 'visitors get no viewer block');
+    await register(guest.token, free.slug, free.ticketId);
+    assert.equal((await api.request('GET', `/public/events/${free.slug}`, { token: guest.token })).body.viewer.registration.status, 'CONFIRMED');
+    await register(guest.token, paid.slug, paid.ticketId);
+    const pending = (await api.request('GET', `/public/events/${paid.slug}`, { token: guest.token })).body.viewer.registration;
+    assert.equal(pending.status, 'PENDING_PAYMENT');
+    assert.equal(pending.amountDue, 15000);
+    assert.equal((await api.request('GET', `/public/events/${paid.slug}`, { token: host.token })).body.viewer.isOrganiser, true);
+  });
 });

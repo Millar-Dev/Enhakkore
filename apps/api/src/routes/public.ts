@@ -589,6 +589,18 @@ publicRouter.get(
         !!(await prisma.eventRegistration.findFirst({ where: { eventId: row.id, userId: req.auth.id, status: 'CONFIRMED' }, select: { id: true } }));
       if (allowed) event.privateLocation = row.privateLocation;
     }
+    if (req.auth) {
+      // The signed-in viewer's own registration, so the page can say "You're registered"
+      // instead of offering to register again. A confirmed one wins over older pending ones.
+      const mine = await prisma.eventRegistration.findMany({
+        where: { eventId: row.id, userId: req.auth.id, status: { not: 'CANCELLED' } },
+        select: { status: true, reference: true, amountDue: true, currency: true },
+        orderBy: { createdAt: 'desc' },
+      });
+      const registration = mine.find((r) => r.status === 'CONFIRMED') ?? mine[0] ?? null;
+      const organiser = [row.managerId, row.createdById, ...parseList(row.coHostIds)].includes(req.auth.id);
+      event.viewer = { registration, isOrganiser: organiser };
+    }
     res.json(event);
   }),
 );
