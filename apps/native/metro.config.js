@@ -21,4 +21,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return context.resolveRequest(context, moduleName, platform);
 };
 
+// expo-sqlite's web worker imports its .wasm file. The chat store is not used
+// on web (src/core/storage/chatDb.ts returns early there), but web exports,
+// used for screenshots and checks, cannot bundle without this.
+config.resolver.assetExts.push('wasm');
+
 module.exports = config;
