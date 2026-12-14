@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { hasPermission, type Role } from '@enhakkore/shared';
 import { env } from '../env';
@@ -260,4 +261,114 @@ export function assertPermission(req: Request, permission: string): void {
 
 export function can(req: Request, permission: string): boolean {
   return !!req.auth && hasPermission(req.auth.permissions, permission);
+}
+
+/* --------------------------- Recent re-authentication --------------------------- */
+
+/**
+ * Sensitive changes (roles, permissions, team membership, password links,
+ * resetting someone's two-factor, suspending a team account) need proof that
+ * the person at the keyboard signed in recently (audit L-3). Either:
+ *  - this session was opened by a full sign-in (password, plus the
+ *    authenticator code when two-factor is on) within REAUTH_WINDOW_MS, or
+ *  - the request carries an `X-Reauth` step-up token from POST /auth/reauth
+ *    (password, plus a fresh authenticator code when two-factor is on),
+ *    bound to this account and this session, valid for REAUTH_WINDOW_MS.
+ * The step-up token is signed with a key derived for this purpose only, so it
+ * can never be used as a session token, and a session token is never accepted
+ * as a step-up token.
+ */
+export const REAUTH_WINDOW_MS = 10 * 60 * 1000;
+
+const reauthKey = () => createHash('sha256').update(`${env.jwtSecret}:reauth`).digest('hex');
+
+interface ReauthPayload {
+  sub: string;
+  sid: string;
+  typ: 'reauth';
+}
+
+export function signReauthToken(userId: string, sessionId: string): { token: string; expiresAt: Date } {
+  const token = jwt.sign({ sub: userId, sid: sessionId, typ: 'reauth' } satisfies ReauthPayload, reauthKey(), {
+    expiresIn: Math.floor(REAUTH_WINDOW_MS / 1000),
+    algorithm: 'HS256',
+  });
+  return { token, expiresAt: new Date(Date.now() + REAUTH_WINDOW_MS) };
+}
+
+function validReauthHeader(req: Request): boolean {
+  const raw = req.headers['x-reauth'];
+  const token = Array.isArray(raw) ? raw[0] : raw;
+  if (!token || !req.auth) return false;
+  try {
+    const payload = jwt.verify(token, reauthKey(), { algorithms: ['HS256'] }) as Partial<ReauthPayload>;
+    return payload.typ === 'reauth' && payload.sub === req.auth.id && payload.sid === req.auth.sessionId;
+  } catch {
+    return false;
+  }
+}
+
+/** Throws `reauth_required` (403) unless the viewer re-authenticated recently. */
+export async function assertRecentAuth(req: Request): Promise<void> {
+  if (!req.auth) throw ApiError.unauthorized();
+  if (validReauthHeader(req)) return;
+  const session = await prisma.session.findUnique({ where: { id: req.auth.sessionId }, select: { createdAt: true } });
+  if (session && Date.now() - session.createdAt.getTime() <= REAUTH_WINDOW_MS) return;
+  throw new ApiError(
+    403,
+    'For your security, confirm it is you: sign in again (or confirm your password and authenticator code) and repeat this within 10 minutes.',
+    'reauth_required',
+  );
+}
+
+/** Route middleware form of assertRecentAuth. */
+export function requireRecentAuth(req: Request, _res: Response, next: NextFunction) {
+  assertRecentAuth(req).then(() => next(), next);
+}
+
+/* ------------------------- Acting on another account ------------------------- */
+
+type TargetAccount = {
+  id: string;
+  role: string;
+  adminRole?: { permissions: string } | null;
+  extraRoles?: { role: { permissions: string } }[];
+};
+
+/** The control-centre permissions an account holds (owner: `*`). */
+export function permissionsOf(target: TargetAccount): string[] {
+  if (target.role === 'ADMIN') return ['*'];
+  if (target.role !== 'STAFF') return [];
+  const lists = [target.adminRole?.permissions, ...(target.extraRoles ?? []).map((item) => item.role.permissions)].filter((item): item is string => !!item);
+  return [...new Set(lists.flatMap((item) => parseList(item)))];
+}
+
+/**
+ * Hierarchy rule for team actions on another account (audit item 5):
+ *  - nobody acts on their own account through these routes;
+ *  - only the owner (ADMIN) acts on an ADMIN account;
+ *  - a STAFF member may act on another STAFF account only when they strictly
+ *    out-rank it: every permission the target holds is covered by the actor's,
+ *    and the actor holds something the target does not. Equal or greater
+ *    permissions are refused.
+ * Members and organisers (no control-centre permissions) can be acted on by
+ * anyone who has the route's own permission.
+ */
+export function assertCanActOn(req: Request, target: TargetAccount): void {
+  const viewer = req.auth;
+  if (!viewer) throw ApiError.unauthorized();
+  if (target.id === viewer.id) throw ApiError.forbidden('You cannot do this to your own account.');
+  if (viewer.role === 'ADMIN') return;
+  if (target.role === 'ADMIN') throw ApiError.forbidden('Only the owner can do this to the owner account.');
+  const theirs = permissionsOf(target);
+  if (theirs.length === 0) return;
+  const covered = theirs.every((permission) => hasPermission(viewer.permissions, permission));
+  const more = viewer.permissions.some((permission) => !hasPermission(theirs, permission));
+  if (!covered || !more) throw ApiError.forbidden('You cannot do this to a team member whose access is equal to or greater than yours.');
+}
+
+/** Refuses a change that would leave no active, real owner account. */
+export async function assertNotLastAdmin(targetId: string): Promise<void> {
+  const others = await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', isDemo: false, id: { not: targetId } } });
+  if (others === 0) throw ApiError.unprocessable('This is the last owner account. Add another owner before changing it.', 'last_admin');
 }

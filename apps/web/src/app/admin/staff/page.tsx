@@ -103,7 +103,7 @@ export default function StaffPage() {
                 {owner && person.role === 'STAFF' && (
                   <>
                     <button type="button" aria-expanded={rolesFor === person.id} className={btn.secondary} onClick={() => setRolesFor((v) => (v === person.id ? null : person.id))}>Roles {rolesFor === person.id ? '▴' : '▾'}</button>
-                    <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ link: string }>(`/cc/people/people/${person.id}/password-link`); setShare({ name: person.name, email: person.email, link: result.link, hours: 24 }); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
+                    <button className={btn.secondary} onClick={async () => { try { const result = await api.post<{ emailed: boolean; sentTo: string }>(`/cc/people/people/${person.id}/password-link`); setNotice(result.emailed ? `${person.name}: a one-time password link was emailed to ${result.sentTo}.` : 'Email is not connected, so the link could not be delivered. Connect email first.'); } catch (caught) { setNotice(caught instanceof ApiError ? caught.message : 'Could not create a link.'); } }}>Password link</button>
                     <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Revoke ${person.name}'s access to the control centre? They keep an ordinary member account.`))) { await api.patch(`/cc/people/staff/${person.id}`, { roleId: null }); await staff.reload(); } }}>Revoke access</button>
                   </>
                 )}

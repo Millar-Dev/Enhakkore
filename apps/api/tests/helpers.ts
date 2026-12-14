@@ -22,7 +22,7 @@ export interface Api {
   request<T = any>(
     method: string,
     path: string,
-    options?: { body?: unknown; token?: string | null },
+    options?: { body?: unknown; token?: string | null; headers?: Record<string, string> },
   ): Promise<{ status: number; body: T }>;
   login(email: string, password?: string): Promise<string>;
   register(prefix: string): Promise<{ token: string; email: string; id: string }>;
@@ -47,13 +47,14 @@ export async function startApi(): Promise<Api> {
   async function request<T = any>(
     method: string,
     path: string,
-    { body, token }: { body?: unknown; token?: string | null } = {},
+    { body, token, headers }: { body?: unknown; token?: string | null; headers?: Record<string, string> } = {},
   ) {
     const response = await fetch(base + path, {
       method,
       headers: {
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(headers ?? {}),
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });

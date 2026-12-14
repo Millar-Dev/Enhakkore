@@ -25,6 +25,9 @@ export function ForgotPasswordForm() {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
+  /** Accounts with two-factor sign-in also need the authenticator code to finish a reset. */
+  const [needsTotp, setNeedsTotp] = useState(false);
+  const [totp, setTotp] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fields, setFields] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -55,12 +58,14 @@ export function ForgotPasswordForm() {
     setError(null);
     setFields({});
     try {
-      const r = await api.post<{ token: string; user: PublicUser; organizer: null }>('/auth/reset-password/code', { email: email.trim(), code: code.trim(), password }, { token: null });
+      const r = await api.post<{ token: string; user: PublicUser; organizer: null }>('/auth/reset-password/code', { email: email.trim(), code: code.trim(), password, ...(needsTotp ? { totpCode: totp } : {}) }, { token: null });
       applyAuth(r as never);
       void savePasswordInBrowser(email.trim(), password, r.user.name);
       router.push(homeFor(r.user.role));
     } catch (caught) {
-      if (caught instanceof ApiError) {
+      if (caught instanceof ApiError && caught.code === 'two_factor_required') {
+        setNeedsTotp(true);
+      } else if (caught instanceof ApiError) {
         setFields(caught.fields);
         if (!Object.keys(caught.fields).length) setError(caught.message);
       } else setError('We could not reach Enhakkore. Check your connection and try again.');
@@ -108,7 +113,10 @@ export function ForgotPasswordForm() {
           hint="At least 8 characters. You’ll be signed out on other devices."
           trailing={<PasswordToggle shown={show} onToggle={() => setShow((v) => !v)} />}
         />
-        <button type="submit" disabled={busy || code.length !== 6 || password.length < 8} className={AUTH_PRIMARY}>{busy ? 'Saving…' : 'Set new password'}</button>
+        {needsTotp && (
+          <AuthField label="Authenticator code" name="totp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required autoFocus value={totp} onChange={(e) => setTotp(e.target.value.replace(/\D/g, '').slice(0, 6))} hint="Two-factor sign-in is on for this account. Enter the 6-digit code from your authenticator app." placeholder="123456" className="tracking-[0.4em]" />
+        )}
+        <button type="submit" disabled={busy || code.length !== 6 || password.length < 8 || (needsTotp && totp.length !== 6)} className={AUTH_PRIMARY}>{busy ? 'Saving…' : 'Set new password'}</button>
       </form>
       <div className="mt-5 grid gap-2">
         <button type="button" disabled={busy} onClick={() => void send()} className={AUTH_SECONDARY}>Send a new code</button>

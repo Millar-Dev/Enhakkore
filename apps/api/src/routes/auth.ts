@@ -1,7 +1,7 @@
 import { usernameProblem } from '../services/usernames';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
-import { hashPassword, needsRehash } from '../lib/passwords';
+import { PASSWORD_COST, hashPassword, needsRehash } from '../lib/passwords';
 import { z } from 'zod';
 import { ADULT_AGE, DEFAULT_COMMISSION_RATE, LEGAL_VERSION, MINIMUM_AGE, ageFrom } from '@enhakkore/shared';
 import { credentialAddressCeiling, credentialLimiter as perAccountCredentialLimiter } from '../middleware/rateLimits';
@@ -9,12 +9,12 @@ import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import jwt from 'jsonwebtoken';
-import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs } from '../middleware/auth';
+import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
 import { recordLogin, sessionPayload } from '../services/sessions';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
-import { decryptSecret, encryptSecret, generateSecret, otpauthUrl, verifyTotp } from '../lib/totp';
-import { timingSafeEqual, createHash } from 'node:crypto';
+import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
+import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { toOrganizerSummary, toPublicUser } from '../serializers';
 import { env } from '../env';
 import {
@@ -126,6 +126,14 @@ authRouter.post(
   }),
 );
 
+/**
+ * A real bcrypt hash of a random secret, made once at start-up with the same
+ * cost as stored passwords. Comparing an unknown email's password against it
+ * takes as long as a real account's check, so response time does not reveal
+ * which emails are registered (audit L-1). Nothing can match it.
+ */
+export const DUMMY_PASSWORD_HASH = bcrypt.hashSync(randomBytes(32).toString('hex'), PASSWORD_COST);
+
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   password: z.string().min(1, 'Enter your password.'),
@@ -148,7 +156,7 @@ authRouter.post(
 
     // Same message and roughly the same work whether the email exists or not,
     // so the response cannot be used to enumerate accounts.
-    const hash = user?.passwordHash ?? '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin';
+    const hash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
     const valid = await bcrypt.compare(input.password, hash);
 
     if (!user || !valid) {
@@ -171,7 +179,8 @@ authRouter.post(
         throw new ApiError(401, 'Enter the 6-digit code from your authenticator app.', 'two_factor_required');
       }
       const secret = decryptSecret(user.totpSecret);
-      if (!secret || !verifyTotp(secret, input.code)) {
+      // consumeTotp also refuses a code that was already used (L-2).
+      if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
         await recordLogin(req, input.email, user.id, false, 'bad_2fa_code');
         throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
       }
@@ -277,10 +286,31 @@ authRouter.post(
   }),
 );
 
+/** The authenticator code, required to finish a reset on an account with two-factor sign-in on. */
+const totpCodeField = z.string().trim().max(10).optional();
+
 const resetSchema = z.object({
   token: z.string().min(10).max(200),
   password: z.string().min(8, 'Use at least 8 characters.').max(200),
+  totpCode: totpCodeField,
 });
+
+/**
+ * H-3: an email inbox alone must never get past two-factor sign-in. On a 2FA
+ * account the reset is refused (nothing consumed, no session) until a current
+ * authenticator code is given; the same codes and messages as sign-in.
+ * Lost authenticator: team-assisted recovery (POST /cc/people/people/:id/two-factor/reset,
+ * owner only), or OWNER_RECOVERY_TOKEN for the owner account.
+ */
+function secondFactorError(reason: string): ApiError | null {
+  if (reason === 'two_factor_required') {
+    return new ApiError(401, 'Enter the 6-digit code from your authenticator app to finish resetting your password.', 'two_factor_required');
+  }
+  if (reason === 'two_factor_invalid') {
+    return new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+  }
+  return null;
+}
 
 const RESET_FAILURE: Record<'invalid' | 'used' | 'expired', string> = {
   invalid: 'This reset link is not valid. Request a new one.',
@@ -294,10 +324,13 @@ authRouter.post(
   resetLimiter,
   route(async (req, res) => {
     const input = resetSchema.parse(req.body);
-    const result = await completePasswordReset(input.token, input.password);
+    const result = await completePasswordReset(input.token, input.password, input.totpCode);
 
     if (!result.ok) {
-      throw ApiError.unprocessable(RESET_FAILURE[result.reason], `reset_${result.reason}`);
+      const twoFactor = secondFactorError(result.reason);
+      if (twoFactor) throw twoFactor;
+      const reason = result.reason as keyof typeof RESET_FAILURE;
+      throw ApiError.unprocessable(RESET_FAILURE[reason], `reset_${reason}`);
     }
     await revalidateUserSockets(result.userId);
 
@@ -318,6 +351,7 @@ const codeResetSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
   code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email.'),
   password: z.string().min(8, 'Use at least 8 characters.').max(200),
+  totpCode: totpCodeField,
 });
 const CODE_FAILURE: Record<'invalid' | 'expired' | 'locked', string> = {
   invalid: 'That code is not right. Check the latest email from Enhakkore and try again.',
@@ -331,8 +365,13 @@ authRouter.post(
   resetLimiter,
   route(async (req, res) => {
     const input = codeResetSchema.parse(req.body);
-    const result = await completePasswordResetWithCode(input.email, input.code, input.password);
-    if (!result.ok) throw ApiError.unprocessable(CODE_FAILURE[result.reason], `reset_code_${result.reason}`);
+    const result = await completePasswordResetWithCode(input.email, input.code, input.password, input.totpCode);
+    if (!result.ok) {
+      const twoFactor = secondFactorError(result.reason);
+      if (twoFactor) throw twoFactor;
+      const reason = result.reason as keyof typeof CODE_FAILURE;
+      throw ApiError.unprocessable(CODE_FAILURE[reason], `reset_code_${reason}`);
+    }
     await revalidateUserSockets(result.userId);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { organizer: true } });
     res.json({ token: await issueSession(user, req, { remember: true }), user: toPublicUser(user), organizer: user.organizer ? toOrganizerSummary(user.organizer) : null });
@@ -385,6 +424,39 @@ authRouter.post(
   }),
 );
 
+/* ------------------------- Step-up (re-authentication) ------------------------- */
+
+/**
+ * Confirms it is still the account holder before a sensitive change: the
+ * password, and a fresh authenticator code when two-factor sign-in is on.
+ * Returns a short-lived token for the `X-Reauth` header, bound to this account
+ * and this session (see assertRecentAuth). Every attempt is recorded.
+ */
+authRouter.post(
+  '/reauth',
+  requireAuth,
+  credentialLimiter,
+  route(async (req, res) => {
+    const input = z.object({ password: z.string().min(1, 'Enter your password.').max(200), code: z.string().trim().max(10).optional() }).parse(req.body);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
+    if (!(await bcrypt.compare(input.password, user.passwordHash))) {
+      await recordLogin(req, user.email, user.id, false, 'reauth_bad_password');
+      throw ApiError.badRequest('Your password is not correct.');
+    }
+    if (user.totpEnabled) {
+      if (!input.code) throw new ApiError(401, 'Enter the 6-digit code from your authenticator app.', 'two_factor_required');
+      const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
+      if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
+        await recordLogin(req, user.email, user.id, false, 'reauth_bad_2fa_code');
+        throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+      }
+    }
+    const { token, expiresAt } = signReauthToken(user.id, req.auth!.sessionId);
+    await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Confirmed their identity for a sensitive change', sensitive: true });
+    res.json({ reauthToken: token, expiresAt: expiresAt.toISOString() });
+  }),
+);
+
 /* ------------------------------ Two-factor sign-in ----------------------------- */
 
 /** Starts setup: a new secret, shown once so it can be added to an authenticator app. */
@@ -410,7 +482,7 @@ authRouter.post(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
     const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
     if (!secret) throw ApiError.badRequest('Start the setup again.');
-    if (!verifyTotp(secret, code)) throw new ApiError(422, 'That code is not right.', 'validation_error', { code: 'That code is not right. Codes change every 30 seconds.' });
+    if (!(await consumeTotp(user.id, secret, code))) throw new ApiError(422, 'That code is not right.', 'validation_error', { code: 'That code is not right. Codes change every 30 seconds.' });
     await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Turned on two-factor sign-in', sensitive: true });
     res.json({ enabled: true });
@@ -426,7 +498,7 @@ authRouter.post(
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
     if (!(await bcrypt.compare(input.password, user.passwordHash))) throw ApiError.badRequest('Your password is not correct.');
     const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
-    if (user.totpEnabled && (!secret || !verifyTotp(secret, input.code))) throw ApiError.badRequest('That code is not right.');
+    if (user.totpEnabled && (!secret || !(await consumeTotp(user.id, secret, input.code)))) throw ApiError.badRequest('That code is not right.');
     await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: false, totpSecret: null } });
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Turned off two-factor sign-in', sensitive: true });
     res.json({ enabled: false });

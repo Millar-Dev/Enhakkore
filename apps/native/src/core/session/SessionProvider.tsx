@@ -20,7 +20,7 @@ interface SessionValue {
   /** Resolves on success; throws ApiError (e.g. two_factor_required). */
   signIn(email: string, password: string, code?: string): Promise<void>;
   register(input: RegisterInput): Promise<void>;
-  resetWithCode(email: string, code: string, password: string): Promise<void>;
+  resetWithCode(email: string, code: string, password: string, totpCode?: string): Promise<void>;
   signOut(): Promise<void>;
   refresh(): Promise<void>;
   setUser(user: PublicUser): void;
@@ -139,7 +139,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       signIn: async (email, password, code) => applyAuth(await api.auth.login(email, password, code)),
       register: async (input) => applyAuth(await api.auth.register(input)),
-      resetWithCode: async (email, code, password) => applyAuth(await api.auth.resetWithCode(email, code, password)),
+      resetWithCode: async (email, code, password, totpCode) => applyAuth(await api.auth.resetWithCode(email, code, password, totpCode)),
       signOut: async () => {
         // Stop notifications to this phone first, while still signed in.
         await disablePushHere().catch(() => undefined);
