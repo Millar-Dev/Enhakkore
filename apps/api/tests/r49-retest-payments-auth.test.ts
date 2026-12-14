@@ -148,9 +148,14 @@ function productionChild(envOverrides: Record<string, string | undefined>, depId
   childEnv.RT_SLUG = projectSlug;
   const code = `
     require('dotenv').config = () => ({ parsed: {} });
+    // The Prisma client also reads a developer's apps/api/.env (when it loads
+    // and when the client is built); drop anything it added so the variables
+    // this case leaves unset stay unset. The payment policy reads them per call.
+    const before = new Set(Object.keys(process.env));
     const http = require('node:http');
     const { createApp } = require('./src/app');
     const { prisma } = require('./src/lib/prisma');
+    for (const k of Object.keys(process.env)) if (!before.has(k)) delete process.env[k];
     (async () => {
       const server = http.createServer(createApp());
       await new Promise((r) => server.listen(0, '127.0.0.1', r));
