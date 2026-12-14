@@ -19,6 +19,7 @@ import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
 import { toPublic, type Row } from '../services/resources/engine';
@@ -576,11 +577,15 @@ publicRouter.get(
 publicRouter.get(
   '/events/:slug',
   route(async (req, res) => {
-    const row = await prisma.event.findFirst({
-      where: { slug: req.params.slug, status: { in: EVENT_PUBLIC_STATUSES } },
-      include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
-    });
+    const query = () =>
+      prisma.event.findFirst({
+        where: { slug: req.params.slug, status: { in: EVENT_PUBLIC_STATUSES } },
+        include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
+      });
+    let row = await query();
     if (!row) throw ApiError.notFound('That event is not listed.');
+    // Expired unpaid holds give their tickets back before "remaining" is shown.
+    if (await releaseExpiredHolds(row.id).catch(() => 0)) row = (await query()) ?? row;
     const event = toEvent(row);
     if (row.privateLocation && req.auth) {
       const allowed =

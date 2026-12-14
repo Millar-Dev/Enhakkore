@@ -4,6 +4,7 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { createBooking, releaseBooking } from '../services/bookings';
+import { reverseBookingContributions } from '../services/impactContributions';
 import { paymentGateway } from '../services/payments';
 import { MAX_CONTRIBUTION, refundableThroughGateway } from '../services/payments/policy';
 import { audit } from '../services/audit';
@@ -214,20 +215,7 @@ bookingsRouter.post(
 
     // A refunded checkout also gives back its impact contribution, so the
     // project's public total only ever counts money that stayed.
-    if (refunded) {
-      await prisma.$transaction(async (tx) => {
-        const donations = await tx.donation.findMany({ where: { bookingId: booking.id, status: 'SUCCEEDED' } });
-        for (const donation of donations) {
-          const moved = await tx.donation.updateMany({ where: { id: donation.id, status: 'SUCCEEDED' }, data: { status: 'REFUNDED' } });
-          if (moved.count === 1 && donation.projectId) {
-            await tx.impactProject.update({
-              where: { id: donation.projectId },
-              data: { raised: { decrement: donation.amount }, contributorCount: { decrement: 1 } },
-            });
-          }
-        }
-      });
-    }
+    if (refunded) await reverseBookingContributions(booking.id);
 
     const refundDue = needsFinance.length > 0;
     await prisma.booking.update({

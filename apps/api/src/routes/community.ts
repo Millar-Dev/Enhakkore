@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { MAX_TICKETS_PER_ORDER, guestHoldLimit, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
@@ -393,7 +394,7 @@ communityRouter.post(
 
 const registerSchema = z.object({
   ticketId: z.string().min(5),
-  quantity: z.number().int().min(1).max(20),
+  quantity: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER),
   name: z.string().trim().min(2, 'Tell us your name.').max(100),
   phone,
   email: z.string().trim().toLowerCase().email().optional().or(z.literal('')),
@@ -417,19 +418,35 @@ communityRouter.post(
     if ((event.endsAt ?? event.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('This event has already taken place.');
     const ticket = event.tickets.find((item) => item.id === input.ticketId && item.active);
     if (!ticket) throw ApiError.badRequest('Choose a ticket.');
+    // One canonical phone and email, so reformatting a number is not a new person.
+    const phoneKey = normalizePhone(input.phone);
+    const emailKey = normalizeEmail(input.email);
+    // A signed-out guest cannot sit on a large share of a paid ticket unpaid.
+    if (ticket.price > 0 && !req.auth && input.quantity > guestHoldLimit(ticket.capacity)) {
+      throw ApiError.unprocessable(`You can hold up to ${guestHoldLimit(ticket.capacity)} of these tickets without an account. Sign in to book more.`, 'too_many_tickets');
+    }
 
     const registration = await prisma.$transaction(async (tx) => {
       // Lock the event row first, so registrations for one event run one at a
       // time and the event-wide capacity check below cannot be raced.
       await tx.event.update({ where: { id: event.id }, data: { updatedAt: new Date() } });
+      // Unpaid holds older than EVENT_HOLD_MINUTES give their tickets back first,
+      // so they count neither against the limits nor as someone's open hold.
+      await releaseExpiredHolds(event.id, tx);
       // A paid ticket is held unpaid until the team checks the money. One
-      // unpaid hold per person (account, or phone for a guest) per event, so
-      // nobody can sit on the whole event without paying.
+      // unpaid hold per person (account, phone or email, compared in canonical
+      // form) per event, so nobody can sit on the whole event without paying.
       if (ticket.price > 0) {
-        const holding = await tx.eventRegistration.findFirst({
-          where: { eventId: event.id, status: 'PENDING_PAYMENT', OR: [...(req.auth ? [{ userId: req.auth.id }] : []), { phone: input.phone }] },
-          select: { reference: true },
+        const open = await tx.eventRegistration.findMany({
+          where: liveHoldWhere(event.id),
+          select: { reference: true, userId: true, phone: true, email: true },
         });
+        const holding = open.find(
+          (row) =>
+            (req.auth && row.userId === req.auth.id) ||
+            normalizePhone(row.phone) === phoneKey ||
+            (emailKey !== null && normalizeEmail(row.email) === emailKey),
+        );
         if (holding) {
           throw ApiError.conflict(`You already have tickets waiting for payment (${holding.reference}). Pay for those, or ask us to change them.`, 'pending_hold');
         }
@@ -454,8 +471,8 @@ communityRouter.post(
           ticketId: ticket.id,
           userId: req.auth?.id ?? null,
           name: input.name,
-          phone: input.phone,
-          email: input.email || null,
+          phone: phoneKey,
+          email: emailKey,
           quantity: input.quantity,
           amountDue: ticket.price * input.quantity,
           currency: ticket.currency,

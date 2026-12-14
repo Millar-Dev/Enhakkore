@@ -14,7 +14,7 @@ import {
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
 
@@ -413,6 +413,8 @@ financeRouter.patch(
   route(async (req, res) => {
     assertPermission(req, 'donations.edit');
     const before = await prisma.donation.findUniqueOrThrow({ where: { id: req.params.id } });
+    // Maker-checker: nobody verifies or edits a donation they made themselves.
+    assertNotOwnMoney(req, before.userId, 'You cannot change a donation you made yourself. Ask another member of the team.');
     if (before.method === 'CHECKOUT' && before.bookingId) throw ApiError.unprocessable('This contribution came through a trip checkout and is changed from the booking.');
     const input = donationSchema.partial().parse(req.body);
     if (input.status && input.status !== before.status && (input.status === 'SUCCEEDED' || before.status === 'SUCCEEDED')) {
