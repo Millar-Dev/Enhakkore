@@ -12,6 +12,7 @@ import { prisma } from '../lib/prisma';
 import jwt from 'jsonwebtoken';
 import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
 import { recordLogin, sessionPayload } from '../services/sessions';
+import { clearLoginFailures, isLoginLimited, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
 import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
@@ -151,6 +152,16 @@ authRouter.post(
   route(async (req, res) => {
     const input = loginSchema.parse(req.body);
 
+    // Per-account throttle, independent of the source address, so varying the IP
+    // (rotating proxies, or a spoofed X-Forwarded-For) cannot reset the budget for
+    // guessing one account. Checked before the expensive password hash, and
+    // uniformly for known and unknown emails so it reveals nothing about either.
+    const throttleKey = loginThrottleKey(input.email);
+    if (isLoginLimited(throttleKey)) {
+      await recordLogin(req, input.email, null, false, 'rate_limited');
+      throw new ApiError(429, 'Too many sign-in attempts for this account. Try again in a few minutes.', 'rate_limited');
+    }
+
     const user = await prisma.user.findUnique({
       where: { email: input.email },
       include: { organizer: true },
@@ -162,6 +173,7 @@ authRouter.post(
     const valid = await bcrypt.compare(input.password, hash);
 
     if (!user || !valid) {
+      recordLoginFailure(throttleKey);
       await recordLogin(req, input.email, user?.id ?? null, false, user ? 'bad_password' : 'unknown_account');
       throw ApiError.unauthorized('That email and password do not match.');
     }
@@ -183,11 +195,15 @@ authRouter.post(
       const secret = decryptSecret(user.totpSecret);
       // consumeTotp also refuses a code that was already used (L-2).
       if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
+        // A wrong authenticator code is a guess too: count it against the account.
+        recordLoginFailure(throttleKey);
         await recordLogin(req, input.email, user.id, false, 'bad_2fa_code');
         throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
       }
     }
 
+    // A full, correct sign-in clears the account's failed-attempt budget.
+    clearLoginFailures(throttleKey);
     // The session and the account details are independent: fetch them together.
     const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember, fullAuth: true }), sessionPayload(user.id)]);
     res.json({ token, ...payload });
