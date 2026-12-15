@@ -1,16 +1,18 @@
 import { PublicShell } from '@/components/layout/PublicShell';
-import { Skeleton, TripCardSkeleton } from '@/components/ui';
+import { CardSkeleton, Skeleton } from '@/components/ds/Feedback';
 
+/** First visit only (pages are cached for 60s): the page's shape while it loads. */
 export default function Loading() {
   return (
     <PublicShell>
-      <div className="shell py-16">
-        <Skeleton className="h-14 w-full max-w-2xl" />
-        <Skeleton className="mt-5 h-6 w-full max-w-xl" />
-        <div className="mt-12 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2, 3, 4, 5].map((index) => (
-            <TripCardSkeleton key={index} />
-          ))}
+      <div aria-busy="true" aria-label="Loading">
+        <Skeleton className="h-[min(31rem,74svh)] w-full" rounded="sm" />
+        <div className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)] py-8">
+          <Skeleton className="h-3 w-24" rounded="sm" />
+          <Skeleton className="mt-3 h-8 w-64 max-w-full" rounded="sm" />
+          <div className="mt-6 grid gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+            {[0, 1, 2].map((index) => <CardSkeleton key={index} />)}
+          </div>
         </div>
       </div>
     </PublicShell>
