@@ -39,6 +39,10 @@ model User {
   locale            String?
   /// Preferred IANA time zone (e.g. "Europe/London"). Null means automatic: follow the device.
   timeZone          String?
+  /// Daily limits (Nia, Nearby): the member's current allowance day (YYYY-MM-DD) and the
+  /// zone it was opened in. Pinned so switching zones never reopens a day. Null until first use.
+  allowanceDay      String?
+  allowanceZone     String?
   email             String    @unique
   passwordHash      String
   name              String
