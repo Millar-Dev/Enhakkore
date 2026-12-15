@@ -300,24 +300,24 @@ describe('r49 fixes 5-6: paid tickets need an account; registration status moves
     const a = await api.register('r49-conf-a');
     const ra = await register(slug, ticket.id, 2, '+255700490201', a.token);
     const regA = await prisma.eventRegistration.findFirstOrThrow({ where: { reference: ra.body.reference } });
-    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
     // Cancel, then confirm again while the tickets are still free: re-taken.
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CANCELLED' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 0);
-    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
     // Cancel again, someone takes 2 of 3: confirming A (2) would oversell → 409.
     await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CANCELLED' });
     const b = await api.register('r49-conf-b');
     assert.equal((await register(slug, ticket.id, 2, '+255700490202', b.token)).status, 201);
-    const refused = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED' });
+    const refused = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' });
     assert.equal(refused.status, 409);
     assert.equal((await prisma.eventRegistration.findUniqueOrThrow({ where: { id: regA.id } })).status, 'CANCELLED');
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
     // Refunded registrations are not revived; payments on a cancelled one are refused.
     await prisma.eventRegistration.update({ where: { id: regA.id }, data: { status: 'REFUNDED' } });
-    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED' })).status, 422);
+    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 422);
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/payments`, { amount: 1000, method: 'CASH' })).status, 422);
   });
 });
@@ -404,7 +404,7 @@ describe('r49 fix 9: withdraw / complete races and NODE_ENV', () => {
 
     const m2 = await api.register('r49-withdraw-2');
     const b2 = await apply(m2.token, dep.id);
-    assert.equal((await asOwner('POST', `/cc/applications/${b2.id}/decision`, { action: 'confirm' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/applications/${b2.id}/decision`, { action: 'confirm', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     const late = await api.request('POST', `/community/applications/${b2.reference}/withdraw`, { token: m2.token });
     assert.equal(late.status, 422);
     assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: b2.id } })).status, 'CONFIRMED');
@@ -414,7 +414,7 @@ describe('r49 fix 9: withdraw / complete races and NODE_ENV', () => {
     const dep = await departure(6);
     const m = await api.register('r49-complete');
     const b = await apply(m.token, dep.id);
-    assert.equal((await asOwner('POST', `/cc/applications/${b.id}/decision`, { action: 'confirm' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/applications/${b.id}/decision`, { action: 'confirm', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     const results = await Promise.all([0, 1, 2].map(() => asOwner('POST', `/cc/applications/${b.id}/decision`, { action: 'complete' })));
     assert.equal(results.filter((r) => r.status === 200).length, 1, results.map((r) => r.status).join(','));
     assert.ok(results.every((r) => [200, 409, 422, 503].includes(r.status)), results.map((r) => r.status).join(','));

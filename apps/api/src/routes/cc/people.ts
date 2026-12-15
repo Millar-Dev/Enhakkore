@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { hashPassword } from '../../lib/passwords';
 import { Router } from 'express';
 import { z } from 'zod';
-import { PERMISSION_ACTIONS, PERMISSION_MODULES } from '@enhakkore/shared';
+import { PERMISSION_ACTIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
@@ -180,6 +180,7 @@ peopleRouter.get(
 const VALID_PERMISSIONS = new Set<string>([
   '*',
   ...PERMISSION_MODULES.flatMap((module) => [`${module.key}.*`, ...PERMISSION_ACTIONS.map((action) => `${module.key}.${action.key}`)]),
+  ...SPECIAL_PERMISSIONS.map((item) => item.key),
 ]);
 
 peopleRouter.get(
@@ -191,6 +192,7 @@ peopleRouter.get(
       roles: roles.map((role) => ({ ...role, permissions: parseList(role.permissions) })),
       modules: PERMISSION_MODULES,
       actions: PERMISSION_ACTIONS,
+      special: SPECIAL_PERMISSIONS,
     });
   }),
 );

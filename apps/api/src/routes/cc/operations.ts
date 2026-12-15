@@ -10,14 +10,14 @@ import { paymentReference } from '../../lib/ids';
 import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { assertReferenceUnused, claimReference, paymentRefKey, withReferenceGuard } from '../../services/paymentRefs';
-import { notify } from '../../services/notifications';
+import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 
 /**
@@ -229,6 +229,48 @@ async function releaseSeats(booking: { id: string; tripDateId: string; traveller
   if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
 }
 
+/* ------------------------- Confirming without payment ------------------------ */
+
+/** Shortest reason accepted for confirming without payment. */
+const UNPAID_REASON_MIN = 10;
+
+/**
+ * P-3: confirming a booking or registration that has no recorded payment
+ * covering what is due lets someone in for free. It needs the special
+ * permission bookings.confirm_unpaid (the Owner and the Super Administrator by
+ * default; never through a bookings.* wildcard) and a written reason. Checked
+ * in that order, so someone without the permission learns that first.
+ */
+function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[0], reason: string | undefined): string {
+  if (!can(req, 'bookings.confirm_unpaid')) {
+    throw new ApiError(
+      403,
+      'Nothing has been paid towards this yet. Record the payment first, or ask someone allowed to confirm without payment (bookings.confirm_unpaid).',
+      'confirm_unpaid_forbidden',
+    );
+  }
+  const text = reason?.trim() ?? '';
+  if (text.length < UNPAID_REASON_MIN) {
+    throw new ApiError(400, `Say why this is confirmed without payment (at least ${UNPAID_REASON_MIN} characters). It is kept in the audit log and Finance is told.`, 'reason_required');
+  }
+  return text;
+}
+
+/** Tells everyone holding a finance permission that a place was confirmed without payment. */
+async function tellFinanceUnpaid(input: { reference: string; what: string; who: string; actor: string; reason: string; due: string; link: string }) {
+  await notifyStaff('finance.view', {
+    type: 'SYSTEM_ALERT',
+    title: `Confirmed without payment · ${input.reference}`,
+    body: `${input.actor} confirmed ${input.who} (${input.what}) with nothing recorded towards ${input.due}. Reason: ${input.reason}`.slice(0, 500),
+    link: input.link,
+  }).catch(() => undefined);
+}
+
+/** What must be recorded before an application is "paid": the deposit if the trip has one, otherwise the total. */
+function depositDue(booking: { travellers: number; totalAmount: number; trip: { depositAmount: number | null } }) {
+  return booking.trip.depositAmount ? Math.min(booking.trip.depositAmount * booking.travellers, booking.totalAmount) : booking.totalAmount;
+}
+
 const decisionSchema = z.object({
   action: z.enum(['approve', 'decline', 'confirm', 'cancel', 'complete']),
   reason: z.string().trim().max(1000).optional(),
@@ -267,6 +309,7 @@ operationsRouter.post(
     }
 
     const link = `/account/applications/${booking.reference}`;
+    let unpaid: { reason: string; amountPaid: number; due: number } | null = null;
     if (action === 'approve') {
       const moved = await prisma.booking.updateMany({ where: { id: booking.id, status: 'APPLIED' }, data: { status: 'PENDING_PAYMENT', reviewedById: req.auth!.id, reviewedAt: new Date() } });
       if (moved.count === 0) throw new ApiError(409, 'Someone has already decided this application. Refresh to see its current status.', 'already_decided');
@@ -275,7 +318,15 @@ operationsRouter.post(
       await releaseSeats(booking, 'DECLINED', reason ?? 'Declined', req.auth!.id);
       await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Application not accepted · ${booking.trip.title}`, body: reason ?? 'Contact Enhakkore on WhatsApp for details.', link });
     } else if (action === 'confirm') {
-      await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date() } });
+      const due = depositDue(booking);
+      if (booking.amountPaid < due) {
+        const why = assertMayConfirmUnpaid(req, reason);
+        unpaid = { reason: why, amountPaid: booking.amountPaid, due };
+      }
+      const stamp = unpaid
+        ? { adminNotes: `${booking.adminNotes ? `${booking.adminNotes}\n` : ''}Confirmed without payment by ${req.auth!.name} on ${new Date().toISOString().slice(0, 10)}: ${unpaid.reason}`.slice(0, 5000) }
+        : {};
+      await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date(), ...stamp } });
       await confirmBooking(booking.id, null, 0);
       await notify({ userId: booking.userId, type: 'BOOKING_CONFIRMED', title: `Booking confirmed · ${booking.trip.title}`, body: 'You are confirmed, and the private group for your departure is now open to you.', link });
     } else if (action === 'cancel') {
@@ -291,10 +342,22 @@ operationsRouter.post(
       action: 'status',
       entityType: 'applications',
       entityId: booking.id,
-      summary: `${action[0]!.toUpperCase()}${action.slice(1)}d application ${booking.reference} (${booking.user.name}, ${booking.trip.title})`,
-      before: { status: from },
-      after: { status: after.status, ...(reason ? { reason } : {}) },
+      summary: `${action[0]!.toUpperCase()}${action.slice(1)}d application ${booking.reference} (${booking.user.name}, ${booking.trip.title})${unpaid ? ' WITHOUT PAYMENT' : ''}`,
+      before: { status: from, ...(unpaid ? { amountPaid: unpaid.amountPaid, due: unpaid.due } : {}) },
+      after: { status: after.status, ...(reason ? { reason: unpaid?.reason ?? reason } : {}), ...(unpaid ? { confirmedWithoutPayment: true } : {}) },
+      sensitive: !!unpaid,
     });
+    if (unpaid) {
+      await tellFinanceUnpaid({
+        reference: booking.reference,
+        what: booking.trip.title,
+        who: booking.user.name,
+        actor: req.auth!.name,
+        reason: unpaid.reason,
+        due: `${toMajor(unpaid.due, booking.currency)} ${booking.currency} due`,
+        link: `/admin/applications?q=${encodeURIComponent(booking.reference)}`,
+      });
+    }
     res.json(applicationView(after));
   }),
 );
@@ -736,9 +799,14 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'events.edit');
     const { status, reason } = z.object({ status: z.enum(['CONFIRMED', 'CANCELLED']), reason: z.string().max(500).optional() }).parse(req.body);
-    const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id } });
+    const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id }, include: { event: { select: { title: true } } } });
     // Confirming a registration lets the person in without paying: never one's own.
     if (status === 'CONFIRMED') assertNotOwnMoney(req, registration.userId, 'You cannot confirm your own registration. Ask another member of the team.');
+    // P-3: with nothing recorded covering what is due, it needs bookings.confirm_unpaid and a reason.
+    const unpaid =
+      status === 'CONFIRMED' && registration.status !== 'CONFIRMED' && registration.amountPaid < registration.amountDue
+        ? { reason: assertMayConfirmUnpaid(req, reason), amountPaid: registration.amountPaid, due: registration.amountDue }
+        : null;
     if (status === 'CANCELLED') {
       await releaseRegistration(registration.id, 'CANCELLED');
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
@@ -747,7 +815,26 @@ operationsRouter.post(
       await confirmRegistration(registration);
       if (registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
     }
-    await audit(req, { action: 'status', entityType: 'registrations', entityId: registration.id, summary: `Registration ${registration.reference} → ${status}${reason ? ` (${reason})` : ''}` });
+    await audit(req, {
+      action: 'status',
+      entityType: 'registrations',
+      entityId: registration.id,
+      summary: `Registration ${registration.reference} → ${status}${unpaid ? ' WITHOUT PAYMENT' : ''}${reason ? ` (${reason})` : ''}`,
+      ...(unpaid
+        ? { before: { status: registration.status, amountPaid: unpaid.amountPaid, due: unpaid.due }, after: { status, reason: unpaid.reason, confirmedWithoutPayment: true }, sensitive: true }
+        : {}),
+    });
+    if (unpaid) {
+      await tellFinanceUnpaid({
+        reference: registration.reference,
+        what: registration.event.title,
+        who: registration.name,
+        actor: req.auth!.name,
+        reason: unpaid.reason,
+        due: `${toMajor(unpaid.due, registration.currency)} ${registration.currency} due`,
+        link: `/admin/registrations?eventId=${registration.eventId}`,
+      });
+    }
     res.json(await prisma.eventRegistration.findUnique({ where: { id: registration.id } }));
   }),
 );

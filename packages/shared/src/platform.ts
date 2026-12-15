@@ -503,12 +503,33 @@ export const PERMISSION_ACTIONS = [
 ] as const;
 export type PermissionAction = (typeof PERMISSION_ACTIONS)[number]['key'];
 
-export type Permission = `${PermissionModule}.${PermissionAction}` | '*';
+/**
+ * Permissions outside the module × action grid, for single sensitive acts.
+ * They are held only through `*` (the Owner, the Super Administrator) or by
+ * naming them in a role: a module wildcard such as `bookings.*` never
+ * includes them, so no existing role gains one by accident.
+ */
+export const SPECIAL_PERMISSIONS = [
+  {
+    key: 'bookings.confirm_unpaid',
+    module: 'bookings',
+    label: 'Confirm without payment',
+    description: 'Confirm a trip application or event registration that has no recorded payment covering what is due. Needs a written reason; it is audited and Finance is told.',
+  },
+] as const;
+export type SpecialPermission = (typeof SPECIAL_PERMISSIONS)[number]['key'];
+const SPECIAL_KEYS: ReadonlySet<string> = new Set(SPECIAL_PERMISSIONS.map((item) => item.key));
 
-/** True when the granted list allows this permission. `trips.*` grants every trips action. */
+export type Permission = `${PermissionModule}.${PermissionAction}` | SpecialPermission | '*';
+
+/**
+ * True when the granted list allows this permission. `trips.*` grants every
+ * trips action in the grid; a special permission needs `*` or its own name.
+ */
 export function hasPermission(granted: readonly string[] | null | undefined, wanted: string): boolean {
   if (!granted) return false;
   if (granted.includes('*') || granted.includes(wanted)) return true;
+  if (SPECIAL_KEYS.has(wanted)) return false;
   const [module] = wanted.split('.');
   return granted.includes(`${module}.*`);
 }
