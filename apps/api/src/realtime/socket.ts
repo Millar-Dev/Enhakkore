@@ -308,6 +308,27 @@ export interface AuthorRedaction {
   author: { id: string; dateOfBirth?: Date | null };
   seesAllIds: string[];
   anonymous: Record<string, unknown>;
+  /**
+   * The author of the message being replied to, when there is one: its name in `replyTo.author` is checked
+   * per viewer on its own (a viewer may see the author but not whom they reply to). Without it, the reply
+   * preview is redacted together with the author.
+   */
+  replyAuthor?: { id: string; dateOfBirth?: Date | null } | null;
+}
+
+/** What redaction needs to know about a viewer. */
+export type RedactionViewer = { id: string; role: string; dateOfBirth: Date | null; ageCategoryChangedAt: Date | null };
+
+/**
+ * Whether `viewer` may see `subject` by name in a mixed-age chat: themselves, the team (STAFF / ADMIN
+ * accounts), `seesAllIds` (the organiser of an approved mixed-age space), or the same category by
+ * appearsTo(); a viewer inside the pause after a change of category sees nobody else. Used for live copies
+ * and for the per-recipient text of chat notifications, so both follow one rule.
+ */
+export function namedToViewer(viewer: RedactionViewer | undefined, viewerId: string, subject: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): boolean {
+  if (viewerId === subject.id || seesAllIds.includes(viewerId) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN') return true;
+  const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
+  return appearsTo(group, subject.dateOfBirth ?? null);
 }
 
 export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
@@ -323,13 +344,16 @@ async function redactedBroadcast(conversationId: string, message: MessageDto, re
   const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
   const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
   const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;
-  const anonymous = { ...message, author: redact.anonymous, ...(reply ? { replyTo: { ...reply, author: (redact.anonymous as { name?: string }).name ?? 'Member' } } : {}) } as unknown as MessageDto;
+  const anonymousName = (redact.anonymous as { name?: string }).name ?? 'Member';
   for (const socket of sockets) {
     const uid = socket.data.userId as string;
     const viewer = viewers.get(uid);
-    const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
-    const full = uid === redact.author.id || redact.seesAllIds.includes(uid) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN' || appearsTo(group, redact.author.dateOfBirth ?? null);
-    socket.emit('message:new', { conversationId, message: full ? message : anonymous });
+    const fullAuthor = namedToViewer(viewer, uid, redact.author, redact.seesAllIds);
+    const fullReply = !reply ? true : redact.replyAuthor !== undefined ? !redact.replyAuthor || namedToViewer(viewer, uid, redact.replyAuthor, redact.seesAllIds) : fullAuthor;
+    const copy = fullAuthor && fullReply
+      ? message
+      : ({ ...message, ...(fullAuthor ? {} : { author: redact.anonymous }), ...(reply && !fullReply ? { replyTo: { ...reply, author: anonymousName } } : {}) } as unknown as MessageDto);
+    socket.emit('message:new', { conversationId, message: copy });
   }
 }
 
