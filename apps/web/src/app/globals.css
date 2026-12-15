@@ -29,7 +29,8 @@
    Colour pairs are checked for WCAG AA by apps/web/scripts/contrast-check.mjs.
    ========================================================================== */
 
-:root {
+:root,
+[data-theme='light'] {
   color-scheme: light;
   /* Surfaces */
   --ds-surface: #f7f4ef;          /* warm porcelain — the page */
@@ -106,8 +107,10 @@
 }
 
 /* The complementary dark theme. Set by ThemeScript from the saved choice
-   (Light / Dark / System → prefers-color-scheme). */
-:root[data-theme='dark'] {
+   (Light / Dark / System → prefers-color-scheme). A [data-theme] on any
+   element scopes the theme to that subtree (used by /design-system). */
+:root[data-theme='dark'],
+[data-theme='dark'] {
   color-scheme: dark;
   --ds-surface: #0f1117;
   --ds-surface-raised: #181b23;

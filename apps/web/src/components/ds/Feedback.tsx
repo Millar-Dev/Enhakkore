@@ -56,7 +56,8 @@ export function Avatar({ name, src, size = 'md', className, ring = false }: { na
   const cls = cx('inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-bold', AVATAR_SIZE[size], ring && 'ring-2 ring-ds-surface-raised', className);
   if (src && !failed) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={name} loading="lazy" onError={() => setFailed(true)} className={cx(cls, 'object-cover')} />;
+    // The ref check catches a photo that failed before hydration attached onError.
+    return <img ref={(img) => { if (img && img.complete && img.naturalWidth === 0) setFailed(true); }} src={src} alt={name} loading="lazy" onError={() => setFailed(true)} className={cx(cls, 'object-cover')} />;
   }
   return <span role="img" aria-label={name} className={cx(cls, AVATAR_TONES[hash % AVATAR_TONES.length])}>{initials(name)}</span>;
 }

@@ -38,8 +38,8 @@ function vars(text) {
   return out;
 }
 
-const light = vars(block(/:root\s*\{\s*color-scheme:\s*light/));
-const dark = { ...light, ...vars(block(/:root\[data-theme='dark'\]\s*\{/)) };
+const light = vars(block(/:root,\s*\[data-theme='light'\]\s*\{\s*color-scheme:\s*light/));
+const dark = { ...light, ...vars(block(/:root\[data-theme='dark'\],\s*\[data-theme='dark'\]\s*\{/)) };
 const legacy = vars(block(/@theme\s*\{\s*\/\* --- Legacy colour names/));
 
 function lum(hex) {

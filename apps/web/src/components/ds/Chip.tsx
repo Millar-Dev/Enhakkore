@@ -23,7 +23,7 @@ export function Chip({ href, icon, active = false, children, className }: { href
  * A toggle chip for filters. Pressed state is announced (`aria-pressed`) and
  * shown with a check, not by colour alone.
  */
-export function FilterChip({ selected, onToggle, icon, children, className, ...rest }: { selected: boolean; onToggle: (next: boolean) => void; icon?: ReactNode; children: ReactNode; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'aria-pressed'>) {
+export function FilterChip({ selected, onToggle, icon, children, className, ...rest }: { selected: boolean; onToggle: (next: boolean) => void; icon?: ReactNode; children: ReactNode; className?: string } & Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onClick' | 'onToggle' | 'aria-pressed'>) {
   return (
     <button type="button" aria-pressed={selected} onClick={() => onToggle(!selected)} className={cx(CHIP, selected ? ON : OFF, className)} {...rest}>
       {selected ? <DsIcon.check size={15} strokeWidth={2.2} /> : icon}

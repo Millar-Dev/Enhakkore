@@ -14,7 +14,7 @@ export interface DsIconProps extends Omit<SVGProps<SVGSVGElement>, 'children'> {
 }
 
 function make(paths: (filled: boolean) => ReactNode) {
-  function DsIcon({ size = 22, filled = false, title, strokeWidth = 1.75, ...rest }: DsIconProps) {
+  function DsIcon({ size = 22, filled = false, title, strokeWidth = 1.75, className, ...rest }: DsIconProps) {
     return (
       <svg
         width={size}
@@ -27,6 +27,7 @@ function make(paths: (filled: boolean) => ReactNode) {
         strokeLinejoin="round"
         aria-hidden={title ? undefined : true}
         role={title ? 'img' : undefined}
+        className={className ? `shrink-0 ${className}` : 'shrink-0'}
         {...rest}
       >
         {title ? <title>{title}</title> : null}
