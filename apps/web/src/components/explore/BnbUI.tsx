@@ -1,4 +1,6 @@
 import Link from 'next/link';
+import { SmartImage } from '@/components/ds/SmartImage';
+import { categoryFor } from '@/components/ds/imageUtils';
 import type { ReactNode } from 'react';
 
 /**
@@ -40,10 +42,7 @@ export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace;
   return (
     <Link href={`/experiences/places/${place.slug}`} prefetch={false} className="group block" style={width ? { width } : undefined}>
       <div className={`relative overflow-hidden rounded-2xl bg-[#f4efe6] ${big ? 'aspect-[20/19]' : 'aspect-square'}`}>
-        {place.coverImage && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={place.coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-        )}
+        <SmartImage src={place.coverImage} alt="" category={categoryFor(place.category?.section ?? place.category?.name)} fallbackLabel={kindOf(place)} sizes={big ? '(max-width: 640px) 90vw, 40vw' : '(max-width: 640px) 44vw, (max-width: 1024px) 30vw, 240px'} className="transition duration-300 group-hover:scale-[1.03]" />
         {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-[#0b0e16] text-white' : 'bg-white/95 text-[#0b0e16]'}`}>{badge}</span>}
         {heart && <span className="absolute right-1.5 top-1.5">{heart}</span>}
       </div>
@@ -100,10 +99,7 @@ export function DestinationCard({ name, href, image, count }: { name: string; hr
   return (
     <Link href={href} prefetch={false} className="group block">
       <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#f4efe6]">
-        {image && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-        )}
+        <SmartImage src={image} alt="" category="travel" sizes="(max-width: 640px) 44vw, 240px" className="transition duration-300 group-hover:scale-[1.03]" />
         <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden />
         <span className="absolute inset-x-3 bottom-3 text-white">
           <span className="block truncate text-[1.05rem] font-semibold leading-tight">{name}</span>

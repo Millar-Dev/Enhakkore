@@ -11,5 +11,6 @@ export { FeatureCard, PhotoCard, CompactCard, TileCard, type MediaCardProps } fr
 export { Sheet } from './Sheet';
 export { Skeleton, CardSkeleton, Avatar, EmptyState, Toaster, toast } from './Feedback';
 export { Badge, DemoMark, type DsBadgeTone } from './Badge';
-export { SmartImage, ImageFallback, categoryFor, imageStrategy, type ImageCategory } from './SmartImage';
+export { SmartImage, ImageFallback } from './SmartImage';
+export { categoryFor, imageStrategy, type ImageCategory } from './imageUtils';
 export { DsIcon, type DsIconName } from './icons';

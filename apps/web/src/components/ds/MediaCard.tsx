@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui';
-import { SmartImage, type ImageCategory } from './SmartImage';
+import { SmartImage } from './SmartImage';
+import type { ImageCategory } from './imageUtils';
 import { DemoMark } from './Badge';
 import { DsIcon } from './icons';
 

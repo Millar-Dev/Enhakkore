@@ -1,4 +1,6 @@
 import { SmartImage as Image } from './SmartImage';
+import { SmartImage as CardImage } from '@/components/ds/SmartImage';
+import { categoryFor } from '@/components/ds/imageUtils';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { cx } from '@/components/ui';
@@ -35,19 +37,14 @@ export function ListingCard({
   const card = (
     <Link href={href} className={cx('group card-lift block overflow-hidden rounded-[1.1rem] border border-line bg-white', !footer && className, footer ? 'rounded-b-none border-b-0' : '')}>
       <div className="relative aspect-[4/3] overflow-hidden bg-[color:var(--color-cream-deep)] md:aspect-[16/10]">
-        {image ? (
-          <Image
-            src={image}
-            alt=""
-            fill
-            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className={cx('object-cover transition-transform duration-700 group-hover:scale-[1.04]', tone === 'past' && 'grayscale-[35%]')}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center bg-[radial-gradient(circle_at_30%_20%,#f6ecd6,transparent_60%),linear-gradient(135deg,#343d52,#111521)]">
-            <span className="font-display text-3xl text-white/85">{title.slice(0, 1)}</span>
-          </div>
-        )}
+        {/* Shimmer while loading, then the photo; a category placeholder if it is missing or fails. */}
+        <CardImage
+          src={image}
+          alt=""
+          category={categoryFor(`${kicker ?? ''} ${href}`)}
+          sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 33vw"
+          className={cx('transition-transform duration-700 group-hover:scale-[1.04]', tone === 'past' && 'grayscale-[35%]')}
+        />
         {badges.length > 0 && (
           <div className="absolute left-2 top-2 flex flex-wrap gap-1 md:left-3 md:top-3 md:gap-1.5">
             {badges.map((badge) => (
@@ -55,7 +52,7 @@ export function ListingCard({
                 key={badge.label}
                 className={cx(
                   'rounded-full px-2 py-0.5 text-[0.5625rem] font-bold uppercase tracking-[0.06em] shadow-sm md:px-2.5 md:py-1 md:text-[0.6875rem]',
-                  badge.tone === 'demo' && 'bg-[#f6ecd6] text-[#6b4f24] ring-1 ring-[#d4b07a]',
+                  badge.tone === 'demo' && 'border border-dashed border-ink/60 bg-white text-ink',
                   badge.tone === 'gold' && 'bg-clay-400 text-acacia-700',
                   badge.tone === 'navy' && 'bg-acacia-600 text-white',
                   badge.tone === 'green' && 'bg-safari-500 text-white',
