@@ -94,7 +94,12 @@ export interface ExploreCard {
   category: string | null; chip: string; city: string | null; country: string | null; countryCode: string | null; where: string | null;
   startsAt: string | null; recurring: boolean; count: number; countLabel: string; capacity: number | null;
   host: string | null; registration: 'OPEN' | 'FULL' | 'CLOSED' | null; official: boolean; global: boolean;
+  /** A demonstration row: only ever true in a local preview (env.previewIncludeDemos). */
+  isDemo: boolean;
 }
+
+/** Demo rows are left out, except in a local SQLite preview that asks for them (see env.ts). */
+const demoRows = () => (env.previewIncludeDemos ? {} : { isDemo: false });
 
 const placeOf = (r: { city?: { name: string } | null; country?: { name: string } | null }) => [r.city?.name, r.country?.name].filter(Boolean).join(', ') || null;
 
@@ -104,7 +109,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
   const q = o.q ? { OR: [{ title: textContains(o.q) }, { summary: textContains(o.q) }] } : {};
   const [activities, gatherings] = await Promise.all([
     prisma.activity.findMany({
-      where: { visibility: 'PUBLIC', status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: o.from } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...country, ...city, ...q },
+      where: { visibility: 'PUBLIC', status: { in: ACTIVE_ACTIVITY }, ...demoRows(), OR: [{ startsAt: { gte: o.from } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], ...country, ...city, ...q },
       include: { category: { select: { name: true, experienceSection: true } }, city: { select: { name: true } }, country: { select: { name: true, code: true } }, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } },
       orderBy: [{ featured: 'desc' }, { startsAt: 'asc' }],
       take: 300,
@@ -131,6 +136,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         city: a.city?.name ?? null, country: a.country?.name ?? null, countryCode: a.country?.code ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a),
         startsAt: a.startsAt?.toISOString() ?? null, recurring: a.scheduleType !== 'ONE_TIME', count: a._count.participants, countLabel: 'joined', capacity: a.capacity,
         host: a.community?.name ?? a.organiserName, registration: full ? ('FULL' as const) : closed ? ('CLOSED' as const) : ('OPEN' as const), official: a.source === 'ADMIN', global: false,
+        isDemo: a.isDemo,
       };
     }),
     ...gatherings.map((g) => {
@@ -141,6 +147,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         city: g.city?.name ?? null, country: g.country?.name ?? null, countryCode: g.country?.code ?? null, where: placeOf(g),
         startsAt: g.startsAt.toISOString(), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
         host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
+        isDemo: false,
       };
     }),
   ];
@@ -153,7 +160,7 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
   const now = new Date();
   const rows = await prisma.event.findMany({
     where: { visibility: 'PUBLIC',
-      status: { in: ['PUBLISHED', 'SOLD_OUT'] }, isDemo: false,
+      status: { in: ['PUBLISHED', 'SOLD_OUT'] }, ...demoRows(),
       ...(o.from ? { startsAt: { gte: o.from } } : o.upcoming ? { startsAt: { gte: now } } : {}),
       ...(o.country ? { country: { code: o.country } } : {}), ...(o.city ? { city: { name: textContains(o.city) } } : {}),
       ...(o.q ? { OR: [{ title: textContains(o.q) }, { summary: textContains(o.q) }, { venue: textContains(o.q) }] } : {}),
@@ -168,6 +175,7 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
     where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), startsAt: e.startsAt.toISOString(), recurring: false,
     count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, host: e.hostName,
     registration: e.status === 'SOLD_OUT' || (e.capacity != null && e._count.registrations >= e.capacity) ? 'FULL' : e.startsAt < now ? 'CLOSED' : 'OPEN', official: false, global: false,
+    isDemo: e.isDemo,
   }));
   // Upcoming first (soonest), then past ones (most recent first).
   const up = cards.filter((c) => (c.startsAt ?? '') >= now.toISOString());
@@ -177,7 +185,7 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
 
 async function communityCards(o: { country?: string; city?: string; q?: string }) {
   const where: Prisma.CommunityWhereInput = {
-    kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, isDemo: false,
+    kind: 'COMMUNITY', parentId: null, status: { in: ['PUBLISHED', 'RESTRICTED'] }, ...demoRows(),
     // Game communities live in the Gaming Hub, not here.
     OR: [{ categoryId: null }, { category: { kind: { not: 'GAME' } } }],
     AND: [
@@ -189,7 +197,7 @@ async function communityCards(o: { country?: string; city?: string; q?: string }
   };
   const rows = await prisma.community.findMany({
     where,
-    select: { id: true, slug: true, name: true, summary: true, coverImage: true, scope: true, official: true, featured: true, accessType: true, category: { select: { name: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } },
+    select: { id: true, slug: true, name: true, summary: true, coverImage: true, isDemo: true, scope: true, official: true, featured: true, accessType: true, category: { select: { name: true, experienceSection: true } }, country: { select: { name: true, code: true } }, city: { select: { name: true } }, _count: { select: { members: { where: { status: 'ACTIVE' } } } } },
     orderBy: [{ featured: 'desc' }, { official: 'desc' }, { members: { _count: 'desc' } }, { name: 'asc' }],
     take: 600,
   });
@@ -198,7 +206,7 @@ async function communityCards(o: { country?: string; city?: string; q?: string }
     category: c.category?.name ?? null, chip: communityChip(c.category?.experienceSection, `${c.category?.name ?? ''} ${c.name}`),
     city: c.city?.name ?? null, country: c.scope === 'GLOBAL' ? null : c.country?.name ?? null, countryCode: c.country?.code ?? null,
     where: c.scope === 'GLOBAL' ? 'Worldwide' : placeOf(c), startsAt: null, recurring: false, count: c._count.members, countLabel: 'members', capacity: null,
-    host: null, registration: null, official: c.official, global: c.scope === 'GLOBAL',
+    host: null, registration: null, official: c.official, global: c.scope === 'GLOBAL', isDemo: c.isDemo,
   }));
 }
 
@@ -290,7 +298,7 @@ function parseArr(value: unknown): any[] {
 
 const PLACE_CARD_SELECT = {
   id: true, slug: true, name: true, summary: true, coverImage: true, gallery: true, googlePlaceId: true, googlePhotoCount: true,
-  sponsored: true, infoSource: true, visitedAt: true, videoUrl: true, videos: true, publishedAt: true, updatedAt: true, area: true,
+  sponsored: true, infoSource: true, visitedAt: true, isDemo: true, videoUrl: true, videos: true, publishedAt: true, updatedAt: true, area: true,
   category: { select: { name: true, slug: true, section: true } },
   city: { select: { name: true } },
   country: { select: { name: true, code: true } },
@@ -309,6 +317,7 @@ function placeCard(row: PlaceRow, apiUrl: string) {
     countryCode: row.country?.code ?? null,
     sponsored: row.sponsored, submittedByBusiness: row.infoSource === 'BUSINESS_SUBMITTED', verified: row.infoSource === 'VERIFIED',
     visitedAt: row.visitedAt ? row.visitedAt.toISOString() : null,
+    isDemo: row.isDemo,
   };
 }
 
@@ -322,7 +331,7 @@ explorePublic.get(
   route(async (req, res) => {
     const code = str(req.query.country)?.toUpperCase();
     const country = code && /^[A-Z]{2}$/.test(code) ? code : undefined;
-    const base: Prisma.PlaceWhereInput = { status: 'PUBLISHED', isDemo: false, ...(country ? { country: { code: country } } : {}) };
+    const base: Prisma.PlaceWhereInput = { status: 'PUBLISHED', ...demoRows(), ...(country ? { country: { code: country } } : {}) };
     const hasOwnPhoto: Prisma.PlaceWhereInput = { AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] };
     const [visits, featured, withVideos, counts, bannerRows] = await Promise.all([
       prisma.place.findMany({ where: { ...base, visitedAt: { not: null } }, select: PLACE_CARD_SELECT, orderBy: { visitedAt: 'desc' }, take: 12 }),

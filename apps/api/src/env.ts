@@ -69,11 +69,23 @@ function cloudinaryConfig() {
 
 const cloudinary = cloudinaryConfig();
 
+/**
+ * Local previews only: lets Explore and the Experiences showcase include the
+ * demonstration rows (each marked isDemo) so a screenshot fixture is not empty.
+ * On only when PREVIEW_INCLUDE_DEMOS is exactly '1', the app is not in
+ * production, and the database is a local SQLite file — never on a server.
+ */
+export function previewDemosAllowed(o: { flag?: string; isProduction: boolean; databaseUrl: string }): boolean {
+  return o.flag === '1' && !o.isProduction && /^file:/i.test(o.databaseUrl.trim());
+}
+const databaseUrl = required('DATABASE_URL', 'file:./dev.db');
+
 export const env = {
   nodeEnv,
   isProduction,
   port: Number(process.env.PORT ?? 4000),
-  databaseUrl: required('DATABASE_URL', 'file:./dev.db'),
+  databaseUrl,
+  previewIncludeDemos: previewDemosAllowed({ flag: process.env.PREVIEW_INCLUDE_DEMOS?.trim(), isProduction, databaseUrl }),
   jwtSecret,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN ?? '7d',
   corsOrigins,
@@ -123,4 +135,8 @@ if (env.isProduction && env.storage.provider === 'local') {
   console.warn(
     '[storage] No Cloudinary credentials set. Uploads are kept in the database (sized WebP) and served by the API; connect Cloudinary for a CDN.',
   );
+}
+
+if (env.previewIncludeDemos) {
+  console.warn('[preview] PREVIEW_INCLUDE_DEMOS=1: Explore and the Experiences showcase include demo rows (local SQLite preview only).');
 }
