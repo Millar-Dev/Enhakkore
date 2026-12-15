@@ -9,29 +9,15 @@ const STARS = (() => {
   return Array.from({ length: 22 }, () => ({ left: rnd() * 100, top: rnd() * 60, size: 1.2 + rnd() * 2, delay: -rnd() * 3, dur: 2.2 + rnd() * 2.6 }));
 })();
 
+/** The official Enhakkore emblem (E, globe and aeroplane) prepared for dark grounds: the supplied artwork with a light outline, never redrawn. */
 function Mark({ size = 30 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <defs>
-        <linearGradient id="night-mark" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#f6ecd6" />
-          <stop offset="1" stopColor="#b38a52" />
-        </linearGradient>
-      </defs>
-      <path d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="url(#night-mark)" strokeWidth="3.2" strokeLinecap="round" />
-      <g fill="url(#night-mark)">
-        <rect x="20" y="19" width="22" height="4.4" rx="2.2" />
-        <rect x="20" y="29.8" width="34" height="4.4" rx="2.2" />
-        <rect x="20" y="40.6" width="22" height="4.4" rx="2.2" />
-        <circle cx="56.5" cy="32" r="2.6" />
-      </g>
-    </svg>
-  );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src="/brand/refined/enhakkore-emblem-on-dark-96.png" alt="" width={Math.round((size * 162) / 114)} height={size} style={{ height: size, width: 'auto' }} />;
 }
 
 /**
- * The night sign-in: an animated sky (drifting champagne and indigo light,
- * stars, the logo's orbit turning), a rotating headline, and the form on a
+ * The night sign-in: an animated sky (drifting light and stars), the official
+ * emblem, a rotating headline, and the form on a
  * glass card. Side by side on a computer, stacked on a phone.
  */
 export function NightAuthShell({ children, light = false, lead = 'Sign in to your Enhakkore account, or create one in a minute.' }: { children: ReactNode; light?: boolean; lead?: string }) {
@@ -44,17 +30,6 @@ export function NightAuthShell({ children, light = false, lead = 'Sign in to you
         {STARS.map((s, i) => (
           <span key={i} className="star" style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, animationDelay: `${s.delay}s`, animationDuration: `${s.dur}s` }} />
         ))}
-        <svg className="orbit" viewBox="0 0 64 64">
-          <defs>
-            <linearGradient id="night-orbit" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stopColor="#ecd9ae" stopOpacity="0.32" />
-              <stop offset="1" stopColor="#b38a52" stopOpacity="0.04" />
-            </linearGradient>
-          </defs>
-          <path d="M44 13.5A22 22 0 1 0 44 50.5" fill="none" stroke="url(#night-orbit)" strokeWidth="0.3" strokeLinecap="round" />
-          <circle cx="44" cy="13.5" r="0.8" fill="#ecd9ae" />
-          <circle cx="44" cy="13.5" r="2" fill="#ecd9ae" fillOpacity="0.16" />
-        </svg>
         <span className="fade" />
       </div>
 

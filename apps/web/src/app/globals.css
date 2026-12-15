@@ -913,41 +913,21 @@ input[type='search'] {
 }
 
 /* ==========================================================================
-   Brand intro — the mark draws itself on first visit (once per browser
-   session), then fades into the page. Pure CSS: it ends on its own, even
-   before JavaScript loads, and never blocks the page underneath.
+   Brand intro — the official logo settles on porcelain on first visit (once
+   per browser session), then fades into the page. Pure CSS: it ends on its
+   own, even before JavaScript loads, and never blocks the page underneath.
    ========================================================================== */
 .enh-intro {
   position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
-  background: #07090f; cursor: pointer;
-  animation: enh-intro-out 0.45s cubic-bezier(.4,0,.2,1) 2.35s forwards;
+  background: #f7f4ef; cursor: pointer;
+  animation: enh-intro-out 0.4s cubic-bezier(.4,0,.2,1) 1.15s forwards;
 }
 html[data-intro='off'] .enh-intro { display: none; }
 .enh-intro.is-skipped { animation: enh-intro-out 0.25s ease forwards; }
-.enh-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; animation: enh-intro-grow 0.45s cubic-bezier(.4,0,.2,1) 2.35s forwards; }
-.enh-intro-glow {
-  position: absolute; left: 50%; top: 62px; width: 340px; height: 340px; margin: -170px 0 0 -170px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(227,200,145,.28), rgba(227,200,145,0));
-  opacity: 0; transform: scale(.6); animation: enh-intro-bloom 1.1s cubic-bezier(.2,.8,.2,1) 1.25s forwards;
-}
-.enh-intro svg { position: relative; overflow: visible; }
-.enh-intro .ring { stroke-dasharray: 100 100; stroke-dashoffset: 100; animation: enh-intro-draw .65s cubic-bezier(.65,0,.35,1) .15s forwards; }
-.enh-intro .bar { transform-box: fill-box; transform-origin: left center; transform: scaleX(0); animation: enh-intro-bar .42s cubic-bezier(.2,.8,.2,1) forwards; }
-.enh-intro .bar:nth-of-type(1) { animation-delay: .7s; }
-.enh-intro .bar:nth-of-type(2) { animation-delay: .79s; }
-.enh-intro .bar:nth-of-type(3) { animation-delay: .88s; }
-.enh-intro .dot { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: enh-intro-pop .5s cubic-bezier(.34,1.8,.5,1) 1.12s forwards; }
-.enh-intro .glint { opacity: 0; animation: enh-intro-glint .7s ease 1.3s; }
-.enh-intro-word { display: flex; margin-top: 18px; padding-left: .22em; font-family: var(--font-serif); font-size: 26px; letter-spacing: .22em; color: #f4efe6; }
-.enh-intro-word span { opacity: 0; transform: translateY(8px); animation: enh-intro-letter .5s cubic-bezier(.2,.8,.2,1) forwards; }
-.enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(244,239,230,.35); }
-@keyframes enh-intro-draw { to { stroke-dashoffset: 0; } }
-@keyframes enh-intro-bar { to { transform: scaleX(1); } }
-@keyframes enh-intro-pop { to { transform: scale(1); } }
-@keyframes enh-intro-glint { 0%, 100% { opacity: 0; } 40% { opacity: .9; } }
-@keyframes enh-intro-bloom { to { opacity: 1; transform: scale(1); } }
-@keyframes enh-intro-letter { to { opacity: 1; transform: none; } }
-@keyframes enh-intro-grow { to { transform: scale(1.12); } }
+.enh-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; }
+.enh-intro-logo { width: min(15rem, 60vw); height: auto; opacity: 0; transform: translateY(6px) scale(.97); animation: enh-intro-in .6s cubic-bezier(.2,.8,.2,1) .1s forwards; }
+.enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: #5a5f6e; }
+@keyframes enh-intro-in { to { opacity: 1; transform: none; } }
 @keyframes enh-intro-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 
 /* ==========================================================================
