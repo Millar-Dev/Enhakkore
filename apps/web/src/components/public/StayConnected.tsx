@@ -37,12 +37,12 @@ export function StayConnected() {
         }
       }}
     >
-      <div className="flex h-12 items-center rounded-full bg-white p-1 pl-4">
+      <div className="flex h-12 items-center rounded-full border border-ds-line-strong bg-ds-surface-raised p-1 pl-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ds-focus">
         <label htmlFor="stay-email" className="sr-only">Email address</label>
-        <input id="stay-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email" className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none" />
-        <button disabled={busy} className="h-10 shrink-0 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-60">{busy ? 'Sending…' : 'Subscribe'}</button>
+        <input id="stay-email" type="email" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="Enter your email" className="h-full min-w-0 flex-1 bg-transparent text-sm text-ds-ink outline-none placeholder:text-ds-ink-muted" />
+        <button disabled={busy} className="h-10 shrink-0 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink hover:bg-ds-primary-hover disabled:opacity-60">{busy ? 'Sending…' : 'Subscribe'}</button>
       </div>
-      {state && <p role="status" className={`mt-2 text-xs ${state.tone === 'ok' ? 'text-[#217a4d]' : 'text-[#ecd9ae]'}`}>{state.text}</p>}
+      {state && <p role="status" className={`mt-2 text-xs ${state.tone === 'ok' ? 'text-ds-success' : 'text-ds-danger'}`}>{state.text}</p>}
     </form>
   );
 }

@@ -51,7 +51,7 @@ export const DsIcon = {
   experiences: make((f) => (
     <>
       <path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill={f ? FILL : 'none'} />
-      <circle cx="12" cy="10" r="2.3" fill={f ? 'var(--ds-surface-raised)' : 'none'} stroke={f ? 'var(--ds-surface-raised)' : 'currentColor'} />
+      <circle cx="12" cy="10" r="2.3" fill={f ? 'var(--ds-primary-soft)' : 'none'} stroke={f ? 'var(--ds-primary-soft)' : 'currentColor'} />
     </>
   )),
   chats: make((f) => (

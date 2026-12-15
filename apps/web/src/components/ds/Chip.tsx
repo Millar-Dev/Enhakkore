@@ -61,6 +61,7 @@ export function SegmentedTabs<T extends string>({
   label,
   idPrefix,
   variant = 'pill',
+  kind = 'tabs',
   className,
 }: {
   options: SegmentedOption<T>[];
@@ -70,8 +71,11 @@ export function SegmentedTabs<T extends string>({
   idPrefix?: string;
   /** pill: a filled track (compact screens); underline: a hairline tab bar. */
   variant?: 'pill' | 'underline';
+  /** tabs: switches panels (tablist). radio: picks a setting (radiogroup). */
+  kind?: 'tabs' | 'radio';
   className?: string;
 }) {
+  const radio = kind === 'radio';
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (event: KeyboardEvent, index: number) => {
     let next = -1;
@@ -86,7 +90,7 @@ export function SegmentedTabs<T extends string>({
   };
   return (
     <div
-      role="tablist"
+      role={radio ? 'radiogroup' : 'tablist'}
       aria-label={label}
       className={cx(
         'no-scrollbar flex max-w-full overflow-x-auto',
@@ -101,10 +105,11 @@ export function SegmentedTabs<T extends string>({
             key={option.value}
             ref={(el) => { refs.current[index] = el; }}
             type="button"
-            role="tab"
-            id={idPrefix ? `${idPrefix}-tab-${option.value}` : undefined}
-            aria-controls={idPrefix ? `${idPrefix}-panel-${option.value}` : undefined}
-            aria-selected={active}
+            role={radio ? 'radio' : 'tab'}
+            id={idPrefix && !radio ? `${idPrefix}-tab-${option.value}` : undefined}
+            aria-controls={idPrefix && !radio ? `${idPrefix}-panel-${option.value}` : undefined}
+            aria-selected={radio ? undefined : active}
+            aria-checked={radio ? active : undefined}
             tabIndex={active ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={(event) => onKey(event, index)}

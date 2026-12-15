@@ -35,7 +35,7 @@ export async function PublicShell({
   const overrides = brandOverride(settings.brand.primaryColor, settings.brand.accentColor).css;
 
   return (
-    <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-white">
+    <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-cream">
       {overrides && <style>{`:root{${overrides}}`}</style>}
       {!app && top.map((banner) => (
         <div

@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @source '../../../../packages/shared/src/experiences.ts';
 
+/* `dark:` follows the site's own theme choice (html[data-theme]), not only the OS setting. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 /* ==========================================================================
    ENHAKKORE — Design system · Porcelain (website redesign, stage 1)
    --------------------------------------------------------------------------
@@ -746,20 +749,6 @@ section + .band::before {
 
 /* Footer: the deepest navy, set apart from the page by a gold rule. */
 .site-footer { background: var(--ds-surface-raised); color: var(--ds-ink); border-top: 1px solid var(--ds-line); }
-/* On Gaming Hub pages the footer joins the game zone: night with a faint grid. */
-body:has(.zone) .site-footer {
-  --color-clay-400: #b38a52;
-  --color-acacia-700: #07090f;
-  background-color: #07090f;
-  background-image:
-    radial-gradient(60% 80% at 90% 0%, rgb(212 176 122 / 0.14), transparent 65%),
-    radial-gradient(50% 70% at 0% 100%, rgb(212 176 122 / 0.1), transparent 65%),
-    linear-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.03) 1px, transparent 1px);
-  background-size: auto, auto, 36px 36px, 36px 36px;
-  border-top: 1px solid rgb(212 176 122 / 0.5);
-  box-shadow: 0 -1px 18px rgb(212 176 122 / 0.25);
-}
 
 /* A grid column may never grow wider than the screen because of one long word,
    link or line of text (the usual cause of a page that drags sideways). */

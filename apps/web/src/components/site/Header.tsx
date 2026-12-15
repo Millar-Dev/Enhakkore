@@ -3,7 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Avatar, Icon, cx } from '@/components/ui';
+import { cx } from '@/components/ui';
+import { Avatar } from '@/components/ds/Feedback';
+import { ButtonLink } from '@/components/ds/Button';
+import { Sheet } from '@/components/ds/Sheet';
+import { ThemeToggle } from '@/components/ds/ThemeToggle';
+import { DsIcon } from '@/components/ds/icons';
+import { DESTINATIONS, activeDestination } from '@/components/layout/destinations';
 import { api } from '@/lib/api';
 import { useScrollHide } from '@/lib/useScrollHide';
 import { SearchOverlay } from './SearchOverlay';
@@ -20,17 +26,7 @@ export interface HeaderProps {
   hostHref?: string;
 }
 
-/** What sits inside each main category — the computer dropdowns and the phone menu. */
-/** The app's six destinations, the same as the bottom bar (Gaming Hub is in My Account). */
-const APP_NAV = [
-  { label: 'Explore', href: '/' },
-  { label: 'Experiences', href: '/experiences' },
-  { label: 'Chats', href: '/chats' },
-  { label: 'Travel', href: '/travel' },
-  { label: 'Impact', href: '/impact' },
-  { label: 'Predictions', href: '/experiences/predictions' },
-];
-
+/** What sits inside each main destination — the computer dropdowns. */
 const SUBNAV: Record<string, { label: string; href: string }[]> = {
   '/': [
     { label: 'Activities', href: '/' },
@@ -57,45 +53,30 @@ const SUBNAV: Record<string, { label: string; href: string }[]> = {
   ],
 };
 
-const MENU_ICONS: Record<string, string> = {
-  '/': 'M3 11.5 12 4l9 7.5 M5.5 10v9.5h13V10',
-  '/explore': 'M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z M12 12.5a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z',
-  '/experiences': 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19 M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z M20 19v-1.5a3.5 3.5 0 0 0-2.6-3.4 M15.5 3.6a3.5 3.5 0 0 1 0 6.8',
-  '/experiences/gaming': 'M6 12h4 M8 10v4 M15 13h.01 M18 11h.01 M17.3 5H6.7a4 4 0 0 0-4 3.6C2.6 9.4 2 14.5 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.4-1.4A2 2 0 0 1 9.8 16h4.4a2 2 0 0 1 1.4.6L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.5-.6-6.6-.7-7.3a4 4 0 0 0-4-3.7Z',
-  '/experiences/communities': 'M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M21 21v-2a4 4 0 0 0-3-3.9',
-  '/travel': 'M2.5 19h19M4 15l6-1 7-9 2 .5-3.5 8.5 4.5-.5 1 2-14 3-3-3.5Z',
-  '/chats': 'M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z',
-  '/experiences/predictions': 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10Z',
-  '/impact': 'M12 20s-7.5-4.6-9.2-9.3C1.6 7.3 3.9 4 7.2 4c2 0 3.6 1.2 4.8 3 1.2-1.8 2.8-3 4.8-3 3.3 0 5.6 3.3 4.4 6.7C19.5 15.4 12 20 12 20Z',
-  '/partner': 'M3 11l4-4 5 2 5-2 4 4-7 7-2-2 M8 13l3 3 M10.5 11.5l3 3',
-  '/donate': 'M20 12v9H4v-9 M2 7h20v5H2z M12 21V7 M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7Z M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7Z',
-};
+/** Everything that is not one of the six destinations, reachable from the menu. */
+const MORE = [
+  { label: 'Discover', href: '/discovery', icon: 'explore' as const, note: 'Ideas near you and beyond' },
+  { label: 'Gaming Hub', href: '/experiences/gaming', icon: 'predictions' as const, note: 'Tournaments and gaming groups' },
+  { label: 'Partner With Us', href: '/partner', icon: 'people' as const, note: 'Organisers, venues and brands' },
+  { label: 'Donate', href: '/donate', icon: 'impact' as const, note: 'Support WSC projects' },
+];
 
-function Svg({ d, size = 20 }: { d: string; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={d} />
-    </svg>
-  );
-}
-
-const BELL = (
-  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
-    <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
-  </svg>
-);
+/** The official emblem (navy E, globe and aeroplane) — the supplied artwork, never redrawn. */
+const EMBLEM = '/partners/enhakkore-mark.webp';
+/** The same artwork prepared for dark grounds (light outline). */
+const EMBLEM_ON_DARK = '/brand/refined/enhakkore-emblem-on-dark-96.png';
 
 /**
- * The site header — one dark navy bar for every screen size, with the
- * original Enhakkore emblem (prepared for dark backgrounds, artwork unchanged).
+ * The site header: one light bar for every screen size.
  *
- * Computers: emblem, the main sections with dropdowns, Partner With Us, search,
- * notifications and the account. Phones and tablets: menu, emblem, search and
- * notifications; the menu opens a drawer. It slides away while scrolling down
- * and comes back on the way up.
+ * Computers: the official emblem, the six destinations (with their
+ * dropdowns), search, Discover, notifications, the menu and the account.
+ * Phones and tablets: emblem, search, notifications, account and the menu;
+ * the six destinations live in the bottom tab bar, in thumb reach. The menu
+ * is a sheet (bottom on phones, side panel on computers). The bar slides away
+ * while scrolling down and returns on the way up.
  */
-export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps) {
+export function Header({ logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps) {
   const pathname = usePathname();
   const { user, status, signOut } = useSession();
   const [unread, setUnread] = useState(0);
@@ -103,10 +84,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
   const [searching, setSearching] = useState(false);
   const [dropdown, setDropdown] = useState<string | null>(null);
   const hidden = useScrollHide();
-  // The clean light artwork (no halo), so it reads as a logo rather than a picture.
-  const emblem = logoOnDarkUrl || '/brand/refined/enhakkore-mark-header.webp';
-  // The logo appears on the homepage header only; elsewhere a quiet wordmark leads home.
-  const isHome = pathname === '/';
+  const current = activeDestination(pathname);
   const wordmark = (brandName || 'Enhakkore').split(/\s+/)[0]!.toUpperCase();
 
   useEffect(() => {
@@ -121,109 +99,72 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
     setDropdown(null);
   }, [pathname]);
   useEffect(() => {
-    document.body.style.overflow = open ? 'hidden' : '';
-    return () => {
-      document.body.style.overflow = '';
-    };
-  }, [open]);
-  useEffect(() => {
-    if (!open && !dropdown) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        setDropdown(null);
-      }
-    };
+    if (!dropdown) return;
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setDropdown(null);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, dropdown]);
+  }, [dropdown]);
 
-  const isActive = (href: string) => (href === '/' ? pathname === '/' : href === '/experiences' ? pathname === href || pathname.startsWith('/experiences/places') : pathname === href || pathname.startsWith(`${href}/`));
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   const staff = user && (user.role === 'ADMIN' || user.role === 'STAFF');
   const accountHref = status === 'authenticated' && user ? (staff ? '/admin' : homeFor(user.role)) : '/signin';
-  // The six app destinations; the stored menu (`nav`) is kept for older settings but no longer drives the bar.
+  // The stored menu (`nav`) is kept for older settings but no longer drives the bar: the six destinations do.
   void nav;
-  const items = APP_NAV;
+  const icon = 'relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ds-ink transition-colors duration-[var(--ds-dur-fast)] hover:bg-ds-surface-sunken focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus';
+  const unreadBadge = unread > 0 && (
+    <span className="absolute right-1 top-1 min-w-[1.125rem] rounded-full bg-ds-danger px-1 text-center text-[0.625rem] font-bold leading-[1.125rem] text-ds-surface-raised">{unread > 9 ? '9+' : unread}</span>
+  );
+
+  const brand = (
+    <Link href="/" aria-label={`${brandName} — home`} className="flex min-h-11 shrink-0 items-center gap-2 rounded-ds-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus" data-testid="header-logo">
+      {/* Light theme: the navy artwork. Dark theme: the same artwork with its light outline. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={EMBLEM} alt="" width={62} height={32} className="h-8 w-auto dark:hidden" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={logoOnDarkUrl || EMBLEM_ON_DARK} alt="" width={45} height={32} className="hidden h-8 w-auto dark:block" />
+      <span className="hidden flex-col leading-none sm:flex">
+        <span className="text-[0.875rem] font-bold tracking-[0.22em] text-ds-ink">{wordmark}</span>
+        <span className="mt-1 text-[0.5rem] font-semibold tracking-[0.3em] text-ds-ink-muted">TRAVEL &amp; IMPACT</span>
+      </span>
+    </Link>
+  );
 
   return (
     <>
       <header
         className={cx(
-          'sticky top-0 z-50 border-b border-white/10 bg-[#07090f]/95 pt-[env(safe-area-inset-top)] text-white shadow-[0_8px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300',
+          'sticky top-0 z-50 border-b border-ds-line bg-ds-surface-raised/92 pt-[env(safe-area-inset-top)] text-ds-ink backdrop-blur-xl transition-transform duration-[var(--ds-dur-slow)] ease-ds-standard',
           hidden && !open && !searching && !dropdown && '-translate-y-full',
         )}
+        data-testid="site-header"
       >
-        {/* Phones and tablets */}
-        <div className="shell grid h-14 grid-cols-[auto_1fr_auto] items-center md:h-16 lg:hidden">
-          <div className="-ml-2 flex items-center">
-            <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M4 7h16M4 12h16M4 17h16" />
-              </svg>
-            </button>
-            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
-              <Icon.search size={21} />
-            </button>
-          </div>
-          <Link href="/" aria-label={`${brandName} — home`} className="flex min-h-11 min-w-[3rem] items-center justify-self-center">
-            {isHome ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={emblem} alt="" width={52} height={35} className="h-9 w-auto max-w-full object-contain" />
-            ) : (
-              <span className="text-[0.95rem] font-semibold tracking-[0.28em] text-white/90">{wordmark}</span>
-            )}
-          </Link>
-          <div className="-mr-2 flex items-center justify-end">
-            <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
-              {BELL}
-              {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#b42318] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
-            </Link>
-            <Link href="/discovery" aria-label="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10', isActive('/discovery') && 'text-clay-400')}>
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
-            </Link>
-            <Link href={status === 'authenticated' ? accountHref : '/signin?next=/account'} aria-label={status === 'authenticated' ? 'Account Centre' : 'Sign in'} className="inline-flex h-[44px] w-[44px] items-center justify-center rounded-full hover:bg-white/10">
-              {status === 'authenticated' && user ? (
-                <span className="rounded-full ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xs" /></span>
-              ) : (
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
-              )}
-            </Link>
-          </div>
-        </div>
+        <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-2 px-[var(--ds-gutter)] lg:h-16 lg:gap-4">
+          {brand}
 
-        {/* Computers */}
-        <div className="shell hidden h-[4.5rem] items-center gap-4 lg:flex">
-          <Link href="/" aria-label={`${brandName} — home`} className="flex min-h-11 shrink-0 items-center gap-2.5">
-            {isHome && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={emblem} alt="" width={56} height={38} className="h-[2.35rem] w-auto" />
-            )}
-            <span className={cx('flex-col leading-none', isHome ? 'hidden xl:flex' : 'flex')}>
-              <span className="text-[1.05rem] font-semibold tracking-[0.3em] text-white">{wordmark}</span>
-              {isHome && <span className="mt-1 text-[0.5625rem] font-medium tracking-[0.42em] text-clay-400">TRAVEL &amp; IMPACT</span>}
-            </span>
-          </Link>
-          <nav className="ml-2 flex flex-1 items-center gap-0.5" aria-label="Primary">
-            {items.map((item) => {
+          {/* The six destinations — computers. */}
+          <nav className="ml-4 hidden flex-1 items-center gap-1 lg:flex" aria-label="Primary">
+            {DESTINATIONS.map((item) => {
               const children = SUBNAV[item.href];
-              const active = isActive(item.href);
+              const active = current?.key === item.key;
+              const Glyph = DsIcon[item.icon];
               return (
-                <div key={item.href} className="relative" onMouseEnter={() => children && setDropdown(item.href)} onMouseLeave={() => setDropdown(null)}>
+                <div key={item.key} className="relative" onMouseEnter={() => children && setDropdown(item.href)} onMouseLeave={() => setDropdown(null)}>
                   <Link
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
                     className={cx(
-                      'relative inline-flex h-11 items-center gap-1 rounded-full px-3 text-[0.875rem] font-semibold transition-colors',
-                      active ? 'text-clay-400' : 'text-white/85 hover:text-white',
+                      'relative inline-flex h-11 items-center gap-1.5 rounded-full px-3 text-[0.875rem] font-semibold transition-colors duration-[var(--ds-dur-fast)]',
+                      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
+                      active ? 'bg-ds-primary-soft text-ds-primary-strong' : 'text-ds-ink-muted hover:bg-ds-surface-sunken hover:text-ds-ink',
                     )}
                   >
+                    <Glyph size={18} filled={active} />
                     {item.label}
-                    {children && <span className="text-[0.625rem] opacity-70" aria-hidden>▾</span>}
                   </Link>
                   {children && (
                     <button
                       type="button"
-                      className="sr-only focus:not-sr-only focus:absolute focus:-right-2 focus:top-3 focus:rounded focus:bg-white focus:px-1 focus:text-xs focus:text-ink"
+                      className="sr-only focus:not-sr-only focus:absolute focus:-right-1 focus:top-3 focus:rounded focus:bg-ds-surface-raised focus:px-1 focus:text-xs focus:text-ds-ink"
                       aria-expanded={dropdown === item.href}
                       aria-label={`Show ${item.label} menu`}
                       onClick={() => setDropdown(dropdown === item.href ? null : item.href)}
@@ -233,10 +174,10 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
                   )}
                   {children && dropdown === item.href && (
                     <div className="absolute left-0 top-full z-50 pt-2">
-                      <ul className="enh-fade-in w-60 overflow-hidden rounded-2xl border border-white/10 bg-[#111521] p-1.5 shadow-2xl">
+                      <ul className="enh-fade-in w-64 overflow-hidden rounded-ds-md border border-ds-line bg-ds-surface-raised p-1.5 shadow-ds-3">
                         {children.map((child) => (
                           <li key={child.href}>
-                            <Link href={child.href} className="flex min-h-10 items-center rounded-xl px-3 text-sm text-white/85 hover:bg-white/10 hover:text-clay-400">{child.label}</Link>
+                            <Link href={child.href} className="flex min-h-10 items-center rounded-ds-sm px-3 text-[0.875rem] text-ds-ink hover:bg-ds-surface-sunken">{child.label}</Link>
                           </li>
                         ))}
                       </ul>
@@ -245,82 +186,97 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
                 </div>
               );
             })}
-            <Link href="/partner" aria-current={isActive('/partner') ? 'page' : undefined} className={cx('inline-flex h-11 items-center rounded-full px-3 text-[0.875rem] font-semibold', isActive('/partner') ? 'text-clay-400' : 'text-white/85 hover:text-white')}>
-              Partner With Us
-            </Link>
           </nav>
-          <div className="flex items-center gap-1">
-            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10">
-              <Icon.search size={20} />
+
+          <div className="ml-auto flex items-center gap-0.5">
+            <button type="button" onClick={() => setSearching(true)} aria-label="Search" className={icon}>
+              <DsIcon.search size={21} />
             </button>
-            {status === 'authenticated' && (
-              <Link href="/account/notifications" aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className="relative inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
-                {BELL}
-                {unread > 0 && <span className="absolute right-1.5 top-1.5 min-w-[1.1rem] rounded-full bg-[#b42318] px-1 text-center text-[0.625rem] font-bold leading-[1.1rem]">{unread > 9 ? '9+' : unread}</span>}
-              </Link>
-            )}
-            <Link href="/discovery" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx('ml-1 inline-flex h-10 items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-bold', isActive('/discovery') ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-clay-400/70 text-clay-400 hover:bg-clay-400 hover:text-acacia-700')}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
-              Discover
+            <Link href="/discovery" aria-label="Discover" title="Discover" aria-current={isActive('/discovery') ? 'page' : undefined} className={cx(icon, 'max-lg:!hidden', isActive('/discovery') && 'bg-ds-primary-soft text-ds-primary-strong')}>
+              <DsIcon.location size={21} />
+            </Link>
+            <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={icon}>
+              <DsIcon.bell size={21} />
+              {unreadBadge}
             </Link>
             {status === 'authenticated' && user ? (
-              <Link href={accountHref} className="ml-1 inline-flex items-center gap-2 rounded-full border border-white/20 py-1 pl-1 pr-3 text-[0.8125rem] font-semibold hover:border-clay-400">
+              <Link href={accountHref} aria-label={staff ? 'Control centre' : 'My account'} className="ml-1 inline-flex min-h-11 items-center gap-2 rounded-full py-1 pl-1 pr-1 hover:bg-ds-surface-sunken lg:pr-3">
                 <Avatar name={user.name} src={user.avatarUrl} size="xs" />
-                {staff ? 'Control centre' : user.name.split(' ')[0]}
+                <span className="hidden text-[0.8125rem] font-semibold lg:inline">{staff ? 'Control centre' : user.name.split(' ')[0]}</span>
               </Link>
             ) : (
-              <Link href="/join" className="ml-1 inline-flex h-10 items-center rounded-full bg-clay-400 px-4 text-[0.8125rem] font-bold text-acacia-700 hover:bg-clay-500 hover:text-white">
-                Join / Sign in
-              </Link>
+              <>
+                <Link href="/signin?next=/account" aria-label="Sign in" className={cx(icon, 'lg:!hidden')}>
+                  <DsIcon.user size={21} />
+                </Link>
+                <ButtonLink href="/join" size="sm" className="ml-1 max-lg:!hidden">Join / Sign in</ButtonLink>
+              </>
             )}
+            <button type="button" onClick={() => setOpen(true)} aria-label="Menu" aria-expanded={open} className={cx(icon, '-mr-2 lg:mr-0')} data-testid="header-menu">
+              <DsIcon.menu size={22} />
+            </button>
           </div>
         </div>
       </header>
       {searching && <SearchOverlay onClose={() => setSearching(false)} />}
 
-      {/* Phone and tablet menu: a drawer with short names and icons. */}
-      {open && (
-        <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" className="absolute inset-0 bg-black/55" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="enh-drawer absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col overflow-y-auto bg-[#07090f] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={emblem} alt={brandName} width={57} height={40} className="h-10 w-auto" />
-              <button type="button" onClick={() => setOpen(false)} aria-label="Close menu" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">
-                <Icon.close size={22} />
-              </button>
-            </div>
-            <nav aria-label="Menu" className="grid gap-0.5 p-2">
-              {[
-                ...APP_NAV,
-                { label: 'Gaming Hub', href: '/experiences/gaming' },
-                { label: 'Partner With Us', href: '/partner' },
-                { label: 'Donate', href: '/donate' },
-              ].map((item) => (
-                <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className={cx('flex min-h-12 items-center gap-3 rounded-xl px-3 text-[0.9375rem] font-semibold', isActive(item.href) ? 'bg-clay-400 text-acacia-700' : 'text-white/90 hover:bg-white/10')}>
-                  <Svg d={MENU_ICONS[item.href] ?? MENU_ICONS['/']!} />
-                  {item.label}
-                </Link>
-              ))}
-            </nav>
-            <div className="mt-auto grid gap-2 border-t border-white/10 p-4">
-              {status === 'authenticated' && user ? (
-                <>
-                  <Link href={accountHref} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{staff ? 'Control centre' : 'My account'}</Link>
-                  <button type="button" onClick={signOut} className="h-11 text-sm font-semibold text-white/70">Sign out</button>
-                </>
-              ) : (
-                <Link href="/join" className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join / Sign in</Link>
-              )}
-              {whatsapp[0] && (
-                <a href={whatsapp[0].href} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/20 text-sm font-semibold">
-                  <span className="text-[#25d366]"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
-                </a>
-              )}
-            </div>
-          </div>
+      {/* The menu: everything beyond the six destinations, appearance and the account. */}
+      <Sheet open={open} onClose={() => setOpen(false)} title="Menu" desktop="side">
+        <nav aria-label="Menu" className="-mx-2 grid">
+          <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted lg:hidden">Destinations</p>
+          <ul className="grid grid-cols-3 gap-1 pb-3 lg:hidden">
+            {DESTINATIONS.map((item) => {
+              const Glyph = DsIcon[item.icon];
+              const active = current?.key === item.key;
+              return (
+                <li key={item.key}>
+                  <Link href={item.href} aria-current={active ? 'page' : undefined} className={cx('flex min-h-16 flex-col items-center justify-center gap-1 rounded-ds-md text-[0.75rem] font-semibold', active ? 'bg-ds-primary-soft text-ds-primary-strong' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
+                    <Glyph size={22} filled={active} />
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">More</p>
+          <ul className="divide-y divide-ds-line">
+            {MORE.map((item) => {
+              const Glyph = DsIcon[item.icon];
+              return (
+                <li key={item.href}>
+                  <Link href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-ds-sm px-2 hover:bg-ds-surface-sunken">
+                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ds-surface-sunken text-ds-ink"><Glyph size={18} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[0.9375rem] font-semibold text-ds-ink">{item.label}</span>
+                      <span className="block truncate text-[0.75rem] text-ds-ink-muted">{item.note}</span>
+                    </span>
+                    <DsIcon.chevronRight size={18} className="text-ds-ink-faint" />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="mt-5">
+          <p className="pb-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">Appearance</p>
+          <ThemeToggle />
         </div>
-      )}
+        <div className="mt-6 grid gap-2">
+          {status === 'authenticated' && user ? (
+            <>
+              <ButtonLink href={accountHref} full>{staff ? 'Control centre' : 'My account'}</ButtonLink>
+              <button type="button" onClick={signOut} className="h-11 text-[0.875rem] font-semibold text-ds-ink-muted hover:text-ds-ink">Sign out</button>
+            </>
+          ) : (
+            <ButtonLink href="/join" full>Join / Sign in</ButtonLink>
+          )}
+          {whatsapp[0] && (
+            <a href={whatsapp[0].href} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ds-line text-[0.875rem] font-semibold text-ds-ink hover:border-ds-line-strong">
+              <span className="text-[#1a8f4c]"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
+            </a>
+          )}
+        </div>
+      </Sheet>
     </>
   );
 }
