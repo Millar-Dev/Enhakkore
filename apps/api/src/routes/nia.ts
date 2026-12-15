@@ -5,6 +5,8 @@ import { env } from '../env';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { writeJsonSetting } from '../lib/json';
+import { memberAllowanceDay, peekAllowanceDay } from '../lib/allowanceDay';
+import { memberZone } from '../lib/memberZone';
 import { prisma } from '../lib/prisma';
 import { assertPermission, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
@@ -18,14 +20,15 @@ import { NIA_CATEGORIES, NIA_DEFAULTS, askNia, niaAiConnected, niaSettings } fro
 export const niaRouter = Router();
 export const niaAdmin = Router();
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 niaRouter.get(
   '/config',
   route(async (req, res) => {
     const settings = await niaSettings();
     const me = req.auth ? await prisma.user.findUnique({ where: { id: req.auth.id }, select: { niaHistory: true } }) : null;
-    const used = req.auth ? (await prisma.niaUsage.findUnique({ where: { userId_day: { userId: req.auth.id, day: today() } } }))?.count ?? 0 : 0;
+    // The member's allowance day (local midnight, pinned against zone switching); reading it writes nothing.
+    const day = req.auth ? (await peekAllowanceDay(req.auth.id, await memberZone(req))).day : null;
+    const used = req.auth && day ? (await prisma.niaUsage.findUnique({ where: { userId_day: { userId: req.auth.id, day } } }))?.count ?? 0 : 0;
     res.json({
       enabled: settings.enabled,
       text: settings.text,
@@ -72,8 +75,10 @@ niaRouter.post(
       const answer = await askSafely(input.message, history(input.history), settings, null);
       return res.json({ conversationId: null, reply: answer.reply, results: answer.results, guide: answer.guide, ai: answer.ai, usedToday: null, dailyLimit: null, signedIn: false });
     }
-    // Usage limit: counted atomically per member per day, whether or not history is kept.
-    const usage = await prisma.niaUsage.upsert({ where: { userId_day: { userId: req.auth!.id, day: today() } }, create: { userId: req.auth!.id, day: today(), count: 1 }, update: { count: { increment: 1 } } });
+    // Usage limit: counted atomically per member per allowance day (their local day, pinned
+    // so switching zones never reopens it), whether or not history is kept.
+    const { day } = await memberAllowanceDay(req.auth!.id, await memberZone(req));
+    const usage = await prisma.niaUsage.upsert({ where: { userId_day: { userId: req.auth!.id, day } }, create: { userId: req.auth!.id, day, count: 1 }, update: { count: { increment: 1 } } });
     if (usage.count > settings.dailyLimit) throw new ApiError(429, `You have reached today’s limit of ${settings.dailyLimit} questions to Nia. Try again tomorrow.`, 'nia_limit');
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { niaHistory: true } });
 

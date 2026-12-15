@@ -1,6 +1,7 @@
 import { MINIMUM_AGE, type AgeGroup, ageFrom, ageGroup } from '@enhakkore/shared';
 import { AGE_COOLDOWN, dobWhere, inAgeCategoryCooldown } from './ageSafety';
 import { CELL_M, MOVEMENT, checkMove, clampAccuracy, fuzzyDistanceM, recordMove, snapFor } from './locationPrivacy';
+import { memberAllowanceDay } from '../lib/allowanceDay';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { emitToUser } from '../realtime/socket';
@@ -339,12 +340,20 @@ export function sharedInterests(a: string | null | undefined, b: string | null |
   return list(a).filter((x) => theirs.has(x.toLowerCase())).slice(0, 4);
 }
 
+/**
+ * Nearby notices the member has had today, for the daily cap. The day is the
+ * member's allowance day: it resets at their local midnight and is pinned, so
+ * switching zones never reopens it (lib/allowanceDay).
+ */
+export async function nearbyNoticesToday(userId: string, now: Date = new Date()) {
+  const { start } = await memberAllowanceDay(userId, null, now);
+  return prisma.notification.count({ where: { userId, type: 'NEARBY', createdAt: { gte: start, lte: now } } });
+}
+
 /** One in-app notice (and push, if allowed) for a new nearby member. The text names no one: it shows on lock screens. */
 async function alert(userId: string, shared: string[], config: NearbyConfig, pref: { notify: boolean; sharedInterestAlerts: boolean }) {
   if (!pref.notify) return;
-  const start = new Date();
-  start.setUTCHours(0, 0, 0, 0);
-  const sentToday = await prisma.notification.count({ where: { userId, type: 'NEARBY', createdAt: { gte: start } } });
+  const sentToday = await nearbyNoticesToday(userId);
   if (sentToday >= config.maxNotificationsPerDay) {
     await bump('notifications_suppressed');
     return;
