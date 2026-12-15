@@ -308,7 +308,7 @@ type PlaceRow = Prisma.PlaceGetPayload<{ select: typeof PLACE_CARD_SELECT }>;
 
 function placeCard(row: PlaceRow, apiUrl: string) {
   const own = row.coverImage || parseArr(row.gallery)[0] || null;
-  const image = own ?? (row.googlePlaceId && row.googlePhotoCount > 0 ? `${apiUrl}/public/places/${row.slug}/photo/0?w=800` : null);
+  const image = own ?? (row.googlePlaceId && row.googlePhotoCount > 0 && googleEnabled() ? `${apiUrl}/public/places/${row.slug}/photo/0?w=800` : null);
   return {
     id: row.id, slug: row.slug, name: row.name, summary: row.summary, image,
     href: `/experiences/places/${row.slug}`,

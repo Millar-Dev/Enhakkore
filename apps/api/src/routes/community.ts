@@ -20,6 +20,7 @@ import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { locationShown } from '../services/social';
+import { googleEnabled } from '../services/googlePlaces';
 import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
@@ -943,7 +944,7 @@ communityRouter.get(
     const withList = <T extends { itemType: string; itemId: string }>(item: T) => ({ ...item, wishlistId: listOf.get(`${item.itemType}:${item.itemId}`) ?? null });
     res.json([
       ...trips.map((row) => ({ itemType: 'TRIP', itemId: row.id, title: row.title, href: `/travel/${row.slug}`, image: row.heroImage })),
-      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/experiences/places/${row.slug}`, image: row.coverImage ?? (row.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${row.slug}/photo/0?w=600` : null) })),
+      ...places.map((row) => ({ itemType: 'PLACE', itemId: row.id, title: row.name, href: `/experiences/places/${row.slug}`, image: row.coverImage ?? (row.googlePhotoCount > 0 && googleEnabled() ? `${env.apiUrl}/public/places/${row.slug}/photo/0?w=600` : null) })),
       ...experiences.map((row) => ({ itemType: 'EXPERIENCE', itemId: row.id, title: row.title, href: `/experiences/${row.slug}`, image: row.coverImage })),
       ...events.map((row) => ({ itemType: 'EVENT', itemId: row.id, title: row.title, href: `/events/${row.slug}`, image: row.poster })),
       ...activities.map((row) => ({ itemType: 'ACTIVITY', itemId: row.id, title: row.title, href: `/activities/${row.slug}`, image: row.coverImage })),
@@ -994,7 +995,7 @@ communityRouter.get(
     const places = new Map((await prisma.place.findMany({ where: { id: { in: placeIds } }, select: { id: true, slug: true, coverImage: true, googlePhotoCount: true } })).map((p) => [p.id, p]));
     const cover = (item?: { itemType: string; itemId: string }) => {
       const p = item?.itemType === 'PLACE' ? places.get(item.itemId) : null;
-      return p ? p.coverImage ?? (p.googlePhotoCount > 0 ? `${env.apiUrl}/public/places/${p.slug}/photo/0?w=600` : null) : null;
+      return p ? p.coverImage ?? (p.googlePhotoCount > 0 && googleEnabled() ? `${env.apiUrl}/public/places/${p.slug}/photo/0?w=600` : null) : null;
     };
     res.json({ items: lists.map((l) => ({ id: l.id, name: l.name, count: l._count.items, cover: cover(l.items[0]), updatedAt: l.updatedAt })) });
   }),
