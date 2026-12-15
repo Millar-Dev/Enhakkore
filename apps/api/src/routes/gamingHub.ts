@@ -1,4 +1,4 @@
-import { ageGroup, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, knownGroup } from '../services/ageSafety';
+import { ageGroup, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, knownGroup, mayPrivatelyInteract } from '../services/ageSafety';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
@@ -717,6 +717,12 @@ hubMember.post(
     const { match, side } = await loadMatch(req.params.id, req.auth!.id);
     if (side !== 'AWAY') throw ApiError.forbidden('The other side answers this challenge.');
     if (match.status !== 'PENDING') throw ApiError.conflict('This challenge has already been answered.');
+    // Age safety: a Match Finder match opens a private 1:1 chat, so accepting re-checks the private-interaction
+    // rule now (a birthday or an approved correction since the challenge was sent). Declining is always allowed.
+    // The refusal is the neutral "not available", never the other player's age.
+    if (accept && match.kind === 'PLAYER' && !(match.homeUserId && match.awayUserId && (await mayPrivatelyInteract(match.homeUserId, match.awayUserId)))) {
+      throw ApiError.notFound('That player is not available.');
+    }
     const changed = await prisma.gameMatch.updateMany({ where: { id: match.id, status: 'PENDING' }, data: accept ? { status: 'ACCEPTED', ...(match.proposedAt ? { scheduledAt: match.proposedAt, proposedAt: null, proposedById: null } : {}) } : { status: 'DECLINED' } });
     if (changed.count === 0) throw ApiError.conflict('This challenge has already been answered.');
     const fresh = await prisma.gameMatch.findUniqueOrThrow({ where: { id: match.id } });

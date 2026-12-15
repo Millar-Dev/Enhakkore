@@ -13,7 +13,7 @@ import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
-import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
+import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -229,6 +229,12 @@ async function communityAccess(community: CommunityRow, member: CommunityMemberR
  * A Match Finder match: the two players, once accepted. A guild match: the
  * players each guild put forward, plus each guild's Leader and the Elders
  * allowed to run competitions.
+ *
+ * Age safety: a Match Finder chat is a private 1:1 chat, so it follows the private-interaction rule live,
+ * on every access (REST and the live channel): both players must still be allowed to interact privately
+ * (mayPrivatelyInteract, from their current dates of birth and today's date). After an approved correction
+ * or a 16th birthday it becomes read-only history for both, from that moment. Guild matches have
+ * organisers and are not private 1:1 chats; they are unchanged.
  */
 async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean): Promise<Access | null> {
   const match = await prisma.gameMatch.findUnique({ where: { id: matchId }, include: { game: { select: { name: true } }, roster: { where: { userId: viewer.id } } } });
@@ -237,8 +243,9 @@ async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean):
   if (match.kind === 'PLAYER') {
     const users = await prisma.user.findMany({ where: { id: { in: [match.homeUserId!, match.awayUserId!] } }, select: { id: true, name: true, username: true } });
     const label = (id: string | null) => { const u = users.find((x) => x.id === id); return u?.username ? `@${u.username}` : u?.name.split(' ')[0] ?? 'Player'; };
-    const isMember = viewer.id === match.homeUserId || viewer.id === match.awayUserId;
-    return { title: `${match.game.name}: ${label(match.homeUserId)} vs ${label(match.awayUserId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: isMember && open, isOrganiser: false, isStaff, organiserUserId: null, category: 'MATCH', gaming: true, game: match.game.name };
+    const isPlayer = viewer.id === match.homeUserId || viewer.id === match.awayUserId;
+    const allowed = isPlayer && open && !!match.homeUserId && !!match.awayUserId && (await mayPrivatelyInteract(match.homeUserId, match.awayUserId));
+    return { title: `${match.game.name}: ${label(match.homeUserId)} vs ${label(match.awayUserId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: allowed, isOrganiser: false, isStaff, organiserUserId: null, category: 'MATCH', gaming: true, game: match.game.name };
   }
   const guilds = await prisma.gamingGroup.findMany({ where: { id: { in: [match.homeGuildId!, match.awayGuildId!] } }, select: { id: true, name: true, verification: true } });
   const leads = await prisma.gamingGroupMember.findMany({ where: { userId: viewer.id, status: 'ACTIVE', groupId: { in: guilds.map((g) => g.id) }, role: { in: ['OWNER', 'CAPTAIN'] } } });
@@ -284,6 +291,8 @@ async function loadConversation(id: string, viewer: AuthUser) {
   const canPost = (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted && !info.readOnly;
   // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
   // Someone who left and has a place again (re-joined, re-registered) is back in from now.
+  // `allowed` is worked out live above (for a Match Finder chat that includes the age rule between the two
+  // players), so a cleared leftAt always means access was genuinely regained, never a stale seat re-opened.
   await prisma.conversationMember
     .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: membership?.leftAt ? { leftAt: null } : {} })
     .catch(() => undefined);
@@ -380,6 +389,8 @@ groupChatsRouter.get(
 
     const visible = subjects.filter((subject) => {
       const info = infos.get(key(subject));
+      // A Match Finder chat the player no longer has a place in (age rule) is not live: at most read-only history below.
+      if (info && subject.subjectType === 'GAME_MATCH' && !info.isMember && !info.isStaff && !info.isOrganiser) { seen.delete(key(subject)); return false; }
       return !!info && !(only && info.category !== only && !(only === 'GAMING' && info.gaming));
     });
     const bySubject = new Map<string, { id: string }>();

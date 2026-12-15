@@ -166,6 +166,12 @@ function onConnection(socket: Socket) {
       const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
       if (otherId) directPeer.set(room(conversationId), otherId);
     }
+    // A Match Finder chat is a private 1:1 chat too: its typing signal re-checks the age rule (and blocks) live.
+    if (conversation.subjectType === 'GAME_MATCH' && conversation.subjectId) {
+      const match = await prisma.gameMatch.findUnique({ where: { id: conversation.subjectId }, select: { kind: true, homeUserId: true, awayUserId: true } });
+      const otherId = match?.kind === 'PLAYER' ? (match.homeUserId === userId ? match.awayUserId : match.homeUserId) : null;
+      if (otherId) directPeer.set(room(conversationId), otherId);
+    }
     if (socket.disconnected) return;
     socket.join(room(conversationId));
     socket.emit('conversation:joined', { conversationId });
