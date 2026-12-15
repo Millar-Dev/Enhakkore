@@ -1,6 +1,8 @@
 import type { SportsFixture, SportsLeague, SportsLeagueOverview } from '@enhakkore/api-client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api';
+import { localDayStrip } from '@enhakkore/shared';
+import { memberTimeZone } from '@/core/timeZone';
 
 /**
  * Teams & Clubs in the app: live scores, fixtures and results by day, and
@@ -127,13 +129,13 @@ export function localDay(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** Seven days: three before today, today, three after. Offset 0 is today. */
-export function weekDays(now = new Date()): { value: string; offset: number; date: Date }[] {
-  return Array.from({ length: 7 }, (_, i) => {
-    const offset = i - 3;
-    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12);
-    return { value: localDay(date), offset, date };
-  });
+/**
+ * Seven days: three before today, today, three after, on the member's calendar
+ * (account time zone → phone). Offset 0 is today. `date` is noon UTC of that
+ * calendar day: format it with timeZone 'UTC' to get the same day back.
+ */
+export function weekDays(now: Date = new Date(), zone: string = memberTimeZone()): { value: string; offset: number; date: Date }[] {
+  return localDayStrip(zone, -3, 7, now).map((value, i) => ({ value, offset: i - 3, date: new Date(`${value}T12:00:00Z`) }));
 }
 
 /** Matches grouped by competition, keeping the order they came in. */

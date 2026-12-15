@@ -1,5 +1,5 @@
 import type { ActivityDetail, ActivityListing, EventDetail } from '@enhakkore/api-client';
-import { formatMoney, type Money } from '@enhakkore/shared';
+import { formatMoney, resolveTimeZone, type Money } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/core/api';
 
@@ -20,12 +20,11 @@ export function useEvent(slug: string) {
   return useQuery({ queryKey: ['event', slug], queryFn: () => api.events.get(slug) });
 }
 
-const ZONE = 'Africa/Dar_es_Salaam';
 
 /** A date or time in the place's own time zone, as the website shows it. */
 export function inZone(iso: string, zone: string | undefined, opts: Intl.DateTimeFormatOptions, locale = 'en-GB'): string {
   try {
-    return new Date(iso).toLocaleString(locale, { ...opts, timeZone: zone || ZONE });
+    return new Date(iso).toLocaleString(locale, { ...opts, timeZone: resolveTimeZone(zone) });
   } catch {
     return new Date(iso).toLocaleString(locale, opts);
   }

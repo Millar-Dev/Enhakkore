@@ -135,7 +135,7 @@ function FixturesTab({ leagues, followed }: { leagues: SportsLeague[]; followed:
   const isToday = date === days[3]!.value;
   const q = useFixtures(date, league, isToday);
   const dayLabel = (offset: number, d: Date) =>
-    offset === 0 ? tr('clubs.today') : offset === -1 ? tr('clubs.yesterday') : offset === 1 ? tr('clubs.tomorrow') : d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric' });
+    offset === 0 ? tr('clubs.today') : offset === -1 ? tr('clubs.yesterday') : offset === 1 ? tr('clubs.tomorrow') : d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
   return (
     <View style={{ gap: t.space[3] }}>
       <Chips items={days.map((d) => ({ key: d.value, label: dayLabel(d.offset, d.date) }))} selected={date} onSelect={setDate} label={tr('clubs.day')} />

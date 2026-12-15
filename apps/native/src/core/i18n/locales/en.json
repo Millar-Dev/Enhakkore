@@ -203,7 +203,8 @@
       "savedAutomatic": "Time zone set to automatic",
       "failed": "Could not save your time zone. Your previous choice is back.",
       "now": "Now {{time}}",
-      "note": "Event times are shown in the place where they happen, with your own time beside them."
+      "note": "Event times are shown in the place where they happen, with your own time beside them.",
+      "yourTime": "your time"
     }
   },
   "update": {

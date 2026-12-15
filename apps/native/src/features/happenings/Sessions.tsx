@@ -6,6 +6,7 @@ import { errorMessage } from '@/core/errors';
 import { Button, Text, useTheme } from '@/ui';
 import { inZone } from './data';
 import { cancelSession, registerSession, sessionButton, sessionsKey, useActivitySessions, type ActivitySession } from './listing';
+import { resolveTimeZone, zoneLabel } from '@enhakkore/shared';
 
 /**
  * The dated sessions of a recurring activity, as on the website: each one has
@@ -22,7 +23,7 @@ export function Sessions({ slug, locale }: { slug: string; locale: string }) {
   const [showPast, setShowPast] = useState(false);
   const data = sessions.data;
   if (!data || (data.upcoming.length === 0 && data.past.length === 0)) return null;
-  const when = (s: ActivitySession) => inZone(s.startsAt, data.timezone, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale);
+  const when = (s: ActivitySession) => `${inZone(s.startsAt, data.timezone, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale)} ${zoneLabel(new Date(s.startsAt), resolveTimeZone(data.timezone))}`;
 
   const act = async (s: ActivitySession, register: boolean) => {
     setBusy(s.id);

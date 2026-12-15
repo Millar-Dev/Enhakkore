@@ -33,7 +33,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
           ? tr('explore.places', { count: card.capacity })
           : null;
   const category = card.category ?? (card.type === 'GATHERING' ? tr('explore.social') : tr(`explore.type.${card.type}`));
-  const when = card.type === 'COMMUNITY' ? card.summary ?? card.where ?? '' : card.startsAt ? formatWhen(card.startsAt, i18n.language === 'sw' ? 'sw-TZ' : 'en-GB') : card.recurring ? tr('explore.repeats') : tr('explore.tba');
+  const when = card.type === 'COMMUNITY' ? card.summary ?? card.where ?? '' : card.startsAt ? formatWhen(card.startsAt, i18n.language === 'sw' ? 'sw-TZ' : 'en-GB', card.timeZone, tr('me.timeZone.yourTime')) : card.recurring ? tr('explore.repeats') : tr('explore.tba');
   const where = card.global ? tr('explore.worldwide') : card.where ?? [card.city, card.country].filter(Boolean).join(', ');
 
   return (

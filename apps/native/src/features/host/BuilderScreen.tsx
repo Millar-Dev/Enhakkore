@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { ApiError } from '@enhakkore/api-client';
-import { formatMoney, missingDetails, type Money } from '@enhakkore/shared';
+import { formatMoney, missingDetails, venueZoneOf, type Money } from '@enhakkore/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -99,7 +99,8 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   const country = countries.data?.find((c) => c.id === f.countryId);
   const cities = useCities(country?.slug);
   const city = cities.data?.find((c) => c.id === f.cityId);
-  const zone = city?.timezone || country?.timezone || 'UTC';
+  // Same rule as the website and the API's place zone: city → country (a country "UTC" is unknown) → Dar es Salaam.
+  const zone = venueZoneOf({ city: city ?? null, country: country ?? null });
 
   const say = useCallback((text: string, bad = false) => {
     setToast({ text, bad });
@@ -222,7 +223,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
   const parts = completion(f, option);
   const partList = (isTrip ? (['basics', 'cover', 'trip', 'where', 'join', 'details'] as const) : (['basics', 'when', 'where', 'join', 'details'] as const)).filter((p) => p !== 'details' || (option?.fields.some((x) => x.required) ?? false));
   const doneCount = partList.filter((p) => parts[p] && (p !== 'trip' || f.departures.length > 0)).length;
-  const sessions = useMemo(() => sessionPreview(f), [f]);
+  const sessions = useMemo(() => sessionPreview(f, zone), [f, zone]);
   const missing = option ? missingDetails(option.fields, f.details) : [];
 
   const openGap = (sheetId: GapSheet | 'host', text: string) => {

@@ -5,6 +5,8 @@ import { FlatList, Modal, Pressable, Switch, TextInput, View } from 'react-nativ
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Button, Text, useTheme } from '@/ui';
 import { Chips } from './Chips';
+import { localDayStrip } from '@enhakkore/shared';
+import { memberTimeZone } from '@/core/timeZone';
 import { flag } from './data';
 
 function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
@@ -76,10 +78,9 @@ export function CountrySheet({ visible, countries, selected, onPick, onClose }: 
   );
 }
 
+/** A calendar day `offset` days from today on the member's clock (account time zone → phone); the API reads it in the same zone. */
 function isoDay(offset: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return localDayStrip(memberTimeZone(), offset, 1)[0]!;
 }
 
 export interface FilterValues {
@@ -119,9 +120,8 @@ export function FiltersSheet({
       { key: isoDay(0), label: tr('explore.today') },
       { key: isoDay(1), label: tr('explore.tomorrow') },
       ...Array.from({ length: 12 }, (_, i) => {
-        const d = new Date();
-        d.setDate(d.getDate() + i + 2);
-        return { key: isoDay(i + 2), label: d.toLocaleDateString(i18n.language === 'sw' ? 'sw-TZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) };
+        const key = isoDay(i + 2);
+        return { key, label: new Date(`${key}T12:00:00Z`).toLocaleDateString(i18n.language === 'sw' ? 'sw-TZ' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) };
       }),
     ],
     [tr, i18n.language],

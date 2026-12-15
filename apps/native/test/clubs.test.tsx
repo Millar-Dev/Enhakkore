@@ -67,8 +67,9 @@ beforeEach(() => {
 });
 
 describe('Teams & Clubs helpers', () => {
-  it('lists seven days around today on the phone calendar', () => {
-    const days = weekDays(new Date(2026, 11, 31, 23, 30));
+  it('lists seven days around today on the member calendar (account zone → phone)', () => {
+    // 23:30 on 31 Dec in Dar es Salaam (the phone zone in these tests) is still 31 Dec there.
+    const days = weekDays(new Date('2026-12-31T20:30:00Z'));
     expect(days.map((d) => d.value)).toEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']);
     expect(days[3]!.offset).toBe(0);
     expect(localDay(new Date(2026, 0, 5))).toBe('2026-01-05');

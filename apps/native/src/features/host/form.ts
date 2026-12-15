@@ -1,4 +1,4 @@
-import { hostDecision, localToUtc, missingDetails, toMinor, type HostContext, type HostDecision, type HostField, type HostOption } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, hostDecision, localToUtc, missingDetails, previewSessionDates, toMinor, type HostContext, type HostDecision, type HostField, type HostOption } from '@enhakkore/shared';
 
 /**
  * The hosting builder's form, the same shape the website saves, so a draft
@@ -245,25 +245,12 @@ export function firstGap(f: Form, option: ConfigOption | null): { sheet: GapShee
   return null;
 }
 
-/** Dates a repeating schedule will create (the same rules as the server, at most 60). */
-export function sessionPreview(f: Pick<Form, 'scheduleType' | 'repeatEvery' | 'repeatDays' | 'startDate' | 'repeatUntil' | 'customDates'>): string[] {
-  if (f.scheduleType !== 'RECURRING' || !f.startDate) return [];
-  if (f.repeatEvery === 'CUSTOM') return [...f.customDates].sort();
-  const out: string[] = [];
-  const first = new Date(`${f.startDate}T12:00:00Z`);
-  if (Number.isNaN(first.getTime())) return [];
-  const until = f.repeatUntil ? new Date(`${f.repeatUntil}T23:59:59Z`) : new Date(first.getTime() + 183 * 86_400_000);
-  const weekStart = first.getTime() - first.getUTCDay() * 86_400_000;
-  for (let t = first.getTime(); t <= until.getTime() && out.length < 60; t += 86_400_000) {
-    const d = new Date(t);
-    if (f.repeatEvery === 'MONTHLY') {
-      if (d.getUTCDate() === first.getUTCDate()) out.push(d.toISOString().slice(0, 10));
-      continue;
-    }
-    const week = Math.floor((t - weekStart) / (7 * 86_400_000));
-    if (f.repeatDays.includes(d.getUTCDay()) && week % (f.repeatEvery === 'FORTNIGHTLY' ? 2 : 1) === 0) out.push(d.toISOString().slice(0, 10));
-  }
-  return out;
+/**
+ * Local dates a repeating schedule will create (at most 60): the server's own
+ * recurringStarts, run in the venue zone, so the preview equals the saved sessions.
+ */
+export function sessionPreview(f: Pick<Form, 'scheduleType' | 'repeatEvery' | 'repeatDays' | 'startDate' | 'repeatUntil' | 'customDates'> & { startTime?: string }, zone: string | null | undefined = DEFAULT_TIMEZONE): string[] {
+  return previewSessionDates(f, zone);
 }
 
 /** The body for POST /host/builder/publish, exactly as the website sends it. */

@@ -203,7 +203,8 @@
       "savedAutomatic": "Saa za eneo zimewekwa otomatiki",
       "failed": "Imeshindikana kuhifadhi saa za eneo. Chaguo lako la awali limerudishwa.",
       "now": "Sasa {{time}}",
-      "note": "Muda wa matukio unaonyeshwa kwa saa za mahali yanapofanyika, pamoja na saa zako kando yake."
+      "note": "Muda wa matukio unaonyeshwa kwa saa za mahali yanapofanyika, pamoja na saa zako kando yake.",
+      "yourTime": "saa yako"
     }
   },
   "update": {

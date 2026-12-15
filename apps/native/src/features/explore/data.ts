@@ -2,6 +2,7 @@ import type { ExploreCard, ExplorePage, ExploreQuery, SaveType } from '@enhakkor
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { api } from '@/core/api';
+import { venueWhen } from '@/core/timeZone';
 import { getStore } from '@/core/storage/store';
 import { useSession } from '@/core/session/SessionProvider';
 
@@ -124,12 +125,12 @@ export function useToggleSaved() {
 
 /* --------------------------------- display --------------------------------- */
 
-/** "Sat 14 Dec, 07:00", in Tanzania time as on the website. */
-export function formatWhen(iso: string, locale = 'en-GB'): string {
+/** "Sat 14 Dec, 07:00 GMT+3 (05:00 your time)": the venue's clock with its label, as on the website. */
+export function formatWhen(iso: string, locale = 'en-GB', venueTz?: string | null, yourTime?: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   try {
-    return date.toLocaleString(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
+    return venueWhen(iso, venueTz, { locale, yourTime });
   } catch {
     return date.toLocaleString(locale);
   }

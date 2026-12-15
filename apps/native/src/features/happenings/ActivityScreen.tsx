@@ -21,6 +21,8 @@ import { currentTab, listingTabs, tabFromParam, useChatAccess, type ListingTab }
 import { Sessions } from './Sessions';
 import { memberPath } from '../members/data';
 import { ActivityRecaps } from '../recaps/RecapsSection';
+import { resolveTimeZone, zoneLabel } from '@enhakkore/shared';
+import { yourTimeNote } from '@/core/timeZone';
 
 /**
  * Activity details, as on the website: picture and title, then the section
@@ -152,7 +154,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
                     <Fact icon="📅">
                       <Text weight="bold">{inZone(a.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, locale)}</Text>
                     </Fact>
-                    <Fact icon="🕒">{`${inZone(a.startsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}${a.endsAt ? ` – ${inZone(a.endsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}` : ''}`}</Fact>
+                    <Fact icon="🕒">{`${inZone(a.startsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}${a.endsAt ? ` – ${inZone(a.endsAt, zone, { hour: '2-digit', minute: '2-digit' }, locale)}` : ''} ${zoneLabel(new Date(a.startsAt), resolveTimeZone(zone))}${yourTimeNote(a.startsAt, zone, { locale, yourTime: tr('me.timeZone.yourTime') }) ? ` · ${yourTimeNote(a.startsAt, zone, { locale, yourTime: tr('me.timeZone.yourTime') })}` : ''}`}</Fact>
                   </>
                 ) : a.recurrence ? (
                 <Fact icon="🔁">{a.recurrence}</Fact>

@@ -18,6 +18,8 @@ import { PillTabs } from './kit';
 import { ChatPanel, PeoplePanel, UpdatesPanel } from './ListingTabs';
 import { currentTab, eventBarState, listingTabs, tabFromParam, useChatAccess, type EventWithViewer, type ListingTab, type RegisterResult } from './listing';
 import { Fact, Hero, ReportLink, Section } from './parts';
+import { resolveTimeZone, zoneLabel } from '@enhakkore/shared';
+import { yourTimeNote } from '@/core/timeZone';
 
 /**
  * Event details, as on the website: poster and title, then the section tabs
@@ -103,7 +105,8 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
             <View style={{ gap: t.space[4] }}>
               <View style={{ gap: t.space[3], padding: t.space[4], borderRadius: 16, backgroundColor: t.colors.surfaceRaised }}>
                 <Fact icon="📅">
-                  <Text weight="bold">{inZone(e.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }, locale)}</Text>
+                  <Text weight="bold">{`${inZone(e.startsAt, zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }, locale)} ${zoneLabel(new Date(e.startsAt), resolveTimeZone(zone))}`}</Text>
+                  {yourTimeNote(e.startsAt, zone, { locale, yourTime: tr('me.timeZone.yourTime') }) ? <Text tone="faint">{yourTimeNote(e.startsAt, zone, { locale, yourTime: tr('me.timeZone.yourTime') })}</Text> : null}
                 </Fact>
                 {e.endsAt ? <Fact icon="🏁">{tr('happening.ends', { when: inZone(e.endsAt, zone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }, locale) })}</Fact> : null}
                 {where ? (
