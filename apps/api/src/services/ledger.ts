@@ -27,6 +27,8 @@ export async function ledgerIncome(
     bookingId?: string;
     registrationId?: string;
     paymentId?: string;
+    /** The payment's transaction-reference key (see services/paymentRefs). Unique. */
+    refKey?: string | null;
     actorId: string;
     notes?: string | null;
   },
@@ -50,6 +52,7 @@ export async function ledgerIncome(
       bookingId: input.bookingId ?? null,
       registrationId: input.registrationId ?? null,
       paymentId: input.paymentId ?? null,
+      refKey: input.refKey ?? null,
       createdById: input.actorId,
       verifiedById: input.actorId,
       verifiedAt: new Date(),

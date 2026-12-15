@@ -16,6 +16,7 @@ import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
+import { assertReferenceUnused, claimReference, paymentRefKey, withReferenceGuard } from '../../services/paymentRefs';
 import { notify } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 
@@ -363,8 +364,12 @@ operationsRouter.post(
     }
     const amount = manualPaymentAmount(input, booking.currency, booking.totalAmount, booking.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
+    // P-1: a transaction reference counts once, across every booking and ticket.
+    const refKey = paymentRefKey(input.method, input.reference);
+    await assertReferenceUnused(prisma, input.reference);
 
-    await prisma.$transaction(async (tx) => {
+    await withReferenceGuard(() => prisma.$transaction(async (tx) => {
+      await claimReference(tx, input.reference);
       // Conditional on the balance and status at the moment of writing: never more than is due.
       const counted = await tx.booking.updateMany({
         where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] }, totalAmount: booking.totalAmount, amountPaid: { lte: booking.totalAmount - amount } },
@@ -384,6 +389,7 @@ operationsRouter.post(
           settledAt: date,
           recordedById: req.auth!.id,
           note: input.note ?? null,
+          refKey,
         },
       });
       await ledgerIncome(tx, {
@@ -400,10 +406,11 @@ operationsRouter.post(
         date,
         bookingId: booking.id,
         paymentId: payment.id,
+        refKey,
         actorId: req.auth!.id,
         notes: `Booking ${booking.reference}`,
       });
-    });
+    }));
 
     let updated = await loadApplication(booking.id);
     // With a deposit, the place is confirmed once the deposit is covered; the balance is paid later.
@@ -673,7 +680,11 @@ operationsRouter.post(
     if (!['PENDING_PAYMENT', 'CONFIRMED'].includes(registration.status)) throw ApiError.unprocessable('This registration is cancelled.');
     const amount = manualPaymentAmount(input, registration.currency, registration.amountDue, registration.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
-    await prisma.$transaction(async (tx) => {
+    // P-1: ticket payments have no Payment row, so the key lives on the ledger line (also unique).
+    const refKey = paymentRefKey(input.method, input.reference);
+    await assertReferenceUnused(prisma, input.reference);
+    await withReferenceGuard(() => prisma.$transaction(async (tx) => {
+      await claimReference(tx, input.reference);
       // Status and balance are checked at the moment of writing (an expired
       // hold released meanwhile, or a second payment, loses with a 409).
       const counted = await tx.eventRegistration.updateMany({
@@ -702,10 +713,11 @@ operationsRouter.post(
         counterparty: registration.name,
         date,
         registrationId: registration.id,
+        refKey,
         actorId: req.auth!.id,
         notes: `Registration ${registration.reference}`,
       });
-    });
+    }));
     const after = await prisma.eventRegistration.findUnique({ where: { id: registration.id }, select: { status: true } });
     // Payment confirmed: the attendee's event chat opens.
     if (after?.status === 'CONFIRMED' && registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);

@@ -19,7 +19,9 @@ export default function ApplicationsAdmin() {
   const departureId = useQueryParam('departureId');
   const initialStatus = useQueryParam('status');
   const [status, setStatus] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const initialQ = useQueryParam('q');
+  const [typed, setQ] = useState<string | null>(null);
+  const q = typed ?? initialQ ?? '';
   const current = status ?? initialStatus ?? '';
   const { data, reload } = useApi<{ items: any[]; statusCounts: Record<string, number> }>(`/cc/applications?pageSize=100${current ? `&status=${current}` : ''}${departureId ? `&departureId=${departureId}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const [open, setOpen] = useState<string | null>(null);
