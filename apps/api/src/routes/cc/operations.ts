@@ -516,6 +516,9 @@ operationsRouter.get(
       const refunds = byCurrency(verified.filter((line) => line.type === 'REFUND'));
       const expenses = byCurrency(verified.filter((line) => line.type === 'EXPENSE'));
       const pendingExpenses = byCurrency(lines.filter((line) => line.type === 'EXPENSE' && line.status === 'PENDING'));
+      // Payments recorded on bookings wait for a second person's check (P-2): shown apart, not in "received".
+      const incomeAwaitingCheck = byCurrency(lines.filter((line) => line.type === 'INCOME' && line.status === 'PENDING'));
+      const refundsAwaitingCheck = byCurrency(lines.filter((line) => line.type === 'REFUND' && line.status === 'PENDING'));
       const expensesByCategory: Record<string, Record<string, number>> = {};
       for (const line of lines.filter((item) => item.type === 'EXPENSE')) {
         expensesByCategory[line.category] ??= {};
@@ -529,7 +532,7 @@ operationsRouter.get(
         actualProfit[currency] = (income[currency] ?? 0) - (refunds[currency] ?? 0) - (expenses[currency] ?? 0);
         estimatedProfit[currency] = (expectedRevenue[currency] ?? 0) - (expenses[currency] ?? 0) - (pendingExpenses[currency] ?? 0);
       }
-      finance = { lines, income, refunds, expenses, pendingExpenses, expensesByCategory, expectedRevenue, actualProfit, estimatedProfit };
+      finance = { lines, income, refunds, expenses, pendingExpenses, incomeAwaitingCheck, refundsAwaitingCheck, expensesByCategory, expectedRevenue, actualProfit, estimatedProfit };
     }
 
     res.json({
@@ -590,6 +593,8 @@ operationsRouter.get(
     let finance: unknown = null;
     if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
       const lines = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } });
+      const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
+      const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));
       const income = byCurrency(lines.filter((line) => line.type === 'INCOME'));
       const refunds = byCurrency(lines.filter((line) => line.type === 'REFUND'));
       const expenses = byCurrency(lines.filter((line) => line.type === 'EXPENSE'));
@@ -597,7 +602,7 @@ operationsRouter.get(
       for (const currency of new Set([...Object.keys(income), ...Object.keys(expenses), ...Object.keys(refunds)])) {
         net[currency] = (income[currency] ?? 0) - (refunds[currency] ?? 0) - (expenses[currency] ?? 0);
       }
-      finance = { income, refunds, expenses, net, lines };
+      finance = { income, refunds, expenses, net, lines, incomeAwaitingCheck };
     }
     res.json({
       event: { id: event.id, title: event.title, startsAt: event.startsAt, timezone: event.timezone, capacity: event.capacity },

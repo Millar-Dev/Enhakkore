@@ -4,11 +4,18 @@ import { prisma } from '../lib/prisma';
 type Tx = Prisma.TransactionClient;
 
 /**
- * Writes a verified payment into the finance ledger.
+ * Writes a payment recorded by the team into the finance ledger.
  *
  * Booking and ticket payments recorded by the team land here automatically,
  * so the books never depend on someone remembering to enter them twice.
  * Donations never come through this function — they are not income.
+ *
+ * Maker-checker (P-2, owner's option A): the booking or ticket is confirmed by
+ * the caller at once, but the ledger line is written PENDING with the maker in
+ * createdById and no checker. It counts in verified totals only after a
+ * DIFFERENT person with finance.publish verifies it in Finance
+ * (PATCH /cc/finance/transactions/:id), which refuses the maker. Its figures
+ * stay locked to the booking's payment.
  */
 export async function ledgerIncome(
   tx: Tx | typeof prisma,
@@ -48,18 +55,19 @@ export async function ledgerIncome(
       reference: input.reference ?? null,
       counterparty: input.counterparty,
       notes: input.notes ?? null,
-      status: 'VERIFIED',
+      status: 'PENDING',
       bookingId: input.bookingId ?? null,
       registrationId: input.registrationId ?? null,
       paymentId: input.paymentId ?? null,
       refKey: input.refKey ?? null,
       createdById: input.actorId,
-      verifiedById: input.actorId,
-      verifiedAt: new Date(),
+      verifiedById: null,
+      verifiedAt: null,
     },
   });
 }
 
+/** Writes money given back on a booking or registration. PENDING, like ledgerIncome. */
 export async function ledgerRefund(
   tx: Tx | typeof prisma,
   input: {
@@ -93,12 +101,13 @@ export async function ledgerRefund(
       reference: input.reference ?? null,
       counterparty: input.counterparty,
       notes: input.notes ?? null,
-      status: 'VERIFIED',
+      // Same rule as income: PENDING until someone other than the maker verifies it.
+      status: 'PENDING',
       bookingId: input.bookingId ?? null,
       registrationId: input.registrationId ?? null,
       createdById: input.actorId,
-      verifiedById: input.actorId,
-      verifiedAt: new Date(),
+      verifiedById: null,
+      verifiedAt: null,
     },
   });
 }
