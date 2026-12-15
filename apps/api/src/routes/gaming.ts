@@ -411,6 +411,7 @@ gamingPublic.get(
         bracketFormat: t.bracketFormat,
         kind: t.kind,
         startsAt: t.startsAt,
+        timeZone: t.kind === 'ONLINE' ? null : t.timezone,
         status: t.status,
         slots: t.slots,
         entries: t._count.entries,

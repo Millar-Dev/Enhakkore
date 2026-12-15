@@ -570,6 +570,8 @@ export interface ExploreCard {
   country: string | null;
   where: string | null;
   startsAt: string | null;
+  /** Where it happens (IANA zone); startsAt is shown on that clock. Null when there is no place. */
+  timeZone?: string | null;
   recurring: boolean;
   count: number;
   countLabel: string;

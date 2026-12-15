@@ -42,6 +42,10 @@ export interface DiscoverCard {
   summary: string | null;
   startsAt: string | null;
   endsAt: string | null;
+  /** Where it happens, for showing the times in the venue's zone (null: online or no place → the member's zone). */
+  timeZone?: string | null;
+  /** startsAt/endsAt are calendar dates (trip departures): show them as dates, never through a zone. */
+  dateOnly?: boolean;
   where: string | null;
   cityId: string | null;
   organiser: string | null;
@@ -168,7 +172,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
     cards.push({
       ...base,
       type: 'activity', typeLabel: 'Activity', id: a.id, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, summary: a.summary,
-      startsAt: iso(next?.startsAt ?? a.startsAt), endsAt: iso(a.endsAt), where: a.mode === 'ONLINE' ? 'Online' : [a.meetingPoint, a.city?.name].filter(Boolean).join(', ') || placeName(a), cityId: a.cityId,
+      startsAt: iso(next?.startsAt ?? a.startsAt), endsAt: iso(a.endsAt), timeZone: a.mode === 'ONLINE' ? null : a.timezone, where: a.mode === 'ONLINE' ? 'Online' : [a.meetingPoint, a.city?.name].filter(Boolean).join(', ') || placeName(a), cityId: a.cityId,
       organiser: a.organiserName, capacity: a.capacity, spotsLeft, price: a.price ? { amount: a.price, currency: a.currency } : null, free: !a.price, online: a.mode === 'ONLINE',
       category: a.category?.name ?? null, action: 'Register', open: a.status === 'PUBLISHED' && (spotsLeft === null || spotsLeft > 0), isDemo: a.isDemo,
     });
@@ -180,7 +184,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
     cards.push({
       ...base,
       type: 'event', typeLabel: 'Event', id: e.id, title: e.title, href: `/events/${e.slug}`, image: e.poster, summary: e.summary,
-      startsAt: iso(e.startsAt), endsAt: iso(e.endsAt), where: [e.venue, e.city?.name].filter(Boolean).join(', ') || placeName(e), cityId: e.cityId,
+      startsAt: iso(e.startsAt), endsAt: iso(e.endsAt), timeZone: e.timezone, where: [e.venue, e.city?.name].filter(Boolean).join(', ') || placeName(e), cityId: e.cityId,
       organiser: e.hostName ?? (e.host === 'ENHAKKORE' ? 'Enhakkore' : null), capacity, spotsLeft: capacity ? Math.max(0, capacity - e._count.registrations) : null,
       price: min > 0 ? { amount: min, currency: e.tickets[0]!.currency } : null, free: e.tickets.length ? min === 0 : null, category: e.category?.name ?? null,
       action: e.registrationMode === 'INFO_ONLY' ? 'View' : 'Register', open: e.status === 'PUBLISHED' && e.registrationMode !== 'INFO_ONLY', isDemo: e.isDemo,
@@ -191,7 +195,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
     cards.push({
       ...base,
       type: 'trip', typeLabel: 'Trip', id: t.id, title: t.title, href: `/travel/${t.slug}`, image: t.heroImage, summary: t.summary,
-      startsAt: iso(dep?.startDate), endsAt: iso(dep?.endDate), where: t.destinationLabel ?? placeName(t), cityId: t.cityId, organiser: 'Enhakkore',
+      startsAt: iso(dep?.startDate), endsAt: iso(dep?.endDate), dateOnly: true, where: t.destinationLabel ?? placeName(t), cityId: t.cityId, organiser: 'Enhakkore',
       capacity: dep?.capacity ?? null, spotsLeft: dep ? Math.max(0, dep.capacity - dep.seatsBooked) : null,
       price: { amount: dep?.price ?? t.basePrice, currency: t.currency }, free: false, action: 'Book', open: !!dep && ['OPEN', 'FILLING_FAST'].includes(dep.status), isDemo: t.isDemo,
     });
@@ -211,7 +215,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
     cards.push({
       ...base,
       type: 'tournament', typeLabel: 'Tournament', id: t.id, title: t.title, href: `/experiences/gaming/${t.slug}`, image: t.coverImage, summary: t.summary,
-      startsAt: iso(t.startsAt), where: t.kind === 'ONLINE' ? `Online${t.game ? ` · ${t.game.name}` : ''}` : [t.venue, t.city?.name].filter(Boolean).join(', ') || null, cityId: t.cityId,
+      startsAt: iso(t.startsAt), timeZone: t.kind === 'ONLINE' ? null : t.timezone, where: t.kind === 'ONLINE' ? `Online${t.game ? ` · ${t.game.name}` : ''}` : [t.venue, t.city?.name].filter(Boolean).join(', ') || null, cityId: t.cityId,
       organiser: t.organiserName, capacity: t.slots, spotsLeft: t.slots ? Math.max(0, t.slots - t._count.entries) : null, free: true, online: t.kind === 'ONLINE',
       category: t.game?.name ?? 'Gaming', action: 'Register', open: t.status === 'REGISTRATION_OPEN', isDemo: t.isDemo,
     });

@@ -5,7 +5,7 @@ import type { Prisma } from '@prisma/client';
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
-import { pickedDay } from '../lib/localDays';
+import { pickedDay, placeZone } from '../lib/localDays';
 import { useMemberZone } from '../lib/memberZone';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
@@ -100,6 +100,8 @@ export interface ExploreCard {
   id: string; slug: string; title: string; href: string; image: string | null; summary: string | null;
   category: string | null; chip: string; city: string | null; country: string | null; countryCode: string | null; where: string | null;
   startsAt: string | null; recurring: boolean; count: number; countLabel: string; capacity: number | null;
+  /** Where it happens, for showing startsAt in the venue's time (null: no place). */
+  timeZone?: string | null;
   host: string | null; registration: 'OPEN' | 'FULL' | 'CLOSED' | null; official: boolean; global: boolean;
 }
 
@@ -120,7 +122,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
       // Age safety: this list is cached for every viewer (signed-out included), so experiences hosted
       // by an under-16 are left out; under-16s find them in Social & Nightlife, filtered per viewer.
       where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: o.from }, ...country, ...city, ...(o.q ? { title: textContains(o.q) } : {}), host: appearsToWhere('UNKNOWN') },
-      include: { city: { select: { name: true } }, country: { select: { name: true, code: true } }, host: { select: { name: true, username: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
+      include: { city: { select: { name: true, timezone: true } }, country: { select: { name: true, code: true, timezone: true } }, host: { select: { name: true, username: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
       orderBy: { startsAt: 'asc' },
       take: 200,
     }),
@@ -136,7 +138,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, summary: a.summary,
         category: a.category?.name ?? null, chip: activityChip(a.category?.experienceSection, `${a.category?.name ?? ''} ${a.title}`, false),
         city: a.city?.name ?? null, country: a.country?.name ?? null, countryCode: a.country?.code ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a),
-        startsAt: a.startsAt?.toISOString() ?? null, recurring: a.scheduleType !== 'ONE_TIME', count: a._count.participants, countLabel: 'joined', capacity: a.capacity,
+        startsAt: a.startsAt?.toISOString() ?? null, timeZone: a.timezone, recurring: a.scheduleType !== 'ONE_TIME', count: a._count.participants, countLabel: 'joined', capacity: a.capacity,
         host: a.community?.name ?? a.organiserName, registration: full ? ('FULL' as const) : closed ? ('CLOSED' as const) : ('OPEN' as const), official: a.source === 'ADMIN', global: false,
       };
     }),
@@ -146,7 +148,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: photo(g.photos, g.coverIndex), summary: null,
         category: cat ?? 'Social & Nightlife', chip: activityChip('NIGHTLIFE', `${cat ?? ''} ${g.title}`, true),
         city: g.city?.name ?? null, country: g.country?.name ?? null, countryCode: g.country?.code ?? null, where: placeOf(g),
-        startsAt: g.startsAt.toISOString(), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
+        startsAt: g.startsAt.toISOString(), timeZone: placeZone(null, g.city?.timezone, g.country?.timezone), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
         host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
       };
     }),
@@ -172,7 +174,7 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
   const cards: ExploreCard[] = rows.map((e) => ({
     type: 'EVENT', id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, summary: e.summary,
     category: e.category?.name ?? null, chip: e.category?.slug ?? 'other', city: e.city?.name ?? null, country: e.country?.name ?? null, countryCode: e.country?.code ?? null,
-    where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), startsAt: e.startsAt.toISOString(), recurring: false,
+    where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), startsAt: e.startsAt.toISOString(), timeZone: e.timezone, recurring: false,
     count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, host: e.hostName,
     registration: e.status === 'SOLD_OUT' || (e.capacity != null && e._count.registrations >= e.capacity) ? 'FULL' : e.startsAt < now ? 'CLOSED' : 'OPEN', official: false, global: false,
   }));

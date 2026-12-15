@@ -306,7 +306,10 @@ groupsMember.get(
       orderBy: { startsAt: 'asc' },
       take: 50,
     });
+    const timeZone = await groupZone(group.id);
     res.json({
+      // In-person sessions are read in the group's place zone; online ones in each member's own zone.
+      timeZone,
       items: rows.map((row) => ({
         id: row.id,
         title: row.title,

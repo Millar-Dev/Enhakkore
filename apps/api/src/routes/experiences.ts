@@ -214,9 +214,9 @@ async function sectionContent(section: string | undefined, req: { query: Record<
 function upcomingCards(content: Awaited<ReturnType<typeof sectionContent>>) {
   const where = (row: Row) => [row.city?.name, row.country?.name].filter(Boolean).join(', ');
   return [
-    ...content.activities.map((row) => ({ kind: 'Activity', id: row.id, subjectType: 'ACTIVITY', title: row.title, href: `/activities/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: where(row), recurrence: row.recurrence, category: row.category?.name, free: !row.price, publishedAt: row.publishedAt, isDemo: row.isDemo })),
-    ...content.events.map((row) => ({ kind: 'Event', id: row.id, subjectType: 'EVENT', title: row.title, href: `/events/${row.slug}`, image: row.poster, startsAt: row.startsAt, where: where(row), category: row.category?.name, publishedAt: row.publishedAt, isDemo: row.isDemo })),
-    ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.kind === 'ONLINE' ? `Online${row.server ? ` · ${row.server}` : ''}` : row.venue ?? where(row), category: row.game?.name, free: true, publishedAt: row.publishedAt, isDemo: row.isDemo })),
+    ...content.activities.map((row) => ({ kind: 'Activity', id: row.id, subjectType: 'ACTIVITY', title: row.title, href: `/activities/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, timeZone: row.timezone, where: where(row), recurrence: row.recurrence, category: row.category?.name, free: !row.price, publishedAt: row.publishedAt, isDemo: row.isDemo })),
+    ...content.events.map((row) => ({ kind: 'Event', id: row.id, subjectType: 'EVENT', title: row.title, href: `/events/${row.slug}`, image: row.poster, startsAt: row.startsAt, timeZone: row.timezone, where: where(row), category: row.category?.name, publishedAt: row.publishedAt, isDemo: row.isDemo })),
+    ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, timeZone: row.timezone, where: row.kind === 'ONLINE' ? `Online${row.server ? ` · ${row.server}` : ''}` : row.venue ?? where(row), category: row.game?.name, free: true, publishedAt: row.publishedAt, isDemo: row.isDemo })),
   ].sort((a, b) => (a.startsAt ? new Date(a.startsAt).getTime() : Infinity) - (b.startsAt ? new Date(b.startsAt).getTime() : Infinity));
 }
 
@@ -293,12 +293,12 @@ experiencesPublic.get(
     const adult = (text: string | null | undefined) => !!text && /\b(18|21)\s*\+|adults? only|18 and over/i.test(text);
     type Card = { kind: string; id: string; subjectType: string; title: string; href: string; image: string | null; startsAt: Date | null; where: string; category?: string; section?: string | null; free: boolean | null; online: boolean; adultsOnly: boolean; full: boolean; publishedAt: Date | null; isDemo: boolean; recurrence?: string | null };
     let cards: Card[] = [
-      ...content.activities.map((row) => ({ kind: 'Activity', id: row.id, subjectType: 'ACTIVITY', title: row.title, href: `/activities/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.mode === 'ONLINE' ? 'Online' : where(row), category: row.category?.name, section: row.category?.section, free: !row.price, online: row.mode === 'ONLINE', adultsOnly: adult(row.eligibility), full: row.status === 'FULL' || (!!row.capacity && row.spotsTaken >= row.capacity), publishedAt: row.publishedAt, isDemo: row.isDemo, recurrence: row.recurrence })),
+      ...content.activities.map((row) => ({ kind: 'Activity', id: row.id, subjectType: 'ACTIVITY', title: row.title, href: `/activities/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, timeZone: row.timezone, where: row.mode === 'ONLINE' ? 'Online' : where(row), category: row.category?.name, section: row.category?.section, free: !row.price, online: row.mode === 'ONLINE', adultsOnly: adult(row.eligibility), full: row.status === 'FULL' || (!!row.capacity && row.spotsTaken >= row.capacity), publishedAt: row.publishedAt, isDemo: row.isDemo, recurrence: row.recurrence })),
       ...content.events.map((row) => {
         const prices = (row.tickets ?? []).map((ticket: { price: number }) => ticket.price);
-        return { kind: 'Event', id: row.id, subjectType: 'EVENT', title: row.title, href: `/events/${row.slug}`, image: row.poster, startsAt: row.startsAt, where: where(row), category: row.category?.name, section: row.category?.section, free: prices.length ? prices.every((price: number) => price === 0) : null, online: false, adultsOnly: adult(row.ageRestriction), full: row.status === 'SOLD_OUT', publishedAt: row.publishedAt, isDemo: row.isDemo };
+        return { kind: 'Event', id: row.id, subjectType: 'EVENT', title: row.title, href: `/events/${row.slug}`, image: row.poster, startsAt: row.startsAt, timeZone: row.timezone, where: where(row), category: row.category?.name, section: row.category?.section, free: prices.length ? prices.every((price: number) => price === 0) : null, online: false, adultsOnly: adult(row.ageRestriction), full: row.status === 'SOLD_OUT', publishedAt: row.publishedAt, isDemo: row.isDemo };
       }),
-      ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.kind === 'ONLINE' ? 'Online' : (row.venue ?? where(row)), category: row.game?.name, section: 'GAMING', free: true, online: row.kind === 'ONLINE', adultsOnly: false, full: row.status !== 'REGISTRATION_OPEN', publishedAt: row.publishedAt, isDemo: row.isDemo })),
+      ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, timeZone: row.timezone, where: row.kind === 'ONLINE' ? 'Online' : (row.venue ?? where(row)), category: row.game?.name, section: 'GAMING', free: true, online: row.kind === 'ONLINE', adultsOnly: false, full: row.status !== 'REGISTRATION_OPEN', publishedAt: row.publishedAt, isDemo: row.isDemo })),
     ];
     // A picked day (YYYY-MM-DD, the page's date inputs) is that whole day in the member's zone,
     // [start of from, start of the day after to). Other values are read as UTC days, as before.
@@ -403,7 +403,7 @@ experiencesPublic.get(
     const [sessions, organisers] = await Promise.all([
       prisma.activitySession.findMany({
         where: { startsAt: { gte: now }, activity: { communityId: row.id, status: { in: ['PUBLISHED', 'FULL'] } } },
-        include: { activity: { select: { title: true, slug: true, meetingPoint: true } } },
+        include: { activity: { select: { title: true, slug: true, meetingPoint: true, timezone: true } } },
         orderBy: { startsAt: 'asc' },
         take: 12,
       }),
@@ -919,9 +919,9 @@ experiencesMember.get(
       prisma.savedItem.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
     ]);
     const registrations = [
-      ...activityRequests.map((row) => ({ kind: 'Activity', title: row.activity.title, href: `/activities/${row.activity.slug}`, startsAt: row.activity.startsAt, status: row.status })),
-      ...sessions.map((row) => ({ kind: 'Session', title: row.session.activity.title, href: `/activities/${row.session.activity.slug}`, startsAt: row.session.startsAt, status: row.session.status === 'CANCELLED' ? 'CANCELLED' : 'REGISTERED' })),
-      ...eventRegs.map((row) => ({ kind: 'Event', title: row.event.title, href: `/events/${row.event.slug}`, startsAt: row.event.startsAt, status: row.status, reference: row.reference })),
+      ...activityRequests.map((row) => ({ kind: 'Activity', title: row.activity.title, href: `/activities/${row.activity.slug}`, startsAt: row.activity.startsAt, timeZone: row.activity.timezone, status: row.status })),
+      ...sessions.map((row) => ({ kind: 'Session', title: row.session.activity.title, href: `/activities/${row.session.activity.slug}`, startsAt: row.session.startsAt, timeZone: row.session.activity.timezone, status: row.session.status === 'CANCELLED' ? 'CANCELLED' : 'REGISTERED' })),
+      ...eventRegs.map((row) => ({ kind: 'Event', title: row.event.title, href: `/events/${row.event.slug}`, startsAt: row.event.startsAt, timeZone: row.event.timezone, status: row.status, reference: row.reference })),
       ...entries.map((row) => ({ kind: 'Gaming', title: row.tournament.title, href: `/experiences/gaming/${row.tournament.slug}`, startsAt: row.tournament.startsAt, status: row.status, reference: row.reference })),
       ...teams.map((row) => ({ kind: 'Gaming', title: row.entry.tournament.title, href: `/experiences/gaming/${row.entry.tournament.slug}`, startsAt: row.entry.tournament.startsAt, status: row.entry.status })),
     ];

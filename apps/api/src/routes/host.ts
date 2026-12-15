@@ -80,7 +80,7 @@ hostRouter.get(
       const next = a.sessions[0];
       return {
         id: a.id, slug: a.slug, title: a.title, status: a.status, scheduleType: a.scheduleType, coverImage: a.coverImage,
-        startsAt: next?.startsAt ?? a.startsAt, nextSessionId: next?.id ?? null, nextSessionRegistered: next?._count.registrations ?? null,
+        startsAt: next?.startsAt ?? a.startsAt, timeZone: a.timezone, nextSessionId: next?.id ?? null, nextSessionRegistered: next?._count.registrations ?? null,
         capacity: a.capacity, approved, waiting, waitlist: a.participants.filter((p) => p.status === 'WAITLIST').length, checkedIn: attendance.get(a.id) ?? 0,
         verification: a.verification, reviewNotes: ['PENDING_REVIEW', 'CHANGES_REQUESTED', 'REJECTED', 'DRAFT', 'SUSPENDED', 'ARCHIVED'].includes(a.status) ? a.reviewNotes : null,
       };
@@ -95,10 +95,10 @@ hostRouter.get(
         checkedIn: activityRows.reduce((sum, a) => sum + a.checkedIn, 0),
       },
       activities: activityRows,
-      events: events.map((e) => ({ id: e.id, slug: e.slug, title: e.title, status: e.status, startsAt: e.startsAt, poster: e.poster, registrations: e._count.registrations })),
+      events: events.map((e) => ({ id: e.id, slug: e.slug, title: e.title, status: e.status, startsAt: e.startsAt, timeZone: e.timezone, poster: e.poster, registrations: e._count.registrations })),
       trips: (organizer?.trips ?? []).map((t) => ({ id: t.id, slug: t.slug, title: t.title, status: t.status, image: t.heroImage, bookings: t._count.bookings })),
       gaming: [
-        ...tournaments.map((t) => ({ kind: 'Tournament', id: t.id, slug: t.slug, title: t.title, status: t.status, startsAt: t.startsAt, count: t._count.entries, href: `/experiences/gaming/${t.slug}` })),
+        ...tournaments.map((t) => ({ kind: 'Tournament', id: t.id, slug: t.slug, title: t.title, status: t.status, startsAt: t.startsAt, timeZone: t.kind === 'ONLINE' ? null : t.timezone, count: t._count.entries, href: `/experiences/gaming/${t.slug}` })),
         ...sessions.map((s) => ({ kind: 'Gaming session', id: s.id, slug: s.slug, title: s.title, status: s.status, startsAt: s.startsAt, count: s._count.players, href: `/experiences/gaming/sessions/${s.slug}` })),
       ],
       groups: groups.map((m) => ({ id: m.community.id, slug: m.community.slug, name: m.community.name, kind: m.community.kind, status: m.community.status, role: m.role, members: m.community._count.members, coverImage: m.community.coverImage })),
