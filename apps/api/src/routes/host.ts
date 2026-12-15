@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { slugify } from '@enhakkore/shared';
+import { recurringStarts, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
+import { placeZone } from '../lib/localDays';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
@@ -158,40 +159,27 @@ const activitySchema = z
   });
 
 const MAX_SESSIONS = 60;
-const EAT_OFFSET_MS = 3 * 3600_000;
 
 /**
- * The dates of a recurring programme, each at the same local time as the
- * first. Weekly / fortnightly on chosen weekdays, monthly on the same day of
- * the month, or exact custom dates. At most 60 sessions or six months ahead;
- * the organiser can add more later.
+ * The dates of a recurring programme, each at the same local wall-clock time
+ * as the first, in the activity's own zone (activity.timezone → city →
+ * country → Africa/Dar_es_Salaam). Weekly / fortnightly on chosen local
+ * weekdays, monthly on the same day of the month (months without that day are
+ * skipped), or exact custom dates. At most 60 sessions or six months ahead;
+ * the organiser can add more later. Uses the shared generator, as the host
+ * previews do, so the preview and the saved sessions always agree.
  */
-export function sessionDates(input: { startsAt: string; repeatEvery?: string; repeatDays?: number[]; repeatUntil?: string; customDates?: string[] }): Date[] {
-  const first = new Date(input.startsAt);
-  if (input.repeatEvery === 'CUSTOM') return [...new Set((input.customDates ?? []).map((d) => new Date(d).getTime()))].sort((a, b) => a - b).slice(0, MAX_SESSIONS).map((t) => new Date(t));
-  const limit = Math.min(input.repeatUntil ? new Date(input.repeatUntil).getTime() : Infinity, first.getTime() + 183 * 86_400_000);
-  const out: Date[] = [];
-  if (input.repeatEvery === 'MONTHLY') {
-    for (let i = 0; i < MAX_SESSIONS; i++) {
-      const d = new Date(first);
-      d.setUTCMonth(first.getUTCMonth() + i);
-      if (d.getUTCDate() !== first.getUTCDate()) continue; // e.g. no 31st this month
-      if (d.getTime() > limit) break;
-      out.push(d);
-    }
-    return out;
-  }
-  const days = new Set(input.repeatDays ?? []);
-  const step = input.repeatEvery === 'FORTNIGHTLY' ? 2 : 1;
-  // Weeks are counted from the week of the first date (local East Africa time).
-  const localFirst = new Date(first.getTime() + EAT_OFFSET_MS);
-  const weekStart = Date.UTC(localFirst.getUTCFullYear(), localFirst.getUTCMonth(), localFirst.getUTCDate() - localFirst.getUTCDay());
-  for (let t = first.getTime(); t <= limit && out.length < MAX_SESSIONS; t += 86_400_000) {
-    const local = new Date(t + EAT_OFFSET_MS);
-    const week = Math.floor((Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) - weekStart) / (7 * 86_400_000));
-    if (days.has(local.getUTCDay()) && week % step === 0) out.push(new Date(t));
-  }
-  return out;
+export function sessionDates(input: { startsAt: string; timeZone: string; repeatEvery?: string; repeatDays?: number[]; repeatUntil?: string; customDates?: string[] }): Date[] {
+  return recurringStarts({ ...input, maxSessions: MAX_SESSIONS, horizonDays: 183 });
+}
+
+/** The zone a new activity happens in: its city's, else its country's (a country "UTC" is unknown), else Dar es Salaam. */
+export async function activityZone(cityId: string | null | undefined, countryId: string | null | undefined, own?: string | null) {
+  const [city, country] = await Promise.all([
+    cityId ? prisma.city.findUnique({ where: { id: cityId }, select: { timezone: true } }) : null,
+    countryId ? prisma.country.findUnique({ where: { id: countryId }, select: { timezone: true } }) : null,
+  ]);
+  return placeZone(own, city?.timezone, country?.timezone);
 }
 
 hostRouter.post(
@@ -212,7 +200,8 @@ hostRouter.post(
     // Paid or large activities are checked by the team before going live; others publish straight away.
     const enhanced = input.paid || (input.capacity ?? 0) > 50;
     const status = !input.publish ? 'DRAFT' : enhanced ? 'PENDING_REVIEW' : 'PUBLISHED';
-    const dates = input.scheduleType === 'RECURRING' ? sessionDates(input) : [];
+    const timeZone = await activityZone(input.cityId || null, input.countryId);
+    const dates = input.scheduleType === 'RECURRING' ? sessionDates({ ...input, timeZone }) : [];
     if (input.scheduleType === 'RECURRING' && dates.length === 0) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
     const startsAt = dates[0] ?? new Date(input.startsAt);
     const activity = await prisma.$transaction(async (tx) => {
@@ -230,6 +219,7 @@ hostRouter.post(
           meetingPoint: input.meetingPoint || null,
           onlineDetails: input.onlineDetails || null,
           scheduleType: input.scheduleType,
+          timezone: timeZone,
           repeatEvery: input.scheduleType === 'RECURRING' ? input.repeatEvery ?? null : null,
           repeatDays: JSON.stringify(input.scheduleType === 'RECURRING' ? input.repeatDays ?? [] : []),
           repeatUntil: input.repeatUntil ? new Date(input.repeatUntil) : null,

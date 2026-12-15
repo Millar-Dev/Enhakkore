@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ENTRY_STATUSES, SESSION_STATUSES, localToUtc } from '@enhakkore/shared';
+import { ENTRY_STATUSES, SESSION_STATUSES, addLocalDays, localToUtc } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
@@ -52,17 +52,22 @@ ccExperiencesRouter.post(
     const input = sessionSchema.extend({ repeatWeeks: z.number().int().min(1).max(26).default(1) }).parse(req.body);
     const activity = await prisma.activity.findUniqueOrThrow({ where: { id: req.params.id } });
     const created = [];
+    // Each week is built from its own local date and time in the venue zone, so
+    // the series keeps its wall-clock time across daylight-saving changes.
+    const startLocal = input.startsAt.slice(0, 16);
+    const endLocal = input.endsAt ? input.endsAt.slice(0, 16) : null;
+    if (!localToUtc(startLocal, activity.timezone)) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { startsAt: 'Choose a real date and time.' });
+    if (endLocal && !localToUtc(endLocal, activity.timezone)) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { endsAt: 'Choose a real date and time.' });
+    const weekLater = (local: string, week: number) => `${addLocalDays(local.slice(0, 10), week * 7)}${local.slice(10)}`;
     for (let week = 0; week < input.repeatWeeks; week += 1) {
-      const start = localToUtc(input.startsAt.slice(0, 16), activity.timezone);
-      if (!start) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { startsAt: 'Choose a date and time.' });
-      const end = input.endsAt ? localToUtc(input.endsAt.slice(0, 16), activity.timezone) : null;
-      const shift = week * 7 * 86400000;
+      const start = localToUtc(weekLater(startLocal, week), activity.timezone)!;
+      const end = endLocal ? localToUtc(weekLater(endLocal, week), activity.timezone) : null;
       created.push(
         await prisma.activitySession.create({
           data: {
             activityId: activity.id,
-            startsAt: new Date(start.getTime() + shift),
-            endsAt: end ? new Date(end.getTime() + shift) : null,
+            startsAt: start,
+            endsAt: end,
             meetingPoint: input.meetingPoint || null,
             route: input.route || null,
             capacity: input.capacity ?? null,
@@ -85,11 +90,15 @@ ccExperiencesRouter.patch(
     const input = sessionSchema.partial().parse(req.body);
     const before = await prisma.activitySession.findUniqueOrThrow({ where: { id: req.params.id }, include: { activity: true } });
     const zone = before.activity.timezone;
+    const startsAt = input.startsAt ? localToUtc(input.startsAt.slice(0, 16), zone) : undefined;
+    const endsAt = input.endsAt ? localToUtc(input.endsAt.slice(0, 16), zone) : undefined;
+    if (startsAt === null) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { startsAt: 'Choose a real date and time.' });
+    if (endsAt === null) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { endsAt: 'Choose a real date and time.' });
     const session = await prisma.activitySession.update({
       where: { id: before.id },
       data: {
-        ...(input.startsAt ? { startsAt: localToUtc(input.startsAt.slice(0, 16), zone) ?? before.startsAt } : {}),
-        ...(input.endsAt !== undefined ? { endsAt: input.endsAt ? localToUtc(input.endsAt.slice(0, 16), zone) : null } : {}),
+        ...(startsAt ? { startsAt } : {}),
+        ...(input.endsAt !== undefined ? { endsAt: endsAt ?? null } : {}),
         ...(input.meetingPoint !== undefined ? { meetingPoint: input.meetingPoint || null } : {}),
         ...(input.route !== undefined ? { route: input.route || null } : {}),
         ...(input.capacity !== undefined ? { capacity: input.capacity ?? null } : {}),

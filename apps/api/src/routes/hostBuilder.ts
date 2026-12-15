@@ -12,6 +12,7 @@ import {
   hostDecision,
   missingDetails,
   otherOption,
+  parseTimeZone,
   slugify,
 } from '@enhakkore/shared';
 import { env } from '../env';
@@ -234,7 +235,8 @@ export const listingSchema = z
       type: z.enum(['ONE_TIME', 'MULTI_DAY', 'RECURRING', 'ONGOING']).default('ONE_TIME'),
       startsAt: iso,
       endsAt: optional(iso),
-      timezone: z.string().max(60).default('Africa/Dar_es_Salaam'),
+      // The venue's IANA zone, checked strictly (no offsets or abbreviations).
+      timezone: z.string().max(64).default('Africa/Dar_es_Salaam').refine((v) => parseTimeZone(v) !== null, 'Choose a time zone from the list.').transform((v) => parseTimeZone(v)!),
       repeatEvery: z.enum(['WEEKLY', 'FORTNIGHTLY', 'MONTHLY', 'CUSTOM']).optional(),
       repeatDays: z.array(z.number().int().min(0).max(6)).max(7).optional(),
       repeatUntil: optional(iso),
@@ -433,7 +435,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
   const p = input.participation;
   const loc = input.location;
   const slug = await freeSlug(input.title, async (slug) => !!(await prisma.activity.findUnique({ where: { slug }, select: { id: true } })), 'activity');
-  const dates = s.type === 'RECURRING' ? sessionDates({ startsAt: s.startsAt, repeatEvery: s.repeatEvery, repeatDays: s.repeatDays, repeatUntil: s.repeatUntil || undefined, customDates: s.customDates }) : [];
+  const dates = s.type === 'RECURRING' ? sessionDates({ startsAt: s.startsAt, timeZone: s.timezone, repeatEvery: s.repeatEvery, repeatDays: s.repeatDays, repeatUntil: s.repeatUntil || undefined, customDates: s.customDates }) : [];
   if (s.type === 'RECURRING' && !dates.length) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
   const startsAt = dates[0] ?? new Date(s.startsAt);
   const endsAt = s.type === 'ONE_TIME' ? (s.endsAt ? new Date(s.endsAt) : new Date(startsAt.getTime() + s.durationMinutes * 60_000)) : s.endsAt ? new Date(s.endsAt) : null;
