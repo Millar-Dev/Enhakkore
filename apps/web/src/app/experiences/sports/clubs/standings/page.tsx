@@ -12,7 +12,7 @@ export default async function Page() {
   const data = await apiGet<{ connected: boolean; items: League[] }>('/public/sports/leagues', 300);
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/sports/clubs" transparent />
+      <AppBar back="/experiences/sports/clubs" />
       <Standings leagues={data?.items ?? []} connected={!!data?.connected} />
     </PublicShell>
   );

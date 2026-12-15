@@ -13,7 +13,7 @@ export default async function Page({ params }: { params: Promise<{ sport: string
   if (!LABELS[sport]) notFound();
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/sports/clubs" transparent />
+      <AppBar back="/experiences/sports/clubs" />
       <SportPage sport={sport} label={LABELS[sport]} />
     </PublicShell>
   );
