@@ -13,7 +13,7 @@ import jwt from 'jsonwebtoken';
 import { REMEMBERED_SESSION_MS, issueSession, requireAuth, requireRecentAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
 import { sendSecurityNotice } from '../services/securityNotices';
 import { recordLogin, sessionPayload } from '../services/sessions';
-import { clearLoginFailures, isLoginLimited, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
+import { checkLogin, clearLoginFailures, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
 import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
@@ -153,20 +153,36 @@ authRouter.post(
   route(async (req, res) => {
     const input = loginSchema.parse(req.body);
 
-    // Per-account throttle, independent of the source address, so varying the IP
-    // (rotating proxies, or a spoofed X-Forwarded-For) cannot reset the budget for
-    // guessing one account. Checked before the expensive password hash, and
-    // uniformly for known and unknown emails so it reveals nothing about either.
-    const throttleKey = loginThrottleKey(input.email);
-    if (isLoginLimited(throttleKey)) {
-      await recordLogin(req, input.email, null, false, 'rate_limited');
-      throw new ApiError(429, 'Too many sign-in attempts for this account. Try again in a few minutes.', 'rate_limited');
-    }
-
     const user = await prisma.user.findUnique({
       where: { email: input.email },
       include: { organizer: true },
     });
+
+    // Two-layer per-account throttle (services/loginThrottle.ts): per account and
+    // source (IP, IPv6 /64), and per account across sources for addresses that
+    // have not signed in to it before. Varying the IP cannot reset the account's
+    // budget, and one attacker's address cannot lock the holder out of the
+    // networks they normally use. Checked before the expensive password hash, and
+    // the same way for registered and unknown emails so it reveals nothing.
+    const throttleKey = loginThrottleKey(input.email);
+    const gate = await checkLogin(throttleKey, req.ip, user?.id ?? null);
+    if (!gate.allowed) {
+      await recordLogin(req, input.email, null, false, 'rate_limited');
+      if (gate.notify && user) void sendSecurityNotice(user.id, 'sign_in_attack');
+      res.setHeader('Retry-After', String(gate.retryAfterSeconds));
+      const wait = gate.retryAfterSeconds >= 90 ? `${Math.ceil(gate.retryAfterSeconds / 60)} minutes` : `${gate.retryAfterSeconds} seconds`;
+      throw new ApiError(
+        429,
+        gate.layer === 1
+          ? `Too many sign-in attempts for this account from this network. Try again in ${wait}, or reset your password.`
+          : `Too many sign-in attempts for this account. Try again in ${wait} from here, sign in from a device or network you have used before, or reset your password.`,
+        'rate_limited',
+      );
+    }
+    /** Counts a failed guess; tells the holder (at most hourly) when it starts a distributed-attack hold. */
+    const failed = () => {
+      if (recordLoginFailure(throttleKey, req.ip).notify && user) void sendSecurityNotice(user.id, 'sign_in_attack');
+    };
 
     // Same message and roughly the same work whether the email exists or not,
     // so the response cannot be used to enumerate accounts.
@@ -174,7 +190,7 @@ authRouter.post(
     const valid = await bcrypt.compare(input.password, hash);
 
     if (!user || !valid) {
-      recordLoginFailure(throttleKey);
+      failed();
       await recordLogin(req, input.email, user?.id ?? null, false, user ? 'bad_password' : 'unknown_account');
       throw ApiError.unauthorized('That email and password do not match.');
     }
@@ -196,15 +212,16 @@ authRouter.post(
       const secret = decryptSecret(user.totpSecret);
       // consumeTotp also refuses a code that was already used (L-2).
       if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
-        // A wrong authenticator code is a guess too: count it against the account.
-        recordLoginFailure(throttleKey);
+        // A wrong authenticator code is a guess too: count it against the account and source.
+        failed();
         await recordLogin(req, input.email, user.id, false, 'bad_2fa_code');
         throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
       }
     }
 
-    // A full, correct sign-in clears the account's failed-attempt budget.
-    clearLoginFailures(throttleKey);
+    // A full, correct sign-in clears this source's failed-attempt budget (and the
+    // account's, unless a distributed attack is being held back right now).
+    clearLoginFailures(throttleKey, req.ip);
     // The session and the account details are independent: fetch them together.
     const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember, fullAuth: true }), sessionPayload(user.id)]);
     res.json({ token, ...payload });
