@@ -3,7 +3,7 @@ import { removeFromConversation } from '../../realtime/socket';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
-  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMajor, toMinor } from '@enhakkore/shared';
+  enquiryStatusLabel, PAYMENT_RECORD_METHODS, toMajor, toMinor } from '@enhakkore/shared';
 import { notifyEnquiry, notifyTeam } from '../../services/whatsapp';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { paymentReference } from '../../lib/ids';
@@ -12,7 +12,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { confirmBooking } from '../../services/bookings';
+import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
@@ -210,22 +210,19 @@ operationsRouter.get(
 /** Returns seats to the departure and takes the traveller out of the group. */
 async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
   const chatId = await prisma.$transaction(async (tx) => {
-    const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
     // Guarded so two people cancelling or declining at once cannot release the seats twice.
     const moved = await tx.booking.updateMany({
       where: { id: booking.id, status: { notIn: ['DECLINED', 'CANCELLED', 'REFUNDED', 'COMPLETED'] } },
       data: { status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED', ...(actorId && status === 'DECLINED' ? { reviewedById: actorId, reviewedAt: new Date() } : {}) },
     });
     if (moved.count === 0) throw new ApiError(409, 'This booking was already closed by someone else. Refresh to see its current status.', 'already_decided');
-    const seatsBooked = Math.max(0, departure.seatsBooked - booking.travellers);
-    await tx.tripDate.update({
-      where: { id: departure.id },
-      data: { seatsBooked, status: departure.status === 'CLOSED' ? 'CLOSED' : departureStatus(seatsBooked, departure.capacity) },
-    });
-    if (departure.conversation) {
-      await tx.conversationMember.deleteMany({ where: { conversationId: departure.conversation.id, userId: booking.userId } });
+    // Atomic guarded decrement in this same transaction (never a stale read-then-write: P-4).
+    await returnSeats(tx, booking.tripDateId, booking.travellers);
+    const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
+    if (conversation) {
+      await tx.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: booking.userId } });
     }
-    return departure.conversation?.id ?? null;
+    return conversation?.id ?? null;
   });
   // Off the trip group's live channel at once.
   if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
