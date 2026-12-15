@@ -2,144 +2,303 @@
 @source '../../../../packages/shared/src/experiences.ts';
 
 /* ==========================================================================
-   ENHAKKORE — Design system · Champagne Night
+   ENHAKKORE — Design system · Porcelain (website redesign, stage 1)
    --------------------------------------------------------------------------
-   Night (near-black graphite) for the brand, a single champagne-gold accent,
-   ivory for paper. Instrument Serif for titles, Manrope for everything else.
-   The token names below are kept from earlier palettes so no page changes.
-   --------------------------------------------------------------------------
-   A light, typographic, generously spaced interface. White is the ground;
-   colour is used sparingly and always means something:
+   Light first: warm porcelain ground, deep ink type, one vivid ultramarine
+   for primary actions, and four accents used sparingly — coral, soft citrus,
+   sky blue and a subtle lavender. A complementary dark theme flips the
+   semantic tokens; light is the default.
 
-     ink      structure, primary action, headings
-     acacia   the brand itself — the mark, links, "this is Enhakkore"
-     clay     impact — contributions, progress toward a goal
-     sand     quiet surfaces that separate without drawing a line
+   Two layers:
 
-   Nothing here is decorative for its own sake.
+   1. Semantic tokens  --ds-*  (below, on :root and [data-theme='dark']).
+      Exposed to Tailwind as  bg-ds-surface, text-ds-ink, border-ds-line,
+      bg-ds-primary, text-ds-primary-ink, … New components use only these.
+      They follow the theme.
+
+   2. Legacy tokens  --color-ink / acacia / clay / sand / line / safari …
+      Kept by name so the ~3,500 existing token classes re-skin at once, but
+      remapped to the new light palette. They stay LIGHT in the dark theme on
+      purpose: ~180 files still hard-code light hex surfaces, and flipping the
+      type colour on top of them would make text unreadable. A page becomes
+      dark-ready once it is migrated to the ds-* tokens.
+
+   Colour pairs are checked for WCAG AA by apps/web/scripts/contrast-check.mjs.
    ========================================================================== */
 
+:root {
+  color-scheme: light;
+  /* Surfaces */
+  --ds-surface: #f7f4ef;          /* warm porcelain — the page */
+  --ds-surface-raised: #ffffff;   /* cards, sheets, bars */
+  --ds-surface-sunken: #efeae2;   /* wells, skeletons, inputs */
+  --ds-scrim: rgb(13 15 21 / 0.5);
+  /* Type */
+  --ds-ink: #15171f;              /* deep ink */
+  --ds-ink-muted: #585d6b;
+  --ds-ink-faint: #8a8e99;        /* decoration and disabled only — never body text */
+  /* Lines */
+  --ds-line: #e3ded5;             /* hairlines between groups */
+  --ds-line-strong: #8e897f;      /* control outlines (≥3:1) */
+  /* Primary — vivid ultramarine */
+  --ds-primary: #2e3fe5;
+  --ds-primary-hover: #2433c4;
+  --ds-primary-ink: #ffffff;      /* text on primary */
+  --ds-primary-soft: #e8eafe;
+  --ds-primary-strong: #2333c2;   /* primary as text on soft/porcelain */
+  /* Accents — fills carry --ds-on-accent text; *-ink variants may carry text on surfaces */
+  --ds-accent-coral: #f26b50;
+  --ds-accent-coral-ink: #b23a22;
+  --ds-accent-coral-soft: #fde9e3;
+  --ds-accent-citrus: #f4d35e;
+  --ds-accent-citrus-ink: #6e5800;
+  --ds-accent-citrus-soft: #fcf4d4;
+  --ds-accent-sky: #7cc6ee;
+  --ds-accent-sky-ink: #0b5f87;
+  --ds-accent-sky-soft: #e3f3fb;
+  --ds-accent-lavender: #cfc8f5;
+  --ds-accent-lavender-ink: #5145a3;
+  --ds-accent-lavender-soft: #f1effc;
+  --ds-on-accent: #15171f;
+  /* Status */
+  --ds-success: #1c7a4b;
+  --ds-success-soft: #e4f4ea;
+  --ds-warning: #9a5800;
+  --ds-warning-soft: #fbefdc;
+  --ds-danger: #c2321c;
+  --ds-danger-soft: #fce9e5;
+  --ds-focus: #2e3fe5;
+
+  /* Spacing — a 4px grid; names are steps, not pixels. */
+  --ds-space-1: 0.25rem;
+  --ds-space-2: 0.5rem;
+  --ds-space-3: 0.75rem;
+  --ds-space-4: 1rem;
+  --ds-space-5: 1.25rem;
+  --ds-space-6: 1.5rem;
+  --ds-space-8: 2rem;
+  --ds-space-10: 2.5rem;
+  --ds-space-12: 3rem;
+  --ds-space-16: 4rem;
+  --ds-gutter: 1rem;              /* page side gutter on phones */
+
+  /* Shadows: quiet; hairlines and whitespace do most of the grouping. */
+  --ds-shadow-1: 0 1px 2px rgb(21 23 31 / 0.06);
+  --ds-shadow-2: 0 1px 2px rgb(21 23 31 / 0.05), 0 8px 24px -12px rgb(21 23 31 / 0.16);
+  --ds-shadow-3: 0 2px 6px rgb(21 23 31 / 0.06), 0 24px 56px -20px rgb(21 23 31 / 0.28);
+
+  /* Motion */
+  --ds-dur-fast: 120ms;
+  --ds-dur-base: 200ms;
+  --ds-dur-slow: 320ms;
+  --ds-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ds-ease-emphasized: cubic-bezier(0.3, 0, 0, 1.15);
+  --ds-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+}
+@media (min-width: 768px) {
+  :root { --ds-gutter: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --ds-dur-fast: 0ms; --ds-dur-base: 0ms; --ds-dur-slow: 0ms; }
+}
+
+/* The complementary dark theme. Set by ThemeScript from the saved choice
+   (Light / Dark / System → prefers-color-scheme). */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --ds-surface: #0f1117;
+  --ds-surface-raised: #181b23;
+  --ds-surface-sunken: #0a0b10;
+  --ds-scrim: rgb(0 0 0 / 0.6);
+  --ds-ink: #f2f0eb;
+  --ds-ink-muted: #a6aab6;
+  --ds-ink-faint: #6e7380;
+  --ds-line: #2a2e39;
+  --ds-line-strong: #6b7080;
+  --ds-primary: #8c9bff;
+  --ds-primary-hover: #a5b0ff;
+  --ds-primary-ink: #0b1033;
+  --ds-primary-soft: #1d2247;
+  --ds-primary-strong: #aeb8ff;
+  --ds-accent-coral: #ff8c74;
+  --ds-accent-coral-ink: #ff9f8b;
+  --ds-accent-coral-soft: #3a1d17;
+  --ds-accent-citrus: #f2d570;
+  --ds-accent-citrus-ink: #f2d570;
+  --ds-accent-citrus-soft: #332b10;
+  --ds-accent-sky: #86cff5;
+  --ds-accent-sky-ink: #86cff5;
+  --ds-accent-sky-soft: #10283a;
+  --ds-accent-lavender: #beb6f6;
+  --ds-accent-lavender-ink: #c4bdf7;
+  --ds-accent-lavender-soft: #221f3d;
+  --ds-on-accent: #15171f;
+  --ds-success: #5cc48f;
+  --ds-success-soft: #12291d;
+  --ds-warning: #f0b44c;
+  --ds-warning-soft: #33250c;
+  --ds-danger: #ff7d69;
+  --ds-danger-soft: #3a1612;
+  --ds-focus: #a5b0ff;
+  --ds-shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --ds-shadow-2: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --ds-shadow-3: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 56px -20px rgb(0 0 0 / 0.7);
+}
+
+/* Semantic tokens as Tailwind utilities (inline, so scoped overrides work). */
+@theme inline {
+  --color-ds-surface: var(--ds-surface);
+  --color-ds-surface-raised: var(--ds-surface-raised);
+  --color-ds-surface-sunken: var(--ds-surface-sunken);
+  --color-ds-scrim: var(--ds-scrim);
+  --color-ds-ink: var(--ds-ink);
+  --color-ds-ink-muted: var(--ds-ink-muted);
+  --color-ds-ink-faint: var(--ds-ink-faint);
+  --color-ds-line: var(--ds-line);
+  --color-ds-line-strong: var(--ds-line-strong);
+  --color-ds-primary: var(--ds-primary);
+  --color-ds-primary-hover: var(--ds-primary-hover);
+  --color-ds-primary-ink: var(--ds-primary-ink);
+  --color-ds-primary-soft: var(--ds-primary-soft);
+  --color-ds-primary-strong: var(--ds-primary-strong);
+  --color-ds-coral: var(--ds-accent-coral);
+  --color-ds-coral-ink: var(--ds-accent-coral-ink);
+  --color-ds-coral-soft: var(--ds-accent-coral-soft);
+  --color-ds-citrus: var(--ds-accent-citrus);
+  --color-ds-citrus-ink: var(--ds-accent-citrus-ink);
+  --color-ds-citrus-soft: var(--ds-accent-citrus-soft);
+  --color-ds-sky: var(--ds-accent-sky);
+  --color-ds-sky-ink: var(--ds-accent-sky-ink);
+  --color-ds-sky-soft: var(--ds-accent-sky-soft);
+  --color-ds-lavender: var(--ds-accent-lavender);
+  --color-ds-lavender-ink: var(--ds-accent-lavender-ink);
+  --color-ds-lavender-soft: var(--ds-accent-lavender-soft);
+  --color-ds-on-accent: var(--ds-on-accent);
+  --color-ds-success: var(--ds-success);
+  --color-ds-success-soft: var(--ds-success-soft);
+  --color-ds-warning: var(--ds-warning);
+  --color-ds-warning-soft: var(--ds-warning-soft);
+  --color-ds-danger: var(--ds-danger);
+  --color-ds-danger-soft: var(--ds-danger-soft);
+  --color-ds-focus: var(--ds-focus);
+
+  --radius-ds-xs: 0.25rem;
+  --radius-ds-sm: 0.5rem;
+  --radius-ds-md: 0.75rem;
+  --radius-ds-lg: 1.125rem;
+
+  --shadow-ds-1: var(--ds-shadow-1);
+  --shadow-ds-2: var(--ds-shadow-2);
+  --shadow-ds-3: var(--ds-shadow-3);
+
+  --ease-ds-standard: var(--ds-ease-standard);
+  --ease-ds-emphasized: var(--ds-ease-emphasized);
+}
+
 @theme {
-  /* --- Colour -----------------------------------------------------------
-     Deep ocean navy for the brand, golden sand for actions, safari green for
-     nature and impact, white and soft cream for the interface.
+  /* --- Legacy colour names → the new light palette ---------------------
+     Light constants (see the note at the top): they do not flip in dark. */
 
-     The ramps exist because a brand colour is never one value. Each family has
-     a light step for dark grounds, a mid for fills, and dark steps that are
-     safe to set type in — the accent colours in particular, since golden sand
-     at full strength reads at 1.9:1 on white and cannot carry a word of text.
-     Gold fills, bronze writes. The tokens keep those apart so a component
-     cannot reach for the wrong one.
-     ----------------------------------------------------------------------- */
-
-  /* Type. Dark text rather than full navy for body copy, which is easier to
-     read at length; muted grey for metadata and helper text. */
-  --color-ink: #0b0e16;
-  --color-ink-soft: #232838;
-  --color-ink-muted: #5d6474;
-  --color-ink-faint: #8d93a1;
+  /* Type: deep ink. */
+  --color-ink: #15171f;
+  --color-ink-soft: #2b2e38;
+  --color-ink-muted: #585d6b;
+  --color-ink-faint: #8a8e99;
 
   --color-paper: #ffffff;
-  --color-sand: #f7f4ee;
-  --color-sand-deep: #ebe5da;
-  --color-line: #e9e4da;
-  --color-line-strong: #d8d0c2;
+  --color-sand: #f1ede6;
+  --color-sand-deep: #e7e1d7;
+  --color-line: #e3ded5;
+  --color-line-strong: #cec7bb;
 
-  /* Acacia — the brand, now deep ocean navy. 600 is the brand colour itself;
-     300 is the light step for navy grounds. */
-  --color-acacia-50: #f7f4ee;
-  --color-acacia-100: #d8d0c2;
-  --color-acacia-300: #97a0b3;
-  --color-acacia-500: #343d52;
-  --color-acacia-600: #1a2030;
-  --color-acacia-700: #111521; /* Champagne Night surface */
-  --color-acacia-900: #07090f;
+  /* Acacia — was navy. 600 = primary actions and links (ultramarine);
+     700 = headings and dark grounds (deep ink). */
+  --color-acacia-50: #eef0fe;
+  --color-acacia-100: #dce0fd;
+  --color-acacia-300: #9da8f7;
+  --color-acacia-500: #4a5af0;
+  --color-acacia-600: #2e3fe5;
+  --color-acacia-700: #15171f;
+  --color-acacia-900: #0d0f15;
 
-  /* Clay — accents, prices and actions, now golden sand. 400 is the sand
-     itself and is a FILL; 600 and 700 are the steps that may carry text. */
-  --color-clay-50: #fbf6ec;
-  --color-clay-100: #f6ecd6;
-  --color-clay-400: #d4b07a; /* champagne */
-  --color-clay-500: #b38a52;
-  --color-clay-600: #8a6630;
-  --color-clay-700: #6b4f24;
+  /* Clay — was champagne gold. Now coral: 400 is a FILL (ink text on it);
+     600 and 700 may carry text. */
+  --color-clay-50: #fff3ef;
+  --color-clay-100: #fde0d7;
+  --color-clay-400: #f26b50;
+  --color-clay-500: #c4462c;
+  --color-clay-600: #b23a22;
+  --color-clay-700: #8e2c18;
 
-  /* Safari green — nature, positive status and impact. */
-  --color-safari-50: #eaf5ef;
-  --color-safari-100: #c9e6d6;
-  --color-safari-300: #6fb391;
-  --color-safari-500: #217a4d;
-  --color-safari-600: #1a6340;
-  --color-safari-700: #134a30;
+  /* Safari green — positive status and nature. */
+  --color-safari-50: #e4f4ea;
+  --color-safari-100: #c4e7d2;
+  --color-safari-300: #6cc497;
+  --color-safari-500: #1c7a4b;
+  --color-safari-600: #17663e;
+  --color-safari-700: #114c2e;
 
-  /* Sunset orange — adventure only, and sparingly, so it never competes with
-     the gold. Deliberately has no ramp: one value, used rarely. */
-  --color-sunset: #b38a52;
+  --color-sunset: #f26b50;
 
-  /* The palette by name, for artwork and anything that needs it literally. */
-  --color-navy: #111521;
-  --color-sand-gold: #d4b07a;
-  --color-cream: #f7f4ee;
+  /* Named palette kept for artwork that refers to it literally. */
+  --color-navy: #15171f;
+  --color-sand-gold: #f4d35e;
+  --color-cream: #f7f4ef;
+  --color-cream-deep: #ede8e0;
+  --color-navy-500: #4a5af0;
+  --color-navy-700: #15171f;
+  --color-navy-900: #0d0f15;
+  --color-gold-300: #fcf4d4;
+  --color-gold-500: #f4d35e;
+  --color-gold-600: #6e5800;
 
-  /* The package pages were written against these names before the palette
-     settled. They now resolve to the navy and gold above. */
-  --color-navy-500: #343d52;
-  --color-navy-700: #111521;
-  --color-navy-900: #07090f;
-  --color-gold-300: #ecd9ae;
-  --color-gold-500: #d4b07a;
-  --color-gold-600: #b38a52;
+  --color-success: #1c7a4b;
+  --color-warning: #9a5800;
+  --color-danger: #c2321c;
+  --color-danger-soft: #fce9e5;
 
-  --color-success: #217a4d;
-  --color-warning: #b38a52;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdf0ee;
-
-  /* --- Type -------------------------------------------------------------- */
-  /* Display: an elegant serif for headings, the "established brand" voice. */
-  --font-serif: var(--font-instrument), 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  --color-cream: #f7f4ee;
-  --color-cream-deep: #ebe5da;
-  --font-sans: var(--font-manrope), 'Manrope', -apple-system,
+  /* --- Type --------------------------------------------------------------
+     Newsreader (editorial serif) for sparing headings, Plus Jakarta Sans for
+     the interface. A compact scale: nothing shouts. */
+  --font-serif: var(--font-ds-serif), 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-sans: var(--font-ds-sans), 'Plus Jakarta Sans', -apple-system,
     BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
-  /* Display sizes carry negative tracking; body stays at normal for reading. */
-  --text-display: 4.5rem;
-  --text-display--line-height: 0.95;
-  --text-display--letter-spacing: -0.035em;
-  --text-display--font-weight: 700;
+  --text-display: 2.5rem;
+  --text-display--line-height: 1.05;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
 
-  --text-h1: 3rem;
-  --text-h1--line-height: 1.04;
-  --text-h1--letter-spacing: -0.03em;
+  --text-h1: 1.875rem;
+  --text-h1--line-height: 1.12;
+  --text-h1--letter-spacing: -0.018em;
   --text-h1--font-weight: 700;
 
-  --text-h2: 2rem;
-  --text-h2--line-height: 1.12;
-  --text-h2--letter-spacing: -0.022em;
+  --text-h2: 1.375rem;
+  --text-h2--line-height: 1.22;
+  --text-h2--letter-spacing: -0.012em;
   --text-h2--font-weight: 700;
 
-  --text-h3: 1.375rem;
-  --text-h3--line-height: 1.25;
-  --text-h3--letter-spacing: -0.015em;
+  --text-h3: 1.125rem;
+  --text-h3--line-height: 1.3;
+  --text-h3--letter-spacing: -0.008em;
   --text-h3--font-weight: 650;
 
-  /* The small all-caps label used above every major section. */
   --text-eyebrow: 0.6875rem;
   --text-eyebrow--line-height: 1;
-  --text-eyebrow--letter-spacing: 0.16em;
+  --text-eyebrow--letter-spacing: 0.12em;
   --text-eyebrow--font-weight: 600;
 
-  /* --- Form -------------------------------------------------------------- */
-  --radius-card: 1rem;
+  /* --- Form: fewer, smaller curves --------------------------------------- */
+  --radius-card: 0.75rem;
   --radius-field: 0.625rem;
   --radius-pill: 999px;
 
-  --shadow-card: 0 1px 2px rgb(14 17 19 / 0.04), 0 8px 24px -12px rgb(14 17 19 / 0.12);
-  --shadow-raised: 0 2px 4px rgb(14 17 19 / 0.05), 0 18px 40px -16px rgb(14 17 19 / 0.22);
-  --shadow-float: 0 24px 60px -20px rgb(14 17 19 / 0.28);
+  --shadow-card: 0 1px 2px rgb(21 23 31 / 0.05), 0 8px 24px -12px rgb(21 23 31 / 0.14);
+  --shadow-raised: 0 2px 4px rgb(21 23 31 / 0.05), 0 18px 40px -16px rgb(21 23 31 / 0.2);
+  --shadow-float: 0 24px 60px -20px rgb(21 23 31 / 0.26);
 
-  --ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --ease-out-soft: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* --- Base ---------------------------------------------------------------- */
@@ -164,10 +323,11 @@ body {
     overflow-x: clip;
     overscroll-behavior-x: none;
     max-width: 100vw;
-    background: var(--color-paper);
+    /* The page ground stays porcelain in both themes until each page is
+       migrated to the ds-* tokens (see the note at the top). */
+    background: var(--color-cream);
     color: var(--color-ink);
     font-family: var(--font-sans);
-    /* Instrument Serif has one weight: never fake a bold version of it. */
     font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -175,14 +335,14 @@ body {
 
   /* Visible, branded focus. Never remove it. */
   :focus-visible {
-    outline: 2px solid var(--color-acacia-600);
+    outline: 2px solid var(--ds-focus);
     outline-offset: 2px;
     border-radius: 4px;
   }
 
   ::selection {
-    background: var(--color-acacia-100);
-    color: var(--color-acacia-900);
+    background: var(--ds-primary-soft);
+    color: var(--ds-ink);
   }
 
   /* Reserve space for the mobile tab bar so nothing is trapped beneath it. */
@@ -410,46 +570,42 @@ body {
    ========================================================================== */
 
 @layer components {
+  /* Display type is compact on purpose: the navigation already says where
+     you are, so headings never need to shout. */
   .font-display {
     font-family: var(--font-serif);
-    font-weight: 400;
-    letter-spacing: -0.01em;
+    font-weight: 500;
+    letter-spacing: -0.012em;
   }
   .display-xl {
     font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(2.6rem, 7vw, 5.25rem);
-    line-height: 0.98;
+    font-weight: 500;
+    font-size: clamp(1.875rem, 4.2vw, 2.75rem);
+    line-height: 1.06;
     letter-spacing: -0.02em;
   }
   .display-lg {
     font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(2.1rem, 4.6vw, 3.5rem);
-    line-height: 1.04;
-    letter-spacing: -0.015em;
+    font-weight: 500;
+    font-size: clamp(1.625rem, 3.2vw, 2.25rem);
+    line-height: 1.1;
+    letter-spacing: -0.016em;
   }
   .display-md {
     font-family: var(--font-serif);
-    font-weight: 400;
-    font-size: clamp(1.7rem, 3vw, 2.4rem);
-    line-height: 1.1;
+    font-weight: 500;
+    font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+    line-height: 1.16;
   }
   .kicker {
     display: inline-flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.5rem;
     font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.2em;
+    font-weight: 700;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--color-clay-600);
-  }
-  .kicker::before {
-    content: '';
-    width: 1.75rem;
-    height: 1px;
-    background: var(--color-clay-400);
+    color: var(--color-acacia-600);
   }
   .card-lift {
     transition: transform 0.35s var(--ease-out-soft), box-shadow 0.35s var(--ease-out-soft);
@@ -466,12 +622,12 @@ body {
     padding: 0 1rem;
     border-radius: 999px;
     border: 1px solid var(--color-line-strong);
-    background: #fff;
+    background: var(--color-paper);
     font-size: 0.8125rem;
     font-weight: 600;
     color: var(--color-ink);
     white-space: nowrap;
-    transition: border-color 0.2s, background 0.2s, color 0.2s;
+    transition: border-color var(--ds-dur-base) var(--ds-ease-standard), background var(--ds-dur-base) var(--ds-ease-standard), color var(--ds-dur-base) var(--ds-ease-standard);
   }
   .chip:hover {
     border-color: var(--color-acacia-600);
@@ -487,7 +643,7 @@ body {
     width: 100%;
     border-radius: var(--radius-field);
     border: 1px solid var(--color-line-strong);
-    background: #fff;
+    background: var(--color-paper);
     padding: 0 0.875rem;
     font-size: 0.9375rem;
     color: var(--color-ink);
@@ -560,15 +716,15 @@ section + .band::before {
   inset: 0 0 auto 0;
   height: 1px;
   z-index: 2;
-  background: linear-gradient(90deg, transparent, rgba(203, 154, 60, 0.6) 20%, rgba(203, 154, 60, 0.6) 80%, transparent);
+  background: var(--color-line);
 }
-.band-hero { background: #07090f; }
+.band-hero { background: #15171f; }
 .band-ivory { background: var(--color-sand); }
 .band-white { background: #ffffff; }
-.band-gold { background: linear-gradient(180deg, #fbf6ec 0%, #f6ecd6 100%); }
-.band-navy { background: radial-gradient(ellipse at 15% 0%, #6b4f24 0%, #111521 55%, #07090f 100%); color: #fff; }
+.band-gold { background: #fcf4d4; }
+.band-navy { background: linear-gradient(160deg, #1d2580 0%, #15171f 70%); color: #fff; }
 .band-gaming { background: #07090f; color: #fff; overflow: hidden; }
-.band-impact { background: linear-gradient(135deg, #f6ecd6 0%, #f6ecd6 100%); overflow: hidden; }
+.band-impact { background: #fff3ef; overflow: hidden; }
 .band-kicker {
   display: flex;
   align-items: center;
@@ -589,8 +745,7 @@ section + .band::before {
 .no-scrollbar { overscroll-behavior-x: contain; touch-action: pan-x pan-y pinch-zoom; }
 
 /* Footer: the deepest navy, set apart from the page by a gold rule. */
-.site-footer { background: radial-gradient(ellipse at 85% 0%, #111521 0%, #07090f 45%, #07090f 100%); color: #e9e4da; border-top: 3px solid var(--color-clay-400); }
-.site-footer .kicker { color: var(--color-clay-400); }
+.site-footer { background: var(--ds-surface-raised); color: var(--ds-ink); border-top: 1px solid var(--ds-line); }
 /* On Gaming Hub pages the footer joins the game zone: night with a faint grid. */
 body:has(.zone) .site-footer {
   --color-clay-400: #b38a52;
@@ -615,8 +770,8 @@ body:has(.zone) .site-footer {
 
 /* Dark navy bands (homepage, Experiences): two shades alternate so each
    section reads as its own place; the gold hairline marks each change. */
-.band-dark-a { background: linear-gradient(180deg, #111521 0%, #111521 100%); }
-.band-dark-b { background: radial-gradient(ellipse at 85% 0%, #6b4f24 0%, #111521 45%, #111521 100%); }
+.band-dark-a { background: #15171f; }
+.band-dark-b { background: linear-gradient(160deg, #1d2580 0%, #15171f 60%); }
 
 /* Globe controls on phones and tablets sit beside the globe, never over the
    hero's buttons. */
@@ -805,22 +960,14 @@ body:has(.zone) .site-footer {
 /* ---------- Explore: the clean, photo-first look of the reference ----------
    Scoped to `.bnb`; Enhakkore's categories and the rest of the site are unchanged. */
 .bnb {
-  --color-acacia-700: #0b0e16;
-  --color-acacia-600: #0b0e16;
-  --color-ink: #0b0e16;
-  --color-ink-soft: #232838;
-  --color-ink-muted: #5d6474;
-  --color-line: #e9e4da;
-  --color-line-strong: #d8d0c2;
-  --color-sand: #f7f4ee;
-  --color-cream: #f7f4ee;
-  --color-clay-400: #d4b07a;
-  --color-clay-600: #8a6630;
-  color: #0b0e16;
+  --color-acacia-700: #15171f;
+  --color-ink: #15171f;
+  --color-ink-soft: #2b2e38;
+  --color-ink-muted: #585d6b;
+  color: #15171f;
 }
-.bnb .font-display { font-family: var(--font-sans); font-weight: 600; letter-spacing: -0.01em; }
-.bnb .bg-clay-400 { color: #0b0d14; }
-.bnb .chip-active { background: #111521; border-color: #111521; color: #f7f4ee; }
+.bnb .font-display { font-family: var(--font-sans); font-weight: 650; letter-spacing: -0.01em; }
+.bnb .bg-clay-400 { color: #15171f; }
 
 /* Country / city picker inside the dark gaming forms. */
 .cc-dark label { color: #fff; }
@@ -837,7 +984,7 @@ body:has(.zone) .site-footer {
 .enh-page-enter { animation: enh-page-enter 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .enh-page-leave { animation: enh-page-leave 240ms ease-out both; }
 .enh-progress { animation: enh-progress 1.1s ease-in-out infinite; }
-.enh-shimmer { background: linear-gradient(90deg, #f4efe6 25%, #ebe5da 37%, #f4efe6 63%); background-size: 400% 100%; animation: enh-shimmer 1.3s ease infinite; }
+.enh-shimmer { background: linear-gradient(90deg, var(--ds-surface-sunken) 25%, var(--ds-line) 37%, var(--ds-surface-sunken) 63%); background-size: 400% 100%; animation: enh-shimmer 1.3s ease infinite; }
 @media (prefers-reduced-motion: reduce) {
   .enh-page-enter, .enh-page-leave, .enh-shimmer { animation: none; }
 }
@@ -852,29 +999,9 @@ body:has(.zone) .site-footer {
    .admin-theme those tokens take the Experiences palette, so every admin page
    follows without being rewritten. */
 .admin-theme {
-  --color-acacia-50: #fbf6ec;
-  --color-acacia-100: #f6ecd6;
-  --color-acacia-300: #ecd9ae;
-  --color-acacia-500: #b38a52;
-  --color-acacia-600: #111521;
-  --color-acacia-700: #0b0e16;
-  --color-acacia-900: #07090f;
-  --color-clay-50: #fbf6ec;
-  --color-clay-100: #f6ecd6;
-  --color-clay-400: #d4b07a;
-  --color-clay-500: #b38a52;
-  --color-clay-600: #8a6630;
-  --color-clay-700: #6b4f24;
-  --color-ink: #0b0e16;
-  --color-ink-soft: #232838;
-  --color-ink-muted: #5d6474;
-  --color-ink-faint: #8d93a1;
-  --color-line: #e9e4da;
-  --color-line-strong: #d8d0c2;
-  --color-sand: #f7f4ee;
-  --color-sand-deep: #ebe5da;
-  --color-cream: #f7f4ee;
-  --color-cream-deep: #ebe5da;
+  /* The control centre: ink for actions, porcelain grounds; same accents as the site. */
+  --color-acacia-600: #15171f;
+  --color-acacia-700: #15171f;
   font-family: var(--font-sans);
 }
 .admin-theme .font-display {
@@ -883,7 +1010,7 @@ body:has(.zone) .site-footer {
   letter-spacing: -0.02em;
 }
 .admin-theme .field:focus {
-  outline-color: #0b0e16;
+  outline-color: var(--ds-focus);
 }
 
 /* R27: full-bleed hero bands (edge to edge like a banner, no box). The inner

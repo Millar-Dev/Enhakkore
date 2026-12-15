@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Manrope } from 'next/font/google';
+import { fontVariables } from './fonts';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
@@ -10,6 +10,7 @@ import { PushSync } from '@/components/site/PushSync';
 import { ApiWarmup } from '@/components/site/ApiWarmup';
 import { PageTransition } from '@/components/site/PageTransition';
 import { BrandIntro } from '@/components/site/BrandIntro';
+import { ThemeScript } from '@/components/site/ThemeScript';
 import { KeyboardSafe } from '@/components/site/KeyboardSafe';
 import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
@@ -17,21 +18,7 @@ import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
 import './globals.css';
 
-/** Champagne Night type: Manrope for the interface, Instrument Serif for titles. */
-const manrope = Manrope({
-  subsets: ['latin'],
-  variable: '--font-manrope',
-  display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
-});
-
-const instrument = Instrument_Serif({
-  subsets: ['latin'],
-  variable: '--font-instrument',
-  display: 'swap',
-  weight: '400',
-  style: ['normal', 'italic'],
-});
+/** Website type: see ./fonts.ts. */
 
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
 export async function generateMetadata(): Promise<Metadata> {
@@ -53,7 +40,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#111521',
+  themeColor: '#f7f4ef',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -63,9 +50,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrument.variable}`}>
+    <html lang="en" suppressHydrationWarning className={fontVariables}>
       <body>
-        {/* First, so it covers the page from the very first paint. */}
+        {/* First, so the theme and the intro are set from the very first paint. */}
+        <ThemeScript />
         <BrandIntro />
         {/* Keyboard users reach the content without walking the whole nav. */}
         <a

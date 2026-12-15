@@ -5,9 +5,8 @@ import { Header } from '@/components/site/Header';
 import { FloatingWhatsApp } from '@/components/site/FloatingWhatsApp';
 import { NiaLauncher } from '@/components/nia/NiaLauncher';
 import { getSite, waHref, waNumbers } from '@/lib/site';
+import { brandOverride } from '@/lib/brandOverride';
 import { MobileTabBar, MobileTabBarSpacer } from './MobileTabBar';
-
-const HEX = /^#[0-9a-f]{6}$/i;
 
 /**
  * Wrapper for every public page: announcement banner, header, footer and the
@@ -32,10 +31,8 @@ export async function PublicShell({
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
   const top = banners.filter((banner) => banner.placement === 'SITE_TOP').slice(0, 1);
-  const overrides = [
-    HEX.test(settings.brand.primaryColor) ? `--color-acacia-600:${settings.brand.primaryColor};` : '',
-    HEX.test(settings.brand.accentColor) ? `--color-clay-400:${settings.brand.accentColor};` : '',
-  ].join('');
+  // Admin brand colours: legacy tokens only, and only when they keep AA contrast (see brandOverride).
+  const overrides = brandOverride(settings.brand.primaryColor, settings.brand.accentColor).css;
 
   return (
     <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-white">
