@@ -10,6 +10,11 @@ import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
+import { appearsTo, viewerGroup } from '../services/ageSafety';
+import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { locationShown } from '../services/social';
+import { env } from '../env';
+import { ANONYMOUS_AUTHOR } from './groupChats';
 
 export const conversationsRouter = Router();
 
@@ -45,7 +50,8 @@ async function authorize(
   const isEnhakkoreTrip = departure.trip.organizer.slug === 'enhakkore';
   const isOrganizer =
     viewer.id === organizerUserId || (isEnhakkoreTrip && hasPermission(viewer.permissions ?? [], 'trips.edit'));
-  const isMember = conversation.members.some((member) => member.userId === viewer.id);
+  // A seat that was left or removed (safety filter, organiser) is not a membership: no reading, no posting.
+  const isMember = conversation.members.some((member) => member.userId === viewer.id && !member.leftAt && !member.bannedAt);
   const isAdmin = viewer.role === 'ADMIN' || hasPermission(viewer.permissions ?? [], 'trips.view');
 
   if (!isMember && !isOrganizer && !isAdmin) {
@@ -55,7 +61,59 @@ async function authorize(
   }
 
   const canModerate = isOrganizer || viewer.role === 'ADMIN' || hasPermission(viewer.permissions ?? [], 'trips.edit');
-  return { conversation: { ...conversation, departure }, isOrganizer, isMember, isAdmin, canModerate, organizerUserId, readOnly: isReadOnly({ archivedAt: conversation.archivedAt, departure }) };
+  // Current participants only: people who left or were removed are not listed or notified.
+  const members = conversation.members.filter((member) => !member.leftAt && !member.bannedAt);
+  return { conversation: { ...conversation, departure, members }, isOrganizer, isMember, isAdmin, canModerate, organizerUserId, readOnly: isReadOnly({ archivedAt: conversation.archivedAt, departure }) };
+}
+
+type ChatUser = { id: string; name: string; avatarUrl?: string | null; role?: string | null; dateOfBirth?: Date | null };
+
+/**
+ * Age safety (docs/nearby/AGE_SAFETY_POLICY.md): who a viewer sees by name in a trip group, by the same rule
+ * as other mixed-age chats (routes/groupChats.ts chatVisibility). The organiser and Enhakkore's team see
+ * everyone; a traveller sees members appearsTo() allows (their own category), themselves, the organiser and
+ * Enhakkore's team accounts. Everyone else is "Member", with no id, picture, username or country.
+ */
+async function tripVisibility(viewerId: string, ctx: { isOrganizer: boolean; isAdmin: boolean; canModerate: boolean; organizerUserId: string }) {
+  const seesAll = ctx.isOrganizer || ctx.isAdmin || ctx.canModerate;
+  const group = seesAll ? null : await viewerGroup(viewerId);
+  const shows = (user: ChatUser) =>
+    seesAll || user.id === viewerId || user.id === ctx.organizerUserId || user.role === 'ADMIN' || user.role === 'STAFF' || appearsTo(group!, user.dateOfBirth ?? null);
+  return { seesAll, shows };
+}
+
+/** A message as this viewer may see it: the author by name, or the label that links to nobody. */
+function messageFor(message: { author: ChatUser } & Record<string, unknown>, organizerUserId: string, shows: (user: ChatUser) => boolean) {
+  const dto = toMessage(message, organizerUserId);
+  return shows(message.author) ? dto : { ...dto, author: { ...ANONYMOUS_AUTHOR, isOrganizer: false } };
+}
+
+/**
+ * The members list as this viewer may see it. Named members show their country only when their location
+ * setting allows members to see it (the organiser and team included); hidden profiles are anonymised for
+ * ordinary travellers, as in other group chats. Anonymous entries carry a placeholder id, never theirs.
+ */
+function membersFor(
+  members: { userId: string; role: string; joinedAt: Date; user: ChatUser & { country?: string | null; profileFields?: string | null; profileVisibility?: string | null } }[],
+  viewerId: string,
+  vis: { seesAll: boolean; shows: (user: ChatUser) => boolean },
+  organizerUserId: string,
+) {
+  return members.map((member, index) => {
+    const user = member.user;
+    const self = user.id === viewerId;
+    const anonymous = !vis.shows(user) || (!vis.seesAll && !self && user.id !== organizerUserId && user.profileVisibility === 'HIDDEN');
+    if (anonymous) return { id: `hidden-${index}`, name: ANONYMOUS_AUTHOR.name, avatarUrl: null, country: null, role: 'TRAVELER' as const, joinedAt: member.joinedAt.toISOString(), anonymous: true };
+    const dto = toConversationMember(member);
+    return { ...dto, country: self || locationShown(user) ? dto.country : null };
+  });
+}
+
+/** Attachments only from Enhakkore's own storage, over https (plain http only for the API's own host outside production). */
+function ownAttachment(url: string, host: string | undefined) {
+  if (!uploadedFile(url, host)) return false;
+  const parsed = new URL(url);
+  return parsed.protocol === 'https:' || (!env.isProduction && parsed.host === host);
 }
 
 /** Booking states that keep a traveller in a trip group (the chat row is only added once a booking is confirmed). */
@@ -97,7 +155,8 @@ conversationsRouter.get(
     const viewer = req.auth!;
 
     const memberships = await prisma.conversationMember.findMany({
-      where: { userId: viewer.id, conversation: { tripDateId: { not: null } } },
+      // Seats that were left or removed are not memberships (the group is no longer theirs to open).
+      where: { userId: viewer.id, leftAt: null, bannedAt: null, conversation: { tripDateId: { not: null } } },
       include: {
         conversation: {
           include: {
@@ -119,6 +178,13 @@ conversationsRouter.get(
         const { conversation } = membership;
         const departure = conversation.departure!;
         const trip = departure.trip;
+        const organizerUserId = trip.organizer.userId;
+        const vis = await tripVisibility(viewer.id, {
+          isOrganizer: viewer.id === organizerUserId || (trip.organizer.slug === 'enhakkore' && hasPermission(viewer.permissions ?? [], 'trips.edit')),
+          isAdmin: viewer.role === 'ADMIN' || hasPermission(viewer.permissions ?? [], 'trips.view'),
+          canModerate: hasPermission(viewer.permissions ?? [], 'trips.edit'),
+          organizerUserId,
+        });
         const unreadCount = await prisma.message.count({
           where: {
             conversationId: conversation.id,
@@ -136,9 +202,7 @@ conversationsRouter.get(
           heroImage: trip.heroImage,
           memberCount: conversation._count.members,
           unreadCount,
-          lastMessage: conversation.messages[0]
-            ? toMessage(conversation.messages[0], trip.organizer.userId)
-            : null,
+          lastMessage: conversation.messages[0] ? messageFor(conversation.messages[0], organizerUserId, vis.shows) : null,
         };
       }),
     );
@@ -164,6 +228,7 @@ conversationsRouter.get(
     );
 
     const trip = conversation.departure.trip;
+    const vis = await tripVisibility(viewer.id, { isOrganizer, isAdmin, canModerate, organizerUserId });
     const [pinned, documents] = await Promise.all([
       prisma.message.findMany({
         where: { conversationId: conversation.id, pinned: true },
@@ -188,9 +253,9 @@ conversationsRouter.get(
       memberCount: conversation.members.length,
       unreadCount: 0,
       lastMessage: null,
-      members: conversation.members.map(toConversationMember),
-      pinned: pinned.map((message) => toMessage(message, organizerUserId)),
-      documents: documents.map((message) => toMessage(message, organizerUserId)),
+      members: membersFor(conversation.members, viewer.id, vis, organizerUserId),
+      pinned: pinned.map((message) => messageFor(message, organizerUserId, vis.shows)),
+      documents: documents.map((message) => messageFor(message, organizerUserId, vis.shows)),
       trip: {
         title: trip.title,
         summary: trip.summary,
@@ -220,7 +285,8 @@ conversationsRouter.get(
   '/:id/messages',
   route(async (req, res) => {
     const viewer = req.auth!;
-    const { conversation, organizerUserId } = await authorize(req.params.id, viewer);
+    const { conversation, organizerUserId, isOrganizer, isAdmin, canModerate } = await authorize(req.params.id, viewer);
+    const vis = await tripVisibility(viewer.id, { isOrganizer, isAdmin, canModerate, organizerUserId });
 
     const page = await messagePage(conversation.id, req.query);
 
@@ -243,7 +309,7 @@ conversationsRouter.get(
     });
 
     res.json({
-      items: messages.map((message) => toMessage(message, organizerUserId)),
+      items: messages.map((message) => messageFor(message, organizerUserId, vis.shows)),
       hasMore,
     });
   }),
@@ -262,7 +328,7 @@ conversationsRouter.post(
   route(async (req, res) => {
     const viewer = req.auth!;
     const input = postSchema.parse(req.body);
-    const { conversation, isOrganizer, isMember, organizerUserId, readOnly } = await authorize(req.params.id, viewer);
+    const { conversation, isOrganizer, isMember, canModerate, organizerUserId, readOnly } = await authorize(req.params.id, viewer);
 
     if (!isMember && !isOrganizer) {
       throw ApiError.forbidden('Only travellers on this departure can post here.');
@@ -278,6 +344,27 @@ conversationsRouter.post(
     if (input.clientId) {
       const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
       if (already && already.userId === viewer.id) return res.status(200).json({ ...toMessage(already, organizerUserId), clientId: already.clientId, replayed: true });
+    }
+    // The same safety checks as community and event chats (routes/groupChats.ts).
+    if (input.attachments.some((url) => !ownAttachment(url, req.get('host')))) {
+      throw ApiError.badRequest('Send photos and files from your device. Pictures and files from other websites are not allowed in chats.');
+    }
+    // No outside links from travellers (scams, malware, adult sites). The organiser and the team can still share them.
+    if (!isOrganizer && !canModerate && outsideLink(input.body)) {
+      throw new ApiError(422, 'Links to other websites are not allowed in trip groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
+    }
+    // Sexual content is never delivered: the group gets a notice that names nobody, the sender a warning, and
+    // three strikes in 30 days remove them from the group (services/safety.ts). Who it was stays in the
+    // moderation history (the strike and the notice's own record), never in the chat.
+    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
+    if (caught) {
+      const notice = await prisma.message.create({
+        data: { conversationId: conversation.id, userId: viewer.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed on Enhakkore.', moderatedAt: new Date(), moderationReason: caught },
+        include: { author: true },
+      });
+      broadcastMessage(conversation.id, toMessage(notice, organizerUserId), { author: notice.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
+      const count = await strike({ userId: viewer.id, conversationId: conversation.id, reason: caught, title: conversation.title ?? 'Trip group', link: `/account/groups/${conversation.id}` });
+      throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this group.' : '.'}`, 'sexual_content');
     }
 
     const message = await prisma.message.create({
@@ -298,7 +385,11 @@ conversationsRouter.post(
     });
 
     const dto = { ...toMessage(message, organizerUserId), clientId: message.clientId };
-    broadcastMessage(conversation.id, dto);
+    // Live copies: a viewer who may not see the author by name gets the label that links to nobody. The
+    // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes.
+    const namedToAll = message.userId === organizerUserId || message.author.role === 'ADMIN' || message.author.role === 'STAFF';
+    if (namedToAll) broadcastMessage(conversation.id, dto);
+    else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
     res.status(201).json(dto);
 
     // After the reply: notifications never hold up the sender.
@@ -316,7 +407,8 @@ conversationsRouter.post(
       });
     } else {
       // A chat notice for members who have not opened the group since it was last quiet,
-      // and only one unread notice per group — never one per message.
+      // and only one unread notice per group — never one per message. Age safety: it names nobody
+      // (no author name or picture), for every recipient.
       const recipients = conversation.members.filter((member) => member.userId !== viewer.id && !member.muted).map((member) => member.userId);
       const link = `/account/groups/${conversation.id}`;
       const alreadyNotified = new Set(
@@ -324,7 +416,7 @@ conversationsRouter.post(
       );
       await notifyMany(
         recipients.filter((userId) => !alreadyNotified.has(userId)),
-        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: `${message.author.name.split(' ')[0]}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: message.author.avatarUrl ?? null } },
+        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: input.body.slice(0, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
       );
     }
     })().catch((error) => console.error('[trip group] notify failed', error));

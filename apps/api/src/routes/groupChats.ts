@@ -96,7 +96,7 @@ async function chatVisibility(subjectType: string, subjectId: string, info: Acce
 }
 
 /** A message author the viewer may not see by name: a label that links to nobody. */
-const ANONYMOUS_AUTHOR = { id: '', name: 'Member', avatarUrl: null, role: 'TRAVELER', anonymous: true } as const;
+export const ANONYMOUS_AUTHOR = { id: '', name: 'Member', avatarUrl: null, role: 'TRAVELER', anonymous: true } as const;
 
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
   const info = await accessOf(subjectType, subjectId, viewer);
