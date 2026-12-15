@@ -6,7 +6,7 @@ import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { pickedDay, placeZone } from '../lib/localDays';
-import { useMemberZone } from '../lib/memberZone';
+import { memberZone, useMemberZone, zoneCacheKey, zoneDependent } from '../lib/memberZone';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
@@ -26,21 +26,42 @@ export const explorePublic = Router();
  * appears within about a minute (see the full-list cache below). Off in tests, which publish and read straight away.
  */
 const SHARED_TTL = 20_000;
-const shared = new Map<string, { at: number; body: unknown }>();
+const shared = new Map<string, { at: number; body?: unknown; zoned?: boolean }>();
+/** Off in tests (they publish and read straight away), unless a test switches it on to check the cache itself. */
+const sharedCacheOff = () => (process.env.NODE_ENV === 'test' || !!process.env.VITEST) && process.env.EXPLORE_SHARED_CACHE !== 'on';
+/** Test hook: forget every cached answer. */
+export const clearExploreShared = () => shared.clear();
 explorePublic.use(['/xp/explore', '/xp/showcase'], (req, res, next) => {
-  if (req.method !== 'GET' || process.env.NODE_ENV === 'test' || process.env.VITEST) return next();
+  if (req.method !== 'GET' || sharedCacheOff()) return next();
   const key = req.originalUrl;
-  const hit = shared.get(key);
-  if (hit && Date.now() - hit.at < SHARED_TTL) { res.json(hit.body); return; }
-  const send = res.json.bind(res);
-  res.json = (body: unknown) => {
-    if (res.statusCode === 200) {
-      if (shared.size > 500) shared.clear();
-      shared.set(key, { at: Date.now(), body });
+  const fresh = (entry?: { at: number }) => !!entry && Date.now() - entry.at < SHARED_TTL;
+  // An answer that depends on the zone (a picked day) is kept per zone: the URL
+  // alone would hand one visitor's day to a visitor in another zone.
+  const zoneKey = async () => zoneCacheKey(key, await memberZone(req));
+  void (async () => {
+    const hit = shared.get(key);
+    if (fresh(hit)) {
+      if (!hit!.zoned) { res.json(hit!.body); return; }
+      zoneDependent(res);
+      const zoned = shared.get(await zoneKey());
+      if (fresh(zoned)) { res.json(zoned!.body); return; }
     }
-    return send(body);
-  };
-  next();
+    const send = res.json.bind(res);
+    res.json = (body: unknown) => {
+      if (res.statusCode === 200) {
+        if (shared.size > 500) shared.clear();
+        const zoned = /x-time-zone/i.test(String(res.getHeader('Vary') ?? ''));
+        if (!zoned) shared.set(key, { at: Date.now(), body });
+        else {
+          shared.set(key, { at: Date.now(), zoned: true });
+          // memberZone is resolved once per request, so this is already known.
+          void zoneKey().then((k) => shared.set(k, { at: Date.now(), body }));
+        }
+      }
+      return send(body);
+    };
+    next();
+  })().catch(next);
 });
 
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 80) : undefined);
