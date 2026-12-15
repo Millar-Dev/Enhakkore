@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { recurringStarts, slugify } from '@enhakkore/shared';
+import { recurringStarts, slugify, zonedDate } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
-import { placeZone } from '../lib/localDays';
+import { placeZone, venueWhen } from '../lib/localDays';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
@@ -433,7 +433,7 @@ hostRouter.patch(
       where: { id: session.id },
       data: input.cancel ? { status: 'CANCELLED', notice: input.notice ?? 'Cancelled by the organiser.' } : { status: 'CHANGED', ...(input.startsAt ? { startsAt: new Date(input.startsAt) } : {}), ...(input.meetingPoint ? { meetingPoint: input.meetingPoint } : {}), notice: input.notice ?? null },
     });
-    const day = session.startsAt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' });
+    const day = venueWhen(session.startsAt, activity.timezone, 'weekday');
     await notifyMany(await audience(activity.id, session.id), {
       type: 'EVENT_CHANGE',
       title: input.cancel ? `${activity.title}: ${day} is cancelled` : `${activity.title}: ${day} has changed`,
@@ -469,10 +469,12 @@ hostRouter.get(
     ]);
     const sees = await rosterFilter(req.auth!.id, await activityIsMixedAge(activity));
     const esc = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    // Every time and day in the file is read in the activity's own zone, with its label on session times.
+    const zone = activity.timezone;
     const rows = [
       ['Type', 'Name', 'Username', 'Session', 'Status', 'Attended', 'Joined'],
-      ...participants.filter((p) => sees(p.user)).map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', p.createdAt.toISOString().slice(0, 10)]),
-      ...registrations.filter((r) => sees(r.user)).map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', r.session.startsAt.toLocaleString('en-GB', { timeZone: activity.timezone || 'Africa/Dar_es_Salaam', dateStyle: 'medium', timeStyle: 'short' }), r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', r.createdAt.toISOString().slice(0, 10)]),
+      ...participants.filter((p) => sees(p.user)).map((p) => ['Participant', p.user.name, p.user.username ? `@${p.user.username}` : '', '', p.status, '', zonedDate(p.createdAt, zone)]),
+      ...registrations.filter((r) => sees(r.user)).map((r) => ['Session', r.user.name, r.user.username ? `@${r.user.username}` : '', `${venueWhen(r.session.startsAt, zone, 'date')}, ${venueWhen(r.session.startsAt, zone, 'time')}`, r.session.status === 'CANCELLED' ? 'SESSION CANCELLED' : r.status, r.attended ? 'Yes' : '', zonedDate(r.createdAt, zone)]),
     ];
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${activity.slug}-participants.csv"`);

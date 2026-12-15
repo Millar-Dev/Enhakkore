@@ -7,7 +7,7 @@
  * long on daylight-saving days. Member-facing filters read picked days in the
  * member's zone (memberZone); things that happen somewhere use the place zone.
  */
-import { DEFAULT_TIMEZONE, dayStartIn, isPlainDate, nextDayStartIn, parseTimeZone, resolveTimeZone } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, dayStartIn, formatWhen, isPlainDate, nextDayStartIn, parseTimeZone, resolveTimeZone } from '@enhakkore/shared';
 import { ApiError } from './http';
 
 /** Exactly a day as YYYY-MM-DD (a date input's value), nothing before or after it. */
@@ -50,4 +50,23 @@ export function pickedRange(from: string | undefined | null, to: string | undefi
 export function placeZone(own?: string | null, city?: string | null, country?: string | null): string {
   const countryZone = parseTimeZone(country);
   return resolveTimeZone(own, city, countryZone === 'UTC' ? null : countryZone, DEFAULT_TIMEZONE);
+}
+
+/**
+ * A time for notification and push texts about something that happens at a
+ * place: the venue's clock with its zone label ("Sat 19 Dec, 19:00 GMT+3").
+ * One text goes to many members, so it never assumes the reader's zone.
+ */
+export function venueWhen(at: Date, zone: string | null | undefined, style: 'datetime' | 'time' | 'weekday' | 'date' = 'datetime'): string {
+  return formatWhen(at, { venueTz: resolveTimeZone(zone), style, showViewerTime: false });
+}
+
+/** A time for one member's own text (a reminder, a personal record): their zone, with its label. */
+export function memberWhen(at: Date, zone: string | null | undefined, style: 'datetime' | 'time' = 'datetime'): string {
+  return formatWhen(at, { viewerTz: resolveTimeZone(zone), style, showZone: true });
+}
+
+/** A date-only value (departure, birthday, deal day) as its calendar date — never shifted through a zone. */
+export function plainDay(value: Date): string {
+  return value.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }

@@ -5,6 +5,7 @@ import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } fr
 import { actionLimiter } from '../middleware/rateLimits';
 import { z } from 'zod';
 import { COUNTRIES, slugify } from '@enhakkore/shared';
+import { placeZone, venueWhen } from '../lib/localDays';
 import { env } from '../env';
 import { randomToken, sha256 } from '../lib/crypto';
 import { ApiError, route } from '../lib/http';
@@ -323,6 +324,12 @@ groupsMember.get(
   }),
 );
 
+/** The zone a group's sessions are read in: its city's, else its country's, else Dar es Salaam. */
+async function groupZone(communityId: string) {
+  const row = await prisma.community.findUnique({ where: { id: communityId }, select: { city: { select: { timezone: true } }, country: { select: { timezone: true } } } });
+  return placeZone(null, row?.city?.timezone, row?.country?.timezone);
+}
+
 groupsMember.post(
   '/:slug/sessions',
   requireAuth,
@@ -339,7 +346,7 @@ groupsMember.post(
     await notifyMany(members.map((row) => row.userId), {
       type: group.kind === 'STUDY_GROUP' ? 'STUDY_GROUP' : 'COMMUNITY_ANNOUNCEMENT',
       title: `New session · ${group.name}`,
-      body: `${session.title} — ${session.startsAt.toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`,
+      body: `${session.title} — ${venueWhen(session.startsAt, await groupZone(group.id))}`,
       link: `/experiences/communities/${group.slug}#sessions`,
     });
     res.status(201).json({ id: session.id });

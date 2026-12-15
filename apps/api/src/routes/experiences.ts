@@ -20,7 +20,7 @@ import {
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
-import { isPlainDay, pickedDay } from '../lib/localDays';
+import { isPlainDay, pickedDay, venueWhen } from '../lib/localDays';
 import { useMemberZone } from '../lib/memberZone';
 import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
@@ -774,7 +774,7 @@ experiencesMember.post(
       userId: req.auth!.id,
       type: 'REGISTRATION_CONFIRMED',
       title: `You are registered: ${session.activity.title}`,
-      body: `Session on ${session.startsAt.toISOString().slice(0, 10)}.`,
+      body: `Session on ${venueWhen(session.startsAt, session.activity.timezone)}.`,
       link: `/activities/${session.activity.slug}`,
     });
     res.status(201).json({ registered: true, id: result.id });

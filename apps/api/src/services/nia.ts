@@ -3,6 +3,7 @@ import { ACTIVITY_PUBLIC_STATUSES, EVENT_PUBLIC_STATUSES } from '@enhakkore/shar
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { plainDay, venueWhen } from '../lib/localDays';
 import { ENHAKKORE_ORGANIZER_SLUG } from './resources/hooks';
 import { expandQuery, scoreText } from './semantic';
 
@@ -91,7 +92,8 @@ export async function memberRecords(userId: string) {
     prisma.enquiry.findMany({ where: { userId, type: { in: ['ROOM', 'TABLE', 'VENUE', 'PLACE'] }, status: { notIn: ['SPAM'] } }, orderBy: { createdAt: 'desc' }, take: 5 }),
     prisma.pass.count({ where: { userId, status: 'VALID' } }),
   ]);
-  const day = (value: Date | null) => (value ? value.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Dar_es_Salaam' }) : 'date to be confirmed');
+  // Departure and reservation dates are calendar dates (stored at 00:00 or 12:00 UTC): never shifted through a zone.
+  const day = (value: Date | null) => (value ? plainDay(value) : 'date to be confirmed');
   return {
     pendingRequests: requests,
     trips: trips.map((b) => ({ reference: b.reference, trip: b.trip.title, starts: day(b.departure.startDate), status: b.status === 'CONFIRMED' ? 'Confirmed' : 'Accepted, awaiting payment', outstanding: Math.max(0, b.totalAmount - b.amountPaid), currency: b.currency })),
@@ -129,7 +131,7 @@ export async function searchPlatform(query: string, categories: string[], limit 
   for (const p of places) add({ type: 'Place', id: p.id, title: p.name, subtitle: [p.city?.name, p.summary].filter(Boolean).join(' · ') || null, link: `/experiences/places/${p.slug}`, image: p.coverImage, action: { kind: 'SAVE', itemType: 'PLACE', itemId: p.id, label: 'Save to wishlist' } }, `${p.name} ${p.summary ?? ''}`);
   for (const e of experiences) add({ type: 'Experience', id: e.id, title: e.title, subtitle: e.summary ?? null, link: `/experiences/${e.slug}`, image: e.coverImage, action: { kind: 'SAVE', itemType: 'EXPERIENCE', itemId: e.id, label: 'Save to wishlist' } }, `${e.title} ${e.summary ?? ''}`);
   for (const t of trips) add({ type: 'Trip', id: t.id, title: t.title, subtitle: t.summary ?? null, link: `/travel/${t.slug}`, image: t.heroImage, action: null }, `${t.title} ${t.summary ?? ''}`);
-  for (const e of events) add({ type: 'Event', id: e.id, title: e.title, subtitle: e.startsAt ? e.startsAt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Dar_es_Salaam' }) : null, link: `/events/${e.slug}`, image: e.poster, action: { kind: 'SAVE', itemType: 'EVENT', itemId: e.id, label: 'Save to wishlist' } }, `${e.title} ${e.summary ?? ''}`);
+  for (const e of events) add({ type: 'Event', id: e.id, title: e.title, subtitle: e.startsAt ? venueWhen(e.startsAt, e.timezone, 'date') : null, link: `/events/${e.slug}`, image: e.poster, action: { kind: 'SAVE', itemType: 'EVENT', itemId: e.id, label: 'Save to wishlist' } }, `${e.title} ${e.summary ?? ''}`);
   for (const a of activities) add({ type: 'Activity', id: a.id, title: a.title, subtitle: a.summary ?? null, link: `/activities/${a.slug}`, image: a.coverImage, action: { kind: 'SAVE', itemType: 'ACTIVITY', itemId: a.id, label: 'Save to wishlist' } }, `${a.title} ${a.summary ?? ''}`);
   for (const c of communities) {
     const isPrivate = c.accessType === 'PRIVATE';
@@ -146,7 +148,7 @@ export async function searchPlatform(query: string, categories: string[], limit 
       `${c.name} ${c.subject ?? ''} ${c.topic ?? ''} ${c.course ?? ''} ${c.tags} ${c.summary ?? ''}`,
     );
   }
-  for (const t of tournaments) add({ type: 'Tournament', id: t.id, title: t.title, subtitle: [t.game?.name, t.startsAt?.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' })].filter(Boolean).join(' · '), link: `/experiences/gaming/${t.slug}`, image: t.coverImage, action: null }, `${t.title} ${t.game?.name ?? ''} ${t.summary ?? ''}`);
+  for (const t of tournaments) add({ type: 'Tournament', id: t.id, title: t.title, subtitle: [t.game?.name, t.startsAt ? venueWhen(t.startsAt, t.timezone, 'weekday') : null].filter(Boolean).join(' · '), link: `/experiences/gaming/${t.slug}`, image: t.coverImage, action: null }, `${t.title} ${t.game?.name ?? ''} ${t.summary ?? ''}`);
   for (const s of sessions) add({ type: 'Gaming session', id: s.id, title: s.title, subtitle: `${s.game} · ${s.platform}`, link: `/experiences/gaming/sessions/${s.slug}`, image: null, action: null }, `${s.title} ${s.game}`);
   return scored
     .sort((a, b) => b.score - a.score)

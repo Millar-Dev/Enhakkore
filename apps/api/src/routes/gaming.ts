@@ -25,6 +25,7 @@ import { recordActivity } from '../services/activity';
 import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
+import { venueWhen } from '../lib/localDays';
 import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
 import { INVITE_REFUSED, type AgeGroup, type ViewerGroup, ageGroup, appearsTo, assertSpaceAdmits, spaceAdmits, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
 
@@ -201,7 +202,7 @@ gamingMember.patch(
     const updated = await prisma.tournament.update({ where: { id: tournament.id }, data: input });
     if (input.status === 'CANCELLED' || input.startsAt) {
       const entrants = await entrantIds(tournament.id);
-      await notifyMany(entrants, { type: 'TOURNAMENT_UPDATE', title: input.status === 'CANCELLED' ? `Cancelled: ${tournament.title}` : `New time: ${tournament.title}`, body: input.status === 'CANCELLED' ? 'The organiser cancelled this tournament.' : `Now starts ${updated.startsAt?.toLocaleString('en-GB', { timeZone: 'Africa/Dar_es_Salaam' })} (EAT).`, link: `/experiences/gaming/${tournament.slug}` });
+      await notifyMany(entrants, { type: 'TOURNAMENT_UPDATE', title: input.status === 'CANCELLED' ? `Cancelled: ${tournament.title}` : `New time: ${tournament.title}`, body: input.status === 'CANCELLED' ? 'The organiser cancelled this tournament.' : (updated.startsAt ? `Now starts ${venueWhen(updated.startsAt, updated.timezone)}.` : 'The start time is being rescheduled.'), link: `/experiences/gaming/${tournament.slug}` });
     }
     res.json({ ok: true });
   }),

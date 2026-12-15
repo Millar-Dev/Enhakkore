@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENTRY_STATUSES, SESSION_STATUSES, addLocalDays, localToUtc } from '@enhakkore/shared';
+import { venueWhen } from '../../lib/localDays';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
@@ -114,7 +115,7 @@ ccExperiencesRouter.patch(
         {
           type: 'EVENT_CHANGE',
           title: `${session.status === 'CANCELLED' ? 'Cancelled' : 'Changed'}: ${before.activity.title}`,
-          body: session.notice ?? `The session on ${session.startsAt.toISOString().slice(0, 10)} was ${session.status === 'CANCELLED' ? 'cancelled' : 'changed'}.`,
+          body: session.notice ?? `The session on ${venueWhen(session.startsAt, zone)} was ${session.status === 'CANCELLED' ? 'cancelled' : 'changed'}.`,
           link: `/activities/${before.activity.slug}`,
         },
       );
