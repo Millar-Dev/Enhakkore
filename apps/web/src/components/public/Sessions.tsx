@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { formatInZone } from '@enhakkore/shared';
+import { resolveTimeZone, timeZoneDisplayName } from '@enhakkore/shared';
+import { venueText } from '@/lib/venueTime';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
@@ -29,12 +30,13 @@ export function Sessions({ slug }: { slug: string }) {
     if (status !== 'loading') void load();
   }, [status, load]);
   if (!data || (data.upcoming.length === 0 && data.past.length === 0)) return null;
-  const when = (value: string) => formatInZone(value, data.timezone, 'full');
+  // The venue's clock with its zone label, as on the page header and in the Android app.
+  const when = (value: string) => venueText(value, data.timezone, 'full');
 
   return (
     <div>
       <p className="font-display text-2xl text-acacia-700">Sessions</p>
-      <p className="mt-1 text-sm text-ink-muted">Each session has its own list — register for the ones you will come to. Times are local ({data.timezone.replace('_', ' ')}).</p>
+      <p className="mt-1 text-sm text-ink-muted">Each session has its own list — register for the ones you will come to. Times are at the venue ({timeZoneDisplayName(resolveTimeZone(data.timezone))}).</p>
       <ul className="mt-4 space-y-3">
         {data.upcoming.map((session) => (
           <li key={session.id} className="rounded-xl border border-line bg-white p-4">
