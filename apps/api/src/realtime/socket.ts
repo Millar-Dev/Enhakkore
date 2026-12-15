@@ -22,7 +22,7 @@ export const MAX_SOCKETS_PER_USER = 20;
 /** Per-socket session re-check, keyed by socket id. Kept off socket.data so the token never leaves this process. */
 const sessionChecks = new Map<string, () => Promise<void>>();
 /** Per-socket live viewer (permissions as of now), keyed by socket id, for the access checks on conversation:join. */
-const viewers = new Map<string, () => Promise<AuthUser | null>>();
+const liveViewers = new Map<string, () => Promise<AuthUser | null>>();
 
 /**
  * Realtime layer for trip group chat.
@@ -120,12 +120,12 @@ function armSessionCheck(socket: Socket, token: string) {
     timer.unref();
   };
   sessionChecks.set(socket.id, check);
-  viewers.set(socket.id, () => resolveUser(token));
+  liveViewers.set(socket.id, () => resolveUser(token));
   schedule();
   socket.on('disconnect', () => {
     if (timer) clearTimeout(timer);
     sessionChecks.delete(socket.id);
-    viewers.delete(socket.id);
+    liveViewers.delete(socket.id);
   });
 }
 
@@ -215,6 +215,19 @@ function onConnection(socket: Socket) {
     }
     const relay = async (except: string[]) => {
       const payload = { conversationId, userId };
+      if (conversation?.tripDateId) {
+        // Trip groups: the typist's id goes only to viewers who may see them by name (age rule, hidden
+        // profiles: routes/conversations tripShows); everyone else hears that "a member" is typing.
+        const others = (await io!.in(name).fetchSockets()).filter((other) => other.id !== socket.id && !except.includes(userRoom(other.data.userId as string)));
+        const resolved = await Promise.all(others.map(async (other) => (await liveViewers.get(other.id)?.().catch(() => null)) ?? null));
+        const { tripNamedViewers } = await import('../routes/conversations');
+        const named = await tripNamedViewers(conversationId, userId, resolved.filter((v): v is AuthUser => !!v));
+        others.forEach((other, index) => {
+          const viewer = resolved[index];
+          other.emit('conversation:typing', viewer && named.has(viewer.id) ? payload : { conversationId, userId: '', anonymous: true });
+        });
+        return;
+      }
       if (!checked) {
         (except.length ? socket.to(name).except(except) : socket.to(name)).emit('conversation:typing', payload);
         return;
@@ -265,7 +278,7 @@ function onConnection(socket: Socket) {
 async function stillHasPlace(socket: { id: string }, conversationId: string, conversation: { kind: string; tripDateId: string | null; subjectType: string | null; subjectId: string | null }): Promise<boolean> {
   if (conversation.kind === 'DIRECT') return true;
   if (!conversation.tripDateId && !(conversation.subjectType && conversation.subjectId)) return true;
-  const viewer = await viewers.get(socket.id)?.();
+  const viewer = await liveViewers.get(socket.id)?.();
   if (!viewer || viewer.status !== 'ACTIVE') return false;
   if (conversation.tripDateId) {
     // Loaded when first needed: the route modules import this one.
@@ -343,6 +356,12 @@ export interface AuthorRedaction {
    * preview is redacted together with the author.
    */
   replyAuthor?: { id: string; dateOfBirth?: Date | null } | null;
+  /**
+   * When set, the author is named only to themselves, `seesAllIds` and viewers (as of now, with their
+   * current permissions) for whom this returns true: the age rule alone is not enough. Used for hidden
+   * profiles and safety notices in trip groups.
+   */
+  restrictedTo?: (viewer: AuthUser) => boolean;
 }
 
 /** What redaction needs to know about a viewer. */
@@ -367,6 +386,16 @@ export function broadcastMessage(conversationId: string, message: MessageDto, re
   void notifyInboxes(conversationId, message.author?.id ?? (message as { authorId?: string }).authorId ?? null);
 }
 
+/** Whether the live viewer behind a socket (resolved now, with current permissions) passes `check`. Fails closed. */
+async function liveViewerPasses(socketId: string, check: (viewer: AuthUser) => boolean) {
+  try {
+    const live = await liveViewers.get(socketId)?.();
+    return !!live && live.status === 'ACTIVE' && check(live);
+  } catch {
+    return false;
+  }
+}
+
 async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction) {
   if (!io) return;
   const sockets = await roomSocketsWithAccess(conversationId);
@@ -377,7 +406,9 @@ async function redactedBroadcast(conversationId: string, message: MessageDto, re
   for (const socket of sockets) {
     const uid = socket.data.userId as string;
     const viewer = viewers.get(uid);
-    const fullAuthor = namedToViewer(viewer, uid, redact.author, redact.seesAllIds);
+    const fullAuthor = redact.restrictedTo
+      ? uid === redact.author.id || redact.seesAllIds.includes(uid) || (await liveViewerPasses(socket.id, redact.restrictedTo))
+      : namedToViewer(viewer, uid, redact.author, redact.seesAllIds);
     const fullReply = !reply ? true : redact.replyAuthor !== undefined ? !redact.replyAuthor || namedToViewer(viewer, uid, redact.replyAuthor, redact.seesAllIds) : fullAuthor;
     const copy = fullAuthor && fullReply
       ? message

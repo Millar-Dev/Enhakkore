@@ -10,7 +10,7 @@ import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
-import { appearsTo, viewerGroup } from '../services/ageSafety';
+import { type ViewerGroup, appearsTo, viewerGroup } from '../services/ageSafety';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
@@ -66,26 +66,74 @@ async function authorize(
   return { conversation: { ...conversation, departure, members }, isOrganizer, isMember, isAdmin, canModerate, organizerUserId, readOnly: isReadOnly({ archivedAt: conversation.archivedAt, departure }) };
 }
 
-type ChatUser = { id: string; name: string; avatarUrl?: string | null; role?: string | null; dateOfBirth?: Date | null };
+type ChatUser = { id: string; name: string; avatarUrl?: string | null; role?: string | null; dateOfBirth?: Date | null; profileVisibility?: string | null };
 
 /**
- * Age safety (docs/nearby/AGE_SAFETY_POLICY.md): who a viewer sees by name in a trip group, by the same rule
- * as other mixed-age chats (routes/groupChats.ts chatVisibility). The organiser and Enhakkore's team see
- * everyone; a traveller sees members appearsTo() allows (their own category), themselves, the organiser and
- * Enhakkore's team accounts. Everyone else is "Member", with no id, picture, username or country.
+ * Who sees everyone in a trip group by name: the trip's organiser (for Enhakkore's own trips, whoever may
+ * edit trips), and the team allowed to oversee trip groups (ADMIN accounts, trips.view or trips.edit).
+ * The same people authorize() lets read for moderation. Used by the REST routes and the live channel.
  */
+export function tripSeesAll(viewer: { id: string; role: string; permissions?: string[] }, trip: { organizerUserId: string; isEnhakkoreTrip: boolean }) {
+  const perms = viewer.permissions ?? [];
+  return viewer.id === trip.organizerUserId || viewer.role === 'ADMIN' || hasPermission(perms, 'trips.view') || hasPermission(perms, 'trips.edit');
+}
+
+/**
+ * Whether a viewer sees `user` by name in a trip group. Everyone else is "Member", with no id, picture,
+ * username or country.
+ *  - Age safety (docs/nearby/AGE_SAFETY_POLICY.md), as in other mixed-age chats (routes/groupChats.ts
+ *    chatVisibility): a traveller sees members appearsTo() allows (their own category), the organiser and
+ *    Enhakkore's team accounts.
+ *  - Hidden profiles: a member who hid their profile is never named to other travellers, whatever their
+ *    category or role (the owner's rule). Only the organiser, the team (seesAll) and the member themself see
+ *    the name. The trip's organiser runs the group and is always named.
+ */
+export function tripShows(viewer: { id: string; group: ViewerGroup | null; seesAll: boolean }, user: ChatUser, organizerUserId: string) {
+  if (viewer.seesAll || user.id === viewer.id || user.id === organizerUserId) return true;
+  if (user.profileVisibility === 'HIDDEN') return false;
+  return user.role === 'ADMIN' || user.role === 'STAFF' || appearsTo(viewer.group ?? 'UNKNOWN', user.dateOfBirth ?? null);
+}
+
 async function tripVisibility(viewerId: string, ctx: { isOrganizer: boolean; isAdmin: boolean; canModerate: boolean; organizerUserId: string }) {
   const seesAll = ctx.isOrganizer || ctx.isAdmin || ctx.canModerate;
   const group = seesAll ? null : await viewerGroup(viewerId);
-  const shows = (user: ChatUser) =>
-    seesAll || user.id === viewerId || user.id === ctx.organizerUserId || user.role === 'ADMIN' || user.role === 'STAFF' || appearsTo(group!, user.dateOfBirth ?? null);
-  return { seesAll, shows };
+  const shows = (user: ChatUser) => tripShows({ id: viewerId, group, seesAll }, user, ctx.organizerUserId);
+  return { seesAll, shows, viewerId };
 }
 
-/** A message as this viewer may see it: the author by name, or the label that links to nobody. */
-function messageFor(message: { author: ChatUser } & Record<string, unknown>, organizerUserId: string, shows: (user: ChatUser) => boolean) {
+/**
+ * The live-channel side of tripShows: of `viewers` (the people on a trip group's live channel), those who
+ * may see `subjectId` by name. Used for typing signals. Never throws (an error names nobody).
+ */
+export async function tripNamedViewers(conversationId: string, subjectId: string, viewers: { id: string; role: string; permissions?: string[] }[]): Promise<Set<string>> {
+  try {
+    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { departure: { select: { trip: { select: { organizer: { select: { userId: true, slug: true } } } } } } } });
+    const organizer = conversation?.departure?.trip.organizer;
+    if (!organizer) return new Set();
+    const trip = { organizerUserId: organizer.userId, isEnhakkoreTrip: organizer.slug === 'enhakkore' };
+    const subject = await prisma.user.findUnique({ where: { id: subjectId }, select: { id: true, name: true, role: true, dateOfBirth: true, profileVisibility: true } });
+    if (!subject) return new Set();
+    const named = new Set<string>();
+    for (const viewer of viewers) {
+      const seesAll = tripSeesAll(viewer, trip);
+      if (tripShows({ id: viewer.id, group: seesAll ? null : await viewerGroup(viewer.id), seesAll }, subject, trip.organizerUserId)) named.add(viewer.id);
+    }
+    return named;
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * A message as this viewer may see it: the author by name, or the label that links to nobody. A system
+ * notice written in someone's name (the safety filter's "a message was removed") never names them to
+ * other travellers: who it was stays in the moderation records. The organiser's own notices are named.
+ */
+function messageFor(message: { author: ChatUser; kind?: unknown } & Record<string, unknown>, organizerUserId: string, vis: { seesAll: boolean; viewerId: string; shows: (user: ChatUser) => boolean }) {
   const dto = toMessage(message, organizerUserId);
-  return shows(message.author) ? dto : { ...dto, author: { ...ANONYMOUS_AUTHOR, isOrganizer: false } };
+  const notice = message.kind === 'SYSTEM' && message.author.id !== organizerUserId;
+  const named = notice ? vis.seesAll || message.author.id === vis.viewerId : vis.shows(message.author);
+  return named ? dto : { ...dto, author: { ...ANONYMOUS_AUTHOR, isOrganizer: false } };
 }
 
 /**
@@ -202,7 +250,7 @@ conversationsRouter.get(
           heroImage: trip.heroImage,
           memberCount: conversation._count.members,
           unreadCount,
-          lastMessage: conversation.messages[0] ? messageFor(conversation.messages[0], organizerUserId, vis.shows) : null,
+          lastMessage: conversation.messages[0] ? messageFor(conversation.messages[0], organizerUserId, vis) : null,
         };
       }),
     );
@@ -254,8 +302,8 @@ conversationsRouter.get(
       unreadCount: 0,
       lastMessage: null,
       members: membersFor(conversation.members, viewer.id, vis, organizerUserId),
-      pinned: pinned.map((message) => messageFor(message, organizerUserId, vis.shows)),
-      documents: documents.map((message) => messageFor(message, organizerUserId, vis.shows)),
+      pinned: pinned.map((message) => messageFor(message, organizerUserId, vis)),
+      documents: documents.map((message) => messageFor(message, organizerUserId, vis)),
       trip: {
         title: trip.title,
         summary: trip.summary,
@@ -309,7 +357,7 @@ conversationsRouter.get(
     });
 
     res.json({
-      items: messages.map((message) => messageFor(message, organizerUserId, vis.shows)),
+      items: messages.map((message) => messageFor(message, organizerUserId, vis)),
       hasMore,
     });
   }),
@@ -329,6 +377,7 @@ conversationsRouter.post(
     const viewer = req.auth!;
     const input = postSchema.parse(req.body);
     const { conversation, isOrganizer, isMember, canModerate, organizerUserId, readOnly } = await authorize(req.params.id, viewer);
+    const trip = { organizerUserId, isEnhakkoreTrip: conversation.departure.trip.organizer.slug === 'enhakkore' };
 
     if (!isMember && !isOrganizer) {
       throw ApiError.forbidden('Only travellers on this departure can post here.');
@@ -362,7 +411,8 @@ conversationsRouter.post(
         data: { conversationId: conversation.id, userId: viewer.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed on Enhakkore.', moderatedAt: new Date(), moderationReason: caught },
         include: { author: true },
       });
-      broadcastMessage(conversation.id, toMessage(notice, organizerUserId), { author: notice.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
+      // Names nobody to other travellers (only the team and the organiser learn who, as on the REST routes).
+      broadcastMessage(conversation.id, toMessage(notice, organizerUserId), { author: notice.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, restrictedTo: (v) => tripSeesAll(v, trip) });
       const count = await strike({ userId: viewer.id, conversationId: conversation.id, reason: caught, title: conversation.title ?? 'Trip group', link: `/account/groups/${conversation.id}` });
       throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this group.' : '.'}`, 'sexual_content');
     }
@@ -386,10 +436,12 @@ conversationsRouter.post(
 
     const dto = { ...toMessage(message, organizerUserId), clientId: message.clientId };
     // Live copies: a viewer who may not see the author by name gets the label that links to nobody. The
-    // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes.
-    const namedToAll = message.userId === organizerUserId || message.author.role === 'ADMIN' || message.author.role === 'STAFF';
+    // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes. A hidden profile
+    // is named only to the team, the organiser and the author (tripShows).
+    const hidden = message.userId !== organizerUserId && message.author.profileVisibility === 'HIDDEN';
+    const namedToAll = message.userId === organizerUserId || (!hidden && (message.author.role === 'ADMIN' || message.author.role === 'STAFF'));
     if (namedToAll) broadcastMessage(conversation.id, dto);
-    else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
+    else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, ...(hidden ? { restrictedTo: (v: { id: string; role: string; permissions?: string[] }) => tripSeesAll(v, trip) } : {}) });
     res.status(201).json(dto);
 
     // After the reply: notifications never hold up the sender.
