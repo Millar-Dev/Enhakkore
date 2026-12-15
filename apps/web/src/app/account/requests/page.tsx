@@ -3,8 +3,11 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
-import { CardGrid, EmptyNote, FilterTabs, Loading, RecordCard, dateRange, shortDate, toneFor } from '@/components/account/RecordCards';
-import { useApi } from '@/lib/useApi';
+import { dateRange, shortDate } from '@/components/account/RecordCards';
+import { SegmentedTabs } from '@/components/ds/Chip';
+import { DsIcon } from '@/components/ds/icons';
+import { LoadError, PageNote, RecordEmpty, RecordList, RecordListSkeleton, RecordRow, statusTone } from '@/components/travel/Account';
+import { useStaleGet } from '@/components/travel/useStaleGet';
 
 interface RequestRow {
   id: string;
@@ -32,7 +35,7 @@ interface RequestRow {
  * Accepted is not the same as completed: the trip or stay may still be ahead.
  */
 export default function RequestsPage() {
-  const { data, error } = useApi<{ items: RequestRow[]; counts: { pending: number; processed: number } }>('/account/requests');
+  const { data, error } = useStaleGet<{ items: RequestRow[]; counts: { pending: number; processed: number } }>('/account/requests');
   const [tab, setTab] = useState<'PENDING' | 'PROCESSED'>('PENDING');
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get('tab') === 'processed') setTab('PROCESSED');
@@ -40,38 +43,41 @@ export default function RequestsPage() {
   const shown = (data?.items ?? []).filter((item) => (tab === 'PENDING' ? item.state === 'PENDING' : item.state !== 'PENDING'));
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My booking requests">
-      <p className="mb-4 max-w-2xl text-sm text-ink-muted">Requests you sent for trips, stays, tables and other services. A request is not a booking until it is accepted.</p>
-      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'PENDING', label: 'Pending', count: data?.counts.pending }, { key: 'PROCESSED', label: 'Processed', count: data?.counts.processed }]} />
-      {!data ? <Loading error={error} /> : shown.length === 0 ? (
-        <EmptyNote
-          text={data.items.length === 0 ? "You haven't submitted any booking requests." : tab === 'PENDING' ? 'No requests are waiting for a decision.' : 'No requests have been processed yet.'}
+      {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
+      <div data-theme="light" className="text-ds-ink">
+      <PageNote>Requests you sent for trips, stays, tables and other services. A request is not a booking until it is accepted.</PageNote>
+      <SegmentedTabs label="Requests" value={tab} onChange={setTab} className="w-full sm:w-fit" options={[{ value: 'PENDING', label: 'Pending', count: data?.counts.pending }, { value: 'PROCESSED', label: 'Processed', count: data?.counts.processed }]} />
+      {!data ? (error ? <LoadError error={error} /> : <RecordListSkeleton />) : shown.length === 0 ? (
+        <RecordEmpty
+          title={data.items.length === 0 ? "You haven't submitted any booking requests." : tab === 'PENDING' ? 'No requests are waiting for a decision.' : 'No requests have been processed yet.'}
           links={data.items.length === 0 ? [{ href: '/travel', label: 'See trips' }, { href: '/experiences', label: 'Explore places' }] : undefined}
         />
       ) : (
-        <CardGrid>
+        <RecordList>
           {shown.map((item) => (
             <li key={item.id}>
-              <RecordCard
+              <RecordRow
                 image={item.image}
                 kind={item.kindLabel}
                 status={item.stateLabel}
-                tone={toneFor(item.state)}
+                tone={statusTone(item.state)}
                 title={item.title}
                 href={item.href}
                 lines={[
-                  <span>🗓️ Submitted {shortDate(item.submittedAt)}</span>,
-                  item.requestedStart && <span>📅 Requested {dateRange(item.requestedStart, item.requestedEnd)}</span>,
-                  item.people ? <span>👥 {item.people} {item.people === 1 ? 'person' : 'people'}</span> : null,
-                  item.state === 'PENDING' && item.statusDetail && item.statusDetail !== 'New' && <span className="text-xs text-ink-muted">{item.statusDetail}</span>,
-                  item.decidedAt && item.state !== 'PENDING' && <span className="text-xs text-ink-muted">Decided {shortDate(item.decidedAt)}{item.decisionReason ? ` — ${item.decisionReason}` : ''}</span>,
-                  item.reference && <span className="text-xs text-ink-faint">Ref {item.reference}</span>,
+                  <>Submitted {shortDate(item.submittedAt)}</>,
+                  item.requestedStart && <><DsIcon.calendar size={14} />Requested {dateRange(item.requestedStart, item.requestedEnd)}</>,
+                  item.people ? <><DsIcon.people size={14} />{item.people} {item.people === 1 ? 'person' : 'people'}</> : null,
+                  item.state === 'PENDING' && item.statusDetail && item.statusDetail !== 'New' && <>{item.statusDetail}</>,
+                  item.decidedAt && item.state !== 'PENDING' && <>Decided {shortDate(item.decidedAt)}{item.decisionReason ? ` — ${item.decisionReason}` : ''}</>,
+                  item.reference && <span className="text-ds-ink-faint">Ref {item.reference}</span>,
                 ]}
-                footer={item.result ? <Link href={item.result.href} className="text-sm font-bold text-acacia-700 underline">{item.result.label}</Link> : undefined}
+                footer={item.result ? <Link href={item.result.href} className="text-[0.8125rem] font-semibold text-ds-primary-strong underline">{item.result.label}</Link> : undefined}
               />
             </li>
           ))}
-        </CardGrid>
+        </RecordList>
       )}
+      </div>
     </DashboardShell>
   );
 }

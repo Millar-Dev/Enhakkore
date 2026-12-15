@@ -1,15 +1,22 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { TRIP_STAGE_LABELS, formatMoney } from '@enhakkore/shared';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { CopyButton, SaveButton } from '@/components/public/Actions';
-import { ApplyForm } from '@/components/public/ApplyForm';
 import { TripRequest } from '@/components/public/TripRequest';
-import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
+import { VideoBlock } from '@/components/public/Cards';
 import { tripDates } from '@/components/public/listings';
-import { SmartImage } from '@/components/public/SmartImage';
 import { ShareButton, TrackView } from '@/components/public/Track';
 import { SocialIcon } from '@/components/site/SocialIcon';
+import { SmartImage } from '@/components/ds/SmartImage';
+import { Badge, type DsBadgeTone } from '@/components/ds/Badge';
+import { buttonClass } from '@/components/ds/Button';
+import { DsIcon } from '@/components/ds/icons';
+import { DetailSection, FactList, JumpNav, Paragraphs, PhotoGallery } from '@/components/travel/Detail';
+import { JoinTripButton, JoinTripSheet } from '@/components/travel/JoinTrip';
+import { nightsLabel, tripTypeLabel } from '@/components/travel/TripCards';
+import { PAGE, WHATSAPP_BUTTON } from '@/components/travel/style';
 import { apiGet } from '@/lib/api';
 import { getSite, waHref, waNumbers } from '@/lib/site';
 
@@ -37,6 +44,7 @@ interface Trip {
   minParticipants: number | null;
   maxParticipants?: number | null;
   stage?: string;
+  type?: string | null;
   includes: string[];
   excludes: string[];
   toConfirm: string[];
@@ -58,11 +66,19 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return trip ? { title: trip.title, description: trip.summary, openGraph: { images: [{ url: trip.heroImage }] } } : { title: 'Trip' };
 }
 
+function stageTone(stage: string): DsBadgeTone {
+  if (stage === 'TRIP_CONFIRMED' || stage === 'DEPARTURE_READY') return 'success';
+  if (stage === 'CANCELLED') return 'danger';
+  if (stage === 'REGISTRATION_OPEN') return 'primary';
+  return 'warning';
+}
+
 export default async function TripPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [trip, { settings, paymentMethods }] = await Promise.all([load(slug), getSite()]);
   if (!trip) notFound();
   const upcoming = trip.departures.filter((departure) => !departure.past);
+  const next = upcoming[0];
   const wa = waHref(settings, 'trip', trip.title);
   // Which WhatsApp number(s) take trip enquiries — Settings → Contacts → routing.
   const allNumbers = waNumbers(settings);
@@ -71,225 +87,282 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
   const tripNumbers = routed.map((number) => ({ display: number.display, digits: number.digits }));
   const tripMethods = paymentMethods.filter((method) => method.scopes.includes('TRIPS'));
   const paymentOptions = trip.paymentOptions.filter((option) => option.number);
+  const fromPrice = next?.price ?? trip.basePrice;
+  const showPayment = !trip.isPast && (paymentOptions.length > 0 || tripMethods.length > 0 || !!trip.paymentInstructions);
+  const description = trip.description.startsWith(trip.summary) ? trip.description.slice(trip.summary.length).trim() : trip.description;
+  const type = tripTypeLabel(trip.type);
+
+  const jump = [
+    { href: '#overview', label: 'Overview' },
+    ...(trip.itinerary.length ? [{ href: '#itinerary', label: 'Itinerary' }] : []),
+    { href: '#package', label: 'Package' },
+    ...(trip.galleryItems.length ? [{ href: '#photos', label: 'Photos' }] : []),
+    ...(showPayment ? [{ href: '#payment', label: 'Payment' }] : []),
+    { href: '#group', label: 'Trip group' },
+  ];
 
   return (
     <PublicShell>
-      <section className="relative">
-        <div className="relative h-[38svh] min-h-[15rem] overflow-hidden bg-acacia-700 md:h-[66vh] md:min-h-[340px]">
-          <SmartImage src={trip.heroImage} alt="" fill priority sizes="100vw" className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-acacia-900/40 to-transparent md:from-acacia-900/90 md:via-acacia-900/25" />
-          <a href="/travel" aria-label="Back to Travel" className="absolute left-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur md:hidden">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
-          </a>
-          <div className="shell absolute inset-x-0 bottom-0 hidden pb-10 text-white md:block">
-            <p className="kicker !text-clay-400">{trip.destinationLabel ?? 'Enhakkore Travel'}</p>
-            <h1 className="display-xl mt-3">{trip.title}</h1>
-            {trip.subtitle && <p className="mt-2 font-display text-2xl text-white/85">{trip.subtitle}</p>}
-            <div className="mt-5 flex flex-wrap gap-2 text-sm">
-              {trip.isPast ? (
-                <span className="rounded-full bg-white/20 px-3 py-1.5 font-bold">Past trip — this journey has taken place</span>
-              ) : upcoming[0] ? (
-                <span className="rounded-full bg-clay-400 px-3 py-1.5 font-bold text-acacia-700">{tripDates(upcoming[0].startDate, upcoming[0].endDate)}</span>
-              ) : null}
-              <span className="rounded-full bg-white/15 px-3 py-1.5 font-semibold">
-                {trip.durationDays} day{trip.durationDays === 1 ? '' : 's'}
-                {trip.durationNights ? `, ${trip.durationNights} night${trip.durationNights === 1 ? '' : 's'}` : ''}
-              </span>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
+      <TrackView subjectType="TRIP" subjectId={trip.id} />
+
+      {/* Cinematic cover. */}
+      <section className="relative isolate">
+        <div className="relative h-[46svh] min-h-[17rem] overflow-hidden bg-ds-ink md:h-[62vh] md:max-h-[40rem] md:min-h-[24rem]">
+          <SmartImage src={trip.heroImage} alt="" category="travel" priority sizes="100vw" />
+          <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/10 md:bg-gradient-to-t md:from-black/80 md:via-black/25 md:to-black/30" />
+          <div className={`${PAGE} absolute inset-x-0 top-0 flex items-center justify-between gap-2 pt-3`}>
+            <Link href="/travel" aria-label="Back to Travel" className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-md hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-white">
+              <DsIcon.back size={22} />
+            </Link>
+            <div className="flex items-center gap-1.5 [&_a]:h-9 [&_a]:min-h-9! [&_a]:rounded-full! [&_a]:bg-white! [&_a]:px-3.5! [&_a]:text-[0.75rem]! [&_a]:font-bold! [&_a]:text-[#15171f]! [&_a]:no-underline! [&>button]:h-9 [&>button]:min-h-9! [&>button]:rounded-full! [&>button]:bg-white! [&>button]:px-3.5! [&>button]:text-[0.75rem]! [&>button]:text-[#15171f]! [&>button]:no-underline!">
+              <SaveButton itemType="TRIP" itemId={trip.id} />
+              <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
             </div>
+          </div>
+          <div className={`${PAGE} absolute inset-x-0 bottom-0 hidden pb-10 text-white md:block`}>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge tone="overlay">{trip.isPast ? 'Completed journey' : 'Enhakkore original'}</Badge>
+              {type && <Badge tone="overlay">{type}</Badge>}
+              {trip.stage && <Badge tone="overlay">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</Badge>}
+            </div>
+            {trip.destinationLabel && <p className="mt-4 inline-flex items-center gap-1.5 text-[0.9375rem] font-semibold text-white/90"><DsIcon.location size={17} />{trip.destinationLabel}</p>}
+            <h1 className="mt-1 max-w-3xl font-display text-[3.25rem] leading-[1.02] tracking-[-0.015em]">{trip.title}</h1>
+            {trip.subtitle && <p className="mt-2 text-[1.125rem] text-white/85">{trip.subtitle}</p>}
           </div>
         </div>
       </section>
 
-      {/* Phones: the essentials on a sheet over the picture, then quick links. */}
-      <section className="relative -mt-6 rounded-t-[1.75rem] bg-white px-5 pb-1 pt-5 md:hidden">
-        <h1 className="text-[1.6rem] font-bold leading-tight text-acacia-700">{trip.title}</h1>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <span className="rounded-full bg-[#f6ecd6] px-2.5 py-0.5 text-xs font-bold text-[#6b4f24]">{trip.isPast ? 'Past trip' : 'Group trip'}</span>
-          {trip.stage && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
+      {/* Phones: the essentials on a sheet over the picture. */}
+      <section className="relative -mt-6 rounded-t-[1.5rem] bg-ds-surface pt-5 md:hidden">
+        <div className={PAGE}>
+          <div className="flex flex-wrap gap-1.5">
+            <Badge tone="primary">{trip.isPast ? 'Completed journey' : 'Enhakkore original'}</Badge>
+            {type && <Badge tone="sky">{type}</Badge>}
+            {trip.stage && <Badge tone={stageTone(trip.stage)}>{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</Badge>}
+          </div>
+          {trip.destinationLabel && <p className="mt-3 inline-flex items-center gap-1 text-[0.8125rem] font-semibold text-ds-ink-muted"><DsIcon.location size={15} />{trip.destinationLabel}</p>}
+          <h1 className="mt-0.5 font-display text-[2rem] leading-[1.05] text-ds-ink">{trip.title}</h1>
+          {trip.subtitle && <p className="mt-1 text-[0.9375rem] text-ds-ink-muted">{trip.subtitle}</p>}
         </div>
-        <ul className="mt-3 space-y-1.5 text-[0.9375rem] text-ink-soft">
-          {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} days{trip.durationNights ? ` / ${trip.durationNights} nights` : ''})</span></li>}
-          {trip.destinationLabel && <li className="flex gap-2"><span aria-hidden>📍</span>{trip.destinationLabel}</li>}
-          {upcoming[0] && <li className="flex gap-2"><span aria-hidden>👥</span>{upcoming[0].seatsLeft} of {upcoming[0].capacity} places left</li>}
-          {!trip.isPast && <li className="flex gap-2 text-lg font-bold text-ink"><span aria-hidden>💳</span>{formatMoney({ amount: upcoming[0]?.price ?? trip.basePrice, currency: trip.currency })} <span className="self-end text-xs font-normal text-ink-muted">/ person</span></li>}
-        </ul>
-        <nav aria-label="On this page" className="no-scrollbar -mx-5 mt-4 flex gap-1 overflow-x-auto border-b border-line px-5">
-          {[['#overview', 'Overview'], ['#itinerary', 'Itinerary'], ['#package', 'Package'], ['#group', 'Group']].map(([href, label]) => (
-            <a key={href} href={href} className="inline-flex min-h-11 shrink-0 items-center border-b-2 border-transparent px-3 text-sm font-semibold text-ink-soft first:border-clay-400 first:text-acacia-700">{label}</a>
+      </section>
+
+      <div className={`${PAGE} pb-10 md:pb-16`}>
+        {/* Key facts. */}
+        <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-ds-lg bg-ds-line md:mt-8 md:grid-cols-4">
+          {[
+            { label: trip.isPast ? 'Took place' : 'Next departure', value: next ? tripDates(next.startDate, next.endDate) : trip.departures.at(-1) ? tripDates(trip.departures.at(-1)!.startDate, trip.departures.at(-1)!.endDate) : null, icon: <DsIcon.calendar size={18} /> },
+            { label: 'Duration', value: nightsLabel(trip.durationDays, trip.durationNights), icon: <DsIcon.travel size={18} /> },
+            { label: 'Places', value: next && !trip.isPast ? `${next.seatsLeft} of ${next.capacity} left` : null, icon: <DsIcon.people size={18} /> },
+            { label: 'From, per person', value: trip.isPast ? null : formatMoney({ amount: fromPrice, currency: trip.currency }), icon: <DsIcon.ticket size={18} /> },
+          ].filter((fact) => fact.value).map((fact) => (
+            <div key={fact.label} className="bg-ds-surface-raised p-3.5 md:p-4">
+              <dt className="flex items-center gap-1.5 text-[0.75rem] font-medium text-ds-ink-muted"><span aria-hidden>{fact.icon}</span>{fact.label}</dt>
+              <dd className="mt-1 text-[0.9375rem] font-bold leading-snug text-ds-ink md:text-[1rem]">{fact.value}</dd>
+            </div>
           ))}
-        </nav>
-      </section>
+        </dl>
 
-      <section className="shell grid gap-10 py-6 md:py-14 lg:grid-cols-[1.5fr_1fr]">
-        <div id="overview" className="scroll-mt-20 space-y-10">
-          <div className="flex flex-wrap items-center gap-2">
-            <SaveButton itemType="TRIP" itemId={trip.id} />
-            <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
-            <TrackView subjectType="TRIP" subjectId={trip.id} />
-            {trip.stage && (
-              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
-                {TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}
-              </span>
+        <div className="mt-5 md:mt-8"><JumpNav items={jump} /></div>
+
+        <div className="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:gap-14">
+          <div className="min-w-0 space-y-12">
+            <section id="overview" className="scroll-mt-28 space-y-6">
+              <p className="font-display text-[1.375rem] leading-snug text-ds-ink md:text-[1.625rem]">{trip.summary}</p>
+              {/* The description often opens with the summary; show only what it adds. */}
+              <Paragraphs text={description} className="text-ds-ink-muted" />
+              <FactList items={[
+                { label: 'Departs from', value: trip.departureCity, icon: <DsIcon.location size={18} /> },
+                { label: 'Meeting point', value: trip.meetingPoint, icon: <DsIcon.location size={18} /> },
+                { label: 'Group', value: next ? `${next.capacity} places` : null, icon: <DsIcon.people size={18} /> },
+                { label: 'Minimum', value: trip.minParticipants ? `${trip.minParticipants} travellers` : null, icon: <DsIcon.people size={18} /> },
+                { label: 'Maximum', value: trip.maxParticipants ? `${trip.maxParticipants} travellers` : null, icon: <DsIcon.people size={18} /> },
+                { label: 'Accommodation', value: trip.accommodation, icon: <DsIcon.stay size={18} /> },
+                { label: 'Transport', value: trip.transport, icon: <DsIcon.travel size={18} /> },
+              ]} />
+            </section>
+
+            {trip.itinerary.length > 0 && (
+              <DetailSection id="itinerary" eyebrow="Day by day" title="Itinerary">
+                <ol className="relative">
+                  {trip.itinerary.map((day, index) => (
+                    <li key={day.dayNumber} className="relative grid grid-cols-[2.5rem_1fr] gap-x-4 pb-8 last:pb-0">
+                      {index < trip.itinerary.length - 1 && <span aria-hidden className="absolute bottom-0 left-5 top-11 w-px -translate-x-1/2 bg-ds-line" />}
+                      <span className="inline-flex h-10 w-10 flex-col items-center justify-center rounded-full bg-ds-primary-soft text-ds-primary-strong" aria-hidden>
+                        <span className="text-[0.5625rem] font-bold uppercase leading-none tracking-wider">Day</span>
+                        <span className="text-[0.9375rem] font-bold leading-none">{day.dayNumber}</span>
+                      </span>
+                      <div className="min-w-0 pt-0.5">
+                        <p className="text-[0.75rem] font-semibold text-ds-ink-muted"><span className="sr-only">Day {day.dayNumber}</span>{day.label}</p>
+                        <h3 className="mt-0.5 text-[1.125rem] font-bold leading-snug text-ds-ink">{day.title}</h3>
+                        {day.summary && <p className="mt-1 text-[0.9375rem] leading-relaxed text-ds-ink-muted">{day.summary}</p>}
+                        {day.stops.length > 0 && (
+                          <ul className="mt-4 grid gap-2">
+                            {day.stops.map((stop) => (
+                              <li key={stop.name} className="rounded-ds-md bg-ds-surface-raised px-4 py-3 shadow-ds-1">
+                                <p className="flex flex-wrap items-center gap-2 text-[0.9375rem] font-semibold text-ds-ink">
+                                  {stop.name}
+                                  {stop.provisional && <Badge tone="warning">To be confirmed</Badge>}
+                                </p>
+                                {stop.detail && <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ds-ink-muted">{stop.detail}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {day.accommodation && <p className="mt-3 inline-flex items-center gap-1.5 text-[0.8125rem] text-ds-ink-muted"><DsIcon.stay size={16} />Overnight: {day.accommodation}</p>}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </DetailSection>
+            )}
+
+            <DetailSection id="package" eyebrow="The package" title="What’s included">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {trip.includes.length > 0 && (
+                  <div className="rounded-ds-lg bg-ds-success-soft/70 p-5">
+                    <p className="text-[0.9375rem] font-bold text-ds-ink">Included</p>
+                    <ul className="mt-3 space-y-2.5 text-[0.9375rem] leading-snug text-ds-ink">{trip.includes.map((line) => <li key={line} className="flex gap-2.5"><DsIcon.check size={18} strokeWidth={2.4} className="mt-0.5 text-ds-success" />{line}</li>)}</ul>
+                  </div>
+                )}
+                <div className="rounded-ds-lg border border-ds-line p-5">
+                  <p className="text-[0.9375rem] font-bold text-ds-ink">Not included</p>
+                  {trip.excludes.length > 0 ? (
+                    <ul className="mt-3 space-y-2.5 text-[0.9375rem] leading-snug text-ds-ink">{trip.excludes.map((line) => <li key={line} className="flex gap-2.5"><DsIcon.close size={18} className="mt-0.5 text-ds-ink-muted" />{line}</li>)}</ul>
+                  ) : (
+                    <p className="mt-3 text-[0.9375rem] leading-relaxed text-ds-ink-muted">Not listed yet. Anything not under “Included” is not covered — ask the team if you are unsure.</p>
+                  )}
+                </div>
+              </div>
+              {trip.toConfirm.length > 0 && (
+                <div className="mt-4 rounded-ds-lg bg-ds-warning-soft p-5">
+                  <p className="text-[0.9375rem] font-bold text-ds-warning">Still being confirmed</p>
+                  <ul className="mt-2 space-y-1.5 text-[0.9375rem] leading-snug text-ds-ink">{trip.toConfirm.map((line) => <li key={line}>{line}</li>)}</ul>
+                </div>
+              )}
+              {trip.requirements.length > 0 && (
+                <div className="mt-6">
+                  <p className="text-[0.9375rem] font-bold text-ds-ink">What to bring</p>
+                  <ul className="mt-2 flex flex-wrap gap-2">{trip.requirements.map((line) => <li key={line} className="rounded-full bg-ds-surface-sunken px-3 py-1.5 text-[0.8125rem] text-ds-ink">{line}</li>)}</ul>
+                </div>
+              )}
+            </DetailSection>
+
+            {trip.videoUrl && <VideoBlock url={trip.videoUrl} />}
+
+            {trip.galleryItems.length > 0 && (
+              <DetailSection id="photos" eyebrow="Photographs" title="Where you are going">
+                <PhotoGallery images={trip.galleryItems} />
+              </DetailSection>
+            )}
+
+            {trip.cancellationPolicy && (
+              <DetailSection title="Cancellation & refunds">
+                <Paragraphs text={trip.cancellationPolicy} className="text-[0.9375rem] text-ds-ink-muted" />
+              </DetailSection>
             )}
           </div>
-          <p className="font-display text-[1.4rem] leading-snug text-acacia-700 md:text-[1.65rem]">{trip.summary}</p>
-          {/* The description often opens with the summary; show only what it adds. */}
-          <Prose text={trip.description.startsWith(trip.summary) ? trip.description.slice(trip.summary.length).trim() : trip.description} />
 
-          <Facts items={[
-            { label: 'Departs from', value: trip.departureCity },
-            { label: 'Meeting point', value: trip.meetingPoint },
-            { label: 'Group', value: upcoming[0] ? `${upcoming[0].capacity} places` : null },
-            { label: 'Minimum', value: trip.minParticipants ? `${trip.minParticipants} travellers` : null },
-            { label: 'Maximum', value: trip.maxParticipants ? `${trip.maxParticipants} travellers` : null },
-            { label: 'Accommodation', value: trip.accommodation },
-            { label: 'Transport', value: trip.transport },
-          ]} />
-
-          {trip.itinerary.length > 0 && (
-            <div id="itinerary" className="scroll-mt-20">
-              <p className="kicker">Day by day</p>
-              <h2 className="display-md mt-3 text-acacia-700">Itinerary</h2>
-              <ol className="mt-6 space-y-5">
-                {trip.itinerary.map((day) => (
-                  <li key={day.dayNumber} className="rounded-[1.1rem] border border-line bg-white p-5">
-                    <p className="text-[0.75rem] font-bold uppercase tracking-[0.14em] text-clay-600">Day {day.dayNumber}{day.label ? ` · ${day.label}` : ''}</p>
-                    <p className="mt-1 font-display text-2xl text-acacia-700">{day.title}</p>
-                    {day.summary && <p className="mt-1 text-ink-muted">{day.summary}</p>}
-                    {day.stops.length > 0 && (
-                      <ul className="mt-4 space-y-3 border-l-2 border-clay-100 pl-4">
-                        {day.stops.map((stop) => (
-                          <li key={stop.name}>
-                            <p className="font-semibold text-ink">
-                              {stop.name}
-                              {stop.provisional && <span className="ml-2 rounded-full bg-[#fbf6ec] px-2 py-0.5 text-[0.6875rem] font-bold text-warning">To be confirmed</span>}
-                            </p>
-                            {stop.detail && <p className="text-sm text-ink-muted">{stop.detail}</p>}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {day.accommodation && <p className="mt-3 text-sm text-ink-soft">Overnight: {day.accommodation}</p>}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-
-          <div id="package" className="grid scroll-mt-20 gap-6 sm:grid-cols-2">
-            {trip.includes.length > 0 && (
-              <div className="rounded-[1.1rem] bg-[color:var(--color-cream)] p-5">
-                <p className="font-display text-xl text-acacia-700">Included</p>
-                <ul className="mt-3 space-y-2 text-[0.9375rem] text-ink-soft">{trip.includes.map((line) => <li key={line} className="flex gap-2"><span className="text-safari-500">✓</span>{line}</li>)}</ul>
-              </div>
-            )}
-            <div className="rounded-[1.1rem] border border-line p-5">
-              <p className="font-display text-xl text-acacia-700">Not included</p>
-              {trip.excludes.length > 0 ? (
-                <ul className="mt-3 space-y-2 text-[0.9375rem] text-ink-soft">{trip.excludes.map((line) => <li key={line}>— {line}</li>)}</ul>
+          <aside className="space-y-4 lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-ds-lg bg-ds-surface-raised p-5 shadow-ds-2">
+              {!trip.isPast && (
+                <div className="mb-5">
+                  <p className="text-[0.8125rem] text-ds-ink-muted">From, per person</p>
+                  <p className="text-[1.875rem] font-bold leading-tight tracking-[-0.01em] text-ds-ink">{formatMoney({ amount: fromPrice, currency: trip.currency })}</p>
+                  {trip.priceTiers.filter((tier) => tier.currency !== trip.currency).map((tier) => (
+                    <p key={tier.label} className="text-[0.875rem] text-ds-ink-muted">{tier.label}: <strong className="text-ds-ink">{formatMoney({ amount: tier.amount, currency: tier.currency })}</strong></p>
+                  ))}
+                  <p className="mt-1 text-[0.75rem] text-ds-ink-muted">Each price is set separately — not a currency conversion.</p>
+                  {trip.depositAmount ? (
+                    <div className="mt-4 rounded-ds-md bg-ds-citrus-soft p-3.5 text-[0.8125rem] leading-relaxed text-ds-ink">
+                      <p className="font-bold">Booking deposit: {formatMoney({ amount: trip.depositAmount, currency: trip.currency })} <span className="font-normal text-ds-ink-muted">/ person</span></p>
+                      <p className="text-ds-ink-muted">Deducted from the total price. Balance after the deposit: <strong className="text-ds-ink">{formatMoney({ amount: Math.max(0, fromPrice - trip.depositAmount), currency: trip.currency })}</strong></p>
+                    </div>
+                  ) : null}
+                  {next && <div className="mt-4 flex items-start gap-2 text-[0.8125rem] text-ds-ink"><DsIcon.calendar size={16} className="mt-0.5 shrink-0 text-ds-ink-muted" /><p>{tripDates(next.startDate, next.endDate)}<span className="block font-semibold text-ds-coral-ink">{next.seatsLeft} of {next.capacity} places left</span></p></div>}
+                  <div className="mt-4"><JoinTripButton /></div>
+                  <p className="mt-2 text-center text-[0.75rem] text-ds-ink-muted">Members apply for a place. Your place is confirmed once the team verifies your payment.</p>
+                </div>
+              )}
+              {trip.isPast ? (
+                <>
+                  <p className="text-[0.875rem] leading-relaxed text-ds-ink-muted">This trip has taken place. Message us to hear about the next one.</p>
+                  <a href={wa} target="_blank" rel="noreferrer noopener" className={buttonClass({ size: 'lg', full: true, className: `mt-4 ${WHATSAPP_BUTTON}` })}>
+                    <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
+                  </a>
+                </>
               ) : (
-                <p className="mt-3 text-[0.9375rem] text-ink-muted">Not listed yet. Anything not under “Included” is not covered — ask the team if you are unsure.</p>
+                <div id="request" className="scroll-mt-24 border-t border-ds-line pt-4">
+                  <TripRequest
+                    tripId={trip.id}
+                    tripTitle={trip.title}
+                    dates={upcoming.map((departure) => ({ value: departure.startDate, label: tripDates(departure.startDate, departure.endDate) }))}
+                    whatsapp={tripNumbers}
+                  />
+                </div>
               )}
             </div>
-          </div>
-          {trip.toConfirm.length > 0 && (
-            <div className="rounded-[1.1rem] border border-[#f6ecd6] bg-[#fbf6ec] p-5">
-              <p className="font-bold text-warning">Still being confirmed</p>
-              <ul className="mt-2 space-y-1 text-[0.9375rem] text-ink-soft">{trip.toConfirm.map((line) => <li key={line}>{line}</li>)}</ul>
+
+            <div className="flex items-center gap-3 rounded-ds-lg bg-ds-surface-raised p-4 shadow-ds-1">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/partners/enhakkore-mark.webp" alt="" className="h-11 w-11 shrink-0 rounded-full bg-white object-contain p-1 ring-1 ring-ds-line" />
+              <div className="min-w-0">
+                <p className="text-[0.75rem] text-ds-ink-muted">Organised by</p>
+                <p className="text-[0.9375rem] font-bold text-ds-ink">Enhakkore Travel</p>
+              </div>
             </div>
-          )}
-          {trip.requirements.length > 0 && (
-            <div><p className="font-display text-xl text-acacia-700">What to bring</p><ul className="mt-2 list-disc space-y-1 pl-5 text-ink-soft">{trip.requirements.map((line) => <li key={line}>{line}</li>)}</ul></div>
-          )}
-          <VideoBlock url={trip.videoUrl} />
-          <Gallery images={trip.galleryItems} />
-          {trip.cancellationPolicy && (
-            <div><p className="font-display text-xl text-acacia-700">Cancellation & refunds</p><Prose text={trip.cancellationPolicy} className="mt-2 text-[0.9375rem]" /></div>
-          )}
+
+            <div id="group" className="scroll-mt-24 rounded-ds-lg bg-ds-ink p-5 text-ds-surface">
+              <p className="flex items-center gap-2 text-[1rem] font-bold"><DsIcon.chats size={20} /> Private trip group</p>
+              <p className="mt-1.5 text-[0.8125rem] leading-relaxed opacity-80">Confirmed participants get access to this departure’s private group chat — live messages, the itinerary, documents, photos and announcements from the trip leader. Sign in with your member account to open it once your place is confirmed. Creating an account alone does not give access.</p>
+              <a href="/chats?tab=groups" className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-full bg-ds-surface px-4 text-[0.8125rem] font-semibold text-ds-ink hover:opacity-90">My trip groups <DsIcon.arrowRight size={16} /></a>
+            </div>
+
+            {showPayment && (
+              <div id="payment" className="scroll-mt-24 rounded-ds-lg bg-ds-surface-raised p-5 text-[0.875rem] shadow-ds-1">
+                <p className="text-[1rem] font-bold text-ds-ink">How payment works</p>
+                <p className="mt-1.5 leading-relaxed text-ds-ink-muted">{trip.paymentInstructions ?? 'Apply first. Once your application is approved, pay using the details below and send your confirmation on WhatsApp.'}</p>
+                <div className="mt-3 grid gap-2">
+                  {paymentOptions.map((option) => (
+                    <div key={option.number} className="rounded-ds-md bg-ds-surface-sunken p-3.5">
+                      <p className="text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">{[option.method, option.kind].filter(Boolean).join(' · ') || 'Payment number'}</p>
+                      <p className="mt-1 flex flex-wrap items-center justify-between gap-2 font-mono text-[1rem] font-bold text-ds-ink">{option.number} <CopyButton value={String(option.number)} /></p>
+                      {option.name && <p className="text-ds-ink-muted">Name: {option.name}</p>}
+                    </div>
+                  ))}
+                  {paymentOptions.length === 0 && tripMethods.map((method) => (
+                    <div key={method.id} className="rounded-ds-md bg-ds-surface-sunken p-3.5">
+                      <p className="font-bold text-ds-ink">{method.name}</p>
+                      {method.accountName && <p className="text-ds-ink-muted">Name: {method.accountName}</p>}
+                      {method.accountNumber && <p className="flex items-center justify-between gap-2 font-mono font-bold text-ds-ink">{method.accountNumber} <CopyButton value={method.accountNumber} /></p>}
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3 text-[0.75rem] leading-relaxed text-ds-ink-muted">Confirm availability with us before sending money. A WhatsApp message is an enquiry, not a confirmed booking.</p>
+              </div>
+            )}
+          </aside>
         </div>
+      </div>
 
-        <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
-            {!trip.isPast && (
-              <div className="mb-4">
-                <p className="text-sm text-ink-muted">From</p>
-                <p className="font-display text-3xl text-acacia-700">{formatMoney({ amount: upcoming[0]?.price ?? trip.basePrice, currency: trip.currency })}</p>
-                {trip.priceTiers.filter((tier) => tier.currency !== trip.currency).map((tier) => (
-                  <p key={tier.label} className="text-sm text-ink-soft">{tier.label}: <strong>{formatMoney({ amount: tier.amount, currency: tier.currency })}</strong></p>
-                ))}
-                <p className="mt-1 text-xs text-ink-muted">Per person. Each price is set separately — not a currency conversion.</p>
-                {trip.depositAmount ? (
-                  <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fbf6ec] p-3 text-sm">
-                    <p className="font-semibold text-ink">Booking deposit: {formatMoney({ amount: trip.depositAmount, currency: trip.currency })} <span className="font-normal text-ink-muted">/ person</span></p>
-                    <p className="text-ink-soft">Deducted from the total price. Balance after the deposit: <strong>{formatMoney({ amount: Math.max(0, (upcoming[0]?.price ?? trip.basePrice) - trip.depositAmount), currency: trip.currency })}</strong></p>
-                  </div>
-                ) : null}
-              </div>
-            )}
-            {trip.isPast ? (
-              <>
-                <p className="text-sm text-ink-soft">This trip has taken place. Message us to hear about the next one.</p>
-                <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
-                  <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
-                </a>
-              </>
-            ) : (
-              <div id="request" className="scroll-mt-20">
-                <TripRequest
-                  tripId={trip.id}
-                  tripTitle={trip.title}
-                  dates={upcoming.map((departure) => ({ value: departure.startDate, label: tripDates(departure.startDate, departure.endDate) }))}
-                  whatsapp={tripNumbers}
-                />
-              </div>
-            )}
-          </div>
+      {!trip.isPast && <JoinTripSheet slug={trip.slug} title={trip.title} departures={trip.departures} currency={trip.currency} tiers={trip.priceTiers} deposit={trip.depositAmount ?? null} />}
+
+      {/* Phones and tablets: the price and the two actions always within reach. */}
+      <div className="h-24 lg:hidden" aria-hidden />
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 border-t border-ds-line bg-ds-surface-raised/95 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur-xl lg:hidden">
+        <div className={`${PAGE} flex items-center gap-2`}>
           {!trip.isPast && (
-            <details id="join" className="scroll-mt-24 rounded-[1.2rem] border-2 border-clay-400 bg-white p-5" open>
-              <summary className="cursor-pointer font-display text-xl text-acacia-700">Join Trip</summary>
-              <p className="mt-2 text-sm text-ink-soft">Members apply for a place on a departure. Once the team confirms your place and payment, you join the trip’s private group.</p>
-              <div className="mt-4"><ApplyForm slug={trip.slug} title={trip.title} departures={trip.departures} currency={trip.currency} tiers={trip.priceTiers} deposit={trip.depositAmount ?? null} /></div>
-            </details>
-          )}
-          <div id="group" className="scroll-mt-20 rounded-[1.2rem] border border-acacia-600/20 bg-acacia-700 p-5 text-white">
-            <p className="font-display text-xl">🔒 Private trip group</p>
-            <p className="mt-1 text-sm text-white/80">Confirmed participants get access to this departure’s private group chat — live messages, the itinerary, documents, photos and announcements from the trip leader. Sign in with your member account to open it once your place is confirmed. Creating an account alone does not give access.</p>
-            <a href="/chats?tab=groups" className="mt-3 inline-flex h-9 items-center rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">My trip groups →</a>
-          </div>
-
-          {!trip.isPast && (paymentOptions.length > 0 || tripMethods.length > 0 || trip.paymentInstructions) && (
-            <div className="rounded-[1.2rem] border border-line bg-white p-5 text-sm">
-              <p className="font-display text-xl text-acacia-700">How payment works</p>
-              <p className="mt-2 leading-relaxed text-ink-soft">{trip.paymentInstructions ?? 'Apply first. Once your application is approved, pay using the details below and send your confirmation on WhatsApp.'}</p>
-              <div className="mt-3 grid gap-2">
-                {paymentOptions.map((option) => (
-                  <div key={option.number} className="rounded-xl bg-[color:var(--color-cream)] p-3">
-                    <p className="text-xs font-bold uppercase tracking-wider text-clay-600">{[option.method, option.kind].filter(Boolean).join(' · ') || 'Payment number'}</p>
-                    <p className="mt-1 flex flex-wrap items-center gap-2 font-mono text-base font-bold text-acacia-700">{option.number} <CopyButton value={String(option.number)} /></p>
-                    {option.name && <p className="text-ink-soft">Name: {option.name}</p>}
-                  </div>
-                ))}
-                {paymentOptions.length === 0 && tripMethods.map((method) => (
-                  <div key={method.id} className="rounded-xl bg-[color:var(--color-cream)] p-3">
-                    <p className="font-bold text-acacia-700">{method.name}</p>
-                    {method.accountName && <p>Name: {method.accountName}</p>}
-                    {method.accountNumber && <p className="flex items-center gap-2 font-mono font-bold">{method.accountNumber} <CopyButton value={method.accountNumber} /></p>}
-                  </div>
-                ))}
-              </div>
-              <p className="mt-3 text-xs text-ink-muted">Confirm availability with us before sending money. A WhatsApp message is an enquiry, not a confirmed booking.</p>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[1rem] font-bold leading-tight text-ds-ink">{formatMoney({ amount: fromPrice, currency: trip.currency })}<span className="ml-1 text-[0.75rem] font-normal text-ds-ink-muted">/ person</span></p>
+              {next && <p className="truncate text-[0.75rem] text-ds-ink-muted">{next.seatsLeft} places left</p>}
             </div>
           )}
-        </aside>
-      </section>
-
-      {/* Phones: the two actions always within reach. */}
-      <div className="h-24 md:hidden" aria-hidden />
-      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
-        {!trip.isPast && <a href="#join" className="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join Trip</a>}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className={`inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white ${trip.isPast ? 'flex-1' : ''}`}>
-          <SocialIcon platform="whatsapp" size={18} /> WhatsApp
-        </a>
+          {!trip.isPast && <JoinTripButton full={false} className="px-5">Join trip</JoinTripButton>}
+          <a href={wa} target="_blank" rel="noreferrer noopener" aria-label="WhatsApp Enhakkore" className={buttonClass({ size: 'lg', className: `${WHATSAPP_BUTTON} ${trip.isPast ? 'flex-1' : 'w-12 px-0'}` })}>
+            <SocialIcon platform="whatsapp" size={20} />{trip.isPast && ' WhatsApp'}
+          </a>
+        </div>
+      </div>
       </div>
     </PublicShell>
   );

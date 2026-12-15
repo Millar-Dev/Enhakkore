@@ -3,8 +3,11 @@
 import { useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
-import { CardGrid, EmptyNote, FilterTabs, Loading, RecordCard, dateRange, toneFor } from '@/components/account/RecordCards';
-import { useApi } from '@/lib/useApi';
+import { dateRange } from '@/components/account/RecordCards';
+import { SegmentedTabs } from '@/components/ds/Chip';
+import { DsIcon } from '@/components/ds/icons';
+import { LoadError, PageNote, RecordEmpty, RecordList, RecordListSkeleton, RecordRow, statusTone } from '@/components/travel/Account';
+import { useStaleGet } from '@/components/travel/useStaleGet';
 
 interface TripRow {
   reference: string;
@@ -24,7 +27,7 @@ interface TripRow {
 
 /** My Trips: only trips that were booked and accepted. Requests still waiting live in My Booking Requests. */
 export default function TripsPage() {
-  const { data, error } = useApi<{ items: TripRow[] }>('/account/trips');
+  const { data, error } = useStaleGet<{ items: TripRow[] }>('/account/trips');
   const [tab, setTab] = useState<'ALL' | 'UPCOMING' | 'COMPLETED'>('ALL');
   const items = data?.items ?? [];
   const upcoming = items.filter((item) => item.phase === 'UPCOMING');
@@ -32,32 +35,41 @@ export default function TripsPage() {
   const shown = tab === 'ALL' ? items : tab === 'UPCOMING' ? upcoming : done;
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My trips">
-      <p className="mb-4 max-w-2xl text-sm text-ink-muted">Trips you have booked and that were accepted — upcoming or completed. Cancelled trips keep their history here.</p>
-      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'ALL', label: 'All', count: items.length }, { key: 'UPCOMING', label: 'Upcoming', count: upcoming.length }, { key: 'COMPLETED', label: 'Completed', count: done.length }]} />
-      {!data ? <Loading error={error} /> : shown.length === 0 ? (
-        <EmptyNote text={items.length ? 'Nothing in this filter.' : "You haven't booked any trips yet."} links={[{ href: '/travel', label: 'See upcoming trips' }, { href: '/account/requests', label: 'My booking requests' }]} />
+      {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
+      <div data-theme="light" className="text-ds-ink">
+      <PageNote>Trips you have booked and that were accepted — upcoming or completed. Cancelled trips keep their history here.</PageNote>
+      <SegmentedTabs
+        label="Filter trips"
+        value={tab}
+        onChange={setTab}
+        className="w-full sm:w-fit"
+        options={[{ value: 'ALL', label: 'All', count: data ? items.length : undefined }, { value: 'UPCOMING', label: 'Upcoming', count: data ? upcoming.length : undefined }, { value: 'COMPLETED', label: 'Completed', count: data ? done.length : undefined }]}
+      />
+      {!data ? (error ? <LoadError error={error} /> : <RecordListSkeleton />) : shown.length === 0 ? (
+        <RecordEmpty title={items.length ? 'Nothing in this filter.' : "You haven't booked any trips yet."} links={[{ href: '/travel', label: 'See upcoming trips' }, { href: '/account/requests', label: 'My booking requests' }]} />
       ) : (
-        <CardGrid>
+        <RecordList>
           {shown.map((item) => (
             <li key={item.reference}>
-              <RecordCard
+              <RecordRow
+                href={item.href}
                 image={item.image}
                 kind="Trip"
                 status={item.statusLabel}
-                tone={item.status === 'PENDING_PAYMENT' ? 'amber' : toneFor(item.phase === 'UPCOMING' ? 'CONFIRMED' : item.phase)}
+                tone={item.status === 'PENDING_PAYMENT' ? 'warning' : statusTone(item.phase === 'UPCOMING' ? 'CONFIRMED' : item.phase)}
                 title={item.title}
-                href={item.href}
                 lines={[
-                  <span>📅 {dateRange(item.startDate, item.endDate)}</span>,
-                  item.destination && <span>📍 {item.destination}</span>,
-                  <span>👤 {item.travellers} {item.travellers === 1 ? 'person' : 'people'}</span>,
-                  item.outstanding > 0 && item.phase === 'UPCOMING' && <span className="text-xs font-semibold text-[#6b4f24]">To pay: {formatMoney({ amount: item.outstanding, currency: item.currency })}</span>,
+                  <><DsIcon.calendar size={14} />{dateRange(item.startDate, item.endDate)}</>,
+                  item.destination && <><DsIcon.location size={14} />{item.destination}</>,
+                  <><DsIcon.people size={14} />{item.travellers} {item.travellers === 1 ? 'person' : 'people'}</>,
+                  item.outstanding > 0 && item.phase === 'UPCOMING' && <span className="font-semibold text-ds-warning">To pay: {formatMoney({ amount: item.outstanding, currency: item.currency })}</span>,
                 ]}
               />
             </li>
           ))}
-        </CardGrid>
+        </RecordList>
       )}
+      </div>
     </DashboardShell>
   );
 }

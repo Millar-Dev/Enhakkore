@@ -1,13 +1,28 @@
 'use client';
 
-import Image from 'next/image';
-import { Suspense, useState } from 'react';
+import Link from 'next/link';
+import { Suspense, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { TRAVEL_STYLES, TRAVEL_STYLE_LABELS } from '@enhakkore/shared';
-import { Alert, Button, Card, Eyebrow, Icon, cx } from '@/components/ui';
-import { ChoiceGroup, Input, Select, Textarea } from '@/components/ui/form';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { SmartImage } from '@/components/ds/SmartImage';
+import { Button } from '@/components/ds/Button';
+import { DsIcon } from '@/components/ds/icons';
+import { ChoiceCard, ChoiceChip, Field, Stepper, TextArea, TextInput } from '@/components/ds/FormControls';
+import { PAGE } from '@/components/travel/style';
+
+function Block({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <section aria-labelledby={`pt-${n}`} className="rounded-ds-lg bg-ds-surface-raised p-5 shadow-ds-1 md:p-7">
+      <h2 id={`pt-${n}`} className="flex items-center gap-3 text-[1.0625rem] font-bold text-ds-ink">
+        <span aria-hidden className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ds-ink text-[0.8125rem] font-bold text-ds-surface">{n}</span>
+        {title}
+      </h2>
+      <div className="mt-5">{children}</div>
+    </section>
+  );
+}
 
 /**
  * Private and custom trip requests.
@@ -129,214 +144,108 @@ function RequestForm() {
 
   if (done) {
     return (
-      <Card className="p-8 text-center md:p-12">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-acacia-600 text-white">
-          <Icon.check size={28} />
+      <div className="rounded-ds-lg bg-ds-surface-raised p-8 text-center shadow-ds-1 md:p-12">
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-ds-success text-white">
+          <DsIcon.check size={28} strokeWidth={2.4} />
         </span>
-        <h2 className="mt-6 text-h2 text-balance">Your request is in</h2>
-        <p className="mx-auto mt-4 max-w-lg text-[0.9375rem] leading-relaxed text-ink-muted">
+        <h2 className="mt-6 font-display text-[1.75rem] leading-tight text-ds-ink text-balance">Your request is in</h2>
+        <p className="mx-auto mt-4 max-w-lg text-[0.9375rem] leading-relaxed text-ds-ink-muted">
           The Enhakkore team reviews every request and passes it to verified operators who run that route.
           You should hear back within two working days, at {contactEmail}.
         </p>
-        <Alert tone="neutral" className="mx-auto mt-8 max-w-lg text-left">
+        <p className="mx-auto mt-8 max-w-lg rounded-ds-md bg-ds-surface-sunken p-4 text-left text-[0.8125rem] leading-relaxed text-ds-ink-muted">
           Operator matching is handled manually while the platform is pre-launch. The architecture already
           supports routing one request to several operators and collecting competing quotes — that is a
           later milestone, not something happening behind the scenes today.
-        </Alert>
+        </p>
         <Button variant="secondary" className="mt-8" onClick={() => setDone(false)}>
           Send another request
         </Button>
-      </Card>
+      </div>
     );
   }
 
   return (
-    <form onSubmit={submit} className="space-y-8">
+    <form onSubmit={submit} className="space-y-5">
       {error && (
-        <Alert tone="danger" title="We could not send your request" role="alert">
-          {error}
-        </Alert>
+        <div role="alert" className="rounded-ds-md bg-ds-danger-soft p-4 text-[0.875rem] text-ds-danger">
+          <p className="font-bold">We could not send your request</p>
+          <p className="mt-0.5">{error}</p>
+        </div>
       )}
 
-      {/* Where and when */}
-      <Card className="p-6 md:p-8">
-        <h2 className="text-h3">Where and when</h2>
-
-        <div className="mt-6 space-y-5">
-          <Input
-            label="Where do you want to go?"
-            required
-            value={form.destination}
-            onChange={(event) => set('destination', event.target.value)}
-            error={fields.destination}
-            placeholder="Serengeti and Zanzibar, Kilimanjaro, somewhere new…"
-            hint="A country, a park, a region, or just a rough idea — operators will narrow it with you."
-          />
-
+      <Block n={1} title="Where and when">
+        <div className="grid gap-5">
+          <Field label="Where do you want to go?" error={fields.destination} hint="A country, a park, a region, or just a rough idea — operators will narrow it with you.">
+            <TextInput required value={form.destination} onChange={(event) => set('destination', event.target.value)} invalid={!!fields.destination} placeholder="Serengeti and Zanzibar, Kilimanjaro, somewhere new…" />
+          </Field>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Input
-              label="Ideal start date"
-              type="date"
-              value={form.startDate}
-              onChange={(event) => set('startDate', event.target.value)}
-              error={fields.startDate}
-            />
-            <Input
-              label="Ideal end date"
-              type="date"
-              value={form.endDate}
-              onChange={(event) => set('endDate', event.target.value)}
-              error={fields.endDate}
-            />
+            <Field label="Ideal start date" error={fields.startDate}><TextInput type="date" value={form.startDate} onChange={(event) => set('startDate', event.target.value)} invalid={!!fields.startDate} /></Field>
+            <Field label="Ideal end date" error={fields.endDate}><TextInput type="date" value={form.endDate} onChange={(event) => set('endDate', event.target.value)} invalid={!!fields.endDate} /></Field>
           </div>
-
           <div className="grid gap-5 sm:grid-cols-2">
-            <Input
-              label="How many travellers"
-              type="number"
-              min={1}
-              max={60}
-              required
-              value={form.travellers}
-              onChange={(event) => set('travellers', Number(event.target.value))}
-              error={fields.travellers}
-            />
-            <Input
-              label="Budget per person (TZS)"
-              inputMode="numeric"
-              value={form.budget}
-              onChange={(event) => set('budget', event.target.value)}
-              error={fields.budget}
-              placeholder="e.g. 1500000"
-              hint="A range is fine. It helps operators quote something realistic rather than guessing."
-            />
+            <div className="grid gap-1.5">
+              <span className="text-[0.8125rem] font-semibold text-ds-ink">How many travellers</span>
+              <Stepper value={Number(form.travellers) || 1} onChange={(next) => set('travellers', next)} min={1} max={60} label="Travellers" unit={(n) => (n === 1 ? 'traveller' : 'travellers')} />
+              {fields.travellers && <span className="text-[0.75rem] font-medium text-ds-danger">{fields.travellers}</span>}
+            </div>
+            <Field label="Budget per person (TZS)" optional error={fields.budget} hint="A range is fine. It helps operators quote something realistic rather than guessing.">
+              <TextInput inputMode="numeric" value={form.budget} onChange={(event) => set('budget', event.target.value)} invalid={!!fields.budget} placeholder="e.g. 1500000" />
+            </Field>
           </div>
         </div>
-      </Card>
+      </Block>
 
-      {/* How you travel */}
-      <Card className="p-6 md:p-8">
-        <h2 className="text-h3">How you like to travel</h2>
+      <Block n={2} title="How you like to travel">
+        <div role="radiogroup" aria-label="Travel style" className="grid gap-2 sm:grid-cols-3">
+          {TRAVEL_STYLES.map((option) => (
+            <ChoiceCard key={option} name="style" value={option} checked={style === option} onChange={() => setStyle(option)} title={TRAVEL_STYLE_LABELS[option]} description={STYLE_HINTS[option]} />
+          ))}
+        </div>
 
-        <div className="mt-6">
-          <p className="mb-3 text-[0.8125rem] font-semibold">Travel style</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {TRAVEL_STYLES.map((option) => (
-              <button
-                key={option}
-                type="button"
-                onClick={() => setStyle(option)}
-                aria-pressed={style === option}
-                className={cx(
-                  'rounded-[var(--radius-card)] border p-4 text-left transition-all duration-150',
-                  style === option
-                    ? 'border-ink bg-ink/[0.03] ring-1 ring-ink'
-                    : 'border-line-strong hover:border-ink',
-                )}
-              >
-                <span className="block text-[0.9375rem] font-bold tracking-tight">
-                  {TRAVEL_STYLE_LABELS[option]}
-                </span>
-                <span className="mt-1.5 block text-[0.75rem] leading-relaxed text-ink-muted">
-                  {STYLE_HINTS[option]}
-                </span>
-              </button>
+        <div role="radiogroup" aria-label="Accommodation preference" className="mt-6 grid gap-2">
+          <span className="text-[0.8125rem] font-semibold text-ds-ink">Accommodation preference</span>
+          <div className="flex flex-wrap gap-2">
+            <ChoiceChip name="accommodation" value="" checked={form.accommodation === ''} onChange={() => set('accommodation', '')}>No preference</ChoiceChip>
+            {ACCOMMODATION.map((option) => (
+              <ChoiceChip key={option} name="accommodation" value={option} checked={form.accommodation === option} onChange={() => set('accommodation', option)}>{option}</ChoiceChip>
             ))}
           </div>
         </div>
 
-        <Select
-          containerClassName="mt-6"
-          label="Accommodation preference"
-          value={form.accommodation}
-          onChange={(event) => set('accommodation', event.target.value)}
-        >
-          <option value="">No preference</option>
-          {ACCOMMODATION.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </Select>
-
-        <div className="mt-6">
-          <p className="mb-3 text-[0.8125rem] font-semibold">
-            What would you like to do?{' '}
-            <span className="font-normal text-ink-muted">Pick as many as you like</span>
-          </p>
+        <div role="group" aria-label="What would you like to do?" className="mt-6 grid gap-2">
+          <span className="text-[0.8125rem] font-semibold text-ds-ink">What would you like to do? <span className="font-normal text-ds-ink-muted">Pick as many as you like</span></span>
           <div className="flex flex-wrap gap-2">
-            {ACTIVITIES.map((activity) => {
-              const active = activities.includes(activity);
-              return (
-                <button
-                  key={activity}
-                  type="button"
-                  onClick={() => toggleActivity(activity)}
-                  aria-pressed={active}
-                  className={cx(
-                    'min-h-10 rounded-[var(--radius-pill)] border px-3.5 text-[0.8125rem] font-semibold transition-all',
-                    active
-                      ? 'border-ink bg-ink text-white'
-                      : 'border-line-strong bg-white text-ink-soft hover:border-ink hover:text-ink',
-                  )}
-                >
-                  {activity}
-                </button>
-              );
-            })}
+            {ACTIVITIES.map((activity) => (
+              <ChoiceChip key={activity} type="checkbox" name="activity" value={activity} checked={activities.includes(activity)} onChange={() => toggleActivity(activity)}>{activity}</ChoiceChip>
+            ))}
           </div>
         </div>
 
-        <Textarea
-          containerClassName="mt-6"
-          label="Anything else"
-          value={form.notes}
-          onChange={(event) => set('notes', event.target.value)}
-          placeholder="Who you are travelling with, ages, mobility or dietary needs, dates you cannot move, things you have already done…"
-          error={fields.notes}
-        />
-      </Card>
+        <Field label="Anything else" className="mt-6" error={fields.notes}>
+          <TextArea value={form.notes} onChange={(event) => set('notes', event.target.value)} invalid={!!fields.notes} placeholder="Who you are travelling with, ages, mobility or dietary needs, dates you cannot move, things you have already done…" />
+        </Field>
+      </Block>
 
-      {/* Contact */}
-      <Card className="p-6 md:p-8">
-        <h2 className="text-h3">How to reach you</h2>
-        <div className="mt-6 grid gap-5 sm:grid-cols-2">
-          <Input
-            label="Your name"
-            required
-            value={contactName}
-            onChange={(event) => set('contactName', event.target.value)}
-            error={fields.contactName}
-          />
-          <Input
-            label="Email"
-            type="email"
-            required
-            value={contactEmail}
-            onChange={(event) => set('contactEmail', event.target.value)}
-            error={fields.contactEmail}
-          />
-          <Input
-            label="Phone or WhatsApp"
-            value={form.contactPhone}
-            onChange={(event) => set('contactPhone', event.target.value)}
-            error={fields.contactPhone}
-            placeholder="+255 7XX XXX XXX"
-            containerClassName="sm:col-span-2"
-            hint="Optional, but it usually gets you a faster answer."
-          />
+      <Block n={3} title="How to reach you">
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field label="Your name" error={fields.contactName}><TextInput required autoComplete="name" value={contactName} onChange={(event) => set('contactName', event.target.value)} invalid={!!fields.contactName} /></Field>
+          <Field label="Email" error={fields.contactEmail}><TextInput type="email" required autoComplete="email" value={contactEmail} onChange={(event) => set('contactEmail', event.target.value)} invalid={!!fields.contactEmail} /></Field>
+          <Field label="Phone or WhatsApp" optional className="sm:col-span-2" error={fields.contactPhone} hint="Optional, but it usually gets you a faster answer.">
+            <TextInput type="tel" autoComplete="tel" value={form.contactPhone} onChange={(event) => set('contactPhone', event.target.value)} invalid={!!fields.contactPhone} placeholder="+255 7XX XXX XXX" />
+          </Field>
         </div>
 
         <Button type="submit" size="lg" full className="mt-8" disabled={busy}>
           {busy ? 'Sending…' : 'Request custom trip'}
-          {!busy && <Icon.arrow />}
+          {!busy && <DsIcon.arrowRight size={18} />}
         </Button>
 
-        <p className="mt-4 text-center text-[0.75rem] leading-relaxed text-ink-faint">
+        <p className="mt-4 text-center text-[0.75rem] leading-relaxed text-ds-ink-muted">
           No payment, no commitment. Your details go to the Enhakkore team and to operators who run this
           route — nobody else.
         </p>
-      </Card>
+      </Block>
     </form>
   );
 }
@@ -344,24 +253,15 @@ function RequestForm() {
 export function PrivateTripsClient() {
   return (
     <>
-      {/* Hero */}
-      <section className="relative overflow-hidden">
-        <div className="media relative h-64 md:h-80">
-          <Image
-            src="/packages/arusha/napuru-waterfalls.webp"
-            alt="Napuru waterfalls"
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover"
-          />
-          <div className="absolute inset-0 bg-[#07090f]/55" />
-          <div className="shell absolute inset-0 flex flex-col justify-center">
-            <Eyebrow className="text-white/55">Private &amp; custom</Eyebrow>
-            <h1 className="mt-3 max-w-2xl text-[2.25rem] font-extrabold leading-[1.05] tracking-[-0.03em] text-white text-balance md:text-[3.25rem]">
-              Your trip. Your way.
-            </h1>
-            <p className="mt-4 max-w-xl text-[1rem] leading-relaxed text-white/78">
+      <section className="relative isolate overflow-hidden bg-[#15171f]">
+        <div className="relative h-56 md:h-72">
+          <SmartImage src="/packages/arusha/napuru-waterfalls.webp" alt="Napuru waterfalls" category="travel" priority sizes="100vw" />
+          <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />
+          <div className={`${PAGE} absolute inset-x-0 bottom-0 pb-6 text-white md:pb-9`}>
+            <Link href="/travel" className="inline-flex min-h-10 items-center gap-1 text-[0.8125rem] font-semibold text-white/85 hover:text-white"><DsIcon.back size={16} /> Travel</Link>
+            <p className="mt-1 text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-[#f4d35e]">Private &amp; custom</p>
+            <h1 className="mt-1 font-display text-[2.125rem] leading-[1.05] text-balance md:text-[2.75rem]">Your trip. Your way.</h1>
+            <p className="mt-2 max-w-xl text-[0.9375rem] leading-relaxed text-white/85">
               Tell us where you want to go and how you like to travel. We pass it to verified operators who
               run that route, and they come back to you.
             </p>
@@ -369,8 +269,8 @@ export function PrivateTripsClient() {
         </div>
       </section>
 
-      <div className="shell py-12 md:py-16">
-        <div className="grid gap-12 lg:grid-cols-[1fr_18rem] lg:gap-16">
+      <div className={`${PAGE} py-8 md:py-12`}>
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
           <div className="min-w-0">
             <Suspense fallback={null}>
               <RequestForm />
@@ -378,9 +278,9 @@ export function PrivateTripsClient() {
           </div>
 
           <aside className="lg:relative">
-            <div className="space-y-5 lg:sticky lg:top-28">
-              <Card className="p-6">
-                <h2 className="text-[0.9375rem] font-bold tracking-tight">What happens next</h2>
+            <div className="space-y-4 lg:sticky lg:top-24">
+              <div className="rounded-ds-lg bg-ds-surface-raised p-5 shadow-ds-1">
+                <h2 className="text-[0.9375rem] font-bold text-ds-ink">What happens next</h2>
                 <ol className="mt-4 space-y-4">
                   {[
                     'We read your request and check it against operators who actually run that route.',
@@ -388,26 +288,26 @@ export function PrivateTripsClient() {
                     'You get their proposals and pick one, or ask for changes.',
                     'When you are happy, it becomes a booking on Enhakkore like any other.',
                   ].map((step, index) => (
-                    <li key={index} className="flex gap-3 text-[0.8125rem] leading-relaxed text-ink-soft">
-                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-sand text-[0.6875rem] font-bold text-ink-muted">
+                    <li key={index} className="flex gap-3 text-[0.8125rem] leading-relaxed text-ds-ink-muted">
+                      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-ds-primary-soft text-[0.6875rem] font-bold text-ds-primary-strong">
                         {index + 1}
                       </span>
                       {step}
                     </li>
                   ))}
                 </ol>
-              </Card>
+              </div>
 
-              <Card className="bg-sand/60 p-6">
-                <h2 className="text-[0.9375rem] font-bold tracking-tight">Good to know</h2>
-                <ul className="mt-4 space-y-3 text-[0.8125rem] leading-relaxed text-ink-muted">
+              <div className="rounded-ds-lg bg-ds-surface-sunken p-5">
+                <h2 className="text-[0.9375rem] font-bold text-ds-ink">Good to know</h2>
+                <ul className="mt-3 space-y-3 text-[0.8125rem] leading-relaxed text-ds-ink-muted">
                   <li>Private trips can run on any date — you are not tied to a scheduled departure.</li>
                   <li>Groups of two to sixty. Family trips, company trips, birthdays, anything.</li>
                   <li>
                     You can still add an impact contribution at checkout, exactly as on a group trip.
                   </li>
                 </ul>
-              </Card>
+              </div>
             </div>
           </aside>
         </div>
