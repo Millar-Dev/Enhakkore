@@ -301,15 +301,14 @@ export const elevation = {
 
 /**
  * Font families: the names the app loads its font files under (apps/native/src/ui/fonts.ts).
- * Midnight Horizon moves body text to Inter and titles to DM Serif Display; until those
- * packages are installed these keys still name Manrope and Instrument Serif.
+ * Midnight Horizon: body text in Inter (four weights) and titles in DM Serif Display.
  */
 export const fonts = {
-  body: 'Manrope',
-  bodyMedium: 'Manrope-Medium',
-  bodySemibold: 'Manrope-SemiBold',
-  bodyBold: 'Manrope-Bold',
-  display: 'InstrumentSerif',
+  body: 'Inter',
+  bodyMedium: 'Inter-Medium',
+  bodySemibold: 'Inter-SemiBold',
+  bodyBold: 'Inter-Bold',
+  display: 'DMSerifDisplay',
   gaming: 'Rajdhani-SemiBold',
 } as const;
 

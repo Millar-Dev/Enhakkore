@@ -145,25 +145,40 @@ describe('TabBar', () => {
   });
 
   test('the chosen tab follows the route: selected, gold, and drawn with the thicker stroke', async () => {
-    // The drawings are function components; typed as plain functions so jest can watch two of them.
-    const drawings = REGISTRY as unknown as Record<IconName, (props: { size: number; color: string; strokeWidth: number }) => ReactNode>;
-    const compass = jest.spyOn(drawings, 'compass');
-    const chats = jest.spyOn(drawings, 'message-circle');
-    const { emitter } = emitterFor();
-    const descriptors = descriptorsFor();
-    const bar = (index: number) => <TabBar state={{ index, routes: ROUTES }} descriptors={descriptors} emitter={emitter} navigateToTab={jest.fn()} insets={INSETS} />;
-    const view = await render(bar(2));
-    expect(screen.getByRole('tab', { name: 'Chats' })).toBeSelected();
-    expect(screen.getByRole('tab', { name: 'Explore' })).not.toBeSelected();
-    expect(screen.getByText('Chats')).toHaveStyle({ color: c.tabActive });
-    expect(screen.getByText('Explore')).toHaveStyle({ color: c.tabInactive });
-    expect(chats.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabActive, strokeWidth: theme.layout.icon.strokeActive }));
-    expect(compass.mock.calls.at(-1)?.[0]).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabInactive, strokeWidth: theme.layout.icon.stroke }));
+    // Lucide drawings are forwardRef objects, which jest cannot spy on: for this test two of
+    // them are wrapped so the props the tab bar hands them are recorded, then put back.
+    type Drawn = { size: number; color: string; strokeWidth: number };
+    const drawings = REGISTRY as unknown as Record<IconName, unknown>;
+    const watched = ['compass', 'message-circle'] as const;
+    const real = { compass: drawings.compass, 'message-circle': drawings['message-circle'] };
+    const seen: Record<(typeof watched)[number], Drawn[]> = { compass: [], 'message-circle': [] };
+    for (const name of watched) {
+      const Drawing = real[name] as (props: Drawn) => ReactNode;
+      drawings[name] = (props: Drawn) => {
+        seen[name].push(props);
+        return <Drawing {...props} />;
+      };
+    }
+    try {
+      const { emitter } = emitterFor();
+      const descriptors = descriptorsFor();
+      const bar = (index: number) => <TabBar state={{ index, routes: ROUTES }} descriptors={descriptors} emitter={emitter} navigateToTab={jest.fn()} insets={INSETS} />;
+      const view = await render(bar(2));
+      expect(screen.getByRole('tab', { name: 'Chats' })).toBeSelected();
+      expect(screen.getByRole('tab', { name: 'Explore' })).not.toBeSelected();
+      expect(screen.getByText('Chats')).toHaveStyle({ color: c.tabActive });
+      expect(screen.getByText('Explore')).toHaveStyle({ color: c.tabInactive });
+      expect(seen['message-circle'].at(-1)).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabActive, strokeWidth: theme.layout.icon.strokeActive }));
+      expect(seen.compass.at(-1)).toEqual(expect.objectContaining({ size: theme.layout.icon.lg, color: c.tabInactive, strokeWidth: theme.layout.icon.stroke }));
 
-    await view.rerender(bar(4));
-    expect(screen.getByRole('tab', { name: 'Impact' })).toBeSelected();
-    expect(screen.getByRole('tab', { name: 'Chats' })).not.toBeSelected();
-    expect(screen.getByText('Impact')).toHaveStyle({ color: c.tabActive });
+      await view.rerender(bar(4));
+      expect(screen.getByRole('tab', { name: 'Impact' })).toBeSelected();
+      expect(screen.getByRole('tab', { name: 'Chats' })).not.toBeSelected();
+      expect(screen.getByText('Impact')).toHaveStyle({ color: c.tabActive });
+    } finally {
+      drawings.compass = real.compass;
+      drawings['message-circle'] = real['message-circle'];
+    }
   });
 
   test('pressing another tab emits tabPress, taps back once and navigates there', async () => {

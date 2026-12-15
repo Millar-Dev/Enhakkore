@@ -2,7 +2,7 @@
 import { brand, fonts, horizon, layout, motion as motionTokens, themes, type } from '@enhakkore/design-tokens';
 import { act, fireEvent, isHiddenFromAccessibility, render, renderHook, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
-import type { ReactNode } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { AccessibilityInfo, Appearance, Platform, Text as RNText, useColorScheme } from 'react-native';
 import { ReduceMotion } from 'react-native-reanimated';
 import { impactLight, selection, success, warning } from '../src/ui/haptics';
@@ -93,6 +93,35 @@ describe('Icon', () => {
   test('with a label it is an image screen readers announce', async () => {
     await render(<Icon name="badge-check" accessibilityLabel="Verified" />);
     expect(screen.getByRole('image', { name: 'Verified' })).toBeOnTheScreen();
+  });
+});
+
+// Renders the real Lucide SVG through the CommonJS build that jest.config.js
+// maps lucide-react-native/icons/* to.
+describe('Icon draws Lucide', () => {
+  const tree = async (element: ReactElement) => {
+    const view = await render(element);
+    const json = JSON.stringify(view.toJSON());
+    await view.unmount();
+    return json;
+  };
+
+  test('the real Lucide heart, as react-native-svg paths', async () => {
+    const json = await tree(<Icon name="heart" />);
+    expect(json).toMatch(/RNSVG/);
+    expect(json).toContain('M2 9.5a5.5 5.5 0 0 1 9.591-3.676');
+  });
+
+  test('stroke width and fill reach the drawing', async () => {
+    const plain = await tree(<Icon name="heart" color={themes.dark.gold} />);
+    const bolder = await tree(<Icon name="heart" color={themes.dark.gold} strokeWidth={layout.icon.strokeActive} />);
+    const solid = await tree(<Icon name="heart" color={themes.dark.gold} filled />);
+    expect(bolder).not.toEqual(plain);
+    expect(solid).not.toEqual(plain);
+  });
+
+  test('every registry entry is a Lucide component', () => {
+    for (const name of ICON_NAMES) expect(REGISTRY[name]).toHaveProperty('$$typeof');
   });
 });
 

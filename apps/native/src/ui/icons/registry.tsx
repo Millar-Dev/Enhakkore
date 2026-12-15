@@ -1,123 +1,184 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ComponentType } from 'react';
+import CompassIcon from 'lucide-react-native/icons/compass';
+import MapPinIcon from 'lucide-react-native/icons/map-pin';
+import MessageCircleIcon from 'lucide-react-native/icons/message-circle';
+import MessagesSquareIcon from 'lucide-react-native/icons/messages-square';
+import PlaneIcon from 'lucide-react-native/icons/plane';
+import HandHeartIcon from 'lucide-react-native/icons/hand-heart';
+import TargetIcon from 'lucide-react-native/icons/target';
+import HouseIcon from 'lucide-react-native/icons/house';
+import MapIcon from 'lucide-react-native/icons/map';
+import NavigationIcon from 'lucide-react-native/icons/navigation';
+import GlobeIcon from 'lucide-react-native/icons/globe';
+import SearchIcon from 'lucide-react-native/icons/search';
+import SlidersHorizontalIcon from 'lucide-react-native/icons/sliders-horizontal';
+import ListFilterIcon from 'lucide-react-native/icons/list-filter';
+import PlusIcon from 'lucide-react-native/icons/plus';
+import CirclePlusIcon from 'lucide-react-native/icons/circle-plus';
+import MinusIcon from 'lucide-react-native/icons/minus';
+import XIcon from 'lucide-react-native/icons/x';
+import CircleXIcon from 'lucide-react-native/icons/circle-x';
+import CheckIcon from 'lucide-react-native/icons/check';
+import CircleCheckIcon from 'lucide-react-native/icons/circle-check';
+import Trash2Icon from 'lucide-react-native/icons/trash-2';
+import Share2Icon from 'lucide-react-native/icons/share-2';
+import CopyIcon from 'lucide-react-native/icons/copy';
+import PencilIcon from 'lucide-react-native/icons/pencil';
+import SquarePenIcon from 'lucide-react-native/icons/square-pen';
+import SendIcon from 'lucide-react-native/icons/send';
+import ExternalLinkIcon from 'lucide-react-native/icons/external-link';
+import RefreshCwIcon from 'lucide-react-native/icons/refresh-cw';
+import LogOutIcon from 'lucide-react-native/icons/log-out';
+import SettingsIcon from 'lucide-react-native/icons/settings';
+import EllipsisIcon from 'lucide-react-native/icons/ellipsis';
+import EllipsisVerticalIcon from 'lucide-react-native/icons/ellipsis-vertical';
+import PlayIcon from 'lucide-react-native/icons/play';
+import EyeIcon from 'lucide-react-native/icons/eye';
+import EyeOffIcon from 'lucide-react-native/icons/eye-off';
+import QrCodeIcon from 'lucide-react-native/icons/qr-code';
+import ScanLineIcon from 'lucide-react-native/icons/scan-line';
+import PaperclipIcon from 'lucide-react-native/icons/paperclip';
+import MicIcon from 'lucide-react-native/icons/mic';
+import CameraIcon from 'lucide-react-native/icons/camera';
+import VideoIcon from 'lucide-react-native/icons/video';
+import ImageIcon from 'lucide-react-native/icons/image';
+import ImagesIcon from 'lucide-react-native/icons/images';
+import ImageOffIcon from 'lucide-react-native/icons/image-off';
+import ChevronLeftIcon from 'lucide-react-native/icons/chevron-left';
+import ChevronRightIcon from 'lucide-react-native/icons/chevron-right';
+import ChevronDownIcon from 'lucide-react-native/icons/chevron-down';
+import ChevronUpIcon from 'lucide-react-native/icons/chevron-up';
+import ArrowUpIcon from 'lucide-react-native/icons/arrow-up';
+import ArrowRightIcon from 'lucide-react-native/icons/arrow-right';
+import ArrowLeftIcon from 'lucide-react-native/icons/arrow-left';
+import UserIcon from 'lucide-react-native/icons/user';
+import UsersIcon from 'lucide-react-native/icons/users';
+import UserPlusIcon from 'lucide-react-native/icons/user-plus';
+import BadgeCheckIcon from 'lucide-react-native/icons/badge-check';
+import ShieldCheckIcon from 'lucide-react-native/icons/shield-check';
+import LockIcon from 'lucide-react-native/icons/lock';
+import HeartIcon from 'lucide-react-native/icons/heart';
+import StarIcon from 'lucide-react-native/icons/star';
+import BellIcon from 'lucide-react-native/icons/bell';
+import BellOffIcon from 'lucide-react-native/icons/bell-off';
+import CalendarIcon from 'lucide-react-native/icons/calendar';
+import CalendarDaysIcon from 'lucide-react-native/icons/calendar-days';
+import ClockIcon from 'lucide-react-native/icons/clock';
+import TicketIcon from 'lucide-react-native/icons/ticket';
+import TrophyIcon from 'lucide-react-native/icons/trophy';
+import FlagIcon from 'lucide-react-native/icons/flag';
+import WalletIcon from 'lucide-react-native/icons/wallet';
+import CreditCardIcon from 'lucide-react-native/icons/credit-card';
+import MailIcon from 'lucide-react-native/icons/mail';
+import PhoneIcon from 'lucide-react-native/icons/phone';
+import SmartphoneIcon from 'lucide-react-native/icons/smartphone';
+import InfoIcon from 'lucide-react-native/icons/info';
+import CircleAlertIcon from 'lucide-react-native/icons/circle-alert';
+import TriangleAlertIcon from 'lucide-react-native/icons/triangle-alert';
+import WifiOffIcon from 'lucide-react-native/icons/wifi-off';
+import SparklesIcon from 'lucide-react-native/icons/sparkles';
+import LayoutGridIcon from 'lucide-react-native/icons/layout-grid';
+import DumbbellIcon from 'lucide-react-native/icons/dumbbell';
+import Gamepad2Icon from 'lucide-react-native/icons/gamepad-2';
+import UtensilsIcon from 'lucide-react-native/icons/utensils';
+import BedDoubleIcon from 'lucide-react-native/icons/bed-double';
+import Building2Icon from 'lucide-react-native/icons/building-2';
+import MountainIcon from 'lucide-react-native/icons/mountain';
+import LandmarkIcon from 'lucide-react-native/icons/landmark';
 import type { IconName } from './names';
 
-/** What Icon hands every drawing. Lucide icons take exactly these props. */
-export interface GlyphProps {
-  size: number;
-  color: string;
-  strokeWidth: number;
-  /** 'none' for outline; the colour itself for a filled shape. */
-  fill: string;
-}
-
-type Ionicon = ComponentProps<typeof Ionicons>['name'];
+/** The type every Lucide icon shares (taken from one icon, never from the package index). */
+type LucideIcon = typeof CompassIcon;
 
 /**
- * TEMPORARY stand-in. The registry is meant to hold Lucide deep imports
- * (`import Heart from 'lucide-react-native/icons/heart'`), but lucide-react-native
- * is not installed yet. Until it is, each name draws the closest Ionicons glyph
- * (outline, and filled where `fill` is set); Ionicons already ships with the app,
- * so this adds nothing to its size. Swapping in Lucide changes only this file.
+ * The drawing behind each icon name: one Lucide deep import per icon, so only
+ * these icons ship in the app (never the package index of lucide-react-native,
+ * which pulls in all of them). Lucide icons take size, color, strokeWidth and fill.
  */
-const STAND_IN: Record<IconName, readonly [outline: Ionicon, filled: Ionicon]> = {
-  compass: ['compass-outline', 'compass'],
-  'map-pin': ['location-outline', 'location'],
-  'message-circle': ['chatbubble-outline', 'chatbubble'],
-  'messages-square': ['chatbubbles-outline', 'chatbubbles'],
-  plane: ['airplane-outline', 'airplane'],
-  'hand-heart': ['heart-circle-outline', 'heart-circle'],
-  target: ['radio-button-on-outline', 'radio-button-on'],
-  house: ['home-outline', 'home'],
-  map: ['map-outline', 'map'],
-  navigation: ['navigate-outline', 'navigate'],
-  globe: ['globe-outline', 'globe'],
-  search: ['search-outline', 'search'],
-  'sliders-horizontal': ['options-outline', 'options'],
-  'list-filter': ['filter-outline', 'filter'],
-  plus: ['add', 'add'],
-  'circle-plus': ['add-circle-outline', 'add-circle'],
-  minus: ['remove', 'remove'],
-  x: ['close', 'close'],
-  'circle-x': ['close-circle-outline', 'close-circle'],
-  check: ['checkmark', 'checkmark'],
-  'circle-check': ['checkmark-circle-outline', 'checkmark-circle'],
-  'trash-2': ['trash-outline', 'trash'],
-  'share-2': ['share-social-outline', 'share-social'],
-  copy: ['copy-outline', 'copy'],
-  pencil: ['pencil-outline', 'pencil'],
-  'square-pen': ['create-outline', 'create'],
-  send: ['send-outline', 'send'],
-  'external-link': ['open-outline', 'open'],
-  'refresh-cw': ['refresh-outline', 'refresh'],
-  'log-out': ['log-out-outline', 'log-out'],
-  settings: ['settings-outline', 'settings'],
-  ellipsis: ['ellipsis-horizontal', 'ellipsis-horizontal'],
-  'ellipsis-vertical': ['ellipsis-vertical', 'ellipsis-vertical'],
-  play: ['play-outline', 'play'],
-  eye: ['eye-outline', 'eye'],
-  'eye-off': ['eye-off-outline', 'eye-off'],
-  'qr-code': ['qr-code-outline', 'qr-code'],
-  'scan-line': ['scan-outline', 'scan'],
-  paperclip: ['attach-outline', 'attach'],
-  mic: ['mic-outline', 'mic'],
-  camera: ['camera-outline', 'camera'],
-  video: ['videocam-outline', 'videocam'],
-  image: ['image-outline', 'image'],
-  images: ['images-outline', 'images'],
-  'image-off': ['image-outline', 'image'],
-  'chevron-left': ['chevron-back', 'chevron-back'],
-  'chevron-right': ['chevron-forward', 'chevron-forward'],
-  'chevron-down': ['chevron-down', 'chevron-down'],
-  'chevron-up': ['chevron-up', 'chevron-up'],
-  'arrow-up': ['arrow-up', 'arrow-up'],
-  'arrow-right': ['arrow-forward', 'arrow-forward'],
-  'arrow-left': ['arrow-back', 'arrow-back'],
-  user: ['person-outline', 'person'],
-  users: ['people-outline', 'people'],
-  'user-plus': ['person-add-outline', 'person-add'],
-  'badge-check': ['checkmark-done-circle-outline', 'checkmark-done-circle'],
-  'shield-check': ['shield-checkmark-outline', 'shield-checkmark'],
-  lock: ['lock-closed-outline', 'lock-closed'],
-  heart: ['heart-outline', 'heart'],
-  star: ['star-outline', 'star'],
-  bell: ['notifications-outline', 'notifications'],
-  'bell-off': ['notifications-off-outline', 'notifications-off'],
-  calendar: ['calendar-outline', 'calendar'],
-  'calendar-days': ['calendar-number-outline', 'calendar-number'],
-  clock: ['time-outline', 'time'],
-  ticket: ['ticket-outline', 'ticket'],
-  trophy: ['trophy-outline', 'trophy'],
-  flag: ['flag-outline', 'flag'],
-  wallet: ['wallet-outline', 'wallet'],
-  'credit-card': ['card-outline', 'card'],
-  mail: ['mail-outline', 'mail'],
-  phone: ['call-outline', 'call'],
-  smartphone: ['phone-portrait-outline', 'phone-portrait'],
-  info: ['information-circle-outline', 'information-circle'],
-  'circle-alert': ['alert-circle-outline', 'alert-circle'],
-  'triangle-alert': ['warning-outline', 'warning'],
-  'wifi-off': ['cloud-offline-outline', 'cloud-offline'],
-  sparkles: ['sparkles-outline', 'sparkles'],
-  'layout-grid': ['grid-outline', 'grid'],
-  dumbbell: ['barbell-outline', 'barbell'],
-  'gamepad-2': ['game-controller-outline', 'game-controller'],
-  utensils: ['restaurant-outline', 'restaurant'],
-  'bed-double': ['bed-outline', 'bed'],
-  'building-2': ['business-outline', 'business'],
-  mountain: ['image-outline', 'image'],
-  landmark: ['library-outline', 'library'],
-};
-
-function standIn(name: IconName): ComponentType<GlyphProps> {
-  const [outline, filled] = STAND_IN[name];
-  return function Glyph({ size, color, fill }: GlyphProps) {
-    return <Ionicons name={fill === 'none' ? outline : filled} size={size} color={color} />;
-  };
-}
-
-/** Name → drawing. Typed so that every name in ./names.ts must have one. */
-export const REGISTRY = Object.fromEntries(Object.keys(STAND_IN).map((name) => [name, standIn(name as IconName)])) as Record<
-  IconName,
-  ComponentType<GlyphProps>
->;
+export const REGISTRY = {
+  compass: CompassIcon,
+  'map-pin': MapPinIcon,
+  'message-circle': MessageCircleIcon,
+  'messages-square': MessagesSquareIcon,
+  plane: PlaneIcon,
+  'hand-heart': HandHeartIcon,
+  target: TargetIcon,
+  house: HouseIcon,
+  map: MapIcon,
+  navigation: NavigationIcon,
+  globe: GlobeIcon,
+  search: SearchIcon,
+  'sliders-horizontal': SlidersHorizontalIcon,
+  'list-filter': ListFilterIcon,
+  plus: PlusIcon,
+  'circle-plus': CirclePlusIcon,
+  minus: MinusIcon,
+  x: XIcon,
+  'circle-x': CircleXIcon,
+  check: CheckIcon,
+  'circle-check': CircleCheckIcon,
+  'trash-2': Trash2Icon,
+  'share-2': Share2Icon,
+  copy: CopyIcon,
+  pencil: PencilIcon,
+  'square-pen': SquarePenIcon,
+  send: SendIcon,
+  'external-link': ExternalLinkIcon,
+  'refresh-cw': RefreshCwIcon,
+  'log-out': LogOutIcon,
+  settings: SettingsIcon,
+  ellipsis: EllipsisIcon,
+  'ellipsis-vertical': EllipsisVerticalIcon,
+  play: PlayIcon,
+  eye: EyeIcon,
+  'eye-off': EyeOffIcon,
+  'qr-code': QrCodeIcon,
+  'scan-line': ScanLineIcon,
+  paperclip: PaperclipIcon,
+  mic: MicIcon,
+  camera: CameraIcon,
+  video: VideoIcon,
+  image: ImageIcon,
+  images: ImagesIcon,
+  'image-off': ImageOffIcon,
+  'chevron-left': ChevronLeftIcon,
+  'chevron-right': ChevronRightIcon,
+  'chevron-down': ChevronDownIcon,
+  'chevron-up': ChevronUpIcon,
+  'arrow-up': ArrowUpIcon,
+  'arrow-right': ArrowRightIcon,
+  'arrow-left': ArrowLeftIcon,
+  user: UserIcon,
+  users: UsersIcon,
+  'user-plus': UserPlusIcon,
+  'badge-check': BadgeCheckIcon,
+  'shield-check': ShieldCheckIcon,
+  lock: LockIcon,
+  heart: HeartIcon,
+  star: StarIcon,
+  bell: BellIcon,
+  'bell-off': BellOffIcon,
+  calendar: CalendarIcon,
+  'calendar-days': CalendarDaysIcon,
+  clock: ClockIcon,
+  ticket: TicketIcon,
+  trophy: TrophyIcon,
+  flag: FlagIcon,
+  wallet: WalletIcon,
+  'credit-card': CreditCardIcon,
+  mail: MailIcon,
+  phone: PhoneIcon,
+  smartphone: SmartphoneIcon,
+  info: InfoIcon,
+  'circle-alert': CircleAlertIcon,
+  'triangle-alert': TriangleAlertIcon,
+  'wifi-off': WifiOffIcon,
+  sparkles: SparklesIcon,
+  'layout-grid': LayoutGridIcon,
+  dumbbell: DumbbellIcon,
+  'gamepad-2': Gamepad2Icon,
+  utensils: UtensilsIcon,
+  'bed-double': BedDoubleIcon,
+  'building-2': Building2Icon,
+  mountain: MountainIcon,
+  landmark: LandmarkIcon,
+} satisfies Record<IconName, LucideIcon>;

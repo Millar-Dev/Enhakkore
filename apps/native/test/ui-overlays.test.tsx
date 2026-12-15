@@ -603,9 +603,10 @@ describe('Confirmation', () => {
     reduceMotion();
     await render(<Confirmation visible icon="ticket" title="Booked" primaryAction={{ label: 'View booking', onPress: jest.fn() }} />);
     expect(svg('RNSVGCircle')).toHaveLength(0);
-    const paths = svg('RNSVGPath');
-    expect(paths).toHaveLength(1);
-    expect((paths[0].props as { strokeDashoffset?: number }).strokeDashoffset ?? 0).toBe(0);
+    // The Lucide ticket is drawn in paths too; the check is the one path with Lucide's check shape.
+    const checks = svg('RNSVGPath').filter((path) => (path.props as { d?: string }).d === 'M9 12l2 2 4-4');
+    expect(checks).toHaveLength(1);
+    expect((checks[0].props as { strokeDashoffset?: number }).strokeDashoffset ?? 0).toBe(0);
   });
 
   test('without a secondary action or onClose only its button closes it', async () => {
