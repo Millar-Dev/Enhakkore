@@ -17,6 +17,7 @@ import {
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
+import { eatDayEnd, eatDayStart, isPlainDay } from '../lib/eatDay';
 import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -295,10 +296,15 @@ experiencesPublic.get(
       }),
       ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.kind === 'ONLINE' ? 'Online' : (row.venue ?? where(row)), category: row.game?.name, section: 'GAMING', free: true, online: row.kind === 'ONLINE', adultsOnly: false, full: row.status !== 'REGISTRATION_OPEN', publishedAt: row.publishedAt, isDemo: row.isDemo })),
     ];
+    // A picked day (YYYY-MM-DD, the page's date inputs) runs from 00:00 to 23:59:59.999 East Africa
+    // Time. Read as a UTC day it ran from 03:00 to 02:59 the next night, so experiences starting
+    // between midnight and 3am were listed a day early. Other values are read as before.
     const from = str(req.query.from);
     const to = str(req.query.to);
-    if (from) cards = cards.filter((card) => !card.startsAt || card.startsAt >= new Date(`${from}T00:00:00Z`));
-    if (to) cards = cards.filter((card) => !!card.startsAt && card.startsAt <= new Date(`${to}T23:59:59Z`));
+    const fromAt = from ? (isPlainDay(from) ? eatDayStart(from) : new Date(`${from}T00:00:00Z`)) : null;
+    const toAt = to ? (isPlainDay(to) ? eatDayEnd(to) : new Date(`${to}T23:59:59Z`)) : null;
+    if (fromAt) cards = cards.filter((card) => !card.startsAt || card.startsAt >= fromAt);
+    if (toAt) cards = cards.filter((card) => !!card.startsAt && card.startsAt <= toAt);
     const price = str(req.query.price);
     if (price === 'free') cards = cards.filter((card) => card.free === true);
     if (price === 'paid') cards = cards.filter((card) => card.free === false);

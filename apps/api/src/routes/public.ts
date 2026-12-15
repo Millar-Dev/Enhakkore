@@ -19,6 +19,7 @@ import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { eatDayEnd, eatDayStart } from '../lib/eatDay';
 import { releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
@@ -244,14 +245,20 @@ function activityWhen(req: Request): Row {
   };
 }
 
+/**
+ * From and to are picked days: a value that starts with a date (YYYY-MM-DD) is that
+ * day, from 00:00 to 23:59:59.999 East Africa Time. Read as a UTC day it ran from
+ * 03:00 to 02:59 the next night, so whatever starts between midnight and 3am was
+ * listed a day early.
+ */
 function dateRange(req: Request, field: string): Row | undefined {
   const from = str(req.query.from);
   const to = str(req.query.to);
   if (!from && !to) return undefined;
   return {
     [field]: {
-      ...(from && /^\d{4}-\d{2}-\d{2}/.test(from) ? { gte: new Date(`${from.slice(0, 10)}T00:00:00Z`) } : {}),
-      ...(to && /^\d{4}-\d{2}-\d{2}/.test(to) ? { lte: new Date(`${to.slice(0, 10)}T23:59:59Z`) } : {}),
+      ...(from && /^\d{4}-\d{2}-\d{2}/.test(from) ? { gte: eatDayStart(from.slice(0, 10)) } : {}),
+      ...(to && /^\d{4}-\d{2}-\d{2}/.test(to) ? { lte: eatDayEnd(to.slice(0, 10)) } : {}),
     },
   };
 }
@@ -997,10 +1004,11 @@ publicRouter.get(
     else if (parsed.country) loc.countryId = parsed.country.id;
     if (countryParam) loc.country = { OR: [{ code: countryParam.toUpperCase() }, { slug: countryParam.toLowerCase() }] };
     if (cityParam) loc.city = { slug: cityParam.toLowerCase() };
+    // Picked days are East Africa days, as in dateRange above.
     const dateRangeWhere = (field: string): Row => {
       const r: Row = {};
-      if (fromParam && /^\d{4}-\d{2}-\d{2}/.test(fromParam)) r.gte = new Date(`${fromParam.slice(0, 10)}T00:00:00Z`);
-      if (toParam && /^\d{4}-\d{2}-\d{2}/.test(toParam)) r.lte = new Date(`${toParam.slice(0, 10)}T23:59:59Z`);
+      if (fromParam && /^\d{4}-\d{2}-\d{2}/.test(fromParam)) r.gte = eatDayStart(fromParam.slice(0, 10));
+      if (toParam && /^\d{4}-\d{2}-\d{2}/.test(toParam)) r.lte = eatDayEnd(toParam.slice(0, 10));
       return Object.keys(r).length ? { [field]: r } : {};
     };
     const text = (fields: string[], categoryField = true): Row => {
