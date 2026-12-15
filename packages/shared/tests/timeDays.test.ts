@@ -16,6 +16,9 @@ import {
   resolveTimeZone,
   TIME_ZONES,
   utcToLocalInput,
+  isOnLocalDay,
+  recurringStarts,
+  utcDaysOverlapping,
   wallClockToUtc,
   zonedDate,
 } from '../src/time';
@@ -241,7 +244,7 @@ describe('dayStartIn / nextDayStartIn (half-open local days)', () => {
 });
 
 describe('wallClockToUtc', () => {
-  test('skipped times move forward by the gap in every zone (unlike localToUtc in New York)', () => {
+  test('skipped times move forward by the gap in every zone (localToUtc now does the same)', () => {
     assert.equal(iso(wallClockToUtc('2026-03-08T02:30', NY)), '2026-03-08T07:30:00.000Z'); // 03:30 EDT
     assert.equal(iso(wallClockToUtc('2026-03-29T01:30', LON)), '2026-03-29T01:30:00.000Z'); // 02:30 BST
     assert.equal(iso(wallClockToUtc('2026-10-04T02:30', SYD)), '2026-10-03T16:30:00.000Z'); // 03:30 AEDT
@@ -487,5 +490,106 @@ describe('TIME_ZONES', () => {
     assert.ok(find('united kingdom').includes(LON));
     assert.ok(find('sydney').includes(SYD));
     assert.ok(find('new york').includes(NY));
+  });
+});
+
+/* ------------------------- recurring schedules (Phase 3) ------------------------- */
+
+describe('recurringStarts', () => {
+  const FIVE = ['Africa/Dar_es_Salaam', 'Europe/London', 'America/New_York', 'Asia/Tokyo', 'Australia/Sydney'];
+  const wall = (d: Date, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+
+  test('weekly Saturday 20:00 stays Saturday 20:00 local in every zone, across DST changes', () => {
+    for (const zone of FIVE) {
+      // Saturday 3 Oct 2026, 20:00 local: covers Sydney (4 Oct), London (25 Oct) and New York (1 Nov) changes.
+      const first = wallClockToUtc('2026-10-03T20:00', zone)!;
+      const out = recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'WEEKLY', repeatDays: [6], maxSessions: 8 });
+      assert.equal(out.length, 8, zone);
+      for (const d of out) assert.match(wall(d, zone), /^Sat, \d\d\/\d\d\/2026, 20:00$/, `${zone} ${d.toISOString()}`);
+      for (let i = 1; i < out.length; i++) assert.equal(zonedDate(out[i]!, zone), addLocalDays(zonedDate(out[i - 1]!, zone), 7), zone);
+    }
+  });
+
+  test('an evening session west of UTC keeps its local weekday (old EAT generator moved it to Sunday)', () => {
+    const first = wallClockToUtc('2026-12-19T20:00', 'America/New_York')!; // Sat 20:00 = Sun 04:00 EAT
+    const out = recurringStarts({ startsAt: first, timeZone: 'America/New_York', repeatEvery: 'WEEKLY', repeatDays: [6], maxSessions: 3 });
+    assert.deepEqual(out.map((d) => d.toISOString()), ['2026-12-20T01:00:00.000Z', '2026-12-27T01:00:00.000Z', '2027-01-03T01:00:00.000Z']);
+  });
+
+  test('fortnightly on Tue and Thu counts weeks from the first week', () => {
+    const zone = 'Europe/London';
+    const first = wallClockToUtc('2026-03-17T07:00', zone)!; // Tuesday; BST starts 29 Mar
+    const out = recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'FORTNIGHTLY', repeatDays: [2, 4], maxSessions: 6 });
+    assert.deepEqual(out.map((d) => zonedDate(d, zone)), ['2026-03-17', '2026-03-19', '2026-03-31', '2026-04-02', '2026-04-14', '2026-04-16']);
+    for (const d of out) assert.match(wall(d, zone), /07:00$/);
+  });
+
+  test('a first date on an unchosen weekday is not a session', () => {
+    const first = wallClockToUtc('2026-12-16T09:00', 'Asia/Tokyo')!; // Wednesday
+    const out = recurringStarts({ startsAt: first, timeZone: 'Asia/Tokyo', repeatEvery: 'WEEKLY', repeatDays: [6], maxSessions: 2 });
+    assert.deepEqual(out.map((d) => zonedDate(d, 'Asia/Tokyo')), ['2026-12-19', '2026-12-26']);
+  });
+
+  test('monthly on the 31st skips months without a 31st; the 29th skips February in non-leap years', () => {
+    for (const zone of FIVE) {
+      const out31 = recurringStarts({ startsAt: wallClockToUtc('2027-01-31T18:30', zone)!, timeZone: zone, repeatEvery: 'MONTHLY', maxSessions: 4 });
+      assert.deepEqual(out31.map((d) => zonedDate(d, zone)), ['2027-01-31', '2027-03-31', '2027-05-31', '2027-07-31'], zone);
+      for (const d of out31) assert.match(wall(d, zone), /18:30$/, zone);
+      const out29 = recurringStarts({ startsAt: wallClockToUtc('2027-01-29T08:00', zone)!, timeZone: zone, repeatEvery: 'MONTHLY', maxSessions: 3 });
+      assert.deepEqual(out29.map((d) => zonedDate(d, zone)), ['2027-01-29', '2027-03-29', '2027-04-29'], zone);
+      const leap = recurringStarts({ startsAt: wallClockToUtc('2028-01-29T08:00', zone)!, timeZone: zone, repeatEvery: 'MONTHLY', maxSessions: 2 });
+      assert.deepEqual(leap.map((d) => zonedDate(d, zone)), ['2028-01-29', '2028-02-29'], zone);
+    }
+  });
+
+  test('a session time skipped by DST moves forward by the gap; a repeated one takes the earlier occurrence', () => {
+    const ny = recurringStarts({ startsAt: wallClockToUtc('2026-03-01T02:30', 'America/New_York')!, timeZone: 'America/New_York', repeatEvery: 'WEEKLY', repeatDays: [0], maxSessions: 3 });
+    assert.deepEqual(ny.map((d) => d.toISOString()), ['2026-03-01T07:30:00.000Z', '2026-03-08T07:30:00.000Z', '2026-03-15T06:30:00.000Z']);
+    const lon = recurringStarts({ startsAt: wallClockToUtc('2026-10-18T01:30', 'Europe/London')!, timeZone: 'Europe/London', repeatEvery: 'WEEKLY', repeatDays: [0], maxSessions: 2 });
+    assert.deepEqual(lon.map((d) => d.toISOString()), ['2026-10-18T00:30:00.000Z', '2026-10-25T00:30:00.000Z']);
+  });
+
+  test('repeatUntil is inclusive, the horizon and the session cap apply, custom dates are sorted and unique', () => {
+    const zone = 'Africa/Dar_es_Salaam';
+    const first = wallClockToUtc('2026-12-05T06:30', zone)!;
+    const until = wallClockToUtc('2026-12-26T06:30', zone)!;
+    assert.equal(recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'WEEKLY', repeatDays: [6], repeatUntil: until }).length, 4);
+    const all = recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'WEEKLY', repeatDays: [6] });
+    assert.equal(all.length, 27); // 183 local days
+    assert.equal(recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'WEEKLY', repeatDays: [0, 1, 2, 3, 4, 5, 6] }).length, 60);
+    const custom = recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'CUSTOM', customDates: ['2026-12-20T10:00:00Z', '2026-12-10T10:00:00Z', '2026-12-20T10:00:00Z'] });
+    assert.deepEqual(custom.map((d) => d.toISOString()), ['2026-12-10T10:00:00.000Z', '2026-12-20T10:00:00.000Z']);
+    assert.deepEqual(recurringStarts({ startsAt: first, timeZone: zone, repeatEvery: 'WEEKLY', repeatDays: [] }), []);
+  });
+});
+
+describe('utcDaysOverlapping / isOnLocalDay', () => {
+  test('east of UTC: the day before and the day; west: the day and the day after; UTC: one day', () => {
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Africa/Dar_es_Salaam'), ['2026-12-14', '2026-12-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Asia/Tokyo'), ['2026-12-14', '2026-12-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Australia/Sydney'), ['2026-12-14', '2026-12-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'America/New_York'), ['2026-12-15', '2026-12-16']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Europe/London'), ['2026-12-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-07-15', 'Europe/London'), ['2026-07-14', '2026-07-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Pacific/Kiritimati'), ['2026-12-14', '2026-12-15']);
+    assert.deepEqual(utcDaysOverlapping('2026-12-15', 'Etc/GMT+12'), ['2026-12-15', '2026-12-16']);
+  });
+
+  test('never more than two UTC days, and every zone together needs at most three (provider requests do not grow per zone)', () => {
+    const union = new Set<string>();
+    for (const option of TIME_ZONES) {
+      const days = utcDaysOverlapping('2026-03-29', option.id);
+      assert.ok(days.length >= 1 && days.length <= 2, option.id);
+      days.forEach((d) => union.add(d));
+    }
+    assert.deepEqual([...union].sort(), ['2026-03-28', '2026-03-29', '2026-03-30']);
+  });
+
+  test('isOnLocalDay is half-open around local midnight and UTC midnight', () => {
+    assert.equal(isOnLocalDay('2026-12-14T21:00:00Z', '2026-12-15', 'Africa/Dar_es_Salaam'), true);
+    assert.equal(isOnLocalDay('2026-12-14T20:59:59.999Z', '2026-12-15', 'Africa/Dar_es_Salaam'), false);
+    assert.equal(isOnLocalDay('2026-12-16T04:59:59.999Z', '2026-12-15', 'America/New_York'), true);
+    assert.equal(isOnLocalDay('2026-12-16T05:00:00Z', '2026-12-15', 'America/New_York'), false);
+    assert.equal(isOnLocalDay('2026-12-15T00:00:00Z', '2026-12-15', 'Europe/London'), true);
   });
 });

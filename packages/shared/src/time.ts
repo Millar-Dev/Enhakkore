@@ -83,19 +83,16 @@ export function zoneOffsetMinutes(instant: Date, zone: string): number {
  * "2026-12-18T07:30" as wall-clock time in `zone` → the UTC instant.
  *
  * Accepts a date alone (midnight is assumed). Returns null for anything that
- * is not a real date. Daylight-saving gaps resolve forward, as clocks do.
+ * is not a real date and time (2026-02-31, month 13, 25:00): callers must
+ * turn null into a field error, never roll the value over.
+ *
+ * Resolved the same way in every zone (Temporal "compatible"), exactly like
+ * wallClockToUtc: a skipped time (clocks went forward) moves forward by the
+ * gap; a repeated time (clocks went back) is the earlier occurrence.
+ * An unknown zone reads as UTC (wallClockToUtc uses DEFAULT_TIMEZONE).
  */
 export function localToUtc(local: string, zone: string): Date | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(local.trim());
-  if (!match) return null;
-  const [, y, mo, d, h = '0', mi = '0', s = '0'] = match;
-  const guess = Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi), Number(s));
-  if (Number.isNaN(guess)) return null;
-  const tz = isValidTimeZone(zone) ? zone : 'UTC';
-  // Two passes settle the offset even across a daylight-saving boundary.
-  let instant = guess - zoneOffsetMinutes(new Date(guess), tz) * 60000;
-  instant = guess - zoneOffsetMinutes(new Date(instant), tz) * 60000;
-  return new Date(instant);
+  return wallClockIn(local, isValidTimeZone(zone) ? zone : 'UTC', 'earlier');
 }
 
 /** The UTC instant as "YYYY-MM-DDTHH:mm" wall-clock time in `zone` — what a form field shows. */
@@ -146,8 +143,9 @@ export function formatInZone(
 }
 
 /**
- * The coming weekend in `zone`: from Friday 17:00 to Sunday 23:59 local time.
- * During a weekend, it is the current one, starting now.
+ * The coming weekend in `zone`: from Friday 17:00 local time up to (not
+ * including) Monday 00:00 local time — a half-open range [start, end), so use
+ * `startsAt < end`. During a weekend it is the current one, starting now.
  */
 export function weekendWindow(zone: string, now: Date = new Date()): { start: Date; end: Date } {
   const tz = isValidTimeZone(zone) ? zone : 'UTC';
@@ -155,11 +153,9 @@ export function weekendWindow(zone: string, now: Date = new Date()): { start: Da
   // Day of week of the local date (0 = Sunday).
   const localDay = new Date(Date.UTC(p.year, p.month - 1, p.day)).getUTCDay();
   const daysToFriday = localDay === 0 ? -2 : localDay === 6 ? -1 : 5 - localDay;
-  const friday = new Date(Date.UTC(p.year, p.month - 1, p.day + daysToFriday));
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const sunday = new Date(friday.getTime() + 2 * 86400000);
-  const start = localToUtc(`${iso(friday)}T17:00`, tz)!;
-  const end = localToUtc(`${iso(sunday)}T23:59:59`, tz)!;
+  const friday = addLocalDays(formatPlainDate(p.year, p.month, p.day), daysToFriday);
+  const start = wallClockIn(`${friday}T17:00`, tz, 'earlier')!;
+  const end = wallClockIn(`${addLocalDays(friday, 3)}T00:00`, tz, 'earlier')!;
   return { start: start < now && now < end ? now : start, end };
 }
 
@@ -340,14 +336,19 @@ function offsetMs(ms: number, zone: string): number {
  *
  * Strict: returns null for anything that is not a real date and time
  * (2026-02-31, 25:00). Seconds are optional. Unknown zone → DEFAULT_TIMEZONE.
- * Unlike localToUtc (kept unchanged for its existing callers), the result
- * does not depend on which side of UTC the zone is.
+ * localToUtc gives the same result (with UTC instead of DEFAULT_TIMEZONE for
+ * an unknown zone).
  */
 export function wallClockToUtc(
   local: string,
   zone: string | null | undefined,
   disambiguation: 'earlier' | 'later' = 'earlier',
 ): Date | null {
+  return wallClockIn(local, resolveTimeZone(zone), disambiguation);
+}
+
+/** wallClockToUtc for an already chosen zone (no fallback chain). */
+function wallClockIn(local: string, tz: string, disambiguation: 'earlier' | 'later'): Date | null {
   if (typeof local !== 'string') return null;
   const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(local.trim());
   if (!match) return null;
@@ -356,7 +357,6 @@ export function wallClockToUtc(
   const mi = Number(match[3] ?? 0);
   const s = Number(match[4] ?? 0);
   if (!date || h > 23 || mi > 59 || s > 59) return null;
-  const tz = resolveTimeZone(zone);
   const naive = Date.UTC(date[0], date[1] - 1, date[2], h, mi, s);
   const before = naive - offsetMs(naive - DAY_MS, tz);
   const after = naive - offsetMs(naive + DAY_MS, tz);
@@ -411,6 +411,110 @@ export function localWeekday(value: InstantInput, zone?: string | null): number 
   const plain = typeof value === 'string' && PLAIN_DATE.test(value) ? value : zonedDate(value, zone);
   const [y, m, d] = requirePlainDate(plain);
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * The UTC calendar days that overlap the local day `date` in `zone` (one or
+ * two, in order). Data kept per UTC day (sports providers) is composed into a
+ * member's day from these, then filtered to [dayStartIn, nextDayStartIn).
+ */
+export function utcDaysOverlapping(date: PlainDate, zone: string | null | undefined): PlainDate[] {
+  const start = dayStartIn(date, zone);
+  const lastMs = nextDayStartIn(date, zone).getTime() - 1;
+  const first = zonedDate(start, 'UTC');
+  const last = zonedDate(lastMs, 'UTC');
+  const out = [first];
+  while (out[out.length - 1]! < last) out.push(addLocalDays(out[out.length - 1]!, 1));
+  return out;
+}
+
+/** True when `instant` falls on the local day `date` in `zone` (half-open). */
+export function isOnLocalDay(instant: InstantInput, date: PlainDate, zone: string | null | undefined): boolean {
+  const t = toInstant(instant).getTime();
+  return t >= dayStartIn(date, zone).getTime() && t < nextDayStartIn(date, zone).getTime();
+}
+
+/* --------------------------- recurring schedules --------------------------- */
+
+export type RepeatEvery = 'WEEKLY' | 'FORTNIGHTLY' | 'MONTHLY' | 'CUSTOM';
+
+export interface RecurrenceInput {
+  /** The first session (an instant). Its wall-clock time in `timeZone` is kept for every session. */
+  startsAt: InstantInput;
+  /** Where it happens (activity.timezone). Unknown → DEFAULT_TIMEZONE. */
+  timeZone: string | null | undefined;
+  repeatEvery?: RepeatEvery | string | null;
+  /** WEEKLY / FORTNIGHTLY: local weekdays, 0 = Sunday … 6 = Saturday. */
+  repeatDays?: ReadonlyArray<number> | null;
+  /** Last instant a session may start at (inclusive). */
+  repeatUntil?: InstantInput | null;
+  /** CUSTOM: the exact session instants. */
+  customDates?: ReadonlyArray<InstantInput> | null;
+  /** Defaults: 60 sessions, 183 local days after the first date. */
+  maxSessions?: number;
+  horizonDays?: number;
+}
+
+/**
+ * Start instants of a recurring programme, generated on local calendar dates
+ * in the venue zone so every session keeps the same local wall-clock time
+ * across daylight-saving changes (never by adding 86 400 000 ms):
+ *   - WEEKLY / FORTNIGHTLY: the chosen local weekdays, counting weeks
+ *     (Sunday-based) from the week of the first date; fortnightly = every
+ *     second week. The first date is included only when its weekday is chosen.
+ *   - MONTHLY: the same day of the month as the first date. Months without
+ *     that day (31st in April, 29–31 in February) are SKIPPED, not clamped,
+ *     so a "31st of the month" programme never moves to the 30th.
+ *   - CUSTOM: the given instants, de-duplicated and sorted.
+ * A wall time that does not exist on a daylight-saving day moves forward by
+ * the gap; a repeated one takes the earlier occurrence. The server and the
+ * host previews use this same function, so they always agree.
+ */
+export function recurringStarts(input: RecurrenceInput): Date[] {
+  const max = input.maxSessions ?? 60;
+  if (input.repeatEvery === 'CUSTOM') {
+    const times = (input.customDates ?? []).map((d) => toInstant(d).getTime()).filter((t) => !Number.isNaN(t));
+    return [...new Set(times)].sort((a, b) => a - b).slice(0, max).map((t) => new Date(t));
+  }
+  const first = toInstant(input.startsAt);
+  if (Number.isNaN(first.getTime())) return [];
+  const tz = resolveTimeZone(input.timeZone);
+  const p = partsIn(first, tz);
+  const firstDate = formatPlainDate(p.year, p.month, p.day);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const clock = `${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
+  const at = (date: PlainDate) => wallClockIn(`${date}T${clock}`, tz, 'earlier')!;
+  const until = input.repeatUntil != null ? toInstant(input.repeatUntil).getTime() : Number.POSITIVE_INFINITY;
+  const lastDate = addLocalDays(firstDate, input.horizonDays ?? 183);
+  const out: Date[] = [];
+  if (input.repeatEvery === 'MONTHLY') {
+    for (let i = 0; out.length < max && i < 1200; i++) {
+      const monthIndex = p.month - 1 + i;
+      const y = p.year + Math.floor(monthIndex / 12);
+      const m = (monthIndex % 12) + 1;
+      if (p.day > new Date(Date.UTC(y, m, 0)).getUTCDate()) continue; // no such day this month: skipped
+      const date = formatPlainDate(y, m, p.day);
+      if (date > lastDate) break;
+      const start = at(date);
+      if (start.getTime() > until) break;
+      out.push(start);
+    }
+    return out;
+  }
+  const days = new Set((input.repeatDays ?? []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6));
+  if (!days.size) return [];
+  const step = input.repeatEvery === 'FORTNIGHTLY' ? 2 : 1;
+  const firstWeekday = localWeekday(firstDate);
+  for (let i = 0; out.length < max; i++) {
+    const date = addLocalDays(firstDate, i);
+    if (date > lastDate) break;
+    const week = Math.floor((i + firstWeekday) / 7);
+    if (week % step !== 0 || !days.has((firstWeekday + i) % 7)) continue;
+    const start = at(date);
+    if (start.getTime() > until) break;
+    out.push(start);
+  }
+  return out;
 }
 
 /* -------------------------------- display --------------------------------- */

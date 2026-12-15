@@ -6,6 +6,7 @@ import {
   isValidTimeZone,
   localToUtc,
   utcToLocalInput,
+  wallClockToUtc,
   weekendWindow,
   zoneLabel,
   zoneOffsetMinutes,
@@ -18,12 +19,10 @@ import {
  * (Tanzania, UK, US East, Japan, Australia East), around the 2026
  * daylight-saving changes, midnight, repeated hours and skipped hours.
  *
- * Where today's behaviour is wrong it is NOT changed here. Each such case has
- * two tests:
- *   - "current behaviour (KNOWN ISSUE …)": passes, and pins what the code does
- *     today so any change is deliberate;
- *   - a `todo` test asserting the desired behaviour: it runs, is reported as
- *     a todo, and does not fail the suite.
+ * Phase 0 pinned four known issues as "current behaviour" plus `todo` tests.
+ * Phase 3 fixed them (localToUtc gaps/overlaps resolved like wallClockToUtc,
+ * strict calendar values, half-open weekendWindow); the tests now assert the
+ * fixed behaviour.
  *
  * 2026 transitions used (UTC instants):
  *   Europe/London     BST starts 29 Mar 01:00Z (01:00→02:00), ends 25 Oct 01:00Z (02:00→01:00)
@@ -173,52 +172,38 @@ describe('localToUtc', () => {
       assert.equal(utcToLocalInput(localToUtc('2026-10-04T02:30', SYD), SYD), '2026-10-04T03:30');
     });
 
-    test('current behaviour (KNOWN ISSUE): New York 8 Mar 02:30 moves BACKWARD to 01:30 EST', () => {
-      // For zones west of UTC the two-pass estimate lands on the earlier side
-      // of the gap: 06:30Z = 01:30 EST, an hour before the clocks change.
-      assert.equal(iso(localToUtc('2026-03-08T02:30', NY)), '2026-03-08T06:30:00.000Z');
-      assert.equal(utcToLocalInput(localToUtc('2026-03-08T02:30', NY), NY), '2026-03-08T01:30');
-    });
-
-    test('New York 8 Mar 02:30 should move forward to 03:30 EDT, like London and Sydney', {
-      todo: 'localToUtc resolves gaps backward west of UTC; Phase 1 helpers use a consistent resolver, localToUtc unchanged',
-    }, () => {
+    test('New York 8 Mar 02:30 moves forward to 03:30 EDT, like London and Sydney (fixed in Phase 3)', () => {
       assert.equal(iso(localToUtc('2026-03-08T02:30', NY)), '2026-03-08T07:30:00.000Z');
+      assert.equal(utcToLocalInput(localToUtc('2026-03-08T02:30', NY), NY), '2026-03-08T03:30');
     });
   });
 
   describe('repeated local times on fall-back days', () => {
-    test('current behaviour (KNOWN ISSUE): the occurrence chosen depends on the side of UTC', () => {
-      // London 25 Oct 01:30 happens at 00:30Z (BST) and 01:30Z (GMT): the LATER one is returned.
-      assert.equal(iso(localToUtc('2026-10-25T01:30', LON)), '2026-10-25T01:30:00.000Z');
-      // Sydney 5 Apr 02:30 happens at 15:30Z (AEDT) and 16:30Z (AEST): the LATER one.
-      assert.equal(iso(localToUtc('2026-04-05T02:30', SYD)), '2026-04-04T16:30:00.000Z');
-      // New York 1 Nov 01:30 happens at 05:30Z (EDT) and 06:30Z (EST): the EARLIER one.
-      assert.equal(iso(localToUtc('2026-11-01T01:30', NY)), '2026-11-01T05:30:00.000Z');
-    });
-
-    test('a repeated time should resolve to the same occurrence in every zone (earlier, as Temporal "compatible" does)', {
-      todo: 'London and Sydney pick the later occurrence, New York the earlier; localToUtc unchanged in Phase 0/1',
-    }, () => {
+    test('a repeated time resolves to the EARLIER occurrence in every zone (Temporal "compatible", fixed in Phase 3)', () => {
       assert.equal(iso(localToUtc('2026-10-25T01:30', LON)), '2026-10-25T00:30:00.000Z');
       assert.equal(iso(localToUtc('2026-04-05T02:30', SYD)), '2026-04-04T15:30:00.000Z');
       assert.equal(iso(localToUtc('2026-11-01T01:30', NY)), '2026-11-01T05:30:00.000Z');
     });
   });
 
-  test('current behaviour (KNOWN ISSUE): impossible calendar values roll over instead of returning null', () => {
-    // The doc comment says "Returns null for anything that is not a real date".
-    assert.equal(iso(localToUtc('2026-02-31', 'UTC')), '2026-03-03T00:00:00.000Z');
-    assert.equal(iso(localToUtc('2026-13-01', 'UTC')), '2027-01-01T00:00:00.000Z');
-    assert.equal(iso(localToUtc('2026-01-01T25:00', 'UTC')), '2026-01-02T01:00:00.000Z');
+  test('impossible calendar values return null instead of rolling over (fixed in Phase 3)', () => {
+    for (const bad of ['2026-02-31', '2026-13-01', '2026-01-01T25:00', '2026-02-29', '2026-04-31T10:00', '2026-01-01T10:60']) {
+      assert.equal(localToUtc(bad, 'UTC'), null, bad);
+    }
+    assert.equal(iso(localToUtc('2028-02-29', 'UTC')), '2028-02-29T00:00:00.000Z');
   });
 
-  test('impossible calendar values should return null', {
-    todo: 'localToUtc accepts 31 Feb, month 13 and hour 25; Phase 1 adds isPlainDate for strict validation',
-  }, () => {
-    assert.equal(localToUtc('2026-02-31', 'UTC'), null);
-    assert.equal(localToUtc('2026-13-01', 'UTC'), null);
-    assert.equal(localToUtc('2026-01-01T25:00', 'UTC'), null);
+  test('localToUtc and wallClockToUtc agree everywhere around the five zones\' DST days', () => {
+    const days: Array<[string, string]> = [
+      [LON, '2026-03-29'], [LON, '2026-10-25'], [NY, '2026-03-08'], [NY, '2026-11-01'],
+      [SYD, '2026-04-05'], [SYD, '2026-10-04'], [DAR, '2026-12-15'], [TYO, '2026-12-15'],
+    ];
+    for (const [zone, day] of days) {
+      for (let m = 0; m < 24 * 60; m += 15) {
+        const local = `${day}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+        assert.equal(iso(localToUtc(local, zone)), iso(wallClockToUtc(local, zone)), `${zone} ${local}`);
+      }
+    }
   });
 
   test('an unknown zone silently falls back to UTC (not to DEFAULT_TIMEZONE)', () => {
@@ -322,14 +307,14 @@ describe('formatInZone', () => {
 });
 
 describe('weekendWindow', () => {
-  test('midweek: the coming Friday 17:00 to Sunday 23:59:59 local, in every zone', () => {
+  test('midweek: the coming Friday 17:00 up to Monday 00:00 local, in every zone', () => {
     const now = at('2026-12-16T12:00:00Z'); // Wednesday everywhere
     const want: Record<string, [string, string]> = {
-      [DAR]: ['2026-12-18T14:00:00.000Z', '2026-12-20T20:59:59.000Z'],
-      [LON]: ['2026-12-18T17:00:00.000Z', '2026-12-20T23:59:59.000Z'],
-      [NY]: ['2026-12-18T22:00:00.000Z', '2026-12-21T04:59:59.000Z'],
-      [TYO]: ['2026-12-18T08:00:00.000Z', '2026-12-20T14:59:59.000Z'],
-      [SYD]: ['2026-12-18T06:00:00.000Z', '2026-12-20T12:59:59.000Z'],
+      [DAR]: ['2026-12-18T14:00:00.000Z', '2026-12-20T21:00:00.000Z'],
+      [LON]: ['2026-12-18T17:00:00.000Z', '2026-12-21T00:00:00.000Z'],
+      [NY]: ['2026-12-18T22:00:00.000Z', '2026-12-21T05:00:00.000Z'],
+      [TYO]: ['2026-12-18T08:00:00.000Z', '2026-12-20T15:00:00.000Z'],
+      [SYD]: ['2026-12-18T06:00:00.000Z', '2026-12-20T13:00:00.000Z'],
     };
     for (const zone of ZONES) {
       const w = weekendWindow(zone, now);
@@ -351,37 +336,31 @@ describe('weekendWindow', () => {
     assert.equal(weekendWindow(NY, now).start.toISOString(), now.toISOString());
   });
 
-  test('weekends that contain a daylight-saving change keep local 17:00 and 23:59:59', () => {
+  test('weekends that contain a daylight-saving change keep local 17:00 and end at local Monday 00:00', () => {
     // London: Fri 23 Oct (BST) to Sun 25 Oct (GMT).
     const lon = weekendWindow(LON, at('2026-10-21T12:00:00Z'));
     assert.equal(lon.start.toISOString(), '2026-10-23T16:00:00.000Z');
-    assert.equal(lon.end.toISOString(), '2026-10-25T23:59:59.000Z');
+    assert.equal(lon.end.toISOString(), '2026-10-26T00:00:00.000Z');
     // New York: Fri 6 Mar (EST) to Sun 8 Mar (EDT).
     const ny = weekendWindow(NY, at('2026-03-04T12:00:00Z'));
     assert.equal(ny.start.toISOString(), '2026-03-06T22:00:00.000Z');
-    assert.equal(ny.end.toISOString(), '2026-03-09T03:59:59.000Z');
+    assert.equal(ny.end.toISOString(), '2026-03-09T04:00:00.000Z');
     // Sydney: Fri 2 Oct (AEST) to Sun 4 Oct (AEDT).
     const syd = weekendWindow(SYD, at('2026-09-30T12:00:00Z'));
     assert.equal(syd.start.toISOString(), '2026-10-02T07:00:00.000Z');
-    assert.equal(syd.end.toISOString(), '2026-10-04T12:59:59.000Z');
+    assert.equal(syd.end.toISOString(), '2026-10-04T13:00:00.000Z');
   });
 
-  test('current behaviour (KNOWN ISSUE): in the last second of Sunday the window returned is already over', () => {
-    // Sunday 23:59:59.5 in Tokyo. `end` is inclusive at 23:59:59.000 rather
-    // than the exclusive start of Monday, so `now` is past it and the
-    // finished weekend is returned (end < now).
-    const now = at('2026-12-13T14:59:59.500Z');
+  test('the window is half-open and never ends before now, even in the last second of Sunday (fixed in Phase 3)', () => {
+    const now = at('2026-12-13T14:59:59.500Z'); // Sunday 23:59:59.5 in Tokyo
     const w = weekendWindow(TYO, now);
-    assert.equal(w.start.toISOString(), '2026-12-11T08:00:00.000Z');
-    assert.equal(w.end.toISOString(), '2026-12-13T14:59:59.000Z');
-    assert.ok(w.end < now);
-  });
-
-  test('the window should never end before now', {
-    todo: 'weekendWindow uses an inclusive 23:59:59 end; a half-open end (next Monday 00:00) would fix the last second',
-  }, () => {
-    const now = at('2026-12-13T14:59:59.500Z');
-    assert.ok(weekendWindow(TYO, now).end >= now);
+    assert.equal(w.start.toISOString(), now.toISOString());
+    assert.equal(w.end.toISOString(), '2026-12-13T15:00:00.000Z'); // Monday 00:00 Tokyo
+    assert.ok(w.end > now);
+    for (const zone of ZONES) {
+      const sundayLast = new Date(weekendWindow(zone, at('2026-12-16T12:00:00Z')).end.getTime() - 1);
+      assert.ok(weekendWindow(zone, sundayLast).end > sundayLast, zone);
+    }
   });
 
   test('an unknown zone uses UTC', () => {
