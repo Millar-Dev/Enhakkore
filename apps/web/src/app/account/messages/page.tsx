@@ -6,6 +6,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { Avatar, EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
+import { inboxStamp } from '@/lib/timeZone';
 
 interface Item {
   id: string;
@@ -25,13 +26,8 @@ const BOXES = [
   { key: 'archived', label: 'Archived' },
 ] as const;
 
-function when(iso: string) {
-  const date = new Date(iso);
-  const today = new Date();
-  return date.toDateString() === today.toDateString()
-    ? date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
-    : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
+/** Inbox time on the member's clock (saved account zone → browser). */
+const when = (iso: string) => inboxStamp(iso);
 
 /**
  * My Messages — the permanent one-to-one inbox. Requests from people who are

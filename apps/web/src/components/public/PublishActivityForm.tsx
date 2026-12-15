@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { localToUtc, venueZoneOf } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
@@ -101,7 +101,8 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
     window.scrollTo({ top: (formRef.current?.getBoundingClientRect().top ?? 0) + window.scrollY - 90, behavior: 'smooth' });
   }
 
-  const zoneFor = (cityId: string) => cities.find((city) => city.id === cityId)?.timezone || countries.find((row) => row.id === countryId)?.timezone || 'Africa/Dar_es_Salaam';
+  // Same rule as the API's place zone: city → country (a country "UTC" is unknown) → Dar es Salaam.
+  const zoneFor = (cityId: string) => venueZoneOf({ city: cities.find((city) => city.id === cityId) ?? null, country: countries.find((row) => row.id === countryId) ?? null });
 
   return (
     <form

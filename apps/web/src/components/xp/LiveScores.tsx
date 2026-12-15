@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { DEFAULT_SCORE_SPORTS, SCORE_SPORTS } from '@enhakkore/shared';
+import { DEFAULT_SCORE_SPORTS, DEFAULT_TIMEZONE, SCORE_SPORTS } from '@enhakkore/shared';
 import { REALTIME_URL, api } from '@/lib/api';
 import { BASE, Chips, Hero, Initials } from './LeaguesHub';
 import { Crest, Loading, NotConnected, type Fixture } from './LiveSports';
+import { When, useDayStrip, useViewerTimeZone } from '@/components/ui/When';
 
 /**
  * Real-time scores, like a live-score app: the page opens a live channel and
@@ -81,8 +82,9 @@ export function GoalBanner({ goal }: { goal: LiveUpdate['goals'][number] | null 
 
 /** One live row: minute, teams, score; flashes when it changes; opens the match page. */
 export function LiveRow({ f, flash, sport = 'football' }: { f: Fixture; flash: boolean; sport?: string }) {
+  const zone = useViewerTimeZone() ?? DEFAULT_TIMEZONE;
   const href = f.localSlug ? `${BASE}/c/${f.localSlug}` : sport === 'football' || f.sport ? `${BASE}/match/${f.id}` : `${BASE}/sport/${sport}`;
-  const minute = f.live ? (sport !== 'football' ? (f.status === 'LIVE' ? 'Live' : f.status) : f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|AWD|WO)$/i.test(f.status) ? (/^P/i.test(f.status) ? 'Postp.' : /^C/i.test(f.status) ? 'Canc.' : f.status.slice(0, 5)) : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
+  const minute = f.live ? (sport !== 'football' ? (f.status === 'LIVE' ? 'Live' : f.status) : f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|AWD|WO)$/i.test(f.status) ? (/^P/i.test(f.status) ? 'Postp.' : /^C/i.test(f.status) ? 'Canc.' : f.status.slice(0, 5)) : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone });
   return (
     <li>
       <Link href={href} className={`flex items-center gap-3 px-3 py-2.5 transition-colors duration-700 ${flash ? 'bg-[#eaf5ef]' : 'bg-white'}`} suppressHydrationWarning>
@@ -146,14 +148,16 @@ export function LiveNow({ initialSport = 'football' }: { initialSport?: string }
 
 /** Another sport: live, today's games by day, and tables for followed leagues. */
 export function SportPage({ sport, label }: { sport: string; label: string }) {
-  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(Date.now() + (i - 2) * 86_400_000 + 3 * 3600_000); return { value: d.toISOString().slice(0, 10), label: i === 2 ? 'Today' : i === 1 ? 'Yesterday' : i === 3 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) }; });
-  const [date, setDate] = useState(days[2]!.value);
+  // Days in the member's zone (saved setting → browser); the API reads ?date in the same zone.
+  const { days, today, ready } = useDayStrip(-2, 7);
+  const [chosen, setDate] = useState<string | null>(null);
+  const date = chosen ?? today;
   const [games, setGames] = useState<{ available: boolean; items?: Fixture[]; reason?: string } | null>(null);
   const [leagues, setLeagues] = useState<{ slug: string; name: string; id: number | null }[]>([]);
   const [league, setLeague] = useState('');
   const [table, setTable] = useState<{ available: boolean; groups?: { name: string; rows: { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; lost: number; points: number | null }[] }[] } | null>(null);
   useEffect(() => { void api.get<{ available: boolean; items?: typeof leagues }>(`/public/sports/s/${sport}/leagues`).then((r) => { setLeagues(r.items ?? []); setLeague(r.items?.[0]?.slug ?? ''); }).catch(() => undefined); }, [sport]);
-  useEffect(() => { setGames(null); void api.get<typeof games>(`/public/sports/s/${sport}/games?date=${date}&all=1`).then(setGames).catch(() => setGames({ available: false, reason: 'The service did not answer.' })); }, [sport, date]);
+  useEffect(() => { if (!ready) return; setGames(null); void api.get<typeof games>(`/public/sports/s/${sport}/games?date=${date}&all=1`).then(setGames).catch(() => setGames({ available: false, reason: 'The service did not answer.' })); }, [sport, date]);
   useEffect(() => { if (!league) return; setTable(null); void api.get<NonNullable<typeof table>>(`/public/sports/s/${sport}/standings/${league}`).then(setTable).catch(() => setTable({ available: false })); }, [sport, league]);
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
@@ -207,12 +211,13 @@ const OUT_BG = { W: 'bg-[#217a4d]', D: 'bg-[#8d93a1]', L: 'bg-[#b42318]' } as co
 
 /** A past result: date, both teams, score, and W/D/L for `forTeam`. */
 function ResultRow({ f, forTeam }: { f: Fixture; forTeam?: number }) {
+  const zone = useViewerTimeZone() ?? DEFAULT_TIMEZONE;
   const o = forTeam ? outcome(f, forTeam) : null;
   const win = (side: 'home' | 'away') => { const h = parseFloat(String(f.score.home)); const a = parseFloat(String(f.score.away)); return side === 'home' ? h > a : a > h; };
   return (
     <li>
       <Link href={`${BASE}/match/${f.id}`} className="flex items-center gap-3 px-3 py-2.5">
-        <span className="w-11 shrink-0 text-[0.72rem] font-semibold text-[#5d6474]" suppressHydrationWarning>{new Date(f.date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</span>
+        <span className="w-11 shrink-0 text-[0.72rem] font-semibold text-[#5d6474]" suppressHydrationWarning>{new Date(f.date).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: zone })}</span>
         <span className="min-w-0 flex-1 space-y-1 text-[0.88rem]">
           <span className={`flex items-center gap-2 ${win('home') ? 'font-bold' : ''}`}><Crest src={f.home.logo} size={18} /><span className="truncate">{f.home.name}</span></span>
           <span className={`flex items-center gap-2 ${win('away') ? 'font-bold' : ''}`}><Crest src={f.away.logo} size={18} /><span className="truncate">{f.away.name}</span></span>
@@ -302,7 +307,7 @@ export function MatchCentre({ id }: { id: string }) {
             <Link href={`${BASE}/team/${f.home.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.home.logo} size={48} /></span><span className="text-sm font-bold">{f.home.name}</span></Link>
             <div className="pt-2">
               {started || f.score.home != null ? <p className={`whitespace-nowrap text-[2.2rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#217a4d]' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
-              <p className={`text-sm font-bold ${f.live ? 'text-[#b42318]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${liveLabel}` : f.finished ? (football ? 'Full-time' : 'Final') : new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</p>
+              <p className={`text-sm font-bold ${f.live ? 'text-[#b42318]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${liveLabel}` : f.finished ? (football ? 'Full-time' : 'Final') : <When at={f.date} />}</p>
             </div>
             <Link href={`${BASE}/team/${f.away.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.away.logo} size={48} /></span><span className="text-sm font-bold">{f.away.name}</span></Link>
           </div>
@@ -341,7 +346,7 @@ export function MatchCentre({ id }: { id: string }) {
             <SubHead>Match info</SubHead>
             <dl className={`divide-y divide-[#f4efe6] text-sm ${card}`}>
               {([
-                ['Kick-off', new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) + ' (EAT)'],
+                ['Kick-off', <When key="k" at={f.date} style="full" />],
                 ['Competition', `${f.league.name}${f.league.round ? ` · ${f.league.round}` : ''}`],
                 ['Season', d.info?.season ?? null],
                 ['Venue', [f.venue, d.info?.city].filter(Boolean).join(' · ') || null],
@@ -479,16 +484,14 @@ function SportPicker({ picked, available, onSave, onClose }: { picked: string[];
  * in real time.
  */
 export function ScoresBoard() {
-  const days = Array.from({ length: 15 }, (_, i) => {
-    const d = new Date(Date.now() + 3 * 3600_000 + (i - 7) * 86_400_000);
-    return { value: d.toISOString().slice(0, 10), label: i === 7 ? 'Today' : i === 6 ? 'Yesterday' : i === 8 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) };
-  });
-  const today = days[7]!.value;
+  // Days in the member's zone (saved setting → browser); the API reads ?date in the same zone.
+  const { days, today } = useDayStrip(-7, 15);
   const [picked, setPicked] = useState<string[]>([...DEFAULT_SCORE_SPORTS]);
   const [available, setAvailable] = useState<Set<string>>(new Set(SCORE_SPORTS.map((x) => x.key)));
   const [sport, setSport] = useState<string>(DEFAULT_SCORE_SPORTS[0]!);
   const [picking, setPicking] = useState(false);
-  const [date, setDate] = useState(today);
+  const [chosen, setDate] = useState<string | null>(null);
+  const date = chosen ?? today;
   const [filter, setFilter] = useState<'all' | 'live' | 'finished' | 'scheduled'>('all');
   const [scope, setScope] = useState<'top' | 'all'>('top');
   const [reason, setReason] = useState<string | undefined>();

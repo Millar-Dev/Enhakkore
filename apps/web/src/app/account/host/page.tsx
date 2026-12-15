@@ -4,19 +4,22 @@ import Link from 'next/link';
 import { STATUS_LABELS } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { useApi } from '@/lib/useApi';
+import { When } from '@/components/ui/When';
+import { venueText } from '@/lib/venueTime';
 
 interface Overview {
   organiser: { approvedSections: string[]; application: string | null };
   totals: { activities: number; live: number; waiting: number; participants: number; checkedIn: number };
-  activities: { id: string; slug: string; title: string; status: string; scheduleType: string; coverImage: string | null; startsAt: string | null; capacity: number | null; approved: number; waiting: number; checkedIn: number; reviewNotes: string | null }[];
+  activities: { id: string; slug: string; title: string; status: string; scheduleType: string; coverImage: string | null; startsAt: string | null; timeZone?: string | null; capacity: number | null; approved: number; waiting: number; checkedIn: number; reviewNotes: string | null }[];
   events: { id: string; slug: string; title: string; status: string; startsAt: string; poster: string | null; registrations: number }[];
   trips: { id: string; slug: string; title: string; status: string; image: string | null; bookings: number }[];
-  gaming: { kind: string; id: string; title: string; status: string; startsAt: string | null; count: number; href: string }[];
+  gaming: { kind: string; id: string; title: string; status: string; startsAt: string | null; timeZone?: string | null; count: number; href: string }[];
   groups: { id: string; slug: string; name: string; kind: string; status: string; role: string; members: number }[];
 }
 
 const TONE: Record<string, string> = { PUBLISHED: 'bg-[#217a4d] text-white', FULL: 'bg-[#217a4d] text-white', DRAFT: 'bg-sand text-ink-soft', PAUSED: 'bg-[#d4b07a] text-[#07090f]', PENDING_REVIEW: 'bg-[#d4b07a] text-[#07090f]', CANCELLED: 'bg-[#b42318] text-white', COMPLETED: 'bg-[#d4b07a] text-[#0b0d14]', REJECTED: 'bg-[#b42318] text-white' };
-const day = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'No date');
+/** A date at the place it happens, with its zone label. */
+const day = (value: string | null, zone?: string | null) => (value ? venueText(value, zone) : 'No date');
 
 function Section({ title, count, children, empty }: { title: string; count: number; children: React.ReactNode; empty: string }) {
   return (
@@ -63,7 +66,7 @@ export default function HostDashboard() {
                   {a.coverImage ? <img src={a.coverImage} alt="" className="h-14 w-14 shrink-0 rounded-xl object-cover" /> : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-xl" aria-hidden>🏃</span>}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-bold">{a.title}</span>
-                    <span className="block text-xs text-ink-muted [overflow-wrap:anywhere]">{a.scheduleType === 'RECURRING' ? 'Next: ' : ''}{day(a.startsAt)} · {a.approved}{a.capacity ? ` / ${a.capacity}` : ''} participants{a.waiting ? ` · ${a.waiting} waiting` : ''}</span>
+                    <span className="block text-xs text-ink-muted [overflow-wrap:anywhere]">{a.scheduleType === 'RECURRING' ? 'Next: ' : ''}{day(a.startsAt, a.timeZone)} · {a.approved}{a.capacity ? ` / ${a.capacity}` : ''} participants{a.waiting ? ` · ${a.waiting} waiting` : ''}</span>
                     {a.reviewNotes && <span className="block text-xs text-[#6b4f24]">{a.reviewNotes}</span>}
                   </span>
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${TONE[a.status] ?? 'bg-sand'}`}>{STATUS_LABELS[a.status] ?? a.status}</span>
@@ -82,7 +85,7 @@ export default function HostDashboard() {
             </Section>
           )}
           <Section title="My gaming activities" count={data.gaming.length} empty="No tournaments or gaming sessions yet.">
-            {data.gaming.map((g) => <li key={g.id}><Link href={g.href} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.title}</span><span className="text-xs text-ink-muted">{g.kind} · {day(g.startsAt)}</span></span><span className="shrink-0 text-xs text-ink-muted">{g.count} {g.kind === 'Tournament' ? 'entries' : 'players'}</span></Link></li>)}
+            {data.gaming.map((g) => <li key={g.id}><Link href={g.href} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.title}</span><span className="text-xs text-ink-muted">{g.kind} · {g.startsAt ? <When at={g.startsAt} venueTz={g.timeZone ? g.timeZone : undefined} /> : 'No date'}</span></span><span className="shrink-0 text-xs text-ink-muted">{g.count} {g.kind === 'Tournament' ? 'entries' : 'players'}</span></Link></li>)}
           </Section>
           <Section title="My communities & groups" count={data.groups.length} empty="You don’t manage a community, group or study group yet.">
             {data.groups.map((g) => <li key={g.id}><Link href={`/experiences/communities/${g.slug}`} className="flex justify-between gap-3 rounded-2xl border border-line bg-white p-3"><span className="min-w-0"><span className="block truncate font-semibold">{g.name}</span><span className="text-xs text-ink-muted">{g.kind === 'STUDY_GROUP' ? 'Study group' : g.kind === 'GROUP' ? 'Group' : 'Community'} · {g.role.toLowerCase()}</span></span><span className="shrink-0 text-xs text-ink-muted">{g.members} members</span></Link></li>)}

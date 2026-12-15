@@ -4,7 +4,8 @@ import { tell } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { COUNTRIES } from '@enhakkore/shared';
+import { COUNTRIES, DEFAULT_TIMEZONE } from '@enhakkore/shared';
+import { useViewerTimeZone } from '@/components/ui/When';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Crest, Loading, NotConnected, StandingsTab, type Fixture, type League } from './LiveSports';
@@ -106,9 +107,10 @@ export function useReminders() {
 }
 
 
-const dayTime = (iso: string) => {
+/** Match day and kick-off on the member's own clock (saved setting → browser; Dar es Salaam before mount). */
+const dayTime = (iso: string, zone: string) => {
   const d = new Date(iso);
-  return { day: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' }), time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) };
+  return { day: d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone }), time: d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone }) };
 };
 
 function Pill({ children, local }: { children: ReactNode; local?: boolean }) {
@@ -117,7 +119,8 @@ function Pill({ children, local }: { children: ReactNode; local?: boolean }) {
 
 /** One upcoming fixture card with its Remind bell. */
 export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminders: ReturnType<typeof useReminders>; big?: boolean }) {
-  const t = dayTime(f.date);
+  const zone = useViewerTimeZone() ?? DEFAULT_TIMEZONE;
+  const t = dayTime(f.date, zone);
   const on = reminders.isOn(f);
   return (
     <li className="flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5" suppressHydrationWarning>
@@ -155,6 +158,7 @@ export function Initials({ name, size = 30 }: { name: string; size?: number }) {
 }
 
 export function ResultCard({ f }: { f: Fixture }) {
+  const zone = useViewerTimeZone() ?? DEFAULT_TIMEZONE;
   return (
     <li className="relative rounded-2xl bg-white p-3 shadow-[0_2px_12px_rgba(0,0,0,0.06)] ring-1 ring-black/5">
       <Link href={f.localSlug ? `${BASE}/c/${f.localSlug}` : `${BASE}/match/${f.id}`} aria-label={`${f.home.name} vs ${f.away.name}: match details`} className="absolute inset-0 rounded-2xl" />
@@ -164,7 +168,7 @@ export function ResultCard({ f }: { f: Fixture }) {
         <span className="text-[1.05rem] tabular-nums">{f.score.home ?? '-'} - {f.score.away ?? '-'}</span>
         <span className="flex min-w-0 items-center justify-end gap-2"><span className="line-clamp-2 text-right leading-tight">{f.away.name}</span>{f.away.logo ? <Crest src={f.away.logo} size={28} /> : <Initials name={f.away.name} size={28} />}</span>
       </div>
-      <p className="mt-1 text-center text-[0.7rem] text-[#5d6474]" suppressHydrationWarning>{dayTime(f.date).day}{f.source === 'LOCAL' ? ' · result entered by the Enhakkore team' : ''}</p>
+      <p className="mt-1 text-center text-[0.7rem] text-[#5d6474]" suppressHydrationWarning>{dayTime(f.date, zone).day}{f.source === 'LOCAL' ? ' · result entered by the Enhakkore team' : ''}</p>
     </li>
   );
 }

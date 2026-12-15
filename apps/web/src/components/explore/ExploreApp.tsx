@@ -10,6 +10,7 @@ import { Select } from '@/components/ui/Select';
 import { RecapFeed } from '@/components/recaps/Recaps';
 import { VotingDiscovery } from '@/components/voting/VotingDiscovery';
 import { HeroTop, pagePhoto } from '@/components/layout/HeroTop';
+import { When } from '@/components/ui/When';
 
 /**
  * Explore: the first screen. Three tabs (Activities, Communities, Events),
@@ -24,6 +25,8 @@ interface Card {
   id: string; slug: string; title: string; href: string; image: string | null; summary: string | null;
   category: string | null; chip: string; city: string | null; country: string | null; where: string | null;
   startsAt: string | null; recurring: boolean; count: number; countLabel: string; capacity: number | null;
+  /** Venue zone (null: no place). */
+  timeZone?: string | null;
   host: string | null; registration: 'OPEN' | 'FULL' | 'CLOSED' | null; official: boolean; global: boolean;
 }
 interface Result { total: number; all: number; page: number; hasMore: boolean; chips: { key: string; label: string; count: number }[]; cities: { name: string; count: number }[]; items: Card[] }
@@ -32,7 +35,6 @@ const TABS: [Tab, string][] = [['activities', 'Activities'], ['communities', 'Co
 export const COUNTRY_KEY = 'enh.explore.country';
 const DEFAULT_COUNTRY = 'TZ';
 export const flag = (code: string) => (/^[A-Z]{2}$/.test(code) ? String.fromCodePoint(...[...code].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌍');
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
 const SAVE_TYPE: Record<Card['type'], string | null> = { ACTIVITY: 'ACTIVITY', EVENT: 'EVENT', COMMUNITY: 'COMMUNITY', GATHERING: null };
 
 export function readCountry() {
@@ -305,7 +307,7 @@ function ExploreCard({ c }: { c: Card }) {
           <span className="line-clamp-2 text-[0.9rem] font-extrabold leading-snug text-[#111521]">{c.title}</span>
           {c.type === 'COMMUNITY'
             ? <span className="line-clamp-1 text-[0.74rem] text-[#5d6474]">{c.summary ?? c.where ?? ''}</span>
-            : <span className="block truncate text-[0.74rem] text-[#5d6474]">{c.startsAt ? when(c.startsAt) : c.recurring ? 'Repeats — see the dates' : 'Date to be announced'}</span>}
+            : <span className="block truncate text-[0.74rem] text-[#5d6474]">{c.startsAt ? <When at={c.startsAt} venueTz={c.timeZone ?? null} /> : c.recurring ? 'Repeats — see the dates' : 'Date to be announced'}</span>}
           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[0.7rem] text-[#5d6474]">
             <span className="truncate">{c.global ? '🌍 Worldwide' : c.where ?? [c.city, c.country].filter(Boolean).join(', ')}</span>
           </span>

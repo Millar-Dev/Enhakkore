@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { formatMoney } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, formatMoney, formatWhen } from '@enhakkore/shared';
+import { useViewerTimeZone } from '@/components/ui/When';
 import { LocationSelector } from '@/components/public/LocationSelector';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -18,6 +19,10 @@ export interface Card {
   image: string | null;
   summary: string | null;
   startsAt: string | null;
+  /** Venue zone; null for online things (shown in the member's zone). */
+  timeZone?: string | null;
+  /** startsAt/endsAt are calendar dates (trip departures). */
+  dateOnly?: boolean;
   endsAt: string | null;
   where: string | null;
   organiser: string | null;
@@ -57,21 +62,28 @@ function Icon({ d, size = 24 }: { d: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 }
 
-const when = (value: string | null) =>
-  value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : null;
+/**
+ * A card's time: the venue's clock with its zone label, plus the member's own time once known;
+ * online things in the member's zone. Before mount (no zone yet) it is the venue/default text,
+ * the same on server and browser.
+ */
+const when = (value: string, venue: string | null | undefined, viewer: string | null) =>
+  formatWhen(value, { venueTz: venue ?? (viewer ? null : DEFAULT_TIMEZONE), viewerTz: viewer });
 const tripDates = (start: string | null, end: string | null) => {
   if (!start) return null;
-  const a = new Date(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  return end ? `${a} – ${new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : a;
+  // Departure dates are calendar dates: read in UTC, never shifted through the reader's zone.
+  const a = new Date(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return end ? `${a} – ${new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : a;
 };
 const compact = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10_000 ? 0 : 1)}K` : String(n));
 
 /** One opportunity card. Every figure on it comes from the record; nothing is filled in when unknown. */
 export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: { card: Card; saved: boolean; onSave?: (card: Card) => void; onJoin?: (card: Card) => void; wide?: boolean }) {
+  const viewer = useViewerTimeZone();
   const facts: string[] = [];
-  if (card.type === 'trip') {
+  if (card.type === 'trip' || card.dateOnly) {
     if (card.startsAt) facts.push(`📅 ${tripDates(card.startsAt, card.endsAt)}`);
-  } else if (card.startsAt) facts.push(`📅 ${when(card.startsAt)}`);
+  } else if (card.startsAt) facts.push(`📅 ${when(card.startsAt, card.timeZone, viewer)}`);
   if (card.where) facts.push(`📍 ${card.where}`);
   if (card.members !== null && ['community', 'group', 'study'].includes(card.type)) facts.push(`👥 ${compact(card.members)} ${card.members === 1 ? 'member' : 'members'}${card.scope ? ` · ${card.scope}` : ''}`);
   if (card.capacity && card.spotsLeft !== null) facts.push(`👥 ${card.spotsLeft} of ${card.capacity} spots left`);

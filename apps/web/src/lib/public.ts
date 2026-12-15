@@ -1,4 +1,4 @@
-import { formatInZone, formatMoney, type Money } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, formatMoney, formatWhen, resolveTimeZone, type Money } from '@enhakkore/shared';
 import { apiGet, query } from './api';
 
 /* Shapes returned by /api/public. Loose on purpose: optional fields are optional. */
@@ -78,10 +78,14 @@ export function priceLabel(amount: number | null | undefined, currency: string |
   return formatMoney({ amount, currency } as Money);
 }
 
-/** Date and time where the thing happens, with the zone shown when it differs from the reader's. */
+/**
+ * Date and time where the thing happens, in the venue's zone with its label
+ * ("Sat 19 Dec, 19:00 GMT+3"). Same text on server and browser; add <YourTime>
+ * beside it for the member's own clock.
+ */
 export function whenLabel(startsAt: string | null | undefined, zone: string | undefined, style: 'datetime' | 'date' | 'full' = 'datetime'): string | null {
   if (!startsAt) return null;
-  return formatInZone(startsAt, zone ?? 'Africa/Dar_es_Salaam', style);
+  return formatWhen(startsAt, { venueTz: resolveTimeZone(zone, DEFAULT_TIMEZONE), style });
 }
 
 export function placeLabel(item: { city?: { name: string } | null; country?: { name: string } | null }): string {

@@ -9,6 +9,7 @@ import { API_URL, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { touchScreen, usePinnedWhileTyping } from '@/lib/keyboard';
 import { SUB_ICON, when } from './XpUI';
+import { When } from '@/components/ui/When';
 
 /* ------------------------------------------------------------------ */
 /* Compact floating dropdown with its own search                       */
@@ -223,7 +224,7 @@ export function CommunitiesDirectory({ sports, clubs }: { sports: { slug: string
 /* Activities directory                                                 */
 /* ------------------------------------------------------------------ */
 
-interface ActivityItem { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null; category: string | null; summary: string; joined: number; capacity: number | null; host: string | null; status: string }
+interface ActivityItem { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; timeZone?: string | null; where: string | null; category: string | null; summary: string; joined: number; capacity: number | null; host: string | null; status: string }
 
 const iso = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 function quickDates() {
@@ -311,7 +312,7 @@ export function ActivitiesDirectory({ sports }: { sports: { slug: string; name: 
                   <span className="absolute right-1 top-1"><WishHeart itemType="ACTIVITY" itemId={a.id} image={a.image} size={24} /></span>
                 </div>
                 <p className="mt-2 line-clamp-1 text-[0.95rem] font-bold text-[#0b0e16]">{a.title}</p>
-                <p className="truncate text-[0.8125rem] text-[#232838]">📅 {when(a.startsAt)}</p>
+                <p className="truncate text-[0.8125rem] text-[#232838]">📅 {a.startsAt ? <When at={a.startsAt} venueTz={a.timeZone ?? null} /> : when(null)}</p>
                 {a.where && <p className="truncate text-[0.8125rem] text-[#232838]">📍 {a.where}</p>}
                 <p className="mt-0.5 line-clamp-2 text-[0.78rem] leading-snug text-[#5d6474]">{a.summary}</p>
               </Link>
@@ -341,7 +342,7 @@ interface BrowseExtra {
   topics?: { label: string; slug: string; count: number }[];
   near?: { city: string | null; country: string | null } | null;
   total?: number;
-  activities?: { id: string; type: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null }[];
+  activities?: { id: string; type: string; title: string; href: string; image: string | null; startsAt: string | null; timeZone?: string | null; where: string | null }[];
   redirect?: string;
 }
 
@@ -390,7 +391,7 @@ export function CategoryBrowse({ slug, name, section }: { slug: string; name: st
                     {a.image ? <img src={a.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <span aria-hidden className="flex h-full items-center justify-center text-4xl">{SUB_ICON[name] ?? '📅'}</span>}
                   </div>
                   <p className="mt-1.5 truncate text-[0.9rem] font-bold">{a.title}</p>
-                  <p className="truncate text-[0.75rem] text-[#5d6474]">{[when(a.startsAt), a.where].filter(Boolean).join(' · ')}</p>
+                  <p className="truncate text-[0.75rem] text-[#5d6474]">{[when(a.startsAt, a.timeZone), a.where].filter(Boolean).join(' · ')}</p>
                 </Link>
               </li>
             ))}

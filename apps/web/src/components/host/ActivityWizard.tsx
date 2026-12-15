@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { localToUtc } from '@enhakkore/shared';
+import { localToUtc, previewSessionDates, venueZoneOf } from '@enhakkore/shared';
 import { CropUpload } from '@/components/uploads/CropUpload';
 import { SearchSelect, searchWorldCities } from '@/components/ui/SearchSelect';
 import { ApiError, api } from '@/lib/api';
@@ -76,29 +76,15 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
       if (dar) setF((current) => (current.cityId ? current : { ...current, cityId: dar.id }));
     }).catch(() => setCities([]));
   }, [country]);
-  const zone = cities.find((c) => c.id === f.cityId)?.timezone || country?.timezone || 'Africa/Dar_es_Salaam';
+  const zone = venueZoneOf({ city: cities.find((c) => c.id === f.cityId) ?? null, country: country ?? null });
   const utc = (local: string) => localToUtc(local, zone)?.toISOString() ?? '';
   const startIso = f.startDate && f.startTime ? utc(`${f.startDate}T${f.startTime}`) : '';
 
-  // A preview of the dates a recurring schedule will create (same rules as the server).
-  const preview = useMemo(() => {
-    if (f.scheduleType !== 'RECURRING' || !f.startDate) return [];
-    if (f.repeatEvery === 'CUSTOM') return [...f.customDates].sort().slice(0, 8);
-    const out: string[] = [];
-    const first = new Date(`${f.startDate}T12:00:00Z`);
-    const until = f.endDate ? new Date(`${f.endDate}T23:59:59Z`) : new Date(first.getTime() + 183 * 86_400_000);
-    const weekStart = first.getTime() - first.getUTCDay() * 86_400_000;
-    for (let t = first.getTime(); t <= until.getTime() && out.length < 8; t += 86_400_000) {
-      const d = new Date(t);
-      if (f.repeatEvery === 'MONTHLY') {
-        if (d.getUTCDate() === first.getUTCDate()) out.push(d.toISOString().slice(0, 10));
-        continue;
-      }
-      const week = Math.floor((t - weekStart) / (7 * 86_400_000));
-      if (f.repeatDays.includes(d.getUTCDay()) && week % (f.repeatEvery === 'FORTNIGHTLY' ? 2 : 1) === 0) out.push(d.toISOString().slice(0, 10));
-    }
-    return out;
-  }, [f.scheduleType, f.repeatEvery, f.repeatDays, f.startDate, f.endDate, f.customDates]);
+  // The first dates a recurring schedule will create: the server's own recurringStarts, in the venue zone.
+  const preview = useMemo(
+    () => previewSessionDates({ scheduleType: f.scheduleType, repeatEvery: f.repeatEvery, repeatDays: f.repeatDays, startDate: f.startDate, startTime: f.startTime, repeatUntil: f.endDate, customDates: f.customDates }, zone, 8),
+    [f.scheduleType, f.repeatEvery, f.repeatDays, f.startDate, f.startTime, f.endDate, f.customDates, zone],
+  );
 
   function check(target: number) {
     const e: Record<string, string> = {};

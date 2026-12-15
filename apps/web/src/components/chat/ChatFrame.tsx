@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { BackLink } from '@/components/ui/BackLink';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { addLocalDays, zonedDate } from '@enhakkore/shared';
+import { memberZoneNow } from '@/lib/timeZone';
 
 /**
  * A messaging screen laid out like WhatsApp: a header bar at the top, the
@@ -237,15 +239,18 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
   );
 }
 
-export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** Message times and day headers on the member's clock (saved account zone → browser). */
+export const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: memberZoneNow() });
 export function dayLabel(iso: string) {
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(Date.now() - 86_400_000);
-  if (d.toDateString() === today.toDateString()) return 'Today';
-  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
+  const zone = memberZoneNow();
+  const day = zonedDate(iso, zone ?? null);
+  const today = zonedDate(Date.now(), zone ?? null);
+  if (day === today) return 'Today';
+  if (day === addLocalDays(today, -1)) return 'Yesterday';
+  return new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric', timeZone: zone });
 }
+/** The calendar day a message belongs to on the member's clock: group messages by it so dividers match their labels. */
+export const dayKey = (iso: string) => zonedDate(iso, memberZoneNow() ?? null);
 export function DayDivider({ iso }: { iso: string }) {
   return <p className="my-3 text-center"><span className="rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#333] shadow-sm">{dayLabel(iso)}</span></p>;
 }

@@ -6,11 +6,11 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { Select } from '@/components/ui/Select';
+import { When } from '@/components/ui/When';
 
 interface Session { id: string; title: string; description: string | null; mode: string; startsAt: string; endsAt: string | null; location: string | null; link: string | null; going: number; maybe: number; myRsvp: string | null }
 interface Resource { id: string; kind: string; title: string; body: string | null; url: string | null; createdAt: string; mine: boolean; author: string }
 
-const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
 
 /**
  * The inside of a community or study group, for members: sessions with RSVP
@@ -39,10 +39,11 @@ export function GroupInside({ slug, isStudy }: { slug: string; isStudy: boolean 
 
 function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; isStudy: boolean }) {
   const [items, setItems] = useState<Session[] | null>(null);
+  const [zone, setZone] = useState<string | null>(null);
   const [form, setForm] = useState({ title: '', mode: 'ONLINE', startsAt: '', location: '', link: '', description: '' });
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => api.get<{ items: Session[] }>(`/community/groups/${slug}/sessions`).then((d) => setItems(d.items)).catch(() => setItems([])), [slug]);
+  const load = useCallback(() => api.get<{ items: Session[]; timeZone?: string }>(`/community/groups/${slug}/sessions`).then((d) => { setZone(d.timeZone ?? null); setItems(d.items); }).catch(() => setItems([])), [slug]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -80,7 +81,7 @@ function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; 
         {items === null ? <li className="text-sm text-ink-muted">Loading…</li> : items.length === 0 ? <li className="text-sm text-ink-muted">No sessions scheduled.</li> : items.map((s) => (
           <li key={s.id} className="rounded-xl border border-line bg-white p-4 text-sm">
             <p className="font-semibold">{s.title}</p>
-            <p className="text-ink-muted">{when(s.startsAt)} · {s.mode === 'ONLINE' ? 'Online' : s.mode === 'HYBRID' ? 'Hybrid' : 'In person'}{s.location ? ` · ${s.location}` : ''}</p>
+            <p className="text-ink-muted"><When at={s.startsAt} venueTz={s.mode === 'ONLINE' ? undefined : zone} /> · {s.mode === 'ONLINE' ? 'Online' : s.mode === 'HYBRID' ? 'Hybrid' : 'In person'}{s.location ? ` · ${s.location}` : ''}</p>
             {s.link && <a href={s.link} target="_blank" rel="noreferrer noopener" className="text-acacia-700 underline">Meeting link</a>}
             {s.description && <p className="mt-1 text-ink-soft">{s.description}</p>}
             <div className="mt-2 flex flex-wrap items-center gap-2">

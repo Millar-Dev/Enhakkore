@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { SmartImage } from '@/components/public/SmartImage';
+import { When } from '@/components/ui/When';
 import { GameEmblem as GameEmblemInline, GameEmblemArt } from './GameEmblem';
 export { GameEmblem } from './GameEmblem';
 
@@ -111,7 +112,6 @@ export function GuildCard({ guild }: { guild: GuildCardData }) {
   );
 }
 
-const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Time to be agreed');
 
 export function MatchCard({ match }: { match: MatchCardData }) {
   const side = (s: MatchCardData['home']) => (
@@ -129,7 +129,7 @@ export function MatchCard({ match }: { match: MatchCardData }) {
         <span className="shrink-0 rounded-lg bg-black/30 px-2 py-1 font-display text-lg text-zone-cyan">{counted ? `${match.homeScore}–${match.awayScore}` : 'VS'}</span>
         {side(match.away)}
       </div>
-      <p className="mt-2 text-center text-xs text-white/65">{counted ? (match.resultStatus === 'VERIFIED' ? 'Result verified by Enhakkore' : 'Result confirmed by both sides') : when(match.scheduledAt)}</p>
+      <p className="mt-2 text-center text-xs text-white/65">{counted ? (match.resultStatus === 'VERIFIED' ? 'Result verified by Enhakkore' : 'Result confirmed by both sides') : <When at={match.scheduledAt} fallback="Time to be agreed" />}</p>
       {!counted && match.scheduledAt && <Countdown to={match.scheduledAt} />}
     </Link>
   );

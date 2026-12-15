@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { DEFAULT_TIMEZONE } from '@enhakkore/shared';
+import { useDayStrip, useViewerTimeZone } from '@/components/ui/When';
 import { api } from '@/lib/api';
 import { FilterDropdown, type Option } from './Directory';
 
@@ -17,9 +19,10 @@ export interface Fixture { source?: 'PROVIDER' | 'LOCAL'; localSlug?: string; ma
 export interface StandingRow { rank: number; team: { id: number; name: string; logo: string }; played: number; won: number; drawn: number; lost: number; goalDifference: number; points: number; form: string | null }
 type Unavailable = { available: false; reason?: string; connected?: boolean };
 
-const time = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
-const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' });
-const ymd = (d: Date) => new Date(d.getTime() + 3 * 3600_000).toISOString().slice(0, 10);
+/** Kick-off times and match days on the member's own clock (saved setting → browser; Dar es Salaam before mount). */
+const time = (iso: string, zone: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: zone });
+const dayLabel = (iso: string, zone: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone });
+const useZone = () => useViewerTimeZone() ?? DEFAULT_TIMEZONE;
 
 export function NotConnected({ reason }: { reason?: string }) {
   return (
@@ -38,7 +41,8 @@ export function Crest({ src, size = 22 }: { src: string | null | undefined; size
 
 /** One match row, Flashscore-style: time or minute, teams, score. */
 export function MatchRow({ f }: { f: Fixture }) {
-  const state = f.live ? <span className="font-bold text-[#8a6630]">{f.status === 'HT' ? 'HT' : `${f.minute ?? ''}′`}</span> : f.finished ? <span className="text-[#5d6474]">FT</span> : ['PST', 'CANC', 'ABD'].includes(f.status) ? <span className="text-[#5d6474]">{f.status}</span> : <span className="text-[#232838]">{time(f.date)}</span>;
+  const zone = useZone();
+  const state = f.live ? <span className="font-bold text-[#8a6630]">{f.status === 'HT' ? 'HT' : `${f.minute ?? ''}′`}</span> : f.finished ? <span className="text-[#5d6474]">FT</span> : ['PST', 'CANC', 'ABD'].includes(f.status) ? <span className="text-[#5d6474]">{f.status}</span> : <span className="text-[#232838]">{time(f.date, zone)}</span>;
   const href = f.localSlug ? `/experiences/sports/clubs/c/${f.localSlug}` : `/experiences/sports/clubs/match/${f.id}`;
   const homeWon = f.finished && (f.score.home ?? 0) > (f.score.away ?? 0);
   const awayWon = f.finished && (f.score.away ?? 0) > (f.score.home ?? 0);
@@ -204,10 +208,12 @@ function LiveTab() {
 }
 
 export function FixturesTab({ leagues }: { leagues: League[] }) {
-  const days = useMemo(() => Array.from({ length: 10 }, (_, i) => { const d = new Date(Date.now() + (i - 3) * 86_400_000); return { value: ymd(d), label: i === 3 ? 'Today' : i === 2 ? 'Yesterday' : i === 4 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }) }; }), []);
-  const [date, setDate] = useState(days[3]!.value);
+  // Days in the member's zone; the API reads ?date in the same zone.
+  const { days, today } = useDayStrip(-3, 10);
+  const [chosen, setDate] = useState<string | null>(null);
+  const date = chosen ?? today;
   const [league, setLeague] = useState('');
-  const d = useSports<{ items: Fixture[] }>(`/public/sports/fixtures?date=${date}${league ? `&league=${league}` : ''}`, date === days[3]!.value ? 60 : 0);
+  const d = useSports<{ items: Fixture[] }>(`/public/sports/fixtures?date=${date}${league ? `&league=${league}` : ''}`, date === today ? 60 : 0);
   const options: Option[] = leagues.map((l) => ({ value: l.slug, label: l.shortName ? `${l.shortName} — ${l.name}` : l.name }));
   return (
     <div>
@@ -215,7 +221,7 @@ export function FixturesTab({ leagues }: { leagues: League[] }) {
         {days.map((x) => <button key={x.value} type="button" aria-pressed={date === x.value} onClick={() => setDate(x.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === x.value ? 'bg-[#d4b07a] text-[#0b0d14]' : 'bg-[#f7f4ee]'}`}>{x.label}</button>)}
       </div>
       <div className="mb-3"><FilterDropdown label="Competition" value={league} options={options} onChange={setLeague} placeholder="Search competitions" wide /></div>
-      {!d ? <Loading /> : !d.available ? (d.connected === false ? null : <NotConnected reason={d.reason} />) : <MatchList items={d.items} empty={`No matches ${league ? 'in this competition ' : ''}on ${dayLabel(`${date}T12:00:00Z`)}.`} />}
+      {!d ? <Loading /> : !d.available ? (d.connected === false ? null : <NotConnected reason={d.reason} />) : <MatchList items={d.items} empty={`No matches ${league ? 'in this competition ' : ''}on ${dayLabel(`${date}T12:00:00Z`, 'UTC')}.`} />}
     </div>
   );
 }
@@ -286,11 +292,12 @@ export function LeagueView({ slug }: { slug: string }) {
 
 /** Matches grouped by day (league and team pages). */
 export function DatedList({ items, empty }: { items: Fixture[]; empty: string }) {
+  const zone = useZone();
   const days = useMemo(() => {
     const m = new Map<string, Fixture[]>();
-    for (const f of items) { const k = dayLabel(f.date); m.set(k, [...(m.get(k) ?? []), f]); }
+    for (const f of items) { const k = dayLabel(f.date, zone); m.set(k, [...(m.get(k) ?? []), f]); }
     return [...m.entries()];
-  }, [items]);
+  }, [items, zone]);
   if (!items.length) return <p className="rounded-2xl bg-[#fbf9f5] p-6 text-center text-sm text-[#5d6474]">{empty}</p>;
   return (
     <div className="space-y-3">

@@ -9,6 +9,8 @@ import {
   hostDecision,
   localToUtc,
   missingDetails,
+  previewSessionDates,
+  venueZoneOf,
   toMinor,
   type HostContext,
   type HostField,
@@ -223,7 +225,7 @@ export function HostBuilder() {
   const isTrip = destination === 'TRAVEL';
   const isEvent = destination === 'EVENT';
   const city = cities.find((c) => c.id === f.cityId);
-  const zone = city?.timezone || country?.timezone || 'UTC';
+  const zone = venueZoneOf({ city: city ?? null, country: country ?? null });
   const utc = useCallback((local: string) => localToUtc(local, zone)?.toISOString() ?? '', [zone]);
 
   /* ------------------------------ Drafts & saving ------------------------------ */
@@ -345,22 +347,11 @@ export function HostBuilder() {
   };
   const ready = Object.values(parts).every(Boolean);
 
-  // Sessions a repeating schedule will create (same rules as the server).
-  const sessionPreview = useMemo(() => {
-    if (f.scheduleType !== 'RECURRING' || !f.startDate) return [];
-    if (f.repeatEvery === 'CUSTOM') return [...f.customDates].sort();
-    const out: string[] = [];
-    const first = new Date(`${f.startDate}T12:00:00Z`);
-    const until = f.repeatUntil ? new Date(`${f.repeatUntil}T23:59:59Z`) : new Date(first.getTime() + 183 * 86_400_000);
-    const weekStart = first.getTime() - first.getUTCDay() * 86_400_000;
-    for (let t = first.getTime(); t <= until.getTime() && out.length < 60; t += 86_400_000) {
-      const d = new Date(t);
-      if (f.repeatEvery === 'MONTHLY') { if (d.getUTCDate() === first.getUTCDate()) out.push(d.toISOString().slice(0, 10)); continue; }
-      const week = Math.floor((t - weekStart) / (7 * 86_400_000));
-      if (f.repeatDays.includes(d.getUTCDay()) && week % (f.repeatEvery === 'FORTNIGHTLY' ? 2 : 1) === 0) out.push(d.toISOString().slice(0, 10));
-    }
-    return out;
-  }, [f.scheduleType, f.repeatEvery, f.repeatDays, f.startDate, f.repeatUntil, f.customDates]);
+  // Sessions a repeating schedule will create: the server's own recurringStarts, in the venue zone.
+  const sessionPreview = useMemo(
+    () => previewSessionDates({ scheduleType: f.scheduleType, repeatEvery: f.repeatEvery, repeatDays: f.repeatDays, startDate: f.startDate, startTime: f.startTime, repeatUntil: f.repeatUntil, customDates: f.customDates }, zone),
+    [f.scheduleType, f.repeatEvery, f.repeatDays, f.startDate, f.startTime, f.repeatUntil, f.customDates, zone],
+  );
 
   /* ------------------------------ Cover upload ------------------------------ */
   async function pickCover(file: File | undefined) {

@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { Select } from '@/components/ui/Select';
+import { When } from '@/components/ui/When';
 
 function SignInPrompt({ next, text }: { next: string; text: string }) {
   return (
@@ -26,7 +27,6 @@ function SignInPrompt({ next, text }: { next: string; text: string }) {
 
 interface SessionCard { id?: string; slug: string; title: string; game: string; platform: string; mode: string; sessionType: string; startsAt: string; capacity: number; joined: number; spotsLeft: number; location: string | null; onlinePlatform: string | null; description: string | null; status: string; organiser: string | null; mine: boolean; joinedByMe: boolean }
 const SESSION_TYPE = Object.fromEntries(GAMING_SESSION_TYPES.map((t) => [t.key, t.label]));
-const time = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
 
 export function SessionsBrowser() {
   const { status } = useSession();
@@ -90,7 +90,7 @@ export function SessionsBrowser() {
               <span className="text-xs font-semibold text-clay-700">{SESSION_TYPE[s.sessionType] ?? s.sessionType} · {s.mode === 'ONLINE' ? 'Online' : 'In person'}</span>
               <span className="mt-1 block text-lg font-bold">{s.title}</span>
               <span className="block text-sm text-ink-muted">{s.game} · {s.platform}</span>
-              <span className="mt-2 block text-sm">{time(s.startsAt)}</span>
+              <span className="mt-2 block text-sm"><When at={s.startsAt} venueTz={s.mode === 'ONLINE' ? undefined : null} /></span>
               <span className="mt-1 block text-xs text-ink-muted">{s.spotsLeft > 0 ? `${s.spotsLeft} place${s.spotsLeft === 1 ? '' : 's'} left` : 'Full'}{s.organiser ? ` · by ${s.organiser}` : ''}</span>
             </Link></li>
           ))}
@@ -124,7 +124,7 @@ export function SessionDetail({ slug }: { slug: string }) {
       <Link href="/experiences/gaming/sessions" className="kicker inline-flex min-h-10 items-center">← Gaming sessions</Link>
       <p className="text-sm font-semibold text-clay-700">{SESSION_TYPE[s.sessionType]} · {s.game} · {s.platform}</p>
       <h1 className="text-h1">{s.title}</h1>
-      <p className="mt-2 text-ink-soft">{time(s.startsAt)} · {s.mode === 'ONLINE' ? 'Online' : s.location}</p>
+      <p className="mt-2 text-ink-soft"><When at={s.startsAt} venueTz={s.mode === 'ONLINE' ? undefined : null} /> · {s.mode === 'ONLINE' ? 'Online' : s.location}</p>
       <p className="mt-1 text-sm text-ink-muted">{s.joined}/{s.capacity} players{s.organiser ? ` · organised by ${s.organiser}` : ''}{s.status !== 'OPEN' ? ` · ${s.status.toLowerCase()}` : ''}</p>
       {s.description && <p className="mt-4 whitespace-pre-line">{s.description}</p>}
       {s.onlinePlatform && <p className="mt-4 rounded-xl bg-sand p-3 text-sm"><strong>For players:</strong> {s.onlinePlatform}</p>}

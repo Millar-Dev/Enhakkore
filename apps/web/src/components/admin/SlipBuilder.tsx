@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { BOOK_GROUPS, BOOK_INTERVALS, BOOK_MARKETS, bookMarket, bookNeeds, bookOptions, bookSelection, bookTitle, type BookMarket, type BookVars } from '@enhakkore/shared';
+import { BOOK_GROUPS, BOOK_INTERVALS, BOOK_MARKETS, DEFAULT_TIMEZONE, TIME_ZONES, bookMarket, bookNeeds, bookOptions, bookSelection, bookTitle, formatWhen, timeZoneDisplayName, utcOffsetLabel, wallClockToUtc, zoneLabel, type BookMarket, type BookVars } from '@enhakkore/shared';
 import { Panel, btn } from '@/components/admin/AdminShell';
 import { ImagePick } from '@/components/admin/ImagePick';
 import { askConfirm, tell } from '@/components/ui/AskSheet';
@@ -32,8 +32,9 @@ interface Leg {
 
 const rid = () => Math.random().toString(36).slice(2);
 const pad = (n: number) => String(n).padStart(2, '0');
-const DEFAULT_ZONE = 'Africa/Dar_es_Salaam';
-const ZONES = ['Africa/Dar_es_Salaam', 'Africa/Nairobi', 'Africa/Kampala', 'Africa/Kigali', 'Africa/Lagos', 'Africa/Johannesburg', 'Africa/Cairo', 'Europe/London', 'Europe/Paris', 'Asia/Dubai', 'UTC'];
+const DEFAULT_ZONE = DEFAULT_TIMEZONE;
+/** Every zone in the shared list (Dar es Salaam first), plus UTC. */
+const ZONES = [...new Set([DEFAULT_ZONE, ...TIME_ZONES.map((z) => z.id), 'UTC'])];
 const REMINDERS = [{ v: '', t: 'No reminder' }, { v: '15', t: '15 minutes before' }, { v: '30', t: '30 minutes before' }, { v: '60', t: '1 hour before' }, { v: '120', t: '2 hours before' }, { v: '1440', t: '1 day before' }];
 
 /** The zone's offset from UTC (ms) at an instant. */
@@ -43,12 +44,8 @@ function zoneOffset(at: number, zone: string) {
 }
 /** A wall-clock date and time in a zone, as a UTC instant. */
 export function zonedToUtc(date: string, time: string, zone: string) {
-  const [y, m, d] = date.split('-').map(Number);
-  const [h, mi] = (time || '00:00').split(':').map(Number);
-  const guess = Date.UTC(y!, m! - 1, d!, h!, mi!);
-  let utc = guess - zoneOffset(guess, zone);
-  utc = guess - zoneOffset(utc, zone);
-  return new Date(utc);
+  // The shared rule: a skipped wall time moves forward, a repeated one takes the earlier instant.
+  return wallClockToUtc(`${date}T${time || '00:00'}`, zone) ?? new Date(Number.NaN);
 }
 /** Today (and a time some hours ahead) on the zone's clock. */
 function zoneNow(zone: string, addHours = 0) {
@@ -62,7 +59,8 @@ function zoneParts(iso: string, zone: string) {
   const local = new Date(t + zoneOffset(t, zone)).toISOString();
   return { date: local.slice(0, 10), time: local.slice(11, 16) };
 }
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+/** A kick-off on the slip's clock with its zone label; without a zone, on this browser's clock. */
+const fmtWhen = (iso: string, zone?: string) => (zone ? formatWhen(iso, { venueTz: zone }) : new Date(iso).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
 const oddsOk = (v: string) => /^\d+(\.\d{1,3})?$/.test(v) && Number(v) >= 1.01 && Number(v) <= 10000;
 
 function legPayload(l: Leg) {
@@ -159,7 +157,7 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
                     <div className="flex items-start gap-2">
                       <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#1a6340] text-xs font-extrabold text-white">{i + 1}</span>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[0.7rem] font-semibold uppercase tracking-wide text-ink-muted">{l.league || 'Match'} · {fmtWhen(l.kickoffAt)}</p>
+                        <p className="truncate text-[0.7rem] font-semibold uppercase tracking-wide text-ink-muted">{l.league || 'Match'} · {fmtWhen(l.kickoffAt, zone)}</p>
                         <p className="truncate text-sm font-extrabold">{l.home} vs {l.away}</p>
                         <p className="text-[0.8rem] text-ink-muted">{p.title}: <b className="text-ink">{p.option}</b></p>
                       </div>
@@ -196,7 +194,7 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="text-xs font-semibold text-ink-muted">Date<input type="date" className="field mt-1" value={expiry.date} onChange={(e) => setExpiry((x) => ({ ...x, date: e.target.value }))} aria-label="Expiry date" /></label>
             <label className="text-xs font-semibold text-ink-muted">Time<input type="time" className="field mt-1" value={expiry.time} onChange={(e) => setExpiry((x) => ({ ...x, time: e.target.value }))} aria-label="Expiry time" /></label>
-            <label className="text-xs font-semibold text-ink-muted">Time zone<Select className="field mt-1" aria-label="Time zone" value={zone} onChange={(e) => setZone(e.target.value)}>{ZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}{z === DEFAULT_ZONE ? ' (EAT)' : ''}</option>)}</Select></label>
+            <label className="text-xs font-semibold text-ink-muted">Time zone<Select className="field mt-1" aria-label="Time zone" value={zone} onChange={(e) => setZone(e.target.value)}>{ZONES.map((z) => <option key={z} value={z}>{timeZoneDisplayName(z)} · {utcOffsetLabel(z)}</option>)}</Select></label>
           </div>
           <label className="mt-2 block text-xs font-semibold text-ink-muted">Reminder<Select className="field mt-1" aria-label="Reminder before expiry" value={reminder} onChange={(e) => setReminder(e.target.value)}>{REMINDERS.map((r) => <option key={r.v} value={r.v}>{r.t}</option>)}</Select></label>
           <p className="mt-2 text-xs text-ink-muted" data-testid="expiry-text">{expiryOk ? <>Expires <b>{expiryAt!.toLocaleString('en-GB', { timeZone: zone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b> {zone.replace(/_/g, ' ')} time. </> : null}At expiry the slip leaves the active list and waits in <b>Bet Slip Settlement</b>. Expiry never decides a result.</p>
@@ -218,19 +216,19 @@ export function SlipBuilder({ onDone }: { onDone: () => void }) {
         <SlipTicket post={preview} />
       </div>
 
-      {editing && <SelectionSheet initial={editing === 'new' ? null : editing} last={legs.at(-1) ?? null} onClose={() => setEditing(null)} onSave={saveLeg} />}
+      {editing && <SelectionSheet zone={zone} initial={editing === 'new' ? null : editing} last={legs.at(-1) ?? null} onClose={() => setEditing(null)} onSave={saveLeg} />}
     </div>
   );
 }
 
 /* ------------------------------- Add / edit one selection ------------------------------- */
 
-function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | null; last: Leg | null; onClose: () => void; onSave: (l: Leg) => void }) {
+function SelectionSheet({ zone, initial, last, onClose, onSave }: { zone: string; initial: Leg | null; last: Leg | null; onClose: () => void; onSave: (l: Leg) => void }) {
   const [leg, setLeg] = useState<Leg>(() => initial ?? { key: rid(), eventId: null, home: '', away: '', homeLogo: null, awayLogo: null, league: '', kickoffAt: '', marketKey: 'FT_1X2', vars: {}, option: '', odds: '' });
   const [mode, setMode] = useState<'search' | 'type'>(initial && !initial.eventId ? 'type' : 'search');
   const [typed, setTyped] = useState(() => {
-    if (initial && !initial.eventId && initial.kickoffAt) return zoneParts(initial.kickoffAt, DEFAULT_ZONE);
-    return { date: last?.kickoffAt ? zoneParts(last.kickoffAt, DEFAULT_ZONE).date : zoneNow(DEFAULT_ZONE).date, time: '' };
+    if (initial && !initial.eventId && initial.kickoffAt) return zoneParts(initial.kickoffAt, zone);
+    return { date: last?.kickoffAt ? zoneParts(last.kickoffAt, zone).date : zoneNow(zone).date, time: '' };
   });
   const [group, setGroup] = useState(() => bookMarket(initial?.marketKey ?? 'FT_1X2')!.group);
   const [find, setFind] = useState('');
@@ -256,7 +254,7 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
     if (needs.includes('text') && (!leg.vars.marketText?.trim() || !leg.vars.optionText?.trim())) return void tell('Type the market and the option exactly as the bookmaker shows them.');
     if (!options.some((o) => o.code === leg.option)) return void tell('Choose an option.');
     if (!oddsOk(leg.odds)) return void tell('Type the odds (1.01 or more), exactly as the bookmaker shows them.');
-    const kickoffAt = leg.eventId ? leg.kickoffAt : zonedToUtc(typed.date, typed.time || '12:00', DEFAULT_ZONE).toISOString();
+    const kickoffAt = leg.eventId ? leg.kickoffAt : zonedToUtc(typed.date, typed.time || '12:00', zone).toISOString();
     onSave({ ...leg, home: leg.home.trim(), away: leg.away.trim(), kickoffAt });
   };
 
@@ -275,7 +273,7 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
           {step(1, 'Match')}
           {leg.eventId ? (
             <div className="flex items-center gap-2 rounded-2xl bg-[#eaf5ef] p-3 ring-1 ring-[#217a4d]">
-              <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold">{leg.home} vs {leg.away}</p><p className="truncate text-xs text-ink-muted">{leg.league} · {fmtWhen(leg.kickoffAt)}</p></div>
+              <div className="min-w-0 flex-1"><p className="truncate text-sm font-extrabold">{leg.home} vs {leg.away}</p><p className="truncate text-xs text-ink-muted">{leg.league} · {fmtWhen(leg.kickoffAt, zone)}</p></div>
               <button type="button" className={btn.small} onClick={() => set({ eventId: null, home: '', away: '', homeLogo: null, awayLogo: null, league: '', kickoffAt: '' })}>Change</button>
             </div>
           ) : (
@@ -294,7 +292,7 @@ function SelectionSheet({ initial, last, onClose, onSave }: { initial: Leg | nul
                   <input className="field" placeholder="Competition (optional)" value={leg.league} onChange={(e) => set({ league: e.target.value })} aria-label="Competition" list="pred-leagues" />
                   <div className="grid grid-cols-[1fr_7rem] gap-2">
                     <label className="text-xs font-semibold text-ink-muted">Date played<input type="date" className="field mt-1" value={typed.date} onChange={(e) => setTyped((t) => ({ ...t, date: e.target.value }))} aria-label="Date played" /></label>
-                    <label className="text-xs font-semibold text-ink-muted">Kick-off (EAT)<input type="time" className="field mt-1" value={typed.time} onChange={(e) => setTyped((t) => ({ ...t, time: e.target.value }))} aria-label="Kick-off time" /></label>
+                    <label className="text-xs font-semibold text-ink-muted">Kick-off ({zoneLabel(new Date(), zone)})<input type="time" className="field mt-1" value={typed.time} onChange={(e) => setTyped((t) => ({ ...t, time: e.target.value }))} aria-label="Kick-off time" /></label>
                   </div>
                 </div>
               )}

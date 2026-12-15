@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ENQUIRY_STATUS_LABELS, formatInZone } from '@enhakkore/shared';
+import { ENQUIRY_STATUS_LABELS } from '@enhakkore/shared';
+import { When } from '@/components/ui/When';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { api } from '@/lib/api';
 
@@ -11,6 +12,8 @@ interface Item {
   title: string;
   href: string;
   startsAt: string | null;
+  /** Where it happens; times show there, plus the member's own time. */
+  timeZone?: string | null;
   status: string;
   reference?: string;
 }
@@ -35,7 +38,7 @@ function List({ items, empty }: { items: Item[]; empty: React.ReactNode }) {
             <span>
               <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{item.kind}</span>
               <span className="font-semibold text-ink">{item.title}</span>
-              {item.startsAt && <span className="block text-xs text-ink-muted">{formatInZone(item.startsAt, 'Africa/Dar_es_Salaam', 'datetime')}</span>}
+              {item.startsAt && <span className="block text-xs text-ink-muted"><When at={item.startsAt} venueTz={'timeZone' in item ? item.timeZone ?? null : null} /></span>}
             </span>
             <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
           </Link>

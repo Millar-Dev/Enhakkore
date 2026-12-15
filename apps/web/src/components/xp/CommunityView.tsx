@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { GroupLookEditor } from './XpForms';
 import { CommunityTile, PRIMARY, SECONDARY, SUB_ICON, XpEmpty, when, type CommunityTileData } from './XpUI';
+import { When } from '@/components/ui/When';
 
 export interface CommunityData {
   community: CommunityTileData & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string; noGroups?: boolean };
@@ -17,7 +18,7 @@ export interface CommunityData {
   groups: (CommunityTileData & { mine: boolean })[];
   announcements: { id: string; title: string; body: string; createdAt: string }[];
   team: { id: string; name: string; username: string | null; avatarUrl: string | null; role: string }[];
-  activities: { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; where: string | null; host: string | null; joined: number; capacity: number | null }[];
+  activities: { id: string; slug: string; title: string; href: string; image: string | null; startsAt: string | null; timeZone?: string | null; where: string | null; host: string | null; joined: number; capacity: number | null }[];
   viewer: { isMember: boolean; status: string | null; role: string | null; inParent: boolean; canManage: boolean; canModerate: boolean; isStaff: boolean } | null;
 }
 
@@ -266,7 +267,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
                         <span className="min-w-0">
                           <span className="line-clamp-2 font-bold">{a.title}</span>
                           <span className="block text-xs text-[#5d6474]">{a.host}</span>
-                          <span className="block text-xs text-[#232838]">📅 {when(a.startsAt)}</span>
+                          <span className="block text-xs text-[#232838]">📅 {a.startsAt ? <When at={a.startsAt} venueTz={a.timeZone ?? null} /> : when(null)}</span>
                           {a.joined > 0 && <span className="block text-xs font-semibold">👥 {a.joined} joined</span>}
                         </span>
                       </Link>

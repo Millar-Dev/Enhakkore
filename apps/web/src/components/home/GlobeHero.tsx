@@ -8,6 +8,7 @@ import { EXPERIENCE_SECTIONS, EXPERIENCE_SECTION_NAMES, IMPACT_SUBCATEGORIES, TR
 import { api } from '@/lib/api';
 import { Globe } from './Globe';
 import { Select } from '@/components/ui/Select';
+import { venueText } from '@/lib/venueTime';
 
 /**
  * The homepage hero: a real WebGL globe (MapLibre GL, globe projection) is the
@@ -46,6 +47,8 @@ export interface GlobeItem {
   city: string | null;
   country: string | null;
   startsAt: string | null;
+  /** Venue zone, when known (dates are the venue's local day). */
+  timeZone?: string | null;
   price: string | null;
   isDemo: boolean;
   group: 'EXPLORE' | 'EXPERIENCES' | 'TRAVEL' | 'IMPACT';
@@ -531,7 +534,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{current.label}</p>
         <h3 className="mt-0.5 text-[1.25rem] font-bold leading-tight text-acacia-700">{current.title}</h3>
         <ul className="mt-2 space-y-1 text-[0.875rem] text-ink-soft">
-          {current.startsAt && <li>📅 {new Date(current.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Dar_es_Salaam' })}</li>}
+          {current.startsAt && <li>📅 {venueText(current.startsAt, current.timeZone, 'date')}</li>}
           {(current.city || current.country) && <li>📍 {[current.city, current.country].filter(Boolean).join(', ')}</li>}
           {current.price && <li className="font-bold text-ink">💳 {current.price}</li>}
         </ul>
@@ -632,7 +635,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
                 {item.isDemo && <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[0.625rem] font-bold text-[#8a6630]">Demo</span>}
               </span>
               <span className="block truncate text-xs text-white/60">
-                {[item.startsAt ? new Date(item.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' }) : null, item.city ?? item.country].filter(Boolean).join(' · ')}
+                {[item.startsAt ? venueText(item.startsAt, item.timeZone, 'weekday') : null, item.city ?? item.country].filter(Boolean).join(' · ')}
               </span>
             </span>
             <span className="text-white/40" aria-hidden>›</span>

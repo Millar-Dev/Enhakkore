@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, dayKey } from '@/components/chat/ChatFrame';
 import { useOutbox } from '@/lib/useOutbox';
 import { useTyping } from '@/lib/useTyping';
 import { useSession } from '@/lib/session';
@@ -330,7 +330,7 @@ export default function ConversationPage({ params }: { params: Promise<{ id: str
             {thread === null ? <p className="mt-10 text-center text-sm text-ink-muted">Loading…</p> : thread.items.length === 0 && outbox.items.length === 0 ? <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">Messages are private and stored encrypted. Say hello 👋</span></p> : null}
             {thread?.items.map((message) => {
               const canUnsend = message.mine && !message.removed && Date.now() - new Date(message.createdAt).getTime() < thread.unsendMinutes * 60_000;
-              const day = new Date(message.createdAt).toDateString();
+              const day = dayKey(message.createdAt);
               const divider = day !== lastDay;
               lastDay = day;
               const isLast = message.id === lastMine?.id;

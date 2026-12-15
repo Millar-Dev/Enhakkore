@@ -8,6 +8,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { Select } from '@/components/ui/Select';
+import { When } from '@/components/ui/When';
 
 interface Card {
   slug: string;
@@ -20,6 +21,8 @@ interface Card {
   bracketFormat: string;
   kind: string;
   startsAt: string | null;
+  /** Venue zone for in-person tournaments; null when online. */
+  timeZone?: string | null;
   status: string;
   slots: number | null;
   entries: number;
@@ -94,7 +97,7 @@ export function TournamentDiscover() {
                     {t.verifiedOrganiser ? <span className="ml-1 rounded bg-acacia-50 px-1.5 text-[0.6875rem] font-bold text-acacia-700">✓ Verified organiser</span> : null}
                   </span>
                   <span className="mt-auto pt-3 text-sm text-ink-soft">
-                    {t.startsAt ? new Date(t.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Date to be announced'}
+                    <When at={t.startsAt} venueTz={t.timeZone ? t.timeZone : undefined} fallback="Date to be announced" />
                     {' · '}{t.entries}{t.slots ? `/${t.slots}` : ''} entries{t.prizeStated ? ' · prize stated by organiser' : ''}
                   </span>
                   <span className={`mt-2 inline-block w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${t.registrationOpen ? 'bg-safari-500 text-white' : 'bg-sand text-ink-soft'}`}>{t.registrationOpen ? 'Free · registration open' : t.status.replace(/_/g, ' ').toLowerCase()}</span>

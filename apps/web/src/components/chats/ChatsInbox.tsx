@@ -7,6 +7,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
 import { CommunityTile, type CommunityTileData } from '@/components/xp/XpUI';
+import { inboxStamp, memberZoneNow } from '@/lib/timeZone';
 
 /**
  * One inbox for every conversation: personal messages, communities and their
@@ -71,20 +72,12 @@ const LIFECYCLE: Record<string, string> = { UPCOMING: 'Upcoming', ONGOING: 'Happ
 function dateLine(r: { startsAt?: string | null; lifecycle?: string | null; archived?: boolean }) {
   if (r.archived) return 'You left · read-only';
   const status = r.lifecycle ? LIFECYCLE[r.lifecycle] : null;
-  const date = r.startsAt ? new Date(r.startsAt).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : null;
+  const date = r.startsAt ? new Date(r.startsAt).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: memberZoneNow() }) : null;
   return [date, status].filter(Boolean).join(' · ');
 }
 
-function when(iso: string | null) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  const days = Math.floor((now.getTime() - d.getTime()) / 86_400_000);
-  if (days < 1) return 'Yesterday';
-  if (days < 7) return d.toLocaleDateString('en-GB', { weekday: 'short' });
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
+/** Inbox time on the member's clock (saved account zone → browser). */
+const when = (iso: string | null) => inboxStamp(iso);
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '•';
 
 

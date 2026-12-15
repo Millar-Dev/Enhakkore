@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { EVENT_HOST_LABELS, zoneLabel } from '@enhakkore/shared';
+import { EVENT_HOST_LABELS } from '@enhakkore/shared';
+import { When } from '@/components/ui/When';
 import { PublicShell } from '@/components/layout/PublicShell';
 import { ReportButton, SaveButton } from '@/components/public/Actions';
 import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
@@ -42,7 +43,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <div className={item.poster ? '' : 'lg:col-span-2'}>
             <p className="kicker !text-clay-400">{item.category?.icon} {item.category?.name ?? 'Event'}</p>
             <h1 className="display-lg mt-4">{String(item.title)}</h1>
-            <p className="mt-4 text-lg text-white/85">{whenLabel(item.startsAt, zone, 'full')} <span className="text-white/60">({zoneLabel(new Date(String(item.startsAt)), zone)})</span></p>
+            <p className="mt-4 text-lg text-white/85"><When at={item.startsAt as string | null} venueTz={zone} style="full" /></p>
             <p className="mt-1 text-white/70">{[item.venue as string, placeLabel(item)].filter(Boolean).join(' · ')}</p>
             <div className="mt-5 flex flex-wrap gap-2">
               <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.host === 'ENHAKKORE' ? 'bg-clay-400 text-acacia-700' : 'bg-white/15 text-white'}`}>

@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, nameColour } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, dayKey, nameColour } from '@/components/chat/ChatFrame';
 import { useOutbox } from '@/lib/useOutbox';
 import { useTyping } from '@/lib/useTyping';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
@@ -363,7 +363,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
             {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
             {messages.map((message) => {
               const mine = message.author.id === user?.id;
-              const day = new Date(message.createdAt).toDateString();
+              const day = dayKey(message.createdAt);
               const divider = day !== lastDay;
               lastDay = day;
               return (

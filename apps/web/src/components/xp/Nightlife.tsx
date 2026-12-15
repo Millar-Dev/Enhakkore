@@ -11,6 +11,8 @@ import { useSession } from '@/lib/session';
 import { AREA, FIELD, L, PhotoPicker } from './XpForms';
 import { PRIMARY, SECONDARY, SUB_ICON } from './XpUI';
 import { Select } from '@/components/ui/Select';
+import { YourTime } from '@/components/ui/When';
+import { venueText } from '@/lib/venueTime';
 
 /* ------------------------------------------------------------------ */
 /* Create                                                               */
@@ -94,15 +96,16 @@ export function NewGathering({ categories }: { categories: { id: string; name: s
 /* ------------------------------------------------------------------ */
 
 interface Gathering {
-  gathering: { id: string; slug: string; title: string; description: string; category: string | null; startsAt: string; endsAt: string | null; area: string | null; city: string | null; country: string | null; address: string | null; addressHidden: boolean; capacity: number | null; entryRequirements: string | null; ageRestriction: string | null; visibility: string; photos: string[]; cover: string | null; chatEnabled: boolean; status: string; host: { id: string; name: string; username: string | null; avatarUrl: string | null }; shareCode: string | null };
+  gathering: { id: string; slug: string; title: string; description: string; category: string | null; startsAt: string; endsAt: string | null; timeZone?: string | null; area: string | null; city: string | null; country: string | null; address: string | null; addressHidden: boolean; capacity: number | null; entryRequirements: string | null; ageRestriction: string | null; visibility: string; photos: string[]; cover: string | null; chatEnabled: boolean; status: string; host: { id: string; name: string; username: string | null; avatarUrl: string | null }; shareCode: string | null };
   counts: { going: number; maybe: number; notGoing: number; requested?: number; waitlist: number };
   guests: { id: string; name: string; username: string | null; avatarUrl: string | null }[];
   updates: { id: string; body: string; createdAt: string }[];
   viewer: { rsvp: string | null; notify: boolean; isHost: boolean; isStaff: boolean; chatId: string | null } | null;
 }
 
-const fmtDate = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' });
-const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
+/** Times of a get-together, on the clock where it happens. */
+const fmtDate = (iso: string, zone?: string | null) => venueText(iso, zone, 'weekday');
+const fmtTime = (iso: string, zone?: string | null) => venueText(iso, zone, 'time');
 
 function icsFor(g: Gathering['gathering']) {
   const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -200,7 +203,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
           {g.category && <span className="inline-flex rounded-full bg-[#d4b07a] px-3 py-1 text-xs font-bold">{g.category}</span>}
           {g.status !== 'PUBLISHED' && <span className="ml-2 inline-flex rounded-full bg-white/20 px-3 py-1 text-xs font-bold">{g.status === 'CANCELLED' ? 'Cancelled' : g.status === 'HIDDEN' ? 'Hidden by moderators' : 'Removed'}</span>}
           <h1 className="mt-2 text-[2.2rem] font-extrabold leading-[1.05] tracking-tight drop-shadow">{g.title}</h1>
-          <p className="mt-3 flex items-center gap-2 text-[0.98rem]"><span aria-hidden>📅</span>{fmtDate(g.startsAt)}, {fmtTime(g.startsAt)}{g.endsAt ? ` – ${fmtTime(g.endsAt)}` : ' – Late'}</p>
+          <p className="mt-3 flex items-center gap-2 text-[0.98rem]"><span aria-hidden>📅</span><span>{fmtDate(g.startsAt, g.timeZone)}, {fmtTime(g.startsAt, g.timeZone)}{g.endsAt ? ` – ${fmtTime(g.endsAt, g.timeZone)}` : ' – Late'}<YourTime at={g.startsAt} venueTz={g.timeZone} className="text-[#5d6474]" /></span></p>
           <p className="mt-1 flex items-center gap-2 text-[0.98rem]"><span aria-hidden>📍</span>{where}{g.country ? `, ${g.country}` : ''}</p>
           <p className="mt-3 flex items-center gap-2 text-sm"><Avatar p={g.host} size={30} /> Hosted by <strong>{g.host.username ? `@${g.host.username}` : g.host.name}</strong></p>
         </div>
@@ -279,7 +282,7 @@ export function GatheringView({ slug, code, initial }: { slug: string; code?: st
             <button type="button" aria-label="Close" onClick={() => setConfirm(false)} className="float-right inline-flex h-10 w-10 items-center justify-center rounded-full hover:bg-[#f7f4ee]">✕</button>
             <span aria-hidden className="mx-auto mt-2 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#eaf5ef] text-3xl">📅</span>
             <h2 id="going-title" className="mt-3 text-2xl font-extrabold">You’re Going!</h2>
-            <p className="mt-1 text-sm text-[#5d6474]">You’ve joined {g.title} · {fmtDate(g.startsAt)}</p>
+            <p className="mt-1 text-sm text-[#5d6474]">You’ve joined {g.title} · {fmtDate(g.startsAt, g.timeZone)}</p>
             <div className="mt-3 flex justify-center -space-x-2">{data.guests.slice(0, 5).map((p) => <Avatar key={p.id} p={p} />)}{data.counts.going > 5 && <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-[#f4efe6] text-xs font-bold ring-2 ring-white">+{data.counts.going - 5}</span>}</div>
             <ul className="mt-5 divide-y divide-[#eee] text-left text-sm">
               <li className="flex min-h-12 items-center justify-between"><span>🔔 Get event updates</span><NotifyToggle slug={g.slug} code={code} initial={v?.notify ?? true} /></li>

@@ -2,7 +2,7 @@
 
 import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
-import { ENTRY_STATUSES, SESSION_STATUSES, formatInZone, utcToLocalInput } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, ENTRY_STATUSES, SESSION_STATUSES, formatInZone, formatWhen, utcToLocalInput } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Select } from '@/components/ui/Select';
@@ -14,7 +14,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
   const [data, setData] = useState<{ timezone: string; items: any[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
-  const load = useCallback(() => api.get<typeof data>(`/cc/activities/${activityId}/sessions`).then(setData).catch(() => setData({ timezone: 'Africa/Dar_es_Salaam', items: [] })), [activityId]);
+  const load = useCallback(() => api.get<typeof data>(`/cc/activities/${activityId}/sessions`).then(setData).catch(() => setData({ timezone: DEFAULT_TIMEZONE, items: [] })), [activityId]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -61,7 +61,7 @@ export function ActivitySessions({ activityId }: { activityId: string }) {
           {data.items.map((session) => (
             <li key={session.id} className="py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <button className="font-semibold text-acacia-700" onClick={() => setOpen(open === session.id ? null : session.id)}>{formatInZone(session.startsAt, data.timezone, 'full')}</button>
+                <button className="font-semibold text-acacia-700" onClick={() => setOpen(open === session.id ? null : session.id)}>{formatWhen(session.startsAt, { venueTz: data.timezone, style: 'full' })}</button>
                 <StatusPill status={session.status} />
                 <span className="text-xs text-ink-muted">{session.registrations.filter((row: any) => row.status === 'REGISTERED').length} registered{session.capacity ? ` / ${session.capacity}` : ''}</span>
               </div>

@@ -2,6 +2,7 @@
 
 import { betLine } from '@enhakkore/shared';
 import type { PPost, PSelection } from './Predictions';
+import { venueText } from '@/lib/venueTime';
 
 /**
  * A bet slip drawn as a ticket, the way bookmakers show one: dark card, each
@@ -73,7 +74,7 @@ export function SlipTicket({ post, compact = false }: { post: PPost; compact?: b
         {more > 0 && <li className="px-3 py-2 text-[0.74rem] font-semibold text-[#8d93a1]">+ {more} more {more === 1 ? 'selection' : 'selections'} — open to see all</li>}
       </ul>
       <div className="flex items-center justify-between gap-2 border-t border-white/10 bg-[#07090f] px-3 py-2.5">
-        <span className="text-[0.72rem] text-[#8d93a1]">{post.verifiedAt ? `Verified ${new Date(post.verifiedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : post.validUntil ? `${waiting || post.expired ? 'Expired' : 'Expires'} ${new Date(post.validUntil).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...(post.expiryTimeZone ? { timeZone: post.expiryTimeZone } : {}) })}${post.expiryTimeZone === 'Africa/Dar_es_Salaam' ? ' EAT' : ''}` : 'Total odds'}</span>
+        <span className="text-[0.72rem] text-[#8d93a1]">{post.verifiedAt ? `Verified ${new Date(post.verifiedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : post.validUntil ? `${waiting || post.expired ? 'Expired' : 'Expires'} ${post.expiryTimeZone ? venueText(post.validUntil, post.expiryTimeZone) : new Date(post.validUntil).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : 'Total odds'}</span>
         {total != null && <span className="text-[0.95rem] font-extrabold tabular-nums"><span className="mr-1 text-[0.7rem] font-semibold text-[#8d93a1]">Odds</span>{total.toFixed(2)}</span>}
       </div>
     </div>

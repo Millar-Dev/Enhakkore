@@ -10,6 +10,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { EmptyState } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { useQueryParam } from '@/lib/useApi';
+import { memberZoneNow } from '@/lib/timeZone';
 
 interface Note { id: string; type: string; title: string; body: string; link: string | null; read: boolean; createdAt: string; category: string; archived: boolean }
 interface Counts { unread: number; messages: number; requests: number; updates: number }
@@ -38,7 +39,7 @@ function ago(iso: string) {
   if (minutes < 1) return 'now';
   if (minutes < 60) return `${minutes}m ago`;
   if (minutes < 1440) return `${Math.round(minutes / 60)}h ago`;
-  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: memberZoneNow() });
 }
 
 /**
@@ -176,7 +177,7 @@ export default function NotificationsPage() {
                 <li key={item.id} className="rounded-xl border border-line bg-white px-4 py-3">
                   <p className="text-xs font-bold uppercase tracking-wider text-clay-600">{item.label}</p>
                   {item.link ? <Link href={item.link} className="font-semibold text-ink hover:underline">{item.title}</Link> : <p className="font-semibold text-ink">{item.title}</p>}
-                  <p className="text-xs text-ink-muted">{new Date(item.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</p>
+                  <p className="text-xs text-ink-muted">{new Date(item.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: memberZoneNow() })}</p>
                 </li>
               ))}
             </ol>

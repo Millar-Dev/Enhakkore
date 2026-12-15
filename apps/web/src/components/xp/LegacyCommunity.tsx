@@ -10,6 +10,7 @@ import { ReportButton } from '@/components/public/Actions';
 import { StudyGroupManage } from '@/components/public/StudyGroupManage';
 import { GroupInside } from '@/components/public/GroupInside';
 import { SmartImage } from '@/components/public/SmartImage';
+import { When } from '@/components/ui/When';
 import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
 import { apiGet } from '@/lib/api';
 import type { Listing } from '@/lib/public';
@@ -19,11 +20,10 @@ interface Data {
   community: CommunityCard & { description: string | null; rules: string | null; official?: boolean; kind?: string; schedule?: string | null; meetingPoint?: string | null; meetingVerified?: boolean; mode?: string; subject?: string | null; topic?: string | null; institution?: string | null };
   announcements: { id: string; title: string; body: string; createdAt: string }[];
   activities: Listing[];
-  sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; route: string | null; status: string; notice: string | null; capacity: number | null; activity: { title: string; slug: string } }[];
+  sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; route: string | null; status: string; notice: string | null; capacity: number | null; activity: { title: string; slug: string; timezone?: string | null } }[];
   organisers: { name: string; role: string }[];
 }
 
-const when = (value: string) => new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
 
 const load = (slug: string) => apiGet<Data>(`/public/communities/${slug}`, 30);
 
@@ -77,7 +77,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
                   <li key={item.id} className="rounded-xl border border-line bg-white p-4">
                     <p className="font-bold text-acacia-700">{item.title}</p>
                     <Prose text={item.body} className="mt-1 text-sm" />
-                    <p className="mt-2 text-xs text-ink-muted">{new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+                    <p className="mt-2 text-xs text-ink-muted"><When at={item.createdAt} style="date" /></p>
                   </li>
                 ))}
               </ul>
@@ -92,7 +92,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
                 {data.sessions.map((session) => (
                   <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-4 text-sm">
                     <span>
-                      <strong className="text-ink">{when(session.startsAt)}</strong>
+                      <strong className="text-ink"><When at={session.startsAt} venueTz={session.activity.timezone ?? null} /></strong>
                       <span className="block text-xs text-ink-muted">{[session.activity.title, session.meetingPoint, session.route].filter(Boolean).join(' · ')}</span>
                       {session.notice && <span className="block text-xs text-warning">{session.notice}</span>}
                     </span>

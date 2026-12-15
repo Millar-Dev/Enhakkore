@@ -26,6 +26,8 @@ export interface UpcomingCard {
   href: string;
   image: string | null;
   startsAt: string | null;
+  /** Where it happens (venue zone). */
+  timeZone?: string | null;
   where: string;
   recurrence?: string | null;
   category?: string | null;

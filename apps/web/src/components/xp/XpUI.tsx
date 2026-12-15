@@ -2,6 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { COUNTRIES, EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import { AutoSubmit } from './AutoSubmit';
+import { When } from '@/components/ui/When';
+import { venueText } from '@/lib/venueTime';
 
 /**
  * The Experiences look: white, app-like, photo-first, with one accent
@@ -16,6 +18,8 @@ export interface XpCardData {
   href: string;
   image: string | null;
   startsAt: string | null;
+  /** Venue zone, when the API sends one. */
+  timeZone?: string | null;
   where: string | null;
   category: string | null;
   section: string | null;
@@ -41,10 +45,9 @@ export const SUB_ICON: Record<string, string> = {
   'House Parties': '🏠', 'Club Nights': '🎧', 'Rooftop Parties': '🌆', Lounges: '🍸', Brunches: '🥂', 'Social Meetups': '👥', 'Pool Parties': '🏊', 'Beach Parties': '🏖️', 'Birthday Parties': '🎂', 'Game Nights': '🎲', 'Karaoke Nights': '🎤', 'Boat Parties': '🛥️',
 };
 
-export function when(iso: string | null) {
-  if (!iso) return 'Ongoing';
-  const d = new Date(iso);
-  return `${d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' })} · ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}`;
+/** A venue time as text, with its zone label ("Sat 19 Dec, 19:00 GMT+3"); "Ongoing" without a date. Prefer <When> in JSX (adds the member's time). */
+export function when(iso: string | null, zone?: string | null) {
+  return iso ? venueText(iso, zone) : 'Ongoing';
 }
 
 /** Colourful banner across the full width of the screen (no box), with the search and filters inside. */
@@ -150,14 +153,14 @@ export function XpCard({ card, dark = false }: { card: XpCardData; dark?: boolea
         {dark && (
           <span className="absolute inset-x-3 bottom-3 text-white">
             <span className="line-clamp-2 text-[1.05rem] font-extrabold leading-tight">{card.title}</span>
-            <span className="mt-1 block truncate text-xs text-white/85">{when(card.startsAt)}{card.where ? ` · ${card.where}` : ''}</span>
+            <span className="mt-1 block truncate text-xs text-white/85">{card.startsAt ? <When at={card.startsAt} venueTz={card.timeZone ?? null} /> : 'Ongoing'}{card.where ? ` · ${card.where}` : ''}</span>
           </span>
         )}
       </div>
       {!dark && (
         <div className="space-y-1 p-3">
           <p className="line-clamp-1 text-[0.98rem] font-bold text-[#0b0e16]">{card.title}</p>
-          <p className="flex items-center gap-1.5 text-[0.8125rem] text-[#232838]"><span aria-hidden style={{ color: accent }}>📅</span>{when(card.startsAt)}</p>
+          <p className="flex items-center gap-1.5 text-[0.8125rem] text-[#232838]"><span aria-hidden style={{ color: accent }}>📅</span>{card.startsAt ? <When at={card.startsAt} venueTz={card.timeZone ?? null} /> : 'Ongoing'}</p>
           {card.where && <p className="flex items-center gap-1.5 truncate text-[0.8125rem] text-[#232838]"><span aria-hidden style={{ color: accent }}>📍</span><span className="truncate">{card.where}</span></p>}
           {label && <p className="text-[0.75rem] font-semibold text-[#5d6474]">👥 {label}{card.capacity ? ` · ${card.capacity.toLocaleString()} capacity` : ''}</p>}
         </div>

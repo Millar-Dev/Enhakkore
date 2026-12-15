@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ESSENTIAL_NOTIFICATION_LABELS, NOTIFICATION_GROUPS, OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff } from '@enhakkore/shared';
+import Link from 'next/link';
+import { DEFAULT_TIMEZONE, ESSENTIAL_NOTIFICATION_LABELS, NOTIFICATION_GROUPS, OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, parseTimeZone, timeZoneDisplayName, utcOffsetLabel } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { currentSubscription, disablePush, enablePush, pushSupported } from '@/lib/push';
 import { useSession } from '@/lib/session';
@@ -23,6 +24,7 @@ function Switch({ on, label, onChange, disabled }: { on: boolean; label: string;
  */
 export function NotificationSettings() {
   const { user, refresh } = useSession();
+  const savedZone = parseTimeZone(user?.timeZone);
   const [off, setOff] = useState<string[]>([]);
   const [quiet, setQuiet] = useState({ start: '', end: '' });
   const [channels, setChannels] = useState({ push: true, email: false, whatsapp: false });
@@ -156,7 +158,13 @@ export function NotificationSettings() {
 
       <section className="rounded-2xl border border-line bg-white p-5">
         <h2 className="text-lg font-bold">Quiet hours</h2>
-        <p className="mt-1 text-sm text-ink-muted">No push notifications in this window (East Africa Time), except essential ones. They still appear in your inbox.</p>
+        <p className="mt-1 text-sm text-ink-muted">No push notifications in this window, except essential ones. They still appear in your inbox.</p>
+        {/* The server reads quiet hours in the saved account zone (Dar es Salaam when none is saved), so say which. */}
+        <p className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-full bg-sand px-3 py-1.5 text-xs font-semibold text-ink-soft" data-testid="quiet-hours-zone">
+          <span aria-hidden>🕒</span>
+          <span>{savedZone ? `Your time zone: ${timeZoneDisplayName(savedZone)} (${utcOffsetLabel(savedZone)})` : `${timeZoneDisplayName(DEFAULT_TIMEZONE)} time (${utcOffsetLabel(DEFAULT_TIMEZONE)}) until you choose your time zone`}</span>
+          <Link href="/account/settings#time-zone" className="text-acacia-700 underline">{savedZone ? 'Change' : 'Choose'}</Link>
+        </p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">From<input type="time" value={quiet.start} onChange={(event) => setQuiet((q) => ({ ...q, start: event.target.value }))} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">Until<input type="time" value={quiet.end} onChange={(event) => setQuiet((q) => ({ ...q, end: event.target.value }))} className="field" /></label>

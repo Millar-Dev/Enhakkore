@@ -10,7 +10,9 @@ import { ActivityJoin } from '@/components/xp/ActivityJoin';
 import { ActivityRecaps } from '@/components/recaps/Recaps';
 import { ListingTabs } from '@/components/xp/ListingTabs';
 import { SUB_ICON } from '@/components/xp/XpUI';
+import { YourTime } from '@/components/ui/When';
 import { apiGet } from '@/lib/api';
+import { DEFAULT_TIMEZONE, resolveTimeZone, zoneLabel } from '@enhakkore/shared';
 import { placeLabel, priceLabel, type Listing } from '@/lib/public';
 
 export const revalidate = 30;
@@ -35,7 +37,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
   const data = await load(slug);
   if (!data) notFound();
   const a = data.activity;
-  const zone = String(a.timezone ?? 'Africa/Dar_es_Salaam');
+  const zone = resolveTimeZone(a.timezone as string | null, DEFAULT_TIMEZONE);
   const ended = a.status === 'COMPLETED' || (!!a.startsAt && !a.recurrence && new Date(String(a.endsAt ?? a.startsAt)).getTime() < Date.now());
   const open = !ended && ['PUBLISHED', 'FULL'].includes(String(a.status));
   const where = [a.meetingPoint as string | null, placeLabel(a)].filter(Boolean).join(', ');
@@ -74,7 +76,7 @@ export default async function ActivityPage({ params }: { params: Promise<{ slug:
           {a.startsAt ? (
             <>
               <div className="flex gap-3"><dt aria-hidden>📅</dt><dd><span className="sr-only">Date: </span><strong>{fmt(String(a.startsAt), zone, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</strong></dd></div>
-              <div className="flex gap-3"><dt aria-hidden>🕒</dt><dd><span className="sr-only">Time: </span>{fmt(String(a.startsAt), zone, { hour: '2-digit', minute: '2-digit' })}{a.endsAt ? ` – ${fmt(String(a.endsAt), zone, { hour: '2-digit', minute: '2-digit' })}` : ''}</dd></div>
+              <div className="flex gap-3"><dt aria-hidden>🕒</dt><dd><span className="sr-only">Time: </span>{fmt(String(a.startsAt), zone, { hour: '2-digit', minute: '2-digit' })}{a.endsAt ? ` – ${fmt(String(a.endsAt), zone, { hour: '2-digit', minute: '2-digit' })}` : ''} {zoneLabel(new Date(String(a.startsAt)), zone)}<YourTime at={String(a.startsAt)} venueTz={zone} /></dd></div>
             </>
           ) : a.recurrence ? <div className="flex gap-3"><dt aria-hidden>🔁</dt><dd>{String(a.recurrence)}</dd></div> : null}
           {where && (

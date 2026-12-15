@@ -146,7 +146,7 @@ export function TimeZoneSection() {
   }
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-line bg-white" data-testid="time-zone-settings">
+    <section id="time-zone" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line bg-white" data-testid="time-zone-settings">
       <div className="flex items-center gap-4 p-5">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-clay-100 to-clay-50 text-clay-700 ring-1 ring-clay-100" aria-hidden>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

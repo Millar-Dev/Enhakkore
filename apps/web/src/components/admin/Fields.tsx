@@ -3,7 +3,7 @@
 import { askConfirm } from '@/components/ui/AskSheet';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { currencyDef, type FieldDef } from '@enhakkore/shared';
-import { RESOURCES } from '@enhakkore/shared';
+import { RESOURCES, TIME_ZONES } from '@enhakkore/shared';
 import { SmartImage } from '@/components/public/SmartImage';
 import { cx } from '@/components/ui';
 import { Picker } from './Picker';
@@ -53,10 +53,8 @@ export function LookupProvider({ children }: { children: React.ReactNode }) {
 
 export const useLookups = () => useContext(LookupContext)!;
 
-const COMMON_ZONES = [
-  'Africa/Dar_es_Salaam', 'Africa/Nairobi', 'Africa/Kampala', 'Africa/Kigali', 'Africa/Lagos', 'Africa/Accra', 'Africa/Johannesburg', 'Africa/Cairo',
-  'Europe/London', 'Europe/Paris', 'Europe/Berlin', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Kuala_Lumpur', 'Asia/Singapore', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC',
-];
+/** Every zone in the shared list (the datalist still accepts any valid IANA name). */
+const COMMON_ZONES = [...TIME_ZONES.map((z) => z.id), 'UTC'];
 
 export interface FieldProps {
   field: FieldDef;

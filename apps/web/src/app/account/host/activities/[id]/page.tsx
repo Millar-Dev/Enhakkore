@@ -10,15 +10,20 @@ import { FilterTabs } from '@/components/account/RecordCards';
 import { API_URL, ApiError, api, getToken } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
 import { Select } from '@/components/ui/Select';
+import { venueText } from '@/lib/venueTime';
+import { DEFAULT_TIMEZONE, localToUtc, resolveTimeZone, timeZoneDisplayName } from '@enhakkore/shared';
+
+const venueZone = (zone: string | null | undefined) => resolveTimeZone(zone, DEFAULT_TIMEZONE);
 
 interface Person { id: string; name: string; username: string | null; avatarUrl: string | null }
 interface Detail {
-  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; joinMode?: string; chatEnabled?: boolean };
+  activity: { id: string; slug: string; title: string; status: string; scheduleType: string; recurrence: string | null; startsAt: string | null; endsAt: string | null; timezone?: string | null; meetingPoint: string | null; capacity: number | null; spotsTaken: number; verification: string; description: string; summary: string | null; reviewNotes: string | null; joinMode?: string; chatEnabled?: boolean };
   sessions: { id: string; startsAt: string; endsAt: string | null; meetingPoint: string | null; status: string; notice: string | null; capacity: number | null; registered: { id: string; attended: boolean; user: Person }[] }[];
   participants: { id: string; status: string; message: string | null; createdAt: string; checkedInAt: string | null; attendedAt?: string | null; user: Person & { id?: string } }[];
 }
 
-const when = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : '—');
+/** Activity times on the clock where it happens, with the zone label (the host may be elsewhere). */
+const at = (value: string | null, zone?: string | null) => (value ? venueText(value, zone, 'full') : '');
 const who = (p: Person) => (p.username ? `@${p.username}` : p.name);
 const ACTIONS: Record<string, { action: string; label: string; tone: string; confirm?: string }[]> = {
   DRAFT: [{ action: 'publish', label: 'Publish', tone: 'bg-clay-400 text-acacia-700' }, { action: 'cancel', label: 'Delete draft', tone: 'border border-line', confirm: 'Cancel this draft?' }],
@@ -74,7 +79,7 @@ export default function ManageActivityPage() {
       <p className="-mt-2 mb-3 text-sm"><Link href="/account/host" className="font-semibold text-acacia-700">‹ Host & organise</Link></p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="rounded-full bg-[#07090f] px-3 py-1 text-xs font-bold text-white">{STATUS_LABELS[a.status] ?? a.status}</span>
-        <span className="text-sm text-ink-muted">{a.scheduleType === 'ONE_TIME' ? when(a.startsAt) : a.recurrence ?? a.scheduleType.toLowerCase()} · {a.spotsTaken}{a.capacity ? ` / ${a.capacity}` : ''} participants</span>
+        <span className="text-sm text-ink-muted">{a.scheduleType === 'ONE_TIME' ? at(a.startsAt, a.timezone) : a.recurrence ?? a.scheduleType.toLowerCase()} · {a.spotsTaken}{a.capacity ? ` / ${a.capacity}` : ''} participants</span>
       </div>
       {a.reviewNotes && ['PENDING_REVIEW', 'REJECTED'].includes(a.status) && <p className="mt-2 rounded-xl bg-[#fbf6ec] p-3 text-sm">{a.reviewNotes}</p>}
       {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
@@ -156,13 +161,13 @@ export default function ManageActivityPage() {
 
       {tab === 'SESSIONS' && (
         <div className="mt-4 grid gap-3">
-          {a.scheduleType === 'ONE_TIME' && data.sessions.length === 0 && <p className="text-sm text-ink-muted">One-time activity on {when(a.startsAt)}. Add a date below to turn it into a series.</p>}
+          {a.scheduleType === 'ONE_TIME' && data.sessions.length === 0 && <p className="text-sm text-ink-muted">One-time activity on {at(a.startsAt, a.timezone)}. Add a date below to turn it into a series.</p>}
           {a.scheduleType === 'ONGOING' && data.sessions.length === 0 && <p className="text-sm text-ink-muted">Ongoing — no fixed dates. Add a date if you want people to register for a specific meeting.</p>}
           <ul className="grid gap-2">
             {data.sessions.map((s) => (
               <li key={s.id} className={`rounded-2xl border bg-white p-3 ${s.status === 'CANCELLED' ? 'border-danger/40 opacity-70' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span><span className="block font-semibold">{when(s.startsAt)}</span><span className="text-xs text-ink-muted">{s.meetingPoint ?? a.meetingPoint ?? ''} · {s.registered.length}{s.capacity ? ` / ${s.capacity}` : ''} registered · {s.registered.filter((r) => r.attended).length} attended</span></span>
+                  <span><span className="block font-semibold">{at(s.startsAt, a.timezone)}</span><span className="text-xs text-ink-muted">{s.meetingPoint ?? a.meetingPoint ?? ''} · {s.registered.length}{s.capacity ? ` / ${s.capacity}` : ''} registered · {s.registered.filter((r) => r.attended).length} attended</span></span>
                   <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#b42318] text-[#0b0d14]' : s.status === 'CHANGED' ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
                 </div>
                 {s.notice && <p className="mt-1 text-xs text-ink-muted">{s.notice}</p>}
@@ -173,8 +178,8 @@ export default function ManageActivityPage() {
             ))}
           </ul>
           {!['CANCELLED', 'COMPLETED'].includes(a.status) && (
-            <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white p-3" onSubmit={(event) => { event.preventDefault(); if (!newDate) return; void run(() => api.post(`/host/activities/${id}/sessions`, { startsAt: new Date(newDate).toISOString() }), 'Date added.').then(() => setNewDate('')); }}>
-              <label className="grid gap-1 text-sm font-semibold">Add a date<input type="datetime-local" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="field" /></label>
+            <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white p-3" onSubmit={(event) => { event.preventDefault(); if (!newDate) return; void run(() => api.post(`/host/activities/${id}/sessions`, { startsAt: localToUtc(newDate, venueZone(a.timezone))?.toISOString() ?? '' }), 'Date added.').then(() => setNewDate('')); }}>
+              <label className="grid gap-1 text-sm font-semibold">Add a date <span className="text-xs font-normal text-ink-muted">(time at the venue · {timeZoneDisplayName(venueZone(a.timezone))})</span><input type="datetime-local" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="field" /></label>
               <button className="min-h-11 rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Add</button>
             </form>
           )}
@@ -211,7 +216,7 @@ export default function ManageActivityPage() {
               <h3 className="text-sm font-bold uppercase tracking-wider text-ink-muted">Registered per date — attendance</h3>
               {data.sessions.filter((s) => s.registered.length > 0).map((s) => (
                 <div key={s.id} className="mt-2 rounded-2xl border border-line bg-white p-3">
-                  <p className="text-sm font-semibold">{when(s.startsAt)}</p>
+                  <p className="text-sm font-semibold">{at(s.startsAt, a.timezone)}</p>
                   <ul className="mt-1 grid gap-1">
                     {s.registered.map((r) => (
                       <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
