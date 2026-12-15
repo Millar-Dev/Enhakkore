@@ -517,6 +517,57 @@ export function recurringStarts(input: RecurrenceInput): Date[] {
   return out;
 }
 
+/** The schedule fields of the host forms (website builder, activity wizard, Android builder). */
+export interface ScheduleForm {
+  scheduleType: string;
+  repeatEvery: RepeatEvery | string;
+  repeatDays: ReadonlyArray<number>;
+  /** YYYY-MM-DD, local to the venue. */
+  startDate: string;
+  /** HH:mm, local to the venue. Default 09:00. */
+  startTime?: string | null;
+  /** YYYY-MM-DD (inclusive), local to the venue. */
+  repeatUntil?: string | null;
+  customDates: ReadonlyArray<string>;
+}
+
+/**
+ * What a host form sends to the API for a repeating schedule, as instants:
+ * the first session at `startDate startTime`, the last allowed start at
+ * `repeatUntil 23:59` and custom dates at `startTime`, all in the venue zone.
+ * Null when the form is not a repeating schedule yet.
+ */
+export function recurrenceFromForm(f: ScheduleForm, zone: string | null | undefined): RecurrenceInput | null {
+  if (f.scheduleType !== 'RECURRING' || !isPlainDate(f.startDate)) return null;
+  const tz = resolveTimeZone(zone);
+  const time = /^\d{2}:\d{2}$/.test(f.startTime ?? '') ? (f.startTime as string) : '09:00';
+  const at = (date: string, clock: string) => wallClockToUtc(`${date}T${clock}`, tz);
+  const startsAt = at(f.startDate, time);
+  if (!startsAt) return null;
+  const until = f.repeatUntil && isPlainDate(f.repeatUntil) ? at(f.repeatUntil, '23:59') : null;
+  return {
+    startsAt,
+    timeZone: tz,
+    repeatEvery: f.repeatEvery,
+    repeatDays: f.repeatDays,
+    repeatUntil: until,
+    customDates: f.repeatEvery === 'CUSTOM' ? f.customDates.filter(isPlainDate).map((d) => at(d, time)).filter((d): d is Date => d !== null) : undefined,
+  };
+}
+
+/**
+ * The local dates a host form's repeating schedule will create. It runs the
+ * same `recurringStarts` as the server (60 sessions, 183 days), so the preview
+ * always equals the sessions the API saves.
+ */
+export function previewSessionDates(f: ScheduleForm, zone: string | null | undefined, limit = 60): PlainDate[] {
+  const input = recurrenceFromForm(f, zone);
+  if (!input) return [];
+  return recurringStarts({ ...input, maxSessions: 60, horizonDays: 183 })
+    .slice(0, limit)
+    .map((start) => zonedDate(start, input.timeZone));
+}
+
 /* -------------------------------- display --------------------------------- */
 
 export type WhenStyle = 'date' | 'datetime' | 'time' | 'weekday' | 'full';
@@ -576,16 +627,60 @@ export function formatWhen(instant: InstantInput, options: FormatWhenOptions = {
   let text = formatStyle(value, primary, style, locale);
   const hasTime = style !== 'date' && style !== 'weekday';
   if (options.showZone ?? (Boolean(venue) && hasTime)) text += ` ${zoneLabel(value, primary)}`;
-  const viewerGiven = options.viewerTz ? normalizeTimeZone(options.viewerTz) : null;
-  if (venue && viewerGiven && options.showViewerTime !== false && offsetMs(value.getTime(), venue) !== offsetMs(value.getTime(), viewerGiven)) {
-    const sameDay = zonedDate(value, venue) === zonedDate(value, viewerGiven);
-    const viewerStyle: WhenStyle =
-      style === 'date' || style === 'weekday' ? style : sameDay ? 'time' : 'datetime';
-    if (!(style === 'date' || style === 'weekday') || !sameDay) {
-      text += ` (${formatStyle(value, viewerGiven, viewerStyle, locale)} ${options.viewerLabel ?? 'your time'})`;
-    }
+  if (venue && options.showViewerTime !== false) {
+    const note = viewerTimeNote(value, venue, options.viewerTz, { locale, label: options.viewerLabel, dateOnly: style === 'date' || style === 'weekday' ? style : undefined });
+    if (note) text += ` (${note})`;
   }
   return text;
+}
+
+/**
+ * The member's own time for something happening in `venueTz`: "16:00 your time",
+ * or "Fri 18 Dec, 23:00 your time" when it is another day for them. Empty when
+ * either zone is missing or both zones show the same clock at that instant.
+ * With `dateOnly` ("date" / "weekday") it only speaks up when the day differs.
+ */
+export function viewerTimeNote(
+  instant: InstantInput,
+  venueTz: string | null | undefined,
+  viewerTz: string | null | undefined,
+  options: { locale?: string; label?: string; dateOnly?: 'date' | 'weekday' } = {},
+): string {
+  const value = toInstant(instant);
+  if (Number.isNaN(value.getTime()) || !venueTz || !viewerTz) return '';
+  const venue = normalizeTimeZone(venueTz);
+  const viewer = normalizeTimeZone(viewerTz);
+  if (!venue || !viewer) return '';
+  if (offsetMs(value.getTime(), venue) === offsetMs(value.getTime(), viewer)) return '';
+  const sameDay = zonedDate(value, venue) === zonedDate(value, viewer);
+  if (options.dateOnly && sameDay) return '';
+  const style: WhenStyle = options.dateOnly ?? (sameDay ? 'time' : 'datetime');
+  return `${formatStyle(value, viewer, style, options.locale ?? 'en-GB')} ${options.label ?? 'your time'}`;
+}
+
+/**
+ * Where a listed thing happens: its own zone, else its city's, else its
+ * country's (a country stored as "UTC" — the column default — counts as
+ * unknown), else Dar es Salaam. Matches the API's placeZone.
+ */
+export function venueZoneOf(item: {
+  timezone?: string | null;
+  timeZone?: string | null;
+  city?: { timezone?: string | null } | null;
+  country?: { timezone?: string | null } | null;
+} | null | undefined): string {
+  const country = item?.country?.timezone;
+  return resolveTimeZone(item?.timezone ?? item?.timeZone, item?.city?.timezone, country === 'UTC' ? null : country, DEFAULT_TIMEZONE);
+}
+
+/**
+ * Local dates for a day strip ("Yesterday, Today, Tomorrow…") in `zone`:
+ * `count` dates starting `from` days away from today there. Built on calendar
+ * days, so a strip never skips or repeats a day around daylight-saving changes.
+ */
+export function localDayStrip(zone: string | null | undefined, from: number, count: number, now: InstantInput = Date.now()): PlainDate[] {
+  const today = zonedDate(now, zone);
+  return Array.from({ length: Math.max(0, count) }, (_, i) => addLocalDays(today, from + i));
 }
 
 /* ------------------------------ zone list --------------------------------- */
