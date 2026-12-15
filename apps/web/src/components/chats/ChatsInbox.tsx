@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { MemberSheet, type SheetMember } from '@/components/chat/Sheets';
-import { CommunityTile, type CommunityTileData } from '@/components/xp/XpUI';
+import { Avatar, Badge, ButtonLink, DsIcon, EmptyState, Skeleton, type DsBadgeTone } from '@/components/ds';
 
 /**
  * One inbox for every conversation: personal messages, communities and their
@@ -90,8 +90,7 @@ const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 
 
 interface MyCommunity { id: string; slug: string; name: string; image: string | null; logo?: string | null; members: number; groups: number; official: boolean }
 
-const PURPLE = 'bg-[radial-gradient(120%_90%_at_10%_0%,#1a2030_0%,#111521_45%,#07090f_100%)]';
-const ICON = 'inline-flex h-11 w-11 items-center justify-center rounded-full text-white/90 hover:bg-white/10 hover:text-white';
+const ICON = 'inline-flex h-11 w-11 items-center justify-center rounded-full text-ds-ink transition-colors hover:bg-ds-surface-sunken';
 
 export function ChatsInbox() {
   const { status, user } = useSession();
@@ -123,6 +122,26 @@ export function ChatsInbox() {
     return () => { live = false; clearTimeout(t); };
   }, [q]);
   const [unreadNotes, setUnreadNotes] = useState(0);
+
+  // Saved inbox for this tab session: shown at once on a revisit, then refreshed in the background.
+  // sessionStorage (not localStorage), so message previews do not outlive the browser tab.
+  const cacheKey = status === 'authenticated' && user?.id ? `enh.chats.inbox.v1:${user.id}` : null;
+  useEffect(() => {
+    if (!cacheKey) return;
+    try {
+      const raw = window.sessionStorage.getItem(cacheKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { rows?: Row[]; requests?: Row[]; friendReqs?: FriendRequest[]; communities?: MyCommunity[] | null };
+      if (Array.isArray(saved.rows)) setRows((current) => current ?? saved.rows!);
+      if (Array.isArray(saved.requests)) setRequests((current) => (current.length ? current : saved.requests!));
+      if (Array.isArray(saved.friendReqs)) setFriendReqs((current) => (current.length ? current : saved.friendReqs!));
+      if (Array.isArray(saved.communities)) setCommunities((current) => current ?? saved.communities!);
+    } catch { /* private mode or bad JSON: load normally */ }
+  }, [cacheKey]);
+  useEffect(() => {
+    if (!cacheKey || rows === null) return;
+    try { window.sessionStorage.setItem(cacheKey, JSON.stringify({ rows, requests, friendReqs, communities })); } catch { /* storage full or blocked */ }
+  }, [cacheKey, rows, requests, friendReqs, communities]);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -251,116 +270,119 @@ export function ChatsInbox() {
   const groupUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'COMMUNITY').reduce((n, r) => n + r.unread, 0);
   const activityUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'ACTIVITY').reduce((n, r) => n + r.unread, 0);
 
-  if (status === 'loading') return <div className={`min-h-[60svh] ${PURPLE}`} />;
+  if (status === 'loading') return <InboxSkeleton />;
   if (status !== 'authenticated') {
     return (
-      <div className={`min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
-        <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
-        <p className="mx-auto mt-2 max-w-sm text-white/75">Sign in to see your personal chats, communities and groups in one place.</p>
-        <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 font-semibold text-[#0b0d14]">Sign in</Link>
+      <div className="min-h-[100svh] bg-ds-surface px-[var(--ds-gutter)] pt-[calc(env(safe-area-inset-top)+1rem)] text-ds-ink">
+        <div className="mx-auto max-w-3xl">
+          <h1 className="text-h2">Chats</h1>
+          <EmptyState
+            className="mt-10 rounded-ds-lg border border-ds-line bg-ds-surface-raised"
+            icon={<DsIcon.chats size={22} />}
+            title="Your conversations, in one place"
+            body="Sign in to see your personal chats, communities and groups in one place."
+            action={<ButtonLink href="/signin?next=/chats">Sign in</ButtonLink>}
+          />
+        </div>
       </div>
     );
   }
 
+  const requestCount = requests.length + friendReqs.length;
   return (
-    <div className={`min-h-[100svh] ${PURPLE} text-[#0b0e16]`}>
+    <div className="min-h-[100svh] bg-ds-surface text-ds-ink">
       <div className="mx-auto max-w-3xl">
-        <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
+        <header className="sticky top-0 z-30 border-b border-ds-line bg-ds-surface/95 px-[var(--ds-gutter)] pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="text-[1.85rem] font-extrabold tracking-tight text-white">Messages</h1>
-            <nav aria-label="Shortcuts" className="flex items-center gap-1">
-              <Link href="/discovery" className={ICON} aria-label="Discover">
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></svg>
-              </Link>
+            <h1 className="text-h2">Chats</h1>
+            <nav aria-label="Shortcuts" className="-mr-2 flex items-center">
+              <Link href="/discovery" className={ICON} aria-label="Discover"><DsIcon.explore size={22} /></Link>
               <Link href="/account/notifications" className={`relative ${ICON}`} aria-label={unreadNotes ? `Notifications, ${unreadNotes} unread` : 'Notifications'}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
-                {unreadNotes > 0 && <span className="absolute right-0.5 top-0.5 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-[#d4b07a] px-1 text-[0.625rem] font-bold text-[#0b0d14]">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
+                <DsIcon.bell size={22} />
+                {unreadNotes > 0 && <span className="absolute right-1 top-1 inline-flex h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full bg-ds-coral px-1 text-[0.625rem] font-bold text-ds-on-accent ring-2 ring-ds-surface">{unreadNotes > 9 ? '9+' : unreadNotes}</span>}
               </Link>
               <Link href="/account" className={ICON} aria-label="My Account">
-                {user?.avatarUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={user.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover ring-2 ring-white/80" />
-                ) : <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-xs font-bold text-[#111521]">{user?.name.slice(0, 1).toUpperCase()}</span>}
+                <Avatar name={user?.name ?? 'Me'} src={user?.avatarUrl} size="xs" />
               </Link>
             </nav>
           </div>
-          <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl bg-white px-4 shadow-sm">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats or find people…" aria-label="Search chats or find people by name or username" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#777]" />
+          <label className="mt-2.5 flex h-11 items-center gap-2.5 rounded-full border border-ds-line bg-ds-surface-raised px-4 text-ds-ink-muted transition-colors focus-within:border-ds-primary focus-within:ring-2 focus-within:ring-ds-primary/20">
+            <DsIcon.search size={19} />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats or find people…" aria-label="Search chats or find people by name or username" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] text-ds-ink outline-none placeholder:text-ds-ink-muted focus-visible:outline-none" />
+            {q && <button type="button" onClick={() => setQ('')} aria-label="Clear search" className="-mr-2 inline-flex h-9 w-9 items-center justify-center rounded-full hover:bg-ds-surface-sunken"><DsIcon.close size={16} /></button>}
           </label>
-        </header>
-
-        <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
-        <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24">
           {/* Scrolls sideways on small phones so no label is cut. */}
-          <div role="tablist" aria-label="Chats" className="flex gap-2 overflow-x-auto rounded-t-[1.75rem] bg-[#f7f4ee] px-3 py-3 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
+          <div role="tablist" aria-label="Chats" className="no-scrollbar -mx-1 mt-3 flex gap-1 overflow-x-auto rounded-full bg-ds-surface-sunken p-1">
             {TABS.map((t) => {
               const on = tab === t.key;
-              const dot = t.key === 'requests' ? requests.length + friendReqs.length > 0 : t.key === 'personal' ? !on && personalUnread > 0 : t.key === 'activities' ? !on && activityUnread > 0 : !on && groupUnread > 0;
+              const dot = t.key === 'requests' ? requestCount > 0 : t.key === 'personal' ? !on && personalUnread > 0 : t.key === 'activities' ? !on && activityUnread > 0 : !on && groupUnread > 0;
               return (
-                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} data-tab={t.key} className={`relative min-h-11 flex-1 shrink-0 whitespace-nowrap rounded-2xl px-3.5 text-[0.8125rem] font-bold min-[400px]:text-[0.875rem] transition ${on ? 'bg-[#d4b07a] text-[#0b0d14] shadow-[0_6px_16px_-6px_rgba(212,176,122,0.7)]' : 'bg-white text-[#0b0e16] ring-1 ring-black/[0.04] hover:bg-[#fbf9f5]'}`}>
+                <button key={t.key} type="button" role="tab" aria-selected={on} onClick={() => setTab(t.key)} data-tab={t.key} className={`relative inline-flex h-9 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[0.8125rem] font-semibold transition-[background-color,color,box-shadow] duration-[var(--ds-dur-base)] ease-ds-standard ${on ? 'bg-ds-surface-raised text-ds-ink shadow-ds-1' : 'text-ds-ink-muted hover:text-ds-ink'}`}>
                   {t.label}
-                  {dot && <span aria-hidden className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-[#d4b07a] ring-2 ring-white" />}
-                  {t.key === 'requests' && requests.length + friendReqs.length > 0 && <span className="sr-only"> ({requests.length + friendReqs.length})</span>}
+                  {t.key === 'requests' && requestCount > 0 ? (
+                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ds-coral px-1 text-[0.6875rem] font-bold text-ds-on-accent">{requestCount}<span className="sr-only"> waiting</span></span>
+                  ) : dot ? <span aria-hidden className="h-2 w-2 rounded-full bg-ds-primary" /> : null}
                 </button>
               );
             })}
           </div>
+        </header>
 
+        <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
+        <div className="px-[var(--ds-gutter)] pb-24 pt-3">
           {rows === null ? (
-            <ul className="space-y-4 px-4 pt-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <li key={i} className="flex items-center gap-3"><span className="h-14 w-14 animate-pulse rounded-full bg-[#f4efe6]" /><span className="h-10 flex-1 animate-pulse rounded-lg bg-[#f4efe6]" /></li>)}</ul>
+            <ul className="space-y-1 pt-2" aria-busy="true">{[0, 1, 2, 3, 4].map((i) => <li key={i} className="flex items-center gap-3 py-2.5"><Skeleton className="h-12 w-12 shrink-0" rounded="full" /><span className="flex-1 space-y-2"><Skeleton className="h-3.5 w-2/5" rounded="sm" /><Skeleton className="h-3 w-4/5" rounded="sm" /></span></li>)}</ul>
           ) : tab === 'personal' ? (
-            <section className="px-4 pt-4 sm:px-6">
+            <section>
               {found !== null && (
-                <div className="mb-4">
+                <div className="mb-5">
                   <Head title="People on Enhakkore" />
                   {found.length ? (
-                    <ul>
+                    <ul className="divide-y divide-ds-line">
                       {found.map((p) => (
                         <li key={p.id}>
-                          <button type="button" onClick={() => setPerson({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl })} className="flex min-h-[4.25rem] w-full items-center gap-3 border-b border-[#f7f4ee] py-2.5 text-left">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            {p.avatarUrl ? <img src={p.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-lg font-bold text-white">{p.name.slice(0, 1).toUpperCase()}</span>}
+                          <button type="button" onClick={() => setPerson({ id: p.id, name: p.name, username: p.username, avatarUrl: p.avatarUrl })} className={ROW}>
+                            <Avatar name={p.name} src={p.avatarUrl} size="md" />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-bold">{p.name}</span>
-                              <span className="block truncate text-[0.8125rem] text-[#666]">{[p.username ? `@${p.username}` : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
+                              <span className="block truncate text-[0.9375rem] font-semibold">{p.name}</span>
+                              <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{[p.username ? `@${p.username}` : null, [p.city, p.country].filter(Boolean).join(', ') || null].filter(Boolean).join(' · ')}</span>
                             </span>
-                            <span className="shrink-0 rounded-full bg-[#fbf6ec] px-3 py-1.5 text-xs font-bold text-[#8a6630]">View</span>
+                            <span className="inline-flex h-8 shrink-0 items-center rounded-full bg-ds-primary-soft px-3 text-xs font-semibold text-ds-primary-strong">View</span>
                           </button>
                         </li>
                       ))}
                     </ul>
                   ) : searchNote ? (
-                    <p className="py-4 text-center text-sm text-[#5d6474]">{searchNote} <a href="/account/profile" className="font-semibold underline">Open my profile</a></p>
-                  ) : <p className="py-4 text-center text-sm text-[#5d6474]">No one found with that name or username.</p>}
+                    <p className="py-4 text-center text-sm text-ds-ink-muted">{searchNote} <a href="/account/profile" className="font-semibold text-ds-primary-strong underline">Open my profile</a></p>
+                  ) : <p className="py-4 text-center text-sm text-ds-ink-muted">No one found with that name or username.</p>}
                 </div>
               )}
-              <Head title="Personal Chats" href="/account/messages" link="New message" />
-              {personalRows.length ? <ul>{personalRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : (
+              <Head title="Personal chats" href="/account/messages" link="New message" />
+              {personalRows.length ? <ul className="divide-y divide-ds-line">{personalRows.map((r) => <PersonRow key={r.key} r={r} />)}</ul> : (
                 <Empty title={needle ? 'No chats match your search' : 'No personal chats yet'} body="Find people by name or @username in the search box above, add them as friends, and your chats appear here." href="/account/messages" cta="New message" />
               )}
             </section>
           ) : tab === 'activities' ? (
-            <section className="px-4 pt-4 sm:px-6" data-testid="activities-tab">
+            <section data-testid="activities-tab">
               <Head title="Activities & Events" href="/" link="Find more" />
               {activityRows.length ? (
-                <ul>
+                <ul className="divide-y divide-ds-line">
                   {activityRows.map((r) => (
-                    <li key={r.key} className="border-b border-[#f4efe6] last:border-0">
-                      <Link href={r.href} className="flex min-h-[5.25rem] items-center gap-3 py-3" data-testid="activity-chat-row">
-                        <Thumb image={r.image} initials={r.initials} square />
+                    <li key={r.key}>
+                      <Link href={r.href} className={ROW} data-testid="activity-chat-row">
+                        <Thumb image={r.image} name={r.title} square />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-[1rem] font-bold">{r.title}</span>
-                            <span className={`shrink-0 text-xs ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
+                            <span className="truncate text-[0.9375rem] font-semibold">{r.title}</span>
+                            <Time at={r.at} unread={r.unread} />
                           </span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-[0.75rem]">
-                            <span className={`shrink-0 rounded-full px-2 py-0.5 font-bold ${r.badge === 'Event' ? 'bg-[#0b1a33] text-[#e3c891]' : 'bg-[#fbf3e3] text-[#8a6630]'}`}>{r.badge}</span>
-                            <span className="truncate text-[#8d93a1]">{dateLine(r)}</span>
+                          <span className="mt-1 flex items-center gap-1.5 text-[0.75rem]">
+                            <Badge tone={BADGE_TONE[r.badge ?? ''] ?? 'neutral'} className="shrink-0">{r.badge}</Badge>
+                            <span className="truncate text-ds-ink-muted">{dateLine(r)}</span>
                           </span>
-                          <span className="mt-0.5 flex items-center justify-between gap-2">
-                            <span className={`truncate text-[0.875rem] ${r.unread ? 'font-medium text-[#0b0e16]' : 'text-[#5d6474]'}`}>{r.preview}</span>
-                            {r.unread > 0 && <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-1.5 text-xs font-bold text-[#0b0d14]">{r.unread > 99 ? '99+' : r.unread}</span>}
+                          <span className="mt-1 flex items-center justify-between gap-2">
+                            <Preview text={r.preview} unread={r.unread} />
+                            <Count n={r.unread} />
                           </span>
                         </span>
                       </Link>
@@ -370,54 +392,63 @@ export function ChatsInbox() {
               ) : <Empty title={needle ? 'No chats match your search' : 'No activity or event chats yet'} body="Join an activity or register for an event, and its group chat appears here. Each one has its own chat." href="/" cta="Find activities and events" />}
             </section>
           ) : tab === 'requests' ? (
-            <section className="px-4 pt-4 sm:px-6">
+            <section>
               <Head title="Friend requests" />
-              {reqNote && <p role="status" className="mb-2 rounded-xl bg-[#fbf9f5] px-3 py-2 text-sm text-[#555]">{reqNote}</p>}
+              {reqNote && <p role="status" className="mb-2 rounded-ds-md bg-ds-surface-sunken px-3 py-2 text-sm text-ds-ink">{reqNote}</p>}
               {friendReqs.length ? (
-                <ul className="mb-5">
+                <ul className="mb-6 divide-y divide-ds-line">
                   {friendReqs.filter((r) => match(`${r.member.name} ${r.member.username ?? ''}`)).map((r) => (
-                    <li key={r.id} className="flex min-h-[4.75rem] items-center gap-3 border-b border-[#f4efe6] py-3 last:border-0">
-                      <Thumb image={r.member.avatarUrl} initials={initialsOf(r.member.name)} />
+                    <li key={r.id} className="flex min-h-[4.25rem] items-center gap-3 py-2.5">
+                      <Avatar name={r.member.name} src={r.member.avatarUrl} size="md" />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[1rem] font-bold">{r.member.name}</span>
-                        <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
+                        <span className="block truncate text-[0.9375rem] font-semibold">{r.member.name}</span>
+                        <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{r.member.username ? `@${r.member.username} · ` : ''}wants to be friends</span>
                       </span>
-                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] disabled:opacity-60">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, true)} aria-label={`Accept ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ds-primary text-ds-primary-ink shadow-ds-1 transition-transform active:scale-95 disabled:opacity-50">
+                        <DsIcon.check size={20} strokeWidth={2.6} />
                       </button>
-                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, false)} aria-label={`Decline ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f4efe6] text-[#333] disabled:opacity-60">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6 6 18" /></svg>
+                      <button type="button" disabled={answering === r.id} onClick={() => void answer(r, false)} aria-label={`Decline ${r.member.name}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ds-line bg-ds-surface-raised text-ds-ink transition-transform active:scale-95 disabled:opacity-50">
+                        <DsIcon.close size={18} strokeWidth={2.4} />
                       </button>
                     </li>
                   ))}
                 </ul>
-              ) : <p className="mb-5 text-sm text-[#5d6474]">No friend requests right now.</p>}
+              ) : <p className="mb-6 text-sm text-ds-ink-muted">No friend requests right now.</p>}
               <Head title="Message requests" />
-              {requestRows.length ? <ul>{requestRows.map((r) => <RequestRow key={r.key} r={r} busy={answering === r.key} onAct={(a) => void handleRequest(r, a)} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
+              {requestRows.length ? <ul className="divide-y divide-ds-line">{requestRows.map((r) => <RequestRow key={r.key} r={r} busy={answering === r.key} onAct={(a) => void handleRequest(r, a)} />)}</ul> : <Empty title="No message requests" body="When someone you don't follow messages you, it waits here until you accept." />}
             </section>
           ) : (
-            <section className="px-4 pt-4 sm:px-6">
+            <section>
               {section ? (
-                <p className="mb-3 flex items-center gap-2 text-sm">
-                  <span className="inline-flex h-9 items-center gap-2 rounded-full bg-[#0b0e16] px-3 font-semibold text-white">{section === 'GAMING' ? 'Gaming chats' : 'Filtered'}{gamingKind ? ` · ${gamingKind.toLowerCase()}` : ''}</span>
-                  <button type="button" onClick={() => { setSection(''); setGamingKind(''); }} className="inline-flex h-9 items-center rounded-full border border-[#ddd] px-3 font-semibold">Show all</button>
-                </p>
+                <div className="mb-3 flex items-center gap-2 text-sm">
+                  <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ds-primary-soft px-3.5 font-semibold text-ds-primary-strong"><DsIcon.check size={15} strokeWidth={2.2} />{section === 'GAMING' ? 'Gaming chats' : 'Filtered'}{gamingKind ? ` · ${gamingKind.toLowerCase()}` : ''}</span>
+                  <button type="button" onClick={() => { setSection(''); setGamingKind(''); }} className="inline-flex h-9 items-center rounded-full border border-ds-line bg-ds-surface-raised px-3.5 font-semibold text-ds-ink hover:border-ds-line-strong">Show all</button>
+                </div>
               ) : (
                 <>
-                  <Head title={`My Communities (${communities?.length ?? 0})`} href="/experiences/communities" link="Find more" />
-                  {communities === null ? <p className="py-4 text-sm text-[#5d6474]">Loading…</p> : communityRows.length ? (
-                    <ul className="grid gap-2.5">
+                  <Head title={`My communities (${communities?.length ?? 0})`} href="/experiences/communities" link="Find more" />
+                  {communities === null ? (
+                    <ul className="space-y-1" aria-busy="true">{[0, 1].map((i) => <li key={i} className="flex items-center gap-3 py-2.5"><Skeleton className="h-12 w-12 shrink-0" rounded="full" /><Skeleton className="h-4 w-1/2" rounded="sm" /></li>)}</ul>
+                  ) : communityRows.length ? (
+                    <ul className="divide-y divide-ds-line">
                       {communityRows.map((c) => {
                         const chat = announcementsOf.get(c.id);
                         return (
                           <li key={c.id}>
-                            {/* The same card as the Communities pages; opens the community's home inside Chats. */}
-                            <CommunityTile
-                              c={{ ...(c as unknown as CommunityTileData), href: `/chats/c/${c.slug}` }}
-                              action={chat?.unread ? (
-                                <Link href={`/chats/c/${c.slug}`} aria-label={`${chat.unread} new announcements`} className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-2 text-xs font-bold text-[#0b0d14]">{chat.unread > 99 ? '99+' : chat.unread}</Link>
-                              ) : <Chevron />}
-                            />
+                            {/* Opens the community's home inside Chats. */}
+                            <Link href={`/chats/c/${c.slug}`} className={ROW}>
+                              <Thumb image={c.logo ?? c.image} name={c.name} square />
+                              <span className="min-w-0 flex-1">
+                                <span className="flex items-center gap-1.5">
+                                  <span className="truncate text-[0.9375rem] font-semibold">{c.name}</span>
+                                  {c.official && <Badge tone="primary" className="shrink-0">Official</Badge>}
+                                </span>
+                                <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{c.members.toLocaleString()} {c.members === 1 ? 'member' : 'members'}{c.groups ? ` · ${c.groups} ${c.groups === 1 ? 'group' : 'groups'}` : ''}</span>
+                              </span>
+                              {chat?.unread ? (
+                                <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-ds-primary px-1.5 text-xs font-bold text-ds-primary-ink">{chat.unread > 99 ? '99+' : chat.unread}<span className="sr-only"> new announcements</span></span>
+                              ) : <DsIcon.chevronRight size={20} className="shrink-0 text-ds-ink-muted" />}
+                            </Link>
                           </li>
                         );
                       })}
@@ -430,24 +461,24 @@ export function ChatsInbox() {
                 <div className={section ? '' : 'mt-6'}>
                   <Head title={section ? 'Chats' : 'Groups'} />
                   {groupRows.length ? (
-                    <ul>
+                    <ul className="divide-y divide-ds-line">
                       {groupRows.map((r) => (
-                        <li key={r.key} className="border-b border-[#f4efe6] last:border-0">
-                          <Link href={r.href} className="flex min-h-[4.75rem] items-center gap-3 py-3">
-                            <Thumb image={r.image} initials={r.initials} square />
+                        <li key={r.key}>
+                          <Link href={r.href} className={ROW}>
+                            <Thumb image={r.image} name={r.title} square />
                             <span className="min-w-0 flex-1">
                               <span className="flex items-baseline justify-between gap-2">
-                                <span className="truncate text-[1rem] font-bold">{r.title}</span>
-                                <span className={`shrink-0 text-xs ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
+                                <span className="truncate text-[0.9375rem] font-semibold">{r.title}</span>
+                                <Time at={r.at} unread={r.unread} />
                               </span>
-                              <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-[#5d6474]">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" /></svg>
+                              <span className="mt-0.5 flex items-center gap-1.5 text-[0.8125rem] text-ds-ink-muted">
+                                <DsIcon.chats size={14} className="shrink-0" />
                                 <span className="shrink-0">{r.tag}</span>
                                 <span aria-hidden>·</span>
-                                {r.unread ? <><b className="font-bold text-[#0b0e16]">{r.unread} new</b><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-[#d4b07a]" /></> : <span className="truncate">{r.preview}</span>}
+                                {r.unread ? <><b className="font-semibold text-ds-ink">{r.unread} new</b><span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-ds-primary" /></> : <span className="truncate">{r.preview}</span>}
                               </span>
                             </span>
-                            <Chevron />
+                            <DsIcon.chevronRight size={20} className="shrink-0 text-ds-ink-muted" />
                           </Link>
                         </li>
                       ))}
@@ -463,39 +494,70 @@ export function ChatsInbox() {
   );
 }
 
-function Head({ title, href, link }: { title: string; href?: string; link?: string }) {
+const ROW = '-mx-2 flex min-h-[4.5rem] w-[calc(100%+1rem)] items-center gap-3 rounded-ds-md px-2 py-2.5 text-left transition-colors hover:bg-ds-surface-raised focus-visible:bg-ds-surface-raised';
+const BADGE_TONE: Record<string, DsBadgeTone> = { Event: 'coral', Activity: 'sky', Trip: 'lavender', Invitation: 'citrus', Tournament: 'primary', Match: 'primary', Gaming: 'primary', 'Gaming session': 'primary' };
+
+function InboxSkeleton() {
   return (
-    <div className="mb-1 flex items-center justify-between">
-      <h2 className="text-[1.15rem] font-extrabold tracking-tight">{title}</h2>
-      {href && link && <Link href={href} className="text-[0.9375rem] font-bold text-[#8a6630]">{link}</Link>}
+    <div className="min-h-[60svh] bg-ds-surface px-[var(--ds-gutter)] pt-[calc(env(safe-area-inset-top)+1rem)]" aria-busy="true">
+      <div className="mx-auto max-w-3xl space-y-3">
+        <Skeleton className="h-6 w-24" rounded="sm" />
+        <Skeleton className="h-11 w-full" rounded="full" />
+        <Skeleton className="h-11 w-full" rounded="full" />
+      </div>
     </div>
   );
 }
 
-function Thumb({ image, initials, square }: { image: string | null; initials: string; square?: boolean }) {
-  const shape = square ? 'rounded-2xl' : 'rounded-full';
-  // eslint-disable-next-line @next/next/no-img-element
-  if (image) return <img src={image} alt="" className={`h-14 w-14 shrink-0 object-cover ${shape}`} />;
-  return <span aria-hidden className={`inline-flex h-14 w-14 shrink-0 items-center justify-center bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-base font-bold text-white ${shape}`}>{initials}</span>;
+function Head({ title, href, link }: { title: string; href?: string; link?: string }) {
+  return (
+    <div className="mb-1 flex min-h-10 items-center justify-between gap-3">
+      <h2 className="text-[0.9375rem] font-bold tracking-tight">{title}</h2>
+      {href && link && <Link href={href} className="inline-flex min-h-10 items-center gap-1 text-[0.8125rem] font-semibold text-ds-primary-strong hover:underline">{link}<DsIcon.chevronRight size={15} /></Link>}
+    </div>
+  );
+}
+
+/** A person's or a group's picture, with the initials on a tint when there is none or it fails to load. */
+function Thumb({ image, name, square }: { image: string | null; name: string; square?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [image]);
+  if (!square) return <Avatar name={name} src={image} size="md" />;
+  if (image && !failed) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img ref={(img) => { if (img && img.complete && img.naturalWidth === 0) setFailed(true); }} src={image} alt="" loading="lazy" onError={() => setFailed(true)} className="h-12 w-12 shrink-0 rounded-ds-md bg-ds-surface-sunken object-cover" />;
+  }
+  return <span aria-hidden className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-ds-md bg-ds-primary-soft text-[0.8125rem] font-bold text-ds-primary-strong">{initialsOf(name)}</span>;
+}
+
+function Time({ at, unread }: { at: string | null; unread: number }) {
+  return <span className={`shrink-0 text-[0.75rem] ${unread ? 'font-semibold text-ds-primary-strong' : 'text-ds-ink-muted'}`}>{when(at)}</span>;
+}
+function Preview({ text, unread }: { text: string; unread: number }) {
+  return <span className={`truncate text-[0.8125rem] ${unread ? 'font-medium text-ds-ink' : 'text-ds-ink-muted'}`}>{text}</span>;
+}
+function Count({ n }: { n: number }) {
+  if (n <= 0) return null;
+  return <span className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-ds-primary px-1.5 text-[0.6875rem] font-bold text-ds-primary-ink">{n > 99 ? '99+' : n}</span>;
 }
 
 function PersonRow({ r }: { r: Row }) {
   return (
-    <li className="border-b border-[#f4efe6] last:border-0">
-      <Link href={r.href} className="flex min-h-[4.75rem] items-center gap-3 py-3">
-        <Thumb image={r.image} initials={r.initials} />
+    <li>
+      <Link href={r.href} className={ROW}>
+        <Thumb image={r.image} name={r.title} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <span className="flex min-w-0 items-baseline gap-1.5">
-              <span className="truncate text-[1rem] font-bold">{r.title}</span>
-              {r.username && <span className="truncate text-[0.8125rem] text-[#8d93a1]">@{r.username}</span>}
-              {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 text-[#8d93a1]"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
+              <span className="truncate text-[0.9375rem] font-semibold">{r.title}</span>
+              {r.username && <span className="truncate text-[0.75rem] text-ds-ink-muted">@{r.username}</span>}
+              {r.muted && <span title="Muted" aria-label="Muted" data-testid="muted" className="shrink-0 self-center text-ds-ink-muted"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5 6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6" /></svg></span>}
             </span>
-            <span className={`shrink-0 text-[0.8125rem] ${r.unread ? 'font-semibold text-[#8a6630]' : 'text-[#8d93a1]'}`}>{when(r.at)}</span>
+            <Time at={r.at} unread={r.unread} />
           </span>
           <span className="mt-0.5 flex items-center justify-between gap-2">
-            <span className={`truncate text-[0.875rem] ${r.unread ? 'font-medium text-[#0b0e16]' : 'text-[#5d6474]'}`}>{r.preview}</span>
-            {r.unread > 0 && <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] px-1.5 text-xs font-bold text-[#0b0d14]">{r.unread > 99 ? '99+' : r.unread}</span>}
+            <Preview text={r.preview} unread={r.unread} />
+            <Count n={r.unread} />
           </span>
         </span>
       </Link>
@@ -504,22 +566,22 @@ function PersonRow({ r }: { r: Row }) {
 }
 
 function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action: 'accept' | 'delete' | 'block' | 'report') => void }) {
-  const btn = 'inline-flex min-h-10 flex-1 items-center justify-center rounded-full px-3 text-sm font-semibold disabled:opacity-60';
+  const btn = 'inline-flex h-9 flex-1 items-center justify-center rounded-full px-3 text-[0.8125rem] font-semibold transition-colors disabled:opacity-50';
   return (
-    <li className="border-b border-[#f4efe6] py-3 last:border-0" data-testid="message-request">
+    <li className="py-3" data-testid="message-request">
       <Link href={r.href} className="flex items-center gap-3">
-        <Thumb image={r.image} initials={r.initials} />
+        <Thumb image={r.image} name={r.title} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[1rem] font-bold">{r.title}{r.username && <span className="ml-1.5 text-[0.8125rem] font-normal text-[#8d93a1]">@{r.username}</span>}</span>
-          <span className="block truncate text-[0.875rem] text-[#5d6474]">{r.preview}</span>
+          <span className="block truncate text-[0.9375rem] font-semibold">{r.title}{r.username && <span className="ml-1.5 text-[0.75rem] font-normal text-ds-ink-muted">@{r.username}</span>}</span>
+          <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{r.preview}</span>
         </span>
-        <span className="shrink-0 text-[0.8125rem] text-[#8d93a1]">{when(r.at)}</span>
+        <span className="shrink-0 text-[0.75rem] text-ds-ink-muted">{when(r.at)}</span>
       </Link>
-      <div className="mt-2.5 flex gap-2 pl-[4.25rem]">
-        <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white`}>Accept</button>
-        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Delete</button>
-        <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} bg-[#f4efe6] text-[#b42318]`}>Block</button>
-        <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Report</button>
+      <div className="mt-2.5 flex gap-2 pl-14">
+        <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-ds-primary text-ds-primary-ink hover:bg-ds-primary-hover`}>Accept</button>
+        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} border border-ds-line bg-ds-surface-raised text-ds-ink hover:border-ds-line-strong`}>Delete</button>
+        <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} border border-ds-line bg-ds-surface-raised text-ds-danger hover:border-ds-line-strong`}>Block</button>
+        <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} border border-ds-line bg-ds-surface-raised text-ds-ink hover:border-ds-line-strong`}>Report</button>
       </div>
     </li>
   );
@@ -527,12 +589,12 @@ function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action:
 
 function Empty({ title, body, href, cta }: { title: string; body: string; href?: string; cta?: string }) {
   return (
-    <div className="my-6 rounded-3xl bg-[#fbf9f5] p-7 text-center">
-      <p className="font-bold">{title}</p>
-      <p className="mt-1 text-sm text-[#5d6474]">{body}</p>
-      {href && cta && <Link href={href} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-semibold text-[#0b0d14]">{cta}</Link>}
-    </div>
+    <EmptyState
+      className="my-4 rounded-ds-lg border border-dashed border-ds-line bg-ds-surface-raised/60"
+      icon={<DsIcon.chats size={22} />}
+      title={title}
+      body={body}
+      action={href && cta ? <ButtonLink href={href} size="sm">{cta}</ButtonLink> : undefined}
+    />
   );
 }
-
-const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="m9 6 6 6-6 6" /></svg>;
