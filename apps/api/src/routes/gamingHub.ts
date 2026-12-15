@@ -14,7 +14,7 @@ import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { BAND_ORDER, approxBand, blockedSet, locationShown } from '../services/social';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { addToSubjectChat } from '../services/subjectChat';
-import { removeFromConversation } from '../realtime/socket';
+import { recheckSubjectChatLive, removeFromConversation } from '../realtime/socket';
 import { gamingUnlock } from '../services/gamingUnlock';
 
 /**
@@ -739,6 +739,11 @@ hubMember.post(
     const { match, other } = await loadMatch(req.params.id, req.auth!.id);
     if (!['PENDING', 'ACCEPTED'].includes(match.status) || ['CONFIRMED', 'VERIFIED'].includes(match.resultStatus)) throw ApiError.conflict('This match can no longer be cancelled.');
     await prisma.gameMatch.update({ where: { id: match.id }, data: { status: 'CANCELLED', published: false } });
+    // The match chat closes with it: everyone in its live channel is re-checked now (staff keep moderation access).
+    if (match.conversationId) {
+      const live = (await prisma.conversationMember.findMany({ where: { conversationId: match.conversationId }, select: { userId: true } })).map((m) => m.userId);
+      await recheckSubjectChatLive('GAME_MATCH', match.id, live);
+    }
     await tell(match, other, 'Match cancelled', `${req.auth!.name} cancelled the match.`);
     res.json({ status: 'CANCELLED' });
   }),
