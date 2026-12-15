@@ -14,10 +14,14 @@ import {
   PLACE_RESOURCE,
   slugify,
   ageFrom,
+  dayStartIn,
+  parseTimeZone,
+  nextDayStartIn,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
-import { eatDayEnd, eatDayStart, isPlainDay } from '../lib/eatDay';
+import { isPlainDay, pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -296,15 +300,17 @@ experiencesPublic.get(
       }),
       ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.kind === 'ONLINE' ? 'Online' : (row.venue ?? where(row)), category: row.game?.name, section: 'GAMING', free: true, online: row.kind === 'ONLINE', adultsOnly: false, full: row.status !== 'REGISTRATION_OPEN', publishedAt: row.publishedAt, isDemo: row.isDemo })),
     ];
-    // A picked day (YYYY-MM-DD, the page's date inputs) runs from 00:00 to 23:59:59.999 East Africa
-    // Time. Read as a UTC day it ran from 03:00 to 02:59 the next night, so experiences starting
-    // between midnight and 3am were listed a day early. Other values are read as before.
+    // A picked day (YYYY-MM-DD, the page's date inputs) is that whole day in the member's zone,
+    // [start of from, start of the day after to). Other values are read as UTC days, as before.
     const from = str(req.query.from);
     const to = str(req.query.to);
-    const fromAt = from ? (isPlainDay(from) ? eatDayStart(from) : new Date(`${from}T00:00:00Z`)) : null;
-    const toAt = to ? (isPlainDay(to) ? eatDayEnd(to) : new Date(`${to}T23:59:59Z`)) : null;
+    const zone = (from && isPlainDay(from)) || (to && isPlainDay(to)) ? await useMemberZone(req, res) : null;
+    const fromDay = from && isPlainDay(from) ? pickedDay(from, 'from') : null;
+    const toDay = to && isPlainDay(to) ? pickedDay(to, 'to') : null;
+    const fromAt = from ? (fromDay && zone ? dayStartIn(fromDay, zone) : new Date(`${from}T00:00:00Z`)) : null;
+    const toEnd = to ? (toDay && zone ? nextDayStartIn(toDay, zone) : new Date(new Date(`${to}T23:59:59Z`).getTime() + 1000)) : null;
     if (fromAt) cards = cards.filter((card) => !card.startsAt || card.startsAt >= fromAt);
-    if (toAt) cards = cards.filter((card) => !!card.startsAt && card.startsAt <= toAt);
+    if (toEnd) cards = cards.filter((card) => !!card.startsAt && card.startsAt < toEnd);
     const price = str(req.query.price);
     if (price === 'free') cards = cards.filter((card) => card.free === true);
     if (price === 'paid') cards = cards.filter((card) => card.free === false);
@@ -801,7 +807,8 @@ const submitSchema = z.object({
   meetingPoint: z.string().trim().max(200).optional(),
   startsAt: z.string().datetime({ message: 'Choose a date and time.' }),
   endsAt: z.string().datetime().optional().or(z.literal('')),
-  timezone: z.string().max(60).default('Africa/Dar_es_Salaam'),
+  // The venue's IANA zone, checked strictly (no offsets or abbreviations).
+  timezone: z.string().max(64).default('Africa/Dar_es_Salaam').refine((v) => parseTimeZone(v) !== null, 'Choose a time zone from the list.').transform((v) => parseTimeZone(v)!),
   capacity: z.number().int().min(1).max(100000).optional().nullable(),
   registrationDeadline: z.string().datetime().optional().or(z.literal('')),
   eligibility: z.string().trim().max(1000).optional(),

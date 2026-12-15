@@ -1,9 +1,12 @@
 import { readBanners, type BannerKey } from '../services/experienceBanners';
-import { Router } from 'express';
+import { Router, type Request, type Response } from 'express';
+import { dayStartIn } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
@@ -81,11 +84,15 @@ function communityChip(section: string | null | undefined, name: string) {
   return 'other';
 }
 
-/** A day (YYYY-MM-DD) as the start of that day in East Africa Time. */
-function dayStart(v?: string) {
+/**
+ * A picked day (YYYY-MM-DD) as the start of that day in the member's zone.
+ * The in-memory list cache key holds this instant, so different zones never
+ * share an entry.
+ */
+async function dayStart(req: Request, res: Response, v?: string) {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
-  const d = new Date(`${v}T00:00:00+03:00`);
-  return Number.isNaN(d.getTime()) ? null : d;
+  const day = pickedDay(v, 'from')!;
+  return dayStartIn(day, await useMemberZone(req, res));
 }
 
 export interface ExploreCard {
@@ -231,7 +238,7 @@ explorePublic.get(
     const city = str(req.query.city);
     const q = str(req.query.q);
     const chip = str(req.query.cat);
-    const from = dayStart(str(req.query.from));
+    const from = await dayStart(req, res, str(req.query.from));
     const page = Math.max(1, Number(req.query.page) || 1);
 
     // The full list for this country (before the city, chip and page) gives the chips' and cities' counts.

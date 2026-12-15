@@ -2,12 +2,14 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, isEntertainmentKey, slugify } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, dayStartIn, isEntertainmentKey, nextDayStartIn, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { isPlainDay, pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { audit } from '../services/audit';
@@ -1460,17 +1462,12 @@ xpAdmin.post(
 /* ------------------------------------------------------------------ */
 
 /**
- * A picked day (YYYY-MM-DD) as the moment it starts in East Africa Time, the
- * product's day, as Discover and Explore read dates. Anything else is read as given.
- */
-const eatDayStart = (v: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00+03:00` : v);
-
-/**
  * The continuous activities list: All, Upcoming, Following (hosted by people
  * you follow or by groups you are in), country, sport and dates. Real records
- * only; counts are approved participants. A picked day runs from 00:00 to
- * 23:59:59.999 East Africa Time: read as a UTC day it ran from 03:00 to 02:59
- * the next night, so activities between midnight and 3am were listed a day early.
+ * only; counts are approved participants. A picked day (YYYY-MM-DD) is that
+ * whole day in the member's zone: [start of from, start of the day after to),
+ * never "start + 86 400 000 ms" (DST days are 23 or 25 hours). Other values
+ * are read as given.
  */
 xpPublic.get(
   '/xp/activities',
@@ -1480,8 +1477,11 @@ xpPublic.get(
     const now = new Date();
     const filter = str(req.query.filter) ?? 'all';
     const section = str(req.query.section) ?? 'SPORTS';
-    const from = str(req.query.from) ? eatDayStart(str(req.query.from)!) : null;
-    const to = str(req.query.to) ? new Date(eatDayStart(str(req.query.to)!).getTime() + 86_400_000 - 1) : null;
+    const fromRaw = str(req.query.from);
+    const toRaw = str(req.query.to);
+    const zone = (fromRaw && isPlainDay(fromRaw)) || (toRaw && isPlainDay(toRaw)) ? await useMemberZone(req, res) : null;
+    const from = fromRaw ? (zone && isPlainDay(fromRaw) ? dayStartIn(pickedDay(fromRaw, 'from')!, zone) : new Date(fromRaw)) : null;
+    const toEnd = toRaw ? (zone && isPlainDay(toRaw) ? nextDayStartIn(pickedDay(toRaw, 'to')!, zone) : new Date(new Date(toRaw).getTime() + 86_400_000)) : null;
     const and: Record<string, unknown>[] = [
       { status: { in: ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED'] }, isDemo: false },
       { category: { experienceSection: section, ...(str(req.query.category) ? { slug: str(req.query.category) } : {}) } },
@@ -1490,7 +1490,7 @@ xpPublic.get(
     if (str(req.query.q)) and.push({ OR: [{ title: textContains(str(req.query.q)!) }, { meetingPoint: textContains(str(req.query.q)!) }, { description: textContains(str(req.query.q)!) }] });
     if (filter === 'upcoming') and.push({ OR: [{ startsAt: { gte: now } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }], status: { in: ['PUBLISHED', 'FULL', 'PAUSED'] } });
     else and.push({ OR: [{ startsAt: null }, { startsAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] });
-    if (from || to) and.push({ startsAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } });
+    if (from || toEnd) and.push({ startsAt: { ...(from ? { gte: from } : {}), ...(toEnd ? { lt: toEnd } : {}) } });
     if (filter === 'following') {
       if (!req.auth) return res.json({ items: [], hasMore: false, needsSignIn: true });
       const [follows, groups] = await Promise.all([

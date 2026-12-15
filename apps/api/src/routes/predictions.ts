@@ -1,8 +1,10 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { PREDICTION_MARKETS, accumulatorOutcome, combinedOdds, marketSpec, selectionLabel } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, PREDICTION_MARKETS, accumulatorOutcome, combinedOdds, dayStartIn, marketSpec, nextDayStartIn, selectionLabel, zonedDate } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { can, optionalAuth, requireAuth, requirePermission, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { matchDetail, type Fixture } from '../services/liveSports';
@@ -186,8 +188,6 @@ predictionsPublic.get('/predictions/access', route(async (_req, res) => { res.js
 
 predictionsPublic.use('/predictions', optionalAuth, (req, _res, next) => { void assertAdult(req).then(() => next(), next); });
 
-const EAT = 3 * 3600_000;
-const eatDay = (d: Date) => new Date(d.getTime() + EAT).toISOString().slice(0, 10);
 
 /** Published, non-tip selections grouped under their match; slips stay whole. */
 predictionsPublic.get(
@@ -221,8 +221,11 @@ predictionsPublic.get(
     const started = (m: MatchRow) => m.kickoffAt <= now;
     const isLive = (m: MatchRow) => m.status === 'LIVE' || (started(m) && m.status === 'NS' && now.getTime() - m.kickoffAt.getTime() < 150 * 60_000);
     let groups = [...byMatch.values()];
-    const today = eatDay(now);
-    if (tab === 'today') groups = groups.filter((g) => eatDay(g.match.kickoffAt) === today);
+    // "Today" is the member's local day (saved zone → X-Time-Zone → Dar es Salaam).
+    const zone = tab === 'today' ? await useMemberZone(req, res) : DEFAULT_TIMEZONE;
+    const localDay = (d: Date) => zonedDate(d, zone);
+    const today = localDay(now);
+    if (tab === 'today') groups = groups.filter((g) => localDay(g.match.kickoffAt) === today);
     else if (tab === 'upcoming') groups = groups.filter((g) => !started(g.match));
     else if (tab === 'all') groups = groups.filter((g) => !started(g.match) || (isLive(g.match) && g.selections.some((s) => s.status === 'PENDING')));
     else if (tab === 'live') groups = groups.filter((g) => isLive(g.match) && g.selections.some((s) => s.status === 'PENDING'));
@@ -231,7 +234,7 @@ predictionsPublic.get(
     groups.sort((a, b) => (tab === 'results' ? b.match.kickoffAt.getTime() - a.match.kickoffAt.getTime() : a.match.kickoffAt.getTime() - b.match.kickoffAt.getTime()));
 
     let slips = posts.filter((p) => p.kind === 'SLIP' && okPost(p));
-    if (tab === 'today') slips = slips.filter((p) => p.publishedAt && eatDay(p.publishedAt) === today);
+    if (tab === 'today') slips = slips.filter((p) => p.publishedAt && localDay(p.publishedAt) === today);
     else if (tab === 'upcoming' || tab === 'all') slips = slips.filter((p) => slipLifecycle(p, now) === 'ACTIVE');
     else if (tab === 'live') slips = slips.filter((p) => slipLifecycle(p, now) === 'ACTIVE' && p.selections.some((s) => s.match && isLive(s.match)));
     else if (tab === 'results') slips = slips.filter((p) => !!p.verifiedAt && FINAL.includes(p.outcome));
@@ -312,14 +315,16 @@ predictionsPublic.get(
   route(async (req, res) => {
     const state = String(req.query.state ?? 'active');
     const now = new Date();
-    const day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? String(v) : null);
-    const from = day(req.query.from); const to = day(req.query.to);
+    const day = (v: unknown, field: string) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v ?? '')) ? pickedDay(String(v), field) : null);
+    const from = day(req.query.from, 'from'); const to = day(req.query.to, 'to');
     const result = String(req.query.result ?? '').toUpperCase();
     let where: Prisma.PredictionPostWhereInput;
     if (state === 'history') {
       const at: Prisma.DateTimeFilter = {};
-      if (from) at.gte = new Date(new Date(`${from}T00:00:00Z`).getTime() - EAT);
-      if (to) at.lt = new Date(new Date(`${to}T00:00:00Z`).getTime() - EAT + 86_400_000);
+      // Picked days are the member's days: [start of from, start of the day after to).
+      const zone = from || to ? await useMemberZone(req, res) : DEFAULT_TIMEZONE;
+      if (from) at.gte = dayStartIn(from, zone);
+      if (to) at.lt = nextDayStartIn(to, zone);
       where = { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: { not: null }, outcome: FINAL.includes(result) ? result : { in: FINAL }, ...(from || to ? { publishedAt: at } : {}) };
     } else if (state === 'awaiting') where = awaitingWhere(now);
     else where = { kind: 'SLIP', status: 'PUBLISHED', verifiedAt: null, awaitingSince: null, outcome: { notIn: FINAL }, OR: [{ validUntil: null }, { validUntil: { gt: now } }] };
@@ -522,7 +527,12 @@ predictionsAdmin.get(
     const date = String(req.query.date ?? '');
     let items: Fixture[] = [];
     if (Number.isInteger(league) && league > 0) items = await providerCall(() => sdb.upcomingInLeague(league));
-    else if (/^\d{4}-\d{2}-\d{2}$/.test(date)) items = (await providerCall(() => sdb.fixturesOn(date, undefined, true))).filter((f) => !f.finished);
+    else if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      // The admin's own local day (saved zone → X-Time-Zone → Dar es Salaam), built from UTC-day lists.
+      const day = pickedDay(date, 'date')!;
+      const zone = await useMemberZone(req, res);
+      items = (await providerCall(() => sdb.fixturesOn(day, undefined, true, zone))).filter((f) => !f.finished);
+    }
     else if (q) items = await providerCall(() => sdb.upcomingForTeam(q));
     if (q && (league || date)) items = items.filter((f) => `${f.home.name} ${f.away.name}`.toLowerCase().includes(q.toLowerCase()));
     res.json({ items: items.slice(0, 60) });

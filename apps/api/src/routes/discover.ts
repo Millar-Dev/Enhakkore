@@ -1,9 +1,11 @@
 import { Router } from 'express';
-import { ACTIVITY_PUBLIC_STATUSES, EVENT_PUBLIC_STATUSES } from '@enhakkore/shared';
+import { ACTIVITY_PUBLIC_STATUSES, EVENT_PUBLIC_STATUSES, DEFAULT_TIMEZONE, dayStartIn, nextDayStartIn, zonedDate } from '@enhakkore/shared';
 import { route } from '../lib/http';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { expandQuery, scoreText, type ExpandedQuery } from '../services/semantic';
 
@@ -265,16 +267,22 @@ function rank(cards: DiscoverCard[], expanded: ExpandedQuery | null, cityId: str
   return cards.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 }
 
-function parseFilters(query: Record<string, unknown>): Filters {
+/**
+ * Picked days and "today" are the member's days (`zone` = memberZone). `to` is
+ * the last millisecond before the next local day starts (used with lte).
+ */
+function parseFilters(query: Record<string, unknown>, zone: string): Filters {
   const s = (key: string) => (typeof query[key] === 'string' ? (query[key] as string).trim() : '');
   const typeKey = s('type');
   const types = typeKey && TYPE_GROUPS[typeKey] ? TYPE_GROUPS[typeKey]! : [...DISCOVER_TYPES];
   const when = s('when');
   const now = new Date();
-  const endOfDay = new Date(now);
-  endOfDay.setUTCHours(20, 59, 59, 999); // 23:59 in East Africa
-  let from: Date | null = /^\d{4}-\d{2}-\d{2}$/.test(s('from')) ? new Date(`${s('from')}T00:00:00+03:00`) : null;
-  let to: Date | null = /^\d{4}-\d{2}-\d{2}$/.test(s('to')) ? new Date(`${s('to')}T23:59:59+03:00`) : null;
+  const lastMs = (day: string) => new Date(nextDayStartIn(day, zone).getTime() - 1);
+  const endOfDay = lastMs(zonedDate(now, zone));
+  const fromDay = /^\d{4}-\d{2}-\d{2}$/.test(s('from')) ? pickedDay(s('from'), 'from') : null;
+  const toDay = /^\d{4}-\d{2}-\d{2}$/.test(s('to')) ? pickedDay(s('to'), 'to') : null;
+  let from: Date | null = fromDay ? dayStartIn(fromDay, zone) : null;
+  let to: Date | null = toDay ? lastMs(toDay) : null;
   if (when === 'today') [from, to] = [now, endOfDay];
   else if (when === 'week') [from, to] = [now, new Date(now.getTime() + 7 * 86_400_000)];
   else if (when === 'month') [from, to] = [now, new Date(now.getTime() + 31 * 86_400_000)];
@@ -300,7 +308,9 @@ async function startingCity(userCity: string | null | undefined) {
 discoverPublic.get(
   '/discover',
   route(async (req, res) => {
-    const f = parseFilters(req.query as Record<string, unknown>);
+    const q = req.query as Record<string, unknown>;
+    const zoneMatters = q.when === 'today' || typeof q.from === 'string' || typeof q.to === 'string';
+    const f = parseFilters(q, zoneMatters ? await useMemberZone(req, res) : DEFAULT_TIMEZONE);
     // The site-wide location picker sends ?country=TZ&city=dar-es-salaam (code and slug).
     const countryParam = typeof req.query.country === 'string' ? req.query.country.trim() : '';
     const cityParam = typeof req.query.city === 'string' ? req.query.city.trim().toLowerCase() : '';

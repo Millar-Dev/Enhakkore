@@ -1,4 +1,4 @@
-import { Router, type Request } from 'express';
+import { Router, type Request, type Response } from 'express';
 import {
   ACTIVITY_PUBLIC_STATUSES,
   ACTIVITY_RESOURCE,
@@ -12,14 +12,14 @@ import {
   PLACE_RESOURCE,
   POLL_RESOURCE,
   STORY_RESOURCE,
-  isValidTimeZone,
   weekendWindow,
 } from '@enhakkore/shared';
 import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { eatDayEnd, eatDayStart } from '../lib/eatDay';
+import { pickedRange, placeZone } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
@@ -246,21 +246,17 @@ function activityWhen(req: Request): Row {
 }
 
 /**
- * From and to are picked days: a value that starts with a date (YYYY-MM-DD) is that
- * day, from 00:00 to 23:59:59.999 East Africa Time. Read as a UTC day it ran from
- * 03:00 to 02:59 the next night, so whatever starts between midnight and 3am was
- * listed a day early.
+ * From and to are picked days: a value that starts with a date (YYYY-MM-DD) is
+ * that whole day in the member's zone (saved zone → X-Time-Zone → Dar es
+ * Salaam), as the half-open range [start of from, start of the day after to).
+ * The response then varies by zone (Vary: X-Time-Zone).
  */
-function dateRange(req: Request, field: string): Row | undefined {
+async function dateRange(req: Request, res: Response, field: string): Promise<Row | undefined> {
   const from = str(req.query.from);
   const to = str(req.query.to);
   if (!from && !to) return undefined;
-  return {
-    [field]: {
-      ...(from && /^\d{4}-\d{2}-\d{2}/.test(from) ? { gte: eatDayStart(from.slice(0, 10)) } : {}),
-      ...(to && /^\d{4}-\d{2}-\d{2}/.test(to) ? { lte: eatDayEnd(to.slice(0, 10)) } : {}),
-    },
-  };
+  const range = pickedRange(from, to, await useMemberZone(req, res));
+  return Object.keys(range).length ? { [field]: range } : undefined;
 }
 
 /** Builder fields that are safe on public pages. Private locations never are. */
@@ -305,7 +301,7 @@ publicRouter.get(
     const source = str(req.query.source);
     if (source) and.push({ source });
     if (req.query.available === 'true') and.push({ status: 'PUBLISHED' });
-    const range = dateRange(req, 'startsAt');
+    const range = await dateRange(req, res, 'startsAt');
     if (range) and.push(range);
     const search = searchWhere(req, ['title', 'summary', 'organiserName']);
     if (search) and.push(search);
@@ -574,7 +570,7 @@ publicRouter.get(
     if (when === 'past') and.push({ OR: [{ status: 'COMPLETED' }, { AND: [{ startsAt: { lt: now } }, { OR: [{ endsAt: null }, { endsAt: { lt: now } }] }] }] });
     const host = str(req.query.host);
     if (host) and.push({ host });
-    const range = dateRange(req, 'startsAt');
+    const range = await dateRange(req, res, 'startsAt');
     if (range) and.push(range);
     const search = searchWhere(req, ['title', 'summary', 'venue']);
     if (search) and.push(search);
@@ -875,15 +871,16 @@ publicRouter.get(
     const settings = await getSettings();
     const citySlug = str(req.query.city);
     const city = citySlug ? await prisma.city.findFirst({ where: { slug: citySlug }, include: { country: true } }) : null;
-    const zone = city?.timezone && isValidTimeZone(city.timezone) ? city.timezone : city?.country.timezone && isValidTimeZone(city.country.timezone) ? city.country.timezone : 'Africa/Dar_es_Salaam';
+    // Weekend in the city asked for (city → country zone); without a city, the visitor's own weekend.
+    const zone = city ? placeZone(null, city.timezone, city.country.timezone) : await useMemberZone(req, res);
     const { start, end } = weekendWindow(zone);
     const now = new Date();
     const cityWhere = city ? { cityId: city.id } : {};
 
     const [weekendActivities, weekendEvents, weekendExperiences, activities, events, experiences, places, trips, stories, projects, catering, newest] = await Promise.all([
-      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
-      prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, startsAt: { lte: end }, OR: [{ startsAt: { gte: start } }, { endsAt: { gte: start } }], ...cityWhere }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 8 }),
-      prisma.experience.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: start, lte: end }, ...cityWhere }, include: GEO, take: 6 }),
+      prisma.activity.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, startsAt: { gte: start, lt: end }, ...cityWhere }, include: GEO, orderBy: { startsAt: 'asc' }, take: 8 }),
+      prisma.event.findMany({ where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'SOLD_OUT'] }, startsAt: { lt: end }, OR: [{ startsAt: { gte: start } }, { endsAt: { gte: start } }], ...cityWhere }, include: { ...GEO, tickets: true }, orderBy: { startsAt: 'asc' }, take: 8 }),
+      prisma.experience.findMany({ where: { status: 'PUBLISHED', startsAt: { gte: start, lt: end }, ...cityWhere }, include: GEO, take: 6 }),
       prisma.activity.findMany({
         where: { visibility: 'PUBLIC', status: { in: ['PUBLISHED', 'FULL'] }, OR: [{ startsAt: null }, { startsAt: { gte: now } }, { recurrence: { not: null } }] },
         include: GEO,
@@ -1004,13 +1001,9 @@ publicRouter.get(
     else if (parsed.country) loc.countryId = parsed.country.id;
     if (countryParam) loc.country = { OR: [{ code: countryParam.toUpperCase() }, { slug: countryParam.toLowerCase() }] };
     if (cityParam) loc.city = { slug: cityParam.toLowerCase() };
-    // Picked days are East Africa days, as in dateRange above.
-    const dateRangeWhere = (field: string): Row => {
-      const r: Row = {};
-      if (fromParam && /^\d{4}-\d{2}-\d{2}/.test(fromParam)) r.gte = eatDayStart(fromParam.slice(0, 10));
-      if (toParam && /^\d{4}-\d{2}-\d{2}/.test(toParam)) r.lte = eatDayEnd(toParam.slice(0, 10));
-      return Object.keys(r).length ? { [field]: r } : {};
-    };
+    // Picked days are the member's days, as in dateRange above.
+    const pickedWhere = fromParam || toParam ? pickedRange(fromParam, toParam, await useMemberZone(req, res)) : {};
+    const dateRangeWhere = (field: string): Row => (Object.keys(pickedWhere).length ? { [field]: pickedWhere } : {});
     const text = (fields: string[], categoryField = true): Row => {
       const or: Row[] = [];
       if (parsed.textual) or.push(...fields.map((field) => ({ [field]: textContains(parsed.textual) })), ...(categoryField ? [{ category: { name: textContains(parsed.textual) } }] : []));
