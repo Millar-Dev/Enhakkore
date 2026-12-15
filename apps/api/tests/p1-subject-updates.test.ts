@@ -18,7 +18,7 @@ const uniq = () => `${Date.now().toString(36)}${Math.random().toString(36).slice
 
 async function eventWith(organiser: Member, attendees: Member[]) {
   const event = await prisma.event.create({
-    data: { slug: `p1-upd-${uniq()}`, title: 'P1 updates event', description: 'x', startsAt: new Date(Date.now() + 9 * 86_400_000), status: 'PUBLISHED', managerId: organiser.id, createdById: organiser.id, registrationMode: 'ENHAKKORE', chatEnabled: true },
+    data: { slug: `p1-upd-${uniq()}`, title: 'P1 updates event', description: 'x', startsAt: new Date(Date.now() + 700 * 86_400_000), status: 'PUBLISHED', managerId: organiser.id, createdById: organiser.id, registrationMode: 'ENHAKKORE', chatEnabled: true },
   });
   for (const a of attendees) {
     await prisma.eventRegistration.create({ data: { reference: `EVT-${uniq().toUpperCase()}`.slice(0, 16), eventId: event.id, userId: a.id, name: a.name, phone: `+2557160${String(Math.floor(Math.random() * 90000) + 10000)}`, status: 'CONFIRMED' } });

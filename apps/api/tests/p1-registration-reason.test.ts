@@ -46,7 +46,7 @@ async function staffWith(prefix: string, permissions: string[]) {
 async function registration(prefix: string, extra: Record<string, unknown> = {}) {
   const host = await prisma.user.findFirstOrThrow({ where: { email: ACCOUNTS.admin } });
   const slug = `p3r-evt-${uniq()}`;
-  const event = await prisma.event.create({ data: { slug, title: 'P3R event', description: 'x', startsAt: new Date(Date.now() + 9 * 86_400_000), status: 'PUBLISHED', managerId: host.id, registrationMode: 'ENHAKKORE', capacity: 20, verification: 'QR' } });
+  const event = await prisma.event.create({ data: { slug, title: 'P3R event', description: 'x', startsAt: new Date(Date.now() + 700 * 86_400_000), status: 'PUBLISHED', managerId: host.id, registrationMode: 'ENHAKKORE', capacity: 20, verification: 'QR' } });
   const ticket = await prisma.eventTicket.create({ data: { eventId: event.id, name: 'Paid', price: 1000, currency: 'TZS', active: true, capacity: 20 } });
   const member = await api.register(prefix);
   const r = await api.request('POST', `/community/events/${slug}/register`, {
