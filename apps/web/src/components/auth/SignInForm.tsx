@@ -59,13 +59,12 @@ export function SignInForm() {
 
   return (
     <>
-      <AuthTitle night title={isAdmin ? 'Control centre' : 'Sign in'} subtitle={next ? 'Sign in to continue where you left off.' : 'Welcome back to your Enhakkore account.'} />
+      <AuthTitle title={isAdmin ? 'Control centre' : 'Sign in'} subtitle={next ? 'Sign in to continue where you left off.' : 'Welcome back to your Enhakkore account.'} />
       {/* A real form with named fields, so browsers offer to save and fill the password. */}
       <form onSubmit={submit} method="post" action="#" className="space-y-4" noValidate autoComplete="on">
-        {error && <p role="alert" className="rounded-xl border border-[#f28b82]/30 bg-[#f28b82]/10 px-4 py-3 text-[0.875rem] text-[#f6aea9]">{error}</p>}
-        <AuthField night label="Email" name="email" type="email" inputMode="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} placeholder="you@example.com" />
+        {error && <p role="alert" className="rounded-ds-md bg-ds-danger-soft px-4 py-3 text-[0.875rem] text-ds-danger">{error}</p>}
+        <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} error={fields.email} placeholder="you@example.com" />
         <AuthField
-          night
           label="Password"
           name="password"
           type={show ? 'text' : 'password'}
@@ -74,34 +73,34 @@ export function SignInForm() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={fields.password}
-          trailing={<PasswordToggle night shown={show} onToggle={() => setShow((v) => !v)} />}
+          trailing={<PasswordToggle shown={show} onToggle={() => setShow((v) => !v)} />}
         />
         {needsCode && (
-          <AuthField night label="6-digit code from your authenticator app" name="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" autoFocus />
+          <AuthField label="6-digit code from your authenticator app" name="code" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" autoFocus />
         )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.875rem] text-[#d8d0c2]">
-            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[#d4b07a]" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 text-[0.875rem] text-ds-ink">
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="h-5 w-5 cursor-pointer accent-[var(--ds-primary)]" />
             Keep me signed in
           </label>
           <Link href={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'} className={`${NIGHT_LINK} text-[0.875rem]`}>Forgot password?</Link>
         </div>
-        {isAdmin && <p className="-mt-2 text-right text-xs text-[#97a0b3]">Owner without email access? <Link href="/admin/recover" className="font-semibold underline">Recover Super Admin access</Link></p>}
+        {isAdmin && <p className="-mt-2 text-right text-xs text-ds-ink-muted">Owner without email access? <Link href="/admin/recover" className="font-semibold underline">Recover Super Admin access</Link></p>}
         <button type="submit" disabled={busy} className={NIGHT_PRIMARY}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
       {!isAdmin && (
         <>
-          <div className="my-5 flex items-center gap-3 text-[0.75rem] text-[#6b7488]"><span className="h-px flex-1 bg-white/10" />New to Enhakkore?<span className="h-px flex-1 bg-white/10" /></div>
+          <div className="my-5 flex items-center gap-3 text-[0.75rem] text-ds-ink-muted"><span className="h-px flex-1 bg-ds-line" />New to Enhakkore?<span className="h-px flex-1 bg-ds-line" /></div>
           <Link href={next ? `/join?next=${encodeURIComponent(next)}` : '/join'} className={NIGHT_SECONDARY}>Create account</Link>
         </>
       )}
-      <p className="mt-5 text-center text-[0.75rem] leading-relaxed text-[#6b7488]">{remember ? 'You stay signed in on this device until you sign out.' : 'You will be signed out when you close the browser.'} Don’t tick “Keep me signed in” on a shared computer.</p>
+      <p className="mt-5 text-center text-[0.75rem] leading-relaxed text-ds-ink-muted">{remember ? 'You stay signed in on this device until you sign out.' : 'You will be signed out when you close the browser.'} Don’t tick “Keep me signed in” on a shared computer.</p>
       {process.env.NODE_ENV !== 'production' && (
-        <div className="mt-6 rounded-2xl bg-white/[0.04] p-4 text-[0.8125rem]">
-          <p className="font-bold text-[#d8d0c2]">Development demo accounts</p>
-          <p className="mt-1 text-[#97a0b3]">Password <code className="rounded bg-white/10 px-1 font-mono">{DEMO_PASSWORD}</code></p>
+        <div className="mt-6 rounded-ds-md bg-ds-surface-sunken p-4 text-[0.8125rem]">
+          <p className="font-bold text-ds-ink">Development demo accounts</p>
+          <p className="mt-1 text-ds-ink-muted">Password <code className="rounded bg-ds-surface-raised px-1 font-mono ring-1 ring-ds-line">{DEMO_PASSWORD}</code></p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {DEMO_ACCOUNTS.map((a) => <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); }} className="min-h-10 rounded-full bg-white/10 px-3 font-semibold text-[#f4efe6]">{a.label}</button>)}
+            {DEMO_ACCOUNTS.map((a) => <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); }} className="min-h-10 rounded-full bg-ds-surface-raised px-3 font-semibold ring-1 ring-ds-line hover:ring-ds-line-strong text-ds-ink">{a.label}</button>)}
           </div>
         </div>
       )}

@@ -11,7 +11,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   if (!/^\d{1,12}$/.test(id)) notFound();
   return (
     <PublicShell app footer={false}>
-      <AppBar back transparent />
+      <AppBar back />
       <MatchCentre id={id} />
     </PublicShell>
   );

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Avatar } from '@/components/ds';
 import { ApiError, api } from '@/lib/api';
 
 /**
@@ -11,19 +12,26 @@ import { ApiError, api } from '@/lib/api';
  */
 
 export function Sheet({ open, onClose, title, children, label }: { open: boolean; onClose: () => void; title?: ReactNode; label?: string; children: ReactNode }) {
+  const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
+    // Focus moves into the sheet and returns to whatever opened it.
+    const opener = document.activeElement as HTMLElement | null;
+    window.requestAnimationFrame(() => panel.current?.focus());
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
   }, [open, onClose]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label ?? (typeof title === 'string' ? title : 'Options')}>
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" />
-      <div className="relative max-h-[85svh] w-full max-w-md overflow-y-auto rounded-t-[1.75rem] bg-white px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-3 text-[#0b0e16] shadow-2xl sm:rounded-[1.75rem]">
-        <span aria-hidden className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#e9e4da]" />
-        {title && <h2 className="mb-3 text-center text-[1.0625rem] font-extrabold">{title}</h2>}
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-ds-scrim backdrop-blur-[2px]" />
+      <div ref={panel} tabIndex={-1} className="animate-rise relative max-h-[85svh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-[1.5rem] border border-ds-line bg-ds-surface-raised px-4 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-2.5 text-ds-ink shadow-ds-3 outline-none sm:rounded-ds-lg sm:px-5">
+        <span aria-hidden className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ds-line-strong/50 sm:hidden" />
+        {title && <h2 className="mb-3 text-center text-[1rem] font-bold tracking-tight">{title}</h2>}
         {children}
       </div>
     </div>
@@ -31,7 +39,7 @@ export function Sheet({ open, onClose, title, children, label }: { open: boolean
 }
 
 export function SheetButton({ onClick, href, children, tone, icon, disabled }: { onClick?: () => void; href?: string; children: ReactNode; tone?: 'danger' | 'brand'; icon?: string; disabled?: boolean }) {
-  const cls = `flex min-h-[3.25rem] w-full items-center gap-3 rounded-2xl px-3 text-left text-[0.9375rem] font-semibold hover:bg-[#f7f4ee] disabled:opacity-50 ${tone === 'danger' ? 'text-[#8a6630]' : tone === 'brand' ? 'text-[#8a6630]' : 'text-[#0b0e16]'}`;
+  const cls = `flex min-h-[3.25rem] w-full items-center gap-3 rounded-ds-md px-3 text-left text-[0.9375rem] font-semibold transition-colors hover:bg-ds-surface-sunken focus-visible:bg-ds-surface-sunken disabled:opacity-50 ${tone === 'danger' ? 'text-ds-danger' : tone === 'brand' ? 'text-ds-primary-strong' : 'text-ds-ink'}`;
   const inner = <>{icon && <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d={icon} /></svg>}<span className="min-w-0 flex-1">{children}</span></>;
   if (href) return <Link href={href} className={cls}>{inner}</Link>;
   return <button type="button" onClick={onClick} disabled={disabled} className={cls}>{inner}</button>;
@@ -62,18 +70,18 @@ export function ReportSheet({ open, onClose, onSubmit, what = 'message', extra }
   useEffect(() => { if (open) { setReason(''); setError(''); } }, [open]);
   return (
     <Sheet open={open} onClose={onClose} title="Report">
-      <p className="mb-3 text-center text-sm text-[#666]">Tell us what is wrong with this {what}. Only Enhakkore’s safety team sees your report.</p>
+      <p className="mb-3 text-center text-sm text-ds-ink-muted">Tell us what is wrong with this {what}. Only Enhakkore’s safety team sees your report.</p>
       <div className="mb-3 flex flex-wrap justify-center gap-2">
         {['Spam or scam', 'Harassment', 'Sexual content', 'Hate or violence', 'Fake account'].map((r) => (
-          <button key={r} type="button" onClick={() => setReason(r)} className={`h-9 rounded-full px-3 text-xs font-semibold ${reason === r ? 'bg-[#d4b07a] text-[#0b0d14]' : 'bg-[#f7f4ee] text-[#333]'}`}>{r}</button>
+          <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(r)} className={`inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[0.8125rem] font-semibold transition-colors ${reason === r ? 'border-transparent bg-ds-primary-soft text-ds-primary-strong' : 'border-ds-line bg-ds-surface-raised text-ds-ink hover:border-ds-line-strong'}`}>{reason === r && <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>}{r}</button>
         ))}
       </div>
       <label className="sr-only" htmlFor="report-reason">Reason</label>
-      <textarea id="report-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} placeholder="Type the reason…" className="w-full resize-none rounded-2xl border border-[#e9e4da] bg-[#fbf9f5] p-3 text-[0.9375rem] outline-none focus:border-[#d4b07a]" />
+      <textarea id="report-reason" value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={500} placeholder="Type the reason…" className="w-full resize-none rounded-ds-md border border-ds-line-strong bg-ds-surface-raised p-3 text-[0.9375rem] text-ds-ink outline-none placeholder:text-ds-ink-muted focus:border-ds-primary focus:ring-2 focus:ring-ds-primary/25" />
       {extra}
-      {error && <p role="alert" className="mt-2 text-sm text-[#8a6630]">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm font-semibold text-ds-danger">{error}</p>}
       <div className="mt-4 grid grid-cols-2 gap-2">
-        <button type="button" onClick={onClose} className="h-12 rounded-full bg-[#f7f4ee] font-bold text-[#333]">Cancel</button>
+        <button type="button" onClick={onClose} className="h-12 rounded-full border border-ds-line-strong bg-ds-surface-raised font-semibold text-ds-ink transition-colors hover:border-ds-ink">Cancel</button>
         <button
           type="button"
           disabled={reason.trim().length < 3 || busy}
@@ -81,7 +89,7 @@ export function ReportSheet({ open, onClose, onSubmit, what = 'message', extra }
             setBusy(true);
             try { await onSubmit(reason.trim()); onClose(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Could not send the report.'); } finally { setBusy(false); }
           }}
-          className="h-12 rounded-full bg-[#d4b07a] font-bold text-[#0b0d14] disabled:opacity-40"
+          className="h-12 rounded-full bg-ds-primary font-semibold text-ds-primary-ink transition-colors hover:bg-ds-primary-hover disabled:opacity-40"
         >{busy ? 'Sending…' : 'Report'}</button>
       </div>
     </Sheet>
@@ -93,10 +101,10 @@ export function ConfirmSheet({ open, onClose, title, body, confirm, danger, onCo
   const [busy, setBusy] = useState(false);
   return (
     <Sheet open={open} onClose={onClose} title={title}>
-      {body && <p className="mb-4 text-center text-sm text-[#666]">{body}</p>}
+      {body && <p className="mb-4 text-center text-sm text-ds-ink-muted">{body}</p>}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onClose} className="h-12 rounded-full bg-[#f7f4ee] font-bold text-[#333]">Cancel</button>
-        <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); onClose(); } }} className={`h-12 rounded-full font-bold text-[#0b0d14] ${danger ? 'bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>{busy ? '…' : confirm}</button>
+        <button type="button" onClick={onClose} className="h-12 rounded-full border border-ds-line-strong bg-ds-surface-raised font-semibold text-ds-ink transition-colors hover:border-ds-ink">Cancel</button>
+        <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); onClose(); } }} className={`h-12 rounded-full font-semibold transition-colors ${danger ? 'bg-ds-danger text-ds-surface-raised' : 'bg-ds-primary text-ds-primary-ink hover:bg-ds-primary-hover'}`}>{busy ? '…' : confirm}</button>
       </div>
     </Sheet>
   );
@@ -161,26 +169,25 @@ export function MemberSheet({
     <>
       <Sheet open={!!member && !confirm && !reporting} onClose={onClose} label={member.name}>
         <div className="mb-4 flex flex-col items-center text-center">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {member.avatarUrl ? <img src={member.avatarUrl} alt="" className="h-20 w-20 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-3xl font-bold text-white">{member.name.replace('@', '').slice(0, 1).toUpperCase()}</span>}
-          <p className="mt-2 text-lg font-extrabold">{member.name}</p>
-          {handle && handle !== member.name && <p className="text-sm text-[#666]">{handle}</p>}
-          {roleLabel && <span className="mt-1 rounded-full bg-[#fbf6ec] px-3 py-0.5 text-xs font-bold text-[#8a6630]">{roleLabel}</span>}
+          <Avatar name={member.name.replace('@', '')} src={member.avatarUrl} size="lg" />
+          <p className="mt-2.5 text-[1.125rem] font-bold tracking-tight">{member.name}</p>
+          {handle && handle !== member.name && <p className="text-sm text-ds-ink-muted">{handle}</p>}
+          {roleLabel && <span className="mt-1.5 inline-flex h-6 items-center rounded-full bg-ds-primary-soft px-2.5 text-[0.6875rem] font-semibold text-ds-primary-strong">{roleLabel}</span>}
         </div>
         {member.official ? (
-          <p className="pb-2 text-center text-sm text-[#666]">This message is from the Enhakkore team.</p>
+          <p className="pb-2 text-center text-sm text-ds-ink-muted">This message is from the Enhakkore team.</p>
         ) : self ? (
           <SheetButton href="/account/profile" icon={ICONS.person}>Edit my profile</SheetButton>
         ) : (
           <div className="grid gap-0.5">
             {rel?.blocked ? (
-              <p className="px-3 py-2 text-sm text-[#666]">You blocked this member.</p>
+              <p className="px-3 py-2 text-sm text-ds-ink-muted">You blocked this member.</p>
             ) : rel?.friend ? (
               <SheetButton tone="brand" icon={ICONS.chat} disabled={busy} onClick={() => void run(async () => { const r = await api.post<{ id: string }>('/messages/start', { userId: member.id }); router.push(`/account/messages/${r.id}`); }, 'Opening chat…')}>Message</SheetButton>
             ) : rel?.friendRequest ? (
               rel.friendRequest.incoming ? (
                 <SheetButton tone="brand" icon={ICONS.check} disabled={busy} onClick={() => void run(async () => { const r = await api.post<{ conversationId?: string | null }>(`/social/friends/${rel.friendRequest!.id}/respond`, { accept: true }); setRel({ ...rel, friend: true, friendRequest: null, canMessage: true }); if (r.conversationId) router.push(`/account/messages/${r.conversationId}`); }, 'You are now friends. They are in your Chats.')}>Accept friend request</SheetButton>
-              ) : <p className="flex min-h-[3.25rem] items-center gap-3 px-3 text-[0.9375rem] font-semibold text-[#888]">Friend request sent</p>
+              ) : <p className="flex min-h-[3.25rem] items-center gap-3 px-3 text-[0.9375rem] font-semibold text-ds-ink-muted">Friend request sent</p>
             ) : (
               <SheetButton tone="brand" icon={ICONS.addPerson} disabled={busy || !rel} onClick={() => void run(async () => { const r = await api.post<{ status: string }>('/social/friends', { userId: member.id, context: community?.name }); setRel((v) => v && (r.status === 'ACCEPTED' ? { ...v, friend: true, canMessage: true } : { ...v, friendRequest: { id: '', incoming: false } })); }, 'Friend request sent. Once accepted, they appear in your Chats.')}>Add friend</SheetButton>
             )}
@@ -197,7 +204,7 @@ export function MemberSheet({
             {!rel?.blocked && <SheetButton tone="danger" icon={ICONS.block} disabled={busy} onClick={() => setConfirm({ title: `Block ${member.name}?`, body: 'You will no longer see their messages, and they cannot message you.', label: 'Block', run: () => run(async () => { await api.post('/community/blocks', { userId: member.id }); setRel((v) => v && { ...v, blocked: true }); }, 'Blocked.') })}>Block</SheetButton>}
           </div>
         )}
-        {note && <p role="status" className="mt-3 rounded-xl bg-[#eaf5ef] px-3 py-2 text-center text-sm font-semibold text-[#1a6340]">{note}</p>}
+        {note && <p role="status" className="mt-3 rounded-ds-md bg-ds-success-soft px-3 py-2 text-center text-sm font-semibold text-ds-success">{note}</p>}
       </Sheet>
       <ConfirmSheet open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title ?? ''} body={confirm?.body} confirm={confirm?.label ?? 'OK'} danger onConfirm={async () => { await confirm?.run(); }} />
       <ReportSheet open={reporting} onClose={() => setReporting(false)} what="member" onSubmit={async (reason) => { await api.post('/community/reports', { targetType: 'USER', targetId: member.id, reason }); setNote('Reported. The safety team will review it.'); }} />
@@ -238,17 +245,16 @@ export function ForwardSheet({ message, onClose }: { message: { body: string; ki
   }
   return (
     <Sheet open onClose={onClose} title="Forward to…">
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats" className="mb-2 h-11 w-full rounded-full bg-[#f7f4ee] px-4 text-sm outline-none" />
-      {targets === null ? <p className="py-6 text-center text-sm text-[#888]">Loading your chats…</p> : !list.length ? <p className="py-6 text-center text-sm text-[#888]">No chats to forward to yet.</p> : (
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" aria-label="Search chats" className="mb-2 h-11 w-full rounded-full border border-ds-line bg-ds-surface-sunken px-4 text-sm text-ds-ink outline-none placeholder:text-ds-ink-muted focus:border-ds-primary" />
+      {targets === null ? <p className="py-6 text-center text-sm text-ds-ink-muted">Loading your chats…</p> : !list.length ? <p className="py-6 text-center text-sm text-ds-ink-muted">No chats to forward to yet.</p> : (
         <ul>
           {list.slice(0, 60).map((t) => {
             const state = sent[t.key];
             return (
-              <li key={t.key} className="flex min-h-[3.5rem] items-center gap-3 border-b border-[#f7f4ee] py-2 last:border-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {t.image ? <img src={t.image} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" /> : <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f7f4ee] font-bold text-[#8a6630]">{t.title.replace('@', '').slice(0, 1).toUpperCase()}</span>}
-                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.title}</span>{state && state !== 'sending' && state !== 'sent' && <span className="block truncate text-xs text-[#8a6630]">{state}</span>}</span>
-                <button type="button" disabled={state === 'sending' || state === 'sent'} onClick={() => void forward(t)} className={`h-9 shrink-0 rounded-full px-4 text-xs font-bold ${state === 'sent' ? 'bg-[#eaf5ef] text-[#1a6340]' : 'bg-[#d4b07a] text-[#0b0d14]'}`}>{state === 'sent' ? 'Sent' : state === 'sending' ? '…' : 'Send'}</button>
+              <li key={t.key} className="flex min-h-[3.5rem] items-center gap-3 border-b border-ds-line py-2 last:border-0">
+                <Avatar name={t.title.replace('@', '')} src={t.image} size="sm" />
+                <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.title}</span>{state && state !== 'sending' && state !== 'sent' && <span className="block truncate text-xs text-ds-primary-strong">{state}</span>}</span>
+                <button type="button" disabled={state === 'sending' || state === 'sent'} onClick={() => void forward(t)} className={`h-9 shrink-0 rounded-full px-4 text-xs font-bold ${state === 'sent' ? 'bg-ds-success-soft text-ds-success' : 'bg-ds-primary text-ds-primary-ink'}`}>{state === 'sent' ? 'Sent' : state === 'sending' ? '…' : 'Send'}</button>
               </li>
             );
           })}
@@ -264,15 +270,15 @@ const EMOJI = ['😀', '😂', '🤣', '😊', '😍', '🥰', '😘', '😎', '
 export function EmojiTray({ open, onPick }: { open: boolean; onPick: (emoji: string) => void }) {
   if (!open) return null;
   return (
-    <div role="listbox" aria-label="Emoji" className="mb-2 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-2xl bg-white p-2 shadow-[0_6px_24px_-10px_rgba(0,0,0,0.3)] sm:grid-cols-10">
-      {EMOJI.map((e) => <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="h-10 rounded-xl text-[1.4rem] hover:bg-[#f7f4ee]" aria-label={e}>{e}</button>)}
+    <div role="listbox" aria-label="Emoji" className="mb-2 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-ds-lg border border-ds-line bg-ds-surface-raised p-2 shadow-ds-2 sm:grid-cols-10">
+      {EMOJI.map((e) => <button key={e} type="button" role="option" aria-selected={false} onClick={() => onPick(e)} className="h-10 rounded-xl text-[1.4rem] hover:bg-ds-surface-sunken" aria-label={e}>{e}</button>)}
     </div>
   );
 }
 
 export function EmojiButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button type="button" onClick={onToggle} aria-label={open ? 'Close emoji' : 'Emoji'} aria-expanded={open} className={`inline-flex h-12 w-10 shrink-0 items-center justify-center ${open ? 'text-[#8a6630]' : 'text-[#333]'}`}>
+    <button type="button" onClick={onToggle} aria-label={open ? 'Close emoji' : 'Emoji'} aria-expanded={open} className={`inline-flex h-12 w-10 shrink-0 items-center justify-center ${open ? 'text-ds-primary-strong' : 'text-ds-ink'}`}>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01" /></svg>
     </button>
   );

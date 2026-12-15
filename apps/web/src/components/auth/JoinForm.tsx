@@ -76,7 +76,7 @@ export function JoinForm() {
     <>
       <AuthTitle title="Create account" subtitle="Join trips, activities, communities and the Gaming Hub — free." />
       <form onSubmit={submit} method="post" action="#" className="space-y-4" noValidate autoComplete="on">
-        {error && <p role="alert" className="rounded-xl bg-[#fdf0ee] px-4 py-3 text-[0.875rem] text-[#b42318]">{error}</p>}
+        {error && <p role="alert" className="rounded-ds-md bg-ds-danger-soft px-4 py-3 text-[0.875rem] text-ds-danger">{error}</p>}
         <AuthField label="Full name" name="name" autoComplete="name" required value={form.name} onChange={(e) => set('name', e.target.value)} error={fields.name} placeholder="Your name" />
         <AuthField
           label="Username"
@@ -93,15 +93,15 @@ export function JoinForm() {
         <AuthField label="Email" name="email" type="email" inputMode="email" autoComplete="username" required value={form.email} onChange={(e) => set('email', e.target.value)} error={fields.email} placeholder="you@example.com" />
         <AuthField label="Password" name="new-password" type={show ? 'text' : 'password'} autoComplete="new-password" required minLength={8} value={form.password} onChange={(e) => set('password', e.target.value)} error={fields.password} hint="At least 8 characters. Your browser can save it for you." trailing={<PasswordToggle shown={show} onToggle={() => setShow((v) => !v)} />} />
         <AuthField label="Date of birth" name="bday" type="date" autoComplete="bday" required max={new Date(Date.now() - 13 * 365.25 * 86_400_000).toISOString().slice(0, 10)} value={form.dateOfBirth} onChange={(e) => set('dateOfBirth', e.target.value)} error={fields.dateOfBirth} hint="Never shown to other members. You need to be 13 or older." />
-        <label className="flex min-h-11 cursor-pointer gap-3 py-1 text-[0.8125rem] leading-relaxed text-[#232838]">
-          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[#07090f]" />
+        <label className="flex min-h-11 cursor-pointer gap-3 py-1 text-[0.8125rem] leading-relaxed text-ds-ink">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--ds-primary)]" />
           <span>I accept the <Link href="/legal/terms" className="underline">platform terms</Link>, <Link href="/legal/member" className="underline">member account terms</Link>, <Link href="/legal/community" className="underline">community guidelines</Link> and the <Link href="/legal/privacy" className="underline">privacy policy</Link>.</span>
         </label>
         <button type="submit" disabled={busy} className={AUTH_PRIMARY}>{busy ? 'Creating your account…' : 'Continue'}</button>
       </form>
-      <div className="my-5 flex items-center gap-3 text-[0.75rem] text-[#8d93a1]"><span className="h-px flex-1 bg-[#e9e4da]" />Already a member?<span className="h-px flex-1 bg-[#e9e4da]" /></div>
+      <div className="my-5 flex items-center gap-3 text-[0.75rem] text-ds-ink-muted"><span className="h-px flex-1 bg-ds-line" />Already a member?<span className="h-px flex-1 bg-ds-line" /></div>
       <Link href={params.get('next') ? `/signin?next=${encodeURIComponent(params.get('next')!)}` : '/signin'} className={AUTH_SECONDARY}>Sign in</Link>
-      <p className="mt-4 text-center text-[0.75rem] text-[#5d6474]">Next: choose what you’re into, so we show you the right trips, events and people. <Link href="/faq" className={`${AUTH_LINK} min-h-0`}>Help</Link></p>
+      <p className="mt-4 text-center text-[0.75rem] text-ds-ink-muted">Next: choose what you’re into, so we show you the right trips, events and people. <Link href="/faq" className={`${AUTH_LINK} min-h-0`}>Help</Link></p>
     </>
   );
 }

@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Competitions', description: 'Cups, t
 export default function Page() {
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/sports/clubs" transparent />
+      <AppBar back="/experiences/sports/clubs" />
       <Competitions />
     </PublicShell>
   );

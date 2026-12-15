@@ -9,7 +9,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   const { slug } = await params;
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/sports/clubs/competitions" transparent />
+      <AppBar back="/experiences/sports/clubs/competitions" />
       <LocalCompetition slug={slug} />
     </PublicShell>
   );

@@ -9,7 +9,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { sport } = await searchParams;
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/sports/clubs" transparent />
+      <AppBar back="/experiences/sports/clubs" />
       <LiveNow initialSport={sport || 'football'} />
     </PublicShell>
   );

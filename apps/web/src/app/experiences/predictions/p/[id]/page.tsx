@@ -9,7 +9,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   return (
     <PublicShell app footer={false}>
-      <AppBar back="/experiences/predictions" transparent />
+      <AppBar back="/experiences/predictions" />
       <AdultGate><PredictionPostPage id={id} /></AdultGate>
     </PublicShell>
   );
