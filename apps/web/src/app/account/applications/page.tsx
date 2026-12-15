@@ -1,11 +1,14 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { APPLICATION_STATUS_LABELS, formatMoney } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { tripDates } from '@/components/public/listings';
+import { SegmentedTabs } from '@/components/ds/Chip';
+import { DsIcon } from '@/components/ds/icons';
+import { PageNote, RecordEmpty, RecordList, RecordListSkeleton, RecordRow, statusTone } from '@/components/travel/Account';
 import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 const PAYMENT_LABELS: Record<string, string> = { AWAITING_PAYMENT: 'Awaiting payment', RECEIPT_SUBMITTED: 'Receipt submitted', UNDER_VERIFICATION: 'Under verification', APPROVED: 'Payment approved', REJECTED: 'Payment rejected', REFUNDED: 'Refunded', CANCELLED: 'Cancelled' };
 
@@ -29,50 +32,57 @@ function phaseOf(row: Row): Exclude<Phase, 'PAYMENTS'> {
   return 'UPCOMING';
 }
 
+/** Last list per member for this tab: a revisit shows it at once while the same request refreshes it. */
+const memory = new Map<string, Row[]>();
+
 /** My Trips: upcoming, active (travelling now) and completed — and My Trip Payments. */
 export default function ApplicationsPage() {
+  const { user } = useSession();
   const [all, setAll] = useState<Row[] | null>(null);
   const [phase, setPhase] = useState<Phase>('UPCOMING');
   useEffect(() => {
-    api.get<Row[]>('/community/applications').then(setAll).catch(() => setAll([]));
+    if (user && memory.has(user.id)) setAll((current) => current ?? memory.get(user.id)!);
+  }, [user]);
+  useEffect(() => {
+    api.get<Row[]>('/community/applications').then((rows) => { if (user) memory.set(user.id, rows); setAll(rows); }).catch(() => setAll([]));
     if (new URLSearchParams(window.location.search).get('view') === 'payments') setPhase('PAYMENTS');
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- one request on arrival, as before
   const rows = all === null ? null : phase === 'PAYMENTS' ? all.filter((row) => row.status !== 'CANCELLED') : all.filter((row) => phaseOf(row) === phase);
+  const count = (key: Exclude<Phase, 'PAYMENTS'>) => (all ? all.filter((row) => phaseOf(row) === key).length : undefined);
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={phase === 'PAYMENTS' ? 'My Trip Payments' : 'My Trips'}>
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
-        {(['UPCOMING', 'ACTIVE', 'COMPLETED', 'PAYMENTS'] as const).map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={phase === key} onClick={() => setPhase(key)} className={`chip shrink-0 ${phase === key ? 'chip-active' : ''}`}>
-            {key === 'UPCOMING' ? 'Upcoming' : key === 'ACTIVE' ? 'Active' : key === 'COMPLETED' ? 'Completed' : 'Payments'}{all && key !== 'PAYMENTS' ? ` (${all.filter((row) => phaseOf(row) === key).length})` : ''}
-          </button>
-        ))}
-      </div>
-      {phase === 'PAYMENTS' && <p className="mb-4 text-sm text-ink-muted">Open a trip to see the price, deposit, balance, payment methods and your receipts. A receipt is checked by the team before a payment is approved.</p>}
+      <SegmentedTabs
+        label="Trips"
+        value={phase}
+        onChange={setPhase}
+        className="mb-4 w-full sm:w-fit"
+        options={[{ value: 'UPCOMING', label: 'Upcoming', count: count('UPCOMING') }, { value: 'ACTIVE', label: 'Active', count: count('ACTIVE') }, { value: 'COMPLETED', label: 'Completed', count: count('COMPLETED') }, { value: 'PAYMENTS', label: 'Payments' }]}
+      />
+      {phase === 'PAYMENTS' && <PageNote>Open a trip to see the price, deposit, balance, payment methods and your receipts. A receipt is checked by the team before a payment is approved.</PageNote>}
       {rows === null ? (
-        <p className="text-ink-muted">Loading…</p>
+        <RecordListSkeleton />
       ) : rows.length === 0 ? (
-        <div className="rounded-xl bg-[color:var(--color-cream)] p-8 text-center">
-          <p className="font-display text-2xl text-acacia-700">{phase === 'COMPLETED' ? 'No completed trips yet' : phase === 'ACTIVE' ? 'No trip in progress' : 'No upcoming trips'}</p>
-          <Link href="/travel" className="mt-4 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">See upcoming trips</Link>
-        </div>
+        <RecordEmpty title={phase === 'COMPLETED' ? 'No completed trips yet' : phase === 'ACTIVE' ? 'No trip in progress' : 'No upcoming trips'} links={[{ href: '/travel', label: 'See upcoming trips' }]} />
       ) : (
-        <ul className="grid gap-3">
+        <RecordList>
           {rows.map((row) => (
             <li key={row.reference}>
-              <Link href={`/account/applications/${row.reference}`} className="flex flex-col gap-1 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="font-display text-xl text-acacia-700">{row.trip.title}</p>
-                  <p className="text-sm text-ink-muted">{tripDates(row.departure.startDate, row.departure.endDate)} · {row.travellers} traveller{row.travellers === 1 ? '' : 's'} · {row.reference}</p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm font-bold text-acacia-700">{APPLICATION_STATUS_LABELS[row.status] ?? row.status}</p>
-                  {row.paymentStatus && <p className="text-xs text-ink-muted">Payment: {PAYMENT_LABELS[row.paymentStatus] ?? row.paymentStatus}</p>}
-                  <p className="text-xs text-ink-muted">Paid {formatMoney({ amount: row.amountPaid, currency: row.currency })} of {formatMoney({ amount: row.totalAmount, currency: row.currency })}</p>
-                </div>
-              </Link>
+              <RecordRow
+                href={`/account/applications/${row.reference}`}
+                kind={row.reference}
+                status={APPLICATION_STATUS_LABELS[row.status] ?? row.status}
+                tone={statusTone(row.status)}
+                title={row.trip.title}
+                lines={[
+                  <><DsIcon.calendar size={14} />{tripDates(row.departure.startDate, row.departure.endDate)}</>,
+                  <><DsIcon.people size={14} />{row.travellers} traveller{row.travellers === 1 ? '' : 's'}</>,
+                  row.paymentStatus && <>Payment: {PAYMENT_LABELS[row.paymentStatus] ?? row.paymentStatus}</>,
+                  <span className="font-semibold text-ds-ink">Paid {formatMoney({ amount: row.amountPaid, currency: row.currency })} of {formatMoney({ amount: row.totalAmount, currency: row.currency })}</span>,
+                ]}
+              />
             </li>
           ))}
-        </ul>
+        </RecordList>
       )}
     </DashboardShell>
   );
