@@ -80,14 +80,14 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
         </div>
       </div>
       <dl className="mt-4 grid gap-2 text-[0.875rem]">
-        <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Trip price</dt><dd className="font-semibold text-ds-ink">{money(summary.total, summary.currency)}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Trip price</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-ink">{money(summary.total, summary.currency)}</dd></div>
         {summary.deposit !== null && (
           <>
-            <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Booking deposit (part of the price)</dt><dd className="font-semibold text-ds-ink">{money(summary.deposit, summary.currency)}</dd></div>
-            <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Balance after the deposit</dt><dd className="font-semibold text-ds-ink">{money(summary.balanceAfterDeposit ?? 0, summary.currency)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Booking deposit (part of the price)</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-ink">{money(summary.deposit, summary.currency)}</dd></div>
+            <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Balance after the deposit</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-ink">{money(summary.balanceAfterDeposit ?? 0, summary.currency)}</dd></div>
           </>
         )}
-        <div className="flex justify-between gap-3 border-t border-ds-line pt-2"><dt className="text-ds-ink-muted">Verified so far</dt><dd className="font-semibold text-ds-success">{money(summary.paid, summary.currency)}</dd></div>
+        <div className="flex justify-between gap-3 border-t border-ds-line pt-2"><dt className="text-ds-ink-muted">Verified so far</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-success">{money(summary.paid, summary.currency)}</dd></div>
       </dl>
       {summary.deposit !== null && <p className="mt-2 text-[0.75rem] leading-relaxed text-ds-ink-muted">The deposit is deducted from the trip price — it is not an extra charge. Your place is confirmed once the deposit is verified.</p>}
 

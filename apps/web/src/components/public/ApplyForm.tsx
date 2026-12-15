@@ -161,8 +161,8 @@ export function ApplyForm({ slug, title, departures, currency, tiers, deposit }:
           <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">{names.length} × {formatMoney({ amount: unit, currency: unitCurrency })}</dt><dd className="font-bold text-ds-ink">{formatMoney({ amount: unit * names.length, currency: unitCurrency })}</dd></div>
           {deposit ? (
             <>
-              <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Deposit to secure {names.length === 1 ? 'your place' : 'the places'}</dt><dd className="font-semibold text-ds-ink">{formatMoney({ amount: Math.min(deposit * names.length, unit * names.length), currency: unitCurrency })}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Balance after the deposit</dt><dd className="font-semibold text-ds-ink">{formatMoney({ amount: Math.max(0, unit * names.length - deposit * names.length), currency: unitCurrency })}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Deposit to secure {names.length === 1 ? 'your place' : 'the places'}</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-ink">{formatMoney({ amount: Math.min(deposit * names.length, unit * names.length), currency: unitCurrency })}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-ds-ink-muted">Balance after the deposit</dt><dd className="shrink-0 whitespace-nowrap text-right font-semibold text-ds-ink">{formatMoney({ amount: Math.max(0, unit * names.length - deposit * names.length), currency: unitCurrency })}</dd></div>
               <p className="text-[0.75rem] text-ds-ink-muted">The deposit is deducted from the price — never charged on top.</p>
             </>
           ) : null}

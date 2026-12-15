@@ -56,6 +56,7 @@ export default async function TravelPage({ searchParams }: { searchParams: Promi
 
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       {/* Compact contextual header: the navigation already says "Travel". */}
       <header className="border-b border-ds-line bg-ds-surface">
         <div className={`${PAGE} pb-4 pt-4 md:pb-5 md:pt-7`}>
@@ -164,6 +165,7 @@ export default async function TravelPage({ searchParams }: { searchParams: Promi
             </div>
           </div>
         </section>
+      </div>
       </div>
     </PublicShell>
   );

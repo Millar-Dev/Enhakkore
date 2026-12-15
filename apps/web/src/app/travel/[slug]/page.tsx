@@ -103,6 +103,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <TrackView subjectType="TRIP" subjectId={trip.id} />
 
       {/* Cinematic cover. */}
@@ -278,7 +279,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
                       <p className="text-ds-ink-muted">Deducted from the total price. Balance after the deposit: <strong className="text-ds-ink">{formatMoney({ amount: Math.max(0, fromPrice - trip.depositAmount), currency: trip.currency })}</strong></p>
                     </div>
                   ) : null}
-                  {next && <p className="mt-4 flex items-center gap-2 text-[0.8125rem] text-ds-ink"><DsIcon.calendar size={16} className="text-ds-ink-muted" />{tripDates(next.startDate, next.endDate)} · <span className="font-semibold text-ds-coral-ink">{next.seatsLeft} of {next.capacity} places left</span></p>}
+                  {next && <div className="mt-4 flex items-start gap-2 text-[0.8125rem] text-ds-ink"><DsIcon.calendar size={16} className="mt-0.5 shrink-0 text-ds-ink-muted" /><p>{tripDates(next.startDate, next.endDate)}<span className="block font-semibold text-ds-coral-ink">{next.seatsLeft} of {next.capacity} places left</span></p></div>}
                   <div className="mt-4"><JoinTripButton /></div>
                   <p className="mt-2 text-center text-[0.75rem] text-ds-ink-muted">Members apply for a place. Your place is confirmed once the team verifies your payment.</p>
                 </div>
@@ -361,6 +362,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             <SocialIcon platform="whatsapp" size={20} />{trip.isPast && ' WhatsApp'}
           </a>
         </div>
+      </div>
       </div>
     </PublicShell>
   );
