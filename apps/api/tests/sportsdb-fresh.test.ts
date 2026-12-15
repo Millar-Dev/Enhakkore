@@ -22,13 +22,16 @@ let offset = 0;
 let pinned: number | null = null;
 
 /**
- * "Today" is the East Africa day the pages show (UTC+3), so the day rules are
- * checked at fixed instants rather than at whatever hour the test runs.
+ * TheSportsDB's lists are UTC days and are cached per UTC day; freshness is
+ * decided on the UTC calendar ("today" = the UTC date), whatever zone members
+ * read in. These tests read UTC days (zone UTC: one list per day) at fixed
+ * instants rather than at whatever hour the test runs.
  */
 const INSTANTS = [
-  { at: '2026-12-14T12:00:00Z', today: '2026-12-14' }, // 15:00 EAT: UTC and East Africa agree on the date
-  { at: '2026-12-14T21:57:00Z', today: '2026-12-15' }, // 00:57 EAT: the UTC date is still the day before
-  { at: '2026-12-14T23:59:00Z', today: '2026-12-15' }, // 02:59 EAT: midnight UTC passes during the test
+  { at: '2026-12-14T12:00:00Z', today: '2026-12-14' }, // midday UTC
+  { at: '2026-12-14T21:57:00Z', today: '2026-12-14' }, // 00:57 in Dar es Salaam: still the 14th in UTC
+  { at: '2026-12-14T23:59:00Z', today: '2026-12-14' }, // midnight UTC passes during the test
+  { at: '2026-12-15T00:00:30Z', today: '2026-12-15' }, // just after midnight UTC
 ];
 
 function event(day: string) {
@@ -64,7 +67,7 @@ function useFeed({ slow = false } = {}) {
     return json({});
   });
 }
-const homeName = async (day: string) => (await fixturesOn(day))[0]?.home.name;
+const homeName = async (day: string) => (await fixturesOn(day, undefined, false, 'UTC'))[0]?.home.name;
 const settle = () => new Promise((r) => setTimeout(r, 20));
 
 describe('sports answers stay quick', () => {
@@ -109,15 +112,14 @@ describe('sports answers stay quick', () => {
     });
   }
 
-  test('a coming day kept for ten minutes before midnight is refreshed once midnight East Africa time makes it today', async () => {
-    pinned = Date.parse('2026-12-14T20:56:00Z'); // 23:56 EAT on 14 December
+  test('a coming day kept for ten minutes before midnight is refreshed once midnight UTC makes it today', async () => {
+    pinned = Date.parse('2026-12-14T23:56:00Z');
     version = 1;
     useFeed();
-    // East Africa's 15 December: the UTC lists of the 14th (live, today's evening) and the 15th (a coming day).
     assert.equal(await homeName('2026-12-15'), 'Home v1');
     const first = dayCalls.filter((d) => d === '2026-12-15').length;
     version = 2;
-    offset = 4.5 * 60_000; // 00:00:30 EAT on 15 December: the UTC list of the 15th now holds today's scores
+    offset = 4.5 * 60_000; // 00:00:30 UTC on 15 December: the list now holds today's scores
     assert.equal(await homeName('2026-12-15'), 'Home v1', 'the saved copy comes back at once');
     await settle();
     assert.ok(dayCalls.filter((d) => d === '2026-12-15').length > first, 'and is refreshed behind it, not kept for its ten minutes');
@@ -140,14 +142,13 @@ describe('sports answers stay quick', () => {
   });
 
   for (const { at, today } of INSTANTS) {
-    test(`the offered days are kept loaded: eight days, and nothing again while fresh (${at})`, async () => {
+    test(`the offered days are kept loaded: nine UTC days, and nothing again while fresh (${at})`, async () => {
       pinned = Date.parse(at);
       useFeed();
       await warmFixtureDays();
-      // The days offered are East Africa days, three back to three ahead of today: TheSportsDB's UTC
-      // lists from the evening before the first. This expected the UTC date, which is a day behind
-      // between 00:00 and 03:00 EAT, when the last offered day was left unloaded.
-      const expected = Array.from({ length: 8 }, (_, i) => shift(today, i - 4));
+      // UTC days four back to four ahead: enough for three local days back to three ahead in
+      // every zone from UTC-12 to UTC+14.
+      const expected = Array.from({ length: 9 }, (_, i) => shift(today, i - 4));
       assert.deepEqual([...new Set(dayCalls)].sort(), expected);
       const before = dayCalls.length;
       offset = 20_000;
@@ -155,4 +156,14 @@ describe('sports answers stay quick', () => {
       assert.equal(dayCalls.length, before, 'fresh days are not asked for again');
     });
   }
+
+  test('a member day in each of five zones is built from the same cached UTC lists (requests do not grow per zone)', async () => {
+    pinned = Date.parse('2026-12-15T12:00:00Z');
+    useFeed();
+    for (const zone of ['Africa/Dar_es_Salaam', 'Europe/London', 'America/New_York', 'Asia/Tokyo', 'Australia/Sydney']) {
+      await fixturesOn('2026-12-15', undefined, true, zone);
+      await fixturesOn('2026-12-15', undefined, true, zone);
+    }
+    assert.deepEqual([...dayCalls].sort(), ['2026-12-14', '2026-12-15', '2026-12-16'], 'three UTC days, each asked for once');
+  });
 });

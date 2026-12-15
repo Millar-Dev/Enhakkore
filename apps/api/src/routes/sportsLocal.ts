@@ -1,8 +1,8 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { FOOTBALL_LEAGUES, slugify } from '@enhakkore/shared';
+import { FOOTBALL_LEAGUES, addLocalDays, dayStartIn, slugify, zonedDate } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
-import { eatDate, eatDayStart } from '../lib/eatDay';
+import { useMemberZone } from '../lib/memberZone';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
@@ -111,9 +111,11 @@ localSportsPublic.get(
 
 /**
  * Fixtures & Results for a range of days: the live provider's (followed competitions) and local ones.
- * The days are East Africa days, the product's day, and "today" is read from Date.now (so tests can
- * fix the instant). Counted from the UTC date, the days ran from 03:00 to 03:00, and between 00:00
- * and 03:00 "today" asked the providers for yesterday's matches.
+ * The days are the member's local days (saved zone → X-Time-Zone → Dar es Salaam), counted on the
+ * calendar (never 24-hour steps), and "today" is read from Date.now (so tests can fix the instant).
+ * Providers are still asked per UTC day: fixturesOn composes each local day from the overlapping
+ * UTC days, so the number of provider requests does not depend on the member's zone.
+ * Every date is ISO 8601 UTC and lists are sorted by instant, not by text.
  */
 localSportsPublic.get(
   '/sports/schedule',
@@ -121,12 +123,15 @@ localSportsPublic.get(
     const mode = str(req.query.mode) === 'results' ? 'results' : 'fixtures';
     const league = str(req.query.league);
     const range = str(req.query.range) ?? 'week';
-    const day = 86_400_000;
-    const today = eatDayStart(eatDate(Date.now())).getTime();
-    const [from, to] = range === 'today' ? [today, today + day] : range === 'next' ? [today + 7 * day, today + 14 * day] : range === 'last' ? [today - 7 * day, today] : mode === 'results' ? [today - 7 * day, today + day] : [today, today + 7 * day];
+    const zone = await useMemberZone(req, res);
+    const today = zonedDate(Date.now(), zone);
+    const [fromOffset, toOffset] = range === 'today' ? [0, 1] : range === 'next' ? [7, 14] : range === 'last' ? [-7, 0] : mode === 'results' ? [-7, 1] : [0, 7];
+    const firstDay = addLocalDays(today, fromOffset);
+    const endDay = addLocalDays(today, toOffset); // exclusive
+    const [from, to] = [dayStartIn(firstDay, zone), dayStartIn(endDay, zone)];
     const localOnly = league?.startsWith('local:');
     const local = await prisma.sportsCompetitionMatch.findMany({
-      where: { kickoffAt: { gte: new Date(from), lt: new Date(to) }, competition: { status: { in: ['PUBLISHED', 'COMPLETED'] }, ...(localOnly ? { slug: league!.slice(6) } : {}) }, ...(mode === 'results' ? { status: 'FINISHED' } : { status: { not: 'FINISHED' } }) },
+      where: { kickoffAt: { gte: from, lt: to }, competition: { status: { in: ['PUBLISHED', 'COMPLETED'] }, ...(localOnly ? { slug: league!.slice(6) } : {}) }, ...(mode === 'results' ? { status: 'FINISHED' } : { status: { not: 'FINISHED' } }) },
       include: MATCH_INCLUDE, orderBy: { kickoffAt: mode === 'results' ? 'desc' : 'asc' }, take: 200,
     });
     let provider: Fixture[] = [];
@@ -135,19 +140,18 @@ localSportsPublic.get(
       if (!sportsConnected()) unavailable = 'Live scores for professional leagues are not connected yet.';
       else {
         try {
-          const days = Math.min(8, Math.round((to - from) / day));
-          // fixturesOn takes an East Africa date on both providers (API-Football is asked with
-          // timezone=Africa/Dar_es_Salaam; TheSportsDB's UTC lists are joined into East Africa days).
-          const lists = await Promise.all(Array.from({ length: days }, (_, i) => fixturesOn(eatDate(from + i * day), league || undefined).catch(() => [] as Fixture[])));
+          const days = Math.min(8, toOffset - fromOffset);
+          const lists = await Promise.all(Array.from({ length: days }, (_, i) => fixturesOn(addLocalDays(firstDay, i), league || undefined, false, zone).catch(() => [] as Fixture[])));
           provider = lists.flat().filter((f) => (mode === 'results' ? f.finished : !f.finished));
         } catch (e) {
           unavailable = (e as Error).message;
         }
       }
     }
+    const at = (date: string) => Date.parse(date);
     const items = [...provider.map((f) => ({ ...f, source: 'PROVIDER' as const })), ...(league && !localOnly ? [] : local.map((m) => ({ ...localFixture(m), matchId: m.id })))]
-      .sort((a, b) => (mode === 'results' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
-    res.json({ mode, range, items, unavailable });
+      .sort((a, b) => (mode === 'results' ? at(b.date) - at(a.date) : at(a.date) - at(b.date)));
+    res.json({ mode, range, timeZone: zone, items, unavailable });
   }),
 );
 

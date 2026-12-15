@@ -1,5 +1,4 @@
-import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
-import { eatDate, eatDayStart } from '../lib/eatDay';
+import { DEFAULT_TIMEZONE, FOOTBALL_LEAGUES, addLocalDays, isOnLocalDay, utcDaysOverlapping, zonedDate } from '@enhakkore/shared';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import * as sdb from './sportsDb';
 import { paidSportsDbKey } from './worldClubs';
@@ -21,6 +20,7 @@ let http: Fetch = (...args) => fetch(...args);
 export function setSportsFetch(next: Fetch | null) {
   http = next ?? ((...args) => fetch(...args));
   cache.clear();
+  inflight.clear();
   recent.length = 0;
   pausedUntil = 0;
   quota.perMinute = null;
@@ -82,7 +82,20 @@ function allowanceLeft() {
 export async function providerGet<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
   return get<T>(path, ttlSeconds, base);
 }
-async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
+/** Requests on their way, by address: callers asking for the same list together share one request. */
+const inflight = new Map<string, Promise<unknown>>();
+function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
+  if (!process.env.API_FOOTBALL_KEY) return Promise.reject(new SportsUnavailable('Live sports data is not connected yet.'));
+  const key = `${base}${path}`;
+  const hit = cache.get(key);
+  if (hit && Date.now() - hit.at < Math.min(hit.ttl, ttlSeconds) * 1000) return Promise.resolve(hit.value as T);
+  const pending = inflight.get(key);
+  if (pending) return pending as Promise<T>;
+  const request = fetchList<T>(path, ttlSeconds, base).finally(() => inflight.delete(key));
+  inflight.set(key, request);
+  return request;
+}
+async function fetchList<T>(path: string, ttlSeconds: number, base = BASE): Promise<T> {
   if (!process.env.API_FOOTBALL_KEY) throw new SportsUnavailable('Live sports data is not connected yet.');
   const key = `${base}${path}`;
   const hit = cache.get(key);
@@ -234,11 +247,17 @@ interface ProviderFixture {
 }
 export interface Fixture { id: number; date: string; status: string; statusText: string; minute: number | null; live: boolean; finished: boolean; league: { id: number; name: string; logo: string; slug: string | null; round: string | null; rank?: number }; home: { id: number; name: string; logo: string }; away: { id: number; name: string; logo: string }; score: { home: number | null; away: number | null }; venue: string | null }
 
+/** A provider date ("2026-12-15T19:00:00+03:00") as ISO 8601 UTC, so dates from any source sort and compare the same. */
+export function isoUtc(value: string): string {
+  const t = new Date(value);
+  return Number.isNaN(t.getTime()) ? value : t.toISOString();
+}
+
 const LIVE = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'SUSP', 'INT', 'LIVE']);
 const DONE = new Set(['FT', 'AET', 'PEN']);
 function toFixture(f: ProviderFixture, slugOf: Map<number, string>): Fixture {
   return {
-    id: f.fixture.id, date: f.fixture.date, status: f.fixture.status.short, statusText: f.fixture.status.long, minute: f.fixture.status.elapsed,
+    id: f.fixture.id, date: isoUtc(f.fixture.date), status: f.fixture.status.short, statusText: f.fixture.status.long, minute: f.fixture.status.elapsed,
     live: LIVE.has(f.fixture.status.short), finished: DONE.has(f.fixture.status.short),
     league: { id: f.league.id, name: f.league.name, logo: f.league.logo, slug: slugOf.get(f.league.id) ?? null, round: f.league.round ?? null },
     home: { id: f.teams.home.id, name: f.teams.home.name, logo: f.teams.home.logo }, away: { id: f.teams.away.id, name: f.teams.away.name, logo: f.teams.away.logo },
@@ -279,28 +298,43 @@ export async function liveFixtures() {
 }
 
 /**
- * How long a day's list stays fresh, in seconds (`live` for the day being played). The lists
- * are East Africa days (asked with timezone=Africa/Dar_es_Salaam), so "today" is the East
- * Africa date, read from Date.now like the cache's ages. Compared with the UTC date, from
- * 00:00 to 03:00 EAT today's list counted as a future day and stayed 10 minutes fresh, so its
- * scores and kick-offs were up to 10 minutes old. Yesterday's list keeps the live freshness
- * until 03:00, as before: matches that kicked off late the evening before are still being
- * played after midnight. Then it is a past day (an hour).
+ * How long a UTC day's list stays fresh, in seconds. Lists are asked for in UTC
+ * (timezone=UTC) and cached per UTC day, the provider's own day (its daily
+ * quota also resets at 00:00 UTC). Today's list is live; yesterday's stays live
+ * until 03:00 UTC (matches that kicked off late are still being played after
+ * midnight); then it is a past day (an hour). Coming days: ten minutes.
  */
 function dayFreshness(date: string, live: number) {
   const now = Date.now();
-  const today = eatDate(now);
+  const today = zonedDate(now, 'UTC');
   if (date === today) return live;
   if (date > today) return 600;
-  const lateMatchesStillOn = date === eatDate(now - 86_400_000) && now < eatDayStart(today).getTime() + 3 * 3600_000;
+  const lateMatchesStillOn = date === addLocalDays(today, -1) && now < Date.parse(`${today}T03:00:00Z`);
   return lateMatchesStillOn ? live : 3600;
 }
 
-/** All fixtures on a day (one request), filtered to the followed competitions. */
-export async function fixturesOn(date: string, leagueSlug?: string, all = false) {
-  if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug, all));
+/** One UTC day of fixtures (one request per UTC day, whatever the members' zones). */
+function fixturesOnUtcDay(date: string) {
+  return get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=UTC`, dayFreshness(date, 20));
+}
+
+/** The member's local day `date` in `zone`, composed from the one or two overlapping UTC days. */
+async function onLocalDay<T>(date: string, zone: string, utcDay: (d: string) => Promise<T[]>, when: (row: T) => string, idOf: (row: T) => number): Promise<T[]> {
+  const days = utcDaysOverlapping(date, zone);
+  const settled = await Promise.allSettled(days.map(utcDay));
+  if (settled.every((r) => r.status === 'rejected')) throw (settled[0] as PromiseRejectedResult).reason;
+  // A match listed on two UTC days (moved kick-off) is shown once.
+  const seen = new Set<number>();
+  return settled
+    .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+    .filter((row) => isOnLocalDay(when(row), date, zone) && !seen.has(idOf(row)) && !!seen.add(idOf(row)));
+}
+
+/** All fixtures on the member's local day (in `zone`), filtered to the followed competitions. */
+export async function fixturesOn(date: string, leagueSlug?: string, all = false, zone: string = DEFAULT_TIMEZONE) {
+  if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug, all, zone));
   const ours = await ourLeagueIds();
-  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, dayFreshness(date, 20));
+  const rows = await onLocalDay(date, zone, fixturesOnUtcDay, (f) => f.fixture.date, (f) => f.fixture.id);
   const wanted = leagueSlug ? [...ours.entries()].find(([, s]) => s === leagueSlug)?.[0] : undefined;
   return rows.filter((f) => ours.has(f.league.id) && (!wanted || f.league.id === wanted)).map((f) => toFixture(f, ours)).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -329,8 +363,8 @@ export async function leagueOverview(slug: string) {
   if (!l.id || !l.season) return { league: l, upcoming: [], results: [], teams: [] };
   const ours = await ourLeagueIds();
   const [next, last, teams] = await Promise.all([
-    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&next=15&timezone=Africa/Dar_es_Salaam`, 600),
-    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&last=15&timezone=Africa/Dar_es_Salaam`, 600),
+    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&next=15&timezone=UTC`, 600),
+    get<ProviderFixture[]>(`/fixtures?league=${l.id}&season=${l.season}&last=15&timezone=UTC`, 600),
     get<{ team: { id: number; name: string; logo: string; country: string } }[]>(`/teams?league=${l.id}&season=${l.season}`, 86_400),
   ]);
   return {
@@ -364,8 +398,8 @@ export async function team(id: number) {
   const ours = await ourLeagueIds();
   const [info, next, last, squad, comps] = await Promise.all([
     get<{ team: { id: number; name: string; logo: string; country: string; founded: number | null; code: string | null }; venue: { name: string | null; city: string | null; capacity: number | null } }[]>(`/teams?id=${id}`, 86_400),
-    get<ProviderFixture[]>(`/fixtures?team=${id}&next=5&timezone=Africa/Dar_es_Salaam`, 600),
-    get<ProviderFixture[]>(`/fixtures?team=${id}&last=5&timezone=Africa/Dar_es_Salaam`, 600),
+    get<ProviderFixture[]>(`/fixtures?team=${id}&next=5&timezone=UTC`, 600),
+    get<ProviderFixture[]>(`/fixtures?team=${id}&last=5&timezone=UTC`, 600),
     get<{ players: { id: number; name: string; age: number | null; number: number | null; position: string; photo: string }[] }[]>(`/players/squads?team=${id}`, 86_400).catch(() => []),
     get<ProviderLeague[]>(`/leagues?team=${id}&current=true`, 86_400).catch(() => []),
   ]);
@@ -400,7 +434,7 @@ interface ProviderDetail extends ProviderFixture {
 export async function matchDetail(id: number) {
   if (usingSportsDb()) return viaSdb(() => sdb.matchDetail(id));
   const ours = await ourLeagueIds();
-  const rows = await get<ProviderDetail[]>(`/fixtures?id=${id}&timezone=Africa/Dar_es_Salaam`, 15);
+  const rows = await get<ProviderDetail[]>(`/fixtures?id=${id}&timezone=UTC`, 15);
   const f = rows[0];
   if (!f) return null;
   return {
@@ -458,28 +492,38 @@ async function sportLeagueIds(sport: string) {
 function gameOut(g: ProviderGame, sport: string, slugOf: Map<number, string>): Fixture & { sport: string } {
   const short = g.status.short;
   return {
-    sport, id: g.id, date: g.date, status: short, statusText: g.status.long, minute: Number(g.status.timer ?? g.timer) || null,
+    sport, id: g.id, date: isoUtc(g.date), status: short, statusText: g.status.long, minute: Number(g.status.timer ?? g.timer) || null,
     live: GAME_LIVE.test(short), finished: GAME_DONE.test(short),
     league: { id: g.league.id, name: g.league.name, logo: g.league.logo, slug: slugOf.get(g.league.id) ?? null, round: null },
     home: g.teams.home, away: g.teams.away, score: { home: total(g.scores.home), away: total(g.scores.away) }, venue: null,
   };
 }
 
-/** A day of games in another sport (followed leagues first; all games when `all`). */
-export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
+/** A local day of games in another sport (followed leagues first; all games when `all`), from UTC-day lists. */
+export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string; zone?: string } = {}) {
   if (usingSportsDb()) return viaSdb(() => sdb.sportGamesOn(sport, date, opts));
   const conf = OTHER_SPORTS[sport];
   if (!conf) throw new SportsUnavailable('Unknown sport.');
   const ours = await sportLeagueIds(sport);
-  const rows = await get<ProviderGame[]>(`/games?date=${date}&timezone=Africa/Dar_es_Salaam`, dayFreshness(date, 15), conf.base);
+  const rows = await onLocalDay(date, opts.zone ?? DEFAULT_TIMEZONE, (d) => gamesOnUtcDay(conf.base, d), (g) => g.date, (g) => g.id);
   const wanted = opts.league ? [...ours.entries()].find(([, s]) => s === opts.league)?.[0] : undefined;
   return rows.filter((g) => (wanted ? g.league.id === wanted : opts.all || ours.has(g.league.id))).map((g) => gameOut(g, sport, ours)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
+function gamesOnUtcDay(base: string, date: string) {
+  return get<ProviderGame[]>(`/games?date=${date}&timezone=UTC`, dayFreshness(date, 15), base);
+}
+
+/** Live games: from today's UTC list, plus yesterday's until 06:00 UTC (games that began before midnight). */
 export async function sportLive(sport: string) {
   if (usingSportsDb()) return viaSdb(() => sdb.sportLive(sport));
-  const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-  return (await sportGamesOn(sport, today, { all: true })).filter((g) => g.live);
+  const conf = OTHER_SPORTS[sport];
+  if (!conf) throw new SportsUnavailable('Unknown sport.');
+  const ours = await sportLeagueIds(sport);
+  const today = zonedDate(Date.now(), 'UTC');
+  const days = new Date().getUTCHours() < 6 ? [addLocalDays(today, -1), today] : [today];
+  const rows = (await Promise.all(days.map((d) => gamesOnUtcDay(conf.base, d).catch(() => [] as ProviderGame[])))).flat();
+  return rows.map((g) => gameOut(g, sport, ours)).filter((g) => g.live).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function sportLeagues(sport: string) {

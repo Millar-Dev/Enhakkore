@@ -1,4 +1,4 @@
-import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, FOOTBALL_LEAGUES, addLocalDays, isOnLocalDay, utcDaysOverlapping, zonedDate } from '@enhakkore/shared';
 import { paidSportsDbKey } from './worldClubs';
 import type { Fixture, LeagueInfo, StandingRow } from './liveSports';
 
@@ -46,7 +46,7 @@ async function fetchJson<T>(url: string, cacheKey: string, ttl: number, headers:
   const hit = cache.get(cacheKey);
   const age = hit ? (Date.now() - hit.at) / 1000 : Infinity;
   // The shorter of the freshness it was kept with and the one asked for now: a list kept as a
-  // coming day (ten minutes) is refreshed once midnight East Africa time makes it today (live).
+  // coming UTC day (ten minutes) is refreshed once midnight UTC makes it today (live).
   if (hit && age < Math.min(hit.ttl, ttl)) return hit.value as T;
   // Expired but recent enough: answer now, refresh quietly (one refresh per address at a time).
   if (hit && age < staleLimitSeconds(hit.ttl)) {
@@ -325,37 +325,37 @@ export async function allLeagues() {
 
 /* ------------------------------ Fixtures ------------------------------ */
 
-/** Dates on the pages are East Africa time (UTC+3); TheSportsDB's days are UTC. */
-const EAT = 3 * 3600_000;
-const localDay = (iso: string) => new Date(new Date(iso).getTime() + EAT).toISOString().slice(0, 10);
-const shiftDay = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);
-/** Today as the pages count it (East Africa), read from Date.now like the cache's ages. */
-const localToday = () => new Date(Date.now() + EAT).toISOString().slice(0, 10);
+/*
+ * TheSportsDB lists events per UTC day (eventsday.php?d=). Those lists are
+ * the only thing fetched and cached, keyed on the UTC day, whatever zone the
+ * member is in. A member's local day is composed from the one or two UTC days
+ * that overlap it (utcDaysOverlapping) and filtered to
+ * [dayStartIn(date, zone), nextDayStartIn(date, zone)), so a new zone never
+ * adds provider requests: every zone's day is made of the same cached lists.
+ */
+const utcToday = () => zonedDate(Date.now(), 'UTC');
 
 /**
- * One UTC day of events. Today's page is an East Africa day, made of two UTC
- * days: the evening before (21:00–24:00 UTC is 00:00–03:00 EAT) and the day
- * itself. Both carry today's scores, so both get the live freshness, and the
- * rule does not change at midnight UTC: from 00:00 to 03:00 EAT the second list
- * is not a future day, and after midnight UTC the first still holds the matches
- * that kicked off before it and are still being played.
+ * One UTC day of events. Today's and yesterday's UTC lists carry live scores
+ * (matches that kicked off late yesterday UTC are still on after midnight), so
+ * both get the live freshness; older days an hour; coming days ten minutes.
  */
 async function eventsOnUtcDay(sport: string, day: string) {
-  const today = localToday();
-  const ttl = day === today || day === shiftDay(today, -1) ? 30 : day < today ? 3600 : 600;
+  const today = utcToday();
+  const ttl = day === today || day === addLocalDays(today, -1) ? 30 : day < today ? 3600 : 600;
   const r = await v1<{ events?: SdbEvent[] | null }>(`eventsday.php?d=${day}&s=${encodeURIComponent(sport)}`, ttl);
   return r.events ?? [];
 }
 
 /**
- * Keeps the days Teams & Clubs offers (three East Africa days back to three
- * ahead, so the UTC lists from the evening before the first) loaded,
- * so moving between days answers from memory. Eight requests every 10 minutes,
- * far inside the plan's 100 a minute; expired days refresh in the background.
+ * Keeps the UTC days around today loaded (four back to four ahead): enough to
+ * build three local days back to three ahead in every zone from UTC−12 to
+ * UTC+14, so moving between days answers from memory. Nine requests every 10
+ * minutes, far inside the plan's 100 a minute; expired days refresh in the background.
  */
 export async function warmFixtureDays(now = new Date(Date.now())) {
-  const today = localDay(now.toISOString());
-  const days = Array.from({ length: 8 }, (_, i) => shiftDay(today, i - 4));
+  const today = zonedDate(now, 'UTC');
+  const days = Array.from({ length: 9 }, (_, i) => addLocalDays(today, i - 4));
   await Promise.all(days.map((d) => eventsOnUtcDay('Soccer', d).catch(() => [])));
 }
 let warming: NodeJS.Timeout | null = null;
@@ -366,10 +366,23 @@ export function startFixtureWarmup() {
   warming.unref();
 }
 
-/** Every event on a local (EAT) day: that UTC day plus the evening before. */
-async function eventsOnLocalDay(sport: string, date: string) {
-  const [before, day] = await Promise.all([eventsOnUtcDay(sport, shiftDay(date, -1)).catch(() => [] as SdbEvent[]), eventsOnUtcDay(sport, date)]);
-  return [...before, ...day].filter((e) => localDay(eventDate(e)) === date);
+/** Every event on the member's local day `date` in `zone`, from the overlapping UTC days. */
+async function eventsOnLocalDay(sport: string, date: string, zone: string = DEFAULT_TIMEZONE) {
+  const days = utcDaysOverlapping(date, zone);
+  const settled = await Promise.allSettled(days.map((d) => eventsOnUtcDay(sport, d)));
+  // One UTC list missing still shows the rest of the day; none at all is "not available".
+  if (settled.every((r) => r.status === 'rejected')) throw (settled[0] as PromiseRejectedResult).reason;
+  const seen = new Set<string>();
+  return settled
+    .flatMap((r) => (r.status === 'fulfilled' ? r.value : []))
+    .filter((e) => isOnLocalDay(eventDate(e), date, zone) && !seen.has(e.idEvent) && !!seen.add(e.idEvent));
+}
+
+/** Events of the UTC days that can hold a match being played now (today and yesterday). */
+async function eventsAroundNow(sport: string) {
+  const today = utcToday();
+  const lists = await Promise.all([eventsOnUtcDay(sport, addLocalDays(today, -1)).catch(() => [] as SdbEvent[]), eventsOnUtcDay(sport, today)]);
+  return lists.flat();
 }
 
 async function liveSoccer(): Promise<SdbEvent[]> {
@@ -378,8 +391,7 @@ async function liveSoccer(): Promise<SdbEvent[]> {
     return r.livescore ?? r.livescores ?? [];
   } catch {
     // The day's list carries the live status too.
-    const today = localDay(new Date().toISOString());
-    return (await eventsOnLocalDay('Soccer', today)).filter((e) => eventToFixture(e).live);
+    return (await eventsAroundNow('Soccer')).filter((e) => eventToFixture(e).live);
   }
 }
 
@@ -396,9 +408,9 @@ const ranked = (f: Fixture, order: string[]): Fixture => ({ ...f, league: { ...f
 const byBoard = (a: Fixture, b: Fixture) => (a.league.rank ?? 1000) - (b.league.rank ?? 1000) || a.league.name.localeCompare(b.league.name) || a.date.localeCompare(b.date);
 
 /** A day of football: the followed competitions, or every competition with `all`. */
-export async function fixturesOn(date: string, leagueSlug?: string, all = false) {
+export async function fixturesOn(date: string, leagueSlug?: string, all = false, zone: string = DEFAULT_TIMEZONE) {
   await ourLeagues();
-  const rows = (await eventsOnLocalDay('Soccer', date)).map((e) => ranked(eventToFixture(e), FOOTBALL_RANK));
+  const rows = (await eventsOnLocalDay('Soccer', date, zone)).map((e) => ranked(eventToFixture(e), FOOTBALL_RANK));
   return rows.filter((f) => (leagueSlug ? f.league.slug === leagueSlug : all || f.league.slug)).sort(byBoard);
 }
 
@@ -744,10 +756,10 @@ function sportFixture(sport: string, e: SdbEvent, live = false) {
 }
 
 /** A day of games in another sport: the followed leagues, or every league with `all`. */
-export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string } = {}) {
+export async function sportGamesOn(sport: string, date: string, opts: { all?: boolean; league?: string; zone?: string } = {}) {
   const conf = SDB_SPORTS[sport];
   if (!conf) throw new SportsDbUnavailable('Unknown sport.');
-  const rows = await eventsOnLocalDay(conf.sport, date);
+  const rows = await eventsOnLocalDay(conf.sport, date, opts.zone);
   return rows
     .map((e) => sportFixture(sport, e))
     .filter((f) => (opts.league ? f.league.slug === opts.league : opts.all || f.league.slug))
@@ -762,7 +774,7 @@ export async function sportLive(sport: string) {
     const r = await v2<{ livescore?: SdbEvent[] | null; livescores?: SdbEvent[] | null }>(`livescore/${conf.sport.toLowerCase().replace(/ /g, '_')}`, 20);
     return (r.livescore ?? r.livescores ?? []).map((e) => sportFixture(sport, e, true)).filter((g) => g.live).sort(byBoard);
   } catch {
-    return (await sportGamesOn(sport, localDay(new Date().toISOString()), { all: true })).filter((g) => g.live);
+    return (await eventsAroundNow(conf.sport)).map((e) => sportFixture(sport, e)).filter((g) => g.live).sort(byBoard);
   }
 }
 

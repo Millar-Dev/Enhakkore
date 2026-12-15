@@ -1,5 +1,8 @@
 import { Router } from 'express';
-import { COUNTRIES, FOOTBALL_LEAGUES, SCORE_SPORTS } from '@enhakkore/shared';
+import { COUNTRIES, FOOTBALL_LEAGUES, SCORE_SPORTS, zonedDate } from '@enhakkore/shared';
+import type { Request, Response } from 'express';
+import { pickedDay } from '../lib/localDays';
+import { useMemberZone } from '../lib/memberZone';
 import { coverageOf } from '../services/sportsDb';
 import { ApiError, route } from '../lib/http';
 import { fixturesOn, leaguePage, liveFixtures, matchDetail, OTHER_SPORTS, quota, searchTeams, sportGamesOn, sportKnown, sportLeagues, sportLive, sportsConnected, sportsProvider, lastProblem, SportsUnavailable, sportStandings, standings, team } from '../services/liveSports';
@@ -14,17 +17,27 @@ import { leaguesList } from '../services/leaguesList';
 export const sportsPublic = Router();
 
 /** Answers {available:false, reason} instead of inventing anything when the provider is not connected or fails. */
-function guarded<T>(fn: (req: Parameters<Parameters<typeof route>[0]>[0]) => Promise<T>) {
+function guarded<T>(fn: (req: Request, res: Response) => Promise<T>) {
   return route(async (req, res) => {
     try {
-      res.json({ available: true, ...(await fn(req)) });
+      res.json({ available: true, ...(await fn(req, res)) });
     } catch (error) {
       if (error instanceof SportsUnavailable) return res.json({ available: false, connected: sportsConnected(), reason: error.message });
       throw error;
     }
   });
 }
-const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10));
+/**
+ * The member's local day asked for (?date=YYYY-MM-DD), else their today, with
+ * their zone (saved → X-Time-Zone → Dar es Salaam). Providers are still asked
+ * per UTC day; the day is composed from the overlapping UTC days.
+ */
+async function memberDay(req: Request, res: Response) {
+  const zone = await useMemberZone(req, res);
+  const v = req.query.date;
+  const date = (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? pickedDay(v, 'date') : null) ?? zonedDate(Date.now(), zone);
+  return { date, zone };
+}
 
 sportsPublic.get('/sports/status', route(async (_req, res) => res.json({ connected: sportsConnected(), provider: sportsProvider(), lastProblem, plan: { requestsPerDay: quota.perDay, requestsLeftToday: quota.remainingToday, requestsPerMinute: quota.perMinute, liveRefreshSeconds: Math.round(liveSpacingMs(Number(process.env.LIVE_SCORES_INTERVAL_MS) || 15_000) / 1000) } })));
 
@@ -39,7 +52,13 @@ sportsPublic.get(
   }),
 );
 sportsPublic.get('/sports/live', guarded(async () => ({ items: await liveFixtures() })));
-sportsPublic.get('/sports/fixtures', guarded(async (req) => ({ date: day(req.query.date), items: await fixturesOn(day(req.query.date), typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined, req.query.all === '1') })));
+sportsPublic.get(
+  '/sports/fixtures',
+  guarded(async (req, res) => {
+    const { date, zone } = await memberDay(req, res);
+    return { date, timeZone: zone, items: await fixturesOn(date, typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined, req.query.all === '1', zone) };
+  }),
+);
 sportsPublic.get(
   '/sports/leagues/:slug',
   guarded(async (req) => {
@@ -80,6 +99,13 @@ const sportOf = (s: string | undefined) => {
   return s;
 };
 sportsPublic.get('/sports/s/:sport/live', guarded(async (req) => ({ items: await sportLive(sportOf(req.params.sport)) })));
-sportsPublic.get('/sports/s/:sport/games', guarded(async (req) => ({ date: day(req.query.date), items: await sportGamesOn(sportOf(req.params.sport), day(req.query.date), { all: req.query.all === '1', league: typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined }) })));
+sportsPublic.get(
+  '/sports/s/:sport/games',
+  guarded(async (req, res) => {
+    const sport = sportOf(req.params.sport);
+    const { date, zone } = await memberDay(req, res);
+    return { date, timeZone: zone, items: await sportGamesOn(sport, date, { all: req.query.all === '1', league: typeof req.query.league === 'string' && req.query.league ? req.query.league : undefined, zone }) };
+  }),
+);
 sportsPublic.get('/sports/s/:sport/leagues', guarded(async (req) => ({ items: await sportLeagues(sportOf(req.params.sport)) })));
 sportsPublic.get('/sports/s/:sport/standings/:slug', guarded(async (req) => sportStandings(sportOf(req.params.sport), req.params.slug!)));
