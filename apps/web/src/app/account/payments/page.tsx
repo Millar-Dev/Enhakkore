@@ -26,6 +26,8 @@ export default function PaymentsPage() {
   const [tab, setTab] = useState<'DUE' | 'PAID'>('DUE');
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My trip payments">
+      {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
+      <div data-theme="light" className="text-ds-ink">
       <PageNote>A payment shows as paid only after Enhakkore has verified the money arrived. Uploading a receipt does not mark it paid by itself.</PageNote>
       <SegmentedTabs label="Payments" value={tab} onChange={setTab} className="w-full sm:w-fit" options={[{ value: 'DUE', label: 'To complete', count: data?.due.length }, { value: 'PAID', label: 'Paid', count: data?.paid.length }]} />
       {!data ? (error ? <LoadError error={error} /> : <RecordListSkeleton rows={2} />) : tab === 'DUE' ? (
@@ -80,6 +82,7 @@ export default function PaymentsPage() {
           })}
         </RecordList>
       )}
+      </div>
     </DashboardShell>
   );
 }

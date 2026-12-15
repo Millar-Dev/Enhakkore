@@ -41,6 +41,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
 
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <header className="border-b border-ds-line bg-ds-surface">
         <div className={`${PAGE} grid gap-5 py-6 md:grid-cols-[1fr_auto] md:items-center md:py-10`}>
           <div className="min-w-0">
@@ -141,6 +142,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
             </div>
           )}
         </aside>
+      </div>
       </div>
     </PublicShell>
   );

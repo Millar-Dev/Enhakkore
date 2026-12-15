@@ -33,6 +33,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
   const updates = project.updates ?? [];
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <section className="relative isolate">
         <div className="relative h-[52svh] min-h-[20rem] overflow-hidden bg-[#15171f] md:h-[64vh] md:max-h-[40rem]">
           <SmartImage src={project.heroImage} alt={project.title} category="impact" priority sizes="100vw" />
@@ -126,6 +127,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
             </div>
           </aside>
         </div>
+      </div>
       </div>
     </PublicShell>
   );

@@ -44,6 +44,8 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
+      {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
+      <div data-theme="light" className="text-ds-ink">
       {data === undefined ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-busy="true" aria-label="Loading">
           <div className="space-y-4"><Skeleton className="h-3 w-40" rounded="sm" /><Skeleton className="h-8 w-3/4" rounded="sm" /><Skeleton className="h-12 w-full" /><Skeleton className="h-32 w-full" rounded="lg" /></div>
@@ -137,6 +139,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
           </aside>
         </div>
       )}
+      </div>
     </DashboardShell>
   );
 }

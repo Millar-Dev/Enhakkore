@@ -51,6 +51,8 @@ export default function ApplicationsPage() {
   const count = (key: Exclude<Phase, 'PAYMENTS'>) => (all ? all.filter((row) => phaseOf(row) === key).length : undefined);
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={phase === 'PAYMENTS' ? 'My Trip Payments' : 'My Trips'}>
+      {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
+      <div data-theme="light" className="text-ds-ink">
       <SegmentedTabs
         label="Trips"
         value={phase}
@@ -84,6 +86,7 @@ export default function ApplicationsPage() {
           ))}
         </RecordList>
       )}
+      </div>
     </DashboardShell>
   );
 }

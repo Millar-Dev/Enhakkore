@@ -5,6 +5,7 @@ import { CardSkeleton, Skeleton } from '@/components/ds/Feedback';
 export default function Loading() {
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <div aria-busy="true" aria-label="Loading">
         <Skeleton className="h-[min(31rem,74svh)] w-full" rounded="sm" />
         <div className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)] py-8">
@@ -14,6 +15,7 @@ export default function Loading() {
             {[0, 1, 2].map((index) => <CardSkeleton key={index} />)}
           </div>
         </div>
+      </div>
       </div>
     </PublicShell>
   );

@@ -47,6 +47,7 @@ export default async function ImpactPage() {
 
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       {/* Hero: a real outreach photograph, WSC, and two clear actions. */}
       <section className="relative isolate overflow-hidden bg-[#15171f] text-white">
         <SmartImage src={featured?.heroImage ?? '/impact/mkuranga/cover.webp'} alt="" category="impact" priority sizes="100vw" className="object-[center_35%]" />
@@ -197,6 +198,7 @@ export default async function ImpactPage() {
             </div>
           </div>
         </section>
+      </div>
       </div>
     </PublicShell>
   );

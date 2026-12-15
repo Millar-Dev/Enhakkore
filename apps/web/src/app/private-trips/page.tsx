@@ -7,7 +7,9 @@ export const metadata: Metadata = { title: 'Private & custom trips', description
 export default function PrivateTripsPage() {
   return (
     <PublicShell>
+      <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <PrivateTripsClient />
+      </div>
     </PublicShell>
   );
 }
