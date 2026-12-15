@@ -693,7 +693,17 @@ groupChatsRouter.get(
     }
     const { info, historyUntil } = await loadConversation(conversation.id, req.auth!);
     const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
-    res.json({ items: rows.map((m) => ({ ...toMessage(m, info.organiserUserId), author: { ...author(m.author), isOrganizer: m.author.id === info.organiserUserId } })) });
+    // Age safety: the same rule as the chat's message list. An organiser the viewer may not see by name
+    // (another age category, or the viewer inside the pause after a change) is the anonymous label, with no
+    // id, picture or organiser flag. The team, the organiser of a mixed-age event and same-category
+    // attendees see the name.
+    const vis = await chatVisibility(subject.subjectType, subject.subjectId, info, req.auth!.id);
+    res.json({
+      items: rows.map((m) => ({
+        ...toMessage(m, info.organiserUserId),
+        author: vis.shows(m.author) ? { ...author(m.author), isOrganizer: m.author.id === info.organiserUserId } : { ...ANONYMOUS_AUTHOR, isOrganizer: false },
+      })),
+    });
   }),
 );
 
