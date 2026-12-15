@@ -7,8 +7,10 @@ import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native'
 import { api } from '@/core/api';
 import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, Screen, Text, useTheme } from '@/ui';
+import { Button, Card, Screen, Text, useTheme, useToast } from '@/ui';
+import { StepUpCancelled } from '@enhakkore/shared';
 import { deviceKind, versionLabel } from './data';
+import { useStepUp } from './StepUpSheet';
 
 /**
  * Settings, as on the website's Settings page: privacy switches, blocked
@@ -19,6 +21,7 @@ export function SettingsScreen() {
   const t = useTheme();
   const { t: tr, i18n } = useTranslation();
   const client = useQueryClient();
+  const toast = useToast();
   const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
   const privacy = useQuery({ queryKey: ['settings', 'privacy'], queryFn: api.settings.privacy });
   const blocked = useQuery({ queryKey: ['settings', 'blocked'], queryFn: api.settings.blocked });
@@ -37,14 +40,20 @@ export function SettingsScreen() {
     },
   });
 
-  const run = async (action: () => Promise<unknown>, refresh: string) => {
+  const run = async (action: () => Promise<unknown>, refresh: string, done?: string) => {
     try {
       await action();
       void client.invalidateQueries({ queryKey: ['settings', refresh] });
+      if (done) toast.show({ message: done, tone: 'success', testID: 'settings-toast' });
     } catch (error) {
-      Alert.alert(tr('settings.title'), errorMessage(error));
+      // Closing the "confirm it's you" sheet is not an error.
+      if (!(error instanceof StepUpCancelled)) Alert.alert(tr('settings.title'), errorMessage(error));
     }
   };
+  // Signing other devices out needs a recent sign-in: the sheet asks for the password when the server says so.
+  const { withStepUp, sheet: stepUpSheet } = useStepUp();
+  const signOut = (id: string) =>
+    run(() => withStepUp((headers) => api.settings.signOutDevice(id, headers)), 'devices', tr(id === 'others' ? 'settings.signedOutOthers' : 'settings.signedOutOne'));
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/me'));
   const switchRow = (key: keyof PrivacySwitches) => (
@@ -108,11 +117,11 @@ export function SettingsScreen() {
                 <Text weight="semibold">{`${tr(`settings.device.${deviceKind(d.userAgent)}`)}${d.current ? ` · ${tr('settings.thisDevice')}` : ''}`}</Text>
                 <Text variant="caption" tone="muted">{tr('settings.lastActive', { when: new Date(d.lastSeenAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}</Text>
               </View>
-              {!d.current ? <Button label={tr('settings.signOutDevice')} variant="ghost" full={false} onPress={() => void run(() => api.settings.signOutDevice(d.id), 'devices')} /> : null}
+              {!d.current ? <Button label={tr('settings.signOutDevice')} variant="ghost" full={false} onPress={() => void signOut(d.id)} /> : null}
             </View>
           ))
         )}
-        {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="secondary" onPress={() => void run(() => api.settings.signOutDevice('others'), 'devices')} /> : null}
+        {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="secondary" onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
       </Card>
 
       <Card>
@@ -125,6 +134,7 @@ export function SettingsScreen() {
       <Text variant="caption" tone="muted" style={{ textAlign: 'center' }} testID="settings-version">
         {versionLabel(tr, APP_VERSION, APP_BUILD)}
       </Text>
+      {stepUpSheet}
     </Screen>
   );
 }

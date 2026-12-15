@@ -15,6 +15,7 @@ import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
+import { StepUpSheetHost } from '@/components/ui/StepUpSheet';
 import './globals.css';
 
 /** Champagne Night type: Manrope for the interface, Instrument Serif for titles. */
@@ -90,6 +91,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {children}
         </SessionProvider>
         <AskSheetHost />
+        <StepUpSheetHost />
       </body>
     </html>
   );

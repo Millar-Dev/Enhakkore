@@ -7,7 +7,8 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AppSettingsCard } from '@/components/native/AppSettingsCard';
-import { APP_LANGUAGES, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
+import { withStepUp } from '@/components/ui/StepUpSheet';
+import { APP_LANGUAGES, StepUpCancelled, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
 
 function PrivacySwitches() {
   const [state, setState] = useState<{ readReceipts: boolean; friendLocation: boolean } | null>(null);
@@ -67,6 +68,19 @@ function DevicesSection() {
   useEffect(() => {
     void load();
   }, []);
+  const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // Signing other devices out needs a recent sign-in: the sheet asks for the password if the server says so.
+  const signOut = async (id: string) => {
+    setNote(null);
+    try {
+      await withStepUp((headers) => api.post(`/me/sessions/${encodeURIComponent(id)}/revoke`, {}, { headers }));
+      setRows((list) => list?.filter((row) => row.current || (id !== 'others' && row.id !== id)) ?? null);
+      setNote({ tone: 'ok', text: id === 'others' ? 'Other devices are signed out.' : 'That device is signed out.' });
+    } catch (caught) {
+      if (!(caught instanceof StepUpCancelled)) setNote({ tone: 'error', text: caught instanceof ApiError ? caught.message : 'That did not work. Try again.' });
+    }
+    void load();
+  };
   const device = (agent: string | null) => (!agent ? 'Unknown device' : /iphone|ipad/i.test(agent) ? 'iPhone / iPad' : /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : /mac/i.test(agent) ? 'Mac' : 'Browser');
   return (
     <section className="rounded-2xl border border-line bg-white p-5">
@@ -75,11 +89,12 @@ function DevicesSection() {
         {rows === null ? <li className="text-ink-muted">Loading…</li> : rows.map((row) => (
           <li key={row.id} className="flex items-center justify-between gap-2 rounded-lg bg-sand px-3 py-2">
             <span>{device(row.userAgent)}{row.current ? ' · this device' : ''}<span className="block text-xs text-ink-muted">Last active {new Date(row.lastSeenAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></span>
-            {!row.current && <button type="button" className="inline-flex min-h-10 items-center px-2 font-semibold text-danger underline" onClick={async () => { await api.post(`/me/sessions/${row.id}/revoke`); void load(); }}>Sign out</button>}
+            {!row.current && <button type="button" className="inline-flex min-h-10 items-center px-2 font-semibold text-danger underline" onClick={() => void signOut(row.id)}>Sign out</button>}
           </li>
         ))}
       </ul>
-      {rows && rows.length > 1 && <button type="button" onClick={async () => { await api.post('/me/sessions/others/revoke'); void load(); }} className="mt-3 h-10 rounded-full border border-line px-4 text-sm font-semibold">Sign out all other devices</button>}
+      {rows && rows.length > 1 && <button type="button" onClick={() => void signOut('others')} className="mt-3 h-10 rounded-full border border-line px-4 text-sm font-semibold">Sign out all other devices</button>}
+      {note && <p role="status" className={`mt-2 text-sm ${note.tone === 'ok' ? 'text-safari-700' : 'text-danger'}`}>{note.text}</p>}
     </section>
   );
 }

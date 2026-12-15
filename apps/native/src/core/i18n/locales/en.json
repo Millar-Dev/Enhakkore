@@ -985,7 +985,17 @@
     "changePassword": "Change password",
     "policies": "Policies & terms",
     "version": "Enhakkore {{version}}",
-    "versionBuild": "Enhakkore {{version}} · build {{build}}"
+    "versionBuild": "Enhakkore {{version}} · build {{build}}",
+    "signedOutOne": "That device is signed out.",
+    "signedOutOthers": "Other devices are signed out.",
+    "stepUp": {
+      "title": "Confirm it's you",
+      "body": "For your security, enter your password to continue. You won't be asked again for 10 minutes.",
+      "bodyCode": "Enter your password and the 6-digit code from your authenticator app.",
+      "password": "Password",
+      "code": "6-digit code",
+      "confirm": "Confirm"
+    }
   },
   "legal": {
     "title": "Policy Centre",

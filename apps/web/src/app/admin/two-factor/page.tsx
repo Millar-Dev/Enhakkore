@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
+import { withStepUp } from '@/components/ui/StepUpSheet';
+import { StepUpCancelled } from '@enhakkore/shared';
 
 /** Two-factor sign-in for the signed-in team member, with any authenticator app. */
 export default function TwoFactorPage() {
@@ -13,7 +15,11 @@ export default function TwoFactorPage() {
   useEffect(() => {
     void load();
   }, []);
-  const fail = (caught: unknown) => setMessage({ tone: 'error', text: caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'That did not work.' });
+  const fail = (caught: unknown) => {
+    // Closing the "confirm it's you" sheet is not an error.
+    if (caught instanceof StepUpCancelled) return;
+    setMessage({ tone: 'error', text: caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'That did not work.' });
+  };
 
   return (
     <AdminShell title="Two-factor sign-in">
@@ -50,9 +56,12 @@ export default function TwoFactorPage() {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
               try {
-                await api.post('/auth/2fa/enable', { code: String(form.get('code')) });
+                // Turning it on needs a recent sign-in (the sheet asks for the password if not) and signs other devices out.
+                const code = String(form.get('code'));
+                const result = await withStepUp((headers) => api.post<{ enabled: true; signedOutOthers?: number }>('/auth/2fa/enable', { code }, { headers }));
                 setSetup(null);
-                setMessage({ tone: 'ok', text: 'Two-factor sign-in is on. You will be asked for a code each time you sign in.' });
+                const others = result.signedOutOthers ?? 0;
+                setMessage({ tone: 'ok', text: `Two-factor sign-in is on. You will be asked for a code each time you sign in.${others > 0 ? ` Your other ${others === 1 ? 'device was' : `${others} devices were`} signed out.` : ''}` });
                 await load();
               } catch (caught) {
                 fail(caught);
@@ -67,14 +76,15 @@ export default function TwoFactorPage() {
             <ol start={2} className="list-decimal space-y-1 pl-5 text-sm text-ink-soft"><li>Enter the 6-digit code the app shows:</li></ol>
             <input name="code" inputMode="numeric" required className="field" placeholder="123456" autoComplete="one-time-code" />
             <button className={btn.primary}>Turn on</button>
-            <p className="text-xs text-ink-muted">Keep the key somewhere safe. If you lose your phone, the owner can reset your access from Staff & roles.</p>
+            <p className="text-xs text-ink-muted">Keep the key somewhere safe. If you lose your phone, the owner can reset your access from Staff & roles. Turning it on signs you out on your other devices.</p>
           </form>
         ) : (
           <button
             className={`${btn.primary} mt-5`}
             onClick={async () => {
               try {
-                setSetup(await api.post<{ secret: string; otpauthUrl: string }>('/auth/2fa/setup', {}));
+                setMessage(null);
+                setSetup(await withStepUp((headers) => api.post<{ secret: string; otpauthUrl: string }>('/auth/2fa/setup', {}, { headers })));
               } catch (caught) {
                 fail(caught);
               }

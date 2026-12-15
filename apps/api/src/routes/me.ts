@@ -12,7 +12,8 @@ import { isPrivateIp } from '../lib/urlGuard';
 import net from 'node:net';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { requireAuth } from '../middleware/auth';
+import { assertRecentAuth, requireAuth } from '../middleware/auth';
+import { sendSecurityNotice } from '../services/securityNotices';
 import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
@@ -546,15 +547,29 @@ meRouter.get(
   }),
 );
 
+/**
+ * Signs devices out: `others` (every session but this one), or one session by id.
+ * Signing out THIS device is always allowed. Signing out any other device needs
+ * step-up (A6: a full sign-in in the last 10 minutes or an X-Reauth token), so a
+ * stolen or renewed session cannot sign the holder out everywhere. Only the
+ * caller's own sessions are ever touched. The holder is told when another
+ * device was signed out.
+ */
 meRouter.post(
   '/sessions/:id/revoke',
   route(async (req, res) => {
     const others = req.params.id === 'others';
-    await prisma.session.updateMany({
+    const current = !others && req.params.id === req.auth!.sessionId;
+    if (!current) await assertRecentAuth(req);
+    const result = await prisma.session.updateMany({
       where: { userId: req.auth!.id, revokedAt: null, ...(others ? { id: { not: req.auth!.sessionId } } : { id: req.params.id }) },
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
     await revalidateUserSockets(req.auth!.id);
+    if (!current && result.count > 0) {
+      await audit(req, { action: 'security', entityType: 'users', entityId: req.auth!.id, summary: `Signed out ${result.count} other device${result.count === 1 ? '' : 's'}`, sensitive: true });
+      await sendSecurityNotice(req.auth!.id, 'others_signed_out', result.count);
+    }
     res.json({ ok: true });
   }),
 );
