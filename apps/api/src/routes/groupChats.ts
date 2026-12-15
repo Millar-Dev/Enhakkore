@@ -167,7 +167,11 @@ async function accessOf(subjectType: Subject, subjectId: string, viewer: AuthUse
     const accepted = await prisma.gameInviteResponse.findUnique({ where: { inviteId_userId: { inviteId: subjectId, userId: viewer.id } } });
     const conversation = invite.conversationId ? await prisma.conversation.findUnique({ where: { id: invite.conversationId }, select: { expiresAt: true } }) : null;
     const open = !conversation?.expiresAt || conversation.expiresAt.getTime() > Date.now();
-    return { title: `${invite.game} · temporary chat`, href: `/gaming/invites/${invite.id}`, enabled: open && invite.status !== 'CANCELLED', isMember: accepted?.status === 'ACCEPTED', isOrganiser: invite.requesterId === viewer.id, isStaff, organiserUserId: invite.requesterId, category: 'GAMING_TEMP', gaming: true, game: invite.game };
+    // A small private chat: host and guests take part only while the age rule holds between them now
+    // (inviteParticipantAllowed), so a seat left after a change of category is never re-opened by reading it.
+    const participant = accepted?.status === 'ACCEPTED' || invite.requesterId === viewer.id;
+    const allowed = participant && (await inviteParticipantAllowed(invite, viewer.id));
+    return { title: `${invite.game} · temporary chat`, href: `/gaming/invites/${invite.id}`, enabled: open && invite.status !== 'CANCELLED', isMember: allowed && accepted?.status === 'ACCEPTED', isOrganiser: allowed && invite.requesterId === viewer.id, isStaff, organiserUserId: invite.requesterId, category: 'GAMING_TEMP', gaming: true, game: invite.game };
   }
   if (subjectType === 'GAME_MATCH') {
     return matchAccess(subjectId, viewer, isStaff);
@@ -254,6 +258,29 @@ async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean):
   return { title: `${name(match.homeGuildId)} vs ${name(match.awayGuildId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: open && (match.roster.length > 0 || canRun), isOrganiser: canRun, isStaff, organiserUserId: null, category: 'COMPETITION', gaming: true, game: match.game.name };
 }
 
+/**
+ * A gaming invitation chat (GAME_INVITE) is a small private chat between its host and the guests who
+ * accepted, all in the host's age category when they joined (accepting checks it). Like a Match Finder
+ * chat it follows the age rule live, on every access (REST and the live channel):
+ *  - nobody whose own category changed since the invitation was made takes part any more, whether by an
+ *    approved correction (ageCategoryChangedAt after it) or a 16th birthday (their category then and now
+ *    differ), host included: the chat stays read-only history for them;
+ *  - and the viewer must still be allowed to interact privately with the host now (for a guest this is
+ *    also the single-category check in access()).
+ * Without this the host, counted as organiser, was re-admitted by the next read after
+ * leaveCrossCategoryChats marked their seat left, and a host's 16th birthday kept them in a chat with
+ * under-16 guests. A guest who crosses never shuts the host or the other guests out.
+ */
+async function inviteParticipantAllowed(invite: { requesterId: string; createdAt: Date }, viewerId: string) {
+  const users = await prisma.user.findMany({ where: { id: { in: [viewerId, invite.requesterId] } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const me = users.find((u) => u.id === viewerId);
+  const host = users.find((u) => u.id === invite.requesterId);
+  if (!me || !host) return false;
+  const changedSince = !!me.ageCategoryChangedAt && me.ageCategoryChangedAt.getTime() > invite.createdAt.getTime();
+  if (changedSince || ageGroup(me.dateOfBirth, invite.createdAt) !== ageGroup(me.dateOfBirth)) return false;
+  return canPrivatelyInteract(ageGroup(me.dateOfBirth), ageGroup(host.dateOfBirth));
+}
+
 /** Subjects whose chat has the organiser roles of this file (activities and events): appointed moderators, removal and timed mutes. */
 const MANAGED: Subject[] = ['ACTIVITY', 'EVENT', 'GATHERING'];
 
@@ -291,8 +318,8 @@ async function loadConversation(id: string, viewer: AuthUser) {
   const canPost = (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted && !info.readOnly;
   // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
   // Someone who left and has a place again (re-joined, re-registered) is back in from now.
-  // `allowed` is worked out live above (for a Match Finder chat that includes the age rule between the two
-  // players), so a cleared leftAt always means access was genuinely regained, never a stale seat re-opened.
+  // `allowed` is worked out live above (for a Match Finder or gaming invitation chat that includes the age
+  // rule between the participants), so a cleared leftAt always means access was genuinely regained, never a stale seat re-opened.
   await prisma.conversationMember
     .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: membership?.leftAt ? { leftAt: null } : {} })
     .catch(() => undefined);
@@ -390,7 +417,7 @@ groupChatsRouter.get(
     const visible = subjects.filter((subject) => {
       const info = infos.get(key(subject));
       // A Match Finder chat the player no longer has a place in (age rule) is not live: at most read-only history below.
-      if (info && subject.subjectType === 'GAME_MATCH' && !info.isMember && !info.isStaff && !info.isOrganiser) { seen.delete(key(subject)); return false; }
+      if (info && (subject.subjectType === 'GAME_MATCH' || subject.subjectType === 'GAME_INVITE') && !info.isMember && !info.isStaff && !info.isOrganiser) { seen.delete(key(subject)); return false; }
       return !!info && !(only && info.category !== only && !(only === 'GAMING' && info.gaming));
     });
     const bySubject = new Map<string, { id: string }>();
