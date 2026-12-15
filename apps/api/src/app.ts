@@ -27,6 +27,10 @@ export function createApp() {
     cors({
       origin: env.corsOrigins,
       credentials: true,
+      // Browsers may reuse a preflight answer for 10 minutes. The website sends
+      // X-Time-Zone on every call, which would otherwise add a preflight
+      // round trip to each anonymous read.
+      maxAge: 600,
     }),
   );
   // Gzip responses: listing pages send large JSON, and most visitors are on mobile data.

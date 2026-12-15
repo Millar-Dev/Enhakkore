@@ -7,6 +7,8 @@
  * token — swapping to cookie sessions later is a change in this file alone.
  */
 
+import { TIME_ZONE_HEADER, deviceTimeZone } from '@enhakkore/shared';
+
 /**
  * Accepts the API host with or without the `/api` suffix and with or without a
  * trailing slash — `https://x.onrender.com`, `…/`, `…/api` all work. That is
@@ -74,12 +76,16 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { body, revalidate, token: explicitToken, headers, ...rest } = options;
   const token = explicitToken !== undefined ? explicitToken : getToken();
+  // The browser's zone, so the API can read "today" and times in it. Never on
+  // the server (it would send the server's zone, and break shared caching).
+  const timeZone = typeof window !== 'undefined' ? deviceTimeZone() : null;
 
   const response = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(timeZone ? { [TIME_ZONE_HEADER]: timeZone } : {}),
       ...(headers ?? {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),

@@ -8,6 +8,7 @@ import { setLanguage } from '@/core/settings/language';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
+import { TimeZoneSetting } from '@/features/timeZone/TimeZoneSetting';
 import { menuFor, useUnreadCounts, type MenuItem } from './data';
 import { MenuRow } from './MenuRow';
 
@@ -124,6 +125,7 @@ export function AccountScreen() {
           {t('me.appearance')}
         </Text>
       </Card>
+      <TimeZoneSetting />
       <Button label={t('me.signOut')} variant="danger" onPress={confirmSignOut} />
       <Text variant="caption" tone="faint" center>
         {t('me.privacy')}

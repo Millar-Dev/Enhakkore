@@ -189,6 +189,21 @@
         "label": "Muulize Nia",
         "body": "Msaidizi wa Enhakkore: tafuta shughuli, matukio na vikundi, au mahali vitu vilipo kwenye akaunti yako"
       }
+    },
+    "timeZone": {
+      "title": "Saa za eneo",
+      "automatic": "Otomatiki",
+      "automaticDetected": "Otomatiki (imetambuliwa: {{zone}})",
+      "automaticBody": "Inafuata simu hii. Hubadilika yenyewe unaposafiri.",
+      "chosenBody": "Muda unaonyeshwa kwa saa za eneo hili kwenye kila kifaa unachotumia.",
+      "change": "Badilisha saa za eneo",
+      "search": "Tafuta mji, nchi au UTC+3",
+      "noResults": "Hakuna saa za eneo zinazolingana na “{{query}}”.",
+      "saved": "Saa za eneo zimehifadhiwa: {{zone}}",
+      "savedAutomatic": "Saa za eneo zimewekwa otomatiki",
+      "failed": "Imeshindikana kuhifadhi saa za eneo. Chaguo lako la awali limerudishwa.",
+      "now": "Sasa {{time}}",
+      "note": "Muda wa matukio unaonyeshwa kwa saa za mahali yanapofanyika, pamoja na saa zako kando yake."
     }
   },
   "update": {

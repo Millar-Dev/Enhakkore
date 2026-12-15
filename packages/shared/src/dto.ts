@@ -47,6 +47,8 @@ export interface PublicUser {
   nearbyMode?: string;
   /** Preferred interface language; "en" unless the member chose another. */
   locale?: string;
+  /** Preferred IANA time zone. Null: automatic (follow the device). Only sent to the member themselves. */
+  timeZone?: string | null;
   notificationPrefs?: { off?: string[]; quietStart?: string | null; quietEnd?: string | null; channels?: { push?: boolean; email?: boolean; whatsapp?: boolean } };
   /** Experience sections this member is approved to organise. */
   organiserSections?: string[];

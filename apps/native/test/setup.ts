@@ -16,7 +16,7 @@ jest.mock('expo-secure-store', () => {
   };
 });
 jest.mock('react-native-mmkv', () => ({ createMMKV: jest.fn() }));
-jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }] }));
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'en' }], getCalendars: jest.fn(() => [{ timeZone: 'Africa/Dar_es_Salaam' }]) }));
 jest.mock('expo-network', () => ({ useNetworkState: () => ({ isConnected: true, isInternetReachable: true }), addNetworkStateListener: () => ({ remove: () => undefined }) }));
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('expo-image', () => {

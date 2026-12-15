@@ -119,3 +119,33 @@ test('slow responses time out', async () => {
   const client = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens(), fetchImpl: impl, timeoutMs: 30 });
   await assert.rejects(client.get('/health'), (e: unknown) => e instanceof ApiError && e.code === 'timeout');
 });
+
+test('sends the device time zone as X-Time-Zone when given, and never breaks a request over it', async () => {
+  const { impl, calls } = fakeFetch(() => ({ status: 200, body: {} }));
+  let zone: string | null | undefined = 'Europe/London';
+  let throwIt = false;
+  const client = createClient({
+    baseUrl: 'https://x.test',
+    tokens: memoryTokens(),
+    fetchImpl: impl,
+    timeZone: () => {
+      if (throwIt) throw new Error('no Intl');
+      return zone;
+    },
+  });
+  await client.get('/public/time-zone');
+  assert.equal((calls[0].init.headers as Record<string, string>)['X-Time-Zone'], 'Europe/London');
+  zone = null;
+  await client.get('/public/time-zone');
+  assert.equal((calls[1].init.headers as Record<string, string>)['X-Time-Zone'], undefined);
+  zone = 'Bad Value\r\nX-Evil: 1';
+  await client.get('/public/time-zone');
+  assert.equal((calls[2].init.headers as Record<string, string>)['X-Time-Zone'], undefined);
+  throwIt = true;
+  await client.get('/public/time-zone');
+  assert.equal((calls[3].init.headers as Record<string, string>)['X-Time-Zone'], undefined);
+  // Without the option nothing is sent.
+  const plain = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens(), fetchImpl: impl });
+  await plain.get('/x');
+  assert.equal((calls[4].init.headers as Record<string, string>)['X-Time-Zone'], undefined);
+});

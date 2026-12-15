@@ -189,6 +189,21 @@
         "label": "Ask Nia",
         "body": "Enhakkore's assistant: find activities, events and groups, or where things are in your account"
       }
+    },
+    "timeZone": {
+      "title": "Time zone",
+      "automatic": "Automatic",
+      "automaticDetected": "Automatic (detected: {{zone}})",
+      "automaticBody": "Follows this phone. Changes by itself when you travel.",
+      "chosenBody": "Times are shown in this zone on every device you use.",
+      "change": "Change time zone",
+      "search": "Search city, country or UTC+3",
+      "noResults": "No time zone matches “{{query}}”.",
+      "saved": "Time zone saved: {{zone}}",
+      "savedAutomatic": "Time zone set to automatic",
+      "failed": "Could not save your time zone. Your previous choice is back.",
+      "now": "Now {{time}}",
+      "note": "Event times are shown in the place where they happen, with your own time beside them."
     }
   },
   "update": {

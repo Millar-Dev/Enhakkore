@@ -740,7 +740,7 @@ export interface NotificationPage {
 
 /** What a member can change about themselves from the app. */
 export type ProfilePatch = Partial<
-  Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale' | 'headline' | 'username'> & {
+  Pick<PublicUser, 'name' | 'country' | 'city' | 'bio' | 'interests' | 'locale' | 'headline' | 'username' | 'timeZone'> & {
     profileVisibility: 'MEMBERS' | 'HIDDEN';
     /** YYYY-MM-DD. Members can change it themselves; never shown to others. */
     dateOfBirth: string;

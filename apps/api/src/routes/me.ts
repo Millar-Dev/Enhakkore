@@ -4,7 +4,7 @@ import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
 import { publicVapidKey, sendPush } from '../services/push';
-import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage } from '@enhakkore/shared';
+import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage, parseTimeZone } from '@enhakkore/shared';
 import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
@@ -42,6 +42,14 @@ const profileSchema = z.object({
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   /** Preferred language (A3). Must be one Enhakkore offers; English is the default. */
   locale: z.string().trim().refine(isSupportedLanguage, 'That language is not available yet.').optional(),
+  /** Preferred IANA time zone ("Europe/London"); null returns to automatic (follow the device). */
+  timeZone: z
+    .string()
+    .max(64)
+    .nullable()
+    .optional()
+    .refine((value) => value === null || value === undefined || parseTimeZone(value) !== null, 'Choose a time zone from the list.')
+    .transform((value) => (value ? parseTimeZone(value) : value)),
 });
 
 /** Is this username free? */
@@ -139,6 +147,7 @@ meRouter.patch(
         ...(input.coverImage !== undefined ? { coverImage: input.coverImage || null } : {}),
         ...(input.profileFields ? { profileFields: JSON.stringify(input.profileFields) } : {}),
         ...(input.locale ? { locale: input.locale } : {}),
+        ...(input.timeZone !== undefined ? { timeZone: input.timeZone } : {}),
       },
       include: { organizer: { select: { id: true } } },
     });

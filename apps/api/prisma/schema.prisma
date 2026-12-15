@@ -37,6 +37,8 @@ model User {
   notificationPrefs String    @default("{}")
   /// Preferred interface language (BCP 47 code, e.g. "en", "sw"). Null means English, the default.
   locale            String?
+  /// Preferred IANA time zone (e.g. "Europe/London"). Null means automatic: follow the device.
+  timeZone          String?
   email             String    @unique
   passwordHash      String
   name              String

@@ -22,6 +22,12 @@ export interface ClientOptions {
   clientName?: string;
   /** Sent as `Accept-Language`. */
   language?: () => string | undefined;
+  /**
+   * The device's IANA time zone ("Europe/London"), sent as `X-Time-Zone` on
+   * every request. The API validates it and ignores anything that is not a
+   * real zone; a saved account zone takes precedence on the server.
+   */
+  timeZone?: () => string | null | undefined;
   timeoutMs?: number;
   fetchImpl?: typeof fetch;
 }
@@ -93,6 +99,13 @@ export function createClient(options: ClientOptions): ApiClient {
     if (options.clientName) headers['X-Client'] = options.clientName;
     const language = options.language?.();
     if (language) headers['Accept-Language'] = language;
+    let timeZone: string | null | undefined;
+    try {
+      timeZone = options.timeZone?.();
+    } catch {
+      timeZone = undefined; // never let zone detection break a request
+    }
+    if (timeZone && /^[A-Za-z0-9_+/-]{1,64}$/.test(timeZone)) headers['X-Time-Zone'] = timeZone;
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? defaultTimeout);

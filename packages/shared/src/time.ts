@@ -270,6 +270,19 @@ function normalizeTimeZone(candidate: unknown): string | null {
   return zone === zone.toLowerCase() ? resolved : zone;
 }
 
+/** Header clients send with the device's zone ("Europe/London"). Read with parseTimeZone; never trusted blindly. */
+export const TIME_ZONE_HEADER = 'X-Time-Zone';
+
+/**
+ * Strict check for a zone a client sent: the normalised IANA name, or null
+ * when it is not one (raw offsets, abbreviations, unknown or oversized
+ * values). Use this to validate member input; resolveTimeZone adds the
+ * fallback chain on top.
+ */
+export function parseTimeZone(candidate: unknown): string | null {
+  return normalizeTimeZone(candidate);
+}
+
 /**
  * The first usable IANA zone among `candidates`, in order, falling back to
  * DEFAULT_TIMEZONE (Africa/Dar_es_Salaam) when none is usable. Typical chain:
@@ -724,3 +737,155 @@ export const TIME_ZONES: ReadonlyArray<TimeZoneOption> = [
 
   { id: 'UTC', label: 'Coordinated Universal Time (UTC)', region: 'UTC' },
 ];
+
+/* --------------------------- zone picker helpers --------------------------- */
+
+/** The list entry for a zone (any letter case), if it is in TIME_ZONES. */
+export function findTimeZone(id: string | null | undefined): TimeZoneOption | undefined {
+  if (!id) return undefined;
+  const listed = listedZone(id);
+  return listed ? TIME_ZONES.find((option) => option.id === listed) : undefined;
+}
+
+/** "Dar es Salaam, Tanzania" for a listed zone; otherwise the identifier made readable ("America/Argentina/Cordoba" → "Cordoba (America/Argentina)"). */
+export function timeZoneDisplayName(id: string): string {
+  const listed = findTimeZone(id);
+  if (listed) return listed.label;
+  const parts = id.split('/');
+  const city = (parts.pop() ?? id).replace(/_/g, ' ');
+  return parts.length ? `${city} (${parts.join('/').replace(/_/g, ' ')})` : city;
+}
+
+/** The zone's current offset as "UTC+3", "UTC−4:30", "UTC" — independent of locale data. */
+export function utcOffsetLabel(zone: string, at: Date = new Date()): string {
+  const minutes = Math.round(offsetMs(at.getTime(), resolveTimeZone(zone)) / 60_000);
+  if (minutes === 0) return 'UTC';
+  const sign = minutes > 0 ? '+' : '−';
+  const abs = Math.abs(minutes);
+  const h = Math.floor(abs / 60);
+  const m = abs % 60;
+  return `UTC${sign}${h}${m ? `:${String(m).padStart(2, '0')}` : ''}`;
+}
+
+function fold(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[_/,()−-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Picker search shared by the website and the app, so both find the same
+ * zones: every word must match the label, the identifier or the current
+ * offset ("london", "tanzania", "new york", "utc+9", "kyiv", "sao paulo").
+ * Labels that start with the query come first; otherwise the list order
+ * (East Africa first) is kept. An empty query returns the whole list.
+ */
+export function searchTimeZones(
+  queryText: string,
+  list: ReadonlyArray<TimeZoneOption> = TIME_ZONES,
+  at: Date = new Date(),
+): TimeZoneOption[] {
+  const raw = String(queryText ?? '')
+    .toLowerCase()
+    .replace(/\bgmt\b/g, 'utc')
+    .replace(/utc\s*([+\-\u2212])\s*(\d{1,2})(?::?(\d{2}))?/g, (_m, sign: string, h: string, m?: string) => ` utc${sign === '+' ? '+' : '\u2212'}${Number(h)}${m && m !== '00' ? `:${m}` : ''} `);
+  const words = raw
+    .split(/\s+/)
+    .flatMap((word) => (/^utc[+\u2212]/.test(word) ? [word] : fold(word).split(' ')))
+    .filter(Boolean);
+  if (!words.length) return [...list];
+  const q = fold(queryText ?? '');
+  const scored: Array<{ option: TimeZoneOption; index: number; starts: boolean }> = [];
+  list.forEach((option, index) => {
+    const offset = utcOffsetLabel(option.id, at).toLowerCase();
+    const tokens = `${fold(option.label)} ${fold(option.id)} ${option.region.toLowerCase()}`.split(' ');
+    const matches = words.every((word) =>
+      word.startsWith('utc') ? offset === word || (word === 'utc' && tokens.includes('utc')) : tokens.some((token) => token.startsWith(word)),
+    );
+    if (matches) scored.push({ option, index, starts: !!q && fold(option.label).startsWith(q) });
+  });
+  return scored.sort((a, b) => Number(b.starts) - Number(a.starts) || a.index - b.index).map((item) => item.option);
+}
+
+/* ------------------------- picker rows (web + app) ------------------------ */
+
+/** One line of the time-zone picker (website and app use the same rows and order). */
+export interface TimeZoneRow {
+  key: string;
+  /** null: Automatic (follow the phone). */
+  id: string | null;
+  title: string;
+  /** The IANA identifier, or the detected zone for Automatic. */
+  subtitle: string;
+  /** "UTC+3", following daylight saving. */
+  offset: string;
+  /** Local time there right now, "14:05". */
+  time: string;
+  selected: boolean;
+}
+
+export interface TimeZoneRowsInput {
+  query: string;
+  /** The account's saved zone; null = Automatic. */
+  saved: string | null | undefined;
+  /** The device's zone (deviceTimeZone() on the web; expo-localization on the app). */
+  detected: string;
+  /** Translated "Automatic (detected: {{zone}})" already filled in. */
+  automaticTitle: string;
+  now?: Date;
+}
+
+// One clock formatter per zone: the list has over 200 rows and re-renders every 30 seconds.
+const pickerClocks = new Map<string, Intl.DateTimeFormat>();
+function timeIn(zone: string, now: Date): string {
+  let clock = pickerClocks.get(zone);
+  if (!clock) {
+    try {
+      clock = new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    } catch {
+      return '';
+    }
+    pickerClocks.set(zone, clock);
+  }
+  return clock.format(now);
+}
+
+/**
+ * Rows for the picker: Automatic first (while not searching), then the saved
+ * zone if it is not in the static list (chosen elsewhere), then the list —
+ * filtered by the shared search so both platforms find the same zones.
+ */
+export function timeZonePickerRows({ query, saved, detected, automaticTitle, now = new Date() }: TimeZoneRowsInput): TimeZoneRow[] {
+  const savedZone = parseTimeZone(saved);
+  const rows: TimeZoneRow[] = [];
+  const searching = query.trim().length > 0;
+  if (!searching) {
+    rows.push({ key: 'automatic', id: null, title: automaticTitle, subtitle: detected, offset: utcOffsetLabel(detected, now), time: timeIn(detected, now), selected: !savedZone });
+    if (savedZone && !TIME_ZONES.some((option) => option.id === savedZone)) {
+      rows.push(zoneRow(savedZone, timeZoneDisplayName(savedZone), true, now));
+    }
+  }
+  for (const option of searchTimeZones(query, TIME_ZONES, now)) rows.push(zoneRow(option.id, option.label, option.id === savedZone, now));
+  return rows;
+}
+
+function zoneRow(id: string, title: string, selected: boolean, now: Date): TimeZoneRow {
+  return { key: id, id, title, subtitle: id.replace(/_/g, ' '), offset: utcOffsetLabel(id, now), time: timeIn(id, now), selected };
+}
+
+/** What the settings card shows for the current setting. */
+export function timeZoneSummary(saved: string | null | undefined, detected: string, now: Date = new Date()) {
+  const savedZone = parseTimeZone(saved);
+  const zone = savedZone ?? detected;
+  return {
+    automatic: !savedZone,
+    zone,
+    name: timeZoneDisplayName(zone),
+    offset: utcOffsetLabel(zone, now),
+    time: timeIn(zone, now),
+  };
+}

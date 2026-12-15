@@ -7,6 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AppSettingsCard } from '@/components/native/AppSettingsCard';
+import { TimeZoneSection } from '@/components/account/TimeZoneSection';
 import { APP_LANGUAGES, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
 
 function PrivacySwitches() {
@@ -162,6 +163,8 @@ export default function SettingsPage() {
         <AppSettingsCard />
 
         <LanguageSection />
+
+        <TimeZoneSection />
 
         <section className="rounded-2xl border border-line bg-white p-5">
           <h2 className="text-lg font-bold text-ink">Notifications</h2>
