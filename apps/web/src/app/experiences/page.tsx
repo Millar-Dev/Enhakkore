@@ -12,9 +12,8 @@ export const metadata: Metadata = {
 export default async function ExperiencesPage() {
   const { settings } = await getSite();
   return (
-    <PublicShell app footer={false}>
-      {/* No logos in this header (R41): the title is drawn over the page photo. */}
-      <div className="min-h-[70svh] bg-white">
+    <PublicShell footer={false}>
+      <div className="min-h-[70svh] bg-ds-surface">
         <Suspense><ExperiencesApp heroImage={settings.pages?.experiencesHeroImage} /></Suspense>
       </div>
     </PublicShell>

@@ -6,27 +6,31 @@ import { useEffect, useState } from 'react';
 import { readCache, writeCache } from '@/lib/cache';
 import { api } from '@/lib/api';
 import { Select } from '@/components/ui/Select';
+import { cx } from '@/components/ui';
 import { COUNTRY_KEY, flag, readCountry } from '@/components/explore/ExploreApp';
-import { HeroTop, pagePhoto, type HeroSlide } from '@/components/layout/HeroTop';
+import { readRecent } from '@/components/explore/BnbClient';
+import { pagePhoto } from '@/components/layout/HeroTop';
+import { Badge, Button, CardSkeleton, EmptyState, FeatureCard, PhotoCard, Rail, Section, SmartImage, DsIcon, type ImageCategory } from '@/components/ds';
 
 /**
- * Experiences: a curated showcase of places — restaurants, stays, venues and
+ * Experiences: discovery of places — restaurants, stays, venues and
  * attractions — with the places Enhakkore genuinely visited and its latest
- * videos. No booking, no maps; every label comes from the record itself.
+ * videos. No booking and no reservations; every label comes from the record
+ * itself, and a row only appears when real data fills it.
  */
 
 const SECTIONS = [
-  { key: 'FOOD', label: 'Restaurants & Cuisine', short: 'Restaurants', icon: '🍽️' },
-  { key: 'STAYS', label: 'Hotels & Stays', short: 'Hotels', icon: '🛏️' },
-  { key: 'VENUES', label: 'Venues & Spaces', short: 'Venues', icon: '🏛️' },
-  { key: 'ATTRACTIONS', label: 'Places & Attractions', short: 'Attractions', icon: '🗺️' },
+  { key: 'FOOD', label: 'Restaurants & Cuisine', short: 'Restaurants', cat: 'food' as ImageCategory },
+  { key: 'STAYS', label: 'Hotels & Stays', short: 'Hotels', cat: 'stay' as ImageCategory },
+  { key: 'VENUES', label: 'Venues & Spaces', short: 'Venues', cat: 'venue' as ImageCategory },
+  { key: 'ATTRACTIONS', label: 'Places & Attractions', short: 'Attractions', cat: 'attraction' as ImageCategory },
 ] as const;
 
-interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; visitedAt: string | null }
+interface PlaceCard { id: string; slug: string; name: string; summary: string | null; image: string | null; href: string; section?: string | null; category: string | null; where: string; sponsored: boolean; submittedByBusiness: boolean; verified?: boolean; visitedAt: string | null; isDemo?: boolean }
 interface VideoCard { url: string; title: string; poster: string | null; addedAt: string; place: { slug: string; name: string; href: string; where: string; sponsored: boolean } }
 interface Banner { key: string; stock?: { url: string; credit: string; source: string | null } | null; image: string | null; video: { url: string; poster: string | null; place: string; href: string } | null; credit: { name: string; href: string; where: string; visited: boolean; sponsored: boolean } | null }
 interface Showcase { country: string | null; sections: { key: string; count: number }[]; visits: PlaceCard[]; featured?: PlaceCard[]; banners?: Banner[]; videos: VideoCard[] }
-interface PlaceRow { id: string; slug: string; name: string; summary?: string | null; coverImage?: string | null; sponsored?: boolean; infoSource?: string; visitedAt?: string | null; area?: string | null; category?: { name: string } | null; city?: { name: string } | null; country?: { name: string } | null }
+interface PlaceRow { id: string; slug: string; name: string; summary?: string | null; coverImage?: string | null; sponsored?: boolean; infoSource?: string; visitedAt?: string | null; area?: string | null; isDemo?: boolean; category?: { name: string; section?: string | null } | null; city?: { name: string } | null; country?: { name: string } | null }
 interface Paged<T> { items: T[]; total: number; page: number; pageSize: number }
 
 const PAGE = 24;
@@ -34,12 +38,28 @@ const PAGE = 24;
 function toCard(p: PlaceRow): PlaceCard {
   return {
     id: p.id, slug: p.slug, name: p.name, summary: p.summary ?? null, image: p.coverImage ?? null, href: `/experiences/places/${p.slug}`,
-    category: p.category?.name ?? null, where: [p.area, p.city?.name, p.country?.name].filter(Boolean).join(', '),
-    sponsored: !!p.sponsored, submittedByBusiness: p.infoSource === 'BUSINESS_SUBMITTED', visitedAt: p.visitedAt ?? null,
+    section: p.category?.section ?? null, category: p.category?.name ?? null, where: [p.area, p.city?.name, p.country?.name].filter(Boolean).join(', '),
+    sponsored: !!p.sponsored, submittedByBusiness: p.infoSource === 'BUSINESS_SUBMITTED', verified: p.infoSource === 'VERIFIED', visitedAt: p.visitedAt ?? null, isDemo: !!p.isDemo,
   };
 }
 
 const ytThumb = (url: string) => { const m = /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/.exec(url); return m ? `https://i.ytimg.com/vi/${m[1]}/hqdefault.jpg` : null; };
+const catOf = (section?: string | null, category?: string | null): ImageCategory => SECTIONS.find((s) => s.key === section)?.cat ?? (/(restaurant|caf|bar|food)/i.test(category ?? '') ? 'food' : /(hotel|lodge|stay|villa|apartment|guest|hostel|resort)/i.test(category ?? '') ? 'stay' : /(venue|hall|rooftop|space)/i.test(category ?? '') ? 'venue' : 'attraction');
+
+/** A small public list, cached on this device and refreshed in the background. */
+function useCachedList(path: string | null) {
+  const [items, setItems] = useState<PlaceCard[]>([]);
+  useEffect(() => {
+    if (!path) { setItems([]); return; }
+    let live = true;
+    const key = `xp-places:${path}`;
+    const seen = readCache<Paged<PlaceRow>>(key);
+    setItems(seen ? seen.items.map(toCard) : []);
+    void api.get<Paged<PlaceRow>>(path).then((r) => { writeCache(key, r); if (live) setItems(r.items.map(toCard)); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [path]);
+  return items;
+}
 
 export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   const params = useSearchParams();
@@ -62,7 +82,10 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [search, setSearch] = useState(q);
+  const [recent, setRecent] = useState<PlaceCard[]>([]);
   useEffect(() => setSearch(q), [q]);
 
   const set = (patch: Record<string, string | null>) => {
@@ -96,190 +119,220 @@ export function ExperiencesApp({ heroImage }: { heroImage?: string | null }) {
       .then((r) => { writeCache(listKey, r); if (!live) return; setItems(r.items.map(toCard)); setTotal(r.total); })
       .catch(() => { if (live && !seenList) { setItems([]); setError('Could not load places. Check your connection and try again.'); } });
     return () => { live = false; };
-  }, [effectiveCountry, section, q]);
+  }, [effectiveCountry, section, q, attempt]);
+
+  // Places this browser opened recently (kept on this device only).
+  useEffect(() => {
+    setRecent(readRecent().filter((r) => !section || r.category?.section === section).slice(0, 10).map((r) => ({
+      id: r.id, slug: r.slug, name: r.name ?? '', summary: null, image: r.coverImage ?? null, href: `/experiences/places/${r.slug}`, section: r.category?.section ?? null,
+      category: r.category?.name ?? null, where: r.city?.name ?? '', sponsored: false, submittedByBusiness: r.infoSource === 'BUSINESS_SUBMITTED', visitedAt: null, isDemo: !!r.isDemo,
+    })));
+  }, [section]);
 
   const more = () => {
     const next = page + 1;
     const c: Record<string, string> = effectiveCountry ? { country: effectiveCountry } : {};
+    setLoadingMore(true);
     void api.get<Paged<PlaceRow>>(`/public/places?${new URLSearchParams({ ...c, ...(section ? { section } : {}), ...(q ? { q } : {}), pageSize: String(PAGE), page: String(next), sort: 'recent' })}`)
-      .then((r) => { setItems((cur) => [...(cur ?? []), ...r.items.map(toCard)]); setPage(next); }).catch(() => undefined);
+      .then((r) => { setItems((cur) => [...(cur ?? []), ...r.items.map(toCard)]); setPage(next); }).catch(() => undefined).finally(() => setLoadingMore(false));
   };
+
+  const browsing = !q;
+  const listBase = effectiveCountry === null ? null : new URLSearchParams({ ...(effectiveCountry ? { country: effectiveCountry } : {}), ...(section ? { section } : {}), pageSize: '10' }).toString();
+  // Only real flags and real engagement: hidden gems the team marked, and places people actually open and save.
+  const gems = useCachedList(browsing && listBase ? `/public/places?${listBase}&hiddenGem=true` : null);
+  const popular = useCachedList(browsing && listBase ? `/public/places?${listBase}&sort=trending` : null);
 
   const countryName = effectiveCountry ? countries.find((c) => c.code === effectiveCountry)?.name ?? effectiveCountry : 'All countries';
   const count = (key: string) => show?.sections.find((s) => s.key === key)?.count;
-  const allCount = show ? show.sections.reduce((n, s) => n + s.count, 0) : undefined;
-  const browsing = !section && !q;
-  const featuredIds = new Set((show?.featured ?? []).map((p) => p.id));
-  const recent = (show?.visits ?? []).filter((p) => !featuredIds.has(p.id));
-
   const current = SECTIONS.find((x) => x.key === section);
-  const slideOf = (key: string): HeroSlide | null => {
-    const b = show?.banners?.find((x) => x.key === key);
-    const src = b?.stock?.url ?? b?.image ?? b?.video?.poster ?? null;
-    if (!b || !src) return null;
-    const label = SECTIONS.find((x) => x.key === key)?.label ?? '';
-    return b.stock?.url === src
-      ? { src, alt: label, credit: b.stock.credit, creditHref: b.stock.source }
-      : { src, alt: label, credit: b.credit ? `Photo: ${b.credit.name}${b.credit.sponsored ? ' · Paid promotion' : ''}` : null };
-  };
-  const photo = pagePhoto('experiences', heroImage);
-  const categorySlides = SECTIONS.map((x) => slideOf(x.key)).filter((x): x is HeroSlide => !!x);
-  const chosen = section ? slideOf(section) : null;
-  const slides = (chosen ? [chosen, photo] : [photo, ...categorySlides]).slice(0, 3);
-  const place = effectiveCountry ? countryName : 'every country';
-  const videos = show?.videos ?? [];
-  const reel = [
-    ...videos.map((v) => ({ key: v.url, href: `${v.place.href}?tab=media`, image: v.poster || ytThumb(v.url), label: `${v.title} — ${v.place.name}`, video: true, sponsored: v.place.sponsored })),
-    ...recent.map((p) => ({ key: p.id, href: p.href, image: p.image, label: `${p.name}${p.where ? `, ${p.where}` : ''}`, video: false, sponsored: p.sponsored })),
-  ].slice(0, 12);
+  const inSection = (p: PlaceCard) => !section || p.section === section;
+  const featured = (show?.featured ?? []).filter(inSection);
+  const featuredIds = new Set(featured.map((p) => p.id));
+  const visits = (show?.visits ?? []).filter((p) => inSection(p) && !featuredIds.has(p.id));
+  const videos = (show?.videos ?? []);
+  const reel = videos.map((v) => ({ key: v.url, href: `${v.place.href}?tab=media`, image: v.poster || ytThumb(v.url), title: v.title, where: v.place.name, sponsored: v.place.sponsored }));
+  const banner = (key: string) => show?.banners?.find((b) => b.key === key);
+  const bannerSrc = (key: string) => { const b = banner(key); return b?.stock?.url ?? b?.image ?? b?.video?.poster ?? null; };
+  const credits = SECTIONS.map((x): { key: string; label: string; href: string | null } | null => {
+    const b = banner(x.key);
+    if (!b) return null;
+    if (b.stock?.url) return { key: x.key, label: b.stock.credit, href: b.stock.source };
+    if (b.image && b.credit) return { key: x.key, label: `${b.credit.name}${b.credit.sponsored ? ' (paid promotion)' : ''}`, href: b.credit.href };
+    return null;
+  }).filter((x): x is { key: string; label: string; href: string | null } => !!x && !!x.label);
   const toList = () => document.getElementById('all-places')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const intro = pagePhoto('experiences', heroImage);
+  const rail = 'w-[72%] shrink-0 snap-start sm:w-[40%] lg:w-auto';
 
   return (
-    <div className="pb-10" data-testid="experiences">
-      <HeroTop title="Experiences" slides={slides} lead={current ? `Discover ${current.short}` : 'Discover Experiences'} place={place} tagline="Eat · Stay · Gather · Explore" testId="xp-hero">
-        <label className="inline-block" aria-label="Country">
-          <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-9 max-w-[12rem] rounded-full border border-white/45 bg-white/15 pl-3 pr-8 text-[0.8rem] font-semibold text-white backdrop-blur">
-            <option value="">🌍 All countries</option>
-            {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
-          </Select>
-        </label>
-      </HeroTop>
-
-      <div className="relative z-10 mx-auto -mt-7 max-w-5xl px-4">
-        <form role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
+    <div className="pb-12 text-ds-ink" data-testid="experiences">
+      <header className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)] pt-3 md:pt-5">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="flex items-center gap-1 text-[0.75rem] font-medium text-ds-ink-muted"><DsIcon.location size={14} /><span className="truncate">{effectiveCountry === null ? '…' : effectiveCountry ? `In ${countryName}` : 'Every country'}</span></p>
+            <h1 className="text-[1.25rem] font-bold leading-tight tracking-[-0.01em] md:text-[1.5rem]">{current ? current.short : 'Experiences'}</h1>
+          </div>
+          <label className="shrink-0" aria-label="Country">
+            <Select value={effectiveCountry ?? ''} onChange={(e) => chooseCountry(e.target.value)} searchAt={1} data-testid="xp-country" className="h-10 max-w-[11rem] rounded-full border border-ds-line bg-ds-surface-raised pl-3 pr-8 text-[0.8125rem] font-semibold text-ds-ink">
+              <option value="">🌍 All countries</option>
+              {countries.map((c) => <option key={c.code} value={c.code}>{flag(c.code)} {c.name}</option>)}
+            </Select>
+          </label>
+        </div>
+        <form className="mt-3" role="search" onSubmit={(e) => { e.preventDefault(); set({ q: search.trim() || null }); }}>
           <label className="relative block">
             <span className="sr-only">Search places</span>
-            <svg className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-[#232838]" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions..." data-testid="xp-search" className="h-14 w-full rounded-full border border-[#f7f4ee] bg-white pl-14 pr-5 text-[0.95rem] text-[#111521] shadow-[0_12px_30px_-14px_rgba(7,9,15,0.35)] outline-none placeholder:text-[#5d6474] focus:border-[#d4b07a]" />
+            <DsIcon.search size={19} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ds-ink-muted" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} enterKeyHint="search" placeholder="Search restaurants, hotels, venues, attractions" data-testid="xp-search" className="h-12 w-full rounded-full border border-ds-line bg-ds-surface-raised pl-11 pr-4 text-[0.9375rem] text-ds-ink shadow-ds-1 outline-none transition-colors placeholder:text-ds-ink-muted focus:border-ds-primary" />
           </label>
         </form>
-      </div>
 
-      <div className="mx-auto max-w-5xl px-4">
-        <div className="mt-5 grid grid-cols-4 border-b border-[#f7f4ee]" role="tablist" aria-label="Categories">
+        {/* The four categories, each with its own photo (never a stock picture standing in for a listing). */}
+        <div className="mt-4 grid grid-cols-4 gap-2 md:gap-4" role="tablist" aria-label="Categories">
           {SECTIONS.map((x) => {
             const on = section === x.key;
+            const n = count(x.key);
             return (
-              <button key={x.key} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${x.key}`} onClick={() => set({ section: on ? null : x.key })} className="flex flex-col items-center gap-1.5 pb-3 pt-1">
-                <CategoryIcon kind={x.key} />
-                <span className="text-[0.92rem] font-bold text-[#111521]">{x.short}</span>
-                <span className={`mt-1 h-[3px] w-16 rounded-full ${on ? 'bg-[#d4b07a]' : 'bg-transparent'}`} aria-hidden />
+              <button key={x.key} type="button" role="tab" aria-selected={on} data-testid={`xp-chip-${x.key}`} onClick={() => set({ section: on ? null : x.key })} className="group text-left focus-visible:outline-none">
+                <span className={cx('relative block aspect-square overflow-hidden rounded-ds-md bg-ds-surface-sunken ring-offset-2 ring-offset-ds-surface transition-shadow md:aspect-[16/9] lg:aspect-[16/7]', on ? 'ring-2 ring-ds-primary' : 'group-focus-visible:ring-2 group-focus-visible:ring-ds-focus')}>
+                  <SmartImage src={bannerSrc(x.key)} alt="" category={x.cat} sizes="(max-width: 768px) 25vw, 300px" className="transition-transform duration-[var(--ds-dur-slow)] group-hover:scale-[1.04]" />
+                </span>
+                <span className={cx('mt-1.5 block truncate text-[0.8125rem] font-semibold md:text-[0.9375rem]', on ? 'text-ds-primary-strong' : 'text-ds-ink')}>{x.short}</span>
+                {typeof n === 'number' && <span className="block text-[0.6875rem] text-ds-ink-muted md:text-[0.75rem]">{n} {n === 1 ? 'place' : 'places'}</span>}
               </button>
             );
           })}
         </div>
-
-        {browsing && show && (show.featured?.length ?? 0) > 0 && (
-          <section className="mt-6" data-testid="xp-featured">
-            <SectionHead title="Featured by Enhakkore" mark={<span className="h-7 w-1.5 rounded-full bg-[#b42318]" aria-hidden />} onAll={toList} />
-            <div className="no-scrollbar -mx-4 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
-              {show.featured!.map((p) => <FeaturedCard key={p.id} place={p} />)}
-            </div>
-          </section>
+        {credits.length > 0 && (
+          <p className="mt-2 truncate text-[0.6875rem] text-ds-ink-muted" data-testid="hero-credit">
+            Photos: {credits.map((c, i) => <span key={c.key}>{i ? ' · ' : ''}{c.href ? <a href={c.href} target={c.href.startsWith('/') ? undefined : '_blank'} rel="noopener noreferrer" className="underline-offset-2 hover:underline">{c.label}</a> : c.label}</span>)}
+          </p>
         )}
+      </header>
 
-        {browsing && show && reel.length > 0 && (
-          <section className="mt-7" data-testid="xp-videos">
-            <SectionHead title="Latest Visits & Vlogs" mark={<span className="grid h-8 w-8 place-items-center rounded-full bg-[#d4b07a] text-[#0b0d14]" aria-hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span>} onAll={toList} />
-            <div className="no-scrollbar -mx-4 mt-3 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1">
-              {reel.map((r) => (
-                <Link key={r.key} href={r.href} aria-label={r.label} title={r.label} className="relative block aspect-[16/10.5] w-[31%] min-w-[8.5rem] max-w-[13rem] shrink-0 snap-start overflow-hidden rounded-2xl bg-[#f7f4ee]" data-testid={r.video ? 'xp-video' : 'xp-visit'}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {r.image ? <img src={r.image} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span className="grid h-full place-items-center text-2xl" aria-hidden>📍</span>}
-                  {r.video ? <span className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-black/60 text-white ring-2 ring-white/90" aria-hidden><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z" /></svg></span> : null}
-                  {r.sponsored ? <span className="absolute bottom-1.5 left-1.5 rounded-full bg-[#a87d45] px-1.5 py-0.5 text-[0.56rem] font-bold text-white">Paid promotion</span> : null}
-                </Link>
-              ))}
+      <div className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)]">
+        {browsing && !section && (
+          <div className="relative mt-5 overflow-hidden rounded-ds-lg" data-testid="xp-hero">
+            <div className="relative h-36 md:h-52">
+              <SmartImage src={intro.src} alt={intro.alt} priority sizes="(max-width: 1280px) 100vw, 1280px" style={{ objectPosition: intro.focus ?? '50% 50%' }} />
+              <span className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/35 to-transparent" aria-hidden />
+              <div className="absolute inset-y-0 left-0 flex max-w-xl flex-col justify-end p-4 text-white md:p-7">
+                <p className="text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-white/85">Eat · Stay · Gather · Explore</p>
+                <p className="mt-1 font-display text-[1.375rem] leading-tight md:text-[2rem]">Places worth discovering{effectiveCountry ? ` in ${countryName}` : ''}</p>
+              </div>
             </div>
-          </section>
-        )}
-
-        <section className="mt-8 scroll-mt-4" id="all-places">
-          <div className="mb-3 flex items-baseline justify-between gap-2">
-            <h2 className="text-[1.6rem] font-black tracking-tight text-[#111521]">{q ? `Results for “${q}”` : current ? current.label : 'All Places'}</h2>
-            {items && <p className="shrink-0 text-[0.88rem] text-[#5d6474]" data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</p>}
           </div>
-          {error && <p className="rounded-xl bg-[#fdf0ee] p-3 text-sm text-[#b42318]">{error}</p>}
-          {items === null ? (
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 6 }, (_, i) => <li key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-[#f7f4ee]" />)}</ul>
-          ) : items.length === 0 && !error ? (
-            <div className="rounded-2xl border border-dashed border-[#e9e4da] p-6 text-center" data-testid="xp-empty">
-              <p className="font-bold text-[#111521]">No places {section || q ? 'match ' : ''}{effectiveCountry ? `in ${countryName} ` : ''}yet.</p>
-              {effectiveCountry ? <button type="button" onClick={() => chooseCountry('')} className="mt-2 text-sm font-bold text-[#8a6630] underline">See all countries</button> : null}
+        )}
+
+        {browsing && featured.length > 0 && (
+          <Section id="xp-featured" title="Featured by Enhakkore" context="Places our team visited and recommend" onViewAll={toList}>
+            <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]" data-testid="xp-featured">
+              <FeatureCard {...placeProps(featured[0]!)} priority />
+              {featured.length > 1 && (
+                <ul className="grid grid-cols-2 gap-3 self-start">{featured.slice(1, 5).map((p) => <li key={p.id}><PhotoCard {...placeProps(p)} /></li>)}</ul>
+              )}
             </div>
+          </Section>
+        )}
+
+        {browsing && reel.length > 0 && (
+          <Section id="xp-videos" title="Latest visits & videos" context="Filmed by Enhakkore at the place">
+            <Rail className="scroll-px-[var(--ds-gutter)] lg:scroll-px-0" label="Videos" gridFrom={4}>
+              {reel.map((r) => (
+                <li key={r.key} className={rail}>
+                  <Link href={r.href} className="group block rounded-ds-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ds-focus" data-testid="xp-video">
+                    <span className="relative block aspect-video overflow-hidden rounded-ds-md bg-ds-surface-sunken">
+                      <SmartImage src={r.image} alt="" category="venue" sizes="(max-width: 640px) 72vw, 320px" className="transition-transform duration-[var(--ds-dur-slow)] group-hover:scale-[1.03]" />
+                      <span className="absolute inset-0 grid place-items-center" aria-hidden><span className="grid h-12 w-12 place-items-center rounded-full bg-black/55 text-white backdrop-blur-md"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg></span></span>
+                      {r.sponsored && <span className="absolute left-2 top-2"><Badge tone="overlay">Paid promotion</Badge></span>}
+                    </span>
+                    <span className="mt-2 block truncate text-[0.9375rem] font-semibold">{r.title}</span>
+                    <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{r.where}</span>
+                  </Link>
+                </li>
+              ))}
+            </Rail>
+          </Section>
+        )}
+
+        {browsing && visits.length > 0 && (
+          <Section id="xp-visits" title="Recently visited by Enhakkore" context="Each with the date our team was there">
+            <Rail className="scroll-px-[var(--ds-gutter)] lg:scroll-px-0" label="Recently visited" gridFrom={4}>
+              {visits.map((p) => <li key={p.id} className={rail} data-testid="xp-visit"><PhotoCard {...placeProps(p)} /></li>)}
+            </Rail>
+          </Section>
+        )}
+
+        {browsing && gems.length > 0 && (
+          <Section id="xp-gems" title="Hidden gems" context="Marked by our team">
+            <Rail className="scroll-px-[var(--ds-gutter)] lg:scroll-px-0" label="Hidden gems" gridFrom={4}>
+              {gems.map((p) => <li key={p.id} className={rail}><PhotoCard {...placeProps(p)} /></li>)}
+            </Rail>
+          </Section>
+        )}
+
+        {browsing && popular.length > 0 && (
+          <Section id="xp-popular" title="Popular right now" context="Most opened and saved in recent weeks">
+            <Rail className="scroll-px-[var(--ds-gutter)] lg:scroll-px-0" label="Popular" gridFrom={4}>
+              {popular.map((p) => <li key={p.id} className={rail}><PhotoCard {...placeProps(p)} /></li>)}
+            </Rail>
+          </Section>
+        )}
+
+        {browsing && recent.length > 0 && (
+          <Section id="xp-recent" title="Recently explored" context="On this device">
+            <Rail className="scroll-px-[var(--ds-gutter)] lg:scroll-px-0" label="Recently explored" gridFrom={5}>
+              {recent.map((p) => <li key={p.id} className="w-[42%] shrink-0 snap-start sm:w-[28%] lg:w-auto"><PhotoCard {...placeProps(p)} /></li>)}
+            </Rail>
+          </Section>
+        )}
+
+        <Section id="all-places" className="scroll-mt-20" title={q ? `Results for “${q}”` : current ? current.label : 'All places'}
+          context={items ? <span data-testid="xp-count">{total} {total === 1 ? 'place' : 'places'} · {countryName}</span> : undefined}>
+          {(q || section) && (
+            <div className="-mt-1 mb-3 flex flex-wrap gap-2">
+              {q && <button type="button" onClick={() => set({ q: null })} className={clearChip}>“{q}” <DsIcon.close size={14} strokeWidth={2.2} /><span className="sr-only">Clear search</span></button>}
+              {section && <button type="button" onClick={() => set({ section: null })} className={clearChip}>{current?.short} <DsIcon.close size={14} strokeWidth={2.2} /><span className="sr-only">Show every category</span></button>}
+            </div>
+          )}
+          {error ? (
+            <EmptyState title="Places could not load." body={error} action={<Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>} />
+          ) : items === null ? (
+            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 lg:grid-cols-4" aria-busy>{Array.from({ length: 8 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
+          ) : items.length === 0 ? (
+            <EmptyState className="rounded-ds-lg border border-dashed border-ds-line" icon={<DsIcon.experiences size={22} />} title={`No places ${section || q ? 'match ' : ''}${effectiveCountry ? `in ${countryName} ` : ''}yet.`}
+              action={effectiveCountry ? <Button size="sm" onClick={() => chooseCountry('')} data-testid="xp-empty">See all countries</Button> : undefined} />
           ) : (
             <>
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" data-testid="xp-list">
-                {items.map((p) => <li key={p.id}><Tile place={p} /></li>)}
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-x-4 lg:grid-cols-4" data-testid="xp-list">
+                {items.map((p) => <li key={p.id} data-testid="xp-card"><PhotoCard {...placeProps(p)} /></li>)}
               </ul>
-              {items.length < total && <button type="button" onClick={more} data-testid="xp-more" className="mx-auto mt-4 block h-11 rounded-full bg-[#d4b07a] px-6 text-sm font-bold text-[#0b0d14] shadow-[0_10px_20px_-10px_rgba(212,176,122,0.9)]">Show more</button>}
+              {items.length < total && <div className="mt-6 flex justify-center"><Button variant="secondary" onClick={more} disabled={loadingMore} data-testid="xp-more">{loadingMore ? 'Loading…' : 'Show more'}</Button></div>}
             </>
           )}
-        </section>
+        </Section>
+
+        <nav aria-label="More to explore" className="border-t border-ds-line pt-5">
+          <h2 className="text-[1.0625rem] font-bold">More to explore</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {[['Sports & Fitness', '/experiences/sports'], ['Entertainment', '/experiences/entertainment'], ['Social & Nightlife', '/experiences/nightlife'], ['Arts & Culture', '/experiences/arts'], ['Learning', '/experiences/learning'], ['Gaming Hub', '/experiences/gaming']].map(([label, href]) => (
+              <li key={href}><Link href={href!} className="inline-flex h-9 items-center rounded-full border border-ds-line bg-ds-surface-raised px-3.5 text-[0.8125rem] font-semibold text-ds-ink hover:border-ds-line-strong">{label}</Link></li>
+            ))}
+          </ul>
+        </nav>
       </div>
     </div>
   );
 }
 
-function SectionHead({ title, mark, onAll }: { title: string; mark: React.ReactNode; onAll: () => void }) {
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <h2 className="flex min-w-0 items-center gap-2.5 text-[1.35rem] font-extrabold tracking-tight text-[#111521]">{mark}<span className="truncate">{title}</span></h2>
-      <button type="button" onClick={onAll} className="inline-flex shrink-0 items-center gap-1 text-[0.95rem] font-bold text-[#8a6630]">See all <span aria-hidden>→</span></button>
-    </div>
-  );
-}
+const clearChip = 'inline-flex h-9 items-center gap-1.5 rounded-full bg-ds-primary-soft px-3.5 text-[0.8125rem] font-semibold text-ds-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus';
 
-/** A wide card for a place the team featured. The tick means Enhakkore really visited it. */
-function FeaturedCard({ place }: { place: PlaceCard }) {
-  return (
-    <Link href={place.href} className="group relative block aspect-[16/8.4] w-[86%] max-w-[27rem] shrink-0 snap-start overflow-hidden rounded-[1.4rem] bg-[#111521] shadow-[0_12px_26px_-14px_rgba(0,0,0,0.5)]" data-testid="xp-card">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {place.image ? <img src={place.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]" /> : <span className="absolute inset-0 grid place-items-center text-4xl" aria-hidden>📍</span>}
-      <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" aria-hidden />
-      {place.sponsored ? <span className="absolute left-3 top-3 rounded-full bg-[#a87d45] px-2 py-0.5 text-[0.62rem] font-bold text-white">Paid promotion</span> : null}
-      <span className="absolute inset-x-0 bottom-0 p-4">
-        {place.category ? <span className="mb-2 inline-flex rounded-full bg-[#d4b07a] px-3 py-1 text-[0.74rem] font-bold text-[#0b0d14]">{place.category}</span> : null}
-        <span className="flex items-center gap-1.5 text-[1.3rem] font-extrabold leading-tight text-white drop-shadow">
-          <span className="truncate">{place.name}</span>
-          {place.visitedAt ? <span title="Visited by Enhakkore" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#d4b07a] text-[#0b0d14]" aria-label="Visited by Enhakkore"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12 5 5L20 7" /></svg></span> : null}
-        </span>
-        {place.where ? <span className="mt-1 flex items-center gap-1.5 text-[0.88rem] text-white/90"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z" /><circle cx="12" cy="9" r="2.5" /></svg><span className="truncate">{place.where}</span></span> : null}
-      </span>
-    </Link>
-  );
-}
-
-/** The four category icons, drawn for Enhakkore. */
-function CategoryIcon({ kind }: { kind: string }) {
-  const size = { width: 38, height: 38, viewBox: '0 0 40 40', 'aria-hidden': true } as const;
-  if (kind === 'FOOD') return (
-    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
-  );
-  if (kind === 'STAYS') return (
-    <svg {...size} fill="#b38a52"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
-  );
-  if (kind === 'VENUES') return (
-    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="#b38a52" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
-  );
-  return (
-    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="#217a4d" /><path d="M18 34 28 15l10 19Z" fill="#217a4d" /></svg>
-  );
-}
-
-function Tile({ place, wide = false }: { place: PlaceCard; wide?: boolean }) {
-  return (
-    <Link href={place.href} className="group block" data-testid="xp-card">
-      <div className={`relative ${wide ? 'aspect-[4/3]' : 'aspect-[4/5]'} overflow-hidden rounded-xl bg-[#f7f4ee]`}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {place.image ? <img src={place.image} alt="" loading="lazy" className="h-full w-full object-cover transition group-hover:scale-[1.03]" /> : <span className="grid h-full place-items-center text-3xl" aria-hidden>📍</span>}
-        <div className="absolute left-1.5 top-1.5 flex flex-col items-start gap-1">
-          {place.visitedAt ? <span className="rounded-full bg-[#111521]/90 px-2 py-0.5 text-[0.625rem] font-bold text-[#ecd9ae]">★ Visited</span> : null}
-          {place.sponsored ? <span className="rounded-full bg-[#a87d45] px-2 py-0.5 text-[0.625rem] font-bold text-white">Paid promotion</span> : null}
-        </div>
-      </div>
-      <p className="mt-1.5 truncate text-[0.86rem] font-bold text-[#111521]">{place.name}</p>
-      <p className="truncate text-[0.72rem] text-[#5d6474]">{[place.category, place.where].filter(Boolean).join(' · ')}</p>
-    </Link>
-  );
+function placeProps(p: PlaceCard) {
+  return {
+    href: p.href, title: p.name, image: p.image, isDemo: !!p.isDemo, category: catOf(p.section, p.category),
+    eyebrow: p.category, location: p.where || null,
+    meta: [p.visitedAt ? `Visited ${new Date(p.visitedAt).toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}` : null],
+    badges: <>{p.visitedAt && <Badge tone="overlay" icon={<DsIcon.check size={12} strokeWidth={2.6} />}>Visited</Badge>}{p.sponsored && <Badge tone="citrus">Paid promotion</Badge>}</>,
+  };
 }

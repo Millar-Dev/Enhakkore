@@ -235,7 +235,7 @@ export function WishlistHost() {
 
 const RECENT_KEY = 'enh.recentPlaces';
 type Recent = BnbPlace & { viewedAt: number };
-function readRecent(): Recent[] {
+export function readRecent(): Recent[] {
   try {
     const rows = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as Recent[];
     return Array.isArray(rows) ? rows.filter((r) => r && r.id && r.slug) : [];
