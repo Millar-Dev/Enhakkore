@@ -230,7 +230,7 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
           </div>
         ) : (
           <>
-            <ul className="-mt-3 grid grid-cols-4 gap-2">
+            <ul className="mt-4 grid grid-cols-4 gap-2">
               {tiles.map((t) => <li key={t.href}><Link href={t.href} className={`flex h-[5.5rem] flex-col items-center justify-center gap-1 rounded-2xl px-1 text-center text-[0.75rem] font-bold leading-tight shadow-ds-1 ring-1 ring-ds-line ${t.bg} ${t.fg}`}><span aria-hidden className="text-[1.6rem] leading-none">{t.icon}</span>{t.label}</Link></li>)}
             </ul>
 
