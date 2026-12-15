@@ -9,6 +9,7 @@ import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
  * - A picked day (YYYY-MM-DD) runs from 00:00 to 23:59:59.999 EAT on Explore's activities and
  *   events, search and Discover. The items sit at the edges of a day: 01:30 EAT is 22:30 UTC the
  *   day before and 23:30 EAT is 20:30 UTC, so a UTC reading fails whatever hour the test runs at.
+ *   Items at exactly 00:00:00 EAT on the day and on the next day pin both ends of the range.
  * - The sports schedule's "today" is the East Africa date. It is checked at fixed instants by
  *   pinning Date.now, as tests/sportsdb-fresh.test.ts does: 21:57 and 23:59 UTC are 00:57 and
  *   02:59 EAT, when the UTC date is still the day before.
@@ -29,20 +30,31 @@ const sorted = (list: string[]) => [...list].sort();
 const day = eatDay(Date.now() + 3 * 86_400_000);
 const [dayBefore, dayAfter] = [shift(day, -1), shift(day, 1)];
 const TITLES = {
-  run: { early: `Run 01:30 ${token}`, late: `Run 23:30 ${token}`, last: `Run 23:59:59 ${token}` },
-  show: { early: `Show 01:30 ${token}`, late: `Show 23:30 ${token}` },
-  cup: { early: `Cup 01:30 ${token}`, late: `Cup 23:30 ${token}` },
+  run: { start: `Run 00:00 ${token}`, early: `Run 01:30 ${token}`, late: `Run 23:30 ${token}`, last: `Run 23:59:59 ${token}` },
+  show: { start: `Show 00:00 ${token}`, early: `Show 01:30 ${token}`, late: `Show 23:30 ${token}`, last: `Show 23:59:59 ${token}` },
+  cup: { start: `Cup 00:00 ${token}`, early: `Cup 01:30 ${token}`, late: `Cup 23:30 ${token}` },
 };
+/** At exactly 00:00:00 EAT on the next day: the first moment after the picked day. */
+const NEXT = { run: `Run next 00:00 ${token}`, show: `Show next 00:00 ${token}`, cup: `Cup next 00:00 ${token}` };
 const ALL_RUNS = sorted(Object.values(TITLES.run));
+const ALL_SHOWS = sorted(Object.values(TITLES.show));
 const EVERYTHING = sorted([...Object.values(TITLES.run), ...Object.values(TITLES.show), ...Object.values(TITLES.cup)]);
+const ALL_NEXT = sorted(Object.values(NEXT));
 
 const INSTANTS = [
   { at: '2026-12-14T12:00:00Z', today: '2026-12-14' }, // 15:00 EAT: UTC and East Africa agree on the date
   { at: '2026-12-14T21:57:00Z', today: '2026-12-15' }, // 00:57 EAT: the UTC date is still the day before
   { at: '2026-12-14T23:59:00Z', today: '2026-12-15' }, // 02:59 EAT: the UTC date is still the day before
 ];
-/** The local matches: 23:30 and 01:30 EAT around the days the instants make "today". */
-const KICKOFFS = ['2026-12-13 23:30', '2026-12-14 01:30', '2026-12-14 23:30', '2026-12-15 01:30', '2026-12-15 23:30', '2026-12-16 01:30'];
+/**
+ * The local matches: 23:30 and 01:30 EAT around the days the instants make "today", and kick-offs
+ * at exactly 00:00 EAT: the start of tomorrow (the first moment after today, inside the coming week)
+ * and the start of the day a week ago (the first moment of the last week).
+ */
+const KICKOFFS = [
+  '2026-12-07 00:00', '2026-12-08 00:00',
+  '2026-12-13 23:30', '2026-12-14 01:30', '2026-12-14 23:30', '2026-12-15 00:00', '2026-12-15 01:30', '2026-12-15 23:30', '2026-12-16 00:00', '2026-12-16 01:30',
+];
 const labelOf = new Map<string, string>();
 const leagueSlug = `eat-league-${stamp}`;
 
@@ -71,13 +83,20 @@ before(async () => {
   const event = (title: string, startsAt: Date) => prisma.event.create({ data: { slug: `eat-evt-${stamp}-${++n}`, title, description: 'A picked-day check.', status: 'PUBLISHED', startsAt } });
   const tournament = (title: string, startsAt: Date) => prisma.tournament.create({ data: { slug: `eat-cup-${stamp}-${++n}`, title, status: 'REGISTRATION_OPEN', startsAt } });
   await Promise.all([
+    activity(TITLES.run.start, eat(day, '00:00:00')),
     activity(TITLES.run.early, eat(day, '01:30:00')),
     activity(TITLES.run.late, eat(day, '23:30:00')),
     activity(TITLES.run.last, eat(day, '23:59:59.500')),
+    activity(NEXT.run, eat(dayAfter, '00:00:00')),
+    event(TITLES.show.start, eat(day, '00:00:00')),
     event(TITLES.show.early, eat(day, '01:30:00')),
     event(TITLES.show.late, eat(day, '23:30:00')),
+    event(TITLES.show.last, eat(day, '23:59:59.500')),
+    event(NEXT.show, eat(dayAfter, '00:00:00')),
+    tournament(TITLES.cup.start, eat(day, '00:00:00')),
     tournament(TITLES.cup.early, eat(day, '01:30:00')),
     tournament(TITLES.cup.late, eat(day, '23:30:00')),
+    tournament(NEXT.cup, eat(dayAfter, '00:00:00')),
   ]);
   const host = await prisma.user.findFirstOrThrow({ where: { email: ACCOUNTS.admin }, select: { id: true } });
   const league = await prisma.sportsCompetition.create({ data: { slug: leagueSlug, name: `Day Cup ${stamp}`, kind: 'COMMUNITY', createdById: host.id } });
@@ -112,35 +131,36 @@ after(async () => {
 describe('a picked day runs from 00:00 to 23:59:59.999 East Africa time', () => {
   test('Explore activities: GET /public/activities?from=&to=', async () => {
     const titles = async (dates: string) => sorted((await get(`/public/activities?q=${token}&pageSize=60${dates}`)).body.items.map((a: { title: string }) => a.title));
-    assert.deepEqual(await titles(`&from=${day}&to=${day}`), ALL_RUNS, `01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
-    assert.deepEqual(await titles(`&from=${dayBefore}&to=${dayBefore}`), [], `01:30 EAT on ${day} (22:30 UTC on ${dayBefore}) is not on ${dayBefore}`);
-    assert.deepEqual(await titles(`&from=${dayAfter}&to=${dayAfter}`), [], `23:30 EAT on ${day} (20:30 UTC) is not on ${dayAfter}`);
-    assert.deepEqual(await titles(`&from=${day}`), ALL_RUNS, 'from alone: from 00:00 EAT');
+    assert.deepEqual(await titles(`&from=${day}&to=${day}`), ALL_RUNS, `00:00, 01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
+    assert.deepEqual(await titles(`&from=${dayBefore}&to=${dayBefore}`), [], `00:00 and 01:30 EAT on ${day} (21:00 and 22:30 UTC on ${dayBefore}) are not on ${dayBefore}`);
+    assert.deepEqual(await titles(`&from=${dayAfter}&to=${dayAfter}`), [NEXT.run], `23:30 and 23:59:59.5 EAT on ${day} are not on ${dayAfter}; 00:00 EAT on ${dayAfter} is`);
+    assert.deepEqual(await titles(`&from=${day}`), sorted([...ALL_RUNS, NEXT.run]), 'from alone: from 00:00 EAT');
     assert.deepEqual(await titles(`&to=${dayBefore}`), [], 'to alone: until 23:59:59.999 EAT');
+    assert.deepEqual(await titles(`&to=${day}`), ALL_RUNS, `to alone: 00:00 EAT on ${dayAfter} is after ${day}`);
     // As before: a value that starts with a date is read by its first 10 characters; no dates, no filter.
     assert.deepEqual(await titles(`&from=${day}T12:00:00Z&to=${day}T00:00:00Z`), ALL_RUNS, 'the first 10 characters are the day');
-    assert.deepEqual(await titles(''), ALL_RUNS, 'no dates: no date filter');
+    assert.deepEqual(await titles(''), sorted([...ALL_RUNS, NEXT.run]), 'no dates: no date filter');
   });
 
   test('Explore events: GET /public/events?from=&to=', async () => {
     const titles = async (from: string, to = from) => sorted((await get(`/public/events?q=${token}&pageSize=60&from=${from}&to=${to}`)).body.items.map((e: { title: string }) => e.title));
-    assert.deepEqual(await titles(day), sorted([TITLES.show.early, TITLES.show.late]), `01:30 and 23:30 EAT on ${day} are that day`);
-    assert.deepEqual(await titles(dayBefore), [], `01:30 EAT on ${day} (22:30 UTC on ${dayBefore}) is not on ${dayBefore}`);
-    assert.deepEqual(await titles(dayAfter), [], `23:30 EAT on ${day} (20:30 UTC) is not on ${dayAfter}`);
+    assert.deepEqual(await titles(day), ALL_SHOWS, `00:00, 01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
+    assert.deepEqual(await titles(dayBefore), [], `00:00 and 01:30 EAT on ${day} (21:00 and 22:30 UTC on ${dayBefore}) are not on ${dayBefore}`);
+    assert.deepEqual(await titles(dayAfter), [NEXT.show], `23:30 and 23:59:59.5 EAT on ${day} are not on ${dayAfter}; 00:00 EAT on ${dayAfter} is`);
   });
 
   test('Search: GET /public/search?from=&to= (activities, events and tournaments)', async () => {
     const titles = async (from: string, to = from) => sorted((await get(`/public/search?q=${token}&from=${from}&to=${to}`)).body.results.filter((r: { type: string }) => ['activity', 'event', 'tournament'].includes(r.type)).map((r: { title: string }) => r.title));
-    assert.deepEqual(await titles(day), EVERYTHING, `01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
-    assert.deepEqual(await titles(dayBefore), [], `01:30 EAT on ${day} (22:30 UTC on ${dayBefore}) is not on ${dayBefore}`);
-    assert.deepEqual(await titles(dayAfter), [], `23:30 EAT on ${day} (20:30 UTC) is not on ${dayAfter}`);
+    assert.deepEqual(await titles(day), EVERYTHING, `00:00, 01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
+    assert.deepEqual(await titles(dayBefore), [], `00:00 and 01:30 EAT on ${day} (21:00 and 22:30 UTC on ${dayBefore}) are not on ${dayBefore}`);
+    assert.deepEqual(await titles(dayAfter), ALL_NEXT, `23:30 and 23:59:59.5 EAT on ${day} are not on ${dayAfter}; 00:00 EAT on ${dayAfter} is`);
   });
 
   test('Discover: GET /public/experiences-discover?from=&to= (activities, events and tournaments)', async () => {
     const titles = async (from: string, to = from) => sorted((await get(`/public/experiences-discover?q=${token}&from=${from}&to=${to}`)).body.items.map((c: { title: string }) => c.title));
-    assert.deepEqual(await titles(day), EVERYTHING, `01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
-    assert.deepEqual(await titles(dayBefore), [], `01:30 EAT on ${day} (22:30 UTC on ${dayBefore}) is not on ${dayBefore}`);
-    assert.deepEqual(await titles(dayAfter), [], `23:30 EAT on ${day} (20:30 UTC) is not on ${dayAfter}`);
+    assert.deepEqual(await titles(day), EVERYTHING, `00:00, 01:30, 23:30 and 23:59:59.5 EAT on ${day} are that day`);
+    assert.deepEqual(await titles(dayBefore), [], `00:00 and 01:30 EAT on ${day} (21:00 and 22:30 UTC on ${dayBefore}) are not on ${dayBefore}`);
+    assert.deepEqual(await titles(dayAfter), ALL_NEXT, `23:30 and 23:59:59.5 EAT on ${day} are not on ${dayAfter}; 00:00 EAT on ${dayAfter} is`);
   });
 });
 
@@ -159,17 +179,17 @@ describe('the sports schedule counts East Africa days', () => {
     test(`local matches: today, the coming week, the last week and results are East Africa days (${at})`, async () => {
       useProvider('none');
       pinTo(at);
-      const [yesterdayLate, todayEarly, todayLate, tomorrowEarly] = [`${shift(today, -1)} 23:30`, `${today} 01:30`, `${today} 23:30`, `${shift(today, 1)} 01:30`];
-      const edges = [yesterdayLate, todayEarly, todayLate, tomorrowEarly];
+      const [weekAgoStart, yesterdayLate, todayEarly, todayLate, tomorrowStart, tomorrowEarly] = [`${shift(today, -7)} 00:00`, `${shift(today, -1)} 23:30`, `${today} 01:30`, `${today} 23:30`, `${shift(today, 1)} 00:00`, `${shift(today, 1)} 01:30`];
+      const edges = [weekAgoStart, yesterdayLate, todayEarly, todayLate, tomorrowStart, tomorrowEarly];
       const listed = async (query: string, finished = false) => {
         const r = await get(`/public/sports/schedule?${query}&league=local:${leagueSlug}`);
         const labels = new Set(r.body.items.map((f: { matchId: string }) => labelOf.get(f.matchId)));
         return edges.filter((label) => labels.has(finished ? `${label} FT` : label));
       };
-      assert.deepEqual(await listed('mode=fixtures&range=today'), [todayEarly, todayLate], `today is ${today}, 00:00 to 24:00 EAT`);
-      assert.deepEqual(await listed('mode=fixtures&range=week'), [todayEarly, todayLate, tomorrowEarly], 'the coming week starts at 00:00 EAT today');
-      assert.deepEqual(await listed('mode=fixtures&range=last'), [yesterdayLate], 'the last week ends at 00:00 EAT today');
-      assert.deepEqual(await listed('mode=results', true), [yesterdayLate, todayEarly, todayLate], 'results run to the end of today, 24:00 EAT');
+      assert.deepEqual(await listed('mode=fixtures&range=today'), [todayEarly, todayLate], `today is ${today}, 00:00 to 24:00 EAT (00:00 tomorrow is not today)`);
+      assert.deepEqual(await listed('mode=fixtures&range=week'), [todayEarly, todayLate, tomorrowStart, tomorrowEarly], 'the coming week starts at 00:00 EAT today');
+      assert.deepEqual(await listed('mode=fixtures&range=last'), [weekAgoStart, yesterdayLate], 'the last week runs from 00:00 EAT seven days ago to 00:00 EAT today');
+      assert.deepEqual(await listed('mode=results', true), [weekAgoStart, yesterdayLate, todayEarly, todayLate], 'results run from 00:00 EAT seven days ago to the end of today, 24:00 EAT');
     });
   }
 

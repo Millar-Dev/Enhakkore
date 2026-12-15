@@ -25,6 +25,7 @@ const INSTANTS = [
   { at: '2026-12-14T12:00:00Z', today: '2026-12-14', beforeThree: false }, // 15:00 EAT: UTC and East Africa agree on the date
   { at: '2026-12-14T21:57:00Z', today: '2026-12-15', beforeThree: true }, // 00:57 EAT: the UTC date is still the day before
   { at: '2026-12-14T23:59:00Z', today: '2026-12-15', beforeThree: true }, // 02:59 EAT: midnight UTC passes during the test
+  { at: '2026-12-15T00:00:30Z', today: '2026-12-15', beforeThree: false }, // 03:00:30 EAT: just past the cut-off, yesterday is a past day
 ];
 
 const fixture = (date: string) => ({ fixture: { id: 7001, date: `${date}T22:00:00+03:00`, status: { short: 'NS', long: 'Not Started', elapsed: null } }, league: { id: 39, name: 'Premier League', logo: '' }, teams: { home: { id: 1, name: `Home v${version}`, logo: '', winner: null }, away: { id: 2, name: 'Away', logo: '', winner: null } }, goals: { home: null, away: null } });
@@ -122,4 +123,15 @@ describe('API-Football day lists stay as fresh as the day needs', () => {
       assert.equal(await football(earlier), 'Home v2', 'an earlier day: fetched again after an hour');
     });
   }
+
+  test('a coming day kept for ten minutes before midnight is fetched again once midnight East Africa time makes it today', async () => {
+    pinned = Date.parse('2026-12-14T20:56:00Z'); // 23:56 EAT on 14 December
+    version = 1;
+    useFeed();
+    assert.equal(await football('2026-12-15'), 'Home v1', 'tomorrow, kept for ten minutes');
+    version = 2;
+    offset = 4.5 * 60_000; // 00:00:30 EAT on 15 December: the same list is now today's
+    assert.equal(await football('2026-12-15'), 'Home v2', "today's scores: live freshness, not the ten minutes it was kept with");
+    assert.deepEqual(asked, ['football 2026-12-15', 'football 2026-12-15']);
+  });
 });

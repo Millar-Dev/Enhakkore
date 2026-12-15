@@ -109,6 +109,21 @@ describe('sports answers stay quick', () => {
     });
   }
 
+  test('a coming day kept for ten minutes before midnight is refreshed once midnight East Africa time makes it today', async () => {
+    pinned = Date.parse('2026-12-14T20:56:00Z'); // 23:56 EAT on 14 December
+    version = 1;
+    useFeed();
+    // East Africa's 15 December: the UTC lists of the 14th (live, today's evening) and the 15th (a coming day).
+    assert.equal(await homeName('2026-12-15'), 'Home v1');
+    const first = dayCalls.filter((d) => d === '2026-12-15').length;
+    version = 2;
+    offset = 4.5 * 60_000; // 00:00:30 EAT on 15 December: the UTC list of the 15th now holds today's scores
+    assert.equal(await homeName('2026-12-15'), 'Home v1', 'the saved copy comes back at once');
+    await settle();
+    assert.ok(dayCalls.filter((d) => d === '2026-12-15').length > first, 'and is refreshed behind it, not kept for its ten minutes');
+    assert.equal(await homeName('2026-12-15'), 'Home v2');
+  });
+
   test('callers asking for the same day together share one request', async () => {
     version = 1;
     useFeed({ slow: true });

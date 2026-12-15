@@ -86,7 +86,9 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
   if (!process.env.API_FOOTBALL_KEY) throw new SportsUnavailable('Live sports data is not connected yet.');
   const key = `${base}${path}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  // The shorter of the freshness it was kept with and the one asked for now: a list kept as a
+  // coming day (ten minutes) is fetched again once midnight makes it today (live).
+  if (hit && Date.now() - hit.at < Math.min(hit.ttl, ttlSeconds) * 1000) return hit.value as T;
   // No bursts: at most one request a second to the provider (waits up to a second).
   if (process.env.NODE_ENV !== 'test') {
     while (Date.now() - lastSent < 1_000) await new Promise((r) => setTimeout(r, 1_000 - (Date.now() - lastSent) + 5));

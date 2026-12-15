@@ -45,7 +45,9 @@ const inflight = new Map<string, Promise<unknown>>();
 async function fetchJson<T>(url: string, cacheKey: string, ttl: number, headers: Record<string, string> = {}): Promise<T> {
   const hit = cache.get(cacheKey);
   const age = hit ? (Date.now() - hit.at) / 1000 : Infinity;
-  if (hit && age < hit.ttl) return hit.value as T;
+  // The shorter of the freshness it was kept with and the one asked for now: a list kept as a
+  // coming day (ten minutes) is refreshed once midnight East Africa time makes it today (live).
+  if (hit && age < Math.min(hit.ttl, ttl)) return hit.value as T;
   // Expired but recent enough: answer now, refresh quietly (one refresh per address at a time).
   if (hit && age < staleLimitSeconds(hit.ttl)) {
     if (!inflight.has(cacheKey) && allowance()) void load<T>(url, cacheKey, ttl, headers).catch(() => undefined);
