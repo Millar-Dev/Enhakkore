@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { TRAVEL_STYLES, TRIP_TYPES } from '@enhakkore/shared';
+import { TRAVEL_STYLES, TRIP_TYPES, isPlainDate } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
@@ -8,6 +8,9 @@ import { textContains } from '../lib/search';
 import { toReview, toTripDetail, toTripSummary } from '../serializers';
 import { viewerGroup } from '../services/ageSafety';
 import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, travellerBadgeFor } from '../services/travellerPrivacy';
+
+/** Empty, or a value whose leading YYYY-MM-DD is a real calendar date (31 Feb is refused, not rolled over). */
+const realDay = (v: string | undefined) => !v || (/^\d{4}-\d{2}-\d{2}/.test(v) ? isPlainDate(v.slice(0, 10)) : !Number.isNaN(new Date(v).getTime()));
 
 export const tripsRouter = Router();
 
@@ -22,8 +25,8 @@ const listQuery = z.object({
   maxPrice: z.coerce.number().int().nonnegative().optional(),
   minDuration: z.coerce.number().int().positive().optional(),
   maxDuration: z.coerce.number().int().positive().optional(),
-  from: z.string().trim().optional(),
-  to: z.string().trim().optional(),
+  from: z.string().trim().optional().refine((v) => realDay(v), 'Choose a real date (YYYY-MM-DD).'),
+  to: z.string().trim().optional().refine((v) => realDay(v), 'Choose a real date (YYYY-MM-DD).'),
   minGroup: z.coerce.number().int().positive().optional(),
   maxGroup: z.coerce.number().int().positive().optional(),
   availableOnly: z.coerce.boolean().optional(),
@@ -233,14 +236,19 @@ function sortOrder(sort: string): Prisma.TripOrderByWithRelationInput[] {
   }
 }
 
+/*
+ * Departure dates are date-only values stored at 00:00 UTC of the calendar
+ * day, so a picked day is compared on the UTC calendar explicitly, never in
+ * the server process's zone (which would move it if the server ran with TZ set).
+ */
 function startOfDay(value: string): Date {
   const date = new Date(value);
-  date.setHours(0, 0, 0, 0);
+  date.setUTCHours(0, 0, 0, 0);
   return date;
 }
 
 function endOfDay(value: string): Date {
   const date = new Date(value);
-  date.setHours(23, 59, 59, 999);
+  date.setUTCHours(23, 59, 59, 999);
   return date;
 }

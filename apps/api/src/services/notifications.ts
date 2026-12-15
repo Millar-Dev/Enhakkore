@@ -1,4 +1,4 @@
-import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, type NotificationType } from '@enhakkore/shared';
+import { DEFAULT_TIMEZONE, OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, parseTimeZone, utcToLocalInput, type NotificationType } from '@enhakkore/shared';
 import { sendPush } from './push';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -46,30 +46,37 @@ function parsePrefs(raw: string | null | undefined): Prefs {
   }
 }
 
-/** Quiet hours are kept in East Africa Time (UTC+3), the platform's home time zone. */
-export function inQuietHours(prefs: Prefs, at = new Date()) {
+/**
+ * Quiet hours are wall-clock times in the recipient's own zone: their saved
+ * time zone, else Africa/Dar_es_Salaam (no device zone is stored per member).
+ * Read through Intl, so they follow daylight-saving changes.
+ */
+export function inQuietHours(prefs: Prefs, at = new Date(), timeZone: string | null = DEFAULT_TIMEZONE) {
   if (!prefs.quietStart || !prefs.quietEnd) return false;
-  const minutes = (at.getUTCHours() * 60 + at.getUTCMinutes() + 180) % 1440;
+  const local = utcToLocalInput(at, parseTimeZone(timeZone) ?? DEFAULT_TIMEZONE); // "YYYY-MM-DDTHH:mm"
+  const minutes = Number(local.slice(11, 13)) * 60 + Number(local.slice(14, 16));
   const toMin = (text: string) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5));
   const start = toMin(prefs.quietStart);
   const end = toMin(prefs.quietEnd);
   return start <= end ? minutes >= start && minutes < end : minutes >= start || minutes < end;
 }
 
-async function recipientsFor(userIds: string[], type: string) {
+type Recipient = { id: string; prefs: Prefs; timeZone: string };
+
+async function recipientsFor(userIds: string[], type: string): Promise<Recipient[]> {
   const key = optionalKey(type);
-  const rows = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, notificationPrefs: true } });
+  const rows = await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, notificationPrefs: true, timeZone: true } });
   return rows
-    .map((row) => ({ id: row.id, prefs: parsePrefs(row.notificationPrefs) }))
+    .map((row) => ({ id: row.id, prefs: parsePrefs(row.notificationPrefs), timeZone: parseTimeZone(row.timeZone) ?? DEFAULT_TIMEZONE }))
     .filter((row) => !key || !effectiveNotificationsOff(row.prefs).has(key));
 }
 
-async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<NotifyInput, 'userId'>, notificationId: string) {
+async function fanOut(recipient: Recipient, input: Omit<NotifyInput, 'userId'>, notificationId: string) {
   // Push is on unless the member turned it off; it is held back during quiet hours
   // except for essential notices (which have no optional key).
   const pushOn = recipient.prefs.channels?.push !== false;
   const essential = !optionalKey(input.type);
-  if (pushOn && (essential || !inQuietHours(recipient.prefs))) {
+  if (pushOn && (essential || !inQuietHours(recipient.prefs, new Date(), recipient.timeZone))) {
     const sent = await sendPush(recipient.id, {
       title: input.push?.title ?? input.title,
       body: input.body,
