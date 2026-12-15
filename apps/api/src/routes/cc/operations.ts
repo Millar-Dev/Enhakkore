@@ -639,7 +639,18 @@ operationsRouter.get(
       }),
       prisma.eventRegistration.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    // Who confirmed a registration without payment, by name, for the read-only note on the page.
+    const confirmerIds = [...new Set(items.map((row) => row.unpaidConfirmedById).filter((id): id is string => !!id))];
+    const confirmers = confirmerIds.length
+      ? new Map((await prisma.user.findMany({ where: { id: { in: confirmerIds } }, select: { id: true, name: true } })).map((user) => [user.id, user]))
+      : new Map<string, { id: string; name: string }>();
+    res.json(
+      paginated(
+        items.map((row) => ({ ...row, unpaidConfirmedBy: row.unpaidConfirmedById ? (confirmers.get(row.unpaidConfirmedById) ?? { id: row.unpaidConfirmedById, name: 'Former staff member' }) : null })),
+        total,
+        page,
+      ),
+    );
   }),
 );
 
@@ -692,12 +703,18 @@ operationsRouter.get(
  *  - REFUNDED: refused (the money was given back; register again).
  *  - CONFIRMED: nothing to do.
  */
-async function confirmRegistration(registration: { id: string; status: string }) {
+/** Who confirmed a registration without payment, why and when — written with the confirmation itself. */
+type UnpaidStamp = { unpaidConfirmReason: string; unpaidConfirmedById: string; unpaidConfirmedAt: Date };
+
+async function confirmRegistration(registration: { id: string; status: string }, unpaidStamp?: UnpaidStamp) {
   if (registration.status === 'CONFIRMED') return;
   if (registration.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
+  // The unpaid stamp goes into the same conditional write that confirms, so the
+  // reason is on the record exactly when the confirmation is, never one without the other.
+  const confirmed = { status: 'CONFIRMED', ...(unpaidStamp ?? {}) };
   await prisma.$transaction(
     async (tx) => {
-      const held = await tx.eventRegistration.updateMany({ where: { id: registration.id, status: 'PENDING_PAYMENT' }, data: { status: 'CONFIRMED' } });
+      const held = await tx.eventRegistration.updateMany({ where: { id: registration.id, status: 'PENDING_PAYMENT' }, data: confirmed });
       if (held.count === 1) return;
       const current = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id }, include: { event: { select: { id: true, capacity: true } } } });
       if (current.status === 'CONFIRMED') return;
@@ -716,7 +733,7 @@ async function confirmRegistration(registration: { id: string; status: string })
         const sold = await tx.eventTicket.aggregate({ where: { eventId: current.eventId }, _sum: { sold: true } });
         if ((sold._sum.sold ?? 0) > current.event.capacity) throw new ApiError(409, 'The event is full, so this cancelled registration cannot be confirmed.', 'sold_out');
       }
-      const moved = await tx.eventRegistration.updateMany({ where: { id: current.id, status: 'CANCELLED' }, data: { status: 'CONFIRMED' } });
+      const moved = await tx.eventRegistration.updateMany({ where: { id: current.id, status: 'CANCELLED' }, data: confirmed });
       if (moved.count === 0) throw new ApiError(409, 'This registration changed meanwhile. Refresh and try again.', 'already_decided');
     },
     { maxWait: 10_000, timeout: 20_000 },
@@ -812,7 +829,10 @@ operationsRouter.post(
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
     }
     else {
-      await confirmRegistration(registration);
+      await confirmRegistration(
+        registration,
+        unpaid ? { unpaidConfirmReason: unpaid.reason, unpaidConfirmedById: req.auth!.id, unpaidConfirmedAt: new Date() } : undefined,
+      );
       if (registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
     }
     await audit(req, {

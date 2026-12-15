@@ -3,6 +3,7 @@
 import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
+import { formatDate } from '@/lib/format';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { PaymentForm } from '@/components/admin/PaymentForm';
 import { ApiError, api } from '@/lib/api';
@@ -83,6 +84,16 @@ export default function RegistrationsAdmin() {
                   </div>
                   <StatusPill status={row.status} />
                 </div>
+                {row.unpaidConfirmReason && (
+                  <div className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs" aria-label="Confirmed without payment">
+                    <span className="chip chip-active mb-1 inline-block !text-[11px]">Confirmed without payment</span>
+                    <p className="text-ink">“{row.unpaidConfirmReason}”</p>
+                    <p className="mt-1 text-ink-muted">
+                      {row.unpaidConfirmedBy?.name ?? 'Staff'}
+                      {row.unpaidConfirmedAt ? ` · ${formatDate(row.unpaidConfirmedAt, 'long')}` : ''}
+                    </p>
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {row.status === 'PENDING_PAYMENT' && <PaymentForm endpoint={`/cc/registrations/${row.id}/payments`} currency={row.currency} onDone={reload} label="Record payment" />}
                   {row.status === 'PENDING_PAYMENT' && (row.amountPaid >= row.amountDue || confirmUnpaid) && <button className={btn.secondary} onClick={() => void confirm(row)}>{row.amountPaid < row.amountDue ? 'Confirm without payment' : 'Confirm'}</button>}

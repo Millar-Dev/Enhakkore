@@ -1433,6 +1433,12 @@ model EventRegistration {
   notes            String?
   checkedInAt      DateTime?
   checkedInCount   Int       @default(0)
+  /// Set only when staff confirm it with less paid than is due (bookings.confirm_unpaid):
+  /// the written reason, who confirmed it and when. Staff-only; never shown to the member.
+  /// Written by POST /cc/registrations/:id/status in the confirming transaction, nowhere else.
+  unpaidConfirmReason String?
+  unpaidConfirmedById String?
+  unpaidConfirmedAt   DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
