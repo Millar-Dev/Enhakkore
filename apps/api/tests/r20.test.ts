@@ -96,7 +96,13 @@ describe('activities directory and joining', () => {
     organiser = await api.register(`r20a${stamp}`);
     const group = await prisma.community.findFirstOrThrow({ where: { parent: { slug: 'football-tanzania' }, name: 'Arusha Football' } });
     await req('POST', `/community/xp/communities/${group.slug}/join`, organiser.token);
-    const made = await req('POST', `/community/xp/groups/${group.slug}/activities`, organiser.token, { title: `Arusha Saturday kickabout ${stamp}`, description: 'Friendly game, all levels. Bring water.', startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(), meetingPoint: 'Sheikh Amri Abeid Stadium', capacity: 2 });
+    // Picked days are East Africa days (UTC+3), the product's day. The activity starts at 01:30 EAT
+    // the day after tomorrow, which is 22:30 UTC tomorrow, so the date filter below is checked across
+    // the hours where the UTC and East Africa dates differ, whatever hour the test runs at. The days
+    // are worked out once, so passing midnight during the test cannot move them.
+    const eatDay = (days: number) => new Date(Date.now() + 3 * 3600_000 + days * 86_400_000).toISOString().slice(0, 10);
+    const [tomorrowOnly, dayAfter] = [eatDay(1), eatDay(2)];
+    const made = await req('POST', `/community/xp/groups/${group.slug}/activities`, organiser.token, { title: `Arusha Saturday kickabout ${stamp}`, description: 'Friendly game, all levels. Bring water.', startsAt: new Date(`${dayAfter}T01:30:00+03:00`).toISOString(), meetingPoint: 'Sheikh Amri Abeid Stadium', capacity: 2 });
     assert.equal(made.status, 201, JSON.stringify(made.body));
     slug = made.body.slug;
     const all = await req('GET', '/public/xp/activities?filter=upcoming&country=TZ');
@@ -114,9 +120,10 @@ describe('activities directory and joining', () => {
     const viaGroup = await req('GET', '/public/xp/activities?filter=following', organiser.token);
     assert.ok(viaGroup.body.items.some((a: { slug: string }) => a.slug === slug), 'activities of my groups');
     if (following.status === 200 && (await prisma.follow.count({ where: { followerId: fan.id } }))) assert.ok(following.body.items.some((a: { slug: string }) => a.slug === slug), 'activities by people I follow');
-    const tomorrowOnly = new Date(Date.now() + 86_400_000 + 3 * 3600_000).toISOString().slice(0, 10);
     const dated = await req('GET', `/public/xp/activities?from=${tomorrowOnly}&to=${tomorrowOnly}`);
     assert.ok(!dated.body.items.some((a: { slug: string }) => a.slug === slug), 'date filter');
+    const onItsDay = await req('GET', `/public/xp/activities?from=${dayAfter}&to=${dayAfter}`);
+    assert.ok(onItsDay.body.items.some((a: { slug: string }) => a.slug === slug), 'date filter: listed on its own East Africa day');
   });
 
   test('joining an activity does not join a community or group, cannot be done twice, and respects capacity', async () => {

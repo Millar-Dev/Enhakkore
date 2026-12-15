@@ -1460,9 +1460,17 @@ xpAdmin.post(
 /* ------------------------------------------------------------------ */
 
 /**
+ * A picked day (YYYY-MM-DD) as the moment it starts in East Africa Time, the
+ * product's day, as Discover and Explore read dates. Anything else is read as given.
+ */
+const eatDayStart = (v: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00+03:00` : v);
+
+/**
  * The continuous activities list: All, Upcoming, Following (hosted by people
  * you follow or by groups you are in), country, sport and dates. Real records
- * only; counts are approved participants.
+ * only; counts are approved participants. A picked day runs from 00:00 to
+ * 23:59:59.999 East Africa Time: read as a UTC day it ran from 03:00 to 02:59
+ * the next night, so activities between midnight and 3am were listed a day early.
  */
 xpPublic.get(
   '/xp/activities',
@@ -1472,8 +1480,8 @@ xpPublic.get(
     const now = new Date();
     const filter = str(req.query.filter) ?? 'all';
     const section = str(req.query.section) ?? 'SPORTS';
-    const from = str(req.query.from) ? new Date(String(req.query.from)) : null;
-    const to = str(req.query.to) ? new Date(new Date(String(req.query.to)).getTime() + 86_400_000 - 1) : null;
+    const from = str(req.query.from) ? eatDayStart(str(req.query.from)!) : null;
+    const to = str(req.query.to) ? new Date(eatDayStart(str(req.query.to)!).getTime() + 86_400_000 - 1) : null;
     const and: Record<string, unknown>[] = [
       { status: { in: ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED'] }, isDemo: false },
       { category: { experienceSection: section, ...(str(req.query.category) ? { slug: str(req.query.category) } : {}) } },

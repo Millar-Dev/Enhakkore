@@ -327,21 +327,32 @@ export async function allLeagues() {
 const EAT = 3 * 3600_000;
 const localDay = (iso: string) => new Date(new Date(iso).getTime() + EAT).toISOString().slice(0, 10);
 const shiftDay = (date: string, days: number) => new Date(new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000).toISOString().slice(0, 10);
+/** Today as the pages count it (East Africa), read from Date.now like the cache's ages. */
+const localToday = () => new Date(Date.now() + EAT).toISOString().slice(0, 10);
 
+/**
+ * One UTC day of events. Today's page is an East Africa day, made of two UTC
+ * days: the evening before (21:00–24:00 UTC is 00:00–03:00 EAT) and the day
+ * itself. Both carry today's scores, so both get the live freshness, and the
+ * rule does not change at midnight UTC: from 00:00 to 03:00 EAT the second list
+ * is not a future day, and after midnight UTC the first still holds the matches
+ * that kicked off before it and are still being played.
+ */
 async function eventsOnUtcDay(sport: string, day: string) {
-  const today = new Date().toISOString().slice(0, 10);
-  const ttl = day === today ? 30 : day < today ? 3600 : 600;
+  const today = localToday();
+  const ttl = day === today || day === shiftDay(today, -1) ? 30 : day < today ? 3600 : 600;
   const r = await v1<{ events?: SdbEvent[] | null }>(`eventsday.php?d=${day}&s=${encodeURIComponent(sport)}`, ttl);
   return r.events ?? [];
 }
 
 /**
- * Keeps the days Teams & Clubs offers (three days back to three ahead) loaded,
+ * Keeps the days Teams & Clubs offers (three East Africa days back to three
+ * ahead, so the UTC lists from the evening before the first) loaded,
  * so moving between days answers from memory. Eight requests every 10 minutes,
  * far inside the plan's 100 a minute; expired days refresh in the background.
  */
-export async function warmFixtureDays(now = new Date()) {
-  const today = now.toISOString().slice(0, 10);
+export async function warmFixtureDays(now = new Date(Date.now())) {
+  const today = localDay(now.toISOString());
   const days = Array.from({ length: 8 }, (_, i) => shiftDay(today, i - 4));
   await Promise.all(days.map((d) => eventsOnUtcDay('Soccer', d).catch(() => [])));
 }
