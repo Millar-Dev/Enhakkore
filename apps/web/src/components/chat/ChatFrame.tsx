@@ -57,29 +57,29 @@ export function ChatFrame({
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-[#f7f4ee] md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-2xl md:border md:border-line">
-      <header className="flex shrink-0 items-center gap-2 border-b border-[#fbf6ec] bg-white px-2 pb-2 pt-[calc(env(safe-area-inset-top)+0.5rem)] text-[#111521] md:pt-2">
-        <BackLink fallback={backHref} exact={backExact} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-black/5">
+    <div className="fixed inset-0 z-[60] flex h-[100dvh] flex-col bg-ds-surface text-ds-ink md:relative md:inset-auto md:z-auto md:h-[calc(100dvh-9rem)] md:min-h-[32rem] md:overflow-hidden md:rounded-ds-lg md:border md:border-ds-line md:shadow-ds-2">
+      <header className="flex shrink-0 items-center gap-2 border-b border-ds-line bg-ds-surface-raised/95 px-2 pb-2 backdrop-blur-xl pt-[calc(env(safe-area-inset-top)+0.5rem)] text-ds-ink md:pt-2">
+        <BackLink fallback={backHref} exact={backExact} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ds-surface-sunken">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
         </BackLink>
         {avatar}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[1.05rem] font-extrabold leading-tight tracking-tight">{title}</h1>
-          {subtitle && <p className="truncate text-[0.8125rem] text-[#666]">{subtitle}</p>}
+          <h1 className="truncate text-[1rem] font-bold leading-tight tracking-tight">{title}</h1>
+          {subtitle && <p className="truncate text-[0.8125rem] text-ds-ink-muted">{subtitle}</p>}
         </div>
         {menu && menu.length > 0 && (
           <div className="relative">
-            <button type="button" aria-label="Chat options" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-11 w-11 items-center justify-center rounded-full text-2xl font-bold leading-none hover:bg-black/5">⋯</button>
+            <button type="button" aria-label="Chat options" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="inline-flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-ds-surface-sunken aria-expanded:bg-ds-surface-sunken"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg></button>
             {open && (
               <>
                 <button type="button" aria-label="Close menu" className="fixed inset-0 z-10 cursor-default" onClick={() => setOpen(false)} />
-                <ul className="absolute right-0 top-12 z-20 w-56 overflow-hidden rounded-xl bg-white py-1 text-sm text-ink shadow-xl">
+                <ul className="absolute right-0 top-12 z-20 animate-rise w-60 overflow-hidden rounded-ds-md border border-ds-line bg-ds-surface-raised py-1 text-sm font-medium text-ds-ink shadow-ds-3">
                   {menu.map((item) => (
                     <li key={item.label}>
                       {item.href ? (
-                        <Link href={item.href} onClick={() => setOpen(false)} className="block min-h-11 px-4 py-3 hover:bg-sand">{item.label}</Link>
+                        <Link href={item.href} onClick={() => setOpen(false)} className="block min-h-11 px-4 py-3 hover:bg-ds-surface-sunken">{item.label}</Link>
                       ) : (
-                        <button type="button" onClick={() => { setOpen(false); item.onClick?.(); }} className={`block min-h-11 w-full px-4 text-left hover:bg-sand ${item.danger ? 'text-danger' : ''}`}>{item.label}</button>
+                        <button type="button" onClick={() => { setOpen(false); item.onClick?.(); }} className={`block min-h-11 w-full px-4 text-left hover:bg-ds-surface-sunken ${item.danger ? 'text-ds-danger' : ''}`}>{item.label}</button>
                       )}
                     </li>
                   ))}
@@ -96,12 +96,12 @@ export function ChatFrame({
           const el = event.currentTarget;
           stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
         }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(rgba(212,176,122,0.07)_1.2px,transparent_1.2px)] [background-size:20px_20px]"
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 [background-image:radial-gradient(var(--ds-line)_1px,transparent_1px)] [background-size:22px_22px]"
         aria-live="polite"
       >
         {children}
       </div>
-      {composer && <div className="shrink-0 border-t border-[#fbf6ec] bg-white px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
+      {composer && <div className="shrink-0 border-t border-ds-line bg-ds-surface-raised px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)] pt-2">{composer}</div>}
     </div>
   );
 }
@@ -162,7 +162,7 @@ export function Composer({
       {above}
       <div className="flex items-end gap-2">
         {leading}
-        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-[#f7f4ee] px-1.5 ring-1 ring-black/[0.04]">
+        <div className="flex min-h-12 min-w-0 flex-1 items-end gap-0.5 rounded-3xl bg-ds-surface-sunken px-1.5 ring-1 ring-ds-line transition-shadow focus-within:ring-2 focus-within:ring-ds-primary">
           {extras}
           <textarea
             ref={area}
@@ -172,7 +172,7 @@ export function Composer({
             maxLength={2000}
             placeholder={placeholder}
             aria-label="Message"
-            className="max-h-36 min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-[0.9375rem] leading-6 outline-none"
+            className="max-h-36 min-h-12 min-w-0 flex-1 resize-none bg-transparent px-2 py-3 text-[0.9375rem] leading-6 text-ds-ink outline-none placeholder:text-ds-ink-muted focus-visible:outline-none"
             onKeyDown={(event) => {
               // Enter sends on computers; on phones the return key adds a line, as in WhatsApp.
               if (event.key === 'Enter' && !event.shiftKey && window.matchMedia('(hover: hover)').matches) {
@@ -183,12 +183,12 @@ export function Composer({
           />
         </div>
         {onMic && (!value.trim() || recording) ? (
-          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] ${recording ? 'animate-pulse bg-[#d4b07a]' : 'bg-[#d4b07a]'}`}>
+          <button type="button" onClick={onMic} aria-label={recording ? 'Stop and send voice message' : 'Record a voice message'} className={`inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ds-primary-ink shadow-ds-1 ${recording ? 'animate-pulse bg-ds-primary' : 'bg-ds-primary'}`}>
             {recording ? <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden><rect x="6" y="6" width="12" height="12" rx="2" /></svg> : <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>}
           </button>
         ) : (
           // Pressing Send keeps the keyboard open (no blur), so several messages can go one after another.
-          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)] disabled:opacity-40">
+          <button disabled={disabled || !value.trim()} aria-label="Send" data-testid="send" onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ds-primary text-ds-primary-ink shadow-ds-1 transition-transform active:scale-95 disabled:opacity-40">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" /></svg>
           </button>
         )}
@@ -197,8 +197,11 @@ export function Composer({
   );
 }
 
-/** A steady colour per name, so each person in a group is easy to follow. */
-const NAME_COLOURS = ['#b38a52', '#b38a52', '#1a6340', '#b38a52', '#b38a52', '#6b4f24', '#b38a52', '#b38a52'];
+/**
+ * A steady colour per name, so each person in a group is easy to follow. Text
+ * tokens only (each passes 4.5:1 on a raised surface in light and dark).
+ */
+const NAME_COLOURS = ['var(--ds-primary-strong)', 'var(--ds-accent-coral-ink)', 'var(--ds-success)', 'var(--ds-accent-sky-ink)', 'var(--ds-accent-lavender-ink)', 'var(--ds-warning)', 'var(--ds-accent-citrus-ink)', 'var(--ds-primary)'];
 export function nameColour(name: string) {
   let h = 0;
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -217,16 +220,16 @@ export function Bubble({ mine, author, authorName, avatar, time, children, onTap
         onKeyDown={(event) => onTap && (event.key === 'Enter' || event.key === ' ') && onTap()}
         // Press and hold (or right-click) opens the message's options too.
         onContextMenu={onTap ? (event) => { event.preventDefault(); onTap(); } : undefined}
-        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-[0_1px_2px_rgba(0,0,0,0.06)] md:max-w-[62%] ${selected ? 'ring-2 ring-[#d4b07a] ring-offset-2 ring-offset-transparent ' : ''}select-none ${tone === 'announcement' ? 'bg-[#f6ecd6] text-[#0b0e16]' : mine ? 'rounded-br-md bg-[#fbf6ec] text-[#111521]' : 'rounded-bl-md bg-white text-[#111521]'}`}
+        className={`relative max-w-[80%] rounded-2xl px-3.5 pb-1.5 pt-2 text-[0.9375rem] leading-snug shadow-ds-1 md:max-w-[62%] ${selected ? 'ring-2 ring-ds-primary ring-offset-2 ring-offset-ds-surface ' : ''}select-none ${tone === 'announcement' ? 'bg-ds-citrus-soft text-ds-ink' : mine ? 'rounded-br-md bg-ds-primary-soft text-ds-ink' : 'rounded-bl-md bg-ds-surface-raised text-ds-ink'}`}
       >
         {author && !mine && (onAuthorTap ? (
-          <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</button>
-        ) : <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : '#b38a52' }}>{author}</p>)}
+          <button type="button" onClick={(event) => { event.stopPropagation(); onAuthorTap(); }} className="mb-0.5 block text-left text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : 'var(--ds-primary-strong)' }}>{author}</button>
+        ) : <p className="mb-0.5 text-[0.8125rem] font-bold" style={{ color: authorName ? nameColour(authorName) : 'var(--ds-primary-strong)' }}>{author}</p>)}
         <div className="whitespace-pre-line [overflow-wrap:anywhere]">{children}</div>
-        <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-[#8a6630]' : 'text-[#8d93a1]'}`}>
+        <p className={`mt-0.5 flex items-center justify-end gap-1 text-[0.6875rem] ${mine && tone !== 'announcement' ? 'text-ds-primary-strong' : 'text-ds-ink-muted'}`}>
           {time}
           {mine && status === 'sending' && <svg data-status="sending" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" aria-label="Sending"><circle cx="6" cy="6" r="4.8" /><path d="M6 3.4V6l1.8 1.2" /></svg>}
-          {mine && status === 'failed' && <span data-status="failed" className="font-bold text-[#b42318]">Not sent</span>}
+          {mine && status === 'failed' && <span data-status="failed" className="font-bold text-ds-danger">Not sent</span>}
           {/* One tick: stored on the server. Two: read — shown only where read receipts are really tracked. */}
           {mine && !status && <svg data-status="sent" width="12" height="11" viewBox="0 0 12 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Sent"><path d="m1.5 6 3 3 6-7" /></svg>}
           {mine && status === 'read' && <svg data-status="read" width="16" height="11" viewBox="0 0 16 11" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-label="Read"><path d="m1 6 3 3 6-7M6 8l1 1 6-7" /></svg>}
@@ -247,7 +250,7 @@ export function dayLabel(iso: string) {
   return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: d.getFullYear() === today.getFullYear() ? undefined : 'numeric' });
 }
 export function DayDivider({ iso }: { iso: string }) {
-  return <p className="my-3 text-center"><span className="rounded-full bg-white px-3.5 py-1 text-xs font-bold text-[#333] shadow-sm">{dayLabel(iso)}</span></p>;
+  return <p className="my-3 text-center"><span className="rounded-full bg-ds-surface-raised px-3 py-1 text-[0.6875rem] font-semibold tracking-[0.02em] text-ds-ink-muted shadow-ds-1 ring-1 ring-ds-line">{dayLabel(iso)}</span></p>;
 }
 
 /**
@@ -260,7 +263,7 @@ export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientI
       {items.map((item) => (
         <div key={item.clientId} data-testid="pending-message" data-state={item.status}>
           <Bubble mine time={clock(item.createdAt)} status={item.status}>
-            {item.replyPreview && <span className="mb-1 block truncate rounded-lg border-l-4 border-[#d4b07a] bg-white/50 px-2 py-1 text-xs text-[#444]">{item.replyPreview}</span>}
+            {item.replyPreview && <span className="mb-1 block truncate rounded-lg border-l-4 border-ds-primary bg-ds-surface-raised/60 px-2 py-1 text-xs text-ds-ink">{item.replyPreview}</span>}
             {item.attachments.length > 0 && item.kind === 'IMAGE' ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={item.attachments[0]} alt="" className="mb-1 max-h-72 max-w-full rounded-xl opacity-80" />
@@ -269,9 +272,9 @@ export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientI
           </Bubble>
           {item.status === 'failed' && (
             <p className="-mt-1 mb-2 flex items-center justify-end gap-3 pr-1 text-xs">
-              <span className="text-[#b42318]">{item.error ?? 'Not sent.'}</span>
-              <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-[#d4b07a] px-3 font-bold text-[#0b0d14]">Retry</button>
-              <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-[#555] underline">Delete</button>
+              <span className="text-ds-danger">{item.error ?? 'Not sent.'}</span>
+              <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-ds-primary px-3 font-bold text-ds-primary-ink">Retry</button>
+              <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-ds-ink-muted underline">Delete</button>
             </p>
           )}
         </div>

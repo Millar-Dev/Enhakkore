@@ -4,7 +4,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock, nameColour } from '@/components/chat/ChatFrame';
+import { Bubble, ChatFrame, Composer, DayDivider, PendingBubbles, clock } from '@/components/chat/ChatFrame';
+import { Avatar } from '@/components/ds';
 import { useOutbox } from '@/lib/useOutbox';
 import { useTyping } from '@/lib/useTyping';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
@@ -259,7 +260,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
   const memberCount = chat ? (chat as Chat & { memberCount?: number }).memberCount ?? chat.members.length : 0;
 
   const fileButton = (
-    <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-[#333]" title="Send a photo, video or file" aria-label="Send a photo, video or file">
+    <label className="inline-flex h-12 w-10 shrink-0 cursor-pointer items-center justify-center text-ds-ink" title="Send a photo, video or file" aria-label="Send a photo, video or file">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
       <input
         type="file"
@@ -282,13 +283,10 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       <ChatFrame
         title={chat?.title ?? 'Group chat'}
-        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-[#8a6630]"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-[#8a6630]" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
+        subtitle={chat ? <>{chat.kindLabel ?? 'Group'} · {memberCount.toLocaleString()} {memberCount === 1 ? 'member' : 'members'}{!live && <span className="text-ds-primary-strong"> · connecting…</span>}{typingIds.length ? <span className="font-semibold text-ds-primary-strong" data-testid="typing"> · {typingIds.length === 1 ? `${nameOf(typingIds[0]!) ?? 'Someone'} is typing…` : `${typingIds.length} people are typing…`}</span> : null}</> : error ? 'Unavailable' : 'Loading…'}
         backHref={backParam ?? (chat?.communitySlug ? `/chats/c/${chat.communitySlug}` : '/chats')}
         backExact={!!backParam}
-        avatar={chat?.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={chat.image} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" />
-        ) : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#e3c891] to-[#b38a52] text-lg font-bold text-white" aria-hidden>{(chat?.title ?? '#').slice(0, 1).toUpperCase()}</span>}
+        avatar={<Avatar name={chat?.title ?? 'Group chat'} src={chat?.image} />}
         scrollKey={`${messages[messages.length - 1]?.id ?? ''}-${outbox.items.length}-${tab}`}
         menu={chat ? [
           { label: 'Group details', href: chat.communitySlug ? `/chats/c/${chat.communitySlug}` : chat.href },
@@ -302,11 +300,11 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
         ] : undefined}
         banner={
           <>
-            {chat && !chat.enabled && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">The organiser has switched this chat off. You can still read it.</p>}
-            {chat?.archivedAt && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft">This chat is closed and read-only.</p>}
-            {chat?.readOnly && !chat.archivedAt && <p className="bg-[#fbf6ec] px-4 py-2 text-center text-xs text-ink-soft" data-testid="read-only">{chat.lifecycle === 'CANCELLED' ? 'This was cancelled. The chat is read-only.' : chat.lifecycle === 'ARCHIVED' ? 'This has been archived. The chat is read-only.' : 'This has ended. The organiser made the chat read-only.'}</p>}
-            {chat && chat.pinned.length > 0 && <p className="truncate border-b border-line bg-white px-4 py-2 text-xs text-ink-soft">📌 {chat.pinned[0]!.body}</p>}
-            {error && <p role="status" className="bg-white px-4 py-2 text-center text-xs text-ink-soft">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
+            {chat && !chat.enabled && <p className="bg-ds-primary-soft px-4 py-2 text-center text-xs text-ds-ink">The organiser has switched this chat off. You can still read it.</p>}
+            {chat?.archivedAt && <p className="bg-ds-primary-soft px-4 py-2 text-center text-xs text-ds-ink">This chat is closed and read-only.</p>}
+            {chat?.readOnly && !chat.archivedAt && <p className="bg-ds-primary-soft px-4 py-2 text-center text-xs text-ds-ink" data-testid="read-only">{chat.lifecycle === 'CANCELLED' ? 'This was cancelled. The chat is read-only.' : chat.lifecycle === 'ARCHIVED' ? 'This has been archived. The chat is read-only.' : 'This has ended. The organiser made the chat read-only.'}</p>}
+            {chat && chat.pinned.length > 0 && <p className="truncate border-b border-ds-line bg-ds-surface-raised px-4 py-2 text-xs text-ds-ink">📌 {chat.pinned[0]!.body}</p>}
+            {error && <p role="status" className="bg-ds-surface-raised px-4 py-2 text-center text-xs text-ds-ink">{error} <button type="button" className="ml-1 underline" onClick={() => setError(null)}>OK</button></p>}
           </>
         }
         composer={
@@ -323,44 +321,44 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 <>
                   <EmojiTray open={emoji} onPick={(e) => setText((t) => t + e)} />
                   {reply && (
-                    <p className="mb-2 flex items-center justify-between gap-2 rounded-xl border-l-4 border-[#d4b07a] bg-[#fbf6ec] px-3 py-2 text-xs text-ink-muted">
+                    <p className="mb-2 flex items-center justify-between gap-2 rounded-ds-md border-l-4 border-ds-primary bg-ds-surface-sunken px-3 py-2 text-xs text-ds-ink-muted">
                       <span className="truncate">Replying to <strong>{reply.author.name}</strong>: {reply.body}</span>
                       <button type="button" onClick={() => setReply(null)} aria-label="Cancel reply" className="h-8 w-8 shrink-0">✕</button>
                     </p>
                   )}
-                  {sendingFile && <p className="mb-1 text-center text-xs text-ink-muted">Sending file…</p>}
+                  {sendingFile && <p className="mb-1 text-center text-xs text-ds-ink-muted">Sending file…</p>}
                 </>
               }
               extras={
                 <>
-                  {chat.viewerIsOrganiser && <button type="button" onClick={() => send('ANNOUNCEMENT')} disabled={!text.trim()} className="inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl text-ink-muted disabled:opacity-40" aria-label="Send as an announcement" title="Send as an announcement">📣</button>}
+                  {chat.viewerIsOrganiser && <button type="button" onClick={() => send('ANNOUNCEMENT')} disabled={!text.trim()} className="inline-flex h-12 w-10 shrink-0 items-center justify-center text-xl text-ds-ink-muted disabled:opacity-40" aria-label="Send as an announcement" title="Send as an announcement">📣</button>}
                 </>
               }
             />
           ) : chat?.historyUntil ? (
-            <p className="py-2 text-center text-sm text-ink-soft">You are no longer in this group (since {new Date(chat.historyUntil).toLocaleDateString('en-GB')}). This is your read-only history.</p>
+            <p className="py-2 text-center text-sm text-ds-ink">You are no longer in this group (since {new Date(chat.historyUntil).toLocaleDateString('en-GB')}). This is your read-only history.</p>
           ) : chat?.muted ? (
-            <p className="py-2 text-center text-sm text-ink-soft">A moderator has muted you in this group{chat.silencedUntil ? ` until ${new Date(chat.silencedUntil).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ' for now'}. You can still read it.</p>
+            <p className="py-2 text-center text-sm text-ds-ink">A moderator has muted you in this group{chat.silencedUntil ? ` until ${new Date(chat.silencedUntil).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ' for now'}. You can still read it.</p>
           ) : chat?.readOnly ? (
-            <p className="py-2 text-center text-sm text-ink-soft">This chat is read-only now.</p>
+            <p className="py-2 text-center text-sm text-ds-ink">This chat is read-only now.</p>
           ) : chat ? (
-            <p className="py-2 text-center text-sm text-ink-soft">Only members can send messages here.</p>
+            <p className="py-2 text-center text-sm text-ds-ink">Only members can send messages here.</p>
           ) : null
         }
       >
         {tab === 'resources' ? (
           <ul className="mx-auto grid max-w-3xl gap-2">
-            {resources === null ? <li className="text-center text-sm text-ink-muted">Loading…</li> : resources.length === 0 ? <li className="text-center text-sm text-ink-muted">Nothing shared yet.</li> : resources.map((item) => (
-              <li key={item.id} className="rounded-xl bg-white p-3 text-sm shadow-sm">
-                <p className="text-xs text-ink-muted">{item.author.name} · {new Date(item.createdAt).toLocaleDateString('en-GB')}</p>
+            {resources === null ? <li className="text-center text-sm text-ds-ink-muted">Loading…</li> : resources.length === 0 ? <li className="text-center text-sm text-ds-ink-muted">Nothing shared yet.</li> : resources.map((item) => (
+              <li key={item.id} className="rounded-xl bg-ds-surface-raised p-3 text-sm shadow-ds-1">
+                <p className="text-xs text-ds-ink-muted">{item.author.name} · {new Date(item.createdAt).toLocaleDateString('en-GB')}</p>
                 <Attachment message={item} />
               </li>
             ))}
           </ul>
         ) : (
           <div className="mx-auto max-w-3xl">
-            {hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-white px-4 text-xs font-bold text-[#333] shadow-sm">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
-            {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-xl bg-[#fbf6ec] px-4 py-2 text-sm text-ink-soft shadow-sm">No messages yet. Say hello 👋</span></p>}
+            {hasMore && <p className="my-2 text-center"><button type="button" onClick={() => void loadOlder()} disabled={older} className="min-h-10 rounded-full bg-ds-surface-raised px-4 text-xs font-bold text-ds-ink shadow-ds-1">{older ? 'Loading…' : 'Load earlier messages'}</button></p>}
+            {chat && messages.length === 0 && outbox.items.length === 0 && <p className="mt-10 text-center"><span className="rounded-full bg-ds-surface-raised px-4 py-2 text-sm text-ds-ink-muted ring-1 ring-ds-line shadow-ds-1">No messages yet. Say hello 👋</span></p>}
             {messages.map((message) => {
               const mine = message.author.id === user?.id;
               const day = new Date(message.createdAt).toDateString();
@@ -370,16 +368,13 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 <div key={message.id}>
                   {divider && <DayDivider iso={message.createdAt} />}
                   {message.kind === 'SYSTEM' ? (
-                    <p className="my-2 text-center"><span className="inline-block max-w-[90%] rounded-xl bg-[#fbf6ec] px-3 py-1.5 text-[0.8rem] text-[#6b4f24] shadow-sm">{message.body}</span></p>
+                    <p className="my-2 text-center"><span className="inline-block max-w-[90%] rounded-xl bg-ds-surface-raised px-3 py-1.5 text-[0.8rem] text-ds-ink-muted ring-1 ring-ds-line">{message.body}</span></p>
                   ) : (<>
                   <Bubble
                     mine={mine}
                     authorName={message.author.name}
-                    avatar={message.author.avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={message.author.avatarUrl} alt="" className="h-9 w-9 rounded-full object-cover" />
-                    ) : <span aria-hidden className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: nameColour(message.author.name) }}>{message.author.name.slice(0, 1).toUpperCase()}</span>}
-                    author={<>{message.author.name}{(chat?.adminIds?.includes(message.author.id) || message.author.isOrganizer) && <span className="ml-1 font-medium text-[#555]">({chat?.subjectType === 'COMMUNITY' ? 'Admin' : 'Organiser'})</span>}</>}
+                    avatar={<Avatar name={message.author.name.replace('@', '')} src={message.author.avatarUrl} size="sm" />}
+                    author={<>{message.author.name}{(chat?.adminIds?.includes(message.author.id) || message.author.isOrganizer) && <span className="ml-1 font-medium text-ds-ink-muted">({chat?.subjectType === 'COMMUNITY' ? 'Admin' : 'Organiser'})</span>}</>}
                     time={clock(message.createdAt)}
                     tone={message.kind === 'ANNOUNCEMENT' ? 'announcement' : undefined}
                     onTap={() => setOpenActions(message.id)}
@@ -387,13 +382,13 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                     onAuthorTap={mine ? undefined : () => setPerson({ id: message.author.id, name: message.author.name, avatarUrl: message.author.avatarUrl, username: message.author.name.startsWith('@') ? message.author.name.slice(1) : null, role: roleOf(message.author.id), official: message.author.official })}
                     footer={
                       !!message.reactions?.length && (
-                        <span className={`absolute -bottom-3 ${mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs shadow`}>
+                        <span className={`absolute -bottom-3 ${mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-ds-surface-raised px-1.5 py-0.5 text-xs shadow-ds-1 ring-1 ring-ds-line`}>
                           {message.reactions.map((reaction) => <span key={reaction.emoji}>{reaction.emoji}{reaction.count > 1 ? reaction.count : ''}</span>)}
                         </span>
                       )
                     }
                   >
-                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-[#d4b07a] px-2 py-1 text-xs ${mine ? 'bg-white/10 text-white/80' : 'bg-sand text-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
+                    {message.replyTo && <span className={`mb-1 block truncate rounded-lg border-l-4 border-ds-primary px-2 py-1 text-xs ${mine ? 'bg-ds-surface-raised/60 text-ds-ink-muted' : 'bg-ds-surface-sunken text-ds-ink-muted'}`}>{message.replyTo.author}: {message.replyTo.body}</span>}
                     {message.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
                     {message.attachments?.length ? <Attachment message={message} /> : message.body}
                     <ActivityCard body={message.body} />
@@ -414,9 +409,9 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
           return (
             <>
               <div className="mb-2 flex justify-center gap-1.5">
-                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-[#f7f4ee] text-2xl" aria-label={`React ${e}`}>{e}</button>)}
+                {REACTIONS.map((e) => <button key={e} type="button" onClick={() => { void react(selected.id, e); setOpenActions(null); }} className="h-12 w-12 rounded-full bg-ds-surface-sunken text-2xl" aria-label={`React ${e}`}>{e}</button>)}
               </div>
-              <p className="mb-2 line-clamp-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-sm text-[#555]">{selected.body}</p>
+              <p className="mb-2 line-clamp-2 rounded-xl bg-ds-surface-sunken px-3 py-2 text-sm text-ds-ink-muted">{selected.body}</p>
               <div className="grid gap-0.5">
                 {chat?.canPost && <SheetButton icon={ICONS.reply} onClick={() => { setReply(selected); setOpenActions(null); }}>Reply</SheetButton>}
                 <SheetButton icon={ICONS.copy} onClick={() => { copy(selected); setOpenActions(null); }}>Copy</SheetButton>
@@ -449,7 +444,7 @@ function Attachment({ message }: { message: Message }) {
   }
   if (message.kind === 'VIDEO') return <video src={url} controls preload="metadata" className="mt-1 max-h-72 max-w-full rounded-xl" />;
   if (message.kind === 'VOICE') return <audio src={url} controls preload="metadata" className="mt-1 max-w-full" aria-label="Voice message" />;
-  return <a href={url} target="_blank" rel="noreferrer noopener" className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold text-acacia-700">📄 {message.body}</a>;
+  return <a href={url} target="_blank" rel="noreferrer noopener" className="mt-1 inline-flex min-h-10 items-center gap-2 rounded-xl border border-ds-line px-3 text-sm font-semibold text-ds-ink">📄 {message.body}</a>;
 }
 
 /** A shared activity link becomes a card with its picture, date, place and "View Activity". */
@@ -473,14 +468,14 @@ function ActivityCard({ body }: { body: string }) {
   }, [slug]);
   if (!slug || !a) return null;
   return (
-    <span className="mt-2 block overflow-hidden rounded-2xl bg-[#07090f] text-white">
+    <span className="mt-2 block overflow-hidden rounded-ds-md border border-ds-line bg-ds-surface-raised text-ds-ink">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {a.image && <img src={a.image} alt="" className="h-28 w-full object-cover" />}
       <span className="block space-y-1 p-3">
         <span className="flex items-center gap-2 font-bold">📅 {a.title}</span>
-        {a.when && <span className="block text-sm text-white/85">🗓️ {a.when}</span>}
-        {a.where && <span className="block text-sm text-white/85">📍 {a.where}</span>}
-        <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-[#d4b07a] text-sm font-bold">View Activity →</Link>
+        {a.when && <span className="block text-sm text-ds-ink-muted">🗓️ {a.when}</span>}
+        {a.where && <span className="block text-sm text-ds-ink-muted">📍 {a.where}</span>}
+        <Link href={`/activities/${slug}`} onClick={(e) => e.stopPropagation()} className="mt-2 flex h-11 items-center justify-center gap-2 rounded-full bg-ds-primary text-sm font-semibold text-ds-primary-ink">View Activity →</Link>
       </span>
     </span>
   );
