@@ -59,6 +59,10 @@ export function setToken(token: string | null, options: { remember?: boolean } =
     window.sessionStorage.removeItem(TOKEN_KEY);
     window.localStorage.removeItem(TOKEN_KEY);
     if (token) (remember ? window.localStorage : window.sessionStorage).setItem(TOKEN_KEY, token);
+    else {
+      // Signing out: drop the saved Chats inbox so message previews never stay behind on a shared device.
+      for (const key of Object.keys(window.sessionStorage)) if (key.startsWith('enh.chats.inbox.')) window.sessionStorage.removeItem(key);
+    }
   } catch {
     /* storage unavailable (private mode) — the session simply won't persist */
   }
