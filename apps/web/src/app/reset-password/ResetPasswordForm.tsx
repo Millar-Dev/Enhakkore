@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import type { AuthResponse } from '@enhakkore/shared';
-import { Alert, Button, ButtonLink, Icon, Skeleton } from '@/components/ui';
-import { Input } from '@/components/ui/form';
+import { AUTH_ERROR, AuthField } from '@/components/auth/AuthUI';
+import { Button, ButtonLink, DsIcon, Skeleton } from '@/components/ds';
 import { ApiError, api } from '@/lib/api';
 import { homeFor, useSession } from '@/lib/session';
 
@@ -139,15 +139,15 @@ export function ResetPasswordForm() {
     const copy = INVALID_COPY[state.reason];
     return (
       <div className="text-center">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-sand text-ink-muted">
-          <Icon.clock size={26} />
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-ds-surface-sunken text-ds-ink-muted">
+          <DsIcon.calendar size={26} />
         </span>
-        <h1 className="mt-6 text-h2">{copy.title}</h1>
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-muted">{copy.body}</p>
+        <h1 className="mt-6 text-h2 text-ds-ink">{copy.title}</h1>
+        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ds-ink-muted">{copy.body}</p>
         <ButtonLink href="/forgot-password" size="lg" full className="mt-8">
           Request a new link
         </ButtonLink>
-        <Link href="/signin" className="mt-4 inline-block text-[0.875rem] font-semibold text-acacia-700 hover:underline">
+        <Link href="/signin" className="mt-4 inline-block text-[0.875rem] font-semibold text-ds-primary-strong hover:underline">
           Back to sign in
         </Link>
       </div>
@@ -157,16 +157,16 @@ export function ResetPasswordForm() {
   if (state.kind === 'done') {
     return (
       <div className="text-center" role="status">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-acacia-600 text-white">
-          <Icon.check size={26} />
+        <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-ds-success-soft text-ds-success">
+          <DsIcon.check size={26} />
         </span>
-        <h1 className="mt-6 text-h2">Password changed</h1>
-        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-muted">
+        <h1 className="mt-6 text-h2 text-ds-ink">Password changed</h1>
+        <p className="mt-3 text-[0.9375rem] leading-relaxed text-ds-ink-muted">
           You are signed in. Any other device that was signed in to your account has been signed out.
         </p>
         <ButtonLink href={state.destination} size="lg" full className="mt-8">
           Continue
-          <Icon.arrow />
+          <DsIcon.arrowRight size={18} />
         </ButtonLink>
       </div>
     );
@@ -174,19 +174,19 @@ export function ResetPasswordForm() {
 
   return (
     <>
-      <h1 className="text-h2">Choose a new password</h1>
-      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-muted">
+      <h1 className="text-h2 text-ds-ink">Choose a new password</h1>
+      <p className="mt-3 text-[0.9375rem] leading-relaxed text-ds-ink-muted">
         Use at least 8 characters. Saving it signs you out on every other device.
       </p>
 
       <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
         {error && (
-          <Alert tone="danger" role="alert">
+          <p role="alert" className={AUTH_ERROR}>
             {error}
-          </Alert>
+          </p>
         )}
 
-        <Input
+        <AuthField
           label="New password"
           type={show ? 'text' : 'password'}
           autoComplete="new-password"
@@ -197,7 +197,7 @@ export function ResetPasswordForm() {
           error={tooShort ? 'Use at least 8 characters.' : undefined}
         />
 
-        <Input
+        <AuthField
           label="Confirm new password"
           type={show ? 'text' : 'password'}
           autoComplete="new-password"
@@ -208,7 +208,7 @@ export function ResetPasswordForm() {
         />
 
         {needsTotp && (
-          <Input
+          <AuthField
             label="Authenticator code"
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -220,12 +220,12 @@ export function ResetPasswordForm() {
           />
         )}
 
-        <label className="flex cursor-pointer items-center gap-2.5 text-[0.875rem] text-ink-soft">
+        <label className="flex cursor-pointer items-center gap-2.5 text-[0.875rem] text-ds-ink">
           <input
             type="checkbox"
             checked={show}
             onChange={(event) => setShow(event.target.checked)}
-            className="h-4 w-4 accent-acacia-700"
+            className="h-4 w-4 accent-[var(--ds-primary)]"
           />
           Show passwords
         </label>

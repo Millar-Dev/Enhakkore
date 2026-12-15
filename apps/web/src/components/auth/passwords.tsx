@@ -4,9 +4,10 @@ import { useEffect } from 'react';
 import { API_URL } from '@/lib/api';
 
 /** Show / hide the typed password. */
-export function PasswordToggle({ shown, onToggle, night }: { shown: boolean; onToggle: () => void; night?: boolean }) {
+// `night` is kept for existing callers; the toggle now uses the design tokens everywhere.
+export function PasswordToggle({ shown, onToggle }: { shown: boolean; onToggle: () => void; night?: boolean }) {
   return (
-    <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} className={`min-h-10 rounded-full px-3 text-[0.8125rem] font-semibold ${night ? 'text-[#e3c891] hover:bg-white/[0.06]' : 'text-[#8a6630] hover:bg-[#fbf6ec]'}`}>
+    <button type="button" onClick={onToggle} aria-pressed={shown} aria-label={shown ? 'Hide password' : 'Show password'} className="min-h-10 rounded-full px-3 text-[0.8125rem] font-semibold text-ds-primary-strong hover:bg-ds-primary-soft">
       {shown ? 'Hide' : 'Show'}
     </button>
   );
