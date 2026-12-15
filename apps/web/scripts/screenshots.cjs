@@ -41,8 +41,9 @@ async function main() {
   const out = path.resolve(String(arg('out', './shots')));
   const routes = String(arg('routes', 'explore=/'))
     .split(',')
-    .map((pair) => pair.split('='))
-    .map(([name, route]) => ({ name: name.trim(), route: (route ?? '/').trim() }));
+    // Split on the first "=" only, so routes may carry a query string (?tab=events).
+    .map((pair) => { const i = pair.indexOf('='); return i < 0 ? [pair, '/'] : [pair.slice(0, i), pair.slice(i + 1)]; })
+    .map(([name, route]) => ({ name: name.trim(), route: (route || '/').trim() }));
   const widths = String(arg('widths', '360,390,768,1280,1440')).split(',').map(Number);
   const themes = String(arg('themes', 'light,dark')).split(',');
   const full = arg('full', false) === true;
