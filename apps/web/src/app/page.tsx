@@ -19,7 +19,7 @@ export default async function ExplorePage() {
   const { settings } = await getSite();
   const whatsapp = waNumbers(settings).map((number, index) => ({ label: number.label, display: number.display, href: waHref(settings, 'general', null, index) }));
   return (
-    <PublicShell footer={false} header="desktop">
+    <PublicShell footer={false} header="desktop" scheme="explore-navy">
       <div className="min-h-[80svh] bg-ds-surface">
         <Suspense fallback={null}><ExploreApp heroImage={settings.pages?.exploreHeroImage} whatsapp={whatsapp} logoOnDarkUrl={settings.brand.logoOnDarkUrl} /></Suspense>
       </div>

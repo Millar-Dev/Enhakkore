@@ -19,6 +19,7 @@ export async function PublicShell({
   bottomBar,
   app = false,
   header = 'always',
+  scheme,
 }: {
   children: ReactNode;
   /** Kept for older pages; the header is always solid now. */
@@ -30,6 +31,8 @@ export async function PublicShell({
   app?: boolean;
   /** "desktop": the site header on computers only; the page brings its own compact bar for phones and tablets (Explore). */
   header?: 'always' | 'desktop';
+  /** "explore-navy": Explore's own navy-and-gold scheme for this page (header, page and tab bar). */
+  scheme?: 'explore-navy';
 }) {
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
@@ -38,7 +41,7 @@ export async function PublicShell({
   const overrides = brandOverride(settings.brand.primaryColor, settings.brand.accentColor).css;
 
   return (
-    <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-cream">
+    <div className={scheme ? `${scheme} flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-ds-surface` : 'flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-cream'} data-theme={scheme ? 'dark' : undefined}>
       {overrides && <style>{`:root{${overrides}}`}</style>}
       {!app && top.map((banner) => (
         <div

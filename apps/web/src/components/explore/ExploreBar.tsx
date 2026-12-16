@@ -63,8 +63,8 @@ export function ExploreBar({ tab, onTab, place, onPlace, searchLabel, onScopedSe
   );
   const createButton = (compact: boolean) => (
     <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" aria-label="Create & host" data-testid="explore-create"
-      className={cx('inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-ds-primary font-semibold text-ds-primary-ink shadow-ds-1 transition-[background-color,transform] hover:bg-ds-primary-hover active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
-        compact ? 'h-10 w-10 sm:w-auto sm:px-3.5' : 'h-10 px-4 text-[0.8125rem]')}>
+      className={cx('inline-flex shrink-0 items-center justify-center gap-1.5 border-2 border-ds-primary font-semibold text-ds-primary transition-[background-color,color,transform] hover:bg-ds-primary hover:text-ds-primary-ink motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
+        compact ? 'mx-1 h-9 w-9 rounded-[0.7rem] sm:w-auto sm:rounded-full sm:px-3.5' : 'h-10 rounded-full px-4 text-[0.8125rem]')}>
       <DsIcon.plus size={19} strokeWidth={2.3} />
       <span className={cx('text-[0.8125rem]', compact && 'hidden sm:inline')}>Create &amp; host</span>
     </button>
@@ -86,20 +86,20 @@ export function ExploreBar({ tab, onTab, place, onPlace, searchLabel, onScopedSe
           <button type="button" onClick={() => setSearching(true)} aria-label="Search" className={icon} data-testid="explore-search-button"><DsIcon.search size={21} /></button>
           <Link href={status === 'authenticated' ? '/account/notifications' : '/signin?next=/account/notifications'} aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'} className={icon} data-testid="explore-notifications">
             <DsIcon.bell size={21} />
-            {unread > 0 && <span className="absolute right-1 top-1 min-w-[1.125rem] rounded-full bg-ds-danger px-1 text-center text-[0.625rem] font-bold leading-[1.125rem] text-ds-surface-raised">{unread > 9 ? '9+' : unread}</span>}
+            {unread > 0 && <span className="absolute right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-[#ff4d4f] ring-2 ring-ds-surface-raised" aria-hidden data-testid="explore-unread-dot" />}
           </Link>
           <button type="button" onClick={() => setAccount(true)} aria-haspopup="dialog" aria-label={status === 'authenticated' && user ? 'My account' : 'Account and sign in'} className={cx(icon, '-mr-1.5')} data-testid="explore-account">
             {status === 'authenticated' && user ? <Avatar name={user.name} src={user.avatarUrl} size="xs" /> : <DsIcon.user size={21} />}
           </button>
         </div>
         <div className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)]">
-          <TextTabs value={tab} onChange={onTab} />
+          <TextTabs options={TABS} value={tab} onChange={onTab} label="Explore" even />
         </div>
       </div>
 
       {/* Computers: the site header is above; tabs, the place and Create & Host share one row. */}
-      <div className="mx-auto hidden w-full max-w-7xl items-end gap-4 border-b border-ds-line px-[var(--ds-gutter)] pt-4 lg:flex">
-        <TextTabs value={tab} onChange={onTab} large />
+      <div className="mx-auto hidden w-full max-w-7xl items-end gap-4 border-b border-ds-line px-[var(--ds-gutter)] pt-3 lg:flex">
+        <TextTabs options={TABS} value={tab} onChange={onTab} label="Explore" size="lg" />
         <div className="ml-auto flex min-w-0 items-center gap-2 pb-2">
           <div className="min-w-0 max-w-[18rem]">{placeButton}</div>
           {createButton(false)}
@@ -114,43 +114,52 @@ export function ExploreBar({ tab, onTab, place, onPlace, searchLabel, onScopedSe
 }
 
 /**
- * Three text tabs with one underline that slides to the chosen tab (no pills).
- * A real tablist: arrow keys, Home and End move between tabs.
+ * Text tabs with one underline that slides to the chosen tab (no pills); the
+ * main row's underline glows softly. A real tablist: arrow keys, Home and End.
+ * `even`: equal columns, labels centred (the main row on phones).
  */
-function TextTabs({ value, onChange, large = false }: { value: Tab; onChange: (tab: Tab) => void; large?: boolean }) {
+export function TextTabs<T extends string>({ options, value, onChange, label, size = 'md', even = false, testPrefix = 'explore-tab' }: {
+  options: { value: T; label: string }[]; value: T; onChange: (value: T) => void; label: string; size?: 'sm' | 'md' | 'lg'; even?: boolean; testPrefix?: string;
+}) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const labels = useRef<(HTMLSpanElement | null)[]>([]);
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
-  const index = TABS.findIndex((t) => t.value === value);
+  const index = Math.max(0, options.findIndex((t) => t.value === value));
   useLayoutEffect(() => {
-    const measure = () => { const el = refs.current[index]; if (el) setBar({ left: el.offsetLeft, width: el.offsetWidth }); };
+    const measure = () => {
+      const btn = refs.current[index]; const text = labels.current[index];
+      if (btn && text) setBar({ left: btn.offsetLeft + text.offsetLeft - 6, width: text.offsetWidth + 12 });
+    };
     measure();
     window.addEventListener('resize', measure);
     // Web fonts can change the widths after first paint.
     void document.fonts?.ready.then(measure);
     return () => window.removeEventListener('resize', measure);
-  }, [index]);
+  }, [index, options.length]);
   const onKey = (e: KeyboardEvent, i: number) => {
-    const next = e.key === 'ArrowRight' ? (i + 1) % TABS.length : e.key === 'ArrowLeft' ? (i - 1 + TABS.length) % TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : -1;
+    const n = options.length;
+    const next = e.key === 'ArrowRight' ? (i + 1) % n : e.key === 'ArrowLeft' ? (i - 1 + n) % n : e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : -1;
     if (next < 0) return;
     e.preventDefault();
-    onChange(TABS[next]!.value);
+    onChange(options[next]!.value);
     refs.current[next]?.focus();
   };
   return (
-    <div role="tablist" aria-label="Explore" className={cx('relative flex gap-6', large && 'gap-8')} data-testid="explore-tabs">
-      {TABS.map((t, i) => {
+    <div role="tablist" aria-label={label} className={cx('relative flex', even ? 'justify-between' : size === 'lg' ? 'gap-8' : size === 'sm' ? 'gap-5' : 'gap-6')} data-testid={`${testPrefix}s`}>
+      {options.map((t, i) => {
         const active = t.value === value;
         return (
           <button key={t.value} ref={(el) => { refs.current[i] = el; }} type="button" role="tab" aria-selected={active} tabIndex={active ? 0 : -1}
-            onClick={() => onChange(t.value)} onKeyDown={(e) => onKey(e, i)} data-testid={`explore-tab-${t.value}`}
-            className={cx('relative h-11 whitespace-nowrap font-semibold tracking-[-0.01em] transition-colors duration-[var(--ds-dur-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
-              large ? 'h-12 text-[1.0625rem]' : 'text-[0.9375rem]',
-              active ? 'text-ds-ink' : 'text-ds-ink-muted hover:text-ds-ink')}>
-            {t.label}
+            onClick={() => onChange(t.value)} onKeyDown={(e) => onKey(e, i)} data-testid={`${testPrefix}-${t.value}`}
+            className={cx('relative whitespace-nowrap tracking-[-0.01em] transition-colors duration-[var(--ds-dur-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
+              even && 'flex-1 text-center',
+              size === 'lg' ? 'h-12 text-[1.0625rem] font-bold' : size === 'sm' ? 'h-11 text-[0.875rem] font-semibold' : 'h-11 text-[0.9375rem] font-bold',
+              active ? (size === 'sm' ? 'text-ds-primary' : 'text-ds-ink') : 'text-ds-ink-muted hover:text-ds-ink')}>
+            <span ref={(el) => { labels.current[i] = el; }}>{t.label}</span>
           </button>
         );
       })}
-      <span aria-hidden className="pointer-events-none absolute -bottom-px left-0 h-[3px] rounded-full bg-ds-primary transition-[transform,width] duration-[var(--ds-dur-slow)] ease-ds-emphasized"
+      <span aria-hidden className={cx('pointer-events-none absolute -bottom-px left-0 rounded-full bg-ds-primary transition-[transform,width] duration-[var(--ds-dur-slow)] ease-ds-emphasized', size === 'sm' ? 'h-[2px]' : 'h-[3px] shadow-[0_0_14px_2px_var(--ds-primary-glow,transparent)]')}
         style={bar ? { width: bar.width, transform: `translateX(${bar.left}px)` } : { width: 0 }} />
     </div>
   );

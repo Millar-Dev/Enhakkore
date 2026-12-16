@@ -68,44 +68,49 @@ const ZOOM = 'transition-transform duration-[var(--ds-dur-slow)] ease-ds-standar
 
 /* ------------------------------- featured -------------------------------- */
 
+const STAR = <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4L2.8 9.5l6.4-.8L12 2.8Z" /></svg>;
+
 /**
- * The editorial feature: a landscape photo, the title over a soft scrim, a
- * short subtitle, the place and a clear "Explore" action. Never an ad banner:
+ * The editorial feature: a landscape photo, a Featured pill, the title, a
+ * short subtitle, the place and a round "Explore" arrow. Never an ad banner:
  * no prices, no urgency.
  */
-export function FeatureStory({ c, priority, wide = false }: { c: Card; priority?: boolean; wide?: boolean }) {
+export function FeatureStory({ c, priority }: { c: Card; priority?: boolean }) {
   const save = SAVE_TYPE[c.type];
   const subtitle = c.summary || [c.category, dateLine(c)].filter(Boolean).join(' · ');
   return (
-    <div className="relative">
-      <Link href={c.href} prefetch={false} className={LINK} data-testid="explore-featured-card">
-        <div className={cx('relative overflow-hidden rounded-ds-lg bg-ds-surface-sunken', wide ? 'aspect-[16/10] sm:aspect-[21/9]' : 'aspect-[16/10]')}>
-          <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 88vw, (max-width: 1280px) 60vw, 820px" className={ZOOM} />
-          <span className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" aria-hidden />
-          <span className="absolute inset-x-0 bottom-0 flex items-end gap-3 p-4 text-white md:p-6">
-            <span className="min-w-0 flex-1">
-              <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.16em] text-white/85">
-                <span className="h-1.5 w-1.5 rounded-full bg-ds-citrus" aria-hidden />Featured{c.category ? ` · ${c.category}` : ''}
+    <div className="relative h-full">
+      <Link href={c.href} prefetch={false} className={cx(LINK, 'h-full')} data-testid="explore-featured-card" aria-label={`Explore ${c.title}`}>
+        <div className="relative aspect-[16/10] overflow-hidden rounded-ds-lg bg-ds-surface-sunken ring-1 ring-inset ring-white/10 sm:aspect-[2/1] lg:aspect-[5/2]">
+          <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 90vw, (max-width: 1280px) 88vw, 1200px" className={ZOOM} />
+          <span className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" aria-hidden />
+          <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" aria-hidden />
+          <span className="absolute inset-0 flex flex-col justify-between p-4 text-white sm:p-6 lg:p-8">
+            <span className="flex flex-wrap items-center gap-1.5 pr-12">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ds-primary/70 bg-black/45 px-3 py-1 text-[0.75rem] font-semibold text-ds-primary backdrop-blur-md">
+                {STAR}Featured
               </span>
-              <span className={cx('mt-1 line-clamp-2 block font-display leading-[1.08]', wide ? 'text-[1.5rem] md:text-[2.25rem]' : 'text-[1.375rem] md:text-[1.75rem]')}>{c.title}</span>
-              {subtitle && <span className="mt-1 line-clamp-1 block text-[0.8125rem] text-white/85 md:text-[0.875rem]">{subtitle}</span>}
-              {placeLine(c) && (
-                <span className="mt-1.5 flex items-center gap-1 text-[0.8125rem] text-white/85">
-                  <DsIcon.location size={14} className="shrink-0" /><span className="truncate">{c.countryCode ? `${flag(c.countryCode)} ` : ''}{placeLine(c)}</span>
-                </span>
-              )}
+              {c.isDemo && <DemoMark />}
+              {c.official && <Badge tone="overlay">{c.type === 'COMMUNITY' ? 'Official' : 'By Enhakkore'}</Badge>}
             </span>
-            <span className="hidden shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-[0.8125rem] font-semibold text-[#15171f] transition-transform group-hover:translate-x-0.5 sm:inline-flex">
-              Explore <DsIcon.arrowRight size={16} />
+            <span className="flex items-end gap-3">
+              <span className="min-w-0 flex-1">
+                <span className="line-clamp-2 text-[1.375rem] font-bold leading-[1.1] tracking-[-0.01em] sm:text-[1.875rem] lg:text-[2.5rem]">{c.title}</span>
+                {subtitle && <span className="mt-1 line-clamp-1 text-[0.875rem] text-white/85 lg:text-[1rem]">{subtitle}</span>}
+                {placeLine(c) && (
+                  <span className="mt-1.5 flex items-center gap-1 text-[0.8125rem] text-white/90 lg:text-[0.875rem]">
+                    <DsIcon.location size={15} className="shrink-0 text-ds-primary" /><span className="truncate">{placeLine(c)}</span>
+                  </span>
+                )}
+              </span>
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-ds-primary text-ds-primary-ink shadow-ds-2 transition-transform duration-[var(--ds-dur-base)] motion-safe:group-hover:translate-x-0.5 lg:h-14 lg:w-14" aria-hidden>
+                <DsIcon.arrowRight size={22} strokeWidth={2.2} />
+              </span>
             </span>
           </span>
         </div>
       </Link>
-      <span className="absolute left-3 top-3 z-[1] flex flex-wrap gap-1">
-        {c.isDemo && <DemoMark />}
-        {c.official && <Badge tone="overlay">{c.type === 'COMMUNITY' ? 'Official' : 'By Enhakkore'}</Badge>}
-      </span>
-      {save && <span className="absolute right-2 top-2 z-[2]"><SaveHeart type={save} id={c.id} title={c.title} /></span>}
+      {save && <span className="absolute right-2.5 top-2.5 z-[2]"><SaveHeart type={save} id={c.id} title={c.title} /></span>}
     </div>
   );
 }
@@ -113,53 +118,54 @@ export function FeatureStory({ c, priority, wide = false }: { c: Card; priority?
 /* -------------------------------- cards ---------------------------------- */
 
 /**
- * The activity / event / community card. A 4:3 photo (a date tab on it for
- * dated items), title, place, participants and status, and a clear action:
- * Join where joining is open, otherwise View details. Joining itself happens
- * on the detail page (approval, payment and rules live there).
+ * The activity / event / community card: the photo carries the words (a
+ * scrim for legibility), a date tab and the save heart on top, then title,
+ * place, participants and — for dated items — the registration status and
+ * a Join (open) or View action. Joining itself happens on the detail page
+ * (approval, payment and rules live there), so the action opens it.
  */
-export function ExploreCard({ c, priority, lead, showAction = true }: { c: Card; priority?: boolean; /** Replaces the place line (distance, or the country for worldwide). */ lead?: ReactNode; showAction?: boolean }) {
+export function ExploreCard({ c, priority, lead, showAction = true, shape = 'card' }: { c: Card; priority?: boolean; /** Replaces the place line (distance, or the country for worldwide). */ lead?: ReactNode; showAction?: boolean; /** card 4:3 (Upcoming, listings) · wide 16:10 (Around you, Worldwide) */ shape?: 'card' | 'wide' }) {
   const save = SAVE_TYPE[c.type];
   const date = c.startsAt ? dayMonth(c.startsAt) : null;
-  const count = countLine(c);
+  const count = c.count > 0 ? `${c.count.toLocaleString()} ${c.countLabel}` : null;
   const open = c.registration === 'OPEN';
-  const action = c.type === 'COMMUNITY' ? 'View community' : open ? (c.type === 'EVENT' ? 'Register' : 'Join') : 'View details';
+  const action = c.type === 'COMMUNITY' ? 'View' : open ? (c.type === 'EVENT' ? 'Register' : 'Join') : 'View';
   return (
-    <div className="relative flex h-full flex-col" data-testid="explore-card-inner">
-      <Link href={c.href} prefetch={false} className={cx(LINK, 'flex flex-1 flex-col')}>
-        <div className="relative aspect-[4/3] overflow-hidden rounded-ds-md bg-ds-surface-sunken">
-          <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 76vw, (max-width: 1024px) 40vw, 300px" className={ZOOM} />
-          {date && (
-            <span className="absolute bottom-2.5 left-2.5 grid min-w-[2.75rem] place-items-center rounded-ds-sm bg-ds-surface-raised/95 px-2 py-1 text-center leading-none text-ds-ink shadow-ds-1 backdrop-blur">
-              <span className="text-[1.0625rem] font-bold">{date.day}</span>
-              <span className="mt-0.5 text-[0.625rem] font-bold uppercase tracking-[0.12em] text-ds-coral-ink">{date.month}</span>
+    <div className="relative h-full transition-transform duration-[var(--ds-dur-base)] ease-ds-standard motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.985]" data-testid="explore-card-inner">
+      <Link href={c.href} prefetch={false} className={LINK} aria-label={`${c.title}${c.startsAt ? `, ${dateLine(c)}` : ''}`}>
+        <div className={cx('relative overflow-hidden rounded-ds-lg bg-ds-surface-sunken shadow-ds-1 ring-1 ring-inset ring-white/10', shape === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/3]')}>
+          <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 80vw, (max-width: 1024px) 45vw, 300px" className={ZOOM} />
+          <span className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-black/85 via-black/45 to-transparent" aria-hidden />
+          <span className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-3 text-white">
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-[0.9375rem] font-bold leading-snug [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]">{c.title}</span>
+              <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[0.75rem] text-white/90">
+                <DsIcon.location size={13} className="shrink-0 text-ds-primary" />
+                <span className="truncate">{lead ?? whereLine(c) ?? 'Place to be announced'}</span>
+              </span>
+              {(count || (showAction && c.registration && !open)) && (
+                <span className="mt-1 flex min-w-0 items-center gap-2 text-[0.75rem] text-white/90">
+                  {count && <span className="inline-flex items-center gap-1"><DsIcon.people size={14} className="shrink-0" />{count}</span>}
+                  {showAction && c.registration && !open && <Status c={c} tone="overlay" />}
+                </span>
+              )}
             </span>
-          )}
-        </div>
-        <div className="flex flex-1 flex-col pt-2.5">
-          <p className="truncate text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-primary-strong">
-            {c.type === 'COMMUNITY' ? c.category ?? 'Community' : dateLine(c)}
-          </p>
-          <h3 className="mt-0.5 line-clamp-2 text-[0.9375rem] font-semibold leading-snug text-ds-ink">{c.title}</h3>
-          <p className="mt-1 flex min-w-0 items-center gap-1 text-[0.8125rem] text-ds-ink-muted">
-            <DsIcon.location size={14} className="shrink-0" />
-            <span className="truncate">{lead ?? whereLine(c) ?? 'Place to be announced'}</span>
-          </p>
-          {(count || c.registration) && (
-            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[0.75rem] text-ds-ink-muted">
-              {count && <span className="inline-flex items-center gap-1"><DsIcon.people size={14} className="shrink-0" />{count}</span>}
-              <Status c={c} />
-            </div>
-          )}
-          {showAction && (
-            <span className={cx('mt-3 inline-flex h-9 w-fit items-center gap-1 rounded-full px-3.5 text-[0.8125rem] font-semibold transition-colors',
-              open || c.type === 'COMMUNITY' ? 'bg-ds-primary text-ds-primary-ink group-hover:bg-ds-primary-hover' : 'border border-ds-line-strong text-ds-ink group-hover:border-ds-ink')}>
-              {action}<DsIcon.chevronRight size={15} strokeWidth={2.2} />
-            </span>
-          )}
+            {showAction && (
+              <span className={cx('inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-semibold backdrop-blur-sm transition-colors',
+                open || c.type === 'COMMUNITY' ? 'border-ds-primary text-ds-primary group-hover:bg-ds-primary group-hover:text-ds-primary-ink' : 'border-white/50 text-white group-hover:border-white')}>
+                {action}
+              </span>
+            )}
+          </span>
         </div>
       </Link>
-      <span className="absolute left-2.5 top-2.5 z-[1] flex flex-wrap gap-1">
+      <span className="pointer-events-none absolute left-2.5 top-2.5 z-[1] flex flex-wrap items-start gap-1">
+        {date && (
+          <span className="grid min-w-[2.6rem] place-items-center rounded-ds-sm bg-white px-1.5 py-1 text-center leading-none text-[#0c1526] shadow-ds-1">
+            <span className="text-[0.5625rem] font-bold uppercase tracking-[0.1em] text-[#9a5f00]">{date.month}</span>
+            <span className="mt-0.5 text-[1.0625rem] font-bold">{date.day}</span>
+          </span>
+        )}
         {c.isDemo && <DemoMark />}
         {c.official && <Badge tone="overlay">{c.type === 'COMMUNITY' ? 'Official' : 'By Enhakkore'}</Badge>}
       </span>
@@ -167,19 +173,6 @@ export function ExploreCard({ c, priority, lead, showAction = true }: { c: Card;
     </div>
   );
 }
-
-/** A sideways carousel on phones and tablets; a grid on computers. */
-export function CardRail({ label, children, cols = 4 }: { label: string; children: ReactNode; cols?: 3 | 4 }) {
-  return (
-    <ul aria-label={label} className={cx(
-      'no-scrollbar -mx-[var(--ds-gutter)] flex snap-x snap-mandatory scroll-px-[var(--ds-gutter)] gap-3 overflow-x-auto px-[var(--ds-gutter)] pb-1 md:gap-4',
-      'lg:mx-0 lg:grid lg:overflow-visible lg:px-0', cols === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4',
-    )}>
-      {children}
-    </ul>
-  );
-}
-export const railItem = 'w-[76%] shrink-0 snap-start sm:w-[42%] md:w-[31%] lg:w-auto';
 
 /* ---------------------- saved hearts (one request) ---------------------- */
 

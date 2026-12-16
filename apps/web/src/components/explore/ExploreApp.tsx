@@ -9,10 +9,11 @@ import { RecapFeed } from '@/components/recaps/Recaps';
 import { VotingDiscovery } from '@/components/voting/VotingDiscovery';
 import { pagePhoto } from '@/components/layout/HeroTop';
 import type { HeaderProps } from '@/components/site/Header';
-import { Button, CardSkeleton, ChipRow, EmptyState, FilterChip, Section, Sheet, DsIcon } from '@/components/ds';
+import { Button, CardSkeleton, ChipRow, EmptyState, FilterChip, Sheet, DsIcon } from '@/components/ds';
 import { cx } from '@/components/ui';
-import { ExploreBar } from './ExploreBar';
-import { CardRail, ExploreCard, FeatureStory, SaveSync, distanceLine, flag, placeLine, railItem, type Card, type Tab } from './ExploreCards';
+import { ExploreBar, TextTabs } from './ExploreBar';
+import { CarouselArrows, CarouselDots, CarouselTrack, useCarousel, type CarouselPer } from './Carousel';
+import { ExploreCard, FeatureStory, SaveSync, distanceLine, flag, placeLine, type Card, type Tab } from './ExploreCards';
 
 export { flag };
 
@@ -90,6 +91,14 @@ export function ExploreApp({ heroImage, whatsapp = [], logoOnDarkUrl }: { heroIm
   // "Your city": where distances are measured from (optional).
   const [home, setHome] = useState('');
   useEffect(() => { if (effectiveCountry !== null) setHome(effectiveCountry ? readHome(effectiveCountry) : ''); }, [effectiveCountry]);
+  // Explore's navy scheme also on <body> while Explore is open, so its sheets (rendered at the body) match.
+  useEffect(() => {
+    const body = document.body;
+    if (body.hasAttribute('data-theme')) return;
+    body.classList.add('explore-navy');
+    body.setAttribute('data-theme', 'dark');
+    return () => { body.classList.remove('explore-navy'); body.removeAttribute('data-theme'); };
+  }, []);
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
   useEffect(() => {
     const cached = readCache<{ code: string; name: string }[]>('countries');
@@ -195,49 +204,38 @@ export function ExploreApp({ heroImage, whatsapp = [], logoOnDarkUrl }: { heroIm
         onTab={(k) => set({ tab: k === 'activities' ? null : k, cat: null, all: null, city: null, q: null, from: k === 'communities' ? null : from || null, when: null, view: null })}
         searchLabel={noun === 'campaigns or candidates' ? 'events' : noun} onScopedSearch={(text) => set({ q: text, ...(voting ? {} : { view: view === 'near' || view === 'world' || view === 'upcoming' ? view : null }) })} />
 
-      <div className="mx-auto w-full max-w-7xl px-[var(--ds-gutter)]">
-        <div className="flex items-center gap-2 pt-3">
-          <div role="tablist" aria-label={`${noun} views`} className="no-scrollbar flex min-w-0 flex-1 gap-1.5 overflow-x-auto" data-testid="explore-subnav">
-            {secondary.map((o) => {
-              const active = o.value === secondaryValue;
-              return (
-                <button key={o.value} type="button" role="tab" aria-selected={active} onClick={() => onSecondary(o.value)} data-testid={`explore-view-${o.value}`}
-                  className={cx('inline-flex h-8 shrink-0 items-center rounded-full px-3.5 text-[0.8125rem] font-semibold transition-colors duration-[var(--ds-dur-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
-                    active ? 'bg-ds-ink text-ds-surface' : 'text-ds-ink-muted hover:bg-ds-surface-sunken hover:text-ds-ink')}>
-                  {o.label}
-                </button>
-              );
-            })}
-          </div>
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="flex items-end gap-2 border-b border-ds-line px-[var(--ds-gutter)] pt-1">
+          <div className="min-w-0 flex-1"><TextTabs options={secondary} value={secondaryValue} onChange={onSecondary} label={`${noun} views`} size="sm" testPrefix="explore-view" /></div>
           {!voting && !recaps && (
             <button type="button" onClick={() => setFilters(true)} aria-haspopup="dialog" aria-label={`Filters${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters"
-              className={cx('relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[0.8125rem] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus', filterCount ? 'border-transparent bg-ds-primary-soft text-ds-primary-strong' : 'border-ds-line bg-ds-surface-raised text-ds-ink hover:border-ds-line-strong')}>
-              <DsIcon.filter size={17} /><span className="max-sm:sr-only">Filters</span>
-              {filterCount ? <span className="grid h-5 min-w-5 place-items-center rounded-full bg-ds-primary px-1 text-[0.65rem] font-bold text-ds-primary-ink">{filterCount}</span> : null}
+              className={cx('relative mb-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus', filterCount ? 'bg-ds-primary-soft text-ds-primary' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
+              <DsIcon.filter size={20} />
+              {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-ds-primary px-1 text-[0.65rem] font-bold text-ds-primary-ink">{filterCount}</span> : null}
             </button>
           )}
         </div>
 
-        {voting ? <div className="mt-4"><VotingDiscovery q={q} country={effectiveCountry ?? ''} /></div> : recaps ? (
-          <div className="mt-4"><RecapFeed empty={<EmptyState className="rounded-ds-lg border border-dashed border-ds-line" title="No recaps yet." body="After an activity, people who took part can share photos and short videos from its page." />} /></div>
+        {voting ? <div className="mt-4 px-[var(--ds-gutter)]"><VotingDiscovery q={q} country={effectiveCountry ?? ''} /></div> : recaps ? (
+          <div className="mt-4 px-[var(--ds-gutter)]"><RecapFeed empty={<EmptyState className="rounded-ds-lg border border-dashed border-ds-line" title="No recaps yet." body="After an activity, people who took part can share photos and short videos from its page." />} /></div>
         ) : (<>
-          <ChipRow className="mt-2" label="Category">
+          <div className="px-[var(--ds-gutter)]"><ChipRow className="mt-2" label="Category">
             <FilterChip selected={!cat} onToggle={() => set({ cat: null })} data-testid="explore-chip-all">All{data ? <Count n={data.all} /> : null}</FilterChip>
             {(data?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => (
               <FilterChip key={c.key} selected={cat === c.key} onToggle={(on) => set({ cat: on ? c.key : null })} data-testid={`explore-chip-${c.key}`}>{c.label}<Count n={c.count} /></FilterChip>
             ))}
-          </ChipRow>
+          </ChipRow></div>
 
           {error ? (
-            <EmptyState className="mt-6" title="Explore could not load." body={error} action={<Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>} />
+            <EmptyState className="mx-[var(--ds-gutter)] mt-6" title="Explore could not load." body={error} action={<Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>} />
           ) : feed ? (
             <Feed tab={tab} data={data} items={items} near={near} world={world} countryName={countryName} country={effectiveCountry ?? ''} home={home} noun={noun}
               onView={(patch) => set(patch)} onPickPlace={() => setLocating(true)} empty={emptyActions} />
           ) : (
-            <Listing title={listingTitle} subtitle={listingPlace} onBack={backToFeed} data={data} items={items} noun={noun} q={q} city={view === 'near' || view === 'world' ? '' : city}
+            <div className="px-[var(--ds-gutter)]"><Listing title={listingTitle} subtitle={listingPlace} onBack={backToFeed} data={data} items={items} noun={noun} q={q} city={view === 'near' || view === 'world' ? '' : city}
               mode={view === 'near' ? 'near' : view === 'world' ? 'world' : 'plain'} home={home}
               onSearch={(text) => set({ q: text || null })} onClearCity={() => set({ city: null })} onMore={() => void more()} loadingMore={loadingMore}
-              empty={<EmptyState className="rounded-ds-lg border border-dashed border-ds-line" icon={<DsIcon.explore size={22} />} title={`No ${noun} ${cat ? 'in this category ' : ''}${view === 'world' ? 'outside ' + countryName + ' ' : effectiveCountry && view !== 'near' ? `in ${city || countryName} ` : ''}yet.`} body={effectiveCountry ? 'Explore another country or check back later.' : 'Check back later.'} action={emptyActions} />} />
+              empty={<EmptyState className="rounded-ds-lg border border-dashed border-ds-line" icon={<DsIcon.explore size={22} />} title={`No ${noun} ${cat ? 'in this category ' : ''}${view === 'world' ? 'outside ' + countryName + ' ' : effectiveCountry && view !== 'near' ? `in ${city || countryName} ` : ''}yet.`} body={effectiveCountry ? 'Explore another country or check back later.' : 'Check back later.'} action={emptyActions} />} /></div>
           )}
         </>)}
       </div>
@@ -300,8 +298,8 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
 }) {
   if (!data) {
     return (
-      <div className="py-5" aria-busy="true" aria-label="Loading">
-        <div className="mb-6 aspect-[16/10] animate-pulse rounded-ds-lg bg-ds-surface-sunken sm:aspect-[21/9]" />
+      <div className="px-[var(--ds-gutter)] py-5" aria-busy="true" aria-label="Loading">
+        <div className="mb-6 aspect-[16/10] animate-pulse rounded-ds-lg bg-ds-surface-sunken sm:aspect-[2/1] lg:aspect-[5/2]" />
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
       </div>
     );
@@ -310,12 +308,12 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
   const seen = new Set<string>();
   const key = (c: Card) => `${c.type}-${c.id}`;
   // A: Featured — only records the team marked featured, from your country first.
-  const featured = [...items, ...(near?.items ?? []), ...(world?.items ?? [])].filter((c) => c.featured && !seen.has(key(c)) && seen.add(key(c))).slice(0, 5);
+  const featured = [...items, ...(near?.items ?? []), ...(world?.items ?? [])].filter((c) => c.featured && !seen.has(key(c)) && seen.add(key(c))).slice(0, 6);
   const notFeatured = (c: Card) => !featured.some((f) => key(f) === key(c));
   // B: Upcoming — dated, soonest first (Activities and Events).
-  const upcoming = tab === 'communities' ? [] : items.filter((c) => c.startsAt && c.startsAt >= now && notFeatured(c)).sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? '')).slice(0, 8);
+  const upcoming = tab === 'communities' ? [] : items.filter((c) => c.startsAt && c.startsAt >= now && notFeatured(c)).sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? '')).slice(0, 10);
   // Communities: the official ones keep their own row.
-  const official = tab === 'communities' ? items.filter((c) => c.official && notFeatured(c)).slice(0, 8) : [];
+  const official = tab === 'communities' ? items.filter((c) => c.official && notFeatured(c)).slice(0, 10) : [];
   // C: Around you — nearest first, within your country here (View all continues abroad).
   const around = (near?.items ?? []).filter((c) => !c.global && c.countryCode === country && notFeatured(c)).slice(0, 10);
   // D: Worldwide — outside your country (every country when none is chosen).
@@ -323,74 +321,129 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
   const dated = tab !== 'communities';
 
   if (items.length === 0 && away.length === 0 && featured.length === 0) {
-    return <EmptyState className="mt-6 rounded-ds-lg border border-dashed border-ds-line" icon={<DsIcon.explore size={22} />} title={`No ${noun} ${country ? `in ${countryName} ` : ''}yet.`} body={country ? 'Explore another country or check back later.' : 'Check back later.'} action={empty} />;
+    return <EmptyState className="mx-[var(--ds-gutter)] mt-6 rounded-ds-lg border border-dashed border-ds-line" icon={<DsIcon.explore size={22} />} title={`No ${noun} ${country ? `in ${countryName} ` : ''}yet.`} body={country ? 'Explore another country or check back later.' : 'Check back later.'} action={empty} />;
   }
+  const aroundLead = (c: Card) => {
+    // Distances only from a city the member chose (a country's centre point would mislead).
+    const d = home ? distanceLine(c, home) : null;
+    const where = c.city ?? c.where;
+    return d?.startsWith('In ') ? d : [d, where].filter(Boolean).join(' · ') || undefined;
+  };
 
   return (
     <div data-testid="explore-feed" className="enh-fade-in">
-      {featured.length > 0 && (
-        <section aria-labelledby="feed-featured-title" id="feed-featured" className="pt-4 md:pt-6">
-          <h2 id="feed-featured-title" className="sr-only">Featured</h2>
-          {featured.length === 1 ? <FeatureStory c={featured[0]!} priority wide /> : (
-            <ul aria-label="Featured" className="no-scrollbar -mx-[var(--ds-gutter)] flex snap-x snap-mandatory scroll-px-[var(--ds-gutter)] gap-3 overflow-x-auto px-[var(--ds-gutter)] md:gap-4 lg:mx-0 lg:grid lg:grid-cols-[1.55fr_1fr] lg:overflow-visible lg:px-0">
-              {featured.slice(0, 3).map((c, i) => (
-                <li key={key(c)} className={cx('w-[88%] shrink-0 snap-start sm:w-[70%] lg:w-auto', i === 0 && 'lg:row-span-2', i > 0 && 'lg:[&_.aspect-\\[16\\/10\\]]:aspect-[16/9]')}>
-                  <FeatureStory c={c} priority={i === 0} wide={i === 0 && featured.length > 1 ? false : undefined} />
-                </li>
-              ))}
-              {featured.slice(3).map((c) => <li key={key(c)} className="w-[88%] shrink-0 snap-start sm:w-[70%] lg:hidden"><FeatureStory c={c} /></li>)}
-            </ul>
-          )}
-        </section>
-      )}
+      {featured.length > 0 && <FeaturedRail items={featured} />}
 
       {upcoming.length > 0 && (
-        <Section id="feed-upcoming" title="Upcoming" context={`Soonest first · ${country ? countryName : 'all countries'}`} onViewAll={() => onView(tab === 'activities' ? { view: 'upcoming' } : { all: '1' })}>
-          <CardRail label="Upcoming">
-            {upcoming.map((c, i) => <li key={key(c)} className={railItem}><ExploreCard c={c} priority={i === 0 && featured.length === 0} /></li>)}
-          </CardRail>
-        </Section>
+        <RailSection id="feed-upcoming" icon={<DsIcon.calendar size={20} />} title="Upcoming" context={`Soonest first · ${country ? countryName : 'all countries'}`}
+          onViewAll={() => onView(tab === 'activities' ? { view: 'upcoming' } : { all: '1' })} per={{ base: 1.2, sm: 2.2, md: 3.2, lg: 4.2 }}>
+          {upcoming.map((c, i) => <ExploreCard key={key(c)} c={c} priority={i === 0 && featured.length === 0} />)}
+        </RailSection>
       )}
 
       {official.length > 0 && (
-        <Section id="feed-official" title="Official communities" context="Run by the Enhakkore team">
-          <CardRail label="Official communities">
-            {official.map((c) => <li key={key(c)} className={railItem}><ExploreCard c={c} /></li>)}
-          </CardRail>
-        </Section>
+        <RailSection id="feed-official" icon={<DsIcon.check size={20} />} title="Official communities" context="Run by the Enhakkore team" per={{ base: 1.2, sm: 2.2, md: 3.2, lg: 4.2 }}>
+          {official.map((c) => <ExploreCard key={key(c)} c={c} />)}
+        </RailSection>
       )}
 
       {country && (
-        <Section id="feed-around" title="Around you" context={<span className="inline-flex min-w-0 items-center gap-1">{home ? `Closest to ${home} first` : `Across ${countryName}`} · <button type="button" onClick={onPickPlace} className="font-semibold text-ds-primary-strong underline-offset-2 hover:underline" data-testid="explore-around-place">{home ? 'Change' : 'Pick your city'}</button></span>}
-          onViewAll={near && near.total > 0 ? () => onView({ view: 'near' }) : undefined}>
-          {near === null ? (
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 2 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
-          ) : around.length > 0 ? (
-            <CardRail label="Around you">
-              {around.map((c) => <li key={key(c)} className={railItem}><ExploreCard c={c} showAction={dated} lead={[distanceLine(c, home), c.city ?? c.where].filter((x, i, a) => x && a.indexOf(x) === i && !(i === 1 && a[0]?.startsWith('In '))).join(' · ') || undefined} /></li>)}
-            </CardRail>
-          ) : (
-            <p className="rounded-ds-md border border-dashed border-ds-line px-4 py-5 text-[0.875rem] text-ds-ink-muted">
-              Nothing in {countryName} yet.{near.total > 0 ? <> <button type="button" className="font-semibold text-ds-primary-strong hover:underline" onClick={() => onView({ view: 'near' })}>See the nearest, in other countries</button>.</> : null}
+        <RailSection id="feed-around" icon={<DsIcon.location size={20} />} title="Around you" per={{ base: 1.25, sm: 2.25, md: 3.25, lg: 4.25 }}
+          context={<span className="inline-flex min-w-0 items-center gap-1">{home ? `Closest to ${home} first` : `Across ${countryName}`} · <button type="button" onClick={onPickPlace} className="min-h-6 font-semibold text-ds-primary underline-offset-2 hover:underline" data-testid="explore-around-place">{home ? 'Change' : 'Pick your city'}</button></span>}
+          onViewAll={near && near.total > 0 ? () => onView({ view: 'near' }) : undefined}
+          fallback={near === null ? (
+            <ul className="grid grid-cols-2 gap-3 px-[var(--ds-gutter)] md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 2 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
+          ) : around.length === 0 ? (
+            <p className="mx-[var(--ds-gutter)] rounded-ds-md border border-dashed border-ds-line px-4 py-5 text-[0.875rem] text-ds-ink-muted">
+              Nothing in {countryName} yet.{near.total > 0 ? <> <button type="button" className="font-semibold text-ds-primary hover:underline" onClick={() => onView({ view: 'near' })}>See the nearest, in other countries</button>.</> : null}
             </p>
-          )}
-        </Section>
+          ) : null}>
+          {around.map((c) => <ExploreCard key={key(c)} c={c} shape="wide" showAction={false} lead={aroundLead(c)} />)}
+        </RailSection>
       )}
 
       {away.length > 0 && (
-        <Section id="feed-world" title="Discover worldwide" context={country ? `Outside ${countryName}` : 'Every country'} onViewAll={() => onView(country ? { view: 'world' } : { all: '1' })}>
-          <CardRail label="Discover worldwide">
-            {away.map((c) => <li key={key(c)} className={railItem}><ExploreCard c={c} showAction={dated} lead={c.countryCode && !c.global ? `${flag(c.countryCode)} ${placeLine(c)}` : placeLine(c) ?? undefined} /></li>)}
-          </CardRail>
-        </Section>
+        <RailSection id="feed-world" icon={<GlobeIcon />} title="Discover worldwide" context={country ? `Outside ${countryName}` : 'Every country'} per={{ base: 1.25, sm: 2.25, md: 3.25, lg: 4.25 }}
+          onViewAll={() => onView(country ? { view: 'world' } : { all: '1' })}>
+          {away.map((c) => <ExploreCard key={key(c)} c={c} shape="wide" showAction={false} lead={c.countryCode && !c.global ? `${flag(c.countryCode)} ${placeLine(c)}` : placeLine(c) ?? undefined} />)}
+        </RailSection>
       )}
 
       {items.length > 0 && (
-        <div className="flex justify-center pt-2">
+        <div className="flex justify-center px-[var(--ds-gutter)] pt-4">
           <Button variant="secondary" onClick={() => onView({ all: '1' })} data-testid="explore-view-all" icon={<DsIcon.explore size={18} />}>View all {data.total} {noun}{country ? ` in ${countryName}` : ''}</Button>
         </div>
       )}
     </div>
+  );
+}
+
+function GlobeIcon() {
+  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" /></svg>;
+}
+
+/** A titled carousel: icon, title, one quiet line, arrows (md+) and View all; the track runs edge to edge with gutter padding. */
+function RailSection({ id, icon, title, context, onViewAll, per, children, fallback }: { id: string; icon: ReactNode; title: string; context?: ReactNode; onViewAll?: () => void; per: CarouselPer; children: ReactNode[]; fallback?: ReactNode }) {
+  const api = useCarousel();
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="pt-6 md:pt-8">
+      <div className="mb-2 flex items-end justify-between gap-3 px-[var(--ds-gutter)]">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="text-ds-primary">{icon}</span>
+          <div className="min-w-0">
+            <h2 id={`${id}-title`} className="truncate text-[1.125rem] font-bold tracking-[-0.01em] text-ds-ink md:text-[1.25rem]">{title}</h2>
+            {context && <p className="truncate text-[0.8125rem] text-ds-ink-muted">{context}</p>}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          {!fallback && <CarouselArrows api={api} label={title} />}
+          {onViewAll && (
+            <button type="button" onClick={onViewAll} aria-label={`View all: ${title}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[0.875rem] font-semibold text-ds-primary hover:bg-ds-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus" data-testid={`${id}-viewall`}>
+              View all <DsIcon.arrowRight size={16} strokeWidth={2.2} />
+            </button>
+          )}
+        </div>
+      </div>
+      {fallback ?? (
+        <>
+          <CarouselTrack api={api} label={title} per={per} testId={`${id}-track`}>{children}</CarouselTrack>
+          <CarouselDots api={api} />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Featured: one hero on its own; several become a carousel with arrows at the sides (md+) and position dots. */
+function FeaturedRail({ items }: { items: Card[] }) {
+  const api = useCarousel();
+  const many = items.length > 1;
+  return (
+    <section aria-labelledby="feed-featured-title" id="feed-featured" className="relative pt-4 md:pt-5">
+      <h2 id="feed-featured-title" className="sr-only">Featured</h2>
+      <CarouselTrack api={api} label="Featured" per={many ? { base: 1.1, sm: 1.12, md: 1.08, lg: 1 } : { base: 1 }} testId="feed-featured-track">
+        {items.map((c, i) => <FeatureStory key={`${c.type}-${c.id}`} c={c} priority={i === 0} />)}
+      </CarouselTrack>
+      {many && (
+        <>
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(50%+0.5rem)] hidden -translate-y-1/2 justify-between px-1 md:flex lg:px-2">
+            <span className="pointer-events-auto"><CarouselArrowOne api={api} dir="prev" /></span>
+            <span className="pointer-events-auto"><CarouselArrowOne api={api} dir="next" /></span>
+          </div>
+          <CarouselDots api={api} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function CarouselArrowOne({ api, dir }: { api: ReturnType<typeof useCarousel>; dir: 'prev' | 'next' }) {
+  const disabled = dir === 'prev' ? !api.canPrev : !api.canNext;
+  return (
+    <button type="button" onClick={dir === 'prev' ? api.prev : api.next} disabled={disabled} aria-label={dir === 'prev' ? 'Previous featured' : 'Next featured'} data-testid={`featured-${dir}`}
+      className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-black/45 text-white backdrop-blur-md transition-[opacity,transform] duration-[var(--ds-dur-base)] hover:bg-black/60 motion-safe:active:scale-90 disabled:pointer-events-none disabled:opacity-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus">
+      {dir === 'prev' ? <DsIcon.back size={18} /> : <DsIcon.chevronRight size={19} strokeWidth={2.2} />}
+    </button>
   );
 }
 
@@ -430,7 +483,7 @@ function Listing({ title, subtitle, onBack, data, items, noun, q, city, mode, ho
             <ul className="grid grid-cols-1 gap-x-4 gap-y-7 min-[480px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4" data-testid="explore-list">
               {items.map((c) => (
                 <li key={`${c.type}-${c.id}`} data-testid="explore-card" data-distance={c.distanceKm ?? ''} data-country={c.countryCode ?? ''}>
-                  <ExploreCard c={c} lead={mode === 'near' ? [distanceLine(c, home) ?? 'Distance unknown', placeLine(c)].filter(Boolean).join(' · ') : mode === 'world' && c.countryCode && !c.global ? `${flag(c.countryCode)} ${placeLine(c)}` : undefined} />
+                  <ExploreCard c={c} lead={mode === 'near' ? [home ? distanceLine(c, home) ?? 'Distance unknown' : null, placeLine(c)].filter(Boolean).join(' · ') : mode === 'world' && c.countryCode && !c.global ? `${flag(c.countryCode)} ${placeLine(c)}` : undefined} />
                 </li>
               ))}
             </ul>

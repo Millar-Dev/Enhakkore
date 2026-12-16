@@ -151,6 +151,36 @@
   --ds-shadow-3: 0 2px 6px rgb(0 0 0 / 0.4), 0 24px 56px -20px rgb(0 0 0 / 0.7);
 }
 
+/* Explore only: the owner's navy-and-gold look (explore-reference.png).
+   Scoped: Explore's shell carries class="explore-navy" data-theme="dark", and
+   while Explore is open the same pair sits on <body> so its sheets (portals)
+   match. Every other page keeps the Stage 1 tokens. Explore stays navy in the
+   site's light and dark modes alike. Pairs checked for WCAG AA (EXPLORE2.md). */
+.explore-navy,
+.explore-navy[data-theme='dark'] {
+  color-scheme: dark;
+  --ds-surface: #0b1424;          /* deep navy page */
+  --ds-surface-raised: #13203a;   /* cards, bars, sheets */
+  --ds-surface-sunken: #0e1930;   /* wells, skeletons */
+  --ds-scrim: rgb(3 7 15 / 0.65);
+  --ds-ink: #f6f4ee;
+  --ds-ink-muted: #a9b5ca;        /* blue-grey secondary text */
+  --ds-ink-faint: #6f7d97;
+  --ds-line: #22314f;
+  --ds-line-strong: #5a6b8c;
+  --ds-primary: #f2b33d;          /* warm gold accent */
+  --ds-primary-hover: #f6c463;
+  --ds-primary-ink: #0b1424;      /* navy text on gold */
+  --ds-primary-soft: #2b2a1f;
+  --ds-primary-strong: #f5c160;
+  --ds-primary-glow: rgb(242 179 61 / 0.55);
+  --ds-focus: #f2b33d;
+  --ds-shadow-1: 0 1px 2px rgb(0 0 0 / 0.45);
+  --ds-shadow-2: 0 1px 2px rgb(0 0 0 / 0.45), 0 10px 28px -12px rgb(0 0 0 / 0.7);
+  --ds-shadow-3: 0 2px 6px rgb(0 0 0 / 0.45), 0 24px 56px -20px rgb(0 0 0 / 0.8);
+  background-color: var(--ds-surface);
+}
+
 /* Semantic tokens as Tailwind utilities (inline, so scoped overrides work). */
 @theme inline {
   --color-ds-surface: var(--ds-surface);
