@@ -110,7 +110,7 @@ export function createApp() {
     else res.setHeader('Cache-Control', 'private, no-store');
     next();
   });
-  app.get('/api/health', (_req, res, next) => {
+  app.get(['/api/health', '/api/health/db'], (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });

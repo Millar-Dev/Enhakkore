@@ -49,24 +49,62 @@ import { predictionsAdmin, predictionsMember, predictionsPublic } from './predic
 
 export const apiRouter = Router();
 
+/**
+ * Health checks.
+ *
+ * GET /health is polled all day (Render's health check, the keep-awake pings),
+ * so it must not touch the database each time: the database (Neon) sleeps
+ * after a few quiet minutes and is billed for every minute it is awake. It
+ * checks the database once, on the first call after the API starts — so a
+ * deploy whose new instance cannot reach the database still fails Render's
+ * health check and the old version keeps serving — and after that it only
+ * reports that the API process is up.
+ *
+ * GET /health/db checks the database on every call (and wakes it). Use it by
+ * hand or from monitoring that runs rarely; never poll it every few minutes.
+ */
+let databaseConfirmedSinceStart = false;
+
+function healthBody() {
+  const gateway = paymentGateway();
+  return {
+    status: 'ok',
+    time: new Date().toISOString(),
+    // Which commit is actually serving. Render sets RENDER_GIT_COMMIT on every
+    // deploy; a failed build keeps the previous commit running, and this is
+    // how to tell from outside.
+    version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'local',
+    // Stated plainly so no client has to guess whether money can actually move.
+    payments: { provider: gateway.name, live: gateway.isLive },
+    // Whether emails (password-reset codes and links) are actually sent.
+    email: { connected: env.email.provider === 'resend' },
+  };
+}
+
 apiRouter.get(
   '/health',
   route(async (_req, res) => {
-    await prisma.$queryRaw`SELECT 1`;
-    const gateway = paymentGateway();
-    res.json({
-      status: 'ok',
-      time: new Date().toISOString(),
-      // Which commit is actually serving. Render sets RENDER_GIT_COMMIT on every
-      // deploy; a failed build keeps the previous commit running, and this is
-      // how to tell from outside.
-      version: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? 'local',
-      // Stated plainly so no client has to guess whether money can actually move.
-      payments: { provider: gateway.name, live: gateway.isLive },
-      // Whether emails (password-reset codes and links) are actually sent.
-      email: { connected: env.email.provider === 'resend' },
-      demoData: await hasDemoData(),
-    });
+    if (!databaseConfirmedSinceStart) {
+      await prisma.$queryRaw`SELECT 1`;
+      databaseConfirmedSinceStart = true;
+    }
+    res.json({ ...healthBody(), database: 'checked at start' });
+  }),
+);
+
+apiRouter.get(
+  '/health/db',
+  route(async (_req, res) => {
+    const started = process.hrtime.bigint();
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch {
+      res.status(503).json({ ...healthBody(), status: 'degraded', database: { reachable: false } });
+      return;
+    }
+    const ms = Math.round(Number(process.hrtime.bigint() - started) / 1e6);
+    databaseConfirmedSinceStart = true;
+    res.json({ ...healthBody(), database: { reachable: true, ms }, demoData: await hasDemoData() });
   }),
 );
 
