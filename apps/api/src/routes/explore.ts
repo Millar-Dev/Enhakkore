@@ -96,6 +96,10 @@ export interface ExploreCard {
   host: string | null; registration: 'OPEN' | 'FULL' | 'CLOSED' | null; official: boolean; global: boolean;
   /** A demonstration row: only ever true in a local preview (env.previewIncludeDemos). */
   isDemo: boolean;
+  /** Marked featured by the team (Admin), from the record's own `featured` column; always false for get-togethers. */
+  featured: boolean;
+  /** Only with sort=near: kilometres from the chosen city (or country), rounded; null when either place has no coordinates. */
+  distanceKm?: number | null;
 }
 
 /** Demo rows are left out, except in a local SQLite preview that asks for them (see env.ts). */
@@ -137,6 +141,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         startsAt: a.startsAt?.toISOString() ?? null, recurring: a.scheduleType !== 'ONE_TIME', count: a._count.participants, countLabel: 'joined', capacity: a.capacity,
         host: a.community?.name ?? a.organiserName, registration: full ? ('FULL' as const) : closed ? ('CLOSED' as const) : ('OPEN' as const), official: a.source === 'ADMIN', global: false,
         isDemo: a.isDemo,
+        featured: a.featured,
       };
     }),
     ...gatherings.map((g) => {
@@ -148,6 +153,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         startsAt: g.startsAt.toISOString(), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
         host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
         isDemo: false,
+        featured: false,
       };
     }),
   ];
@@ -176,6 +182,7 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
     count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, host: e.hostName,
     registration: e.status === 'SOLD_OUT' || (e.capacity != null && e._count.registrations >= e.capacity) ? 'FULL' : e.startsAt < now ? 'CLOSED' : 'OPEN', official: false, global: false,
     isDemo: e.isDemo,
+    featured: e.featured,
   }));
   // Upcoming first (soonest), then past ones (most recent first).
   const up = cards.filter((c) => (c.startsAt ?? '') >= now.toISOString());
@@ -207,7 +214,43 @@ async function communityCards(o: { country?: string; city?: string; q?: string }
     city: c.city?.name ?? null, country: c.scope === 'GLOBAL' ? null : c.country?.name ?? null, countryCode: c.country?.code ?? null,
     where: c.scope === 'GLOBAL' ? 'Worldwide' : placeOf(c), startsAt: null, recurring: false, count: c._count.members, countLabel: 'members', capacity: null,
     host: null, registration: null, official: c.official, global: c.scope === 'GLOBAL', isDemo: c.isDemo,
+    featured: c.featured,
   }));
+}
+
+/** Great-circle distance in kilometres. */
+function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * sort=near: each card's distance from the chosen city (or, without one, the
+ * chosen country), measured from the card's city coordinates, or its
+ * country's when the city has none. Activities, events and communities have
+ * no coordinates of their own, so this is city level at best. Worldwide
+ * communities and places without coordinates get null (listed last).
+ */
+async function distances(list: ExploreCard[], country: string | undefined, city: string | undefined) {
+  const out = new Map<ExploreCard, number | null>();
+  const codes = [...new Set([...list.map((c) => c.countryCode), country].filter((x): x is string => !!x))];
+  const names = [...new Set(list.map((c) => c.city).filter((x): x is string => !!x))];
+  const pt = (r: { latitude: number | null; longitude: number | null } | null | undefined) => (r && r.latitude != null && r.longitude != null ? { lat: r.latitude, lng: r.longitude } : null);
+  const [countryRows, cityRows, originCity] = await Promise.all([
+    codes.length ? prisma.country.findMany({ where: { code: { in: codes } }, select: { code: true, latitude: true, longitude: true } }) : [],
+    names.length ? prisma.city.findMany({ where: { name: { in: names }, country: { code: { in: codes } } }, select: { name: true, latitude: true, longitude: true, country: { select: { code: true } } } }) : [],
+    country && city ? prisma.city.findMany({ where: { country: { code: country }, name: textContains(city) }, select: { name: true, latitude: true, longitude: true }, take: 20 }) : [],
+  ]);
+  const countryPt = new Map(countryRows.map((r) => [r.code, pt(r)]));
+  const cityPt = new Map<string, { lat: number; lng: number }>();
+  for (const r of cityRows) { const p = pt(r); if (p && !cityPt.has(`${r.country.code}|${r.name}`)) cityPt.set(`${r.country.code}|${r.name}`, p); }
+  const origin = pt(originCity.find((r) => r.name.toLowerCase() === city?.toLowerCase())) ?? (country ? countryPt.get(country) ?? null : null);
+  for (const c of list) {
+    const p = c.global || !c.countryCode ? null : (c.city ? cityPt.get(`${c.countryCode}|${c.city}`) : undefined) ?? countryPt.get(c.countryCode) ?? null;
+    out.set(c, origin && p ? Math.round(km(origin, p)) : null);
+  }
+  return out;
 }
 
 /**
@@ -241,21 +284,30 @@ explorePublic.get(
     const chip = str(req.query.cat);
     const from = dayStart(str(req.query.from));
     const page = Math.max(1, Number(req.query.page) || 1);
+    // sort=near: every country, nearest to the chosen city (or country) first; city and country set the origin, not a filter.
+    const near = str(req.query.sort) === 'near';
+    const listCountry = near ? undefined : validCountry;
+    // exclude=XX: leave out one country's cards (Explore's "Discover worldwide").
+    const exclude = str(req.query.exclude)?.toUpperCase();
 
     // The full list for this country (before the city, chip and page) gives the chips' and cities' counts.
     const upcoming = str(req.query.when) !== 'all';
-    const base = await baseList(`${tab}|${validCountry ?? ''}|${q ?? ''}|${from?.toISOString() ?? ''}|${tab === 'events' && !upcoming ? 'all' : ''}`, () =>
+    const base = await baseList(`${tab}|${listCountry ?? ''}|${q ?? ''}|${from?.toISOString() ?? ''}|${tab === 'events' && !upcoming ? 'all' : ''}`, () =>
       tab === 'communities'
-        ? communityCards({ country: validCountry, q })
+        ? communityCards({ country: listCountry, q })
         : tab === 'events'
-          ? eventCards({ country: validCountry, q, from, upcoming })
-          : activityCards({ country: validCountry, q, from: from ?? new Date() }));
-    const inCity = city ? base.filter((c) => (c.city ?? '').toLowerCase() === city.toLowerCase() || (c.where ?? '').toLowerCase().includes(city.toLowerCase())) : base;
+          ? eventCards({ country: listCountry, q, from, upcoming })
+          : activityCards({ country: listCountry, q, from: from ?? new Date() }));
+    const kept = exclude && /^[A-Z]{2}$/.test(exclude) ? base.filter((c) => c.countryCode !== exclude) : base;
+    const inCity = city && !near ? kept.filter((c) => (c.city ?? '').toLowerCase() === city.toLowerCase() || (c.where ?? '').toLowerCase().includes(city.toLowerCase())) : kept;
     const filtered = chip ? inCity.filter((c) => c.chip === chip) : inCity;
     // Activities → Upcoming: dated sessions only, soonest first (Discover keeps the featured order).
-    const list = tab === 'activities' && str(req.query.view) === 'upcoming'
+    const ordered = tab === 'activities' && str(req.query.view) === 'upcoming'
       ? filtered.filter((c) => c.startsAt).sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''))
       : filtered;
+    const dist = near ? await distances(ordered, validCountry, city) : null;
+    // Nearest first (a stable sort, so one city keeps its own order); unknown distances last.
+    const list = dist ? [...ordered].sort((a, b) => (dist.get(a) ?? 1e9) - (dist.get(b) ?? 1e9)) : ordered;
 
     const count = (arr: ExploreCard[]) => arr.reduce<Record<string, number>>((m, c) => { m[c.chip] = (m[c.chip] ?? 0) + 1; return m; }, {});
     const chipCounts = count(inCity);
@@ -270,14 +322,14 @@ explorePublic.get(
     }
     const cityCounts = new Map<string, number>();
     for (const c of base) if (c.city) cityCounts.set(c.city, (cityCounts.get(c.city) ?? 0) + 1);
-    const cities = validCountry ? [...cityCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, count: n })) : [];
+    const cities = listCountry ? [...cityCounts.entries()].sort((a, b) => b[1] - a[1]).map(([name, n]) => ({ name, count: n })) : [];
 
     res.set('Cache-Control', 'public, max-age=30');
     res.json({
       tab, country: validCountry ?? null, city: city ?? null, cat: chip ?? null,
       total: list.length, all: inCity.length, page, hasMore: list.length > page * PAGE,
       chips, cities,
-      items: list.slice((page - 1) * PAGE, page * PAGE),
+      items: list.slice((page - 1) * PAGE, page * PAGE).map((c) => (dist ? { ...c, distanceKm: dist.get(c) ?? null } : c)),
     });
   }),
 );
