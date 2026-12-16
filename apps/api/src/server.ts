@@ -47,10 +47,10 @@ function keepAwake() {
   const base = process.env.RENDER_EXTERNAL_URL;
   if (!base || process.env.KEEP_AWAKE === 'off') return;
   const ping = () => void fetch(`${base.replace(/\/+$/, '')}/api/health`, { headers: { 'user-agent': 'Enhakkore-keep-awake' }, signal: AbortSignal.timeout(30_000) }).catch(() => undefined);
-  setInterval(() => {
-    ping();
-    void logDatabaseRoundTrip();
-  }, 10 * 60_000).unref();
+  // The ping goes to /api/health, which no longer queries the database, and
+  // the database timing is logged once at start rather than every 10 minutes,
+  // so keeping the API awake does not also keep the database (Neon) awake.
+  setInterval(ping, 10 * 60_000).unref();
 }
 
 server.listen(env.port, () => {

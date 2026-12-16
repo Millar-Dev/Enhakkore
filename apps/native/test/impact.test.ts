@@ -59,7 +59,7 @@ describe('donate and volunteer', () => {
   it('shows donation details in the app on Android and opens the website on iPhone', () => {
     openDonate('mkuranga', 'android');
     expect(router.push).toHaveBeenCalledWith('/impact/donate?project=mkuranga');
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     openDonate('mkuranga', 'ios');
     expect(open).toHaveBeenCalledWith('https://www.theenhakkore.com/donate?project=mkuranga');
   });
