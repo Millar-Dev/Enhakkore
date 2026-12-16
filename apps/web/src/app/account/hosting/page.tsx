@@ -38,17 +38,17 @@ export default function HostingPage() {
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Activities you host">
-      {notice && <p className="mb-4 rounded-lg bg-[#fbf6ec] p-3 text-sm text-warning">{notice}</p>}
+      {notice && <p className="mb-4 rounded-lg bg-ds-primary-soft p-3 text-sm text-warning">{notice}</p>}
       {rows === null ? <p className="text-ink-muted">Loading…</p> : rows.length === 0 ? (
         <div className="rounded-xl bg-[color:var(--color-cream)] p-8 text-center">
           <p className="font-display text-2xl text-acacia-700">You are not hosting anything yet</p>
           <p className="mt-2 text-sm text-ink-soft">When the Enhakkore team publishes an activity you organise and links it to your account, you can manage requests here.</p>
-          <Link href="/activities/host" className="mt-4 inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Host an activity</Link>
+          <Link href="/activities/host" className="mt-4 inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Host an activity</Link>
         </div>
       ) : (
         <div className="grid gap-5">
           {rows.map((activity) => (
-            <section key={activity.id} className="rounded-xl border border-line bg-white p-5">
+            <section key={activity.id} className="rounded-xl border border-line bg-ds-surface-raised p-5">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <Link href={`/activities/${activity.slug}`} className="font-display text-2xl text-acacia-700">{activity.title}</Link>
                 <span className="text-sm text-ink-muted">{activity.startsAt ? formatInZone(activity.startsAt, activity.timezone) : ''} · {activity.spotsTaken}{activity.capacity ? ` / ${activity.capacity}` : ''} going</span>
@@ -62,8 +62,8 @@ export default function HostingPage() {
                         <p className="font-semibold">{participant.user.name} <span className="text-xs font-normal text-ink-muted">{[participant.user.city, participant.user.country].filter(Boolean).join(', ')}</span></p>
                         {participant.message && <p className="text-sm text-ink-soft">“{participant.message}”</p>}
                       </div>
-                      <span className="text-xs font-bold text-clay-600">{participant.status}</span>
-                      {participant.status !== 'APPROVED' && participant.status !== 'CANCELLED' && <button onClick={() => decide(participant.id, 'APPROVED')} className="h-9 rounded-full bg-acacia-600 px-3 text-xs font-bold text-white">Approve</button>}
+                      <span className="text-xs font-bold text-ds-primary-strong">{participant.status}</span>
+                      {participant.status !== 'APPROVED' && participant.status !== 'CANCELLED' && <button onClick={() => decide(participant.id, 'APPROVED')} className="h-9 rounded-full bg-ds-primary px-3 text-xs font-bold text-ds-primary-ink">Approve</button>}
                       {participant.status === 'REQUESTED' && <button onClick={() => decide(participant.id, 'WAITLIST')} className="h-9 rounded-full border border-line-strong px-3 text-xs">Waitlist</button>}
                       {participant.status !== 'DECLINED' && participant.status !== 'CANCELLED' && <button onClick={() => decide(participant.id, 'DECLINED')} className="h-9 rounded-full border border-line-strong px-3 text-xs">Decline</button>}
                     </li>
@@ -81,7 +81,7 @@ export default function HostingPage() {
                 }}
               >
                 <input name="message" required minLength={3} maxLength={600} placeholder="Send an update to everyone approved…" className="field" />
-                <button className="h-11 shrink-0 rounded-[var(--radius-field)] bg-acacia-600 px-4 text-sm font-bold text-white">Send</button>
+                <button className="h-11 shrink-0 rounded-[var(--radius-field)] bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink">Send</button>
               </form>
             </section>
           ))}

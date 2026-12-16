@@ -30,7 +30,7 @@ export function Polls({ initial }: { initial: Poll[] }) {
       {polls.map((poll) => {
         const showResults = poll.closed || poll.myVote !== null;
         return (
-          <div key={poll.id} className="rounded-[1.1rem] border border-line bg-white p-5">
+          <div key={poll.id} className="rounded-[1.1rem] border border-line bg-ds-surface-raised p-5">
             <p className="font-display text-xl text-acacia-700">{poll.question}</p>
             {poll.description && <p className="mt-1 text-sm text-ink-muted">{poll.description}</p>}
             <div className="mt-4 grid gap-2">
@@ -38,11 +38,11 @@ export function Polls({ initial }: { initial: Poll[] }) {
                 const share = poll.totalVotes ? Math.round((poll.tally[index]! / poll.totalVotes) * 100) : 0;
                 return showResults ? (
                   <div key={option} className="relative overflow-hidden rounded-lg border border-line px-3 py-2 text-sm">
-                    <div className="absolute inset-y-0 left-0 bg-clay-100" style={{ width: `${share}%` }} />
+                    <div className="absolute inset-y-0 left-0 bg-ds-primary-soft" style={{ width: `${share}%` }} />
                     <span className="relative flex justify-between font-medium"><span>{option}{poll.myVote === index ? ' ✓' : ''}</span><span>{share}%</span></span>
                   </div>
                 ) : status === 'authenticated' ? (
-                  <button key={option} onClick={async () => { await api.post(`/community/polls/${poll.id}/vote`, { optionIndex: index }); void refresh(); }} className="rounded-lg border border-line px-3 py-2 text-left text-sm font-medium hover:border-acacia-600">{option}</button>
+                  <button key={option} onClick={async () => { await api.post(`/community/polls/${poll.id}/vote`, { optionIndex: index }); void refresh(); }} className="rounded-lg border border-line px-3 py-2 text-left text-sm font-medium hover:border-ds-primary">{option}</button>
                 ) : (
                   <span key={option} className="rounded-lg border border-line px-3 py-2 text-sm text-ink-muted">{option}</span>
                 );

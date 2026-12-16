@@ -56,7 +56,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
   const current = slides[Math.min(index, count - 1)];
 
   return (
-    <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-[#15171f] md:h-[30rem]" data-testid={testId}>
+    <section className="relative isolate h-[min(66svh,33rem)] min-h-[25rem] w-full overflow-hidden bg-ds-ground md:h-[30rem]" data-testid={testId}>
       {slides.map((slide, i) => (
         <span key={slide.src} aria-hidden={i !== index} className={`absolute inset-y-0 left-0 transition-opacity duration-1000 ${slide.shiftRight ? 'w-[140%] md:w-full' : 'w-full'} ${i === index ? 'opacity-100' : 'opacity-0'}`}>
           {/* Resized for the screen and served as AVIF/WebP; the first photo loads before anything else. */}
@@ -76,7 +76,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       {/* Shade for the header and the headline, then a pink glow fading into the page. */}
       <span className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-transparent" aria-hidden />
       <span className="absolute inset-0 bg-gradient-to-r from-black/65 via-black/25 to-transparent" aria-hidden />
-      <span className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#f7f4ef] via-[#f7f4ef]/40 to-transparent" aria-hidden />
+      <span className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-ds-surface via-ds-surface/40 to-transparent" aria-hidden />
       
       <AppBar hero brand={brand} title={title} />
 
@@ -92,7 +92,7 @@ export function HeroTop({ title, brand = false, slides, lead, place, tagline, ch
       {count > 1 && (
         <div className="absolute inset-x-0 bottom-9 flex justify-center gap-2" role="tablist" aria-label="Photos">
           {slides.map((slide, i) => (
-            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-white' : 'w-2.5 bg-white/55'}`} />
+            <button key={slide.src} type="button" role="tab" aria-selected={i === index} aria-label={`Photo ${i + 1} of ${count}`} onClick={() => setIndex(i)} className={`h-2.5 rounded-full transition-all ${i === index ? 'w-7 bg-ds-surface-raised' : 'w-2.5 bg-white/55'}`} />
           ))}
         </div>
       )}

@@ -42,12 +42,12 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
       {!study && <p className="mt-2 text-sm text-ink-soft">{kind === 'GROUP' ? 'A group is organised around a specific purpose, programme or place — for example Dar es Salaam Runners.' : 'A community is a space for people with a shared interest to connect and share ideas, locally or globally — for example Global Running Community.'} <a href={kind === 'GROUP' ? '/experiences/communities/new' : '/experiences/communities/new?kind=group'} className="font-semibold text-acacia-700 underline">{kind === 'GROUP' ? 'Create a community instead' : 'Create a group instead'}</a></p>}
       <p className="mt-2 text-sm text-ink-muted">It is published straight away — no waiting for approval. The Enhakkore team is told and looks into anything that is reported.</p>
       {status !== 'authenticated' ? (
-        <p className="mt-4 rounded-2xl border border-line bg-white p-5 text-sm text-ink-soft">
+        <p className="mt-4 rounded-2xl border border-line bg-ds-surface-raised p-5 text-sm text-ink-soft">
           <Link href={`/signin?next=${next}`} className="font-semibold text-acacia-700 underline">Sign in</Link> or <Link href={`/join?next=${next}`} className="font-semibold text-acacia-700 underline">create a free account</Link> first.
         </p>
       ) : (
         <form
-          className="mt-6 grid gap-4 rounded-2xl border border-line bg-white p-5"
+          className="mt-6 grid gap-4 rounded-2xl border border-line bg-ds-surface-raised p-5"
           onSubmit={async (event) => {
             event.preventDefault();
             if (busy) return;
@@ -128,7 +128,7 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
             ] as const).map(([vis, mode, label, help]) => {
               const active = visibility === vis && (vis === 'PRIVATE' || joinMode === mode);
               return (
-                <label key={`${vis}-${mode}`} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${active ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
+                <label key={`${vis}-${mode}`} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${active ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>
                   <input type="radio" name="access" checked={active} onChange={() => { setVisibility(vis); setJoinMode(mode); }} className="mt-1" />
                   <span><strong>{label}</strong><span className="block text-ink-muted">{help}</span></span>
                 </label>
@@ -138,14 +138,14 @@ export function NewGroupForm({ kind }: { kind: 'COMMUNITY' | 'STUDY_GROUP' | 'GR
           {visibility === 'PRIVATE' && <label className="grid gap-1 text-sm font-semibold text-ink-soft">Group password (optional — you can use invitation links only)<input name="password" type="password" minLength={6} maxLength={100} className="field" autoComplete="new-password" /><span className="text-xs font-normal text-ink-muted">Stored scrambled. Nobody can read it back, including the Enhakkore team; you can reset it.</span></label>}
           <label className="grid gap-1 text-sm font-semibold text-ink-soft">Rules (optional)<textarea name="rules" maxLength={3000} rows={2} className="field" placeholder="Be respectful. No spam. Keep personal details private." /></label>
           <CropUpload label="Cover image (optional)" kind="AVATAR" aspect={3} outputWidth={1500} value={cover} onChange={setCover} />
-          <fieldset className="grid gap-3 rounded-xl bg-sand p-3 sm:grid-cols-2">
+          <fieldset className="grid gap-3 rounded-xl bg-ds-surface-sunken p-3 sm:grid-cols-2">
             <legend className="px-1 text-sm font-semibold text-ink-soft">Your contact (for the Enhakkore team only)</legend>
-            <label className="grid gap-1 text-sm font-semibold text-ink-soft">Full name<input name="contactName" required minLength={2} maxLength={120} defaultValue={user?.name ?? ''} className="field bg-white" /></label>
-            <label className="grid gap-1 text-sm font-semibold text-ink-soft">Phone<input name="contactPhone" type="tel" required minLength={7} maxLength={40} defaultValue={user?.phone ?? ''} className="field bg-white" /></label>
+            <label className="grid gap-1 text-sm font-semibold text-ink-soft">Full name<input name="contactName" required minLength={2} maxLength={120} defaultValue={user?.name ?? ''} className="field bg-ds-surface-raised" /></label>
+            <label className="grid gap-1 text-sm font-semibold text-ink-soft">Phone<input name="contactPhone" type="tel" required minLength={7} maxLength={40} defaultValue={user?.phone ?? ''} className="field bg-ds-surface-raised" /></label>
           </fieldset>
-          <p className="rounded-xl bg-sand p-3 text-xs text-ink-soft">You become the group admin: you can appoint moderators, create invitation links, mute or remove members and remove messages. Members appear by username; phone numbers and emails are never shown to them.</p>
+          <p className="rounded-xl bg-ds-surface-sunken p-3 text-xs text-ink-soft">You become the group admin: you can appoint moderators, create invitation links, mute or remove members and remove messages. Members appear by username; phone numbers and emails are never shown to them.</p>
           {error && <p role="alert" className="text-sm text-danger">{error}</p>}
-          <button disabled={busy} className="h-12 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">{busy ? 'Creating…' : `Create ${noun}`}</button>
+          <button disabled={busy} className="h-12 rounded-full bg-ds-primary font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Creating…' : `Create ${noun}`}</button>
         </form>
       )}
     </section>

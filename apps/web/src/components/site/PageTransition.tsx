@@ -79,9 +79,9 @@ export function PageTransition() {
         <div className="enh-progress h-full w-1/3 rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52]" />
       </div>
       {state !== 'idle' && (
-        <div aria-hidden className={`fixed inset-0 z-[80] bg-white ${state === 'enter' ? 'enh-page-enter' : 'enh-page-leave'}`}>
+        <div aria-hidden className={`fixed inset-0 z-[80] bg-ds-surface-raised ${state === 'enter' ? 'enh-page-enter' : 'enh-page-leave'}`}>
           <div className="mx-auto max-w-6xl px-4">
-            <div className="flex h-14 items-center gap-3 border-b border-[#f4efe6]">
+            <div className="flex h-14 items-center gap-3 border-b border-ds-line">
               <span className="enh-shimmer h-9 w-9 rounded-full" />
               <span className="enh-shimmer h-5 w-40 rounded-full" />
               <span className="ml-auto enh-shimmer h-9 w-9 rounded-full" />

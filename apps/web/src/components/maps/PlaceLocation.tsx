@@ -129,23 +129,23 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
   }
 
   return (
-    <div className={full ? 'fixed inset-0 z-[70] flex flex-col bg-[#07090f]' : 'overflow-hidden rounded-[1.1rem] border border-line bg-[#07090f]'}>
+    <div className={full ? 'fixed inset-0 z-[70] flex flex-col bg-ds-ground' : 'overflow-hidden rounded-[1.1rem] border border-line bg-ds-ground'}>
       <div className={`relative ${full ? 'flex-1' : 'h-80 md:h-96'}`}>
         <div ref={box} className="absolute inset-0" role="region" aria-label={`Map showing ${name}`} />
         {!ready && <p className="absolute inset-0 flex items-center justify-center text-sm text-white/70">Loading the globe…</p>}
         <button type="button" onClick={() => setFull((v) => !v)} className="absolute left-3 top-3 z-10 inline-flex h-10 items-center rounded-full bg-[#07090f]/85 px-3 text-xs font-bold text-white ring-1 ring-white/20 backdrop-blur" aria-pressed={full}>{full ? '✕ Close' : '⤢ Full screen'}</button>
       </div>
-      <div className="grid gap-2 bg-[#07090f] p-3 text-white">
+      <div className="grid gap-2 bg-ds-ground p-3 text-white">
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={busy} onClick={() => locate()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/25 px-4 text-sm font-semibold hover:bg-white/10 disabled:opacity-50">📍 My location</button>
           {slug ? (
-            <a href={`/explore?go=${encodeURIComponent(slug)}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">🧭 Directions (turn by turn)</a>
+            <a href={`/explore?go=${encodeURIComponent(slug)}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink">🧭 Directions (turn by turn)</a>
           ) : (
-            <button type="button" disabled={busy} onClick={() => void directions()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">🧭 {busy ? 'Finding the way…' : 'Directions'}</button>
+            <button type="button" disabled={busy} onClick={() => void directions()} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink disabled:opacity-50">🧭 {busy ? 'Finding the way…' : 'Directions'}</button>
           )}
           <span className="inline-flex overflow-hidden rounded-full border border-white/25 text-xs">
             {(['driving', 'walking'] as const).map((m) => (
-              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (route && mine) void directions(mine, m); }} className={`min-h-11 px-3 ${mode === m ? 'bg-white text-[#07090f]' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
+              <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (route && mine) void directions(mine, m); }} className={`min-h-11 px-3 ${mode === m ? 'bg-ds-surface-raised text-ds-ink' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
             ))}
           </span>
           <button type="button" onClick={() => map.current?.flyTo({ center: [longitude, latitude], zoom: 16, speed: 1.2 })} className="inline-flex min-h-11 items-center rounded-full border border-white/25 px-3 text-sm hover:bg-white/10">Centre on {name.length > 18 ? 'place' : name}</button>
@@ -157,7 +157,7 @@ export function PlaceLocation({ name, latitude, longitude, slug }: { name: strin
             <p className="text-xs text-white/60">{route.note}</p>
             {route.steps.length > 0 && (
               <>
-                <button type="button" onClick={() => setShowSteps((v) => !v)} className="mt-1 min-h-10 text-xs font-semibold text-[#ecd9ae] underline">{showSteps ? 'Hide steps' : `Show ${route.steps.length} steps`}</button>
+                <button type="button" onClick={() => setShowSteps((v) => !v)} className="mt-1 min-h-10 text-xs font-semibold text-ds-primary-strong underline">{showSteps ? 'Hide steps' : `Show ${route.steps.length} steps`}</button>
                 {showSteps && <ol className="mt-1 grid max-h-56 gap-1 overflow-y-auto text-xs text-white/85">{route.steps.map((s, i) => <li key={i} className="flex justify-between gap-3 border-b border-white/10 py-1"><span>{say(s)}</span><span className="shrink-0 text-white/50">{s.distance ? km(s.distance) : ''}</span></li>)}</ol>}
               </>
             )}

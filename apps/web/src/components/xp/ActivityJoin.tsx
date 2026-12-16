@@ -48,27 +48,27 @@ export function ActivityJoin({ slug, open, joinMode, initialCount, capacity, cha
     try { await api.post(`/community/activities/${slug}/leave`, {}); setNote('You left the activity.'); await load(); window.dispatchEvent(new Event('enh:listing-joined')); } finally { setBusy(false); }
   };
   return (
-    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-[#e9e4da] bg-white/97 px-4 py-3 backdrop-blur md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))]">
+    <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-40 border-t border-ds-line bg-ds-surface-raised/97 px-4 py-3 backdrop-blur md:bottom-[calc(3.75rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto flex max-w-3xl items-center gap-3">
         <div className="min-w-0 flex-1 text-sm">
-          <p className="font-bold text-[#0b0e16]">{count} {count === 1 ? 'participant' : 'participants'} confirmed</p>
-          <p className="truncate text-xs text-[#5d6474]">{note || (capacity ? (full ? 'Full — waiting list open' : `${capacity - count} of ${capacity} places left`) : 'Open to everyone')}</p>
+          <p className="font-bold text-ds-ink">{count} {count === 1 ? 'participant' : 'participants'} confirmed</p>
+          <p className="truncate text-xs text-ds-ink-muted">{note || (capacity ? (full ? 'Full — waiting list open' : `${capacity - count} of ${capacity} places left`) : 'Open to everyone')}</p>
         </div>
         {state?.isOrganiser ? (
-          <Link href="/account/hosting" className="inline-flex min-h-12 items-center rounded-full bg-[#0b0e16] px-5 text-sm font-bold text-white">Manage</Link>
+          <Link href="/account/hosting" className="inline-flex min-h-12 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Manage</Link>
         ) : !open ? (
-          <span className="inline-flex min-h-12 items-center rounded-full bg-[#f4efe6] px-5 text-sm font-bold text-[#5d6474]">Not taking part now</span>
+          <span className="inline-flex min-h-12 items-center rounded-full bg-ds-surface-sunken px-5 text-sm font-bold text-ds-ink-muted">Not taking part now</span>
         ) : s === 'APPROVED' ? (
           <span className="flex items-center gap-2">
-            {chatEnabled && <Link href={`/account/chats/open?type=ACTIVITY&id=${activityId}`} className="inline-flex min-h-12 items-center rounded-full border border-[#0b0e16] px-4 text-sm font-bold">Chat</Link>}
-            <button type="button" disabled={busy} onClick={() => void leave()} className="inline-flex min-h-12 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">✓ You’re going</button>
+            {chatEnabled && <Link href={`/account/chats/open?type=ACTIVITY&id=${activityId}`} className="inline-flex min-h-12 items-center rounded-full border border-ds-ink px-4 text-sm font-bold">Chat</Link>}
+            <button type="button" disabled={busy} onClick={() => void leave()} className="inline-flex min-h-12 items-center rounded-full bg-ds-success px-5 text-sm font-bold text-ds-surface">✓ You’re going</button>
           </span>
         ) : s === 'REQUESTED' ? (
-          <span className="inline-flex min-h-12 items-center rounded-full bg-[#fbf6ec] px-5 text-sm font-bold text-[#8a6630]">Request sent</span>
+          <span className="inline-flex min-h-12 items-center rounded-full bg-ds-primary-soft px-5 text-sm font-bold text-ds-primary-strong">Request sent</span>
         ) : s === 'WAITLIST' ? (
-          <span className="inline-flex min-h-12 items-center rounded-full bg-[#fbf6ec] px-5 text-sm font-bold text-[#8a6630]">On waiting list</span>
+          <span className="inline-flex min-h-12 items-center rounded-full bg-ds-primary-soft px-5 text-sm font-bold text-ds-primary-strong">On waiting list</span>
         ) : (
-          <button type="button" disabled={busy} onClick={() => void join()} className="inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 text-[0.95rem] font-bold text-[#0b0d14] shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)]">
+          <button type="button" disabled={busy} onClick={() => void join()} className="inline-flex min-h-12 items-center rounded-full bg-ds-primary px-6 text-[0.95rem] font-bold text-ds-primary-ink shadow-[0_8px_18px_-8px_rgba(212,176,122,0.9)]">
             {busy ? 'Joining…' : full ? 'Join waiting list' : joinMode === 'APPROVAL' ? 'Request to join' : 'Join Activity'}
           </button>
         )}

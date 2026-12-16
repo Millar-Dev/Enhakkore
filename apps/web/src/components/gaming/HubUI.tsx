@@ -96,7 +96,7 @@ export function GuildCard({ guild }: { guild: GuildCardData }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-bold text-white">
           <span className="truncate">{guild.name}</span>
-          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.625rem] text-[#0b0d14]">✓</span>}
+          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ds-primary text-[0.625rem] text-ds-primary-ink">✓</span>}
         </p>
         <p className="mt-0.5 text-xs text-white/65">{[guild.game?.name, guild.modes.length ? guild.modes.join(' · ') : null].filter(Boolean).join(' · ')}</p>
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem] text-white/55">
@@ -214,15 +214,15 @@ export interface GameCommunityData { slug: string; name: string; summary: string
 /** A game's community, in the same tile as every community on Experiences: picture, name, genre and real member count. */
 export function GameCommunityCard({ c }: { c: GameCommunityData }) {
   return (
-    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-[#fff] p-3 text-[#0b0e16] shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
+    <Link href={`/experiences/communities/${c.slug}`} prefetch={false} className="flex items-center gap-3 rounded-2xl bg-ds-surface-raised p-3 text-ds-ink shadow-[0_6px_20px_-14px_rgba(0,0,0,0.4)] ring-1 ring-black/5 transition hover:-translate-y-0.5">
       <GameArt name={c.game?.name ?? c.name} slug={c.game?.slug ?? c.slug} coverImage={c.coverImage} className="h-16 w-16 shrink-0 overflow-hidden rounded-xl" />
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-[1rem] font-bold leading-tight">
           <span className="truncate">{c.name}</span>
-          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.6rem] text-[#0b0d14]">✓</span>}
+          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-ds-primary text-[0.6rem] text-ds-primary-ink">✓</span>}
         </span>
-        <span className="block truncate text-[0.8125rem] text-[#5d6474]">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
-        <span className="block text-[0.8125rem] font-semibold text-[#232838]">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>
+        <span className="block truncate text-[0.8125rem] text-ds-ink-muted">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
+        <span className="block text-[0.8125rem] font-semibold text-ds-ink">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>
       </span>
     </Link>
   );

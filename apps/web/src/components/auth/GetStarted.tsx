@@ -119,7 +119,7 @@ export function GetStarted() {
             </Select>
           </div>
           {(locating === 'denied' || locating === 'failed') && <p role="status" className="mt-1.5 text-[0.72rem] text-white/70">{locating === 'denied' ? 'Location is off. Choose a country, or skip.' : 'Could not find you. Choose a country, or skip.'}</p>}
-          <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-1.5 rounded-full bg-white" /><span className="h-1.5 w-1.5 rounded-full bg-white/30" /></div>
+          <div className="mt-3 flex items-center justify-center gap-1.5" aria-label="Step 1 of 2"><span className="h-1.5 w-1.5 rounded-full bg-ds-surface-raised" /><span className="h-1.5 w-1.5 rounded-full bg-white/30" /></div>
           <button type="button" onClick={getStarted} disabled={saving} className={CONTINUE}>
             <span>{saving ? 'Saving…' : 'Continue'}</span>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="absolute right-5"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

@@ -27,17 +27,17 @@ export function EventRegisterBar({ slug, href, paid }: { slug: string; href: str
 
   const reg = viewer?.registration;
   const base = 'inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-bold';
-  if (viewer?.isOrganiser) return <span className={`${base} bg-[#f4efe6] text-acacia-700`} data-testid="event-bar-state">You’re hosting</span>;
-  if (reg?.status === 'CONFIRMED') return <span className={`${base} bg-[#e6f4ec] text-[#1d6b43]`} data-testid="event-bar-state">✓ You’re registered</span>;
+  if (viewer?.isOrganiser) return <span className={`${base} bg-ds-surface-sunken text-acacia-700`} data-testid="event-bar-state">You’re hosting</span>;
+  if (reg?.status === 'CONFIRMED') return <span className={`${base} bg-ds-success-soft text-ds-success`} data-testid="event-bar-state">✓ You’re registered</span>;
   if (reg) {
     return (
-      <a href="#register" className={`${base} bg-[#fdf3e2] text-[#8a6630]`} data-testid="event-bar-state">
+      <a href="#register" className={`${base} bg-[#fdf3e2] text-ds-primary-strong`} data-testid="event-bar-state">
         {reg.amountDue > 0 ? 'Payment pending' : 'Awaiting confirmation'}
       </a>
     );
   }
   return (
-    <a href={href} className={`${base} bg-clay-400 text-acacia-700`}>
+    <a href={href} className={`${base} bg-ds-primary text-ds-primary-ink`}>
       {paid ? 'Get tickets' : 'Register now (free)'}
     </a>
   );

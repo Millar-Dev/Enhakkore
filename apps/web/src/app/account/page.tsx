@@ -104,42 +104,42 @@ export default function AccountHome() {
       {user && (
         <>
         {/* Phones: navy profile card, then the menu in rounded white cards. */}
-        <div className="-mx-5 -mt-5 bg-cream pb-6 md:hidden" data-testid="account-phone">
+        <div className="-mx-5 -mt-5 bg-ds-surface-sunken pb-6 md:hidden" data-testid="account-phone">
           <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(17,21,33,0.9)]">
-            <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-clay-400/20 blur-2xl" aria-hidden />
-            <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-acacia-500/50 blur-2xl" aria-hidden />
+            <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-ds-primary/20 blur-2xl" aria-hidden />
+            <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-ds-primary/50 blur-2xl" aria-hidden />
             <div className="relative flex items-center gap-4">
-              <span className="inline-block rounded-full bg-clay-400/20 p-1 ring-2 ring-clay-400"><Avatar name={user.name} src={user.avatarUrl} size="xl" /></span>
+              <span className="inline-block rounded-full bg-ds-primary/20 p-1 ring-2 ring-ds-primary"><Avatar name={user.name} src={user.avatarUrl} size="xl" /></span>
               <div className="min-w-0">
                 <p className="truncate text-[1.45rem] font-black italic leading-tight">{user.name}</p>
-                {user.username ? <p className="text-sm text-white/80">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-clay-400 underline">Choose a username</Link>}
-                <span className="mt-1 inline-block rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold text-acacia-700">{user.role === 'ADMIN' || user.role === 'STAFF' ? 'Team' : 'Member'}</span>
+                {user.username ? <p className="text-sm text-white/80">@{user.username}</p> : <Link href="/account/profile" className="text-sm font-semibold text-ds-primary-strong underline">Choose a username</Link>}
+                <span className="mt-1 inline-block rounded-full bg-ds-primary px-2.5 py-0.5 text-[0.6875rem] font-bold text-ds-primary-ink">{user.role === 'ADMIN' || user.role === 'STAFF' ? 'Team' : 'Member'}</span>
               </div>
             </div>
             {(user.role === 'ADMIN' || user.role === 'STAFF') && (
-              <Link href="/admin" className="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-clay-400 text-sm font-bold text-acacia-700 shadow-lg">Open the control centre <span aria-hidden>›</span></Link>
+              <Link href="/admin" className="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink shadow-lg">Open the control centre <span aria-hidden>›</span></Link>
             )}
           </div>
           {groups.map((group) => (
             <section key={group.title} className="mx-4 mt-5">
-              <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-acacia-700"><span className="h-3.5 w-1 rounded-full bg-clay-400" aria-hidden />{group.title}</h2>
-              <ul className="divide-y divide-sand-deep overflow-hidden rounded-2xl bg-white shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
+              <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-acacia-700"><span className="h-3.5 w-1 rounded-full bg-ds-primary" aria-hidden />{group.title}</h2>
+              <ul className="divide-y divide-sand-deep overflow-hidden rounded-2xl bg-ds-surface-raised shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
                 {group.items.map((item) => (
                   <li key={item.label}>
-                    <Link href={item.href} className={`flex min-h-14 items-center gap-3 px-4 text-[0.9375rem] font-semibold hover:bg-clay-50 ${item.danger ? 'text-danger' : 'text-acacia-700'}`}>
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-clay-100 text-lg" aria-hidden>{item.icon}</span>
+                    <Link href={item.href} className={`flex min-h-14 items-center gap-3 px-4 text-[0.9375rem] font-semibold hover:bg-ds-primary-soft ${item.danger ? 'text-danger' : 'text-acacia-700'}`}>
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-ds-primary-soft text-lg" aria-hidden>{item.icon}</span>
                       <span className="flex-1">{item.label}</span>
-                      {item.badge ? <span className="rounded-full bg-clay-100 px-2.5 text-[0.6875rem] font-bold leading-6 text-clay-700">{item.badge}</span> : null}
-                      {item.count ? <span className="min-w-6 rounded-full bg-clay-400 px-2 text-center text-xs font-bold leading-6 text-acacia-700">{item.count}</span> : null}
-                      <span className="text-clay-500" aria-hidden>›</span>
+                      {item.badge ? <span className="rounded-full bg-ds-primary-soft px-2.5 text-[0.6875rem] font-bold leading-6 text-ds-primary-strong">{item.badge}</span> : null}
+                      {item.count ? <span className="min-w-6 rounded-full bg-ds-primary px-2 text-center text-xs font-bold leading-6 text-ds-primary-ink">{item.count}</span> : null}
+                      <span className="text-ds-primary-strong" aria-hidden>›</span>
                     </Link>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
-          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-white px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-clay-100 text-lg" aria-hidden>↪</span> Sign out
+          <button type="button" onClick={signOut} className="mx-4 mt-5 flex min-h-14 w-[calc(100%-2rem)] items-center gap-3 rounded-2xl bg-ds-surface-raised px-4 text-left text-[0.9375rem] font-bold text-danger shadow-[0_8px_24px_-16px_rgba(17,21,33,0.35)]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ds-primary-soft text-lg" aria-hidden>↪</span> Sign out
           </button>
         </div>
 
@@ -152,7 +152,7 @@ export default function AccountHome() {
               <p className="text-sm text-ink-muted">{[user.city, user.country].filter(Boolean).join(', ') || 'Add your city to your profile so people nearby can find you.'}</p>
             </div>
             {(user.role === 'ADMIN' || user.role === 'STAFF') && (
-              <Link href="/admin" className="ml-auto inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Open the control centre</Link>
+              <Link href="/admin" className="ml-auto inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Open the control centre</Link>
             )}
           </div>
 
@@ -161,12 +161,12 @@ export default function AccountHome() {
             {applications === null ? (
               <p className="mt-3 text-sm text-ink-muted">Loading…</p>
             ) : applications.length === 0 ? (
-              <p className="mt-3 text-sm text-ink-soft">None yet. <Link href="/travel" className="font-semibold text-acacia-600 underline">See upcoming trips</Link>.</p>
+              <p className="mt-3 text-sm text-ink-soft">None yet. <Link href="/travel" className="font-semibold text-ds-primary-strong underline">See upcoming trips</Link>.</p>
             ) : (
               <ul className="mt-3 grid gap-2">
                 {applications.slice(0, 4).map((application) => (
                   <li key={application.reference}>
-                    <Link href={`/account/applications/${application.reference}`} className="flex items-center justify-between rounded-xl border border-line bg-white p-4 text-sm">
+                    <Link href={`/account/applications/${application.reference}`} className="flex items-center justify-between rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
                       <span className="font-semibold">{application.trip.title} · {new Date(application.departure.startDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}</span>
                       <span className="text-xs font-bold text-acacia-700">{APPLICATION_STATUS_LABELS[application.status] ?? application.status}</span>
                     </Link>
@@ -181,10 +181,10 @@ export default function AccountHome() {
               <h2 className="text-sm font-bold uppercase tracking-wider text-acacia-700">{group.title}</h2>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {group.items.map((tile) => (
-                  <Link key={tile.label} href={tile.href} className="card-lift flex gap-3 rounded-xl border border-line bg-white p-5">
+                  <Link key={tile.label} href={tile.href} className="card-lift flex gap-3 rounded-xl border border-line bg-ds-surface-raised p-5">
                     <span className="text-xl" aria-hidden>{tile.icon}</span>
                     <span>
-                      <span className="flex items-center gap-2 text-lg font-bold text-acacia-700">{tile.label}{tile.badge ? <span className="rounded-full bg-clay-100 px-2 text-xs leading-5 text-clay-700">{tile.badge}</span> : null}{tile.count ? <span className="rounded-full bg-clay-100 px-2 text-xs leading-5 text-clay-700">{tile.count}</span> : null}</span>
+                      <span className="flex items-center gap-2 text-lg font-bold text-acacia-700">{tile.label}{tile.badge ? <span className="rounded-full bg-ds-primary-soft px-2 text-xs leading-5 text-ds-primary-strong">{tile.badge}</span> : null}{tile.count ? <span className="rounded-full bg-ds-primary-soft px-2 text-xs leading-5 text-ds-primary-strong">{tile.count}</span> : null}</span>
                       <span className="mt-1 block text-sm text-ink-muted">{tile.body}</span>
                     </span>
                   </Link>
@@ -193,9 +193,9 @@ export default function AccountHome() {
             </section>
           ))}
 
-          <button type="button" onClick={signOut} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold text-danger">Sign out</button>
+          <button type="button" onClick={signOut} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold text-danger">Sign out</button>
           <section className="rounded-xl bg-[color:var(--color-cream)] p-5 text-sm text-ink-soft">
-            Looking for something to do? <Link href="/" className="font-semibold text-acacia-600 underline">Browse activities</Link>, <Link href="/?tab=events" className="font-semibold text-acacia-600 underline">see events</Link> or <Link href="/experiences/host" className="font-semibold text-acacia-600 underline">host your own</Link>.
+            Looking for something to do? <Link href="/" className="font-semibold text-ds-primary-strong underline">Browse activities</Link>, <Link href="/?tab=events" className="font-semibold text-ds-primary-strong underline">see events</Link> or <Link href="/experiences/host" className="font-semibold text-ds-primary-strong underline">host your own</Link>.
           </section>
         </div>
         </>

@@ -31,8 +31,8 @@ export function AppSettingsCard() {
   };
 
   return (
-    <section className="rounded-2xl bg-white p-5 shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]" data-testid="app-settings">
-      <h2 className="text-lg font-black italic text-[#8a6630]">This phone</h2>
+    <section className="rounded-2xl bg-ds-surface-raised p-5 shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]" data-testid="app-settings">
+      <h2 className="text-lg font-black italic text-ds-primary-strong">This phone</h2>
       {bio.available ? (
         <label className="mt-3 flex items-center justify-between gap-4">
           <span>
@@ -45,7 +45,7 @@ export function AppSettingsCard() {
         <p className="mt-3 text-sm text-ink-muted">Face ID or fingerprint is not set up on this phone, so the app lock is not available.</p>
       )}
       {note && <p className="mt-2 text-sm font-semibold text-danger" role="alert">{note}</p>}
-      <button type="button" onClick={() => void openAppSettings()} className="mt-4 h-11 rounded-full bg-[#f6ecd6] px-5 text-sm font-bold text-[#8a6630]">
+      <button type="button" onClick={() => void openAppSettings()} className="mt-4 h-11 rounded-full bg-ds-primary-soft px-5 text-sm font-bold text-ds-primary-strong">
         Location & notification permissions
       </button>
       <p className="mt-2 text-xs text-ink-muted">

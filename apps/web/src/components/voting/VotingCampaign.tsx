@@ -101,29 +101,29 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
         {c.coverImage ? <img src={c.coverImage} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-7xl">🗳️</span>}
         <span className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/25" aria-hidden />
       </div>
-      <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-white px-4 pb-28 pt-5 text-[#111521] sm:px-8">
+      <div className="relative mx-auto -mt-6 max-w-3xl rounded-t-3xl bg-ds-surface-raised px-4 pb-28 pt-5 text-ds-ink sm:px-8">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`rounded-full px-3 py-1 text-xs font-bold ${PHASE_STYLE[c.phase]}`} data-testid="voting-phase">{PHASE_LABEL[c.phase]}</span>
-          <span className="rounded-full bg-[#fbf6ec] px-3 py-1 text-xs font-bold text-[#8a6630]">{c.category}</span>
-          {c.country && <span className="rounded-full bg-[#f4efe6] px-3 py-1 text-xs font-semibold text-[#232838]">{c.country.name}</span>}
-          <button type="button" onClick={share} data-testid="voting-share" className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-[#e9e4da] px-3 text-[0.8rem] font-bold">
+          <span className="rounded-full bg-ds-primary-soft px-3 py-1 text-xs font-bold text-ds-primary-strong">{c.category}</span>
+          {c.country && <span className="rounded-full bg-ds-surface-sunken px-3 py-1 text-xs font-semibold text-ds-ink">{c.country.name}</span>}
+          <button type="button" onClick={share} data-testid="voting-share" className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-full border border-ds-line px-3 text-[0.8rem] font-bold">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" /></svg>
             {copied ? 'Link copied' : 'Share'}
           </button>
         </div>
         <h1 className="mt-3 text-[1.6rem] font-extrabold leading-tight tracking-tight">{c.title}</h1>
-        <p className="mt-1 text-[0.88rem] text-[#5d6474]">Organised by <strong className="text-[#111521]">{c.organiserName}</strong></p>
-        {c.summary && <p className="mt-2 text-[0.96rem] leading-relaxed text-[#232838]">{c.summary}</p>}
+        <p className="mt-1 text-[0.88rem] text-ds-ink-muted">Organised by <strong className="text-ds-ink">{c.organiserName}</strong></p>
+        {c.summary && <p className="mt-2 text-[0.96rem] leading-relaxed text-ds-ink">{c.summary}</p>}
 
-        <dl className="mt-4 grid gap-2 rounded-2xl bg-[#f7f4ee] p-3.5 text-[0.88rem] sm:grid-cols-2">
-          <div><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">Opens</dt><dd className="font-semibold">{longDate(c.opensAt)}</dd></div>
-          <div><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">Closes</dt><dd className="font-semibold">{longDate(c.closesAt)}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">How voting works</dt><dd className="font-semibold" data-testid="voting-rule">{c.ruleText}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-[#8d93a1]">Who can vote</dt><dd>{c.eligibility.join(' · ')}</dd></div>
+        <dl className="mt-4 grid gap-2 rounded-2xl bg-ds-surface-sunken p-3.5 text-[0.88rem] sm:grid-cols-2">
+          <div><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-ds-ink-muted">Opens</dt><dd className="font-semibold">{longDate(c.opensAt)}</dd></div>
+          <div><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-ds-ink-muted">Closes</dt><dd className="font-semibold">{longDate(c.closesAt)}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-ds-ink-muted">How voting works</dt><dd className="font-semibold" data-testid="voting-rule">{c.ruleText}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-[0.7rem] font-bold uppercase tracking-wide text-ds-ink-muted">Who can vote</dt><dd>{c.eligibility.join(' · ')}</dd></div>
         </dl>
 
         {viewer && c.phase === 'OPEN' && (
-          <p className={`mt-3 rounded-xl px-3.5 py-2.5 text-[0.84rem] font-semibold ${viewer.eligible ? 'bg-[#eaf5ef] text-[#1a6340]' : 'bg-[#fdf0ee] text-[#b42318]'}`} data-testid="voting-viewer">
+          <p className={`mt-3 rounded-xl px-3.5 py-2.5 text-[0.84rem] font-semibold ${viewer.eligible ? 'bg-ds-success-soft text-ds-success' : 'bg-ds-danger-soft text-ds-danger'}`} data-testid="voting-viewer">
             {!viewer.eligible ? viewer.problem
               : viewer.remaining === 0 ? (c.voteRule === 'ALLOWANCE' ? `You have used all your votes${c.allowanceDaily ? ' for today' : ''}.` : 'You have voted. Thank you!')
               : viewer.remaining !== null ? `You have ${viewer.remaining} vote${viewer.remaining === 1 ? '' : 's'} left${c.allowanceDaily ? ' today' : ''}.`
@@ -131,85 +131,85 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
           </p>
         )}
         {status === 'anonymous' && c.phase === 'OPEN' && (
-          <p className="mt-3 rounded-xl bg-[#fbf6ec] px-3.5 py-2.5 text-[0.84rem] font-semibold text-[#8a6630]"><Link href={`/signin?next=${encodeURIComponent(`/voting/${slug}`)}`} className="underline">Sign in</Link> to vote. One account per person.</p>
+          <p className="mt-3 rounded-xl bg-ds-primary-soft px-3.5 py-2.5 text-[0.84rem] font-semibold text-ds-primary-strong"><Link href={`/signin?next=${encodeURIComponent(`/voting/${slug}`)}`} className="underline">Sign in</Link> to vote. One account per person.</p>
         )}
 
-        <h2 className="mt-6 text-[1.08rem] font-extrabold">Candidates <span className="text-[#8d93a1]">({data.candidates.length})</span></h2>
+        <h2 className="mt-6 text-[1.08rem] font-extrabold">Candidates <span className="text-ds-ink-muted">({data.candidates.length})</span></h2>
         <label className="relative mt-2 block">
           <span className="sr-only">Search candidates</span>
-          <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5d6474]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or number" enterKeyHint="search" data-testid="voting-candidate-search" className="h-12 w-full rounded-full border border-[#e9e4da] bg-[#f7f4ee] pl-11 pr-4 text-[0.95rem] outline-none focus:border-[#d4b07a] focus:bg-white" />
+          <svg className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ds-ink-muted" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or number" enterKeyHint="search" data-testid="voting-candidate-search" className="h-12 w-full rounded-full border border-ds-line bg-ds-surface-sunken pl-11 pr-4 text-[0.95rem] outline-none focus:border-ds-primary focus:bg-ds-surface-raised" />
         </label>
 
         {data.results.state !== 'HIDDEN' && (
-          <p className="mt-3 rounded-xl bg-[#111521] px-3.5 py-2.5 text-[0.8rem] text-white" data-testid="voting-results-label">
+          <p className="mt-3 rounded-xl bg-ds-ground px-3.5 py-2.5 text-[0.8rem] text-white" data-testid="voting-results-label">
             {data.results.state === 'FINAL' ? `Final results · verified and published ${shortDate(data.results.publishedAt!)}` : 'Provisional totals · counted by the server, not yet verified'} · {total} vote{total === 1 ? '' : 's'}
           </p>
         )}
 
-        <ul className="mt-3 divide-y divide-[#f7f4ee]" data-testid="voting-candidates">
+        <ul className="mt-3 divide-y divide-ds-line" data-testid="voting-candidates">
           {list.map((x) => {
             const votes = counts ? counts[x.id] ?? 0 : null;
             const mine = viewer?.votedFor.includes(x.id);
             return (
               <li key={x.id}>
                 <button type="button" onClick={() => setOpen(x)} data-testid="voting-candidate" className="flex w-full items-center gap-3 py-2.5 text-left">
-                  <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#f4efe6]">
+                  <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-ds-surface-sunken">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {x.photo ? <img src={x.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-xl font-extrabold text-[#8d93a1]">{x.name.slice(0, 1)}</span>}
+                    {x.photo ? <img src={x.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-xl font-extrabold text-ds-ink-muted">{x.name.slice(0, 1)}</span>}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[0.98rem] font-bold">{x.name}</span>
-                    <span className="block truncate text-[0.78rem] text-[#5d6474]">No. {x.number}{x.category ? ` · ${x.category}` : ''}{mine ? ' · ✓ Your vote' : ''}</span>
+                    <span className="block truncate text-[0.78rem] text-ds-ink-muted">No. {x.number}{x.category ? ` · ${x.category}` : ''}{mine ? ' · ✓ Your vote' : ''}</span>
                     {votes !== null && total > 0 && (
-                      <span className="mt-1 flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#f4efe6]"><span className="block h-full rounded-full bg-[#d4b07a]" style={{ width: `${Math.round((votes / total) * 100)}%` }} /></span><span className="shrink-0 text-[0.72rem] font-bold text-[#232838]">{votes}</span></span>
+                      <span className="mt-1 flex items-center gap-2"><span className="h-1.5 flex-1 overflow-hidden rounded-full bg-ds-surface-sunken"><span className="block h-full rounded-full bg-ds-primary" style={{ width: `${Math.round((votes / total) * 100)}%` }} /></span><span className="shrink-0 text-[0.72rem] font-bold text-ds-ink">{votes}</span></span>
                     )}
                   </span>
-                  <svg className="shrink-0 text-[#d8d0c2]" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
+                  <svg className="shrink-0 text-ds-ink-faint" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="m9 6 6 6-6 6" /></svg>
                 </button>
               </li>
             );
           })}
-          {list.length === 0 && <li className="py-6 text-center text-[0.88rem] text-[#5d6474]">No candidate matches “{search}”.</li>}
+          {list.length === 0 && <li className="py-6 text-center text-[0.88rem] text-ds-ink-muted">No candidate matches “{search}”.</li>}
         </ul>
 
-        {data.results.state === 'HIDDEN' && <p className="mt-3 text-[0.8rem] text-[#5d6474]" data-testid="voting-results-hidden">🔒 {data.results.reason}</p>}
+        {data.results.state === 'HIDDEN' && <p className="mt-3 text-[0.8rem] text-ds-ink-muted" data-testid="voting-results-hidden">🔒 {data.results.reason}</p>}
 
         <section className="mt-7">
           <h2 className="text-[1.02rem] font-extrabold">About this campaign</h2>
-          <p className="mt-1.5 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#232838]">{c.description}</p>
+          <p className="mt-1.5 whitespace-pre-line text-[0.92rem] leading-relaxed text-ds-ink">{c.description}</p>
           <h2 className="mt-5 text-[1.02rem] font-extrabold">Rules</h2>
-          <p className="mt-1.5 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#232838]">{c.rules}</p>
+          <p className="mt-1.5 whitespace-pre-line text-[0.92rem] leading-relaxed text-ds-ink">{c.rules}</p>
           <h2 className="mt-5 text-[1.02rem] font-extrabold">How to vote</h2>
-          <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[0.92rem] text-[#232838]">
+          <ol className="mt-1.5 list-decimal space-y-1 pl-5 text-[0.92rem] text-ds-ink">
             <li>Sign in to your Enhakkore account.</li>
             <li>Find your candidate by name or number and open their profile.</li>
             <li>Tap Vote, check the name, and confirm.</li>
             <li>Your vote counts once you see the confirmation.</li>
           </ol>
-          <p className="mt-5 rounded-xl bg-[#f7f4ee] px-3.5 py-3 text-[0.76rem] leading-relaxed text-[#5d6474]" data-testid="voting-disclaimer">{c.disclaimer}</p>
+          <p className="mt-5 rounded-xl bg-ds-surface-sunken px-3.5 py-3 text-[0.76rem] leading-relaxed text-ds-ink-muted" data-testid="voting-disclaimer">{c.disclaimer}</p>
         </section>
       </div>
 
       {open && !confirm && (
         <Sheet onClose={() => setOpen(null)} label={open.name}>
           <div className="flex items-center gap-3.5">
-            <span className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-[#f4efe6]">
+            <span className="h-20 w-20 shrink-0 overflow-hidden rounded-2xl bg-ds-surface-sunken">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {open.photo ? <img src={open.photo} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-3xl font-extrabold text-[#8d93a1]">{open.name.slice(0, 1)}</span>}
+              {open.photo ? <img src={open.photo} alt="" className="h-full w-full object-cover" /> : <span aria-hidden className="grid h-full place-items-center text-3xl font-extrabold text-ds-ink-muted">{open.name.slice(0, 1)}</span>}
             </span>
             <div className="min-w-0">
-              <p className="text-[0.74rem] font-bold uppercase tracking-wide text-[#a87d45]">No. {open.number}{open.category ? ` · ${open.category}` : ''}</p>
+              <p className="text-[0.74rem] font-bold uppercase tracking-wide text-ds-primary-strong">No. {open.number}{open.category ? ` · ${open.category}` : ''}</p>
               <h3 className="text-[1.25rem] font-extrabold leading-tight">{open.name}</h3>
             </div>
           </div>
-          {open.bio && <p className="mt-3 whitespace-pre-line text-[0.92rem] leading-relaxed text-[#232838]">{open.bio}</p>}
+          {open.bio && <p className="mt-3 whitespace-pre-line text-[0.92rem] leading-relaxed text-ds-ink">{open.bio}</p>}
           {Object.keys(open.details).length > 0 && (
-            <dl className="mt-3 grid grid-cols-2 gap-2 text-[0.84rem]">{Object.entries(open.details).map(([k, v]) => <div key={k} className="rounded-xl bg-[#f7f4ee] p-2.5"><dt className="text-[0.7rem] font-bold text-[#8d93a1]">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-[0.84rem]">{Object.entries(open.details).map(([k, v]) => <div key={k} className="rounded-xl bg-ds-surface-sunken p-2.5"><dt className="text-[0.7rem] font-bold text-ds-ink-muted">{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
           )}
           {(() => {
             const block = voteBlock(open);
-            return block ? <p className="mt-4 rounded-xl bg-[#f4efe6] px-3.5 py-3 text-center text-[0.86rem] font-semibold text-[#232838]" data-testid="voting-blocked">{block}</p>
+            return block ? <p className="mt-4 rounded-xl bg-ds-surface-sunken px-3.5 py-3 text-center text-[0.86rem] font-semibold text-ds-ink" data-testid="voting-blocked">{block}</p>
               : <button type="button" onClick={() => startVote(open)} data-testid="voting-vote" className="mt-4 h-12 w-full rounded-full bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-[1rem] font-extrabold text-white shadow-[0_10px_24px_-12px_rgba(212,176,122,0.9)]">{status === 'authenticated' ? `Vote for ${open.name}` : 'Sign in to vote'}</button>;
           })()}
         </Sheet>
@@ -218,12 +218,12 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
       {confirm && (
         <Sheet onClose={() => !busy && setConfirm(null)} label="Confirm your vote">
           <h3 className="text-[1.15rem] font-extrabold">Confirm your vote</h3>
-          <p className="mt-2 text-[0.94rem] text-[#232838]">You are voting for <strong className="text-[#111521]">{confirm.name}</strong> (No. {confirm.number}) in {c.title}.</p>
-          <p className="mt-1 text-[0.82rem] text-[#5d6474]">{c.ruleText} Votes cannot be changed once submitted.</p>
-          {error && <p className="mt-3 rounded-xl bg-[#fdf0ee] px-3.5 py-2.5 text-[0.84rem] font-semibold text-[#b42318]" role="alert" data-testid="voting-error">{error}</p>}
+          <p className="mt-2 text-[0.94rem] text-ds-ink">You are voting for <strong className="text-ds-ink">{confirm.name}</strong> (No. {confirm.number}) in {c.title}.</p>
+          <p className="mt-1 text-[0.82rem] text-ds-ink-muted">{c.ruleText} Votes cannot be changed once submitted.</p>
+          {error && <p className="mt-3 rounded-xl bg-ds-danger-soft px-3.5 py-2.5 text-[0.84rem] font-semibold text-ds-danger" role="alert" data-testid="voting-error">{error}</p>}
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfirm(null)} disabled={busy} className="h-12 rounded-full border border-[#e9e4da] font-bold">Cancel</button>
-            <button type="button" onClick={submit} disabled={busy} data-testid="voting-confirm" className="h-12 rounded-full bg-[#111521] font-extrabold text-white disabled:opacity-60">{busy ? 'Submitting…' : 'Confirm vote'}</button>
+            <button type="button" onClick={() => setConfirm(null)} disabled={busy} className="h-12 rounded-full border border-ds-line font-bold">Cancel</button>
+            <button type="button" onClick={submit} disabled={busy} data-testid="voting-confirm" className="h-12 rounded-full bg-ds-primary font-extrabold text-ds-primary-ink disabled:opacity-60">{busy ? 'Submitting…' : 'Confirm vote'}</button>
           </div>
         </Sheet>
       )}
@@ -231,12 +231,12 @@ export function VotingCampaign({ slug, initial }: { slug: string; initial: Campa
       {done && (
         <Sheet onClose={() => setDone(null)} label="Vote submitted">
           <div className="text-center" data-testid="voting-done">
-            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-[#eaf5ef] text-2xl text-[#1a6340]" aria-hidden>✓</span>
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-ds-success-soft text-2xl text-ds-success" aria-hidden>✓</span>
             <h3 className="mt-3 text-[1.15rem] font-extrabold">Your vote has been successfully submitted.</h3>
-            <p className="mt-1 text-[0.88rem] text-[#5d6474]">{done.name} · No. {done.number} · {shortDate(done.at)}</p>
+            <p className="mt-1 text-[0.88rem] text-ds-ink-muted">{done.name} · No. {done.number} · {shortDate(done.at)}</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={share} className="h-11 rounded-full border border-[#e9e4da] font-bold">{copied ? 'Link copied' : 'Share campaign'}</button>
-              <button type="button" onClick={() => setDone(null)} className="h-11 rounded-full bg-[#111521] font-bold text-white">Done</button>
+              <button type="button" onClick={share} className="h-11 rounded-full border border-ds-line font-bold">{copied ? 'Link copied' : 'Share campaign'}</button>
+              <button type="button" onClick={() => setDone(null)} className="h-11 rounded-full bg-ds-primary font-bold text-ds-primary-ink">Done</button>
             </div>
           </div>
         </Sheet>
@@ -253,8 +253,8 @@ function Sheet({ children, onClose, label }: { children: React.ReactNode; onClos
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center" role="dialog" aria-modal="true" aria-label={label} onClick={onClose}>
-      <div className="max-h-[88svh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-[#111521] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
-        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-[#e9e4da] sm:hidden" aria-hidden />
+      <div className="max-h-[88svh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-ds-surface-raised p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-ds-ink sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
+        <span className="mx-auto mb-3 block h-1 w-10 rounded-full bg-ds-surface-sunken sm:hidden" aria-hidden />
         {children}
       </div>
     </div>

@@ -49,18 +49,18 @@ export default async function ImpactPage() {
     <PublicShell>
       <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       {/* Hero: a real outreach photograph, WSC, and two clear actions. */}
-      <section className="relative isolate overflow-hidden bg-[#15171f] text-white">
+      <section className="relative isolate overflow-hidden bg-ds-ground text-white">
         <SmartImage src={featured?.heroImage ?? '/impact/mkuranga/cover.webp'} alt="" category="impact" priority sizes="100vw" className="object-[center_35%]" />
         <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/15 md:bg-gradient-to-r md:from-black/85 md:via-black/45 md:to-transparent" />
         <div className={`${PAGE} relative flex min-h-[min(31rem,74svh)] flex-col justify-end py-7 md:min-h-[32rem] md:justify-center md:py-16`}>
           <div className="flex items-center gap-3">
-            <span className="rounded-ds-md bg-white p-1.5 shadow-ds-2"><WscLogo src="/brand/refined/wsc-logo.png" height={40} /></span>
+            <span className="rounded-ds-md bg-ds-surface-raised p-1.5 shadow-ds-2"><WscLogo src="/brand/refined/wsc-logo.png" height={40} /></span>
             <p className="text-[0.8125rem] font-semibold leading-snug text-white/90">WSC · We Save Children<br /><span className="font-normal text-white/75">an Enhakkore Impact initiative</span></p>
           </div>
           <h1 className="mt-5 max-w-xl font-display text-[2rem] leading-[1.06] text-balance md:text-[3rem]">Supporting children and communities to create brighter futures.</h1>
           <p className="mt-3 max-w-md text-[0.9375rem] text-white/80">Recorded as it happened — real photographs, no invented figures.</p>
           <div className="mt-6 flex flex-wrap gap-2.5">
-            <Link href="/donate" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#f26b50] px-6 text-[0.9375rem] font-semibold text-[#15171f] hover:bg-[#f4826b]">Donate <DsIcon.arrowRight size={18} /></Link>
+            <Link href="/donate" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#f26b50] px-6 text-[0.9375rem] font-semibold text-ds-on-accent hover:bg-[#f4826b]">Donate <DsIcon.arrowRight size={18} /></Link>
             <Link href="#volunteer" className="inline-flex h-12 items-center justify-center rounded-full border border-white/50 px-6 text-[0.9375rem] font-semibold text-white hover:bg-white/10">Get involved</Link>
           </div>
         </div>
@@ -149,7 +149,7 @@ export default async function ImpactPage() {
 
         {/* WSC — We Save Children: an initiative within Enhakkore Impact. */}
         <section id="wsc" aria-labelledby="wsc-h" className="mt-12 grid scroll-mt-24 gap-6 rounded-ds-lg bg-ds-coral-soft p-6 md:mt-16 md:grid-cols-[auto_1fr] md:items-center md:gap-10 md:p-10">
-          <span className="w-fit rounded-ds-md bg-white p-3 shadow-ds-1"><WscLogo src={settings.brand.wscLogoUrl} height={80} /></span>
+          <span className="w-fit rounded-ds-md bg-ds-surface-raised p-3 shadow-ds-1"><WscLogo src={settings.brand.wscLogoUrl} height={80} /></span>
           <div>
             <p className="text-[0.6875rem] font-bold uppercase tracking-[0.14em] text-ds-coral-ink">Part of Enhakkore Impact</p>
             <h2 id="wsc-h" className="mt-1 font-display text-[1.75rem] leading-tight text-ds-ink">We Save Children (WSC)</h2>
@@ -180,7 +180,7 @@ export default async function ImpactPage() {
           <p className="mt-6 text-center text-[0.8125rem] text-ds-ink-muted">Not every Enhakkore trip supports a charity project. Where one does, its page says so.</p>
         </section>
 
-        <section id="volunteer" aria-labelledby="vol-h" className="mt-12 scroll-mt-24 overflow-hidden rounded-ds-lg bg-[#15171f] text-white md:mt-16">
+        <section id="volunteer" aria-labelledby="vol-h" className="mt-12 scroll-mt-24 overflow-hidden rounded-ds-lg bg-ds-ground text-white md:mt-16">
           <div className="grid md:grid-cols-[1fr_1.1fr]">
             {stories[1] || featured ? (
               <div className="relative min-h-[12rem]">

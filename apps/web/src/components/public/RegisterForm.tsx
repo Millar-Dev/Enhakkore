@@ -38,12 +38,12 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
   const signInFirst = !!ticket && ticket.price > 0 && !user && status !== 'loading';
   const signInHref = `/signin?next=${encodeURIComponent(`/events/${slug}`)}`;
 
-  if (available.length === 0) return <p className="rounded-xl bg-sand p-4 text-sm font-semibold text-ink-muted">Sold out.</p>;
+  if (available.length === 0) return <p className="rounded-xl bg-ds-surface-sunken p-4 text-sm font-semibold text-ink-muted">Sold out.</p>;
 
   if (result) {
     return (
       <div className="grid gap-3">
-        <div className="rounded-xl bg-safari-50 p-4">
+        <div className="rounded-xl bg-ds-success-soft p-4">
           <p className="font-display text-xl text-acacia-700">{result.status === 'CONFIRMED' ? 'You are registered' : 'Your places are held'}</p>
           <p className="mt-1 text-sm text-ink-soft">
             Reference <strong>{result.reference}</strong> — show it at the door.
@@ -68,7 +68,7 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
             {!result.paymentInstructions && result.paymentMethods.length === 0 && (
               <p className="text-sm text-ink-soft">Message us on WhatsApp for payment details.</p>
             )}
-            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-ds-success text-sm font-bold text-ds-surface">
               Send payment confirmation on WhatsApp
             </a>
           </>
@@ -111,16 +111,16 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
     >
       <div className="grid gap-2">
         {available.map((item) => (
-          <label key={item.id} className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3 ${ticketId === item.id ? 'border-acacia-600 bg-acacia-50' : 'border-line'}`}>
+          <label key={item.id} className={`flex cursor-pointer items-start justify-between gap-3 rounded-xl border p-3 ${ticketId === item.id ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>
             <span className="flex gap-3">
               <input type="radio" name="ticket" checked={ticketId === item.id} onChange={() => setTicketId(item.id)} className="mt-1" />
               <span>
                 <span className="block font-semibold text-ink">{item.name}</span>
                 {item.description && <span className="block text-xs text-ink-muted">{item.description}</span>}
-                {item.remaining !== null && item.remaining <= 10 && <span className="block text-xs font-semibold text-clay-600">{item.remaining} left</span>}
+                {item.remaining !== null && item.remaining <= 10 && <span className="block text-xs font-semibold text-ds-primary-strong">{item.remaining} left</span>}
               </span>
             </span>
-            <span className="font-bold text-acacia-600">{item.price === 0 ? 'Free' : formatMoney({ amount: item.price, currency: item.currency })}</span>
+            <span className="font-bold text-ds-primary-strong">{item.price === 0 ? 'Free' : formatMoney({ amount: item.price, currency: item.currency })}</span>
           </label>
         ))}
       </div>
@@ -135,11 +135,11 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
       {ticket && ticket.price > 0 && <p className="text-sm font-semibold text-acacia-700">Total: {formatMoney({ amount: ticket.price * quantity, currency: ticket.currency })}</p>}
       {error && <p className="text-sm text-danger">{error}</p>}
       {signInFirst ? (
-        <a href={signInHref} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white">
+        <a href={signInHref} className="inline-flex h-12 items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink hover:bg-ds-primary-hover hover:text-ds-primary-ink">
           Sign in to book paid tickets
         </a>
       ) : (
-        <button disabled={busy || !ticketId} className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50">{busy ? 'Holding your places…' : 'Register'}</button>
+        <button disabled={busy || !ticketId} className="h-12 rounded-full bg-ds-primary font-bold text-ds-primary-ink hover:bg-ds-primary-hover hover:text-ds-primary-ink disabled:opacity-50">{busy ? 'Holding your places…' : 'Register'}</button>
       )}
       <p className="text-xs text-ink-muted">No payment is taken on this site. Your places are held and confirmed once the team verifies your payment.</p>
     </form>

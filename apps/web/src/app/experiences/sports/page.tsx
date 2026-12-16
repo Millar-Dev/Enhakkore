@@ -29,19 +29,19 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
   return (
     <PublicShell app footer={false}>
       <AppBar title="Sports & Fitness" back="/experiences" />
-      <div className="mx-auto max-w-6xl px-4 pb-10 pt-2 text-[#0b0e16] sm:px-6">
-        <p className="text-[0.95rem] text-[#232838]">Stay active, join communities, find teams and take part in exciting activities.</p>
-        <form action="/experiences/sports" role="search" className="mt-3 flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
+      <div className="mx-auto max-w-6xl px-4 pb-10 pt-2 text-ds-ink sm:px-6">
+        <p className="text-[0.95rem] text-ds-ink">Stay active, join communities, find teams and take part in exciting activities.</p>
+        <form action="/experiences/sports" role="search" className="mt-3 flex h-12 items-center gap-2 rounded-full border border-ds-line bg-ds-surface-raised px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
           {params.sport && <input type="hidden" name="sport" value={params.sport} />}
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input name="q" type="search" defaultValue={params.q ?? ''} placeholder="Search sports, activities and communities" aria-label="Search sports, activities and communities" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
+          <input name="q" type="search" defaultValue={params.q ?? ''} placeholder="Search sports, activities and communities" aria-label="Search sports, activities and communities" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-ds-ink-muted" />
         </form>
 
         <ul className="mt-4 grid grid-cols-3 gap-2">
           {[
-            { href: '/experiences/sports/activities', label: 'Activities', icon: '🏃', tone: 'bg-[#eaf5ef] text-[#1a6340]' },
-            { href: '/experiences/sports/communities', label: 'Communities', icon: '👥', tone: 'bg-[#fbf6ec] text-[#8a6630]' },
-            { href: '/experiences/sports/clubs', label: 'Teams & Clubs', icon: '🏆', tone: 'bg-[#fbf6ec] text-[#8a6630]' },
+            { href: '/experiences/sports/activities', label: 'Activities', icon: '🏃', tone: 'bg-ds-success-soft text-ds-success' },
+            { href: '/experiences/sports/communities', label: 'Communities', icon: '👥', tone: 'bg-ds-primary-soft text-ds-primary-strong' },
+            { href: '/experiences/sports/clubs', label: 'Teams & Clubs', icon: '🏆', tone: 'bg-ds-primary-soft text-ds-primary-strong' },
           ].map((s) => (
             <li key={s.href}><Link href={s.href} className={`flex h-[4.25rem] flex-col items-center justify-center gap-0.5 rounded-2xl text-[0.8rem] font-bold ${s.tone}`}><span aria-hidden className="text-xl">{s.icon}</span>{s.label}</Link></li>
           ))}
@@ -56,7 +56,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
           <section className="mt-7">
             <div className="mb-2.5 flex items-center justify-between">
               <h2 className="text-[1.15rem] font-extrabold tracking-tight">{params.q ? `Communities for “${params.q}”` : `${sport!.name} communities`}</h2>
-              <Link href={`/experiences/sports/communities?${qs({ sport: params.sport, q: params.q })}`} className="inline-flex min-h-10 items-center text-sm font-bold text-[#8a6630]">See all</Link>
+              <Link href={`/experiences/sports/communities?${qs({ sport: params.sport, q: params.q })}`} className="inline-flex min-h-10 items-center text-sm font-bold text-ds-primary-strong">See all</Link>
             </div>
             {communities?.items.length ? (
               <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1">
@@ -73,7 +73,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
                   </Link>
                 ))}
               </div>
-            ) : <p className="text-sm text-[#5d6474]">No communities for this yet. <Link href="/experiences/suggest?section=SPORTS" className="font-semibold underline">Request one</Link>.</p>}
+            ) : <p className="text-sm text-ds-ink-muted">No communities for this yet. <Link href="/experiences/suggest?section=SPORTS" className="font-semibold underline">Request one</Link>.</p>}
           </section>
         )}
 
@@ -81,10 +81,10 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
         <RecommendedMini path={`/public/xp/sections/SPORTS?${qs({ category: params.sport })}`} />
         <MiniRow title="Upcoming Activities" href={seeAll('upcoming')}>
           {rows.upcoming.length ? rows.upcoming.map((c) => <MiniCard key={c.id} card={c} />) : (
-            <div className="w-full rounded-2xl border border-dashed border-[#d8d0c2] p-6 text-center">
+            <div className="w-full rounded-2xl border border-dashed border-ds-line p-6 text-center">
               <p className="font-bold">No activities yet</p>
-              <p className="mt-1 text-sm text-[#5d6474]">No activities yet. Join a sports group and organise the first one!</p>
-              <Link href="/experiences/sports/communities" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-[#d4b07a] px-5 text-sm font-bold text-[#0b0d14]">Browse Communities</Link>
+              <p className="mt-1 text-sm text-ds-ink-muted">No activities yet. Join a sports group and organise the first one!</p>
+              <Link href="/experiences/sports/communities" className="mt-3 inline-flex min-h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Browse Communities</Link>
             </div>
           )}
         </MiniRow>
@@ -98,7 +98,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
               { href: '/experiences/create?type=activity', icon: '➕', t: 'Create Activity', b: 'Organise one from your group' },
               { href: '/experiences/suggest?section=SPORTS', icon: '💡', t: 'Request a Community', b: 'Can’t find your sport? Tell us' },
             ].map((x) => (
-              <li key={x.href}><Link href={x.href} className="flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-[#e9e4da] px-4 py-2"><span aria-hidden className="text-xl">{x.icon}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{x.t}</span><span className="block truncate text-xs text-[#5d6474]">{x.b}</span></span><span aria-hidden>›</span></Link></li>
+              <li key={x.href}><Link href={x.href} className="flex min-h-[3.75rem] items-center gap-3 rounded-2xl border border-ds-line px-4 py-2"><span aria-hidden className="text-xl">{x.icon}</span><span className="min-w-0 flex-1"><span className="block text-sm font-bold">{x.t}</span><span className="block truncate text-xs text-ds-ink-muted">{x.b}</span></span><span aria-hidden>›</span></Link></li>
             ))}
           </ul>
         </section>

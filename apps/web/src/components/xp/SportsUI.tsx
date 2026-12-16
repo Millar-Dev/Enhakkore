@@ -17,7 +17,7 @@ export function SportsRow({ sports, active }: { sports: { slug: string; name: st
       <ul className={all ? 'grid grid-cols-4 gap-2 sm:grid-cols-7' : 'no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1'}>
         {shown.map((s) => (
           <li key={s.slug} className={all ? '' : 'shrink-0'}>
-            <Link href={active === s.slug ? '/experiences/sports' : `/experiences/sports?sport=${s.slug}`} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center text-[0.72rem] font-semibold leading-tight ${all ? '' : 'w-[5.25rem]'} ${active === s.slug ? 'bg-[#0b0e16] text-white' : 'border border-[#e9e4da] bg-white text-[#0b0e16] shadow-[0_2px_8px_rgba(0,0,0,0.05)]'}`}>
+            <Link href={active === s.slug ? '/experiences/sports' : `/experiences/sports?sport=${s.slug}`} aria-current={active === s.slug ? 'page' : undefined} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl px-2 text-center text-[0.72rem] font-semibold leading-tight ${all ? '' : 'w-[5.25rem]'} ${active === s.slug ? 'bg-ds-ground text-white' : 'border border-ds-line bg-ds-surface-raised text-ds-ink shadow-[0_2px_8px_rgba(0,0,0,0.05)]'}`}>
               <span aria-hidden className="text-[1.6rem] leading-none">{SUB_ICON[s.name] ?? '🏅'}</span>
               <span className="line-clamp-2">{label(s.name)}</span>
             </Link>
@@ -25,7 +25,7 @@ export function SportsRow({ sports, active }: { sports: { slug: string; name: st
         ))}
         {sports.length > 6 && (
           <li className={all ? '' : 'shrink-0'}>
-            <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl border border-[#e9e4da] bg-white text-[0.72rem] font-semibold text-[#0b0e16] shadow-[0_2px_8px_rgba(0,0,0,0.05)] ${all ? 'w-full' : 'w-[5.25rem]'}`}>
+            <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={`flex h-[5.25rem] flex-col items-center justify-center gap-1 rounded-2xl border border-ds-line bg-ds-surface-raised text-[0.72rem] font-semibold text-ds-ink shadow-[0_2px_8px_rgba(0,0,0,0.05)] ${all ? 'w-full' : 'w-[5.25rem]'}`}>
               <span aria-hidden className="text-[1.4rem] leading-none">{all ? '−' : '•••'}</span>{all ? 'Less' : 'More'}
             </button>
           </li>
@@ -44,12 +44,12 @@ export function MiniCard({ card }: { card: XpCardData }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={card.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.04]" />
         ) : <span aria-hidden className="flex h-full items-center justify-center text-5xl">{SUB_ICON[card.category ?? ''] ?? '🏃'}</span>}
-        {card.featured && <span className="absolute left-2 top-2 rounded-full bg-[#d4b07a] px-2 py-0.5 text-[0.65rem] font-bold text-[#0b0e16]">Featured</span>}
+        {card.featured && <span className="absolute left-2 top-2 rounded-full bg-ds-primary px-2 py-0.5 text-[0.65rem] font-bold text-ds-primary-ink">Featured</span>}
         {card.count > 0 && <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[0.68rem] font-bold text-white">👥 {card.count}</span>}
       </div>
-      <p className="mt-1.5 line-clamp-2 text-[0.88rem] font-bold leading-tight text-[#0b0e16]">{card.title}</p>
-      {card.where && <p className="truncate text-[0.75rem] text-[#5d6474]">📍 {card.where}</p>}
-      <p className="truncate text-[0.75rem] text-[#5d6474]">📅 {when(card.startsAt)}</p>
+      <p className="mt-1.5 line-clamp-2 text-[0.88rem] font-bold leading-tight text-ds-ink">{card.title}</p>
+      {card.where && <p className="truncate text-[0.75rem] text-ds-ink-muted">📍 {card.where}</p>}
+      <p className="truncate text-[0.75rem] text-ds-ink-muted">📅 {when(card.startsAt)}</p>
     </Link>
   );
 }
@@ -58,8 +58,8 @@ export function MiniRow({ title, href, children }: { title: string; href?: strin
   return (
     <section className="mt-7">
       <div className="mb-2.5 flex items-center justify-between">
-        <h2 className="text-[1.15rem] font-extrabold tracking-tight text-[#0b0e16]">{title}</h2>
-        {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap text-sm font-bold text-[#8a6630]">See all</Link>}
+        <h2 className="text-[1.15rem] font-extrabold tracking-tight text-ds-ink">{title}</h2>
+        {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center whitespace-nowrap text-sm font-bold text-ds-primary-strong">See all</Link>}
       </div>
       <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:scroll-px-6">{children}</div>
     </section>

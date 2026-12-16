@@ -20,10 +20,10 @@ export interface PassView {
 
 const KIND: Record<string, string> = { EVENT: 'Event', ACTIVITY: 'Activity', TRIP: 'Trip', PLACE: 'Reservation' };
 const TONE: Record<string, string> = {
-  VALID: 'bg-[#f7f4ee] text-[#1a6340]',
-  CHECKED_IN: 'bg-[#fbf6ec] text-[#8a6630]',
-  CANCELLED: 'bg-[#fdf0ee] text-[#b42318]',
-  EXPIRED: 'bg-sand text-ink-muted',
+  VALID: 'bg-ds-surface-sunken text-ds-success',
+  CHECKED_IN: 'bg-ds-primary-soft text-ds-primary-strong',
+  CANCELLED: 'bg-ds-danger-soft text-ds-danger',
+  EXPIRED: 'bg-ds-surface-sunken text-ink-muted',
 };
 
 export const passDate = (value: string | null) =>
@@ -81,11 +81,11 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
   }
 
   return (
-    <article className={`overflow-hidden rounded-2xl border border-line bg-white ${large ? '' : 'h-full'}`}>
-      <div className="bg-[#07090f] px-5 py-4 text-white">
+    <article className={`overflow-hidden rounded-2xl border border-line bg-ds-surface-raised ${large ? '' : 'h-full'}`}>
+      <div className="bg-ds-ground px-5 py-4 text-white">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold uppercase tracking-widest text-clay-400">Enhakkore Pass · {KIND[pass.listingType] ?? pass.listingType}</span>
-          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[pass.status] ?? 'bg-sand text-ink'}`}>{PASS_STATUS_LABELS[pass.status as keyof typeof PASS_STATUS_LABELS] ?? pass.status}</span>
+          <span className="text-xs font-bold uppercase tracking-widest text-ds-primary-strong">Enhakkore Pass · {KIND[pass.listingType] ?? pass.listingType}</span>
+          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TONE[pass.status] ?? 'bg-ds-surface-sunken text-ink'}`}>{PASS_STATUS_LABELS[pass.status as keyof typeof PASS_STATUS_LABELS] ?? pass.status}</span>
         </div>
         <h2 className="mt-2 text-lg font-bold leading-snug [overflow-wrap:anywhere]">{pass.title}</h2>
         <p className="mt-1 text-sm text-white/75">{passDate(pass.startsAt)}</p>
@@ -94,12 +94,12 @@ export function PassCard({ pass, large = false }: { pass: PassView; large?: bool
       <div className="grid gap-3 p-5">
         <p className="text-sm text-ink-soft"><span className="text-ink-muted">Holder</span> · <strong>{pass.holderName}</strong></p>
         {large && pass.status === 'VALID' && pass.qrValue && (
-          <div className="mx-auto w-full max-w-[280px] rounded-xl border border-line bg-white p-3">
+          <div className="mx-auto w-full max-w-[280px] rounded-xl border border-line bg-ds-surface-raised p-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {qr ? <img src={qr} alt={`QR code for pass ${pass.reference}`} className="aspect-square w-full" /> : <div className="aspect-square w-full animate-pulse bg-sand" />}
+            {qr ? <img src={qr} alt={`QR code for pass ${pass.reference}`} className="aspect-square w-full" /> : <div className="aspect-square w-full animate-pulse bg-ds-surface-sunken" />}
           </div>
         )}
-        {large && pass.status === 'VALID' && !pass.qrValue && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">Entry is checked by name and reference. Give the organiser your reference below.</p>}
+        {large && pass.status === 'VALID' && !pass.qrValue && <p className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">Entry is checked by name and reference. Give the organiser your reference below.</p>}
         <p className="text-center font-mono text-xl font-bold tracking-wider text-ink">{pass.reference}</p>
         {pass.status === 'CHECKED_IN' && pass.checkedInAt && <p className="text-center text-sm text-ink-muted">Checked in {passDate(pass.checkedInAt)}</p>}
         {pass.status === 'CANCELLED' && <p className="text-center text-sm text-ink-muted">This pass no longer works. If your booking changed, a new pass appears here once it is confirmed.</p>}

@@ -13,7 +13,7 @@ export default function PassPage({ params }: { params: Promise<{ reference: stri
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Your pass">
       <Link href="/account/passes" className="text-sm font-semibold text-acacia-700">‹ All passes</Link>
       <div className="mx-auto mt-4 max-w-sm">
-        {error && <p className="text-sm text-[#b42318]">{error}</p>}
+        {error && <p className="text-sm text-ds-danger">{error}</p>}
         {data ? <PassCard pass={data} large /> : !error && <p className="text-sm text-ink-muted">Loading…</p>}
         <p className="mt-4 text-center text-xs text-ink-muted">Turn your screen brightness up at the entrance. The code holds no personal details.</p>
       </div>

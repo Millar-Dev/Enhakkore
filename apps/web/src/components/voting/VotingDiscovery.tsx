@@ -35,10 +35,10 @@ type Filter = (typeof FILTERS)[number][0];
 
 export const PHASE_LABEL: Record<CampaignCard['phase'], string> = { OPEN: 'Voting open', PAUSED: 'Paused', UPCOMING: 'Upcoming', CLOSED: 'Closed' };
 export const PHASE_STYLE: Record<CampaignCard['phase'], string> = {
-  OPEN: 'bg-[#eaf5ef] text-[#1a6340]',
-  PAUSED: 'bg-[#fbf6ec] text-[#6b4f24]',
-  UPCOMING: 'bg-[#fbf6ec] text-[#8a6630]',
-  CLOSED: 'bg-[#f7f4ee] text-[#5d6474]',
+  OPEN: 'bg-ds-success-soft text-ds-success',
+  PAUSED: 'bg-ds-primary-soft text-ds-primary-strong',
+  UPCOMING: 'bg-ds-primary-soft text-ds-primary-strong',
+  CLOSED: 'bg-ds-surface-sunken text-ds-ink-muted',
 };
 export const shortDate = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 

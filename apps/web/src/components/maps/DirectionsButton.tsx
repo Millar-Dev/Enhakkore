@@ -22,7 +22,7 @@ export function DirectionsButton({ name, slug, latitude, longitude, address, cla
         if (isNativeApp()) { window.location.assign(directionsUrl(latitude, longitude, name)); return; }
         if (!requestDirections({ name, slug, latitude, longitude, address })) router.push(`/explore?go=${encodeURIComponent(slug)}`);
       }}
-      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-[#07090f] px-3 text-xs font-bold text-white hover:bg-[#111521] md:text-sm ${className}`}
+      className={`inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-ds-primary px-3 text-xs font-bold text-ds-primary-ink hover:bg-ds-primary-hover md:text-sm ${className}`}
     >
       🧭 Directions
     </button>

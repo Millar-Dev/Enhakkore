@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function DiscoverPage() {
   return (
     <PublicShell>
-      <Suspense fallback={<div className="min-h-[60svh] bg-[#07090f]" />}>
+      <Suspense fallback={<div className="min-h-[60svh] bg-ds-ground" />}>
         <Discover />
       </Suspense>
     </PublicShell>

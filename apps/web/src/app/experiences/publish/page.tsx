@@ -16,7 +16,7 @@ export default async function PublishPage() {
     <PublicShell>
       <PageHero kicker="Host & Organise" title="Create an experience" intro="Small, free, low-risk activities can be hosted by any member once approved. Large, paid or higher-risk events need enhanced approval and organiser verification." />
       <section className="shell grid gap-8 py-10 lg:grid-cols-[1.5fr_1fr]">
-        <div className="rounded-[1.4rem] border border-line bg-white p-5 md:p-8">
+        <div className="rounded-[1.4rem] border border-line bg-ds-surface-raised p-5 md:p-8">
           <PublishActivityForm categories={categories} />
         </div>
         <aside className="space-y-4">
@@ -28,7 +28,7 @@ export default async function PublishPage() {
               <li>Once approved it is published, and you can approve participants from My account → Hosting.</li>
             </ol>
           </div>
-          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] font-bold text-white">
+          <a href={waHref(settings, 'activityHost')} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-ds-success font-bold text-ds-surface">
             <SocialIcon platform="whatsapp" size={18} /> Prefer WhatsApp? Host an activity
           </a>
           <p className="text-xs text-ink-muted">Read the <Link href="/legal/activityRules" className="underline">event and activity rules</Link> first.</p>

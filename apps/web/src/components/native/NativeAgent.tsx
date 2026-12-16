@@ -57,7 +57,7 @@ export function NativeAgent() {
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-gradient-to-br from-[#e3c891] via-[#d4b07a] to-[#b38a52] text-white" role="dialog" aria-modal="true" aria-label="Enhakkore is locked">
       <p className="text-[2rem] font-black italic">Enhakkore <span className="text-white/70">|</span> WSC</p>
-      <button type="button" onClick={() => void unlockWithBiometrics().then((ok) => ok && setLocked(false))} className="h-12 rounded-full bg-white px-8 text-sm font-bold text-[#8a6630]">Unlock</button>
+      <button type="button" onClick={() => void unlockWithBiometrics().then((ok) => ok && setLocked(false))} className="h-12 rounded-full bg-ds-surface-raised px-8 text-sm font-bold text-ds-primary-strong">Unlock</button>
     </div>
   );
 }

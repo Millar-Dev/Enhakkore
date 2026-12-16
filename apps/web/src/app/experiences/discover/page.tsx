@@ -40,7 +40,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
       />
       <section className="band band-ivory">
         <div className="shell py-6 md:py-10">
-          <form action="/experiences/discover" className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <form action="/experiences/discover" className="grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4 sm:grid-cols-2 lg:grid-cols-4">
             {params.q && <input type="hidden" name="q" value={params.q} />}
             {params.country && <input type="hidden" name="country" value={params.country} />}
             {params.city && <input type="hidden" name="city" value={params.city} />}
@@ -74,7 +74,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
               <Select name="sort" defaultValue={params.sort ?? 'soonest'} className={selectClass}><option value="soonest">Soonest first</option><option value="newest">Recently added</option><option value="popular">Popular</option></Select>
             </label>
             <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-              <button className="h-12 rounded-full bg-acacia-600 px-6 font-bold text-white">Show results</button>
+              <button className="h-12 rounded-full bg-ds-primary px-6 font-bold text-ds-primary-ink">Show results</button>
               {active > 0 && <Link href={`/experiences/discover${query({ q: params.q, country: params.country, city: params.city })}`} className="inline-flex h-12 items-center px-3 text-sm font-semibold text-acacia-700 underline">Clear {active} filter{active === 1 ? '' : 's'}</Link>}
             </div>
           </form>
@@ -83,7 +83,7 @@ export default async function DiscoverPage({ searchParams }: { searchParams: Pro
             {data?.items.length ? (
               <UpcomingGrid items={data.items} limit={60} />
             ) : (
-              <Empty title="Nothing matches these filters" body="Try fewer filters or another place. New experiences appear as soon as they are published." action={<Link href="/experiences/host" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Host an experience</Link>} />
+              <Empty title="Nothing matches these filters" body="Try fewer filters or another place. New experiences appear as soon as they are published." action={<Link href="/experiences/host" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Host an experience</Link>} />
             )}
           </div>
         </div>

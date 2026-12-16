@@ -121,14 +121,14 @@ export default function NearbyPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Enhakkore Nearby">
       <div className="grid max-w-2xl gap-6">
-        {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-[#f7f4ee] text-[#1a6340]' : 'bg-[#fdf0ee] text-danger'}`}>{message.text}</p>}
+        {message && <p role="status" className={`rounded-xl p-3 text-sm ${message.tone === 'ok' ? 'bg-ds-surface-sunken text-ds-success' : 'bg-ds-danger-soft text-danger'}`}>{message.text}</p>}
 
         {state && !state.config.enabled && (
-          <p className="rounded-xl bg-sand p-4 text-sm text-ink-soft">Enhakkore Nearby is switched off on Enhakkore right now. Your settings are kept.</p>
+          <p className="rounded-xl bg-ds-surface-sunken p-4 text-sm text-ink-soft">Enhakkore Nearby is switched off on Enhakkore right now. Your settings are kept.</p>
         )}
 
         {state && state.config.enabled && !consented && (
-          <section className="rounded-2xl border border-line bg-white p-5" data-testid="nearby-intro">
+          <section className="rounded-2xl border border-line bg-ds-surface-raised p-5" data-testid="nearby-intro">
             <h2 className="text-xl font-bold text-ink">Discover Enhakkore members around you</h2>
             <p className="mt-2 text-sm text-ink-soft">When Nearby is on, Enhakkore can show you other members who are close by and also have Nearby switched on — even if you do not follow each other.</p>
             <ul className="mt-3 grid gap-2 text-sm text-ink-soft">
@@ -139,14 +139,14 @@ export default function NearbyPage() {
               <li>• On the website, Nearby only works while Enhakkore is open on your screen. It does not track you in the background.</li>
               <li>• Members under 16 are never shown to members aged 16 or over, and the other way round.</li>
             </ul>
-            {!state.eligible && state.reason && <p className="mt-3 rounded-xl bg-sand p-3 text-sm text-ink-soft">{state.reason}</p>}
-            <button type="button" disabled={busy || !state.eligible} onClick={() => save({ consent: true, status: 'ACTIVE' }, 'Nearby is on. Next, share your location so members around you can be found.')} className="mt-4 h-12 rounded-full bg-acacia-600 px-6 text-sm font-bold text-white disabled:opacity-50">Turn on Nearby</button>
+            {!state.eligible && state.reason && <p className="mt-3 rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{state.reason}</p>}
+            <button type="button" disabled={busy || !state.eligible} onClick={() => save({ consent: true, status: 'ACTIVE' }, 'Nearby is on. Next, share your location so members around you can be found.')} className="mt-4 h-12 rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink disabled:opacity-50">Turn on Nearby</button>
             <p className="mt-2 text-xs text-ink-muted">Turning Nearby on does not share your location yet — that is a separate step.</p>
           </section>
         )}
 
         {state && consented && (
-          <section className="rounded-2xl border border-line bg-white p-5">
+          <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-ink">Nearby</h2>
@@ -156,28 +156,28 @@ export default function NearbyPage() {
             </div>
 
             {on && !s?.invisible && !located && !denied && (
-              <div className="mt-4 rounded-xl bg-sand p-4 text-sm text-ink-soft">
+              <div className="mt-4 rounded-xl bg-ds-surface-sunken p-4 text-sm text-ink-soft">
                 <p><strong>Share your location to find members near you.</strong> Your browser will ask for permission. Only an approximate distance is ever shown to anyone.</p>
-                <button type="button" disabled={busy} onClick={() => void shareLocation()} className="mt-3 h-11 rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Share my location</button>
+                <button type="button" disabled={busy} onClick={() => void shareLocation()} className="mt-3 h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Share my location</button>
               </div>
             )}
 
             {on && denied && (
-              <div className="mt-4 rounded-xl border border-[#d4b07a] bg-[#fbf6ec] p-4 text-sm text-ink-soft" data-testid="nearby-denied">
+              <div className="mt-4 rounded-xl border border-ds-primary bg-ds-primary-soft p-4 text-sm text-ink-soft" data-testid="nearby-denied">
                 <p><strong>Location permission required.</strong> Your browser is not allowing Enhakkore to read your location, so Nearby cannot find anyone. We will not ask again on our own.</p>
                 <ul className="mt-2 grid gap-1">
                   <li>• <strong>Android (Chrome):</strong> tap the icon left of the address → Permissions → Location → Allow.</li>
                   <li>• <strong>iPhone (Safari):</strong> Settings → Privacy & Security → Location Services → Safari Websites → While Using; then tap “aA” in Safari → Website Settings → Location → Allow.</li>
                   <li>• <strong>Computer:</strong> click the icon left of the address → Site settings → Location → Allow.</li>
                 </ul>
-                <button type="button" disabled={busy} onClick={() => void shareLocation()} className="mt-3 h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold">I changed it — try again</button>
+                <button type="button" disabled={busy} onClick={() => void shareLocation()} className="mt-3 h-10 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">I changed it — try again</button>
               </div>
             )}
 
             {on && !s?.invisible && located && (
               <div className="mt-4 grid gap-3" data-testid="nearby-list">
                 {matches.length === 0 ? (
-                  <p className="rounded-xl bg-sand p-4 text-sm text-ink-soft" data-testid="nearby-empty">No Enhakkore members nearby right now. Keep Nearby enabled and check again later.</p>
+                  <p className="rounded-xl bg-ds-surface-sunken p-4 text-sm text-ink-soft" data-testid="nearby-empty">No Enhakkore members nearby right now. Keep Nearby enabled and check again later.</p>
                 ) : (
                   <>
                     <p className="text-sm font-semibold text-ink">{matches.length === 1 ? '1 Enhakkore member is nearby' : `${matches.length} Enhakkore members are nearby`}</p>
@@ -193,13 +193,13 @@ export default function NearbyPage() {
         )}
 
         {state && consented && s && (
-          <section className="rounded-2xl border border-line bg-white p-5" data-testid="nearby-settings">
+          <section className="rounded-2xl border border-line bg-ds-surface-raised p-5" data-testid="nearby-settings">
             <h2 className="text-lg font-bold text-ink">Nearby settings</h2>
             <fieldset className="mt-3">
               <legend className="text-sm font-semibold text-ink">Status</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {([['ACTIVE', 'On'], ['PAUSED', 'Paused'], ['OFF', 'Off']] as const).map(([value, text]) => (
-                  <button key={value} type="button" aria-pressed={s.status === value} disabled={busy || (value === 'ACTIVE' && !state.eligible)} onClick={() => save({ status: value })} className={`h-10 rounded-full border px-4 text-sm font-semibold ${s.status === value ? 'border-acacia-600 bg-acacia-600 text-white' : 'border-line'}`}>{text}</button>
+                  <button key={value} type="button" aria-pressed={s.status === value} disabled={busy || (value === 'ACTIVE' && !state.eligible)} onClick={() => save({ status: value })} className={`h-10 rounded-full border px-4 text-sm font-semibold ${s.status === value ? 'border-ds-primary bg-ds-primary text-ds-primary-ink' : 'border-line'}`}>{text}</button>
                 ))}
               </div>
             </fieldset>
@@ -207,7 +207,7 @@ export default function NearbyPage() {
               <legend className="text-sm font-semibold text-ink">Discovery distance</legend>
               <div className="mt-2 flex flex-wrap gap-2">
                 {state.config.radiusChoices.map((radius) => (
-                  <button key={radius} type="button" aria-pressed={s.radiusM === radius} disabled={busy} onClick={() => save({ radiusM: radius })} className={`h-10 rounded-full border px-4 text-sm font-semibold ${s.radiusM === radius ? 'border-acacia-600 bg-acacia-600 text-white' : 'border-line'}`}>{radius >= 1000 ? `${radius / 1000} km` : `${radius} m`}</button>
+                  <button key={radius} type="button" aria-pressed={s.radiusM === radius} disabled={busy} onClick={() => save({ radiusM: radius })} className={`h-10 rounded-full border px-4 text-sm font-semibold ${s.radiusM === radius ? 'border-ds-primary bg-ds-primary text-ds-primary-ink' : 'border-line'}`}>{radius >= 1000 ? `${radius / 1000} km` : `${radius} m`}</button>
                 ))}
               </div>
               <p className="mt-1 text-xs text-ink-muted">When two members choose different distances, the smaller one is used.</p>
@@ -225,7 +225,7 @@ export default function NearbyPage() {
                 <li key={key} className="flex min-h-16 items-center justify-between gap-3 py-2">
                   <span><span className="block text-sm font-semibold text-ink">{text}</span><span className="text-xs text-ink-muted">{body}</span></span>
                   <button type="button" role="switch" aria-checked={!!s[key]} aria-label={text} disabled={busy} onClick={() => save({ [key]: !s[key] })} className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center">
-                    <span className={`relative h-7 w-12 rounded-full transition-colors ${s[key] ? 'bg-acacia-600' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${s[key] ? 'left-6' : 'left-1'}`} /></span>
+                    <span className={`relative h-7 w-12 rounded-full transition-colors ${s[key] ? 'bg-ds-primary' : 'bg-ds-surface-sunken'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-ds-surface-raised transition-all ${s[key] ? 'left-6' : 'left-1'}`} /></span>
                   </button>
                 </li>
               ))}

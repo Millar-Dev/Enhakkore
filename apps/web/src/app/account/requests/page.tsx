@@ -44,7 +44,7 @@ export default function RequestsPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My booking requests">
       {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
-      <div data-theme="light" className="text-ds-ink">
+      <div className="text-ds-ink">
       <PageNote>Requests you sent for trips, stays, tables and other services. A request is not a booking until it is accepted.</PageNote>
       <SegmentedTabs label="Requests" value={tab} onChange={setTab} className="w-full sm:w-fit" options={[{ value: 'PENDING', label: 'Pending', count: data?.counts.pending }, { value: 'PROCESSED', label: 'Processed', count: data?.counts.processed }]} />
       {!data ? (error ? <LoadError error={error} /> : <RecordListSkeleton />) : shown.length === 0 ? (

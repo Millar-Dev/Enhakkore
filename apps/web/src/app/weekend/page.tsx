@@ -30,7 +30,7 @@ export default async function WeekendPage({ searchParams }: { searchParams: Prom
       </PageHero>
       <section className="shell space-y-10 py-12">
         {!weekend || items === 0 ? (
-          <Empty title="Nothing listed for this weekend yet" body="Have a look at what is coming up, or start something yourself." action={<><Link href="/activities" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Upcoming activities</Link><Link href="/activities/host" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Host an activity</Link></>} />
+          <Empty title="Nothing listed for this weekend yet" body="Have a look at what is coming up, or start something yourself." action={<><Link href="/activities" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Upcoming activities</Link><Link href="/activities/host" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">Host an activity</Link></>} />
         ) : (
           <CardGrid>
             {weekend.events.map((item) => <EventCard key={item.id} item={item} />)}

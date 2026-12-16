@@ -5,11 +5,11 @@ import type { ReactNode } from 'react';
 
 /** Status colours: green confirmed/paid, amber pending, red declined/cancelled, navy used/completed. */
 const TONES: Record<string, string> = {
-  green: 'bg-[#217a4d] text-white',
-  amber: 'bg-[#d4b07a] text-[#07090f]',
-  red: 'bg-[#b42318] text-white',
-  navy: 'bg-[#d4b07a] text-[#0b0d14]',
-  grey: 'bg-white/85 text-[#07090f]',
+  green: 'bg-ds-success text-ds-surface',
+  amber: 'bg-ds-primary text-ds-primary-ink',
+  red: 'bg-ds-danger text-ds-surface',
+  navy: 'bg-ds-primary text-ds-primary-ink',
+  grey: 'bg-ds-surface-raised/85 text-ds-ink',
 };
 export type Tone = keyof typeof TONES;
 
@@ -41,7 +41,7 @@ export function FilterTabs<T extends string>({ tabs, value, onChange }: { tabs: 
           role="tab"
           aria-selected={value === tab.key}
           onClick={() => onChange(tab.key)}
-          className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold transition-colors ${value === tab.key ? 'bg-clay-400 text-acacia-700' : 'border border-line bg-white text-ink-soft hover:border-clay-400'}`}
+          className={`min-h-10 shrink-0 rounded-full px-4 text-sm font-bold transition-colors ${value === tab.key ? 'bg-ds-primary text-ds-primary-ink' : 'border border-line bg-ds-surface-raised text-ink-soft hover:border-ds-primary'}`}
         >
           {tab.label}{tab.count !== undefined ? ` (${tab.count})` : ''}
         </button>
@@ -73,8 +73,8 @@ export function RecordCard({
   footer?: ReactNode;
 }) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_6px_18px_rgba(7,9,15,0.08)]">
-      <Link href={href} className="relative block aspect-[16/8] bg-[#111521]" aria-label={`${title} — ${action}`}>
+    <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-ds-surface-raised shadow-[0_6px_18px_rgba(7,9,15,0.08)]">
+      <Link href={href} className="relative block aspect-[16/8] bg-ds-ground" aria-label={`${title} — ${action}`}>
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
@@ -90,7 +90,7 @@ export function RecordCard({
         {lines.filter(Boolean).map((line, index) => <p key={index} className="flex min-w-0 items-start gap-2 break-words">{line}</p>)}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2">
           {footer ?? <span />}
-          <Link href={href} className="inline-flex min-h-10 items-center rounded-full border border-clay-400 px-4 text-sm font-bold text-acacia-700 hover:bg-clay-400/15">{action}</Link>
+          <Link href={href} className="inline-flex min-h-10 items-center rounded-full border border-ds-primary px-4 text-sm font-bold text-acacia-700 hover:bg-ds-primary-hover">{action}</Link>
         </div>
       </div>
     </article>
@@ -103,11 +103,11 @@ export function CardGrid({ children }: { children: ReactNode }) {
 
 export function EmptyNote({ text, links }: { text: string; links?: { href: string; label: string }[] }) {
   return (
-    <div className="mt-6 rounded-2xl border border-dashed border-line bg-white p-6 text-center text-sm text-ink-soft">
+    <div className="mt-6 rounded-2xl border border-dashed border-line bg-ds-surface-raised p-6 text-center text-sm text-ink-soft">
       <p className="font-semibold text-ink">{text}</p>
       {links?.length ? (
         <p className="mt-3 flex flex-wrap justify-center gap-2">
-          {links.map((link) => <Link key={link.href} href={link.href} className="inline-flex min-h-10 items-center rounded-full bg-acacia-600 px-4 font-bold text-white">{link.label}</Link>)}
+          {links.map((link) => <Link key={link.href} href={link.href} className="inline-flex min-h-10 items-center rounded-full bg-ds-primary px-4 font-bold text-ds-primary-ink">{link.label}</Link>)}
         </p>
       ) : null}
     </div>

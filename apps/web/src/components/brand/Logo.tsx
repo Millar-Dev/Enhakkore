@@ -97,7 +97,7 @@ export function Logo({ size = 'md', className = '', inverted = false }: LogoProp
     />
   );
   return inverted ? (
-    <span className={`inline-flex rounded-lg bg-[#f7f4ee] p-1 ${className}`}>{image}</span>
+    <span className={`inline-flex rounded-lg bg-ds-surface-sunken p-1 ${className}`}>{image}</span>
   ) : (
     <span className={`inline-flex ${className}`}>{image}</span>
   );

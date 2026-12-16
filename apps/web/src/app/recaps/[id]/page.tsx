@@ -21,7 +21,7 @@ export default function RecapPage({ params }: { params: Promise<{ id: string }> 
     <PublicShell app footer={false}>
       <AppBar back="/?view=recaps" title="Recap" />
       <div className="mx-auto max-w-xl px-4 py-4">
-        {recap ? <RecapCard recap={recap} onRemoved={() => setError('Removed.')} /> : error ? <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{error}</p> : <div className="h-96 animate-pulse rounded-2xl bg-[#f7f4ee]" />}
+        {recap ? <RecapCard recap={recap} onRemoved={() => setError('Removed.')} /> : error ? <p className="rounded-2xl bg-ds-surface-raised p-6 text-center text-sm text-ds-ink-muted">{error}</p> : <div className="h-96 animate-pulse rounded-2xl bg-ds-surface-sunken" />}
       </div>
     </PublicShell>
   );

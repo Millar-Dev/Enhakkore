@@ -12,10 +12,10 @@ import { Select } from '@/components/ui/Select';
 
 function SignInPrompt({ next, text }: { next: string; text: string }) {
   return (
-    <div className="rounded-2xl border border-line bg-white p-5 text-center">
+    <div className="rounded-2xl border border-line bg-ds-surface-raised p-5 text-center">
       <p className="text-ink-soft">{text}</p>
       <div className="mt-3 flex flex-wrap justify-center gap-2">
-        <Link href={`/signin?next=${encodeURIComponent(next)}`} className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Sign in</Link>
+        <Link href={`/signin?next=${encodeURIComponent(next)}`} className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Sign in</Link>
         <Link href={`/join?next=${encodeURIComponent(next)}`} className="inline-flex h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">Create a free account</Link>
       </div>
     </div>
@@ -62,10 +62,10 @@ export function SessionsBrowser() {
           <h1 className="text-h1">Gaming sessions</h1>
           <p className="mt-1 text-sm text-ink-muted">Casual matches, team practice, training and meet-ups — separate from tournaments.</p>
         </div>
-        <button type="button" onClick={() => setCreating((v) => !v)} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">+ Organise a session</button>
+        <button type="button" onClick={() => setCreating((v) => !v)} className="h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">+ Organise a session</button>
       </div>
       {creating && (status === 'authenticated' ? (
-        <form onSubmit={create} className="mt-5 grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
+        <form onSubmit={create} className="mt-5 grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4 sm:grid-cols-2">
           {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Title<input required minLength={3} maxLength={120} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold">Game<input required value={form.game} onChange={(e) => setForm((f) => ({ ...f, game: e.target.value }))} className="field" /></label>
@@ -76,7 +76,7 @@ export function SessionsBrowser() {
           <label className="grid gap-1 text-sm font-semibold">Players (including you)<input type="number" min={2} max={200} value={form.capacity} onChange={(e) => setForm((f) => ({ ...f, capacity: Number(e.target.value) }))} className="field" /></label>
           {form.mode === 'PHYSICAL' ? <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Venue (a public place)<input required value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="field" /></label> : <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Room code / server (shown to players only)<input value={form.onlinePlatform} onChange={(e) => setForm((f) => ({ ...f, onlinePlatform: e.target.value }))} className="field" /></label>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Description<textarea rows={2} maxLength={2000} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="field" /></label>
-          <button className="h-12 rounded-full bg-acacia-600 text-sm font-bold text-white sm:col-span-2">Publish session</button>
+          <button className="h-12 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink sm:col-span-2">Publish session</button>
         </form>
       ) : <div className="mt-5"><SignInPrompt next="/experiences/gaming/sessions" text="Sign in to organise a gaming session." /></div>)}
       <div className="mt-5 flex flex-wrap gap-2">
@@ -86,8 +86,8 @@ export function SessionsBrowser() {
       {items === null ? <p className="mt-5 text-sm text-ink-muted">Loading…</p> : items.length === 0 ? <p className="mt-5 rounded-2xl border border-dashed border-line p-8 text-center text-sm text-ink-soft">No upcoming sessions. Organise one!</p> : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((s) => (
-            <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="card-lift block h-full rounded-2xl border border-line bg-white p-4">
-              <span className="text-xs font-semibold text-clay-700">{SESSION_TYPE[s.sessionType] ?? s.sessionType} · {s.mode === 'ONLINE' ? 'Online' : 'In person'}</span>
+            <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="card-lift block h-full rounded-2xl border border-line bg-ds-surface-raised p-4">
+              <span className="text-xs font-semibold text-ds-primary-strong">{SESSION_TYPE[s.sessionType] ?? s.sessionType} · {s.mode === 'ONLINE' ? 'Online' : 'In person'}</span>
               <span className="mt-1 block text-lg font-bold">{s.title}</span>
               <span className="block text-sm text-ink-muted">{s.game} · {s.platform}</span>
               <span className="mt-2 block text-sm">{time(s.startsAt)}</span>
@@ -122,23 +122,23 @@ export function SessionDetail({ slug }: { slug: string }) {
   return (
     <div className="shell max-w-2xl py-8 md:py-12">
       <Link href="/experiences/gaming/sessions" className="kicker inline-flex min-h-10 items-center">← Gaming sessions</Link>
-      <p className="text-sm font-semibold text-clay-700">{SESSION_TYPE[s.sessionType]} · {s.game} · {s.platform}</p>
+      <p className="text-sm font-semibold text-ds-primary-strong">{SESSION_TYPE[s.sessionType]} · {s.game} · {s.platform}</p>
       <h1 className="text-h1">{s.title}</h1>
       <p className="mt-2 text-ink-soft">{time(s.startsAt)} · {s.mode === 'ONLINE' ? 'Online' : s.location}</p>
       <p className="mt-1 text-sm text-ink-muted">{s.joined}/{s.capacity} players{s.organiser ? ` · organised by ${s.organiser}` : ''}{s.status !== 'OPEN' ? ` · ${s.status.toLowerCase()}` : ''}</p>
       {s.description && <p className="mt-4 whitespace-pre-line">{s.description}</p>}
-      {s.onlinePlatform && <p className="mt-4 rounded-xl bg-sand p-3 text-sm"><strong>For players:</strong> {s.onlinePlatform}</p>}
-      {message && <p className="mt-4 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+      {s.onlinePlatform && <p className="mt-4 rounded-xl bg-ds-surface-sunken p-3 text-sm"><strong>For players:</strong> {s.onlinePlatform}</p>}
+      {message && <p className="mt-4 rounded-xl bg-ds-surface-sunken p-3 text-sm">{message}</p>}
       <div className="mt-5 flex flex-wrap gap-2">
         {status !== 'authenticated' ? <SignInPrompt next={`/experiences/gaming/sessions/${slug}`} text="Sign in to join this session." /> : s.mine ? (
           s.status !== 'CANCELLED' && <button type="button" onClick={async () => (await askConfirm('Cancel this session? Players are told.')) && run(`/gaming/sessions/${slug}/cancel`)} className="h-11 rounded-full border border-danger/30 px-5 text-sm font-semibold text-danger">Cancel session</button>
         ) : s.joinedByMe ? (
           <button type="button" onClick={() => run(`/gaming/sessions/${slug}/leave`)} className="h-11 rounded-full border border-line px-5 text-sm font-semibold">Leave</button>
         ) : s.status === 'OPEN' ? (
-          <button type="button" onClick={async () => { try { const r = await api.post<{ chatId?: string | null }>(`/gaming/sessions/${slug}/join`); if (r.chatId) window.location.href = `/account/chats/${r.chatId}`; else void load(); } catch (caught) { setMessage(caught instanceof ApiError ? caught.message : 'That did not work.'); } }} className="h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">Join session</button>
+          <button type="button" onClick={async () => { try { const r = await api.post<{ chatId?: string | null }>(`/gaming/sessions/${slug}/join`); if (r.chatId) window.location.href = `/account/chats/${r.chatId}`; else void load(); } catch (caught) { setMessage(caught instanceof ApiError ? caught.message : 'That did not work.'); } }} className="h-11 rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink">Join session</button>
         ) : <p className="text-sm text-ink-muted">This session is not taking players.</p>}
         {status === 'authenticated' && (s.mine || s.joinedByMe) && s.id && s.status !== 'CANCELLED' && (
-          <Link href={`/account/chats/open?type=GAMING_SESSION&id=${s.id}`} className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold">💬 Session chat</Link>
+          <Link href={`/account/chats/open?type=GAMING_SESSION&id=${s.id}`} className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">💬 Session chat</Link>
         )}
       </div>
       {data.players.length > 0 && <p className="mt-5 text-sm text-ink-muted">Players: {data.players.join(', ')}</p>}
@@ -171,8 +171,8 @@ export function GroupsBrowser() {
       {items === null ? <p className="mt-5 text-sm text-ink-muted">Loading…</p> : items.length === 0 ? <p className="mt-5 text-sm text-ink-muted">None yet.</p> : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((g) => (
-            <li key={g.slug}><Link href={`/experiences/gaming/groups/${g.slug}`} className="card-lift block h-full rounded-2xl border border-line bg-white p-4">
-              <span className="text-xs font-bold uppercase tracking-wider text-clay-700">{KIND[g.kind]}{g.guild ? ` · ${g.guild.name}` : ''}</span>
+            <li key={g.slug}><Link href={`/experiences/gaming/groups/${g.slug}`} className="card-lift block h-full rounded-2xl border border-line bg-ds-surface-raised p-4">
+              <span className="text-xs font-bold uppercase tracking-wider text-ds-primary-strong">{KIND[g.kind]}{g.guild ? ` · ${g.guild.name}` : ''}</span>
               <span className="mt-1 block text-lg font-bold">{g.name}</span>
               <span className="block text-sm text-ink-muted">{g.members} members{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}{g.privacy === 'INVITE' ? ' · invitation only' : ''}</span>
             </Link></li>
@@ -240,7 +240,7 @@ export function EsportsApplyForm() {
       <h1 className="text-h1">{updateId ? 'Add information to your application' : 'Register as an Esports Organiser'}</h1>
       <p className="mt-2 text-sm text-ink-muted">For esports organisations, tournament companies, publishers, gaming associations, universities, sponsors and established independent organisers. Company registration is not required — we look at credible identity, authority and experience. Until you are verified, your esports tournaments can still be published but do not show a verified badge.</p>
       <form onSubmit={submit} className="mt-6 grid gap-3">
-        {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm">{message}</p>}
+        {message && <p role="status" className="rounded-xl bg-ds-surface-sunken p-3 text-sm">{message}</p>}
         {updateId ? (
           <label className={label}>What the team asked for<textarea required rows={5} value={note} onChange={(e) => setNote(e.target.value)} className="field" /></label>
         ) : (
@@ -264,7 +264,7 @@ export function EsportsApplyForm() {
           <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="text-sm" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void upload(file); }} />
         </label>
         {documents.length > 0 && <ul className="text-sm text-ink-muted">{documents.map((d) => <li key={d.assetId}>📄 {d.name}</li>)}</ul>}
-        <button className="h-12 rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{updateId ? 'Send information' : 'Submit application'}</button>
+        <button className="h-12 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">{updateId ? 'Send information' : 'Submit application'}</button>
       </form>
     </div>
   );
@@ -289,22 +289,22 @@ function Countdown({ until }: { until: string }) {
 function InviteCard({ invite, onAccept, onDecline, busy }: { invite: Invite; onAccept?: () => void; onDecline?: () => void; busy?: boolean }) {
   const open = invite.status === 'OPEN';
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-white">
-      <div className="bg-[#07090f] p-5 text-white">
-        <p className="text-xs font-bold uppercase tracking-[0.16em] text-clay-400">{invite.kind === 'NEARBY' ? 'Nearby gaming invitation' : 'Gaming invitation'}</p>
+    <div className="overflow-hidden rounded-2xl border border-line bg-ds-surface-raised">
+      <div className="bg-ds-ground p-5 text-white">
+        <p className="text-xs font-bold uppercase tracking-[0.16em] text-ds-primary-strong">{invite.kind === 'NEARBY' ? 'Nearby gaming invitation' : 'Gaming invitation'}</p>
         <p className="mt-1 text-2xl font-bold">{invite.game}</p>
         <p className="text-white/75">{invite.platform}{invite.playStyle ? ` · ${invite.playStyle}` : ''}{invite.kind === 'NEARBY' ? ' · within about 2 km' : ''}</p>
       </div>
       <div className="grid gap-2 p-5 text-sm">
         {invite.requester && <p><strong>{invite.requester.name}</strong> {invite.isRequester ? '(you)' : 'is looking for players'}</p>}
-        {invite.message && <p className="rounded-xl bg-sand p-3">“{invite.message}”</p>}
+        {invite.message && <p className="rounded-xl bg-ds-surface-sunken p-3">“{invite.message}”</p>}
         {invite.meetingArea && <p>📍 Approximate area: {invite.meetingArea}</p>}
         <p>{invite.slotsRemaining > 0 ? `${invite.slotsRemaining} of ${invite.slotsNeeded} place${invite.slotsNeeded === 1 ? '' : 's'} left` : 'All places filled'} · {open ? <Countdown until={invite.expiresAt} /> : invite.status.toLowerCase()}</p>
         {invite.accepted.length > 0 && <p className="text-ink-muted">Playing: {invite.accepted.map((a) => a.name).join(', ')}</p>}
-        {invite.conversationId && <Link href={`/account/chats/${invite.conversationId}`} className="mt-1 inline-flex h-11 w-fit items-center rounded-full bg-acacia-600 px-5 font-bold text-white">Open the temporary chat</Link>}
+        {invite.conversationId && <Link href={`/account/chats/${invite.conversationId}`} className="mt-1 inline-flex h-11 w-fit items-center rounded-full bg-ds-primary px-5 font-bold text-ds-primary-ink">Open the temporary chat</Link>}
         {onAccept && open && !invite.isRequester && invite.myResponse !== 'ACCEPTED' && (
           <div className="mt-2 flex gap-2">
-            <button type="button" disabled={busy} onClick={onAccept} className="h-12 flex-1 rounded-full bg-clay-400 font-bold text-acacia-700 disabled:opacity-50">Accept</button>
+            <button type="button" disabled={busy} onClick={onAccept} className="h-12 flex-1 rounded-full bg-ds-primary font-bold text-ds-primary-ink disabled:opacity-50">Accept</button>
             {onDecline && <button type="button" disabled={busy} onClick={onDecline} className="h-12 flex-1 rounded-full border border-line font-semibold">Decline</button>}
           </div>
         )}
@@ -347,7 +347,7 @@ export function InvitePage({ id }: { id: string }) {
   return (
     <div className="shell max-w-md py-8">
       <Link href="/account/gaming?tab=friends&view=find" className="kicker inline-flex min-h-10 items-center">← Gaming Hub</Link>
-      {message && <p role="status" className="mb-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+      {message && <p role="status" className="mb-3 rounded-xl bg-ds-surface-sunken p-3 text-sm">{message}</p>}
       <InviteCard invite={invite} busy={busy} onAccept={() => respond(true)} onDecline={() => respond(false)} />
       {invite.isRequester && (
         <div className="mt-3 flex flex-wrap gap-2 text-sm">
@@ -356,7 +356,7 @@ export function InvitePage({ id }: { id: string }) {
         </div>
       )}
       {(invite.isRequester || invite.myResponse === 'ACCEPTED') && invite.accepted.length > 0 && (
-        <div className="mt-4 rounded-2xl border border-line bg-white p-4 text-sm">
+        <div className="mt-4 rounded-2xl border border-line bg-ds-surface-raised p-4 text-sm">
           <p className="font-semibold">Played together? Send a friend request</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {[...(invite.isRequester ? [] : invite.requester ? [{ id: invite.requester.id, name: invite.requester.name }] : []), ...invite.accepted].map((person) => <button key={person.id} type="button" onClick={() => friendRequest(person.id, invite.game)} className="chip">+ {person.name}</button>)}
@@ -396,12 +396,12 @@ export function ExternalInviteLanding({ token }: { token: string }) {
   if (invite === 'missing') return <div className="shell max-w-md py-12"><h1 className="text-h2">This invitation link is not valid.</h1><p className="mt-2 text-ink-muted">It may have been cancelled or expired.</p><Link href="/experiences/gaming" className="mt-3 inline-block underline">Explore gaming on Enhakkore</Link></div>;
   return (
     <div className="shell max-w-md py-8">
-      <p className="mb-3 inline-flex rounded-full bg-safari-500 px-3 py-1 text-xs font-bold text-white">You’ve been invited to play</p>
-      {message && <p role="status" className="mb-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+      <p className="mb-3 inline-flex rounded-full bg-ds-success px-3 py-1 text-xs font-bold text-ds-surface">You’ve been invited to play</p>
+      {message && <p role="status" className="mb-3 rounded-xl bg-ds-surface-sunken p-3 text-sm">{message}</p>}
       <InviteCard invite={invite} busy={busy} onAccept={status === 'authenticated' ? accept : undefined} />
       {status !== 'authenticated' && invite.status === 'OPEN' && (
         <div className="mt-4 grid gap-2">
-          <Link href={`/join?next=${encodeURIComponent(back)}`} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700">Join Enhakkore to accept</Link>
+          <Link href={`/join?next=${encodeURIComponent(back)}`} className="inline-flex h-12 items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink">Join Enhakkore to accept</Link>
           <Link href={`/signin?next=${encodeURIComponent(back)}`} className="text-center text-sm font-semibold text-acacia-700 underline">Already a member? Sign in</Link>
           <p className="text-center text-xs text-ink-muted">Sign up with your email. Google and Apple sign-in are not available yet. After signing up you return to this invitation.</p>
         </div>

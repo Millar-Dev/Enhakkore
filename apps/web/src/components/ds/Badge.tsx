@@ -14,7 +14,7 @@ const TONES: Record<DsBadgeTone, string> = {
   warning: 'bg-ds-warning-soft text-ds-warning',
   danger: 'bg-ds-danger-soft text-ds-danger',
   /* Demo content must never pass for real: ink on white with a dashed edge, legible on any photo. */
-  demo: 'border border-dashed border-ds-ink/60 bg-white text-[#15171f]',
+  demo: 'border border-dashed border-ds-ink/60 bg-ds-surface-raised text-ds-ink',
   overlay: 'bg-black/55 text-white backdrop-blur-md',
 };
 

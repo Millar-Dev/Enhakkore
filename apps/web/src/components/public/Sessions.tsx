@@ -37,7 +37,7 @@ export function Sessions({ slug }: { slug: string }) {
       <p className="mt-1 text-sm text-ink-muted">Each session has its own list — register for the ones you will come to. Times are local ({data.timezone.replace('_', ' ')}).</p>
       <ul className="mt-4 space-y-3">
         {data.upcoming.map((session) => (
-          <li key={session.id} className="rounded-xl border border-line bg-white p-4">
+          <li key={session.id} className="rounded-xl border border-line bg-ds-surface-raised p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-bold text-acacia-700">{when(session.startsAt)}</p>
@@ -55,7 +55,7 @@ export function Sessions({ slug }: { slug: string }) {
                       setMessage('Registration cancelled.');
                       void load();
                     }}
-                    className="inline-flex h-10 items-center rounded-full bg-safari-50 px-4 text-sm font-bold text-safari-700"
+                    className="inline-flex h-10 items-center rounded-full bg-ds-success-soft px-4 text-sm font-bold text-safari-700"
                   >
                     Registered ✓ · cancel
                   </button>
@@ -71,7 +71,7 @@ export function Sessions({ slug }: { slug: string }) {
                       }
                       void load();
                     }}
-                    className="inline-flex h-10 items-center rounded-full bg-acacia-600 px-4 text-sm font-bold text-white disabled:opacity-50"
+                    className="inline-flex h-10 items-center rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink disabled:opacity-50"
                   >
                     {session.spacesLeft === 0 ? 'Full' : 'Register'}
                   </button>

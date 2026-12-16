@@ -81,13 +81,13 @@ export function FeatureStory({ c, priority }: { c: Card; priority?: boolean }) {
   return (
     <div className="relative h-full">
       <Link href={c.href} prefetch={false} className={cx(LINK, 'h-full')} data-testid="explore-featured-card" aria-label={`Explore ${c.title}`}>
-        <div className="relative aspect-[16/10] overflow-hidden rounded-ds-lg bg-ds-surface-sunken ring-1 ring-inset ring-white/10 sm:aspect-[2/1] lg:aspect-[3/1]">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-ds-lg bg-ds-ground ring-1 ring-inset ring-white/10 sm:aspect-[2/1] lg:aspect-[3/1]">
           <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 90vw, (max-width: 1280px) 88vw, 1200px" className={ZOOM} />
           <span className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" aria-hidden />
           <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" aria-hidden />
           <span className="absolute inset-0 flex flex-col justify-between p-4 text-white sm:p-6 lg:p-8">
             <span className="flex flex-wrap items-center gap-1.5 pr-12">
-              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ds-primary/70 bg-black/45 px-3 py-1 text-[0.75rem] font-semibold text-ds-primary backdrop-blur-md">
+              <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ds-primary/70 bg-black/45 px-3 py-1 text-[0.75rem] font-semibold text-[#f5c160] backdrop-blur-md">
                 {STAR}Featured
               </span>
               {c.isDemo && <DemoMark />}
@@ -99,7 +99,7 @@ export function FeatureStory({ c, priority }: { c: Card; priority?: boolean }) {
                 {subtitle && <span className="mt-1 line-clamp-1 text-[0.875rem] text-white/85 lg:text-[1rem]">{subtitle}</span>}
                 {placeLine(c) && (
                   <span className="mt-1.5 flex items-center gap-1 text-[0.8125rem] text-white/90 lg:text-[0.875rem]">
-                    <DsIcon.location size={15} className="shrink-0 text-ds-primary" /><span className="truncate">{placeLine(c)}</span>
+                    <DsIcon.location size={15} className="shrink-0 text-ds-primary-strong" /><span className="truncate">{placeLine(c)}</span>
                   </span>
                 )}
               </span>
@@ -133,14 +133,14 @@ export function ExploreCard({ c, priority, lead, showAction = true, shape = 'car
   return (
     <div className="relative h-full transition-transform duration-[var(--ds-dur-base)] ease-ds-standard motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.985]" data-testid="explore-card-inner">
       <Link href={c.href} prefetch={false} className={LINK} aria-label={`${c.title}${c.startsAt ? `, ${dateLine(c)}` : ''}`}>
-        <div className={cx('relative overflow-hidden rounded-ds-lg bg-ds-surface-sunken shadow-ds-1 ring-1 ring-inset ring-white/10', shape === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/3]')}>
+        <div className={cx('relative overflow-hidden rounded-ds-lg bg-ds-ground shadow-ds-1 ring-1 ring-inset ring-white/10', shape === 'wide' ? 'aspect-[16/10]' : 'aspect-[4/3]')}>
           <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 80vw, (max-width: 1024px) 45vw, 300px" className={ZOOM} />
           <span className="absolute inset-x-0 bottom-0 h-[70%] bg-gradient-to-t from-black/85 via-black/45 to-transparent" aria-hidden />
           <span className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-3 text-white">
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 text-[0.9375rem] font-bold leading-snug [text-shadow:0_1px_2px_rgb(0_0_0/0.4)]">{c.title}</span>
               <span className="mt-0.5 flex min-w-0 items-center gap-1 text-[0.75rem] text-white/90">
-                <DsIcon.location size={13} className="shrink-0 text-ds-primary" />
+                <DsIcon.location size={13} className="shrink-0 text-ds-primary-strong" />
                 <span className="truncate">{lead ?? whereLine(c) ?? 'Place to be announced'}</span>
               </span>
               {(count || (showAction && c.registration && !open)) && (
@@ -152,7 +152,7 @@ export function ExploreCard({ c, priority, lead, showAction = true, shape = 'car
             </span>
             {showAction && (
               <span className={cx('inline-flex h-8 shrink-0 items-center rounded-full border px-3.5 text-[0.8125rem] font-semibold backdrop-blur-sm transition-colors',
-                open || c.type === 'COMMUNITY' ? 'border-ds-primary text-ds-primary group-hover:bg-ds-primary group-hover:text-ds-primary-ink' : 'border-white/50 text-white group-hover:border-white')}>
+                open || c.type === 'COMMUNITY' ? 'border-ds-primary text-ds-primary-strong group-hover:bg-ds-primary group-hover:text-ds-primary-ink' : 'border-white/50 text-white group-hover:border-white')}>
                 {action}
               </span>
             )}

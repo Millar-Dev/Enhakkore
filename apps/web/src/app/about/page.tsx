@@ -21,7 +21,7 @@ export default async function AboutPage() {
             { href: '/travel', title: 'Travel', body: 'Group and private trips, travelling together.' },
             { href: '/impact', title: 'Impact', body: 'Enhakkore Impact, including WSC — We Save Children.' },
           ].map((item) => (
-            <Link key={item.href} href={item.href} className="card-lift rounded-[1.1rem] border border-line bg-white p-5">
+            <Link key={item.href} href={item.href} className="card-lift rounded-[1.1rem] border border-line bg-ds-surface-raised p-5">
               <p className="font-display text-xl text-acacia-700">{item.title}</p>
               <p className="mt-1 text-sm text-ink-soft">{item.body}</p>
             </Link>

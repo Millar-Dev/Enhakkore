@@ -21,7 +21,7 @@ export default function FaqPage() {
     <PublicShell>
       <PageHero kicker="Help" title="Frequently asked questions" intro="Something else? Message us on WhatsApp — the numbers are on the contact page." />
       <section className="shell max-w-3xl py-10">
-        <div className="divide-y divide-line rounded-[1.2rem] border border-line bg-white">
+        <div className="divide-y divide-line rounded-[1.2rem] border border-line bg-ds-surface-raised">
           {FAQS.map((item) => (
             <details key={item.q} className="group p-5">
               <summary className="cursor-pointer list-none font-semibold text-acacia-700">{item.q}</summary>

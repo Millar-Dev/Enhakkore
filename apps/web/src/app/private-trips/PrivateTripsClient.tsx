@@ -253,7 +253,7 @@ function RequestForm() {
 export function PrivateTripsClient() {
   return (
     <>
-      <section className="relative isolate overflow-hidden bg-[#15171f]">
+      <section className="relative isolate overflow-hidden bg-ds-ground">
         <div className="relative h-56 md:h-72">
           <SmartImage src="/packages/arusha/napuru-waterfalls.webp" alt="Napuru waterfalls" category="travel" priority sizes="100vw" />
           <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-black/20" />

@@ -37,8 +37,8 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
       <div className="rounded-[1.1rem] border border-line bg-[color:var(--color-cream)] p-5 text-center">
         <p className="font-semibold text-acacia-700">Sign in to register — it’s free</p>
         <div className="mt-3 flex justify-center gap-2">
-          <Link href={`/join?next=/experiences/gaming/${slug}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
-          <Link href={`/signin?next=/experiences/gaming/${slug}`} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Sign in</Link>
+          <Link href={`/join?next=/experiences/gaming/${slug}`} className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Join Enhakkore</Link>
+          <Link href={`/signin?next=/experiences/gaming/${slug}`} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">Sign in</Link>
         </div>
       </div>
     );
@@ -46,12 +46,12 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
 
   if (viewer?.reference) {
     return (
-      <div className="rounded-[1.1rem] border border-safari-100 bg-safari-50 p-5">
+      <div className="rounded-[1.1rem] border border-safari-100 bg-ds-success-soft p-5">
         <p className="font-display text-xl text-acacia-700">You are registered</p>
         <p className="mt-1 text-sm text-ink-soft">Reference <strong>{viewer.reference}</strong> · {viewer.status?.toLowerCase()}</p>
         {viewer.teamName && <p className="mt-1 text-sm text-ink-soft">Team <strong>{viewer.teamName}</strong>{viewer.members?.length ? ` · ${viewer.members.map((member) => member.playerName).join(', ')}` : ''}</p>}
         {viewer.inviteCode && (
-          <p className="mt-3 rounded-lg bg-white p-3 text-sm">
+          <p className="mt-3 rounded-lg bg-ds-surface-raised p-3 text-sm">
             Team code: <strong className="font-mono text-lg tracking-widest">{viewer.inviteCode}</strong>
             <span className="block text-xs text-ink-muted">Send this to your squad. They open this page, choose “Join a team” and enter it.</span>
           </p>
@@ -71,7 +71,7 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
     );
   }
 
-  if (!open) return <p className="rounded-[1.1rem] bg-sand p-5 text-sm text-ink-muted">Registration is closed.</p>;
+  if (!open) return <p className="rounded-[1.1rem] bg-ds-surface-sunken p-5 text-sm text-ink-muted">Registration is closed.</p>;
 
   const submit = async (form: FormData) => {
     setBusy(true);
@@ -122,7 +122,7 @@ export function TournamentJoin({ slug, format, teamSize, open, minAge }: { slug:
         </span>
       </label>
       {error && <p className="text-sm text-danger">{error}</p>}
-      <button disabled={busy} className="h-12 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">{busy ? 'Sending…' : mode === 'join' ? 'Join the team' : 'Register'}</button>
+      <button disabled={busy} className="h-12 rounded-full bg-ds-primary font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Sending…' : mode === 'join' ? 'Join the team' : 'Register'}</button>
       <p className="text-xs text-ink-muted">Entry is free. Your game ID is shared only with the organisers, never on the public line-up.</p>
     </form>
   );

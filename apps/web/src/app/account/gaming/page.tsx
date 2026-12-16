@@ -118,8 +118,8 @@ function MyTournaments({ view }: { view: string | null }) {
   return (
     <section>
       <div className="flex items-center gap-2">
-        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search my tournaments…" aria-label="Search my tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />
-        <Link href="/experiences/gaming/tournaments" aria-label="Discover tournaments" title="Discover tournaments" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-acacia-600/30 bg-white text-lg">🧭</Link>
+        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search my tournaments…" aria-label="Search my tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-ds-surface-raised px-4 text-[0.9375rem] outline-none focus:border-ds-primary" />
+        <Link href="/experiences/gaming/tournaments" aria-label="Discover tournaments" title="Discover tournaments" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ds-primary/30 bg-ds-surface-raised text-lg">🧭</Link>
         <Link href="/experiences/gaming/tournaments/new" aria-label="Create a tournament" title="Create a tournament" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zone-cyan text-2xl font-light text-acacia-700">+</Link>
       </div>
       <div className="mt-3 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
@@ -135,7 +135,7 @@ function MyTournaments({ view }: { view: string | null }) {
           <ul className="mt-4 grid gap-2">
             {data.created.map((item) => (
               <li key={item.slug}>
-                <Link href={`/experiences/gaming/${item.slug}`} className="block rounded-xl border border-line bg-white px-4 py-3">
+                <Link href={`/experiences/gaming/${item.slug}`} className="block rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
                   <span className="flex items-start justify-between gap-2"><span className="font-semibold">{item.title}</span><span className="shrink-0 text-xs font-bold text-acacia-700">{STATUS_LABEL[item.status] ?? item.status}</span></span>
                   <span className="mt-0.5 block text-sm text-ink-muted">{item.game ?? 'Game'} · {item.entries}{item.slots ? `/${item.slots}` : ''} entries{item.startsAt ? ` · ${new Date(item.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}` : ''}{item.registrationRestricted ? ' · registration restricted by the team' : ''}</span>
                   <span className="mt-1 block text-xs font-semibold text-acacia-700">Manage entries, fixtures and results ›</span>
@@ -150,10 +150,10 @@ function MyTournaments({ view }: { view: string | null }) {
         <ul className="mt-4 grid gap-2">
           {list.map((item) => (
             <li key={item.slug}>
-              <Link href={`/experiences/gaming/${item.slug}`} className="block rounded-xl border border-line bg-white px-4 py-3">
+              <Link href={`/experiences/gaming/${item.slug}`} className="block rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
                 <span className="flex items-start justify-between gap-2"><span className="font-semibold">{item.title}</span><span className="shrink-0 text-xs font-bold text-acacia-700">{STATUS_LABEL[item.status] ?? item.status}</span></span>
                 <span className="mt-0.5 block text-sm text-ink-muted">{item.game ?? 'Game'}{item.teamName ? ` · ${item.teamName}` : ''} · ref {item.reference}</span>
-                {item.nextMatch && <span className="mt-1 block text-sm font-semibold text-clay-700">Next: round {item.nextMatch.round}{item.nextMatch.stage === 'LOSERS' ? ' (losers bracket)' : item.nextMatch.stage === 'GRAND_FINAL' ? ' — grand final' : ''}</span>}
+                {item.nextMatch && <span className="mt-1 block text-sm font-semibold text-ds-primary-strong">Next: round {item.nextMatch.round}{item.nextMatch.stage === 'LOSERS' ? ' (losers bracket)' : item.nextMatch.stage === 'GRAND_FINAL' ? ' — grand final' : ''}</span>}
                 {item.played > 0 && <span className="block text-xs text-ink-muted">Played {item.played} · won {item.won}</span>}
                 {item.result && <span className="mt-1 block text-sm font-semibold">{item.result === 'Winner' ? '🏆 Winner' : item.result}</span>}
               </Link>
@@ -162,7 +162,7 @@ function MyTournaments({ view }: { view: string | null }) {
         </ul>
       )}
 
-      <div className="mt-6 rounded-2xl border border-line bg-white p-4 text-sm">
+      <div className="mt-6 rounded-2xl border border-line bg-ds-surface-raised p-4 text-sm">
         <p className="font-semibold">Esports organiser verification</p>
         {esports.length === 0 ? (
           <p className="mt-1 text-ink-muted">Run esports competitions? <Link href="/experiences/gaming/organisers/apply" className="font-semibold text-acacia-700 underline">Register as an Esports Organiser</Link>. Your esports tournaments show a verified badge only after the team checks your application.</p>
@@ -229,21 +229,21 @@ function GameFriends({ initialView }: { initialView: string | null }) {
           </button>
         ))}
       </div>
-      {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+      {message && <p role="status" className="mt-3 rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
 
       {view === 'friends' && (
         <ul className="mt-4 grid gap-2">
           {friends === null ? <li className="text-sm text-ink-muted">Loading…</li> : friends.friends.length === 0 ? (
             <li><EmptyState title="No game friends yet" description="Find players in Discover Players, or send a friend request after you play together." /></li>
           ) : friends.friends.map((row) => (
-            <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+            <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
               <Avatar name={row.member.name} src={row.member.avatarUrl} size="md" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">{name(row.member)}</span>
                 <span className="block truncate text-xs text-ink-muted">{[row.member.games.slice(0, 3).join(', '), row.distance ? `≈ ${row.distance} away` : null].filter(Boolean).join(' · ') || 'Game friend'}</span>
               </span>
               <span className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => messageFriend(row.member.id)} className="h-10 rounded-full bg-acacia-600 px-4 text-sm font-bold text-white">Message</button>
+                <button type="button" onClick={() => messageFriend(row.member.id)} className="h-10 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink">Message</button>
                 {row.member.username && <Link href={`/u/${row.member.username}`} className="inline-flex h-10 items-center rounded-full border border-line px-3 text-sm font-semibold">Profile</Link>}
                 <button type="button" onClick={async () => (await askConfirm(`Remove ${name(row.member)} from your friends?`)) && act(() => api.delete(`/social/friends/${row.id}`), 'Removed.')} className="h-10 rounded-full px-2 text-sm text-ink-muted underline">Remove</button>
                 <button type="button" onClick={async () => (await askConfirm('Block this member?')) && act(() => api.post('/community/blocks', { userId: row.member.id }), 'Blocked.')} className="h-10 rounded-full px-2 text-sm text-danger underline">Block</button>
@@ -260,10 +260,10 @@ function GameFriends({ initialView }: { initialView: string | null }) {
             <h3 className="text-sm font-bold uppercase tracking-wider text-ink-muted">Received</h3>
             <ul className="mt-2 grid gap-2">
               {(friends?.incoming ?? []).length === 0 ? <li className="text-sm text-ink-muted">No requests.</li> : friends!.incoming.map((row) => (
-                <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
                   <Avatar name={row.member.name} src={row.member.avatarUrl} size="sm" />
                   <span className="min-w-0 flex-1 truncate font-semibold">{name(row.member)}</span>
-                  <button type="button" onClick={() => act(() => api.post(`/social/friends/${row.id}/respond`, { accept: true }), 'You are now friends.')} className="h-10 rounded-full bg-acacia-600 px-4 text-sm font-bold text-white">Accept</button>
+                  <button type="button" onClick={() => act(() => api.post(`/social/friends/${row.id}/respond`, { accept: true }), 'You are now friends.')} className="h-10 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink">Accept</button>
                   <button type="button" onClick={() => act(() => api.post(`/social/friends/${row.id}/respond`, { accept: false }))} className="h-10 rounded-full border border-line px-4 text-sm font-semibold">Decline</button>
                 </li>
               ))}
@@ -273,7 +273,7 @@ function GameFriends({ initialView }: { initialView: string | null }) {
             <h3 className="text-sm font-bold uppercase tracking-wider text-ink-muted">Sent</h3>
             <ul className="mt-2 grid gap-2">
               {(friends?.outgoing ?? []).length === 0 ? <li className="text-sm text-ink-muted">None waiting.</li> : friends!.outgoing.map((row) => (
-                <li key={row.id} className="flex items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+                <li key={row.id} className="flex items-center gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
                   <span className="min-w-0 flex-1 truncate font-semibold">{name(row.member)}</span>
                   <button type="button" onClick={() => act(() => api.delete(`/social/friends/${row.id}`), 'Request cancelled.')} className="h-10 rounded-full border border-line px-4 text-sm font-semibold">Cancel</button>
                 </li>
@@ -303,13 +303,13 @@ function DiscoverPlayers({ onAction }: { onAction: (run: () => Promise<unknown>,
   return (
     <div className="mt-4">
       <div className="grid gap-2 sm:grid-cols-2">
-        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search by username or name…" aria-label="Search players" className="h-11 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none" />
-        <input value={game} onChange={(event) => setGame(event.target.value)} placeholder="Game (e.g. Free Fire)" aria-label="Game" className="h-11 rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none" />
+        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search by username or name…" aria-label="Search players" className="h-11 rounded-full border border-line bg-ds-surface-raised px-4 text-[0.9375rem] outline-none" />
+        <input value={game} onChange={(event) => setGame(event.target.value)} placeholder="Game (e.g. Free Fire)" aria-label="Game" className="h-11 rounded-full border border-line bg-ds-surface-raised px-4 text-[0.9375rem] outline-none" />
       </div>
       <p className="mt-2 text-xs text-ink-muted">Only members whose profile is visible are listed. Nobody’s location is shown here.</p>
       <ul className="mt-3 grid gap-2">
         {items === null ? <li className="text-sm text-ink-muted">Loading…</li> : items.length === 0 ? <li className="text-sm text-ink-muted">No players found. Add your games under Find Players → My gaming profile so others can find you too.</li> : items.map((player) => (
-          <li key={player.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-white px-4 py-3">
+          <li key={player.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
             <Avatar name={player.name} src={player.avatarUrl} size="md" />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{name(player)}</span>
@@ -347,7 +347,7 @@ function SquadsAndGuilds() {
       <ul className="grid gap-2">
         {items === null ? <li className="text-sm text-ink-muted">Loading…</li> : items.length === 0 ? <li className="text-sm text-ink-muted">You are not in a squad, guild or team yet. <Link href="/experiences/gaming/groups" className="font-semibold text-acacia-700 underline">Browse them</Link> or create one below.</li> : items.map((g) => (
           <li key={g.slug}>
-            <Link href={`/experiences/gaming/groups/${g.slug}`} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white px-4 py-3">
+            <Link href={`/experiences/gaming/groups/${g.slug}`} className="flex items-center justify-between gap-2 rounded-xl border border-line bg-ds-surface-raised px-4 py-3">
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{g.name}</span>
                 <span className="block truncate text-xs text-ink-muted">{g.kind === 'GUILD' ? 'Guild' : g.kind === 'SQUAD' ? 'Squad' : 'Team'}{g.guild ? ` in ${g.guild.name}` : ''} · {g.members} members{g.kind === 'GUILD' ? ` · ${g.squads} squads` : ''}{g.game ? ` · ${g.game}` : ''}</span>
@@ -357,13 +357,13 @@ function SquadsAndGuilds() {
           </li>
         ))}
       </ul>
-      <form onSubmit={create} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
+      <form onSubmit={create} className="grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4">
         <h3 className="font-bold">Create a squad, guild or team</h3>
         <p className="text-xs text-ink-muted">A guild can contain several squads. A team stands on its own.</p>
         {message && <p className="text-sm text-danger">{message}</p>}
         <div className="grid gap-2 sm:grid-cols-3">
           {(['SQUAD', 'GUILD', 'TEAM'] as const).map((kind) => (
-            <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${form.kind === kind ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
+            <label key={kind} className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border px-3 text-sm ${form.kind === kind ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>
               <input type="radio" name="kind" checked={form.kind === kind} onChange={() => setForm((f) => ({ ...f, kind }))} /> {kind === 'SQUAD' ? 'Squad' : kind === 'GUILD' ? 'Guild' : 'Team'}
             </label>
           ))}
@@ -384,7 +384,7 @@ function SquadsAndGuilds() {
             <Select value={form.joinMode} onChange={(event) => setForm((f) => ({ ...f, joinMode: event.target.value }))} className="field"><option value="INSTANT">Accept automatically — straight to the team chat</option><option value="APPROVAL">I approve each person first</option></Select>
           </label>
         )}
-        <button className="h-12 rounded-full bg-acacia-600 text-sm font-bold text-white">Create</button>
+        <button className="h-12 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">Create</button>
       </form>
     </div>
   );
@@ -459,7 +459,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
           { key: 'FRIENDS', title: 'Invite My Game Friends', body: 'Your accepted friends' },
           { key: 'EXTERNAL', title: 'Invite Outside Enhakkore', body: 'A link to share' },
         ] as const).map((option) => (
-          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-zone-cyan bg-[#07090f] text-white' : 'border-line bg-white'}`}>
+          <button key={option.key} type="button" role="radio" aria-checked={mode === option.key} onClick={() => { setMode(option.key); setResult(null); }} className={`min-h-16 rounded-xl border p-3 text-left ${mode === option.key ? 'border-zone-cyan bg-ds-ground text-white' : 'border-line bg-ds-surface-raised'}`}>
             <span className="block text-sm font-bold">{option.title}</span>
             <span className={`text-xs ${mode === option.key ? 'text-white/70' : 'text-ink-muted'}`}>{option.body}</span>
           </button>
@@ -467,7 +467,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
       </div>
 
       {mode === 'NEARBY' && me && (
-        <div className="rounded-2xl border border-line bg-white p-4 text-sm">
+        <div className="rounded-2xl border border-line bg-ds-surface-raised p-4 text-sm">
           {/* Members of any age can use nearby invitations, within their own age group (under 16, or 16 and over); the server checks the group. */}
           {!me.hasDateOfBirth ? (
             <p className="text-ink-soft">Nearby invitations need your date of birth, so you only meet members in your own age group. <Link href="/account/profile" className="font-semibold text-acacia-700 underline">Add your date of birth</Link> first.</p>
@@ -475,11 +475,11 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
             <div className="grid gap-3">
               <div className="flex items-center justify-between gap-3">
                 <span><span className="block font-semibold">Receive nearby invitations</span><span className="text-xs text-ink-muted">Members in your age group within 2 km can invite you. Off by default.</span></span>
-                <button type="button" role="switch" aria-checked={me.nearbyGaming} onClick={toggleNearby} aria-label="Receive nearby invitations" className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center"><span className={`relative h-7 w-12 rounded-full ${me.nearbyGaming ? 'bg-acacia-600' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${me.nearbyGaming ? 'left-6' : 'left-1'}`} /></span></button>
+                <button type="button" role="switch" aria-checked={me.nearbyGaming} onClick={toggleNearby} aria-label="Receive nearby invitations" className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center"><span className={`relative h-7 w-12 rounded-full ${me.nearbyGaming ? 'bg-ds-primary' : 'bg-ds-surface-sunken'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-ds-surface-raised transition-all ${me.nearbyGaming ? 'left-6' : 'left-1'}`} /></span></button>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-sand p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ds-surface-sunken p-3">
                 <span className="text-xs text-ink-soft">{me.locationRecent ? '✓ Approximate location shared (rounded to about 500 m, kept for 2 hours). Nobody sees it.' : 'Share your approximate location to send or receive nearby invitations. It is rounded to about 500 m and never shown to anyone.'}</span>
-                <button type="button" onClick={shareLocation} className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold">{me.locationRecent ? 'Update' : 'Share approximate location'}</button>
+                <button type="button" onClick={shareLocation} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">{me.locationRecent ? 'Update' : 'Share approximate location'}</button>
               </div>
             </div>
           )}
@@ -487,7 +487,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
       )}
 
       {mode === 'FRIENDS' && (
-        <div className="rounded-2xl border border-line bg-white p-4 text-sm">
+        <div className="rounded-2xl border border-line bg-ds-surface-raised p-4 text-sm">
           {friends.length === 0 ? <p className="text-ink-muted">You have no game friends yet.</p> : (
             <>
               <p className="font-semibold">Invite (all friends if none chosen)</p>
@@ -505,7 +505,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
       )}
 
       {!(mode === 'NEARBY' && me && !me.hasDateOfBirth) && (
-        <form onSubmit={send} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
+        <form onSubmit={send} className="grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4">
           <h3 className="font-bold">{mode === 'NEARBY' ? 'Invite players nearby' : mode === 'FRIENDS' ? 'Invite your friends to play' : 'Create an invitation link'}</h3>
           {error && <p role="status" className="text-sm text-ink-soft">{error}</p>}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -519,15 +519,15 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
           <label className="grid gap-1 text-sm font-semibold">Message (optional)<input maxLength={300} value={form.message} onChange={(event) => setForm((f) => ({ ...f, message: event.target.value }))} className="field" placeholder="Need two more for a squad match" /></label>
           <button className="h-12 rounded-full bg-zone-cyan text-sm font-bold text-acacia-700">{mode === 'EXTERNAL' ? 'Create link' : 'Send invitation'}</button>
           {result && (
-            <div className="rounded-xl bg-sand p-3 text-sm">
+            <div className="rounded-xl bg-ds-surface-sunken p-3 text-sm">
               {result.link ? (
                 <>
                   <p className="font-semibold">Your invitation link</p>
-                  <p className="mt-1 break-all rounded-lg bg-white px-2 py-1 font-mono text-xs">{result.link}</p>
+                  <p className="mt-1 break-all rounded-lg bg-ds-surface-raised px-2 py-1 font-mono text-xs">{result.link}</p>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <button type="button" onClick={() => navigator.clipboard?.writeText(result.link!).then(() => setError('Link copied.'))} className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold">Copy</button>
-                    <a href={`https://wa.me/?text=${encodeURIComponent(`Join me for ${form.game} on Enhakkore: ${result.link}`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold">Share on WhatsApp</a>
-                    {typeof navigator !== 'undefined' && 'share' in navigator && <button type="button" onClick={() => navigator.share({ title: 'Gaming invitation', url: result.link! }).catch(() => undefined)} className="h-10 rounded-full border border-line bg-white px-4 text-sm font-semibold">Share…</button>}
+                    <button type="button" onClick={() => navigator.clipboard?.writeText(result.link!).then(() => setError('Link copied.'))} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">Copy</button>
+                    <a href={`https://wa.me/?text=${encodeURIComponent(`Join me for ${form.game} on Enhakkore: ${result.link}`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-10 items-center rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">Share on WhatsApp</a>
+                    {typeof navigator !== 'undefined' && 'share' in navigator && <button type="button" onClick={() => navigator.share({ title: 'Gaming invitation', url: result.link! }).catch(() => undefined)} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">Share…</button>}
                   </div>
                   <p className="mt-2 text-xs text-ink-muted">The link carries no location or contact details. You can cancel it any time.</p>
                 </>
@@ -539,12 +539,12 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
         </form>
       )}
 
-      <div className="rounded-2xl border border-line bg-white p-4">
+      <div className="rounded-2xl border border-line bg-ds-surface-raised p-4">
         <h3 className="font-bold">My invitations</h3>
         <ul className="mt-2 grid gap-2 text-sm">
           {invites === null ? <li className="text-ink-muted">Loading…</li> : invites.created.length + invites.received.length === 0 ? <li className="text-ink-muted">None yet.</li> : [...invites.created, ...invites.received].map((invite) => (
             <li key={invite.id}>
-              <Link href={`/gaming/invites/${invite.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-sand px-3 py-2">
+              <Link href={`/gaming/invites/${invite.id}`} className="flex items-center justify-between gap-2 rounded-lg bg-ds-surface-sunken px-3 py-2">
                 <span className="min-w-0 truncate">{invite.isRequester ? 'You' : invite.requester?.name}: {invite.game} · {invite.platform}</span>
                 <span className="shrink-0 text-xs font-bold">{invite.status === 'OPEN' ? `${invite.slotsRemaining} left` : invite.status.toLowerCase()}</span>
               </Link>
@@ -553,7 +553,7 @@ function FindPlayers({ friends }: { friends: Friend[] }) {
         </ul>
       </div>
 
-      <div className="rounded-2xl border border-line bg-white p-4">
+      <div className="rounded-2xl border border-line bg-ds-surface-raised p-4">
         <h3 className="font-bold">My gaming profile</h3>
         <p className="text-xs text-ink-muted">Helps friends find you in Discover Players. Shown with your username — never your phone number or location.</p>
         <label className="mt-3 grid gap-1 text-sm font-semibold">Games I play<input value={profile.games} onChange={(event) => setProfile((p) => ({ ...p, games: event.target.value }))} className="field" placeholder="Free Fire, eFootball, PUBG Mobile" /></label>

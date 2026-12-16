@@ -61,10 +61,10 @@ export function TournamentDiscover() {
           <h1 className="text-h1 [overflow-wrap:anywhere]">Tournaments</h1>
           <p className="mt-1 text-sm text-ink-muted">Free to enter. Member tournaments are published straight away and monitored by the Enhakkore team.</p>
         </div>
-        <Link href="/experiences/gaming/tournaments/new" className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">+ Create tournament</Link>
+        <Link href="/experiences/gaming/tournaments/new" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">+ Create tournament</Link>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search tournaments, games, organisers…" aria-label="Search tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line px-4 text-[0.9375rem] outline-none focus:border-acacia-600 sm:max-w-md" />
+        <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search tournaments, games, organisers…" aria-label="Search tournaments" className="h-11 min-w-0 flex-1 rounded-full border border-line px-4 text-[0.9375rem] outline-none focus:border-ds-primary sm:max-w-md" />
         <div className="flex gap-1 rounded-full border border-line p-1">
           {(['upcoming', 'past'] as const).map((key) => <button key={key} type="button" onClick={() => setWhen(key)} className={`h-9 rounded-full px-4 text-sm font-semibold ${when === key ? 'bg-zone-cyan text-zone-bg' : ''}`}>{key === 'upcoming' ? 'Upcoming' : 'Results'}</button>)}
         </div>
@@ -79,25 +79,25 @@ export function TournamentDiscover() {
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((t) => (
             <li key={t.slug}>
-              <Link href={`/experiences/gaming/${t.slug}`} className="card-lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white">
+              <Link href={`/experiences/gaming/${t.slug}`} className="card-lift flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-ds-surface-raised">
                 <span className="relative block aspect-[16/9] bg-[linear-gradient(135deg,#111521,#111521)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {t.coverImage && <img src={t.coverImage} alt="" className="h-full w-full object-cover" loading="lazy" />}
-                  <span className="absolute left-3 top-3 rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase text-acacia-700">{CATEGORY[t.category]?.replace(' Tournament', '') ?? t.category}</span>
-                  {t.isDemo && <span className="absolute right-3 top-3 rounded-full bg-white px-2 py-0.5 text-[0.6875rem] font-bold">DEMO</span>}
+                  <span className="absolute left-3 top-3 rounded-full bg-ds-primary px-2.5 py-0.5 text-[0.6875rem] font-bold uppercase text-ds-primary-ink">{CATEGORY[t.category]?.replace(' Tournament', '') ?? t.category}</span>
+                  {t.isDemo && <span className="absolute right-3 top-3 rounded-full bg-ds-surface-raised px-2 py-0.5 text-[0.6875rem] font-bold">DEMO</span>}
                 </span>
                 <span className="flex flex-1 flex-col p-4">
-                  <span className="text-xs font-semibold text-clay-700">{t.game?.name ?? 'Game'}{t.platform ? ` · ${t.platform}` : ''} · {FORMAT[t.bracketFormat] ?? t.bracketFormat}</span>
+                  <span className="text-xs font-semibold text-ds-primary-strong">{t.game?.name ?? 'Game'}{t.platform ? ` · ${t.platform}` : ''} · {FORMAT[t.bracketFormat] ?? t.bracketFormat}</span>
                   <span className="mt-1 text-lg font-bold leading-snug text-ink">{t.title}</span>
                   <span className="mt-1 text-sm text-ink-muted">
                     by {t.organiserName}
-                    {t.verifiedOrganiser ? <span className="ml-1 rounded bg-acacia-50 px-1.5 text-[0.6875rem] font-bold text-acacia-700">✓ Verified organiser</span> : null}
+                    {t.verifiedOrganiser ? <span className="ml-1 rounded bg-ds-primary-soft px-1.5 text-[0.6875rem] font-bold text-acacia-700">✓ Verified organiser</span> : null}
                   </span>
                   <span className="mt-auto pt-3 text-sm text-ink-soft">
                     {t.startsAt ? new Date(t.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Date to be announced'}
                     {' · '}{t.entries}{t.slots ? `/${t.slots}` : ''} entries{t.prizeStated ? ' · prize stated by organiser' : ''}
                   </span>
-                  <span className={`mt-2 inline-block w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${t.registrationOpen ? 'bg-safari-500 text-white' : 'bg-sand text-ink-soft'}`}>{t.registrationOpen ? 'Free · registration open' : t.status.replace(/_/g, ' ').toLowerCase()}</span>
+                  <span className={`mt-2 inline-block w-fit rounded-full px-2.5 py-0.5 text-xs font-bold ${t.registrationOpen ? 'bg-ds-success text-ds-surface' : 'bg-ds-surface-sunken text-ink-soft'}`}>{t.registrationOpen ? 'Free · registration open' : t.status.replace(/_/g, ' ').toLowerCase()}</span>
                 </span>
               </Link>
             </li>
@@ -134,7 +134,7 @@ export function CreateTournamentForm() {
         <h1 className="text-h1 [overflow-wrap:anywhere]">Create a tournament</h1>
         <p className="mt-3 text-ink-muted">Sign in or create a free account to publish a tournament.</p>
         <div className="mt-6 flex justify-center gap-2">
-          <Link href="/signin?next=/experiences/gaming/tournaments/new" className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 font-bold text-acacia-700">Sign in</Link>
+          <Link href="/signin?next=/experiences/gaming/tournaments/new" className="inline-flex h-12 items-center rounded-full bg-ds-primary px-6 font-bold text-ds-primary-ink">Sign in</Link>
           <Link href="/join?next=/experiences/gaming/tournaments/new" className="inline-flex h-12 items-center rounded-full border border-line px-6 font-semibold">Create account</Link>
         </div>
       </div>
@@ -214,7 +214,7 @@ export function CreateTournamentForm() {
           </div>
           <p className="text-xs text-ink-muted">Your phone and email are visible only to the Enhakkore team, never to players. Esports tournaments show a verified badge only after the team verifies your <Link href="/experiences/gaming/organisers/apply" className="underline">esports organiser application</Link>.</p>
         </fieldset>
-        <button disabled={busy} className="h-12 rounded-full bg-clay-400 text-sm font-bold text-acacia-700 disabled:opacity-50">{busy ? 'Publishing…' : 'Publish tournament'}</button>
+        <button disabled={busy} className="h-12 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Publishing…' : 'Publish tournament'}</button>
       </form>
     </div>
   );
@@ -273,25 +273,25 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
   return (
     <section id="fixtures" className="scroll-mt-24">
       <h2 className="text-h3">Fixtures & results</h2>
-      {message && <p role="status" className="mt-2 rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+      {message && <p role="status" className="mt-2 rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
       {data.canManage && (
-        <div className="mt-3 flex flex-wrap gap-2 rounded-2xl border border-clay-400/60 bg-[#fbf6ec] p-3 text-sm">
+        <div className="mt-3 flex flex-wrap gap-2 rounded-2xl border border-ds-primary/60 bg-ds-primary-soft p-3 text-sm">
           <span className="w-full font-semibold">Organiser tools</span>
-          <button type="button" onClick={generate} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">{data.matches.length ? 'Make fixtures again' : 'Make the fixtures'}</button>
-          <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_CLOSED' }), 'Registration closed.')} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Close registration</button>
-          <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_OPEN' }), 'Registration open.')} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Reopen registration</button>
-          <button type="button" onClick={async () => (await askConfirm(`Cancel ${title}? Players are told.`)) && run(api.patch(`/gaming/tournaments/${slug}`, { status: 'CANCELLED' }), 'Cancelled.')} className="h-10 rounded-full border border-danger/30 bg-white px-4 font-semibold text-danger">Cancel tournament</button>
+          <button type="button" onClick={generate} className="h-10 rounded-full bg-ds-primary px-4 font-bold text-ds-primary-ink">{data.matches.length ? 'Make fixtures again' : 'Make the fixtures'}</button>
+          <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_CLOSED' }), 'Registration closed.')} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 font-semibold">Close registration</button>
+          <button type="button" onClick={() => run(api.patch(`/gaming/tournaments/${slug}`, { status: 'REGISTRATION_OPEN' }), 'Registration open.')} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 font-semibold">Reopen registration</button>
+          <button type="button" onClick={async () => (await askConfirm(`Cancel ${title}? Players are told.`)) && run(api.patch(`/gaming/tournaments/${slug}`, { status: 'CANCELLED' }), 'Cancelled.')} className="h-10 rounded-full border border-danger/30 bg-ds-surface-raised px-4 font-semibold text-danger">Cancel tournament</button>
         </div>
       )}
       {data.matches.length === 0 ? <p className="mt-3 text-sm text-ink-muted">The fixtures appear here once the organiser makes them.</p> : (
         <div className="mt-4 grid gap-5">
           {data.standings.length > 0 && (
-            <div className="overflow-x-auto rounded-2xl border border-line bg-white">
+            <div className="overflow-x-auto rounded-2xl border border-line bg-ds-surface-raised">
               <table className="w-full min-w-[28rem] text-sm">
-                <thead className="bg-sand text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="p-2">#</th><th className="p-2">Team</th><th className="p-2">P</th><th className="p-2">W</th><th className="p-2">D</th><th className="p-2">L</th><th className="p-2">GD</th><th className="p-2">Pts</th></tr></thead>
+                <thead className="bg-ds-surface-sunken text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="p-2">#</th><th className="p-2">Team</th><th className="p-2">P</th><th className="p-2">W</th><th className="p-2">D</th><th className="p-2">L</th><th className="p-2">GD</th><th className="p-2">Pts</th></tr></thead>
                 <tbody>
                   {data.standings.map((row, index) => (
-                    <tr key={row.entryId} className={`border-t border-line ${data.myEntryIds.includes(row.entryId) ? 'bg-[#fbf6ec] font-semibold' : ''}`}><td className="p-2">{index + 1}</td><td className="p-2">{row.name}</td><td className="p-2">{row.played}</td><td className="p-2">{row.won}</td><td className="p-2">{row.drawn}</td><td className="p-2">{row.lost}</td><td className="p-2">{row.difference}</td><td className="p-2 font-bold">{row.points}</td></tr>
+                    <tr key={row.entryId} className={`border-t border-line ${data.myEntryIds.includes(row.entryId) ? 'bg-ds-primary-soft font-semibold' : ''}`}><td className="p-2">{index + 1}</td><td className="p-2">{row.name}</td><td className="p-2">{row.played}</td><td className="p-2">{row.won}</td><td className="p-2">{row.drawn}</td><td className="p-2">{row.lost}</td><td className="p-2">{row.difference}</td><td className="p-2 font-bold">{row.points}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -310,7 +310,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
                         const mine = [m.home?.id, m.away?.id].some((id) => id && data.myEntryIds.includes(id));
                         const score = scores[m.id] ?? { home: m.homeScore?.toString() ?? '', away: m.awayScore?.toString() ?? '' };
                         return (
-                          <div key={m.id} className={`rounded-xl border bg-white p-2 text-sm ${mine ? 'border-clay-400' : 'border-line'}`}>
+                          <div key={m.id} className={`rounded-xl border bg-ds-surface-raised p-2 text-sm ${mine ? 'border-ds-primary' : 'border-line'}`}>
                             {[['home', m.home, m.homeScore], ['away', m.away, m.awayScore]].map(([side, entry, value]) => (
                               <p key={side as string} className={`flex items-center justify-between gap-2 ${m.winnerId && (entry as Match['home'])?.id === m.winnerId ? 'font-bold' : ''}`}>
                                 <span className="truncate">{(entry as Match['home'])?.name ?? (m.status === 'BYE' ? 'Bye' : 'To be decided')}</span>
@@ -324,7 +324,7 @@ export function TournamentFixtures({ slug, title }: { slug: string; title: strin
                                 <input aria-label="Home score" inputMode="numeric" value={score.home} onChange={(event) => setScores((s) => ({ ...s, [m.id]: { ...score, home: event.target.value } }))} className="h-9 w-12 rounded-lg border border-line text-center" />
                                 <span>–</span>
                                 <input aria-label="Away score" inputMode="numeric" value={score.away} onChange={(event) => setScores((s) => ({ ...s, [m.id]: { ...score, away: event.target.value } }))} className="h-9 w-12 rounded-lg border border-line text-center" />
-                                <button className="h-9 rounded-full bg-acacia-600 px-3 text-xs font-bold text-white">Save</button>
+                                <button className="h-9 rounded-full bg-ds-primary px-3 text-xs font-bold text-ds-primary-ink">Save</button>
                               </form>
                             )}
                             {mine && m.status === 'COMPLETED' && !data.canManage && (
@@ -354,7 +354,7 @@ export function InviteFriendsToTournament({ slug }: { slug: string }) {
   const [message, setMessage] = useState<string | null>(null);
   if (status !== 'authenticated') return null;
   return (
-    <div className="rounded-2xl border border-line bg-white p-4 text-sm">
+    <div className="rounded-2xl border border-line bg-ds-surface-raised p-4 text-sm">
       {!open ? (
         <button type="button" onClick={() => { setOpen(true); api.get<{ friends: NonNullable<typeof friends> }>('/social/friends').then((d) => setFriends(d.friends)).catch(() => setFriends([])); }} className="font-semibold text-acacia-700 underline">Invite game friends</button>
       ) : (
@@ -371,7 +371,7 @@ export function InviteFriendsToTournament({ slug }: { slug: string }) {
             </div>
           )}
           {message && <p className="mt-2 text-ink-soft">{message}</p>}
-          {chosen.length > 0 && <button type="button" onClick={() => api.post<{ invited: number }>(`/gaming/tournaments/${slug}/invite`, { userIds: chosen }).then((r) => setMessage(`Invited ${r.invited}.`)).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not invite.'))} className="mt-2 h-10 rounded-full bg-clay-400 px-4 font-bold text-acacia-700">Send invitations</button>}
+          {chosen.length > 0 && <button type="button" onClick={() => api.post<{ invited: number }>(`/gaming/tournaments/${slug}/invite`, { userIds: chosen }).then((r) => setMessage(`Invited ${r.invited}.`)).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not invite.'))} className="mt-2 h-10 rounded-full bg-ds-primary px-4 font-bold text-ds-primary-ink">Send invitations</button>}
         </>
       )}
     </div>

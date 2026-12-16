@@ -25,14 +25,14 @@ function PrivacySwitches() {
     { key: 'friendLocation' as const, label: 'Show friends my approximate distance', body: 'Accepted friends see a distance band (for example “1–2 km”) when you have shared your location recently. Never your exact location. Off by default.' },
   ];
   return (
-    <section className="rounded-2xl border border-line bg-white p-5">
+    <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
       <h2 className="text-lg font-bold text-ink">Privacy</h2>
       <ul className="mt-2 divide-y divide-line">
         {rows.map((row) => (
           <li key={row.key} className="flex min-h-16 items-center justify-between gap-3 py-2">
             <span><span className="block text-sm font-semibold text-ink">{row.label}</span><span className="text-xs text-ink-muted">{row.body}</span></span>
             <button type="button" role="switch" aria-checked={!!state?.[row.key]} aria-label={row.label} disabled={!state} onClick={() => toggle(row.key)} className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center">
-              <span className={`relative h-7 w-12 rounded-full transition-colors ${state?.[row.key] ? 'bg-acacia-600' : 'bg-line'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${state?.[row.key] ? 'left-6' : 'left-1'}`} /></span>
+              <span className={`relative h-7 w-12 rounded-full transition-colors ${state?.[row.key] ? 'bg-ds-primary' : 'bg-ds-surface-sunken'}`}><span className={`absolute top-1 h-5 w-5 rounded-full bg-ds-surface-raised transition-all ${state?.[row.key] ? 'left-6' : 'left-1'}`} /></span>
             </button>
           </li>
         ))}
@@ -52,7 +52,7 @@ function BlockedList() {
   return (
     <ul className="mt-3 grid gap-1 text-sm">
       {rows.map((row) => (
-        <li key={row.userId} className="flex items-center justify-between rounded-lg bg-sand px-3 py-2">
+        <li key={row.userId} className="flex items-center justify-between rounded-lg bg-ds-surface-sunken px-3 py-2">
           <span>{row.name}</span>
           <button type="button" className="font-semibold text-acacia-700 underline" onClick={async () => { await api.delete(`/community/blocks/${row.userId}`); setRows((list) => list?.filter((item) => item.userId !== row.userId) ?? null); }}>Unblock</button>
         </li>
@@ -69,11 +69,11 @@ function DevicesSection() {
   }, []);
   const device = (agent: string | null) => (!agent ? 'Unknown device' : /iphone|ipad/i.test(agent) ? 'iPhone / iPad' : /android/i.test(agent) ? 'Android' : /windows/i.test(agent) ? 'Windows' : /mac/i.test(agent) ? 'Mac' : 'Browser');
   return (
-    <section className="rounded-2xl border border-line bg-white p-5">
+    <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
       <h2 className="text-lg font-bold text-ink">Signed-in devices</h2>
       <ul className="mt-2 grid gap-2 text-sm">
         {rows === null ? <li className="text-ink-muted">Loading…</li> : rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-2 rounded-lg bg-sand px-3 py-2">
+          <li key={row.id} className="flex items-center justify-between gap-2 rounded-lg bg-ds-surface-sunken px-3 py-2">
             <span>{device(row.userAgent)}{row.current ? ' · this device' : ''}<span className="block text-xs text-ink-muted">Last active {new Date(row.lastSeenAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></span>
             {!row.current && <button type="button" className="inline-flex min-h-10 items-center px-2 font-semibold text-danger underline" onClick={async () => { await api.post(`/me/sessions/${row.id}/revoke`); void load(); }}>Sign out</button>}
           </li>
@@ -112,7 +112,7 @@ function LanguageSection() {
   }
 
   return (
-    <section className="rounded-2xl border border-line bg-white p-5" data-testid="language-settings">
+    <section className="rounded-2xl border border-line bg-ds-surface-raised p-5" data-testid="language-settings">
       <h2 className="text-lg font-bold text-ink">Language</h2>
       <p className="mt-1 text-sm text-ink-muted">English is the default. Your choice is saved on your account and used in the Enhakkore app; the website is in English for now.</p>
       <div role="radiogroup" aria-label="Language" className="mt-3 grid gap-2">
@@ -126,16 +126,16 @@ function LanguageSection() {
               aria-checked={selected}
               disabled={saving !== null}
               onClick={() => void choose(language.code)}
-              className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-[0.9375rem] font-semibold ${selected ? 'border-clay-400 bg-clay-50 text-acacia-700' : 'border-line text-ink hover:bg-sand'}`}
+              className={`flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-[0.9375rem] font-semibold ${selected ? 'border-ds-primary bg-ds-primary-soft text-acacia-700' : 'border-line text-ink hover:bg-ds-line'}`}
             >
-              <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${selected ? 'border-clay-400' : 'border-line-strong'}`} aria-hidden>
-                {selected ? <span className="h-2.5 w-2.5 rounded-full bg-clay-400" /> : null}
+              <span className={`flex h-5 w-5 items-center justify-center rounded-full border-2 ${selected ? 'border-ds-primary' : 'border-line-strong'}`} aria-hidden>
+                {selected ? <span className="h-2.5 w-2.5 rounded-full bg-ds-primary" /> : null}
               </span>
               <span className="flex-1">
                 {language.nativeName}
                 {language.nativeName !== language.englishName ? <span className="ml-1 font-normal text-ink-muted">· {language.englishName}</span> : null}
               </span>
-              {language.status === 'review' ? <span className="rounded-full bg-clay-100 px-2 text-[0.6875rem] font-bold leading-5 text-clay-700">Beta</span> : null}
+              {language.status === 'review' ? <span className="rounded-full bg-ds-primary-soft px-2 text-[0.6875rem] font-bold leading-5 text-ds-primary-strong">Beta</span> : null}
               {saving === language.code ? <span className="text-xs text-ink-muted">Saving…</span> : null}
             </button>
           );
@@ -158,12 +158,12 @@ export default function SettingsPage() {
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Settings">
       <div className="grid max-w-2xl gap-8">
-        {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+        {message && <p role="status" className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
         <AppSettingsCard />
 
         <LanguageSection />
 
-        <section className="rounded-2xl border border-line bg-white p-5">
+        <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
           <h2 className="text-lg font-bold text-ink">Notifications</h2>
           <p className="mt-1 text-sm text-ink-muted">Push notifications, what you are told about, and quiet hours.</p>
           <Link href="/account/notifications?section=settings" className="mt-3 inline-flex h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">Notification settings ›</Link>
@@ -173,13 +173,13 @@ export default function SettingsPage() {
 
         <DevicesSection />
 
-        <section className="rounded-2xl border border-line bg-white p-5">
+        <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
           <h2 className="text-lg font-bold text-ink">Enhakkore Nearby</h2>
           <p className="mt-1 text-sm text-ink-muted">Discover members around you — only when both of you have switched it on. Off by default. Your exact location is never shown.</p>
           <Link href="/account/nearby" className="mt-3 inline-flex h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">Nearby settings ›</Link>
         </section>
 
-        <section id="security" className="scroll-mt-24 rounded-2xl border border-line bg-white p-5">
+        <section id="security" className="scroll-mt-24 rounded-2xl border border-line bg-ds-surface-raised p-5">
           <h2 className="text-lg font-bold text-ink">Password & security</h2>
           <form
             className="mt-3 grid gap-3"
@@ -209,7 +209,7 @@ export default function SettingsPage() {
             )}
             {pwMessage && <p role="status" className="text-sm text-ink-soft">{pwMessage}</p>}
             <div className="flex flex-wrap items-center gap-3">
-              <button className="h-12 w-fit rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">Change password</button>
+              <button className="h-12 w-fit rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink">Change password</button>
               <Link href={`/forgot-password${user?.email ? `?email=${encodeURIComponent(user.email)}` : ''}`} className="inline-flex min-h-10 items-center text-sm font-semibold text-acacia-700 underline">Forgot your current password? Get a code</Link>
             </div>
           </form>

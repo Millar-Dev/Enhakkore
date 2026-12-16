@@ -19,7 +19,6 @@ export async function PublicShell({
   bottomBar,
   app = false,
   header = 'always',
-  scheme,
 }: {
   children: ReactNode;
   /** Kept for older pages; the header is always solid now. */
@@ -31,8 +30,6 @@ export async function PublicShell({
   app?: boolean;
   /** "desktop": the site header on computers only; the page brings its own compact bar for phones and tablets (Explore). */
   header?: 'always' | 'desktop';
-  /** "explore-navy": Explore's own navy-and-gold scheme for this page (header, page and tab bar). */
-  scheme?: 'explore-navy';
 }) {
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
@@ -41,17 +38,17 @@ export async function PublicShell({
   const overrides = brandOverride(settings.brand.primaryColor, settings.brand.accentColor).css;
 
   return (
-    <div className={scheme ? `${scheme} flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-ds-surface` : 'flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-cream'} data-theme={scheme ? 'dark' : undefined}>
+    <div className="flex min-h-[100svh] w-full max-w-full flex-col overflow-x-clip bg-ds-surface-sunken">
       {overrides && <style>{`:root{${overrides}}`}</style>}
       {!app && top.map((banner) => (
         <div
           key={banner.id}
           className={
             banner.tone === 'GOLD'
-              ? 'bg-clay-400 text-acacia-700'
+              ? 'bg-ds-primary text-ds-primary-ink'
               : banner.tone === 'CREAM'
                 ? 'border-b border-line bg-[color:var(--color-cream-deep)] text-acacia-700'
-                : 'bg-acacia-600 text-white'
+                : 'bg-ds-primary text-ds-primary-ink'
           }
         >
           <div className="shell flex flex-wrap items-center justify-center gap-x-3 gap-y-1 py-2 text-center text-[0.8125rem] font-medium">

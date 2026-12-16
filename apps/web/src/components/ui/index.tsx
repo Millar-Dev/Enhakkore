@@ -27,14 +27,14 @@ const BUTTON_BASE =
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   /* Ultramarine with white type (7.1:1) — the redesign's one primary colour. */
   primary:
-    'bg-acacia-600 text-white hover:bg-acacia-500 active:scale-[0.985] shadow-[0_1px_2px_rgba(21,23,31,0.18)]',
+    'bg-ds-primary text-ds-primary-ink hover:bg-ds-primary-hover active:scale-[0.985] shadow-[0_1px_2px_rgba(21,23,31,0.18)]',
   secondary:
-    'bg-white text-acacia-600 border border-acacia-600/30 hover:border-acacia-600 hover:bg-acacia-50 active:scale-[0.985]',
-  ghost: 'text-ink-soft hover:text-acacia-600 hover:bg-sand',
+    'bg-ds-surface-raised text-ds-primary-strong border border-ds-primary/30 hover:border-ds-primary hover:bg-ds-primary-soft active:scale-[0.985]',
+  ghost: 'text-ink-soft hover:text-ds-primary-strong hover:bg-ds-line',
   /* Impact actions are green: giving is not the same gesture as booking. */
-  impact: 'bg-safari-500 text-white hover:bg-safari-600 active:scale-[0.985]',
-  danger: 'bg-white text-danger border border-danger/25 hover:bg-danger-soft',
-  inverted: 'bg-white text-acacia-600 hover:bg-white/90 active:scale-[0.985]',
+  impact: 'bg-ds-success text-ds-surface hover:bg-ds-success active:scale-[0.985]',
+  danger: 'bg-ds-surface-raised text-danger border border-danger/25 hover:bg-danger-soft',
+  inverted: 'bg-ds-surface-raised text-ds-primary-strong hover:bg-ds-surface-raised/90 active:scale-[0.985]',
 };
 
 // Touch targets stay at 44px and up on the smallest size — this is a phone-first
@@ -103,7 +103,7 @@ export function Card({
   as?: 'div' | 'article' | 'section' | 'li';
 }) {
   return (
-    <Tag className={cx('rounded-[var(--radius-card)] border border-line bg-white', className)}>{children}</Tag>
+    <Tag className={cx('rounded-[var(--radius-card)] border border-line bg-ds-surface-raised', className)}>{children}</Tag>
   );
 }
 
@@ -112,13 +112,13 @@ export function Card({
 type BadgeTone = 'neutral' | 'brand' | 'impact' | 'success' | 'warning' | 'danger' | 'dark';
 
 const BADGE_TONES: Record<BadgeTone, string> = {
-  neutral: 'bg-sand text-ink-soft border-line',
-  brand: 'bg-acacia-50 text-acacia-700 border-acacia-100',
-  impact: 'bg-clay-50 text-clay-700 border-clay-100',
-  success: 'bg-acacia-50 text-acacia-700 border-acacia-100',
-  warning: 'bg-[#fbf6ec] text-warning border-[#f6ecd6]',
+  neutral: 'bg-ds-surface-sunken text-ink-soft border-line',
+  brand: 'bg-ds-primary-soft text-acacia-700 border-acacia-100',
+  impact: 'bg-ds-primary-soft text-ds-primary-strong border-clay-100',
+  success: 'bg-ds-success-soft text-ds-success border-ds-line',
+  warning: 'bg-ds-warning-soft text-ds-warning border-ds-line',
   danger: 'bg-danger-soft text-danger border-danger/15',
-  dark: 'bg-ink text-white border-ink',
+  dark: 'bg-ds-ground text-white border-white/10',
 };
 
 export function Badge({
@@ -153,7 +153,7 @@ export function DemoBadge({ className, label = 'Demo data' }: { className?: stri
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-dashed border-line-strong bg-white/80 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-ink-muted backdrop-blur',
+        'inline-flex items-center gap-1.5 rounded-[var(--radius-pill)] border border-dashed border-line-strong bg-ds-surface-raised/80 px-2.5 py-1 text-[0.625rem] font-semibold uppercase tracking-[0.12em] text-ink-muted backdrop-blur',
         className,
       )}
       title="Demonstration content. Not a record of real activity."
@@ -228,7 +228,7 @@ export function Progress({
 }) {
   const clamped = Math.max(0, Math.min(100, Math.round(percent)));
   const fill =
-    tone === 'impact' ? 'bg-clay-500' : tone === 'brand' ? 'bg-acacia-600' : 'bg-ink';
+    tone === 'impact' ? 'bg-ds-primary' : tone === 'brand' ? 'bg-ds-primary' : 'bg-ds-ink';
 
   return (
     <div
@@ -239,7 +239,7 @@ export function Progress({
       aria-valuemax={100}
       aria-label={label ?? `${clamped}% funded`}
     >
-      <div className={cx('w-full overflow-hidden rounded-full bg-sand-deep', size === 'sm' ? 'h-1.5' : 'h-2')}>
+      <div className={cx('w-full overflow-hidden rounded-full bg-ds-surface-sunken', size === 'sm' ? 'h-1.5' : 'h-2')}>
         <div
           className={cx('h-full rounded-full transition-[width] duration-700', fill)}
           style={{ width: `${clamped}%` }}
@@ -259,11 +259,11 @@ export function Progress({
  * derived from the name so a person keeps the same colour everywhere.
  */
 const AVATAR_TINTS = [
-  'bg-acacia-100 text-acacia-700',
-  'bg-clay-100 text-clay-700',
-  'bg-sand-deep text-ink-soft',
-  'bg-[#e9e4da] text-[#6b4f24]',
-  'bg-[#fbf6ec] text-[#6b4f24]',
+  'bg-ds-primary-soft text-acacia-700',
+  'bg-ds-primary-soft text-ds-primary-strong',
+  'bg-ds-surface-sunken text-ink-soft',
+  'bg-ds-surface-sunken text-ds-primary-strong',
+  'bg-ds-primary-soft text-ds-primary-strong',
 ];
 
 function tintFor(name: string): string {
@@ -351,7 +351,7 @@ export function Stars({ rating, size = 14 }: { rating: number; size?: number }) 
           height={size}
           viewBox="0 0 20 20"
           aria-hidden="true"
-          className={index <= Math.round(rating) ? 'text-clay-500' : 'text-line-strong'}
+          className={index <= Math.round(rating) ? 'text-ds-primary-strong' : 'text-line-strong'}
           fill="currentColor"
         >
           <path d="M10 1.5l2.47 5.36 5.78.66-4.3 3.96 1.16 5.77L10 14.4l-5.11 2.85 1.16-5.77-4.3-3.96 5.78-.66z" />
@@ -375,7 +375,7 @@ export function RatingLine({
   }
   return (
     <span className={cx('inline-flex items-center gap-1.5 text-[0.8125rem]', className)}>
-      <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" className="text-clay-500">
+      <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" className="text-ds-primary-strong">
         <path d="M10 1.5l2.47 5.36 5.78.66-4.3 3.96 1.16 5.77L10 14.4l-5.11 2.85 1.16-5.77-4.3-3.96 5.78-.66z" />
       </svg>
       <span className="font-semibold text-ink">{rating.toFixed(1)}</span>
@@ -428,9 +428,9 @@ export function StatTile({
   tone?: 'neutral' | 'impact' | 'brand';
   className?: string;
 }) {
-  const valueTone = tone === 'impact' ? 'text-clay-600' : tone === 'brand' ? 'text-acacia-700' : 'text-ink';
+  const valueTone = tone === 'impact' ? 'text-ds-primary-strong' : tone === 'brand' ? 'text-acacia-700' : 'text-ink';
   return (
-    <div className={cx('rounded-[var(--radius-card)] border border-line bg-white p-5 md:p-6', className)}>
+    <div className={cx('rounded-[var(--radius-card)] border border-line bg-ds-surface-raised p-5 md:p-6', className)}>
       <p className="text-eyebrow uppercase text-ink-muted">{label}</p>
       <p className={cx('mt-3 text-[1.75rem] font-bold leading-none tracking-tight md:text-[2rem]', valueTone)}>
         {value}
@@ -461,7 +461,7 @@ export function EmptyState({
   return (
     <div
       className={cx(
-        'flex flex-col items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line-strong bg-sand/40 px-6 py-16 text-center',
+        'flex flex-col items-center justify-center rounded-[var(--radius-card)] border border-dashed border-line-strong bg-ds-surface-sunken/40 px-6 py-16 text-center',
         className,
       )}
     >
@@ -476,12 +476,12 @@ export function EmptyState({
 /* -------------------------------- Skeleton -------------------------------- */
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx('animate-pulse rounded-[var(--radius-field)] bg-sand-deep', className)} />;
+  return <div className={cx('animate-pulse rounded-[var(--radius-field)] bg-ds-surface-sunken', className)} />;
 }
 
 export function TripCardSkeleton() {
   return (
-    <div className="rounded-[var(--radius-card)] border border-line bg-white p-3">
+    <div className="rounded-[var(--radius-card)] border border-line bg-ds-surface-raised p-3">
       <Skeleton className="aspect-[4/3] w-full rounded-[0.75rem]" />
       <div className="space-y-2.5 p-3">
         <Skeleton className="h-3 w-24" />
@@ -509,10 +509,10 @@ export function Alert({
   className?: string;
 } & HTMLAttributes<HTMLDivElement>) {
   const tones = {
-    neutral: 'border-line bg-sand text-ink-soft',
+    neutral: 'border-line bg-ds-surface-sunken text-ink-soft',
     danger: 'border-danger/20 bg-danger-soft text-danger',
-    success: 'border-acacia-100 bg-acacia-50 text-acacia-700',
-    info: 'border-line bg-white text-ink-soft',
+    success: 'border-acacia-100 bg-ds-primary-soft text-acacia-700',
+    info: 'border-line bg-ds-surface-raised text-ink-soft',
   };
   return (
     <div

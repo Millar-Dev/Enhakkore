@@ -181,7 +181,7 @@ export function LocationSelector({
         type="button"
         onClick={() => setOpen(true)}
         aria-haspopup="dialog"
-        className={`inline-flex h-11 max-w-full items-center gap-2 rounded-full border px-3.5 text-left text-[0.8125rem] font-semibold ${tone === 'dark' ? 'border-white/35 text-white hover:border-clay-400' : 'border-line-strong bg-white text-acacia-700 hover:border-acacia-600'} ${className}`}
+        className={`inline-flex h-11 max-w-full items-center gap-2 rounded-full border px-3.5 text-left text-[0.8125rem] font-semibold ${tone === 'dark' ? 'border-white/35 text-white hover:border-ds-primary' : 'border-line-strong bg-ds-surface-raised text-acacia-700 hover:border-ds-primary'} ${className}`}
       >
         <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0">
           <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z" />
@@ -195,16 +195,16 @@ export function LocationSelector({
         createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Choose location">
           <button type="button" className="absolute inset-0 bg-black/60" aria-label="Close" onClick={() => setOpen(false)} />
-          <div className="enh-fade-in relative flex h-[min(42rem,92svh)] w-full flex-col overflow-hidden rounded-t-3xl bg-[#07090f] text-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+          <div className="enh-fade-in relative flex h-[min(42rem,92svh)] w-full flex-col overflow-hidden rounded-t-3xl bg-ds-ground text-white shadow-2xl sm:max-w-md sm:rounded-3xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="inline-flex h-11 w-11 items-center justify-center rounded-full hover:bg-white/10">✕</button>
               <p className="font-bold">Choose location</p>
-              <button type="button" onClick={() => apply('', null)} className="inline-flex h-11 items-center px-2 text-xs font-semibold text-clay-400">Anywhere</button>
+              <button type="button" onClick={() => apply('', null)} className="inline-flex h-11 items-center px-2 text-xs font-semibold text-ds-primary-strong">Anywhere</button>
             </div>
 
             <div className="px-4 pt-3">
-              <button type="button" onClick={useMyLocation} disabled={locating === 'busy'} className="flex w-full items-center gap-3 rounded-2xl border border-clay-400/70 bg-clay-400/10 px-4 py-3 text-left">
-                <span className="text-clay-400" aria-hidden>◎</span>
+              <button type="button" onClick={useMyLocation} disabled={locating === 'busy'} className="flex w-full items-center gap-3 rounded-2xl border border-ds-primary/70 bg-ds-primary/10 px-4 py-3 text-left">
+                <span className="text-ds-primary-strong" aria-hidden>◎</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-bold">{locating === 'busy' ? 'Finding you…' : 'Use my current location'}</span>
                   <span className="block text-xs text-white/65">
@@ -214,15 +214,15 @@ export function LocationSelector({
               </button>
 
               <div className="mt-3 grid grid-cols-2 rounded-full bg-white/5 p-1 text-sm font-semibold" role="tablist">
-                <button type="button" role="tab" aria-selected={tab === 'country'} onClick={() => { setTab('country'); setQuery(''); }} className={`h-10 rounded-full ${tab === 'country' ? 'bg-clay-400 text-acacia-700' : 'text-white/80'}`}>Country</button>
-                <button type="button" role="tab" aria-selected={tab === 'city'} disabled={!chosenCountry} onClick={() => { setTab('city'); setQuery(''); }} className={`h-10 rounded-full disabled:opacity-40 ${tab === 'city' ? 'bg-clay-400 text-acacia-700' : 'text-white/80'}`}>City</button>
+                <button type="button" role="tab" aria-selected={tab === 'country'} onClick={() => { setTab('country'); setQuery(''); }} className={`h-10 rounded-full ${tab === 'country' ? 'bg-ds-primary text-ds-primary-ink' : 'text-white/80'}`}>Country</button>
+                <button type="button" role="tab" aria-selected={tab === 'city'} disabled={!chosenCountry} onClick={() => { setTab('city'); setQuery(''); }} className={`h-10 rounded-full disabled:opacity-40 ${tab === 'city' ? 'bg-ds-primary text-ds-primary-ink' : 'text-white/80'}`}>City</button>
               </div>
 
               {tab === 'city' && chosen && (
                 <button type="button" onClick={() => { setTab('country'); setQuery(''); }} className="mt-3 flex min-h-11 w-full items-center gap-2 rounded-xl border border-white/10 px-3 text-sm font-semibold">
                   <span className="text-lg" aria-hidden>{flag(chosen.code)}</span>
                   {chosen.name}
-                  <span className="ml-auto text-xs text-clay-400">Change</span>
+                  <span className="ml-auto text-xs text-ds-primary-strong">Change</span>
                 </button>
               )}
 
@@ -249,7 +249,7 @@ export function LocationSelector({
                     >
                       <span className="text-xl" aria-hidden>{flag(item.code)}</span>
                       <span className="flex-1">{item.name}</span>
-                      {chosenCountry === item.code ? <span className="text-clay-400" aria-label="Chosen">✓</span> : <span className="text-white/35" aria-hidden>›</span>}
+                      {chosenCountry === item.code ? <span className="text-ds-primary-strong" aria-label="Chosen">✓</span> : <span className="text-white/35" aria-hidden>›</span>}
                     </button>
                   </li>
                 ))
@@ -259,16 +259,16 @@ export function LocationSelector({
                     <button type="button" onClick={() => setChosenCity(null)} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/5 ${!chosenCity ? 'bg-white/10 font-bold' : ''}`}>
                       <span aria-hidden>🌐</span>
                       <span className="flex-1">Any city in {chosen?.name}</span>
-                      {!chosenCity && <span className="text-clay-400">✓</span>}
+                      {!chosenCity && <span className="text-ds-primary-strong">✓</span>}
                     </button>
                   </li>
                   {loadingCities && <li className="px-3 py-2 text-xs text-white/55">Searching…</li>}
                   {cities.map((item) => (
                     <li key={item.slug + item.name}>
                       <button type="button" onClick={() => setChosenCity(item)} className={`flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-sm hover:bg-white/5 ${chosenCity?.slug === item.slug ? 'bg-white/10 font-bold' : ''}`}>
-                        <span className="text-clay-400" aria-hidden>📍</span>
+                        <span className="text-ds-primary-strong" aria-hidden>📍</span>
                         <span className="flex-1">{item.name}</span>
-                        {chosenCity?.slug === item.slug && <span className="text-clay-400">✓</span>}
+                        {chosenCity?.slug === item.slug && <span className="text-ds-primary-strong">✓</span>}
                       </button>
                     </li>
                   ))}
@@ -279,7 +279,7 @@ export function LocationSelector({
             </ul>
 
             <div className="border-t border-white/10 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-              <button type="button" disabled={!chosenCountry} onClick={() => apply(chosenCountry, chosenCity?.slug ?? null)} className="h-12 w-full rounded-full bg-clay-400 text-sm font-bold text-acacia-700 disabled:opacity-50">
+              <button type="button" disabled={!chosenCountry} onClick={() => apply(chosenCountry, chosenCity?.slug ?? null)} className="h-12 w-full rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink disabled:opacity-50">
                 {chosen ? `Apply — ${chosenCity ? `${chosenCity.name}, ` : ''}${chosen.name}` : 'Choose a country'}
               </button>
             </div>

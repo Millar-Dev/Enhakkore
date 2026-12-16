@@ -302,7 +302,7 @@ export function SiteMenu({ open, onClose, whatsapp, profileFirst = false }: { op
         )}
         {whatsapp[0] && (
           <a href={whatsapp[0].href} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ds-line text-[0.875rem] font-semibold text-ds-ink hover:border-ds-line-strong">
-            <span className="text-[#1a8f4c]"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
+            <span className="text-ds-success"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
           </a>
         )}
       </div>

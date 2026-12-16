@@ -30,8 +30,8 @@ export function SignInPrompt({ next }: { next: string }) {
       <p className="font-display text-2xl text-acacia-700">Members only</p>
       <p className="mx-auto mt-2 max-w-md text-ink-soft">To protect everyone’s privacy, member profiles are visible only to signed-in members. Joining is free.</p>
       <div className="mt-5 flex justify-center gap-3">
-        <Link href={`/join?next=${next}`} className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join free</Link>
-        <Link href={`/signin?next=${next}`} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Sign in</Link>
+        <Link href={`/join?next=${next}`} className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Join free</Link>
+        <Link href={`/signin?next=${next}`} className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">Sign in</Link>
       </div>
     </div>
   );
@@ -50,14 +50,14 @@ export function MemberProfile({ id }: { id: string }) {
   if (member === undefined) return <p className="text-ink-muted">Loading…</p>;
   if (member === null) return <p className="text-ink-muted">This member is not available.</p>;
   return (
-    <div className="rounded-[1.4rem] border border-line bg-white p-6 md:p-8">
+    <div className="rounded-[1.4rem] border border-line bg-ds-surface-raised p-6 md:p-8">
       <div className="flex flex-wrap items-center gap-4">
         <Avatar name={member.name} src={member.avatarUrl} size="xl" />
         <div>
           <h1 className="font-display text-3xl text-acacia-700">{member.name}</h1>
           <p className="text-ink-muted">{[member.city, member.country].filter(Boolean).join(', ')}</p>
         </div>
-        {member.approvedOrganiser && <span className="ml-auto rounded-full bg-safari-50 px-3 py-1.5 text-xs font-bold text-safari-700">Approved organiser</span>}
+        {member.approvedOrganiser && <span className="ml-auto rounded-full bg-ds-success-soft px-3 py-1.5 text-xs font-bold text-safari-700">Approved organiser</span>}
       </div>
       {member.headline && <p className="mt-5 font-display text-xl text-acacia-700">{member.headline}</p>}
       {member.bio && <p className="mt-2 whitespace-pre-line text-ink-soft">{member.bio}</p>}
@@ -67,7 +67,7 @@ export function MemberProfile({ id }: { id: string }) {
       {member.activities && member.activities.length > 0 && (
         <div className="mt-6">
           <p className="text-sm font-bold text-acacia-700">Going to</p>
-          <ul className="mt-2 space-y-1">{member.activities.map((activity) => <li key={activity.slug}><Link href={`/activities/${activity.slug}`} className="text-acacia-600 underline-offset-4 hover:underline">{activity.title}</Link></li>)}</ul>
+          <ul className="mt-2 space-y-1">{member.activities.map((activity) => <li key={activity.slug}><Link href={`/activities/${activity.slug}`} className="text-ds-primary-strong underline-offset-4 hover:underline">{activity.title}</Link></li>)}</ul>
         </div>
       )}
       {member.communities && member.communities.length > 0 && (
@@ -79,7 +79,7 @@ export function MemberProfile({ id }: { id: string }) {
       {member.published && member.published.length > 0 && (
         <div className="mt-6">
           <p className="text-sm font-bold text-acacia-700">Activities they organise</p>
-          <ul className="mt-2 space-y-1">{member.published.map((activity) => <li key={activity.slug}><Link href={`/activities/${activity.slug}`} className="text-acacia-600 underline-offset-4 hover:underline">{activity.title}</Link></li>)}</ul>
+          <ul className="mt-2 space-y-1">{member.published.map((activity) => <li key={activity.slug}><Link href={`/activities/${activity.slug}`} className="text-ds-primary-strong underline-offset-4 hover:underline">{activity.title}</Link></li>)}</ul>
         </div>
       )}
       {user?.id !== member.id && (

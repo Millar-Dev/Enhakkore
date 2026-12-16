@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <PublicShell app footer={false}>
       <AppBar back="/experiences" />
-      <div className="mx-auto max-w-3xl px-4 pb-12 pt-4 text-[#0b0e16]">
+      <div className="mx-auto max-w-3xl px-4 pb-12 pt-4 text-ds-ink">
         <h1 className="mb-4 text-[1.75rem] font-extrabold tracking-tight">Create Experience</h1>
         <CreateChooser type={params.type} />
       </div>

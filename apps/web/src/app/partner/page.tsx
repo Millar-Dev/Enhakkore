@@ -30,20 +30,20 @@ export default async function PartnerPage() {
               <li><strong>Sponsored</strong> placements are paid and always labelled “Sponsored”. They never change how other listings are ranked.</li>
               <li><strong>Referral and booking partnerships</strong> follow a commission agreed with you in writing.</li>
             </ul>
-            <Link href="/legal/partners" className="mt-2 inline-flex min-h-10 items-center font-semibold text-acacia-600 underline">Partner agreements policy</Link>
+            <Link href="/legal/partners" className="mt-2 inline-flex min-h-10 items-center font-semibold text-ds-primary-strong underline">Partner agreements policy</Link>
           </div>
-          <div className="rounded-[1.2rem] border border-line bg-white p-5">
+          <div className="rounded-[1.2rem] border border-line bg-ds-surface-raised p-5">
             <p className="font-bold text-acacia-700">Option A — WhatsApp</p>
             <div className="mt-3 grid gap-2">
               {numbers.map((number) => (
-                <a key={number.digits} href={`https://wa.me/${number.digits}?text=${message}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+                <a key={number.digits} href={`https://wa.me/${number.digits}?text=${message}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-ds-success text-sm font-bold text-ds-surface">
                   <SocialIcon platform="whatsapp" size={18} /> {number.display}
                 </a>
               ))}
             </div>
           </div>
         </div>
-        <div className="rounded-[1.4rem] border border-line bg-white p-5 md:p-8">
+        <div className="rounded-[1.4rem] border border-line bg-ds-surface-raised p-5 md:p-8">
           <p className="font-display text-2xl text-acacia-700">Option B — Apply here</p>
           <div className="mt-4"><PartnerForm whatsappHref={numbers[0] ? `https://wa.me/${numbers[0].digits}?text=${message}` : '/contact'} /></div>
         </div>

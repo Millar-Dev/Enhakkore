@@ -100,7 +100,7 @@ export function ImageUpload({
               {value.map((url, index) => (
                 <li
                   key={url}
-                  className="group relative aspect-[4/3] overflow-hidden rounded-[var(--radius-field)] border border-line bg-sand"
+                  className="group relative aspect-[4/3] overflow-hidden rounded-[var(--radius-field)] border border-line bg-ds-surface-sunken"
                 >
                   <Image
                     src={url}
@@ -118,7 +118,7 @@ export function ImageUpload({
                   <button
                     type="button"
                     onClick={() => onChange(value.filter((item) => item !== url))}
-                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-ink/75 text-white opacity-0 transition-opacity duration-150 hover:bg-danger focus:opacity-100 focus:outline-none group-hover:opacity-100"
+                    className="absolute right-1 top-1 grid h-7 w-7 place-items-center rounded-full bg-ink/75 text-ds-surface opacity-0 transition-opacity duration-150 hover:bg-ds-danger focus:opacity-100 focus:outline-none group-hover:opacity-100"
                     aria-label="Remove this photo"
                   >
                     <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -131,11 +131,11 @@ export function ImageUpload({
               {pending.map((item, index) => (
                 <li
                   key={`${item.name}-${index}`}
-                  className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-[var(--radius-field)] border border-dashed border-line-strong bg-sand px-2"
+                  className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-[var(--radius-field)] border border-dashed border-line-strong bg-ds-surface-sunken px-2"
                 >
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-line">
+                  <div className="h-1 w-full overflow-hidden rounded-full bg-ds-surface-sunken">
                     <div
-                      className="h-full rounded-full bg-acacia-600 transition-[width] duration-200"
+                      className="h-full rounded-full bg-ds-primary transition-[width] duration-200"
                       style={{ width: `${Math.max(6, Math.round(item.progress * 100))}%` }}
                     />
                   </div>
@@ -155,7 +155,7 @@ export function ImageUpload({
               onDrop={onDrop}
               className={cx(
                 'rounded-[var(--radius-field)] border border-dashed px-4 py-6 text-center transition-colors duration-150',
-                dragging ? 'border-acacia-600 bg-acacia-600/5' : 'border-line-strong bg-white',
+                dragging ? 'border-ds-primary bg-ds-primary/5' : 'border-line-strong bg-ds-surface-raised',
               )}
             >
               <input
@@ -174,7 +174,7 @@ export function ImageUpload({
               <button
                 type="button"
                 onClick={() => inputRef.current?.click()}
-                className="inline-flex min-h-10 items-center text-[0.9375rem] font-semibold text-acacia-700 underline-offset-4 hover:underline focus:outline-none focus:ring-4 focus:ring-acacia-600/10"
+                className="inline-flex min-h-10 items-center text-[0.9375rem] font-semibold text-acacia-700 underline-offset-4 hover:underline focus:outline-none focus:ring-4 focus:ring-ds-primary/10"
               >
                 Choose {max > 1 ? 'photos' : 'a photo'}
               </button>

@@ -123,7 +123,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
             <div className="mt-4 grid gap-1">
               {numbers.map((number, index) => (
                 <a key={number.digits} href={waHref(settings, 'general', null, index)} target="_blank" rel="noreferrer noopener" className="inline-flex min-h-10 w-fit max-w-full items-center gap-2 text-[0.875rem] font-semibold text-ds-ink hover:text-ds-primary-strong">
-                  <span className="text-[#1a8f4c]"><SocialIcon platform="whatsapp" size={17} /></span>
+                  <span className="text-ds-success"><SocialIcon platform="whatsapp" size={17} /></span>
                   {number.display}
                   <span className="truncate text-xs font-normal text-ds-ink-muted">{number.label}</span>
                 </a>
@@ -134,7 +134,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
 
         <div className="mt-10 flex flex-col gap-4 border-t border-ds-line pt-6 text-[0.8125rem] text-ds-ink-muted md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <span className="shrink-0 rounded-ds-sm bg-white p-1"><WscLogo src={settings.brand.wscLogoUrl} height={26} /></span>
+            <span className="shrink-0 rounded-ds-sm bg-ds-surface-raised p-1"><WscLogo src={settings.brand.wscLogoUrl} height={26} /></span>
             <p>WSC — We Save Children is part of Enhakkore Impact.</p>
           </div>
           <p>© {new Date().getFullYear()} {settings.brand.name}. Enquiries are confirmed by our team — they are not instant bookings.</p>

@@ -48,13 +48,13 @@ export default function MyEnquiries() {
       {items.map((row) => {
         const closed = ['CANCELLED', 'DECLINED', 'UNSUCCESSFUL', 'CLOSED', 'SPAM'].includes(row.status);
         return (
-          <li key={row.reference} id={row.reference} className="scroll-mt-24 rounded-xl border border-line bg-white p-4 text-sm target:ring-2 target:ring-clay-400">
+          <li key={row.reference} id={row.reference} className="scroll-mt-24 rounded-xl border border-line bg-ds-surface-raised p-4 text-sm target:ring-2 target:ring-ds-primary">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{ENQUIRY_TYPE_LABELS[row.type] ?? row.type} · <span className="font-mono">{row.reference}</span></span>
+                <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-ds-primary-strong">{ENQUIRY_TYPE_LABELS[row.type] ?? row.type} · <span className="font-mono">{row.reference}</span></span>
                 <span className="font-semibold text-ink">{row.subjectTitle ?? 'Enquiry'}</span>
               </span>
-              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.status === 'CONFIRMED' ? 'bg-safari-50 text-safari-700' : closed ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
+              <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${row.status === 'CONFIRMED' ? 'bg-ds-success-soft text-safari-700' : closed ? 'bg-danger-soft text-danger' : 'bg-ds-primary-soft text-warning'}`}>
                 {enquiryStatusLabel(row.type, row.status)}
               </span>
             </div>
@@ -73,7 +73,7 @@ export default function MyEnquiries() {
       <p className="text-sm"><Link href="/account/requests" className="font-semibold text-acacia-700">‹ My booking requests</Link> · <Link href="/account/reservations" className="font-semibold text-acacia-700">My reservations</Link></p>
       <h1 className="mt-1 font-display text-3xl text-acacia-700">Request details</h1>
       <p className="mt-2 text-sm text-ink-muted">A request is not a booking until it shows “Confirmed” — only the Enhakkore team can confirm, after the hotel, restaurant or venue accepts.</p>
-      {message && <p role="status" className="mt-4 rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+      {message && <p role="status" className="mt-4 rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
       {rows === null ? (
         <p className="mt-4 text-ink-muted">Loading…</p>
       ) : rows.length === 0 ? (

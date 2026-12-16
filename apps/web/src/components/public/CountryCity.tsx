@@ -103,7 +103,7 @@ export function CountryCity({
             onChange={(_value, option) => onChange({ country, city: option?.label ?? '' })}
           />
         ) : (
-          <input disabled className="h-12 w-full rounded-xl border border-line bg-sand px-3 text-sm text-ink-faint" placeholder="Choose the country first" aria-label="City" />
+          <input disabled className="h-12 w-full rounded-xl border border-line bg-ds-surface-sunken px-3 text-sm text-ink-faint" placeholder="Choose the country first" aria-label="City" />
         )}
       </Field>
     </div>

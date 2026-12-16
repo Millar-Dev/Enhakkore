@@ -13,7 +13,7 @@ export async function AuthShell({ children, wide = false }: { children: ReactNod
   const { settings } = await getSite();
   const background = settings.pages?.signInBackgroundImage || '';
   return (
-    <div className="relative isolate min-h-[100svh] overflow-hidden bg-black">
+    <div className="relative isolate min-h-[100svh] overflow-hidden bg-ds-ground">
       <div aria-hidden className="absolute inset-0 -z-10 scale-105 blur-[3px]">
         {background ? (
           <Image src={background} alt="" fill priority sizes="100vw" className="object-cover" />
@@ -28,7 +28,7 @@ export async function AuthShell({ children, wide = false }: { children: ReactNod
           <Link href="/" className="inline-flex min-h-10 items-center gap-1 text-[0.8125rem] font-medium text-white/75 hover:text-white">← Back to Enhakkore</Link>
         </div>
         <main className={`my-auto w-full ${wide ? 'max-w-[40rem]' : 'max-w-[28rem]'} py-4`}>
-          <div className="rounded-[1.75rem] bg-white px-5 py-7 shadow-[0_30px_80px_rgba(0,0,0,.45)] sm:px-8 sm:py-9">{children}</div>
+          <div className="rounded-[1.75rem] bg-ds-surface-raised px-5 py-7 shadow-[0_30px_80px_rgba(0,0,0,.45)] sm:px-8 sm:py-9">{children}</div>
         </main>
         <footer className="mt-4 flex flex-col items-center gap-1 text-center">
           <span className="inline-flex items-center gap-2">

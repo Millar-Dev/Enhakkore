@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return project ? { title: project.title, description: project.summary } : { title: 'Impact' };
 }
 
-const DONATE = 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#f26b50] px-6 text-[0.9375rem] font-semibold text-[#15171f] hover:bg-[#f4826b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus';
+const DONATE = 'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#f26b50] px-6 text-[0.9375rem] font-semibold text-ds-on-accent hover:bg-[#f4826b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus';
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
@@ -35,7 +35,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
     <PublicShell>
       <div className="min-h-[70svh] bg-ds-surface text-ds-ink">
       <section className="relative isolate">
-        <div className="relative h-[52svh] min-h-[20rem] overflow-hidden bg-[#15171f] md:h-[64vh] md:max-h-[40rem]">
+        <div className="relative h-[52svh] min-h-[20rem] overflow-hidden bg-ds-ground md:h-[64vh] md:max-h-[40rem]">
           <SmartImage src={project.heroImage} alt={project.title} category="impact" priority sizes="100vw" />
           <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-black/20" />
           <div className={`${PAGE} absolute inset-x-0 top-0 pt-3`}>
@@ -114,7 +114,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
             )}
             {project.partnerName && (
               <div className="rounded-ds-lg bg-ds-surface-raised p-5 shadow-ds-1">
-                {withWsc && <span className="inline-block rounded-ds-sm bg-white p-1.5"><WscLogo src={settings.brand.wscLogoUrl} height={48} /></span>}
+                {withWsc && <span className="inline-block rounded-ds-sm bg-ds-surface-raised p-1.5"><WscLogo src={settings.brand.wscLogoUrl} height={48} /></span>}
                 <p className="mt-3 text-[0.9375rem] font-bold text-ds-ink">With {project.partnerName}</p>
                 {project.partnerNote && <p className="mt-1 text-[0.875rem] leading-relaxed text-ds-ink-muted">{project.partnerNote}</p>}
               </div>

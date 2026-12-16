@@ -45,7 +45,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES}>
       {/* The account shell is not dark-ready yet (legacy cream ground), so this content keeps the light token set. */}
-      <div data-theme="light" className="text-ds-ink">
+      <div className="text-ds-ink">
       {data === undefined ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]" aria-busy="true" aria-label="Loading">
           <div className="space-y-4"><Skeleton className="h-3 w-40" rounded="sm" /><Skeleton className="h-8 w-3/4" rounded="sm" /><Skeleton className="h-12 w-full" /><Skeleton className="h-32 w-full" rounded="lg" /></div>
@@ -73,7 +73,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
                   <li key={step} aria-current={current ? 'step' : undefined} className="min-w-0">
                     <span className={cx('block h-1.5 rounded-full', reached ? 'bg-ds-primary' : 'bg-ds-surface-sunken')} aria-hidden />
                     <span className={cx('mt-2 flex items-start gap-1.5 text-[0.75rem] font-semibold leading-snug', reached ? 'text-ds-ink' : 'text-ds-ink-muted')}>
-                      {reached ? <DsIcon.check size={14} strokeWidth={2.6} className="mt-px text-ds-primary" /> : <span className="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border-2 border-ds-line-strong" aria-hidden />}
+                      {reached ? <DsIcon.check size={14} strokeWidth={2.6} className="mt-px text-ds-primary-strong" /> : <span className="mt-0.5 inline-block h-3 w-3 shrink-0 rounded-full border-2 border-ds-line-strong" aria-hidden />}
                       <span className="min-w-0">{APPLICATION_STATUS_LABELS[step]}<span className="sr-only">{reached ? ' — reached' : ' — not yet'}</span></span>
                     </span>
                   </li>

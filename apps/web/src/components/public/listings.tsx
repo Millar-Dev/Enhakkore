@@ -135,10 +135,10 @@ export function TripPackageCard({ trip }: { trip: TripListing }) {
   const last = trip.departures[trip.departures.length - 1];
   const dates = next ? tripDates(next.startDate, next.endDate) : last ? tripDates(last.startDate, last.endDate) : null;
   return (
-    <Link href={`/travel/${trip.slug}`} className="card-lift group block overflow-hidden rounded-2xl border border-line bg-white shadow-[0_10px_30px_-18px_rgba(7,9,15,0.5)]">
-      <div className="relative aspect-[16/9] overflow-hidden bg-acacia-700">
+    <Link href={`/travel/${trip.slug}`} className="card-lift group block overflow-hidden rounded-2xl border border-line bg-ds-surface-raised shadow-[0_10px_30px_-18px_rgba(7,9,15,0.5)]">
+      <div className="relative aspect-[16/9] overflow-hidden bg-ds-ground">
         <SmartImage src={trip.heroImage} alt="" fill sizes="(max-width:768px) 100vw, (max-width:1280px) 50vw, 33vw" className="object-cover transition-transform duration-700 group-hover:scale-[1.04]" />
-        <span className="absolute left-3 top-3 rounded-full bg-[#111521] px-2.5 py-1 text-[0.6875rem] font-bold text-clay-400">{trip.isPast ? 'Completed trip' : 'Group trip'}</span>
+        <span className="absolute left-3 top-3 rounded-full bg-ds-ground px-2.5 py-1 text-[0.6875rem] font-bold text-ds-primary-strong">{trip.isPast ? 'Completed trip' : 'Group trip'}</span>
       </div>
       <div className="p-4">
         <h3 className="text-[1.25rem] font-bold leading-tight text-acacia-700">{trip.title}</h3>
@@ -148,7 +148,7 @@ export function TripPackageCard({ trip }: { trip: TripListing }) {
           {next && <li className="flex gap-2"><span aria-hidden>👥</span>{next.seatsLeft} place{next.seatsLeft === 1 ? '' : 's'} left</li>}
           {!trip.isPast && <li className="flex gap-2 text-base font-bold text-ink"><span aria-hidden>💳</span>{formatMoney({ amount: next?.price ?? trip.basePrice, currency: trip.currency })}<span className="self-end text-xs font-normal text-ink-muted">/ person</span></li>}
         </ul>
-        <span className={`mt-4 flex h-12 items-center justify-center rounded-full text-sm font-bold ${trip.isPast ? 'border border-line text-acacia-700' : 'bg-clay-400 text-acacia-700'}`}>{trip.isPast ? 'See the trip' : 'View package →'}</span>
+        <span className={`mt-4 flex h-12 items-center justify-center rounded-full text-sm font-bold ${trip.isPast ? 'border border-line text-acacia-700' : 'bg-ds-primary text-ds-primary-ink'}`}>{trip.isPast ? 'See the trip' : 'View package →'}</span>
       </div>
     </Link>
   );

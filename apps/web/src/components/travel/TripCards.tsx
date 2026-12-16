@@ -55,7 +55,7 @@ export function TripFeatureCard({ trip, priority }: { trip: TripCardData; priori
             {price ? (
               <span><span className="block text-[0.6875rem] uppercase tracking-[0.12em] text-white/75">From, per person</span><span className="text-[1.25rem] font-bold">{price}</span></span>
             ) : <span className="text-[0.875rem] text-white/85">This journey has taken place</span>}
-            <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white px-5 text-[0.875rem] font-semibold text-[#15171f] transition-transform group-hover:translate-x-0.5">
+            <span className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-ds-surface-raised px-5 text-[0.875rem] font-semibold text-ds-ink transition-transform group-hover:translate-x-0.5">
               {trip.isPast ? 'See the trip' : 'View journey'} <DsIcon.arrowRight size={16} />
             </span>
           </span>

@@ -9,8 +9,8 @@ export function StoryForm() {
   const { status } = useSession();
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  if (status !== 'authenticated') return <Link href="/signin?next=/stories/new" className="inline-flex h-12 items-center rounded-full bg-acacia-600 px-6 font-bold text-white">Sign in to share a story</Link>;
-  if (done) return <p className="rounded-xl bg-safari-50 p-5 text-acacia-700">{done}</p>;
+  if (status !== 'authenticated') return <Link href="/signin?next=/stories/new" className="inline-flex h-12 items-center rounded-full bg-ds-primary px-6 font-bold text-ds-primary-ink">Sign in to share a story</Link>;
+  if (done) return <p className="rounded-xl bg-ds-success-soft p-5 text-acacia-700">{done}</p>;
   return (
     <form
       className="grid gap-4"
@@ -37,7 +37,7 @@ export function StoryForm() {
         <label className="grid gap-1 text-sm font-semibold text-ink-soft">Country code (optional, e.g. TZ)<input name="country" maxLength={2} className="field" /></label>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
-      <button className="h-12 w-fit rounded-full bg-acacia-600 px-8 font-bold text-white">Send for review</button>
+      <button className="h-12 w-fit rounded-full bg-ds-primary px-8 font-bold text-ds-primary-ink">Send for review</button>
     </form>
   );
 }

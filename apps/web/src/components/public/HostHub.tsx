@@ -56,8 +56,8 @@ export function HostHub() {
         { n: '2', t: 'We verify you', b: 'The team confirms your identity by phone, video call or in person. We never store ID numbers or document images on the website.' },
         { n: '3', t: 'Submit experiences', b: 'Every experience is still reviewed before it is published. Paid or large ones get enhanced review.' },
       ].map((step) => (
-        <div key={step.n} className="rounded-2xl border border-line bg-white p-5">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-clay-400 font-bold text-acacia-700">{step.n}</span>
+        <div key={step.n} className="rounded-2xl border border-line bg-ds-surface-raised p-5">
+          <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink">{step.n}</span>
           <p className="mt-3 font-bold text-ink">{step.t}</p>
           <p className="mt-1 text-sm text-ink-muted">{step.b}</p>
         </div>
@@ -69,7 +69,7 @@ export function HostHub() {
     return (
       <div className="grid gap-6">
         {intro}
-        <p className="rounded-2xl border border-line bg-white p-5 text-sm text-ink-soft">
+        <p className="rounded-2xl border border-line bg-ds-surface-raised p-5 text-sm text-ink-soft">
           <Link href="/signin?next=/experiences/host" className="font-semibold text-acacia-700 underline">Sign in</Link> or <Link href="/join?next=/experiences/host" className="font-semibold text-acacia-700 underline">create a free account</Link> to apply as an organiser.
         </p>
       </div>
@@ -86,19 +86,19 @@ export function HostHub() {
       {!approved && intro}
 
       {application && (
-        <section className="rounded-2xl border border-line bg-white p-5">
+        <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-bold text-ink">Your organiser application</h2>
-            <span className="rounded-full bg-sand px-3 py-1 text-xs font-bold text-acacia-700">{ORGANISER_APPLICATION_LABELS[application.status]}</span>
+            <span className="rounded-full bg-ds-surface-sunken px-3 py-1 text-xs font-bold text-acacia-700">{ORGANISER_APPLICATION_LABELS[application.status]}</span>
           </div>
           {['SUBMITTED', 'UNDER_REVIEW', 'APPROVED'].includes(application.status) && (
             <ol className="mt-4 flex gap-2" aria-label="Progress">
               {STEPS.map((label, index) => (
-                <li key={label} className={`flex-1 rounded-full py-1 text-center text-xs font-semibold ${index <= stepIndex ? 'bg-acacia-700 text-white' : 'bg-sand text-ink-muted'}`}>{label}</li>
+                <li key={label} className={`flex-1 rounded-full py-1 text-center text-xs font-semibold ${index <= stepIndex ? 'bg-ds-primary text-ds-primary-ink' : 'bg-ds-surface-sunken text-ink-muted'}`}>{label}</li>
               ))}
             </ol>
           )}
-          {application.reviewNotes && ['MORE_INFO', 'REJECTED', 'SUSPENDED'].includes(application.status) && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-sm text-ink-soft"><strong>From the team:</strong> {application.reviewNotes}</p>}
+          {application.reviewNotes && ['MORE_INFO', 'REJECTED', 'SUSPENDED'].includes(application.status) && <p className="mt-3 rounded-xl bg-ds-primary-soft p-3 text-sm text-ink-soft"><strong>From the team:</strong> {application.reviewNotes}</p>}
           {approved && (
             <p className="mt-3 text-sm text-ink-soft">
               Approved for: <strong>{application.approvedCategories.map((key) => EXPERIENCE_SECTION_NAMES[key as keyof typeof EXPERIENCE_SECTION_NAMES] ?? key).join(', ')}</strong>.
@@ -118,7 +118,7 @@ export function HostHub() {
             <h2 className="text-xl font-bold text-ink">Organiser dashboard</h2>
             <p className="text-sm text-ink-muted">{approved ? 'Your submissions and published experiences.' : 'Anyone can submit an activity for review; approved organisers get their submissions reviewed faster and can run paid or larger experiences.'}</p>
           </div>
-          <Link href="/experiences/publish" className="inline-flex h-12 items-center rounded-full bg-acacia-600 px-6 text-sm font-bold text-white">＋ Create an experience</Link>
+          <Link href="/experiences/publish" className="inline-flex h-12 items-center rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink">＋ Create an experience</Link>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
@@ -127,7 +127,7 @@ export function HostHub() {
             { label: 'Registrations', value: hosted.reduce((sum, row) => sum + row.participants.filter((p) => p.status === 'APPROVED').length, 0) },
             { label: 'Checked in', value: hosted.reduce((sum, row) => sum + row.checkedIn, 0) },
           ].map((stat) => (
-            <div key={stat.label} className="rounded-2xl border border-line bg-white p-4">
+            <div key={stat.label} className="rounded-2xl border border-line bg-ds-surface-raised p-4">
               <p className="text-2xl font-bold text-acacia-700">{stat.value}</p>
               <p className="text-xs text-ink-muted">{stat.label}</p>
             </div>
@@ -144,15 +144,15 @@ export function HostHub() {
             {hosted.map((row) => {
               const pending = row.participants.filter((p) => p.status === 'PENDING').length;
               return (
-                <li key={row.id} className="rounded-xl border border-line bg-white p-4">
+                <li key={row.id} className="rounded-xl border border-line bg-ds-surface-raised p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <Link href={`/activities/${row.slug}`} className="font-semibold text-ink hover:underline">{row.title}</Link>
                       <p className="text-xs text-ink-muted">{row.startsAt ? new Date(row.startsAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'No date'} · {row.spotsTaken}{row.capacity ? `/${row.capacity}` : ''} going{pending ? ` · ${pending} waiting for you` : ''} · entry: {row.verification === 'NONE' ? 'open' : row.verification === 'QR' ? 'QR pass' : 'manual check-in'} · chat {row.chatEnabled ? 'on' : 'off'}</p>
                     </div>
-                    <span className="rounded-full bg-sand px-2.5 py-0.5 text-xs font-bold text-acacia-700">{STATUS_LABELS[row.status] ?? row.status}</span>
+                    <span className="rounded-full bg-ds-surface-sunken px-2.5 py-0.5 text-xs font-bold text-acacia-700">{STATUS_LABELS[row.status] ?? row.status}</span>
                   </div>
-                  {row.reviewNotes && <p className="mt-2 rounded-lg bg-[#fbf6ec] p-2 text-xs text-ink-soft"><strong>From the team:</strong> {row.reviewNotes}</p>}
+                  {row.reviewNotes && <p className="mt-2 rounded-lg bg-ds-primary-soft p-2 text-xs text-ink-soft"><strong>From the team:</strong> {row.reviewNotes}</p>}
                   <div className="mt-2 flex flex-wrap gap-3 text-xs font-semibold">
                     <Link href="/account/hosting" className="text-acacia-700">Manage attendees</Link>
                     {row.chatEnabled && <Link href={`/account/chats/open?type=ACTIVITY&id=${row.id}`} className="text-acacia-700">Open chat</Link>}
@@ -191,7 +191,7 @@ function ApplicationForm({ current, email, onDone }: { current: Application | nu
 
   return (
     <form
-      className="grid gap-4 rounded-2xl border border-line bg-white p-5"
+      className="grid gap-4 rounded-2xl border border-line bg-ds-surface-raised p-5"
       onSubmit={async (event) => {
         event.preventDefault();
         if (busy) return;
@@ -230,15 +230,15 @@ function ApplicationForm({ current, email, onDone }: { current: Application | nu
       <label className="flex items-center gap-2 text-sm text-ink-soft"><input type="checkbox" checked={form.hasExperience} onChange={(e) => set('hasExperience', e.target.checked)} /> I have organised events or activities before</label>
       <label className="grid gap-1 text-sm font-semibold text-ink-soft">Tell us about it<textarea required minLength={30} maxLength={4000} rows={4} value={form.description} onChange={(e) => set('description', e.target.value)} className="field" placeholder="What you would like to run, for whom, how often, and anything you have done before." /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink-soft">Links (optional)<input value={form.links} onChange={(e) => set('links', e.target.value)} className="field" placeholder="Instagram, website, past events" /></label>
-      <div className="rounded-xl bg-sand p-3 text-sm text-ink-soft">
+      <div className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">
         <p><strong>Identity check.</strong> The team will contact you to confirm your identity — usually a short call or video call where you show an ID. We record only that the check was done and how, never your ID number or a copy of the document.</p>
       </div>
       <label className="flex items-start gap-2 text-sm text-ink-soft">
         <input type="checkbox" required checked={form.agreedRules} onChange={(e) => set('agreedRules', e.target.checked)} className="mt-1" />
         <span>I agree to the <Link href="/legal/community" className="font-semibold text-acacia-700 underline">community guidelines</Link> and the organiser rules: honest listings, public meeting places, the safety of participants first, and no payments collected outside what the team approves.</span>
       </label>
-      {error && <p role="alert" className="text-sm text-[#b42318]">{error}</p>}
-      <button disabled={busy} className="h-12 w-fit rounded-full bg-acacia-600 px-8 font-bold text-white disabled:opacity-50">{busy ? 'Sending…' : current ? 'Send update' : 'Send application'}</button>
+      {error && <p role="alert" className="text-sm text-ds-danger">{error}</p>}
+      <button disabled={busy} className="h-12 w-fit rounded-full bg-ds-primary px-8 font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Sending…' : current ? 'Send update' : 'Send application'}</button>
     </form>
   );
 }

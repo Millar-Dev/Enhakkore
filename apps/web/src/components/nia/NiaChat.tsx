@@ -206,32 +206,32 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
           <p className={`mt-3 font-semibold ${dark ? 'text-white' : ''}`}>Hello, I’m Nia. What are you looking for?</p>
           {!signedIn && <p className={`mt-1 text-xs ${dark ? 'text-white/60' : 'text-ink-muted'}`}>You can ask without signing in. Sign in to keep your history and ask about your own bookings.</p>}
           <div className="mt-3 flex flex-wrap justify-center gap-2">
-            {SUGGESTIONS.slice(0, panel ? 3 : 5).map((s) => <button key={s} type="button" onClick={() => ask(s)} className={`min-h-10 max-w-full whitespace-normal rounded-full px-3 py-2 text-left text-sm ${dark ? 'border border-[#d4b07a]/40 text-white hover:bg-white/10' : 'chip h-auto'}`}>{s}</button>)}
+            {SUGGESTIONS.slice(0, panel ? 3 : 5).map((s) => <button key={s} type="button" onClick={() => ask(s)} className={`min-h-10 max-w-full whitespace-normal rounded-full px-3 py-2 text-left text-sm ${dark ? 'border border-ds-primary/40 text-white hover:bg-white/10' : 'chip h-auto'}`}>{s}</button>)}
           </div>
         </div>
       )}
       {turns.map((turn, index) => (
         <div key={index} className={turn.role === 'USER' ? 'flex justify-end' : ''}>
           {turn.role === 'USER' ? (
-            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-acacia-700 text-white'}`}>{turn.content}</p>
+            <p className={`max-w-[85%] break-words rounded-2xl px-4 py-2 ${dark ? 'bg-ds-primary text-ds-primary-ink' : 'bg-ds-ground text-white'}`}>{turn.content}</p>
           ) : (
             <div className="max-w-full">
               <div className="flex gap-2">
                 <NiaOrb size={28} />
-                <p className={`min-w-0 whitespace-pre-line break-words rounded-2xl px-4 py-2 ${dark ? 'bg-white/10 text-white' : 'bg-sand text-ink'}`}>{turn.content}</p>
+                <p className={`min-w-0 whitespace-pre-line break-words rounded-2xl px-4 py-2 ${dark ? 'bg-white/10 text-white' : 'bg-ds-surface-sunken text-ink'}`}>{turn.content}</p>
               </div>
               {turn.guide && turn.guide.length > 0 && (
-                <ul className="ml-9 mt-2 grid gap-1">{turn.guide.map((g) => <li key={g.link}><Link href={g.link} onClick={onClose} className={`text-sm font-semibold underline ${dark ? 'text-[#ecd9ae]' : 'text-acacia-700'}`}>{g.title} ›</Link></li>)}</ul>
+                <ul className="ml-9 mt-2 grid gap-1">{turn.guide.map((g) => <li key={g.link}><Link href={g.link} onClick={onClose} className={`text-sm font-semibold underline ${dark ? 'text-ds-primary-strong' : 'text-acacia-700'}`}>{g.title} ›</Link></li>)}</ul>
               )}
               {turn.results && turn.results.length > 0 && (
                 <ul className={`ml-9 mt-2 grid gap-2 ${panel ? '' : 'sm:grid-cols-2'}`}>
                   {turn.results.map((r) => (
-                    <li key={`${r.type}-${r.id}`} className="overflow-hidden rounded-xl border border-line bg-white">
+                    <li key={`${r.type}-${r.id}`} className="overflow-hidden rounded-xl border border-line bg-ds-surface-raised">
                       <Link href={r.link} onClick={onClose} className="flex gap-3 p-2.5">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {r.image ? <img src={r.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#07090f] text-clay-400">★</span>}
+                        {r.image ? <img src={r.image} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" loading="lazy" /> : <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-ds-ground text-ds-primary-strong">★</span>}
                         <span className="min-w-0">
-                          <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-700">{r.type}</span>
+                          <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-ds-primary-strong">{r.type}</span>
                           <span className="block truncate text-sm font-semibold text-ink">{r.title}</span>
                           {r.subtitle && <span className="line-clamp-2 block text-xs text-ink-muted">{r.subtitle}</span>}
                         </span>
@@ -253,17 +253,17 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
 
   const composer = (
     <>
-      {listening && <p role="status" className={`mx-3 mb-1 flex items-center gap-2 text-sm ${dark ? 'text-[#ecd9ae]' : 'text-acacia-700'}`}><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#b42318]" /> Listening… speak now, then review and send.</p>}
+      {listening && <p role="status" className={`mx-3 mb-1 flex items-center gap-2 text-sm ${dark ? 'text-ds-primary-strong' : 'text-acacia-700'}`}><span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-[#b42318]" /> Listening… speak now, then review and send.</p>}
       {heard && !listening && <p className={`mx-3 mb-1 text-xs ${dark ? 'text-white/70' : 'text-ink-muted'}`}>I heard this — edit it if needed, then send.</p>}
-      {error && <p role="status" className={`mx-3 mb-2 rounded-xl p-2.5 text-sm ${dark ? 'bg-white/10 text-white' : 'bg-sand text-ink-soft'}`}>{error}</p>}
+      {error && <p role="status" className={`mx-3 mb-2 rounded-xl p-2.5 text-sm ${dark ? 'bg-white/10 text-white' : 'bg-ds-surface-sunken text-ink-soft'}`}>{error}</p>}
       <form onSubmit={(event) => { event.preventDefault(); void ask(text); }} className={`flex gap-2 border-t p-2.5 ${dark ? 'border-white/10' : 'border-line'}`}>
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask Nia…" aria-label="Ask Nia" className={`h-11 min-w-0 flex-1 rounded-full border px-4 outline-none ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-[#d4b07a]' : 'border-line focus:border-acacia-600'}`} />
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Ask Nia…" aria-label="Ask Nia" className={`h-11 min-w-0 flex-1 rounded-full border px-4 outline-none ${dark ? 'border-white/20 bg-white/10 text-white placeholder:text-white/50 focus:border-ds-primary' : 'border-line focus:border-ds-primary'}`} />
         {config?.voice && (listenSupported ? (
-          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${listening ? 'border-[#b42318] bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}>🎙️</button>
+          <button type="button" onClick={listen} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Speak to Nia'} className={`h-11 w-11 shrink-0 rounded-full border text-lg ${listening ? 'border-ds-danger bg-[#b42318]/20' : dark ? 'border-white/20' : 'border-line'}`}>🎙️</button>
         ) : (
           <button type="button" onClick={() => setError('Voice input is not available in this browser. Chrome, Edge and Safari support it; you can type instead.')} aria-label="Voice input unavailable" className={`h-11 w-11 shrink-0 rounded-full border text-lg opacity-50 ${dark ? 'border-white/20' : 'border-line'}`}>🎙️</button>
         ))}
-        <button disabled={busy || !text.trim()} className="h-11 shrink-0 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 disabled:opacity-50">Send</button>
+        <button disabled={busy || !text.trim()} className="h-11 shrink-0 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink disabled:opacity-50">Send</button>
       </form>
     </>
   );
@@ -274,21 +274,21 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
         <header className="flex items-center gap-2 border-b border-white/10 p-2.5 pl-3">
           <NiaOrb size={34} state={busy ? 'thinking' : speaking ? 'speaking' : listening ? 'speaking' : 'idle'} />
           <div className="min-w-0 flex-1">
-            <p className="font-bold text-white">Nia</p>
+            <p className="font-bold text-ds-primary-ink">Nia</p>
             <p className="truncate text-[0.6875rem] text-white/60">{config && !config.aiConnected ? 'Search mode · real Enhakkore listings' : 'Enhakkore assistant'}{left !== null ? ` · ${left} left today` : ''}</p>
           </div>
           <div className="relative">
             <button type="button" onClick={() => setShowMenu((v) => !v)} aria-expanded={showMenu} aria-label="Nia options" className="h-10 w-10 rounded-full text-lg text-white hover:bg-white/10">⋯</button>
             {showMenu && (
-              <div className="absolute right-0 top-11 z-10 w-56 rounded-xl bg-white p-1.5 text-sm text-ink shadow-xl">
-                <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { setCurrent(null); setTurns([]); setShowMenu(false); setShowHistory(false); }}>New conversation</button>
-                {signedIn && <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { setShowHistory((v) => !v); setShowMenu(false); }}>History</button>}
-                {config?.voice && voiceSupported && <label className="flex min-h-10 items-center justify-between rounded-lg px-3 hover:bg-sand">Read replies aloud<input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="h-4 w-4" /></label>}
+              <div className="absolute right-0 top-11 z-10 w-56 rounded-xl bg-ds-surface-raised p-1.5 text-sm text-ink shadow-xl">
+                <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-ds-line" onClick={() => { setCurrent(null); setTurns([]); setShowMenu(false); setShowHistory(false); }}>New conversation</button>
+                {signedIn && <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-ds-line" onClick={() => { setShowHistory((v) => !v); setShowMenu(false); }}>History</button>}
+                {config?.voice && voiceSupported && <label className="flex min-h-10 items-center justify-between rounded-lg px-3 hover:bg-ds-line">Read replies aloud<input type="checkbox" checked={speakReplies} onChange={(e) => setSpeakReplies(e.target.checked)} className="h-4 w-4" /></label>}
                 {onMove && <>
-                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { onMove('left'); setShowMenu(false); }}>Move Nia to the left</button>
-                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-sand" onClick={() => { onMove('reset'); setShowMenu(false); }}>Move Nia back to the right</button>
+                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-ds-line" onClick={() => { onMove('left'); setShowMenu(false); }}>Move Nia to the left</button>
+                  <button type="button" className="block min-h-10 w-full rounded-lg px-3 text-left hover:bg-ds-line" onClick={() => { onMove('reset'); setShowMenu(false); }}>Move Nia back to the right</button>
                 </>}
-                <Link href="/nia" onClick={onClose} className="block min-h-10 rounded-lg px-3 py-2.5 hover:bg-sand">Open full page</Link>
+                <Link href="/nia" onClick={onClose} className="block min-h-10 rounded-lg px-3 py-2.5 hover:bg-ds-line">Open full page</Link>
               </div>
             )}
           </div>
@@ -296,7 +296,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
         </header>
         {showHistory && signedIn ? (
           <div className="flex-1 overflow-y-auto p-3 text-white">
-            <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-white/60">History</p><button type="button" onClick={() => setShowHistory(false)} className="min-h-9 text-sm text-[#ecd9ae] underline">Back to chat</button></div>
+            <div className="flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-white/60">History</p><button type="button" onClick={() => setShowHistory(false)} className="min-h-9 text-sm text-ds-primary-strong underline">Back to chat</button></div>
             {!config?.history ? <p className="mt-2 text-white/70">History saving is off.</p> : conversations.length === 0 ? <p className="mt-2 text-white/70">No saved conversations.</p> : (
               <ul className="mt-2 grid gap-1">
                 {conversations.map((c) => (
@@ -326,12 +326,12 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
     <div className={`shell grid max-w-5xl gap-6 py-6 md:py-10 ${signedIn ? 'md:grid-cols-[16rem_1fr]' : ''}`}>
       {signedIn && (
       <aside className={`${showHistory ? 'block' : 'hidden'} md:block`}>
-        <button type="button" onClick={() => { setCurrent(null); setTurns([]); setShowHistory(false); }} className="h-11 w-full rounded-full bg-[#07090f] text-sm font-bold text-white">+ New conversation</button>
+        <button type="button" onClick={() => { setCurrent(null); setTurns([]); setShowHistory(false); }} className="h-11 w-full rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">+ New conversation</button>
         <p className="mt-4 text-xs font-bold uppercase tracking-wider text-ink-muted">History</p>
         {!config?.history ? <p className="mt-2 text-sm text-ink-muted">History saving is off.</p> : conversations.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No saved conversations.</p> : (
           <ul className="mt-2 grid gap-1">
             {conversations.map((c) => (
-              <li key={c.id} className={`group flex items-center gap-1 rounded-lg ${current === c.id ? 'bg-sand' : ''}`}>
+              <li key={c.id} className={`group flex items-center gap-1 rounded-lg ${current === c.id ? 'bg-ds-surface-sunken' : ''}`}>
                 <button type="button" onClick={() => openConversation(c.id)} className="min-h-10 min-w-0 flex-1 truncate px-2 text-left text-sm">{c.title}</button>
                 <button type="button" onClick={() => rename(c.id)} className="h-9 px-1 text-xs text-ink-muted" aria-label={`Rename ${c.title}`}>✎</button>
                 <button type="button" onClick={() => remove(c.id)} className="h-9 px-1 text-xs text-danger" aria-label={`Delete ${c.title}`}>✕</button>
@@ -347,7 +347,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
       </aside>
       )}
 
-      <section className="flex min-h-[70svh] flex-col rounded-2xl border border-line bg-white">
+      <section className="flex min-h-[70svh] flex-col rounded-2xl border border-line bg-ds-surface-raised">
         <header className="flex items-center gap-3 border-b border-line p-4">
           <NiaOrb size={44} state={busy ? 'thinking' : speaking ? 'speaking' : 'idle'} />
           <div className="min-w-0 flex-1">
@@ -356,7 +356,7 @@ export function NiaChat({ variant = 'page', onClose, onMove }: { variant?: 'page
           </div>
           {signedIn && <button type="button" onClick={() => setShowHistory((v) => !v)} className="h-10 rounded-full border border-line px-3 text-sm font-semibold md:hidden">History</button>}
         </header>
-        {config && !config.aiConnected && <p className="m-4 rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">Nia is in search mode: she finds real Enhakkore listings and your own records, and answers simple questions. Full conversation needs the AI service to be connected by the Enhakkore team.</p>}
+        {config && !config.aiConnected && <p className="m-4 rounded-xl bg-ds-primary-soft p-3 text-xs text-ink-soft">Nia is in search mode: she finds real Enhakkore listings and your own records, and answers simple questions. Full conversation needs the AI service to be connected by the Enhakkore team.</p>}
         {messages}
         {composer}
         <p className="px-4 pb-3 text-[0.6875rem] text-ink-faint">Nia can make mistakes. Prices, availability and bookings are confirmed by Enhakkore, not by Nia. She cannot see other members’ private information.</p>

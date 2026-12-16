@@ -28,10 +28,10 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
         intro="Pickup basketball, morning runs, FC nights, hikes and more — organised by the community and by Enhakkore. Every activity is reviewed before it is published."
       >
         <div className="flex flex-wrap gap-3">
-          <Link href="/activities/host" className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 font-bold text-acacia-700 shadow-sm hover:bg-clay-500 hover:text-white">
+          <Link href="/activities/host" className="inline-flex h-12 items-center rounded-full bg-ds-primary px-6 font-bold text-ds-primary-ink shadow-sm hover:bg-ds-primary-hover hover:text-ds-primary-ink">
             Host an activity
           </Link>
-          <Link href="/experiences/communities" className="inline-flex h-12 items-center rounded-full border border-acacia-600/30 bg-white px-6 font-semibold text-acacia-600">
+          <Link href="/experiences/communities" className="inline-flex h-12 items-center rounded-full border border-ds-primary/30 bg-ds-surface-raised px-6 font-semibold text-ds-primary-strong">
             Find your people
           </Link>
         </div>
@@ -70,10 +70,10 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
               body="Activities appear once they have been reviewed. Be the first: host one in your city, and we will help you get people together."
               action={
                 <>
-                  <Link href="/activities/host" className="inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">
+                  <Link href="/activities/host" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">
                     Host an activity
                   </Link>
-                  <a href={waHref(settings, 'general')} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">
+                  <a href={waHref(settings, 'general')} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">
                     Ask us on WhatsApp
                   </a>
                 </>

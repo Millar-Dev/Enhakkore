@@ -21,10 +21,10 @@ interface Detail {
 const when = (value: string | null) => (value ? new Date(value).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : '—');
 const who = (p: Person) => (p.username ? `@${p.username}` : p.name);
 const ACTIONS: Record<string, { action: string; label: string; tone: string; confirm?: string }[]> = {
-  DRAFT: [{ action: 'publish', label: 'Publish', tone: 'bg-clay-400 text-acacia-700' }, { action: 'cancel', label: 'Delete draft', tone: 'border border-line', confirm: 'Cancel this draft?' }],
+  DRAFT: [{ action: 'publish', label: 'Publish', tone: 'bg-ds-primary text-ds-primary-ink' }, { action: 'cancel', label: 'Delete draft', tone: 'border border-line', confirm: 'Cancel this draft?' }],
   PUBLISHED: [{ action: 'pause', label: 'Pause', tone: 'border border-line' }, { action: 'complete', label: 'Mark completed', tone: 'border border-line', confirm: 'Mark it as completed? Registration closes.' }, { action: 'unpublish', label: 'Unpublish', tone: 'border border-line' }, { action: 'cancel', label: 'Cancel activity', tone: 'border border-danger text-danger', confirm: 'Cancel the whole activity? Everyone registered is told and passes stop working.' }],
   FULL: [{ action: 'pause', label: 'Pause', tone: 'border border-line' }, { action: 'complete', label: 'Mark completed', tone: 'border border-line' }, { action: 'cancel', label: 'Cancel activity', tone: 'border border-danger text-danger', confirm: 'Cancel the whole activity? Everyone registered is told.' }],
-  PAUSED: [{ action: 'resume', label: 'Resume', tone: 'bg-clay-400 text-acacia-700' }, { action: 'cancel', label: 'Cancel activity', tone: 'border border-danger text-danger', confirm: 'Cancel the whole activity? Everyone registered is told.' }],
+  PAUSED: [{ action: 'resume', label: 'Resume', tone: 'bg-ds-primary text-ds-primary-ink' }, { action: 'cancel', label: 'Cancel activity', tone: 'border border-danger text-danger', confirm: 'Cancel the whole activity? Everyone registered is told.' }],
   PENDING_REVIEW: [{ action: 'cancel', label: 'Withdraw', tone: 'border border-line', confirm: 'Withdraw it from review?' }],
 };
 
@@ -73,11 +73,11 @@ export default function ManageActivityPage() {
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={a.title}>
       <p className="-mt-2 mb-3 text-sm"><Link href="/account/host" className="font-semibold text-acacia-700">‹ Host & organise</Link></p>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-full bg-[#07090f] px-3 py-1 text-xs font-bold text-white">{STATUS_LABELS[a.status] ?? a.status}</span>
+        <span className="rounded-full bg-ds-primary px-3 py-1 text-xs font-bold text-ds-primary-ink">{STATUS_LABELS[a.status] ?? a.status}</span>
         <span className="text-sm text-ink-muted">{a.scheduleType === 'ONE_TIME' ? when(a.startsAt) : a.recurrence ?? a.scheduleType.toLowerCase()} · {a.spotsTaken}{a.capacity ? ` / ${a.capacity}` : ''} participants</span>
       </div>
-      {a.reviewNotes && ['PENDING_REVIEW', 'REJECTED'].includes(a.status) && <p className="mt-2 rounded-xl bg-[#fbf6ec] p-3 text-sm">{a.reviewNotes}</p>}
-      {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm">{message}</p>}
+      {a.reviewNotes && ['PENDING_REVIEW', 'REJECTED'].includes(a.status) && <p className="mt-2 rounded-xl bg-ds-primary-soft p-3 text-sm">{a.reviewNotes}</p>}
+      {message && <p role="status" className="mt-3 rounded-xl bg-ds-surface-sunken p-3 text-sm">{message}</p>}
 
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {[
@@ -88,7 +88,7 @@ export default function ManageActivityPage() {
           ['🗓️', 'Schedule', () => setTab('SESSIONS')],
           ['⬇️', 'Export', exportCsv],
         ].map(([icon, label, onClick, href]) => {
-          const cls = 'flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-white text-xs font-semibold hover:border-clay-400';
+          const cls = 'flex min-h-[4.5rem] flex-col items-center justify-center gap-1 rounded-2xl border border-line bg-ds-surface-raised text-xs font-semibold hover:border-ds-primary';
           return href ? <Link key={label as string} href={href as string} className={cls}><span className="text-xl" aria-hidden>{icon as string}</span>{label as string}</Link> : <button key={label as string} type="button" onClick={onClick as () => void} className={cls}><span className="text-xl" aria-hidden>{icon as string}</span>{label as string}</button>;
         })}
       </div>
@@ -101,7 +101,7 @@ export default function ManageActivityPage() {
             {(ACTIONS[a.status] ?? []).map((item) => <button key={item.action} type="button" onClick={() => status(item.action, item.confirm)} className={`min-h-11 rounded-full px-5 text-sm font-bold ${item.tone}`}>{item.label}</button>)}
             {['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED', 'CANCELLED'].includes(a.status) && <Link href={`/activities/${a.slug}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">View public page</Link>}
           </div>
-          <div className="grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
+          <div className="grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4 sm:grid-cols-2">
             <label className="grid gap-1 text-sm font-semibold">
               When someone taps Join
               <Select value={a.joinMode ?? 'INSTANT'} onChange={(event) => void run(() => api.patch(`/host/activities/${id}`, { joinMode: event.target.value }), event.target.value === 'INSTANT' ? 'Saved. People who tap Join are in at once.' : 'Saved. You will approve each person.')} className="field">
@@ -115,7 +115,7 @@ export default function ManageActivityPage() {
           </div>
           {editing && (
             <form
-              className="grid gap-3 rounded-2xl border border-line bg-white p-4"
+              className="grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4"
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = new FormData(event.currentTarget);
@@ -131,11 +131,11 @@ export default function ManageActivityPage() {
                 <label className="grid gap-1 text-sm font-semibold">Capacity<input name="capacity" type="number" min={1} defaultValue={a.capacity ?? ''} className="field" /></label>
               </div>
               <label className="grid gap-1 text-sm font-semibold">Note to participants if the place changes (optional)<input name="notice" maxLength={500} className="field" /></label>
-              <div className="flex gap-2"><button className="min-h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Save changes</button><button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-full border border-line px-5 text-sm">Close</button></div>
+              <div className="flex gap-2"><button className="min-h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Save changes</button><button type="button" onClick={() => setEditing(false)} className="min-h-11 rounded-full border border-line px-5 text-sm">Close</button></div>
             </form>
           )}
           <form
-            className="grid gap-2 rounded-2xl border border-line bg-white p-4"
+            className="grid gap-2 rounded-2xl border border-line bg-ds-surface-raised p-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (announce.trim().length < 3) return;
@@ -148,7 +148,7 @@ export default function ManageActivityPage() {
           >
             <label className="text-sm font-semibold" htmlFor="announce">Announcement to participants</label>
             <textarea id="announce" value={announce} onChange={(e) => setAnnounce(e.target.value)} maxLength={1000} rows={2} className="field" placeholder="Meet 10 minutes early — we start on time." />
-            <button disabled={announce.trim().length < 3} className="min-h-11 justify-self-start rounded-full bg-acacia-600 px-5 text-sm font-bold text-white disabled:opacity-50">Send announcement</button>
+            <button disabled={announce.trim().length < 3} className="min-h-11 justify-self-start rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink disabled:opacity-50">Send announcement</button>
           </form>
           {waiting.length > 0 && <p className="text-sm"><button type="button" onClick={() => setTab('PEOPLE')} className="font-semibold text-acacia-700 underline">{waiting.length} {waiting.length === 1 ? 'person is' : 'people are'} waiting for your answer</button></p>}
         </div>
@@ -160,10 +160,10 @@ export default function ManageActivityPage() {
           {a.scheduleType === 'ONGOING' && data.sessions.length === 0 && <p className="text-sm text-ink-muted">Ongoing — no fixed dates. Add a date if you want people to register for a specific meeting.</p>}
           <ul className="grid gap-2">
             {data.sessions.map((s) => (
-              <li key={s.id} className={`rounded-2xl border bg-white p-3 ${s.status === 'CANCELLED' ? 'border-danger/40 opacity-70' : 'border-line'}`}>
+              <li key={s.id} className={`rounded-2xl border bg-ds-surface-raised p-3 ${s.status === 'CANCELLED' ? 'border-danger/40 opacity-70' : 'border-line'}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span><span className="block font-semibold">{when(s.startsAt)}</span><span className="text-xs text-ink-muted">{s.meetingPoint ?? a.meetingPoint ?? ''} · {s.registered.length}{s.capacity ? ` / ${s.capacity}` : ''} registered · {s.registered.filter((r) => r.attended).length} attended</span></span>
-                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#b42318] text-[#0b0d14]' : s.status === 'CHANGED' ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-sand'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
+                  <span className={`rounded-full px-2 py-0.5 text-[0.6875rem] font-bold ${s.status === 'CANCELLED' ? 'bg-[#b42318] text-ds-ink' : s.status === 'CHANGED' ? 'bg-ds-primary text-ds-primary-ink' : 'bg-ds-surface-sunken'}`}>{s.status === 'SCHEDULED' ? 'Scheduled' : s.status === 'CHANGED' ? 'Changed' : s.status === 'CANCELLED' ? 'Cancelled' : 'Completed'}</span>
                 </div>
                 {s.notice && <p className="mt-1 text-xs text-ink-muted">{s.notice}</p>}
                 {s.status !== 'CANCELLED' && new Date(s.startsAt).getTime() > Date.now() && (
@@ -173,9 +173,9 @@ export default function ManageActivityPage() {
             ))}
           </ul>
           {!['CANCELLED', 'COMPLETED'].includes(a.status) && (
-            <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-white p-3" onSubmit={(event) => { event.preventDefault(); if (!newDate) return; void run(() => api.post(`/host/activities/${id}/sessions`, { startsAt: new Date(newDate).toISOString() }), 'Date added.').then(() => setNewDate('')); }}>
+            <form className="flex flex-wrap items-end gap-2 rounded-2xl border border-line bg-ds-surface-raised p-3" onSubmit={(event) => { event.preventDefault(); if (!newDate) return; void run(() => api.post(`/host/activities/${id}/sessions`, { startsAt: new Date(newDate).toISOString() }), 'Date added.').then(() => setNewDate('')); }}>
               <label className="grid gap-1 text-sm font-semibold">Add a date<input type="datetime-local" value={newDate} onChange={(e) => setNewDate(e.target.value)} className="field" /></label>
-              <button className="min-h-11 rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Add</button>
+              <button className="min-h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Add</button>
             </form>
           )}
         </div>
@@ -188,15 +188,15 @@ export default function ManageActivityPage() {
             {data.participants.length === 0 ? <p className="mt-2 text-sm text-ink-muted">No one has asked to join yet.</p> : (
               <ul className="mt-2 grid gap-2">
                 {data.participants.map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white p-3">
+                  <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-ds-surface-raised p-3">
                     <span className="min-w-0"><span className="block font-semibold">{who(p.user)}</span><span className="text-xs text-ink-muted">{p.status.toLowerCase()}{p.checkedInAt ? ' · checked in' : p.attendedAt ? ' · attended' : ''}{p.message ? ` · “${p.message}”` : ''}</span></span>
                     {p.status === 'APPROVED' && !p.checkedInAt && p.user.id && (
                       // Confirmed attendance is what shows "Attended" on this person's recaps.
-                      <button type="button" data-testid="mark-attended" className={`min-h-10 rounded-full px-4 text-sm font-semibold ${p.attendedAt ? 'bg-[#eaf5ef] text-[#1a6340]' : 'border border-line'}`} onClick={() => run(() => api.post(`/recaps/attendance/${id}`, { userId: p.user.id, attended: !p.attendedAt }), p.attendedAt ? 'Attendance removed.' : `${who(p.user)} marked as attended.`)}>{p.attendedAt ? '✓ Attended' : 'Mark attended'}</button>
+                      <button type="button" data-testid="mark-attended" className={`min-h-10 rounded-full px-4 text-sm font-semibold ${p.attendedAt ? 'bg-ds-success-soft text-ds-success' : 'border border-line'}`} onClick={() => run(() => api.post(`/recaps/attendance/${id}`, { userId: p.user.id, attended: !p.attendedAt }), p.attendedAt ? 'Attendance removed.' : `${who(p.user)} marked as attended.`)}>{p.attendedAt ? '✓ Attended' : 'Mark attended'}</button>
                     )}
                     {(p.status === 'REQUESTED' || p.status === 'WAITLIST') && (
                       <span className="flex gap-2">
-                        <button type="button" className="min-h-10 rounded-full bg-[#217a4d] px-4 text-sm font-bold text-white" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
+                        <button type="button" className="min-h-10 rounded-full bg-ds-success px-4 text-sm font-bold text-ds-surface" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'APPROVED' }), `${who(p.user)} approved.`)}>Approve</button>
                         {p.status === 'REQUESTED' && <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'WAITLIST' }), 'Moved to the waitlist.')}>Waitlist</button>}
                         <button type="button" className="min-h-10 rounded-full border border-line px-4 text-sm" onClick={() => run(() => api.post(`/community/hosting/participants/${p.id}`, { status: 'DECLINED' }), 'Declined.')}>Decline</button>
                       </span>
@@ -210,13 +210,13 @@ export default function ManageActivityPage() {
             <section>
               <h3 className="text-sm font-bold uppercase tracking-wider text-ink-muted">Registered per date — attendance</h3>
               {data.sessions.filter((s) => s.registered.length > 0).map((s) => (
-                <div key={s.id} className="mt-2 rounded-2xl border border-line bg-white p-3">
+                <div key={s.id} className="mt-2 rounded-2xl border border-line bg-ds-surface-raised p-3">
                   <p className="text-sm font-semibold">{when(s.startsAt)}</p>
                   <ul className="mt-1 grid gap-1">
                     {s.registered.map((r) => (
                       <li key={r.id} className="flex items-center justify-between gap-2 text-sm">
                         <span>{who(r.user)}</span>
-                        {r.attended ? <span className="text-xs font-bold text-[#217a4d]">✓ Attended</span> : <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold" onClick={() => run(() => api.post(`/host/activities/${id}/attendance`, { registrationId: r.id }), `${who(r.user)} checked in.`)}>Check in</button>}
+                        {r.attended ? <span className="text-xs font-bold text-ds-success">✓ Attended</span> : <button type="button" className="min-h-9 rounded-full border border-line px-3 text-xs font-semibold" onClick={() => run(() => api.post(`/host/activities/${id}/attendance`, { registrationId: r.id }), `${who(r.user)} checked in.`)}>Check in</button>}
                       </li>
                     ))}
                   </ul>

@@ -32,7 +32,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const wa = waHref(settings, 'event', String(item.title));
   return (
     <PublicShell>
-      <section className="bg-acacia-700 text-white">
+      <section className="bg-ds-ground text-white">
         <div className="shell grid gap-8 py-10 md:py-14 lg:grid-cols-[1fr_1.2fr] lg:items-center">
           {item.poster ? (
             <div className="relative mx-auto aspect-[4/5] w-full max-w-sm overflow-hidden rounded-[1.2rem] shadow-2xl">
@@ -40,15 +40,15 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             </div>
           ) : null}
           <div className={item.poster ? '' : 'lg:col-span-2'}>
-            <p className="kicker !text-clay-400">{item.category?.icon} {item.category?.name ?? 'Event'}</p>
+            <p className="kicker !text-ds-primary-strong">{item.category?.icon} {item.category?.name ?? 'Event'}</p>
             <h1 className="display-lg mt-4">{String(item.title)}</h1>
             <p className="mt-4 text-lg text-white/85">{whenLabel(item.startsAt, zone, 'full')} <span className="text-white/60">({zoneLabel(new Date(String(item.startsAt)), zone)})</span></p>
             <p className="mt-1 text-white/70">{[item.venue as string, placeLabel(item)].filter(Boolean).join(' · ')}</p>
             <div className="mt-5 flex flex-wrap gap-2">
-              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.host === 'ENHAKKORE' ? 'bg-clay-400 text-acacia-700' : 'bg-white/15 text-white'}`}>
+              <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${item.host === 'ENHAKKORE' ? 'bg-ds-primary text-ds-primary-ink' : 'bg-white/15 text-white'}`}>
                 {item.host === 'ENHAKKORE' ? EVENT_HOST_LABELS.ENHAKKORE : `Third-party event${item.hostName ? ` · ${item.hostName}` : ''}`}
               </span>
-              {item.status === 'SOLD_OUT' && <span className="rounded-full bg-white px-3 py-1.5 text-xs font-bold text-ink">Sold out</span>}
+              {item.status === 'SOLD_OUT' && <span className="rounded-full bg-ds-surface-raised px-3 py-1.5 text-xs font-bold text-ink">Sold out</span>}
               {item.status === 'CANCELLED' && <span className="rounded-full bg-danger px-3 py-1.5 text-xs font-bold">Cancelled</span>}
               {ended && <span className="rounded-full bg-white/20 px-3 py-1.5 text-xs font-bold">This event has taken place</span>}
             </div>
@@ -73,7 +73,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           <Gallery images={(item.gallery ?? []).map((src) => ({ src }))} />
         </div>} />
         <aside id="register" className="scroll-mt-20 lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+          <div className="rounded-[1.2rem] border border-line bg-ds-surface-raised p-5 shadow-[var(--shadow-card)]">
             <p className="font-display text-2xl text-acacia-700">{ended ? 'Event' : 'Tickets'}</p>
             <div className="mt-4">
               {ended || item.status === 'CANCELLED' ? (
@@ -81,12 +81,12 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               ) : item.registrationMode === 'ENHAKKORE' && item.status === 'PUBLISHED' ? (
                 <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} />
               ) : item.registrationMode === 'EXTERNAL' && item.externalUrl ? (
-                <a href={String(item.externalUrl)} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center rounded-full bg-acacia-600 font-bold text-white">Get tickets from the organiser</a>
+                <a href={String(item.externalUrl)} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink">Get tickets from the organiser</a>
               ) : (
                 <p className="text-sm text-ink-muted">{item.status === 'SOLD_OUT' ? 'Sold out.' : 'No registration needed — or ask us for details.'}</p>
               )}
             </div>
-            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            <a href={wa} target="_blank" rel="noreferrer noopener" className="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-ds-success text-sm font-bold text-ds-surface">
               <SocialIcon platform="whatsapp" size={18} /> Ask on WhatsApp
             </a>
             <div className="mt-4"><ReportButton targetType="EVENT" targetId={item.id} /></div>
@@ -96,7 +96,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
 
       {/* Phones: register and WhatsApp always within reach. */}
       <div className="h-24 md:hidden" aria-hidden />
-      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div className="kb-hide fixed inset-x-0 bottom-0 z-40 flex gap-2 border-t border-line bg-ds-surface-raised/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         {!ended && item.status !== 'CANCELLED' && (item.registrationMode === 'ENHAKKORE' || item.externalUrl) ? (
           <EventRegisterBar
             slug={slug}
@@ -104,7 +104,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
             paid={tickets.some((ticket) => ticket.price > 0)}
           />
         ) : null}
-        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-[#217a4d] text-sm font-bold text-white">
+        <a href={wa} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-ds-success text-sm font-bold text-ds-surface">
           <SocialIcon platform="whatsapp" size={18} /> WhatsApp
         </a>
       </div>

@@ -56,14 +56,14 @@ export function ExploreBar({ tab, onTab, place, onPlace, searchLabel, onScopedSe
   const placeButton = (
     <button type="button" onClick={onPlace} aria-label={`Location: ${place}. Change`} data-testid="explore-place-button"
       className="inline-flex h-10 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-ds-line bg-ds-surface-raised pl-2.5 pr-2 text-[0.8125rem] font-semibold text-ds-ink transition-colors hover:border-ds-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus">
-      <DsIcon.location size={16} className="shrink-0 text-ds-coral-ink" />
+      <DsIcon.location size={16} className="shrink-0 text-ds-coral-ink max-[419px]:hidden" />
       <span className="truncate" data-testid="explore-place">{place}</span>
       <DsIcon.chevronDown size={15} className="shrink-0 text-ds-ink-muted" />
     </button>
   );
   const createButton = (compact: boolean) => (
     <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" aria-label="Create & host" data-testid="explore-create"
-      className={cx('inline-flex shrink-0 items-center justify-center gap-1.5 border-2 border-ds-primary font-semibold text-ds-primary transition-[background-color,color,transform] hover:bg-ds-primary hover:text-ds-primary-ink motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
+      className={cx('inline-flex shrink-0 items-center justify-center gap-1.5 border-2 border-ds-primary font-semibold text-ds-primary-strong transition-[background-color,color,transform] hover:bg-ds-primary hover:text-ds-primary-ink motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
         compact ? 'mx-1 h-9 w-9 rounded-[0.7rem] sm:w-auto sm:rounded-full sm:px-3.5' : 'h-10 rounded-full px-4 text-[0.8125rem]')}>
       <DsIcon.plus size={19} strokeWidth={2.3} />
       <span className={cx('text-[0.8125rem]', compact && 'hidden sm:inline')}>Create &amp; host</span>
@@ -154,7 +154,7 @@ export function TextTabs<T extends string>({ options, value, onChange, label, si
             className={cx('relative whitespace-nowrap tracking-[-0.01em] transition-colors duration-[var(--ds-dur-base)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus',
               even && 'flex-1 text-center',
               size === 'lg' ? 'h-12 text-[1.0625rem] font-bold' : size === 'sm' ? 'h-11 text-[0.875rem] font-semibold' : 'h-11 text-[0.9375rem] font-bold',
-              active ? (size === 'sm' ? 'text-ds-primary' : 'text-ds-ink') : 'text-ds-ink-muted hover:text-ds-ink')}>
+              active ? (size === 'sm' ? 'text-ds-primary-strong' : 'text-ds-ink') : 'text-ds-ink-muted hover:text-ds-ink')}>
             <span ref={(el) => { labels.current[i] = el; }}>{t.label}</span>
           </button>
         );

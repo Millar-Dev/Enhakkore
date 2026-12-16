@@ -61,18 +61,18 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
         <p className="font-display text-2xl text-acacia-700">Members can publish activities</p>
         <p className="mt-2 text-ink-soft">Create a free member account, then submit your activity for review.</p>
         <div className="mt-4 flex justify-center gap-2">
-          <Link href="/join?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Join Enhakkore</Link>
-          <Link href="/signin?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">Sign in</Link>
+          <Link href="/join?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Join Enhakkore</Link>
+          <Link href="/signin?next=/experiences/publish" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">Sign in</Link>
         </div>
       </div>
     );
   }
   if (result) {
     return (
-      <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
+      <div className="rounded-[1.2rem] border border-safari-100 bg-ds-success-soft p-6">
         <p className="font-display text-2xl text-acacia-700">Submitted for review</p>
         <p className="mt-2 text-ink-soft">{result.message}</p>
-        <Link href="/account/experiences" className="mt-4 inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">My published activities</Link>
+        <Link href="/account/experiences" className="mt-4 inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">My published activities</Link>
       </div>
     );
   }
@@ -162,7 +162,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       <ol className="grid grid-cols-4 gap-1" aria-label="Steps">
         {STEPS.map((label, index) => (
           <li key={label}>
-            <button type="button" onClick={() => index < step && setStep(index)} className={`w-full rounded-full px-1 py-1.5 text-[0.6875rem] font-semibold sm:text-xs ${index === step ? 'bg-acacia-700 text-white' : index < step ? 'bg-clay-400/40 text-acacia-700' : 'bg-sand text-ink-muted'}`} aria-current={index === step ? 'step' : undefined}>
+            <button type="button" onClick={() => index < step && setStep(index)} className={`w-full rounded-full px-1 py-1.5 text-[0.6875rem] font-semibold sm:text-xs ${index === step ? 'bg-ds-primary text-ds-primary-ink' : index < step ? 'bg-ds-primary/40 text-ds-primary-ink' : 'bg-ds-surface-sunken text-ink-muted'}`} aria-current={index === step ? 'step' : undefined}>
               {index + 1}. {label}
             </button>
           </li>
@@ -260,7 +260,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
           ['QR', 'Enhakkore Pass with QR code', 'Each confirmed participant gets a pass with a QR code. You scan it at the entrance with your phone. The code holds no personal details.'],
           ['MANUAL', 'Manual check-in by name and reference', 'Each confirmed participant gets a pass reference. You check names off in the scanner page.'],
         ] as const).map(([value, title, body]) => (
-          <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${verification === value ? 'border-acacia-600 bg-[#fbf6ec]' : 'border-line'}`}>
+          <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${verification === value ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>
             <input type="radio" name="verification" value={value} checked={verification === value} onChange={() => setVerification(value)} className="mt-1" />
             <span><span className="block text-sm font-semibold text-ink">{title}</span><span className="text-xs text-ink-muted">{body}</span></span>
           </label>
@@ -268,7 +268,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       </div>
 
       <div ref={(el) => { stepRefs.current[3] = el; }} className={step === 3 ? 'grid gap-4' : 'hidden'}>
-      <dl className="grid gap-1 rounded-xl bg-sand p-4 text-sm">
+      <dl className="grid gap-1 rounded-xl bg-ds-surface-sunken p-4 text-sm">
         {summary.map(([label, value]) => (
           <div key={label} className="grid grid-cols-[8rem_1fr] gap-2"><dt className="text-ink-muted">{label}</dt><dd className="text-ink [overflow-wrap:anywhere]">{value || '—'}</dd></div>
         ))}
@@ -282,7 +282,7 @@ export function PublishActivityForm({ categories }: { categories: { id: string; 
       {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
         {step > 0 && <button type="button" onClick={() => setStep(step - 1)} className="h-12 rounded-full border border-line-strong px-6 font-semibold text-ink">Back</button>}
-        <button disabled={busy || uploading} className="h-12 flex-1 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">
+        <button disabled={busy || uploading} className="h-12 flex-1 rounded-full bg-ds-primary font-bold text-ds-primary-ink disabled:opacity-50">
           {step < STEPS.length - 1 ? 'Continue' : busy ? 'Submitting…' : 'Submit for review'}
         </button>
       </div>

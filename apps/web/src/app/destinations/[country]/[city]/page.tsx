@@ -40,7 +40,7 @@ export default async function CityPage({ params }: { params: Promise<{ country: 
         </div>
       </PageHero>
       <div className="shell space-y-16 py-12">
-        {empty && <p className="rounded-xl bg-[color:var(--color-cream)] p-6 text-center text-ink-soft">Nothing is listed in {city.name} yet. <Link className="font-semibold text-acacia-600 underline" href="/activities/host">Host the first activity here</Link>.</p>}
+        {empty && <p className="rounded-xl bg-[color:var(--color-cream)] p-6 text-center text-ink-soft">Nothing is listed in {city.name} yet. <Link className="font-semibold text-ds-primary-strong underline" href="/activities/host">Host the first activity here</Link>.</p>}
         {activities.total ? <section><SectionTitle kicker="Activities" title={`In ${city.name}`} action={<Link className="chip" href={`/activities?country=${detail.code}&city=${city.slug}`}>All {activities.total}</Link>} /><CardGrid>{activities.items.map((item) => <ActivityCard key={item.id} item={item} />)}</CardGrid></section> : null}
         {events.total ? <section><SectionTitle kicker="Events" title="What’s on" /><CardGrid>{events.items.map((item) => <EventCard key={item.id} item={item} />)}</CardGrid></section> : null}
         {places.total ? <section><SectionTitle kicker="Discover" title="Places" /><CardGrid>{places.items.map((item) => <PlaceCard key={item.id} item={item} />)}</CardGrid></section> : null}

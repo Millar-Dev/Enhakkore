@@ -41,18 +41,18 @@ export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace;
   const badge = place.isDemo ? 'Demo' : place.infoSource === 'VERIFIED' ? 'Verified' : place.hiddenGem ? 'Hidden gem' : null;
   return (
     <Link href={`/experiences/places/${place.slug}`} prefetch={false} className="group block" style={width ? { width } : undefined}>
-      <div className={`relative overflow-hidden rounded-2xl bg-[#f4efe6] ${big ? 'aspect-[20/19]' : 'aspect-square'}`}>
+      <div className={`relative overflow-hidden rounded-2xl bg-ds-surface-sunken ${big ? 'aspect-[20/19]' : 'aspect-square'}`}>
         <SmartImage src={place.coverImage} alt="" category={categoryFor(place.category?.section ?? place.category?.name)} fallbackLabel={kindOf(place)} sizes={big ? '(max-width: 640px) 90vw, 40vw' : '(max-width: 640px) 44vw, (max-width: 1024px) 30vw, 240px'} className="transition duration-300 group-hover:scale-[1.03]" />
-        {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-[#0b0e16] text-white' : 'bg-white/95 text-[#0b0e16]'}`}>{badge}</span>}
+        {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-ds-primary text-ds-primary-ink' : 'bg-ds-surface-raised/95 text-ds-ink'}`}>{badge}</span>}
         {heart && <span className="absolute right-1.5 top-1.5">{heart}</span>}
       </div>
       <div className="mt-2.5 space-y-0.5 text-[0.9375rem] leading-snug">
-        <p className="truncate font-semibold text-[#0b0e16]">{kindOf(place)}{where ? ` in ${where}` : ''}</p>
-        <p className="truncate text-[#5d6474]">{place.name ?? place.title}</p>
-        <p className="flex items-center gap-1 text-[#5d6474]">
-          {place.priceRange ? <span className="text-[#0b0e16]">{place.priceRange}</span> : null}
+        <p className="truncate font-semibold text-ds-ink">{kindOf(place)}{where ? ` in ${where}` : ''}</p>
+        <p className="truncate text-ds-ink-muted">{place.name ?? place.title}</p>
+        <p className="flex items-center gap-1 text-ds-ink-muted">
+          {place.priceRange ? <span className="text-ds-ink">{place.priceRange}</span> : null}
           {place.priceRange && place.memberRating ? <span aria-hidden>·</span> : null}
-          {place.memberRating ? <span className="text-[#0b0e16]">★ {place.memberRating.rating.toFixed(2)}</span> : !place.priceRange ? <span>{place.isDemo ? 'Example listing' : place.infoSource === 'VERIFIED' ? 'Verified by Enhakkore' : 'New on Enhakkore'}</span> : null}
+          {place.memberRating ? <span className="text-ds-ink">★ {place.memberRating.rating.toFixed(2)}</span> : !place.priceRange ? <span>{place.isDemo ? 'Example listing' : place.infoSource === 'VERIFIED' ? 'Verified by Enhakkore' : 'New on Enhakkore'}</span> : null}
         </p>
       </div>
     </Link>
@@ -64,9 +64,9 @@ export function BnbRow({ title, href, children }: { title: string; href?: string
   return (
     <section className="mt-9 first:mt-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        {href ? <Link href={href} className="inline-flex min-h-11 items-center text-[1.25rem] font-semibold tracking-tight text-[#0b0e16] md:text-[1.4rem]">{title}</Link> : <h2 className="text-[1.25rem] font-semibold tracking-tight text-[#0b0e16] md:text-[1.4rem]">{title}</h2>}
+        {href ? <Link href={href} className="inline-flex min-h-11 items-center text-[1.25rem] font-semibold tracking-tight text-ds-ink md:text-[1.4rem]">{title}</Link> : <h2 className="text-[1.25rem] font-semibold tracking-tight text-ds-ink md:text-[1.4rem]">{title}</h2>}
         {href && (
-          <Link href={href} aria-label={`See all: ${title}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#f4efe6] text-[#0b0e16] hover:bg-[#e9e4da]">
+          <Link href={href} aria-label={`See all: ${title}`} className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ds-surface-sunken text-ds-ink hover:bg-ds-line">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12h14M12 5l7 7-7 7" /></svg>
           </Link>
         )}
@@ -98,7 +98,7 @@ export function BnbIcon({ name, size = 22 }: { name: string; size?: number }) {
 export function DestinationCard({ name, href, image, count }: { name: string; href: string; image: string | null; count: number }) {
   return (
     <Link href={href} prefetch={false} className="group block">
-      <div className="relative aspect-square overflow-hidden rounded-2xl bg-[#f4efe6]">
+      <div className="relative aspect-square overflow-hidden rounded-2xl bg-ds-surface-sunken">
         <SmartImage src={image} alt="" category="travel" sizes="(max-width: 640px) 44vw, 240px" className="transition duration-300 group-hover:scale-[1.03]" />
         <span className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" aria-hidden />
         <span className="absolute inset-x-3 bottom-3 text-white">

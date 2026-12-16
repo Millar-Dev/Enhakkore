@@ -22,10 +22,10 @@ export default async function HostPage() {
   const numbers = waNumbers(settings);
   return (
     <PublicShell>
-      <section className="bg-acacia-600 text-white">
+      <section className="bg-ds-primary text-ds-primary-ink">
         <div className="shell grid gap-10 py-14 md:py-24 lg:grid-cols-[1.2fr_1fr] lg:items-center">
           <div>
-            <p className="kicker !text-clay-400">Community activities</p>
+            <p className="kicker !text-ds-primary-strong">Community activities</p>
             <h1 className="display-xl mt-4">Host an activity</h1>
             <p className="mt-5 max-w-xl text-[1.0625rem] leading-relaxed text-white/80">
               Basketball on Saturday, a 5k before work, an FC tournament, a hike, a cooking night — organise it and invite others. Submitting an activity is free.
@@ -39,7 +39,7 @@ export default async function HostPage() {
                   rel="noreferrer noopener"
                   className={
                     index === 0
-                      ? 'inline-flex h-14 items-center justify-center gap-3 rounded-full bg-[#217a4d] px-7 text-[1rem] font-bold text-white shadow-lg transition hover:brightness-110'
+                      ? 'inline-flex h-14 items-center justify-center gap-3 rounded-full bg-ds-success px-7 text-[1rem] font-bold text-ds-surface shadow-lg transition hover:brightness-110'
                       : 'inline-flex h-14 items-center justify-center gap-3 rounded-full border border-white/30 px-6 font-semibold text-white hover:bg-white/10'
                   }
                 >
@@ -55,7 +55,7 @@ export default async function HostPage() {
             <ol className="mt-5 space-y-4">
               {STEPS.map(([title, body], index) => (
                 <li key={title} className="flex gap-4">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{index + 1}</span>
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">{index + 1}</span>
                   <div>
                     <p className="font-semibold">{title}</p>
                     <p className="mt-0.5 text-sm leading-relaxed text-white/70">{body}</p>
@@ -79,7 +79,7 @@ export default async function HostPage() {
               <li>Your name as organiser, and a photo if you have one</li>
             </ul>
           </div>
-          <div className="rounded-[1.1rem] border border-line bg-white p-6">
+          <div className="rounded-[1.1rem] border border-line bg-ds-surface-raised p-6">
             <p className="font-display text-2xl text-acacia-700">Safety first</p>
             <p className="mt-3 text-[0.9375rem] leading-relaxed text-ink-soft">{settings.legal.safety}</p>
           </div>

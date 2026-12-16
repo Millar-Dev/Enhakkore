@@ -111,15 +111,15 @@ export function SearchSelect({
         autoComplete="off"
       />
       {open && (
-        <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-white py-1 shadow-xl" role="listbox">
+        <ul className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-ds-surface-raised py-1 shadow-xl" role="listbox">
           {emptyLabel && (
             <li>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm text-ink-muted hover:bg-sand" onClick={() => pick({ value: '', label: '' })}>{emptyLabel}</button>
+              <button type="button" className="w-full px-3 py-2 text-left text-sm text-ink-muted hover:bg-ds-line" onClick={() => pick({ value: '', label: '' })}>{emptyLabel}</button>
             </li>
           )}
           {local.map((option) => (
             <li key={`l-${option.value}`}>
-              <button type="button" className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-sand" onClick={() => pick(option)}>
+              <button type="button" className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-ds-line" onClick={() => pick(option)}>
                 <span>{option.label}</span>
                 {option.hint && <span className="text-xs text-ink-muted">{option.hint}</span>}
               </button>
@@ -127,7 +127,7 @@ export function SearchSelect({
           ))}
           {extra.map((option) => (
             <li key={`r-${option.value}`}>
-              <button type="button" className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-sand" onClick={() => pick(option)}>
+              <button type="button" className="flex w-full justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-ds-line" onClick={() => pick(option)}>
                 <span>🌍 {option.label}</span>
                 {option.hint && <span className="text-xs text-ink-muted">{option.hint}</span>}
               </button>
@@ -135,7 +135,7 @@ export function SearchSelect({
           ))}
           {custom && !exact && (
             <li>
-              <button type="button" className="w-full px-3 py-2 text-left text-sm font-semibold hover:bg-sand" onClick={() => pick(custom)}>Use “{custom.label}”</button>
+              <button type="button" className="w-full px-3 py-2 text-left text-sm font-semibold hover:bg-ds-line" onClick={() => pick(custom)}>Use “{custom.label}”</button>
             </li>
           )}
           {local.length === 0 && extra.length === 0 && !custom && <li className="px-3 py-2 text-sm text-ink-muted">{typed.length < 2 && remote ? 'Type to search' : 'No match'}</li>}

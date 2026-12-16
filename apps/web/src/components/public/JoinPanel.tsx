@@ -53,10 +53,10 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
   if (status !== 'authenticated') {
     return (
       <div className="grid gap-3">
-        <Link href={`/signin?next=/activities/${slug}`} className="inline-flex h-12 items-center justify-center rounded-full bg-acacia-600 font-bold text-white">
+        <Link href={`/signin?next=/activities/${slug}`} className="inline-flex h-12 items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink">
           {instantFor(joinMode) ? 'Sign in to join' : 'Sign in to request to join'}
         </Link>
-        <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center justify-center rounded-full border border-line-strong bg-white text-sm font-semibold">
+        <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 items-center justify-center rounded-full border border-line-strong bg-ds-surface-raised text-sm font-semibold">
           Ask about it on WhatsApp
         </a>
       </div>
@@ -64,7 +64,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
   }
   if (viewer?.isOrganiser) {
     return (
-      <Link href="/account/hosting" className="inline-flex h-12 items-center justify-center rounded-full bg-acacia-600 font-bold text-white">
+      <Link href="/account/hosting" className="inline-flex h-12 items-center justify-center rounded-full bg-ds-primary font-bold text-ds-primary-ink">
         Manage participants
       </Link>
     );
@@ -79,7 +79,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
     <div className="grid gap-3">
       {current && <p className="rounded-xl bg-[color:var(--color-cream)] p-3 text-sm font-medium text-acacia-700">{STATUS_TEXT[current]}</p>}
       {viewer?.onlineDetails && (
-        <div className="rounded-xl border border-safari-100 bg-safari-50 p-3 text-sm">
+        <div className="rounded-xl border border-safari-100 bg-ds-success-soft p-3 text-sm">
           <p className="font-bold text-acacia-700">How to join online</p>
           <p className="mt-1 whitespace-pre-line text-ink-soft">{viewer.onlineDetails}</p>
         </div>
@@ -104,7 +104,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
                 setBusy(false);
               }
             }}
-            className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50"
+            className="h-12 rounded-full bg-ds-primary font-bold text-ds-primary-ink hover:bg-ds-primary-hover hover:text-ds-primary-ink disabled:opacity-50"
           >
             {busy ? (instant ? 'Joining…' : 'Sending…') : instant ? 'Join' : 'Request to join'}
           </button>
@@ -112,7 +112,7 @@ export function JoinPanel({ slug, open, whatsappHref, joinMode = 'INSTANT' }: { 
         </>
       )}
       {current === 'APPROVED' && chatHref && (
-        <Link href={chatHref} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#07090f] text-sm font-bold text-white">💬 Open the group chat</Link>
+        <Link href={chatHref} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">💬 Open the group chat</Link>
       )}
       {live && (
         <button

@@ -18,7 +18,7 @@ export function VolunteerSheet({ whatsappHref, label = 'Volunteer with us', vari
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Volunteer with WSC" description="Tell us how you would like to help. We reply on WhatsApp or by email." desktop="side" size="lg">
         {/* The enquiry form keeps its own (light) styling, so it sits on a light panel in either theme. */}
-        <div data-theme="light" className="rounded-ds-md bg-ds-surface-raised p-1 text-ds-ink">
+        <div className="rounded-ds-md bg-ds-surface-raised p-1 text-ds-ink">
           <EnquiryForm
             type="VOLUNTEER"
             subjectType="IMPACT"

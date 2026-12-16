@@ -99,18 +99,18 @@ export function CropUpload({
       <p className="mb-2 text-sm font-semibold text-ink-soft">{label}</p>
       <div className="flex flex-wrap items-center gap-3">
         <div
-          className={`overflow-hidden border border-line bg-sand ${round ? 'rounded-full' : 'rounded-xl'}`}
+          className={`overflow-hidden border border-line bg-ds-surface-sunken ${round ? 'rounded-full' : 'rounded-xl'}`}
           style={{ width: round ? 88 : '100%', maxWidth: round ? 88 : 420, aspectRatio: String(aspect) }}
         >
           {value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-full w-full object-cover" />
           ) : (
-            <span className="flex h-full w-full items-center justify-center text-xs text-ink-faint">No photo</span>
+            <span className="flex h-full w-full items-center justify-center text-xs text-ink-muted">No photo</span>
           )}
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => input.current?.click()} className="h-11 rounded-full border border-line bg-white px-4 text-sm font-semibold">{value ? 'Change' : 'Choose photo'}</button>
+          <button type="button" onClick={() => input.current?.click()} className="h-11 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">{value ? 'Change' : 'Choose photo'}</button>
           {value && <button type="button" onClick={() => onChange(null)} className="h-11 rounded-full px-3 text-sm font-semibold text-ink-muted">Remove</button>}
         </div>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { choose(event.target.files?.[0]); event.target.value = ''; }} />
@@ -120,11 +120,11 @@ export function CropUpload({
       {source &&
         createPortal(
           <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={`Crop ${label.toLowerCase()}`}>
-            <div className="w-full max-w-md rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+            <div className="w-full max-w-md rounded-t-2xl bg-ds-surface-raised p-5 sm:rounded-2xl">
               <p className="text-lg font-bold text-ink">Position your photo</p>
               <p className="text-sm text-ink-muted">Drag to move. Use the slider to zoom.</p>
               <div
-                className={`relative mx-auto mt-4 touch-none overflow-hidden bg-black ${round ? 'rounded-full' : 'rounded-lg'}`}
+                className={`relative mx-auto mt-4 touch-none overflow-hidden bg-ds-ground ${round ? 'rounded-full' : 'rounded-lg'}`}
                 style={{ width: FRAME_W, height: FRAME_H, maxWidth: '100%', cursor: 'grab' }}
                 onPointerDown={(event) => {
                   (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
@@ -152,7 +152,7 @@ export function CropUpload({
               </label>
               <div className="mt-5 flex justify-end gap-2">
                 <button type="button" onClick={() => setSource(null)} className="h-11 rounded-full px-5 text-sm font-semibold text-ink-muted">Cancel</button>
-                <button type="button" disabled={busy} onClick={save} className="h-11 rounded-full bg-acacia-600 px-6 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Uploading…' : 'Use photo'}</button>
+                <button type="button" disabled={busy} onClick={save} className="h-11 rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Uploading…' : 'Use photo'}</button>
               </div>
             </div>
           </div>,

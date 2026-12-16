@@ -25,7 +25,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           {list.items.length ? (
             <CardGrid>{list.items.map((item) => <EventCard key={item.id} item={item} />)}</CardGrid>
           ) : (
-            <Empty title="No events listed here yet" body="Follow us on Instagram and TikTok to hear about the next one first." action={<a href={waHref(settings, 'general')} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-acacia-600 px-5 text-sm font-bold text-white">Message us</a>} />
+            <Empty title="No events listed here yet" body="Follow us on Instagram and TikTok to hear about the next one first." action={<a href={waHref(settings, 'general')} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Message us</a>} />
           )}
         </div>
         <Pager base="/events" page={list.page} totalPages={list.totalPages} params={params} />

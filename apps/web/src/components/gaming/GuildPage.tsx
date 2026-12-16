@@ -210,7 +210,7 @@ export function GuildPage({ slug }: { slug: string }) {
           <GuildLogo name={g.name} logoUrl={g.logoUrl} size={84} />
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-zone-pink">{isGuild ? 'Guild' : g.kind === 'SQUAD' ? 'Squad' : 'Team'}{g.game ? ` · ${g.game}` : ''}{g.guild ? <> · in <Link href={`/experiences/gaming/groups/${g.guild.slug}`} className="underline">{g.guild.name}</Link></> : null}</p>
-            <h1 className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-bold text-white [overflow-wrap:anywhere] md:text-3xl">{g.name}{g.verified && <span title="Verified by the Enhakkore gaming team" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#d4b07a] px-2 py-0.5 text-[0.6875rem] font-bold">✓ Verified</span>}</h1>
+            <h1 className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-bold text-white [overflow-wrap:anywhere] md:text-3xl">{g.name}{g.verified && <span title="Verified by the Enhakkore gaming team" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-ds-primary px-2 py-0.5 text-[0.6875rem] font-bold">✓ Verified</span>}</h1>
             <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/65">
               {g.verified && g.gameGuildId && <span>{g.guildIdLabel}: <span className="font-mono text-white/85">{g.gameGuildId}</span></span>}
               <span>👥 {g.memberCount} member{g.memberCount === 1 ? '' : 's'}</span>
@@ -274,7 +274,7 @@ export function GuildPage({ slug }: { slug: string }) {
                     <span className="flex flex-wrap gap-2 text-xs">
                       {v?.isLeader && <button type="button" disabled={busy} onClick={() => run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: m.role === 'CAPTAIN' ? 'member' : 'captain' }))} className="min-h-10 underline">{m.role === 'CAPTAIN' ? `Make ${label.member.toLowerCase()}` : `Make ${label.elder}`}</button>}
                       {v?.isLeader && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Hand the leadership of ${g.name} to ${m.name}? You become an ${label.elder}.`)) && run(() => api.post(`/gaming/groups/${slug}/leader`, { userId: m.userId }), 'Leadership handed over.')} className="min-h-10 underline">Hand over leadership</button>}
-                      {(v?.isLeader || (v?.canMembers && m.role === 'MEMBER')) && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Remove ${m.name}? They keep their gaming card and history, but leave the chat.`)) && run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: 'remove' }), `${m.name} was removed.`)} className="min-h-10 text-[#ecd9ae] underline">Remove</button>}
+                      {(v?.isLeader || (v?.canMembers && m.role === 'MEMBER')) && <button type="button" disabled={busy} onClick={async () => (await askConfirm(`Remove ${m.name}? They keep their gaming card and history, but leave the chat.`)) && run(() => api.post(`/gaming/groups/${slug}/members/${m.userId}`, { action: 'remove' }), `${m.name} was removed.`)} className="min-h-10 text-ds-primary-strong underline">Remove</button>}
                     </span>
                   )}
                 </div>
@@ -342,7 +342,7 @@ function ChallengePanel({ slug, gameName, modes, matches, onSent }: { slug: stri
             <button type="button" onClick={async () => { setMsg(null); try { const r = await api.post<{ id: string }>('/gaming/challenges', { kind: 'GUILD', homeGuild: slug, awayGuild: target.slug, mode: form.mode, proposedAt: form.proposedAt ? new Date(form.proposedAt).toISOString() : '', message: form.message }); window.location.href = `/experiences/gaming/matches/${r.id}`; onSent(); } catch (caught) { setMsg(caught instanceof ApiError ? caught.message : 'The challenge could not be sent.'); } }} className={`${GOLD_BTN} justify-self-start`}>⚔️ Send challenge</button>
           </div>
         )}
-        {msg && <p role="alert" className="text-sm text-[#ecd9ae]">{msg}</p>}
+        {msg && <p role="alert" className="text-sm text-ds-primary-strong">{msg}</p>}
       </div>
     </section>
   );
@@ -369,7 +369,7 @@ function SettingsPanel({ detail, onSaved }: { detail: Detail; onSaved: (msg: str
         <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; setUploading(true); try { const s = await uploadFile('GAMING_CARD', f); setForm((v) => ({ ...v, logoUrl: s.url ?? '' })); } catch { setError('The logo could not be uploaded.'); } finally { setUploading(false); } }} />
         {uploading ? 'Uploading…' : form.logoUrl ? 'Replace logo' : 'Upload logo'}
       </label>
-      {error && <p role="alert" className="text-sm text-[#ecd9ae]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-ds-primary-strong">{error}</p>}
       <button type="button" onClick={async () => { setError(null); try { await api.post(`/gaming/groups/${g.slug}/settings`, form); onSaved('Settings saved.'); } catch (caught) { setError(caught instanceof ApiError ? caught.message : 'Could not save.'); } }} className={`${GOLD_BTN} justify-self-start`}>Save settings</button>
     </section>
   );

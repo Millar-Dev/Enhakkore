@@ -539,7 +539,7 @@ export default function TripGroupPage() {
                 <ul className="mt-4 space-y-2.5">
                   {trip.includes.map((item) => (
                     <li key={item} className="flex gap-3 text-[0.875rem] text-ds-ink">
-                      <Icon.check size={16} className="mt-0.5 shrink-0 text-ds-primary" />
+                      <Icon.check size={16} className="mt-0.5 shrink-0 text-ds-primary-strong" />
                       {item}
                     </li>
                   ))}

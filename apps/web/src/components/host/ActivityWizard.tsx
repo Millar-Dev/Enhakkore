@@ -157,10 +157,10 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
 
   if (status === 'loading') return <p className="text-sm text-ink-muted">Loading…</p>;
   if (status !== 'authenticated') {
-    return <p className="rounded-2xl border border-line bg-white p-5 text-sm"><Link href={`/signin?next=/account/host/new/activity${kind === 'EVENT' ? '?kind=event' : ''}`} className="font-semibold text-acacia-700 underline">Sign in</Link> to host.</p>;
+    return <p className="rounded-2xl border border-line bg-ds-surface-raised p-5 text-sm"><Link href={`/signin?next=/account/host/new/activity${kind === 'EVENT' ? '?kind=event' : ''}`} className="font-semibold text-acacia-700 underline">Sign in</Link> to host.</p>;
   }
 
-  const chip = (active: boolean) => `min-h-10 rounded-full px-3.5 text-sm font-semibold ${active ? 'bg-clay-400 text-acacia-700' : 'border border-line bg-white text-ink-soft'}`;
+  const chip = (active: boolean) => `min-h-10 rounded-full px-3.5 text-sm font-semibold ${active ? 'bg-ds-primary text-ds-primary-ink' : 'border border-line bg-ds-surface-raised text-ink-soft'}`;
   const noun = kind === 'EVENT' ? 'event' : 'activity';
 
   return (
@@ -169,14 +169,14 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         {STEPS.map((label, index) => (
           <li key={label} className="text-center">
             <button type="button" onClick={() => index < step && setStep(index)} disabled={index > step} className="mx-auto flex flex-col items-center gap-1 disabled:cursor-default">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${index < step ? 'bg-[#217a4d] text-white' : index === step ? 'bg-clay-400 text-acacia-700 ring-4 ring-clay-400/30' : 'bg-sand text-ink-muted'}`}>{index < step ? '✓' : index + 1}</span>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${index < step ? 'bg-ds-success text-ds-surface' : index === step ? 'bg-ds-primary text-ds-primary-ink ring-4 ring-ds-primary/30' : 'bg-ds-surface-sunken text-ink-muted'}`}>{index < step ? '✓' : index + 1}</span>
               <span className={`text-xs ${index === step ? 'font-bold text-ink' : 'text-ink-muted'}`}>{label}</span>
             </button>
           </li>
         ))}
       </ol>
 
-      <div className="grid gap-4 rounded-2xl border border-line bg-white p-4 md:p-6">
+      <div className="grid gap-4 rounded-2xl border border-line bg-ds-surface-raised p-4 md:p-6">
         {step === 0 && (
           <>
             <CropUpload label="Cover photo (optional)" kind="AVATAR" aspect={2} outputWidth={1400} value={f.coverImage} onChange={(url) => set('coverImage', url)} />
@@ -236,7 +236,7 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['RECURRING', 'Recurring', 'Repeats on selected days; each date has its own registration and attendance.'],
                 ['ONGOING', 'Ongoing', 'Continuous until you end or pause it.'],
               ] as const).map(([value, label, help]) => (
-                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${f.scheduleType === value ? 'border-clay-400 bg-[#fbf6ec]' : 'border-line'}`}>
+                <label key={value} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-sm ${f.scheduleType === value ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>
                   <input type="radio" name="scheduleType" checked={f.scheduleType === value} onChange={() => set('scheduleType', value)} className="mt-1" />
                   <span><strong>{label}</strong><span className="block text-ink-muted">{help}</span></span>
                 </label>
@@ -264,11 +264,11 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
             </div>
             {f.scheduleType === 'RECURRING' && f.repeatEvery === 'CUSTOM' && (
               <Field label="Dates" error={errors.customDates}>
-                <div className="flex gap-2"><input type="date" value={f.customDraft} onChange={(e) => set('customDraft', e.target.value)} className="field" /><button type="button" className="h-11 shrink-0 rounded-full bg-acacia-600 px-4 text-sm font-bold text-white" onClick={() => f.customDraft && !f.customDates.includes(f.customDraft) && setF((cur) => ({ ...cur, customDates: [...cur.customDates, cur.customDraft].sort(), customDraft: '', startDate: cur.startDate || cur.customDraft }))}>Add</button></div>
-                <div className="mt-2 flex flex-wrap gap-2">{f.customDates.map((d) => <button key={d} type="button" onClick={() => set('customDates', f.customDates.filter((x) => x !== d))} className="min-h-9 rounded-full bg-sand px-3 text-xs" aria-label={`Remove ${d}`}>{d} ✕</button>)}</div>
+                <div className="flex gap-2"><input type="date" value={f.customDraft} onChange={(e) => set('customDraft', e.target.value)} className="field" /><button type="button" className="h-11 shrink-0 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink" onClick={() => f.customDraft && !f.customDates.includes(f.customDraft) && setF((cur) => ({ ...cur, customDates: [...cur.customDates, cur.customDraft].sort(), customDraft: '', startDate: cur.startDate || cur.customDraft }))}>Add</button></div>
+                <div className="mt-2 flex flex-wrap gap-2">{f.customDates.map((d) => <button key={d} type="button" onClick={() => set('customDates', f.customDates.filter((x) => x !== d))} className="min-h-9 rounded-full bg-ds-surface-sunken px-3 text-xs" aria-label={`Remove ${d}`}>{d} ✕</button>)}</div>
               </Field>
             )}
-            {preview.length > 0 && <p className="rounded-xl bg-sand p-3 text-xs text-ink-soft">First dates: {preview.map((d) => `${DAY_NAMES[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${d.slice(8)}/${d.slice(5, 7)}`).join(' · ')}{preview.length === 8 ? ' …' : ''}</p>}
+            {preview.length > 0 && <p className="rounded-xl bg-ds-surface-sunken p-3 text-xs text-ink-soft">First dates: {preview.map((d) => `${DAY_NAMES[new Date(`${d}T12:00:00Z`).getUTCDay()]} ${d.slice(8)}/${d.slice(5, 7)}`).join(' · ')}{preview.length === 8 ? ' …' : ''}</p>}
             <Field label="Registration closes (optional)"><input type="datetime-local" value={f.registrationDeadline} onChange={(e) => set('registrationDeadline', e.target.value)} className="field" /></Field>
           </>
         )}
@@ -308,9 +308,9 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
                 ['When', f.scheduleType === 'ONE_TIME' ? `${f.startDate} ${f.startTime}` : f.scheduleType === 'ONGOING' ? `Ongoing from ${f.startDate}` : `${{ WEEKLY: 'Weekly', FORTNIGHTLY: 'Fortnightly', MONTHLY: 'Monthly', CUSTOM: 'Selected dates' }[f.repeatEvery]}${f.repeatEvery === 'WEEKLY' || f.repeatEvery === 'FORTNIGHTLY' ? ` on ${f.repeatDays.map((d) => DAY_NAMES[d]).join(', ')}` : ''} at ${f.startTime}`],
                 ['Capacity', f.capacity || 'No limit'],
                 ['Entry', { NONE: 'No pass', QR: 'QR pass', MANUAL: 'Checked by name' }[f.verification]],
-              ].map(([k, v]) => <div key={k} className="rounded-xl bg-sand p-3"><dt className="text-xs text-ink-muted">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}
+              ].map(([k, v]) => <div key={k} className="rounded-xl bg-ds-surface-sunken p-3"><dt className="text-xs text-ink-muted">{k}</dt><dd className="font-semibold">{v || '—'}</dd></div>)}
             </dl>
-            <p className="rounded-xl bg-[#fbf6ec] p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
+            <p className="rounded-xl bg-ds-primary-soft p-3 text-xs text-ink-soft">{f.paid || Number(f.capacity) > 50 ? `Because it is ${f.paid ? 'paid' : 'large'}, the Enhakkore team checks it before it goes live.` : `Publishing makes it visible in Discover straight away. The Enhakkore team is told and looks into anything reported.`} Registering for it never makes anyone a member of a community or group.</p>
             <label className="flex items-start gap-3 text-sm"><input type="checkbox" checked={f.acceptedRules} onChange={(e) => set('acceptedRules', e.target.checked)} className="mt-0.5 h-5 w-5" /> <span>I will meet in a public place, keep participants safe, and follow the <Link href="/legal" className="underline">community rules</Link>.</span></label>
             {errors.acceptedRules && <p className="text-xs font-semibold text-danger">{errors.acceptedRules}</p>}
           </>
@@ -320,11 +320,11 @@ export function ActivityWizard({ kind = 'ACTIVITY' }: { kind?: 'ACTIVITY' | 'EVE
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           {step > 0 ? <button type="button" onClick={() => setStep(step - 1)} className="min-h-11 rounded-full border border-line px-5 text-sm font-semibold">Back</button> : <Link href="/account/host/new" className="inline-flex min-h-11 items-center rounded-full border border-line px-5 text-sm font-semibold">Cancel</Link>}
           <div className="flex flex-wrap gap-2">
-            {step === 3 && <button type="button" disabled={busy} onClick={() => submit(false)} className="min-h-11 rounded-full border border-acacia-600 px-5 text-sm font-bold text-acacia-700 disabled:opacity-50">Save draft</button>}
+            {step === 3 && <button type="button" disabled={busy} onClick={() => submit(false)} className="min-h-11 rounded-full border border-ds-primary px-5 text-sm font-bold text-acacia-700 disabled:opacity-50">Save draft</button>}
             {step < 3 ? (
-              <button type="button" onClick={() => check(step + 1) && setStep(step + 1)} className="min-h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700">Next →</button>
+              <button type="button" onClick={() => check(step + 1) && setStep(step + 1)} className="min-h-11 rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink">Next →</button>
             ) : (
-              <button type="button" disabled={busy} onClick={() => submit(true)} className="min-h-11 rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 disabled:opacity-50">{busy ? 'Publishing…' : `Publish ${noun}`}</button>
+              <button type="button" disabled={busy} onClick={() => submit(true)} className="min-h-11 rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Publishing…' : `Publish ${noun}`}</button>
             )}
           </div>
         </div>

@@ -18,12 +18,12 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
 
   if (state === 'sent') {
     return (
-      <div className="rounded-[1.2rem] border border-safari-100 bg-safari-50 p-6">
+      <div className="rounded-[1.2rem] border border-safari-100 bg-ds-success-soft p-6">
         <p className="font-display text-2xl text-acacia-700">Request received — {reference}</p>
         <p className="mt-2 text-ink-soft">The Enhakkore events team will contact you to talk through your event and, if you would like, prepare a quotation. Nothing is booked or charged yet.</p>
         <div className="mt-4 flex flex-wrap gap-2">
-          <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white">Continue on WhatsApp</a>
-          {user && <Link href="/account/experiences" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-white px-5 text-sm font-semibold">My event plans</Link>}
+          <a href={whatsappHref} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center rounded-full bg-ds-success px-5 text-sm font-bold text-ds-surface">Continue on WhatsApp</a>
+          {user && <Link href="/account/experiences" className="inline-flex h-11 items-center rounded-full border border-line-strong bg-ds-surface-raised px-5 text-sm font-semibold">My event plans</Link>}
         </div>
       </div>
     );
@@ -111,7 +111,7 @@ export function EventPlanForm({ whatsappHref }: { whatsappHref: string }) {
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs leading-relaxed text-ink-muted">Sending this request is free. Enhakkore’s event planning and hosting services may be chargeable — any price is agreed with you before work starts.</p>
-      <button disabled={state === 'sending'} className="h-12 rounded-full bg-acacia-600 font-bold text-white disabled:opacity-50">{state === 'sending' ? 'Sending…' : 'Send my event request'}</button>
+      <button disabled={state === 'sending'} className="h-12 rounded-full bg-ds-primary font-bold text-ds-primary-ink disabled:opacity-50">{state === 'sending' ? 'Sending…' : 'Send my event request'}</button>
     </form>
   );
 }

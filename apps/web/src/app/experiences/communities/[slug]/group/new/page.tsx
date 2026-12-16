@@ -19,7 +19,7 @@ export default async function Page({ params }: { params: Promise<{ slug: string 
   return (
     <PublicShell app footer={false}>
       <AppBar back={main.href} />
-      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-[#0b0e16]">
+      <div className="mx-auto max-w-xl px-4 pb-12 pt-4 text-ds-ink">
         <h1 className="mb-4 text-[1.75rem] font-extrabold tracking-tight">Create a group</h1>
         <NewGroupForm community={{ slug: main.slug, name: main.name, regions, course: (main as { course?: string | null }).course ?? null }} />
       </div>

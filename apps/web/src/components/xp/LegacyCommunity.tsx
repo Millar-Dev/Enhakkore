@@ -34,12 +34,12 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
   const c = data.community;
   return (
     <PublicShell>
-      <section className="relative bg-acacia-700 text-white">
+      <section className="relative bg-ds-ground text-white">
         {c.coverImage && <SmartImage src={c.coverImage} alt="" fill sizes="100vw" className="object-cover opacity-35" />}
         <div className="shell relative py-12 md:py-16">
-          <Link href={c.kind === 'STUDY_GROUP' ? '/experiences/study-groups' : '/experiences/communities'} className="kicker !text-clay-400 inline-flex min-h-10 items-center">← {c.kind === 'STUDY_GROUP' ? 'Study groups' : 'Communities'}</Link>
+          <Link href={c.kind === 'STUDY_GROUP' ? '/experiences/study-groups' : '/experiences/communities'} className="kicker !text-ds-primary-strong inline-flex min-h-10 items-center">← {c.kind === 'STUDY_GROUP' ? 'Study groups' : 'Communities'}</Link>
           <div className="mt-3 flex flex-wrap gap-2">
-            {c.official && <span className="rounded-full bg-clay-400 px-2.5 py-0.5 text-xs font-bold text-acacia-700">Official Enhakkore community</span>}
+            {c.official && <span className="rounded-full bg-ds-primary px-2.5 py-0.5 text-xs font-bold text-ds-primary-ink">Official Enhakkore community</span>}
             {c.kind === 'STUDY_GROUP' && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">Study group</span>}
             {c.accessType === 'PRIVATE' && <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-bold">Private</span>}
           </div>
@@ -57,11 +57,11 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
             <ReportButton targetType="COMMUNITY" targetId={c.id} />
           </div>
           {(c.schedule || c.meetingPoint || c.subject) && (
-            <div className="grid gap-2 rounded-2xl border border-line bg-white p-5 text-sm">
+            <div className="grid gap-2 rounded-2xl border border-line bg-ds-surface-raised p-5 text-sm">
               {c.subject && <p><span className="text-ink-muted">Subject</span> · <strong>{c.subject}</strong>{c.topic ? ` — ${c.topic}` : ''}{c.institution ? ` · ${c.institution}` : ''}</p>}
               {c.schedule && <p><span aria-hidden>🗓️</span> <strong>{c.schedule}</strong></p>}
               {c.meetingPoint && (
-                <p><span aria-hidden>📍</span> {c.meetingPoint}{c.meetingVerified === false && <span className="ml-2 rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.6875rem] font-bold text-[#6b4f24]">To be confirmed by the team</span>}</p>
+                <p><span aria-hidden>📍</span> {c.meetingPoint}{c.meetingVerified === false && <span className="ml-2 rounded-full bg-ds-primary-soft px-2 py-0.5 text-[0.6875rem] font-bold text-ds-primary-strong">To be confirmed by the team</span>}</p>
               )}
               {c.mode && c.mode !== 'IN_PERSON' && <p><span aria-hidden>💻</span> {c.mode === 'ONLINE' ? 'Online' : 'In person and online'}</p>}
               <p className="text-xs text-ink-muted">Join once — you then see every session, announcement and the group chat. Free casual sessions need no separate registration unless a session says it has limited places.</p>
@@ -74,7 +74,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
             {data.announcements.length ? (
               <ul className="space-y-3">
                 {data.announcements.map((item) => (
-                  <li key={item.id} className="rounded-xl border border-line bg-white p-4">
+                  <li key={item.id} className="rounded-xl border border-line bg-ds-surface-raised p-4">
                     <p className="font-bold text-acacia-700">{item.title}</p>
                     <Prose text={item.body} className="mt-1 text-sm" />
                     <p className="mt-2 text-xs text-ink-muted">{new Date(item.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
@@ -90,7 +90,7 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
             {data.sessions?.length ? (
               <ul className="grid gap-2">
                 {data.sessions.map((session) => (
-                  <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-4 text-sm">
+                  <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
                     <span>
                       <strong className="text-ink">{when(session.startsAt)}</strong>
                       <span className="block text-xs text-ink-muted">{[session.activity.title, session.meetingPoint, session.route].filter(Boolean).join(' · ')}</span>
@@ -120,11 +120,11 @@ export async function LegacyCommunityPage({ slug }: { slug: string }) {
           <CommunityMembership slug={c.slug} memberCount={c.memberCount} />
           <StudyGroupManage slug={c.slug} />
           {data.organisers?.length ? (
-            <div className="rounded-[1.1rem] border border-line bg-white p-5 text-sm">
+            <div className="rounded-[1.1rem] border border-line bg-ds-surface-raised p-5 text-sm">
               <p className="font-bold text-acacia-700">Organisers & moderators</p>
               <ul className="mt-2 grid gap-1">{data.organisers.map((person) => <li key={person.name}>{person.name} <span className="text-xs text-ink-muted">· {person.role === 'ADMIN' ? 'group admin' : 'moderator'}</span></li>)}</ul>
             </div>
-          ) : c.official ? <p className="rounded-[1.1rem] border border-line bg-white p-5 text-sm text-ink-soft">Organised by the Enhakkore team.</p> : null}
+          ) : c.official ? <p className="rounded-[1.1rem] border border-line bg-ds-surface-raised p-5 text-sm text-ink-soft">Organised by the Enhakkore team.</p> : null}
         </aside>
       </section>
     </PublicShell>

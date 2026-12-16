@@ -101,7 +101,7 @@ function UploadButton({ kind, label, onDone, accept = 'image/jpeg,image/png,imag
         />
         {progress !== null ? `${busyLabel} ${Math.round(progress * 100)}%` : label}
       </label>
-      {error && <span role="alert" className="text-xs text-[#ecd9ae]">{error}</span>}
+      {error && <span role="alert" className="text-xs text-ds-primary-strong">{error}</span>}
     </span>
   );
 }
@@ -220,7 +220,7 @@ function CardEditor({ games, initial, avatar, onCancel, onSaved }: { games: HubG
             <GamingCardView card={{ id: 'preview', game: { id: game.id, name: game.name, slug: game.slug, coverImage: game.coverImage, supportsGuilds: game.supportsGuilds }, owner: null, isMine: true, gameUsername: form.gameUsername, playerId: form.playerId || null, playerIdLabel: game.playerIdLabel, photoUrl: form.photoUrl || avatar, usesAccountPhoto: !form.photoUrl, screenshotUrl: form.screenshotUrl || null, stats: game.statFields.filter((f) => form.stats[f.key]).map((f) => ({ key: f.key, label: f.label, value: form.stats[f.key]! })), guild: initial.card?.guild ?? null, record: initial.card?.record ?? { played: 0, wins: 0, draws: 0, losses: 0 } }} />
           </div>
           {game.supportsGuilds && <p className="text-xs text-white/60">Your guild and title are added from your guild membership — they cannot be typed in here.</p>}
-          {error && <p role="alert" className="text-sm text-[#ecd9ae]">{error}</p>}
+          {error && <p role="alert" className="text-sm text-ds-primary-strong">{error}</p>}
           <div className="flex justify-between gap-2">
             <button type="button" onClick={() => setStep(2)} className={GHOST_BTN}>← Edit</button>
             <button
@@ -367,7 +367,7 @@ export function GuildRegister() {
           {members.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {members.map((m) => (
-                <li key={m.username} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm ${m.found === false ? 'border-[#b42318]/60 text-[#fdf0ee]' : m.found ? 'border-zone-lime/50' : 'border-white/20'}`}>
+                <li key={m.username} className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm ${m.found === false ? 'border-ds-danger/60 text-[#fdf0ee]' : m.found ? 'border-zone-lime/50' : 'border-white/20'}`}>
                   <span>@{m.username}</span>
                   <span className="text-xs text-white/60">{m.found === null ? '…' : m.found ? `✓ ${m.name ?? 'found'}` : 'not on Enhakkore yet'}</span>
                   <button type="button" aria-label={`Remove @${m.username}`} onClick={() => setMembers((list) => list.filter((x) => x.username !== m.username))} className="px-1 text-white/70">✕</button>
@@ -386,7 +386,7 @@ export function GuildRegister() {
             {[['Game', game?.name], ['Guild', form.guildName], [game?.guildIdLabel ?? 'Guild ID', form.gameGuildId], ['Your role', form.applicantRole === 'LEADER' ? 'Guild Leader' : 'Authorised Elder'], ['Your ID', form.applicantPlayerId], ['Country', [form.city, form.country].filter(Boolean).join(', ') || '—'], ['Modes', form.modes.join(', ') || '—'], ['Screenshots', String(evidence.length)], ['Members to invite', String(members.filter((m) => m.found !== false).length)]].map(([k, v]) => <div key={k} className="flex justify-between gap-2 border-b border-white/10 py-1"><dt className="text-white/60">{k}</dt><dd className="text-right font-semibold">{v}</dd></div>)}
           </dl>
           <label className="grid gap-1 text-sm font-semibold">Note for the gaming team (optional)<textarea maxLength={1500} rows={3} value={form.note} onChange={(e) => set('note', e.target.value)} className={`${FIELD} h-auto py-2`} /></label>
-          {error && <p role="alert" className="text-sm text-[#ecd9ae]">{error}</p>}
+          {error && <p role="alert" className="text-sm text-ds-primary-strong">{error}</p>}
           <div className="flex justify-between gap-2">
             <button type="button" onClick={() => setStep(3)} className={GHOST_BTN}>← Back</button>
             <button
@@ -492,7 +492,7 @@ function ChallengeDialog({ card, modes, onClose, onSent }: { card: GamingCardDat
           {modes.length > 0 && <label className="grid gap-1 text-sm font-semibold">Mode<Select value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })} className={FIELD}>{modes.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</Select></label>}
           <label className="grid gap-1 text-sm font-semibold">Proposed time (optional)<input type="datetime-local" value={form.proposedAt} onChange={(e) => setForm({ ...form, proposedAt: e.target.value })} className={FIELD} /></label>
           <label className="grid gap-1 text-sm font-semibold">Message (optional)<input maxLength={300} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={FIELD} placeholder="GG? Best of 3" /></label>
-          {error && <p role="alert" className="text-sm text-[#ecd9ae]">{error}</p>}
+          {error && <p role="alert" className="text-sm text-ds-primary-strong">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className={GHOST_BTN}>Cancel</button>
             <button
@@ -725,7 +725,7 @@ export function MyGuilds() {
       <section>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-white">My guilds, squads & teams</h2><Link href="/experiences/gaming/guilds" className="inline-flex min-h-10 items-center text-sm font-semibold text-zone-cyan">Find a guild →</Link></div>
         {data === null ? <p className="text-sm text-white/60">Loading…</p> : active.length === 0 ? <DarkEmpty title="You are not in a guild yet" body="Find a verified guild for your game and ask to join." /> : (
-          <ul className="grid gap-2">{active.map((g) => <li key={g.slug}><Link href={`/experiences/gaming/groups/${g.slug}`} className={`${PANEL} flex items-center gap-3 p-3 hover:border-zone-cyan/60`}><GuildLogo name={g.name} logoUrl={g.logoUrl} size={40} /><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-white">{g.name}{g.verified && <span className="ml-1 text-[#e3c891]">✓</span>}</span><span className="block text-xs text-white/60">{g.game ?? ''}</span></span><span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs text-white">{g.status === 'ACTIVE' ? g.roleLabel : g.status === 'PENDING' ? 'Request sent' : 'Invited'}</span></Link></li>)}</ul>
+          <ul className="grid gap-2">{active.map((g) => <li key={g.slug}><Link href={`/experiences/gaming/groups/${g.slug}`} className={`${PANEL} flex items-center gap-3 p-3 hover:border-zone-cyan/60`}><GuildLogo name={g.name} logoUrl={g.logoUrl} size={40} /><span className="min-w-0 flex-1"><span className="block truncate font-semibold text-white">{g.name}{g.verified && <span className="ml-1 text-ds-primary-strong">✓</span>}</span><span className="block text-xs text-white/60">{g.game ?? ''}</span></span><span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-xs text-white">{g.status === 'ACTIVE' ? g.roleLabel : g.status === 'PENDING' ? 'Request sent' : 'Invited'}</span></Link></li>)}</ul>
         )}
       </section>
       <section>
@@ -737,7 +737,7 @@ export function MyGuilds() {
       {(data?.communities.length ?? 0) > 0 && (
         <section>
           <h2 className="mb-2 text-lg font-bold text-white">My gaming communities</h2>
-          <ul className="grid gap-2">{data!.communities.map((c) => <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className={`${PANEL} flex items-center justify-between gap-2 p-3 text-white hover:border-[#d4b07a]/60`}><span>{c.name} <span className="text-xs text-white/60">{c.game}</span></span><span className="text-xs text-white/70">{c.status === 'ACTIVE' ? 'Member' : 'Request sent'}</span></Link></li>)}</ul>
+          <ul className="grid gap-2">{data!.communities.map((c) => <li key={c.slug}><Link href={`/experiences/communities/${c.slug}`} className={`${PANEL} flex items-center justify-between gap-2 p-3 text-white hover:border-ds-primary/60`}><span>{c.name} <span className="text-xs text-white/60">{c.game}</span></span><span className="text-xs text-white/70">{c.status === 'ACTIVE' ? 'Member' : 'Request sent'}</span></Link></li>)}</ul>
         </section>
       )}
       {past.length > 0 && (
@@ -758,7 +758,7 @@ function MoreEvidence({ id, onDone }: { id: string; onDone: () => void }) {
     <div className="mt-2 grid gap-2 rounded-xl bg-white/5 p-2">
       <div className="flex flex-wrap items-center gap-2"><UploadButton kind="GAMING_EVIDENCE" label="Add a screenshot" accept="image/jpeg,image/png,image/webp,application/pdf" onDone={(f) => setFiles((l) => [...l, { assetId: f.assetId, format: f.format, name: f.fileName, kind: 'OTHER' }])} />{files.length > 0 && <span className="text-xs text-zone-lime">✓ {files.length}</span>}</div>
       <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1500} placeholder="Reply to the gaming team" className={FIELD} />
-      {error && <p className="text-xs text-[#ecd9ae]">{error}</p>}
+      {error && <p className="text-xs text-ds-primary-strong">{error}</p>}
       <button type="button" disabled={!files.length && !note} onClick={async () => { try { await api.patch(`/gaming/guild-applications/${id}`, { evidence: files, note: note || undefined }); onDone(); } catch (caught) { setError(message(caught, 'Could not send.')); } }} className={`${GOLD_BTN} justify-self-start`}>Send to the gaming team</button>
     </div>
   );
@@ -864,7 +864,7 @@ export function StartGamingCommunity({ games, preset }: { games: { id: string; n
         <label className="grid gap-1 text-sm font-semibold text-white">Your full name (team only)<input required minLength={2} value={form.contactName} onChange={(e) => setForm({ ...form, contactName: e.target.value })} className={FIELD} /></label>
         <label className="grid gap-1 text-sm font-semibold text-white">Your phone (team only, never shown)<input required minLength={7} type="tel" value={form.contactPhone} onChange={(e) => setForm({ ...form, contactPhone: e.target.value })} className={FIELD} /></label>
       </div>
-      {error && <p role="alert" className="text-sm text-[#ecd9ae]">{error}</p>}
+      {error && <p role="alert" className="text-sm text-ds-primary-strong">{error}</p>}
       <button disabled={busy} className={`${GOLD_BTN} justify-self-start`}>{busy ? 'Creating…' : 'Start the community'}</button>
     </form>
   );

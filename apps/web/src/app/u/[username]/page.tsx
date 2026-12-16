@@ -33,13 +33,13 @@ export default async function PublicCard({ params }: { params: Promise<{ usernam
   return (
     <PublicShell>
       <section className="shell max-w-2xl py-8">
-        <article className="overflow-hidden rounded-2xl border border-line bg-white">
+        <article className="overflow-hidden rounded-2xl border border-line bg-ds-surface-raised">
           <div className="aspect-[3/1] bg-gradient-to-br from-[#111521] to-[#07090f]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {card.coverImage && <img src={card.coverImage} alt="" className="h-full w-full object-cover" />}
           </div>
           <div className="px-5 pb-6">
-            <div className="-mt-12 h-24 w-24 overflow-hidden rounded-full border-4 border-white bg-sand">
+            <div className="-mt-12 h-24 w-24 overflow-hidden rounded-full border-4 border-white bg-ds-surface-sunken">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {card.avatarUrl ? <img src={card.avatarUrl} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full items-center justify-center text-3xl font-bold text-acacia-700">{(card.username ?? card.name).replace('@', '')[0]?.toUpperCase()}</span>}
             </div>

@@ -147,7 +147,7 @@ export default async function TravelPage({ searchParams }: { searchParams: Promi
         )}
 
         {/* Private & custom journeys. */}
-        <section aria-labelledby="private-h" className="mt-12 overflow-hidden rounded-ds-lg bg-[#15171f] text-white md:mt-16">
+        <section aria-labelledby="private-h" className="mt-12 overflow-hidden rounded-ds-lg bg-ds-ground text-white md:mt-16">
           <div className="grid md:grid-cols-[1.1fr_1fr]">
             <div className="relative min-h-[11rem] md:order-2 md:min-h-full">
               <SmartImage src="/packages/arusha/napuru-waterfalls.webp" alt="" category="travel" sizes="(max-width: 768px) 100vw, 50vw" />
@@ -159,7 +159,7 @@ export default async function TravelPage({ searchParams }: { searchParams: Promi
               <p className="mt-3 text-[0.9375rem] leading-relaxed text-white/80">Safaris, holidays, family trips, team retreats and international journeys — tell us what you have in mind and we will plan it with you.</p>
               <div className="mt-6 grid gap-2.5 sm:grid-cols-2">
                 <a href={waHref(settings, 'privateTrip')} target="_blank" rel="noreferrer noopener" className={buttonClass({ size: 'lg', className: WHATSAPP_BUTTON })}><SocialIcon platform="whatsapp" size={18} /> Plan on WhatsApp</a>
-                <Link href="/private-trips" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-white px-6 text-[0.9375rem] font-semibold text-[#15171f] hover:bg-white/90">Send a trip request</Link>
+                <Link href="/private-trips" className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-ds-surface-raised px-6 text-[0.9375rem] font-semibold text-ds-ink hover:bg-ds-surface-raised/90">Send a trip request</Link>
                 <Link href="/catering" className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-white/35 px-6 text-[0.9375rem] font-semibold text-white hover:bg-white/10 sm:col-span-2">Catering &amp; lunchboxes</Link>
               </div>
             </div>

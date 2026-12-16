@@ -25,12 +25,12 @@ export default async function DestinationsPage() {
             <ul className="grid gap-3">
               {countries.map((country) => (
                 <li key={country.code}>
-                  <Link href={`/destinations/${country.slug}`} className="card-lift flex items-center justify-between rounded-[1.1rem] border border-line bg-white p-5">
+                  <Link href={`/destinations/${country.slug}`} className="card-lift flex items-center justify-between rounded-[1.1rem] border border-line bg-ds-surface-raised p-5">
                     <div>
                       <p className="font-display text-2xl text-acacia-700">{country.name}</p>
                       <p className="mt-1 text-sm text-ink-muted">{country.cities.map((city) => city.name).join(' · ') || country.region}</p>
                     </div>
-                    <span className="text-sm font-semibold text-clay-600">{country.total} listing{country.total === 1 ? '' : 's'} →</span>
+                    <span className="text-sm font-semibold text-ds-primary-strong">{country.total} listing{country.total === 1 ? '' : 's'} →</span>
                   </Link>
                 </li>
               ))}

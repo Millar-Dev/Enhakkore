@@ -517,18 +517,18 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
   const categoryLabel = activeLevel ? (activeLevel.subs.find((item) => item.key === level2)?.label ?? `All ${activeLevel.label}`) : 'Everything';
 
   const Card = current ? (
-    <div className="overflow-hidden rounded-2xl border border-white/10 bg-white text-ink shadow-2xl">
-      <div className="relative aspect-[16/9] bg-acacia-700">
+    <div className="overflow-hidden rounded-2xl border border-white/10 bg-ds-surface-raised text-ink shadow-2xl">
+      <div className="relative aspect-[16/9] bg-ds-ground">
         {current.image && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={current.image} alt="" className="h-full w-full object-cover" loading="lazy" />
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-clay-400 px-2.5 py-0.5 text-[0.6875rem] font-bold text-acacia-700">{current.type}</span>
-        {current.isDemo && <span className="absolute left-3 top-9 rounded-full bg-white/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-[#8a6630]">Demo</span>}
+        <span className="absolute left-3 top-3 rounded-full bg-ds-primary px-2.5 py-0.5 text-[0.6875rem] font-bold text-ds-primary-ink">{current.type}</span>
+        {current.isDemo && <span className="absolute left-3 top-9 rounded-full bg-ds-surface-raised/90 px-2 py-0.5 text-[0.625rem] font-bold uppercase text-ds-primary-strong">Demo</span>}
         <button type="button" onClick={() => setSelected(null)} aria-label="Close details" className="absolute right-2 top-2 inline-flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur">✕</button>
       </div>
       <div className="p-4">
-        <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{current.label}</p>
+        <p className="text-[0.6875rem] font-bold uppercase tracking-wider text-ds-primary-strong">{current.label}</p>
         <h3 className="mt-0.5 text-[1.25rem] font-bold leading-tight text-acacia-700">{current.title}</h3>
         <ul className="mt-2 space-y-1 text-[0.875rem] text-ink-soft">
           {current.startsAt && <li>📅 {new Date(current.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Dar_es_Salaam' })}</li>}
@@ -537,7 +537,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         </ul>
         {current.summary && <p className="mt-2 line-clamp-3 text-[0.8125rem] leading-relaxed text-ink-muted">{current.summary}</p>}
         <div className="mt-3 flex items-center gap-2">
-          <Link href={current.href} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">View details →</Link>
+          <Link href={current.href} className="inline-flex h-11 flex-1 items-center justify-center rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">View details →</Link>
           {selected && selected.group.length > 1 && (
             <>
               <button type="button" aria-label="Previous" disabled={selected.index === 0} onClick={() => setSelected({ ...selected, index: selected.index - 1 })} className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-line disabled:opacity-40">‹</button>
@@ -557,7 +557,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
         const style = styleFor(level.icon);
         const count = items.filter((row) => row.group === level.key).length;
         return (
-          <button key={level.key} type="button" onClick={() => { setLevel1(level.key); setLevel2(''); setSelected(null); }} className={`${tile} border-white/10 bg-white/[0.04] text-white hover:border-clay-400/60`}>
+          <button key={level.key} type="button" onClick={() => { setLevel1(level.key); setLevel2(''); setSelected(null); }} className={`${tile} border-white/10 bg-white/[0.04] text-white hover:border-ds-primary/60`}>
             <span style={{ color: style.colour }}><Svg d={style.d} size={22} /></span>
             <span className="min-w-0 flex-1">
               <span className="block">{level.label}</span>
@@ -570,9 +570,9 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     </div>
   ) : (
     <div>
-      <button type="button" onClick={() => { setLevel1(''); setLevel2(''); setSelected(null); }} className="mb-2 inline-flex min-h-10 items-center text-sm font-semibold text-clay-400">‹ All categories</button>
+      <button type="button" onClick={() => { setLevel1(''); setLevel2(''); setSelected(null); }} className="mb-2 inline-flex min-h-10 items-center text-sm font-semibold text-ds-primary-strong">‹ All categories</button>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-1">
-        <button type="button" aria-pressed={!level2} onClick={() => { setLevel2(''); setSelected(null); }} className={`${tile} ${!level2 ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-white/10 bg-white/[0.04] text-white'}`}>
+        <button type="button" aria-pressed={!level2} onClick={() => { setLevel2(''); setSelected(null); }} className={`${tile} ${!level2 ? 'border-ds-primary bg-ds-primary text-ds-primary-ink' : 'border-white/10 bg-white/[0.04] text-white'}`}>
           <span className="min-w-0 flex-1">All {activeLevel.label}</span>
           <span className="text-[0.6875rem] opacity-60">{items.filter((row) => row.group === activeLevel.key).length}</span>
         </button>
@@ -581,14 +581,14 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           const on = level2 === sub.key;
           if (count === 0 && sub.href) {
             return (
-              <Link key={sub.key} href={sub.href} className={`${tile} border-white/10 bg-white/[0.02] text-white/85 hover:border-clay-400/60`}>
+              <Link key={sub.key} href={sub.href} className={`${tile} border-white/10 bg-white/[0.02] text-white/85 hover:border-ds-primary/60`}>
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{sub.label}</span>
                 <span className="text-[0.6875rem] text-white/45">open ›</span>
               </Link>
             );
           }
           return (
-            <button key={sub.key} type="button" aria-pressed={on} onClick={() => { setLevel2(sub.key); setSelected(null); }} className={`${tile} ${on ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-white/10 bg-white/[0.04] text-white hover:border-clay-400/60'}`}>
+            <button key={sub.key} type="button" aria-pressed={on} onClick={() => { setLevel2(sub.key); setSelected(null); }} className={`${tile} ${on ? 'border-ds-primary bg-ds-primary text-ds-primary-ink' : 'border-white/10 bg-white/[0.04] text-white hover:border-ds-primary/60'}`}>
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{sub.label}</span>
               <span className={`text-[0.6875rem] ${on ? 'text-acacia-700/70' : 'text-white/45'}`}>{count}</span>
             </button>
@@ -600,15 +600,15 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
 
   const Filters = (
     <div className="grid grid-cols-3 gap-2 lg:grid-cols-2 lg:[&>*:last-child]:col-span-2">
-      <Select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
+      <Select value={country} onChange={(event) => { setCountry(event.target.value); setCity(''); setSelected(null); }} aria-label="Country" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-ds-primary px-3 text-sm text-ds-primary-ink">
         <option value="">All countries</option>
         {countries.map((name) => <option key={name}>{name}</option>)}
       </Select>
-      <Select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
+      <Select value={city} onChange={(event) => { setCity(event.target.value); setSelected(null); }} aria-label="City" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-ds-primary px-3 text-sm text-ds-primary-ink">
         <option value="">Any city</option>
         {cities.map((name) => <option key={name}>{name}</option>)}
       </Select>
-      <Select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-[#111521] px-3 text-sm text-white">
+      <Select value={when} onChange={(event) => { setWhen(event.target.value as typeof when); setSelected(null); }} aria-label="When" className="h-10 w-full min-w-0 rounded-full border border-white/20 bg-ds-primary px-3 text-sm text-ds-primary-ink">
         {WHEN.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </Select>
     </div>
@@ -618,8 +618,8 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
     <ul className="grid gap-2">
       {filtered.slice(0, 40).map((item) => (
         <li key={item.id}>
-          <button type="button" onClick={() => select([item])} className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-left hover:border-clay-400/60">
-            <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-[#111521]">
+          <button type="button" onClick={() => select([item])} className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/[0.04] p-2 text-left hover:border-ds-primary/60">
+            <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-lg bg-ds-ground">
               {item.image && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={item.image} alt="" className="h-full w-full object-cover" loading="lazy" />
@@ -628,8 +628,8 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-semibold text-white">{item.title}</span>
               <span className="mt-0.5 flex items-center gap-1">
-                <span className="shrink-0 rounded-full bg-clay-400 px-1.5 text-[0.625rem] font-bold text-acacia-700">{item.type}</span>
-                {item.isDemo && <span className="shrink-0 rounded-full bg-white/80 px-1.5 text-[0.625rem] font-bold text-[#8a6630]">Demo</span>}
+                <span className="shrink-0 rounded-full bg-ds-primary px-1.5 text-[0.625rem] font-bold text-ds-primary-ink">{item.type}</span>
+                {item.isDemo && <span className="shrink-0 rounded-full bg-ds-surface-raised/80 px-1.5 text-[0.625rem] font-bold text-ds-primary-strong">Demo</span>}
               </span>
               <span className="block truncate text-xs text-white/60">
                 {[item.startsAt ? new Date(item.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' }) : null, item.city ?? item.country].filter(Boolean).join(' · ')}
@@ -671,7 +671,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           <h1 className="mt-1 text-[clamp(1.9rem,8vw,2.8rem)] font-extrabold leading-[1.02] tracking-tight">Connect. Play.<br /><span className="bg-gradient-to-r from-[#e3c891] to-[#b38a52] bg-clip-text text-transparent">Explore. Create impact.</span></h1>
           <p className="mt-2 text-[0.9375rem] leading-snug text-white/85">Communities, games, events and trips — find your people and do what you love.</p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-[#6b4f24]">
+            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ds-surface-raised px-3.5 text-xs font-bold text-ds-primary-strong">
               <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={14} /> Explore the globe
             </button>
             {launch && (
@@ -688,19 +688,19 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
           <p className="text-[0.625rem] font-bold uppercase tracking-[0.22em] text-white/80 md:text-xs">{hero.eyebrow}</p>
           <h1 className="mt-2 font-display text-[clamp(2.1rem,9vw,4.6rem)] leading-[1.02]">
             {sentences.map((sentence, index) => (
-              <span key={sentence + index} className={`block ${sentences.length > 1 && index === sentences.length - 1 ? 'text-clay-400' : ''}`}>{sentence}</span>
+              <span key={sentence + index} className={`block ${sentences.length > 1 && index === sentences.length - 1 ? 'text-ds-primary-strong' : ''}`}>{sentence}</span>
             ))}
           </h1>
           <p className="mt-3 max-w-md text-[0.9375rem] leading-snug text-white/85 md:text-lg md:leading-relaxed">{hero.subtitle}</p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
-            <Link href={hero.primaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center rounded-full bg-clay-400 px-6 text-sm font-bold text-acacia-700 shadow-lg transition hover:bg-clay-500 hover:text-white">{hero.primaryLabel} →</Link>
-            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center gap-2 rounded-full border border-clay-400/80 bg-[#07090f]/40 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/10">
+            <Link href={hero.primaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center rounded-full bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink shadow-lg transition hover:bg-ds-primary-hover hover:text-ds-primary-ink">{hero.primaryLabel} →</Link>
+            <button type="button" onClick={enterLocate} tabIndex={mode === 'locate' ? -1 : undefined} className="inline-flex h-12 items-center gap-2 rounded-full border border-ds-primary/80 bg-[#07090f]/40 px-5 text-sm font-semibold text-white backdrop-blur hover:bg-white/10">
               <Svg d="M12 3v3M12 18v3M3 12h3M18 12h3 M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" size={18} /> Locate
             </button>
             <Link href={hero.secondaryHref} tabIndex={mode === 'locate' ? -1 : undefined} className="hidden h-12 items-center rounded-full px-3 text-sm font-semibold text-white/85 underline-offset-4 hover:underline sm:inline-flex">{hero.secondaryLabel}</Link>
           </div>
           {launch && (
-            <Link href={`/destinations/${launch.slug}`} tabIndex={mode === 'locate' ? -1 : undefined} className="mt-4 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/15 bg-[#07090f]/50 py-1 pl-1 pr-4 text-left backdrop-blur hover:border-clay-400">
+            <Link href={`/destinations/${launch.slug}`} tabIndex={mode === 'locate' ? -1 : undefined} className="mt-4 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/15 bg-[#07090f]/50 py-1 pl-1 pr-4 text-left backdrop-blur hover:border-ds-primary">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg" aria-hidden>{launch.flag || '📍'}</span>
               <span className="min-w-0">
                 <span className="block text-sm font-semibold leading-tight">{launch.name}</span>
@@ -716,7 +716,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
       {/* Locate mode */}
       {mode === 'locate' && (
         <>
-          <button type="button" onClick={exitLocate} className="absolute right-3 top-3 z-[6] inline-flex h-11 items-center gap-2 rounded-full border border-white/25 bg-[#07090f]/85 px-4 text-sm font-semibold backdrop-blur hover:border-clay-400 lg:right-6 lg:top-6" aria-label="Close Locate and return to the homepage">
+          <button type="button" onClick={exitLocate} className="absolute right-3 top-3 z-[6] inline-flex h-11 items-center gap-2 rounded-full border border-white/25 bg-[#07090f]/85 px-4 text-sm font-semibold backdrop-blur hover:border-ds-primary lg:right-6 lg:top-6" aria-label="Close Locate and return to the homepage">
             ✕ <span className="hidden sm:inline">Close</span>
           </button>
 
@@ -729,7 +729,7 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
             <div className="no-scrollbar flex-1 overflow-y-auto p-3">
               {Categories}
               <div className="mt-3">{Filters}</div>
-              <p className="mt-3 text-xs font-semibold text-white/70">Showing: <span className="text-clay-400">{categoryLabel}</span></p>
+              <p className="mt-3 text-xs font-semibold text-white/70">Showing: <span className="text-ds-primary-strong">{categoryLabel}</span></p>
               <div className="mt-2">{Results}</div>
             </div>
           </aside>
@@ -744,13 +744,13 @@ export function GlobeHero({ hero, home, launch, variant = 'full' }: Props) {
             <div className="no-scrollbar flex-1 overflow-y-auto overscroll-contain px-4 pb-5">
               {current ? (
                 <>
-                  <button type="button" onClick={() => setSelected(null)} className="mb-2 inline-flex min-h-10 items-center text-sm font-semibold text-clay-400">‹ Back to the list</button>
+                  <button type="button" onClick={() => setSelected(null)} className="mb-2 inline-flex min-h-10 items-center text-sm font-semibold text-ds-primary-strong">‹ Back to the list</button>
                   {Card}
                 </>
               ) : (
                 <>
                   {Categories}
-                  <p className="mt-3 text-xs font-semibold text-white/70">Showing: <span className="text-clay-400">{categoryLabel}</span> · {filtered.length}</p>
+                  <p className="mt-3 text-xs font-semibold text-white/70">Showing: <span className="text-ds-primary-strong">{categoryLabel}</span> · {filtered.length}</p>
                   <div className="mt-2">{Filters}</div>
                   <div className="mt-3">{Results}</div>
                 </>

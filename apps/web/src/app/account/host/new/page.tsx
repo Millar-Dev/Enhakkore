@@ -23,20 +23,20 @@ export default function CreateNewPage() {
         {OPTIONS.map((option) => (
           <li key={option.key}>
             {option.href ? (
-              <Link href={option.href} className="flex min-h-[4.5rem] items-center gap-4 rounded-2xl border border-line bg-white p-4 hover:border-clay-400">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-2xl" aria-hidden>{option.icon}</span>
+              <Link href={option.href} className="flex min-h-[4.5rem] items-center gap-4 rounded-2xl border border-line bg-ds-surface-raised p-4 hover:border-ds-primary">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ds-ground text-2xl" aria-hidden>{option.icon}</span>
                 <span className="min-w-0 flex-1"><span className="block font-bold text-ink [overflow-wrap:anywhere]">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
                 <span className="text-ink-faint" aria-hidden>›</span>
               </Link>
             ) : (
               <>
-                <button type="button" aria-expanded={open === option.key} onClick={() => setOpen(open === option.key ? null : option.key)} className={`flex min-h-[4.5rem] w-full items-center gap-4 rounded-2xl border bg-white p-4 text-left hover:border-clay-400 ${open === option.key ? 'border-clay-400' : 'border-line'}`}>
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-2xl" aria-hidden>{option.icon}</span>
+                <button type="button" aria-expanded={open === option.key} onClick={() => setOpen(open === option.key ? null : option.key)} className={`flex min-h-[4.5rem] w-full items-center gap-4 rounded-2xl border bg-ds-surface-raised p-4 text-left hover:border-ds-primary ${open === option.key ? 'border-ds-primary' : 'border-line'}`}>
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ds-ground text-2xl" aria-hidden>{option.icon}</span>
                   <span className="min-w-0 flex-1"><span className="block font-bold text-ink [overflow-wrap:anywhere]">{option.title}</span><span className="block text-sm text-ink-muted">{option.body}</span></span>
                   <span className="text-ink-faint" aria-hidden>{open === option.key ? '⌃' : '⌄'}</span>
                 </button>
                 {open === option.key && (
-                  <div className="ml-6 mt-2 grid gap-2 border-l-2 border-clay-400 pl-4">
+                  <div className="ml-6 mt-2 grid gap-2 border-l-2 border-ds-primary pl-4">
                     {(option.key === 'gaming'
                       ? [
                           { href: '/experiences/gaming/sessions?create=1', title: 'Gaming Session', body: 'A casual match, practice, training or meet-up.' },
@@ -47,7 +47,7 @@ export default function CreateNewPage() {
                           { href: '/experiences/communities/new?kind=group', title: 'Group', body: 'An organised group with a specific purpose or place.' },
                         ]
                     ).map((sub) => (
-                      <Link key={sub.href} href={sub.href} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-2 hover:border-clay-400">
+                      <Link key={sub.href} href={sub.href} className="flex min-h-14 items-center justify-between gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 py-2 hover:border-ds-primary">
                         <span><span className="block font-semibold">{sub.title}</span><span className="block text-xs text-ink-muted">{sub.body}</span></span>
                         <span aria-hidden>›</span>
                       </Link>

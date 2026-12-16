@@ -96,7 +96,7 @@ export function InterestsPicker() {
           <span className="flex items-center justify-center gap-2"><EnhakkoreMark size={28} light /><span className="text-[1.05rem] font-bold tracking-tight">Enhakkore</span></span>
           <button type="button" onClick={() => { markWelcomeSkipped(); router.push(goTo); }} className="min-h-10 rounded-full text-sm font-semibold text-white/65 hover:text-white">Skip</button>
         </div>
-        <div className="mt-1 flex items-center justify-end gap-2 text-xs text-white/60" aria-label="Step 2 of 2">Step 2 of 2 <span className="flex gap-1"><span className="h-1 w-4 rounded-full bg-white/70" /><span className="h-1 w-4 rounded-full bg-white/70" /></span></div>
+        <div className="mt-1 flex items-center justify-end gap-2 text-xs text-white/60" aria-label="Step 2 of 2">Step 2 of 2 <span className="flex gap-1"><span className="h-1 w-4 rounded-full bg-ds-surface-raised/70" /><span className="h-1 w-4 rounded-full bg-ds-surface-raised/70" /></span></div>
 
         <h1 className="mt-3 text-center text-[clamp(1.5rem,6vw,1.9rem)] font-extrabold leading-tight tracking-tight">Choose your interests</h1>
         <p className="mx-auto mt-1 max-w-xs text-center text-sm text-white/60">Tap a category to pick what you like. You can change it any time.</p>
@@ -122,7 +122,7 @@ export function InterestsPicker() {
                     <span aria-hidden className="absolute inset-0 flex items-center justify-center pb-6 text-3xl opacity-90">{m.icon}</span>
                   )}
                   <span className="absolute inset-x-2 bottom-2 text-[0.78rem] font-bold leading-tight">{m.label}</span>
-                  {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-white px-1.5 text-[0.7rem] font-extrabold text-[#111521]">{count}</span>}
+                  {count > 0 && <span className="absolute right-1.5 top-1.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-ds-surface-raised px-1.5 text-[0.7rem] font-extrabold text-ds-ink">{count}</span>}
                 </button>
               </li>
             );
@@ -154,7 +154,7 @@ export function InterestsPicker() {
       {sheet && (
         <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
           <button type="button" aria-label="Close" onClick={() => setOpen(null)} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
-          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-[#111521] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
+          <div className="relative max-h-[80svh] w-full max-w-xl overflow-y-auto rounded-t-[1.75rem] bg-ds-ground px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 ring-1 ring-white/10 sm:rounded-[1.75rem]">
             <span aria-hidden className="mx-auto block h-1 w-10 rounded-full bg-white/25 sm:hidden" />
             <div className="mt-3 flex items-center gap-3">
               <span aria-hidden className="text-2xl">{sheet.icon}</span>
@@ -166,7 +166,7 @@ export function InterestsPicker() {
                 const on = chosen.includes(item);
                 return (
                   <li key={item}>
-                    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[0.88rem] font-semibold transition ${on ? 'bg-white text-[#111521]' : 'bg-white/[0.08] text-white ring-1 ring-white/15 hover:bg-white/[0.14]'}`}>
+                    <label className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full px-4 text-[0.88rem] font-semibold transition ${on ? 'bg-ds-surface-raised text-ds-ink' : 'bg-white/[0.08] text-white ring-1 ring-white/15 hover:bg-white/[0.14]'}`}>
                       <input type="checkbox" checked={on} onChange={() => toggle(item)} className="sr-only" />
                       <span aria-hidden>{SUB_ICON[item] ?? EXTRA_ICON[item] ?? sheet.icon}</span>
                       {item}
@@ -176,7 +176,7 @@ export function InterestsPicker() {
                 );
               })}
             </ul>
-            <button type="button" onClick={() => setOpen(null)} className="mt-5 min-h-12 w-full rounded-full bg-white text-sm font-extrabold text-[#111521]">Done</button>
+            <button type="button" onClick={() => setOpen(null)} className="mt-5 min-h-12 w-full rounded-full bg-ds-surface-raised text-sm font-extrabold text-ds-ink">Done</button>
           </div>
         </div>
       )}

@@ -32,7 +32,7 @@ export function StudyGroupManage({ slug }: { slug: string }) {
   const pending = data.items.filter((item) => item.status === 'PENDING');
   const active = data.items.filter((item) => item.status === 'ACTIVE');
   return (
-    <div id="manage" className="scroll-mt-24 rounded-[1.1rem] border border-clay-400/60 bg-white p-5 text-sm">
+    <div id="manage" className="scroll-mt-24 rounded-[1.1rem] border border-ds-primary/60 bg-ds-surface-raised p-5 text-sm">
       <p className="font-bold text-acacia-700">Manage this group</p>
       {message && <p className="mt-2 text-xs text-danger">{message}</p>}
       {pending.length > 0 && (
@@ -88,7 +88,7 @@ export function StudyGroupManage({ slug }: { slug: string }) {
         <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Announcement</p>
         <input name="title" required minLength={3} maxLength={160} placeholder="Title" className="field" />
         <textarea name="body" required minLength={3} maxLength={4000} rows={3} placeholder="Message to all members" className="field" />
-        <button className="h-10 w-fit rounded-full bg-acacia-600 px-4 text-xs font-bold text-white">Post announcement</button>
+        <button className="h-10 w-fit rounded-full bg-ds-primary px-4 text-xs font-bold text-ds-primary-ink">Post announcement</button>
       </form>
     </div>
   );

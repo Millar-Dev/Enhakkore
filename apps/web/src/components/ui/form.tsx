@@ -13,10 +13,10 @@ import { Select as UiSelect } from '@/components/ui/Select';
    ========================================================================== */
 
 const CONTROL =
-  'w-full h-12 rounded-[var(--radius-field)] border border-line-strong bg-white px-3.5 text-[0.9375rem] text-ink ' +
+  'w-full h-12 rounded-[var(--radius-field)] border border-line-strong bg-ds-surface-raised px-3.5 text-[0.9375rem] text-ink ' +
   'placeholder:text-ink-faint transition-colors duration-150 ' +
-  'hover:border-ink-faint focus:border-acacia-600 focus:outline-none focus:ring-4 focus:ring-acacia-600/10 ' +
-  'disabled:bg-sand disabled:text-ink-muted';
+  'hover:border-ink-faint focus:border-ds-primary focus:outline-none focus:ring-4 focus:ring-ds-primary/10 ' +
+  'disabled:bg-ds-surface-sunken disabled:text-ink-muted';
 
 const CONTROL_ERROR = 'border-danger/50 focus:border-danger focus:ring-danger/10';
 
@@ -40,7 +40,7 @@ export function Field({ label, hint, error, required, children, className }: Fie
       {label && (
         <label htmlFor={id} className="text-[0.8125rem] font-semibold text-ink">
           {label}
-          {required && <span className="ml-0.5 text-clay-500">*</span>}
+          {required && <span className="ml-0.5 text-ds-primary-strong">*</span>}
         </label>
       )}
       {children({ id, describedBy, invalid: Boolean(error) })}
@@ -182,8 +182,8 @@ export function ChoiceGroup<T extends string | number>({
 }) {
   const active =
     tone === 'impact'
-      ? 'border-clay-500 bg-clay-500 text-white'
-      : 'border-ink bg-ink text-white';
+      ? 'border-clay-500 bg-ds-primary text-ds-primary-ink'
+      : 'border-ds-primary bg-ds-primary text-ds-primary-ink';
 
   return (
     <div className={className}>
@@ -199,12 +199,12 @@ export function ChoiceGroup<T extends string | number>({
               aria-pressed={selected}
               className={cx(
                 'min-h-11 rounded-[var(--radius-field)] border px-4 text-[0.875rem] font-semibold transition-all duration-150',
-                selected ? active : 'border-line-strong bg-white text-ink-soft hover:border-ink hover:text-ink',
+                selected ? active : 'border-line-strong bg-ds-surface-raised text-ink-soft hover:border-ds-ink hover:text-ink',
               )}
             >
               <span className="block leading-tight">{option.label}</span>
               {option.sublabel && (
-                <span className={cx('block text-[0.6875rem] font-medium', selected ? 'text-white/70' : 'text-ink-faint')}>
+                <span className={cx('block text-[0.6875rem] font-medium', selected ? 'text-ds-primary-ink/70' : 'text-ink-muted')}>
                   {option.sublabel}
                 </span>
               )}

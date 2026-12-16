@@ -26,7 +26,7 @@ export function Filters({
   const country = catalogue.countries.find((item) => item.code.toLowerCase() === values.country?.toLowerCase() || item.slug === values.country);
   const categories = kind ? catalogue.categories.filter((item) => item.kind === kind) : [];
   return (
-    <form action={action} className="grid gap-3 rounded-[1.1rem] border border-line bg-white p-4 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
+    <form action={action} className="grid gap-3 rounded-[1.1rem] border border-line bg-ds-surface-raised p-4 sm:grid-cols-2 lg:flex lg:flex-wrap lg:items-end">
       {Object.entries(hidden ?? {}).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
       <label className="grid gap-1 text-[0.75rem] font-semibold text-ink-muted lg:w-48">
         Country
@@ -84,7 +84,7 @@ export function Filters({
         <input name="q" defaultValue={values.q ?? ''} placeholder="Name or keyword" className="field" />
       </label>
       <div className="flex gap-2 sm:col-span-2 lg:col-span-1">
-        <button type="submit" className="h-11 flex-1 rounded-[var(--radius-field)] bg-acacia-600 px-6 text-sm font-bold text-white hover:bg-acacia-500 lg:flex-none">
+        <button type="submit" className="h-11 flex-1 rounded-[var(--radius-field)] bg-ds-primary px-6 text-sm font-bold text-ds-primary-ink hover:bg-ds-primary-hover lg:flex-none">
           Show results
         </button>
         <Link href={action} className="inline-flex h-11 items-center rounded-[var(--radius-field)] px-3 text-sm font-semibold text-ink-muted hover:text-ink">

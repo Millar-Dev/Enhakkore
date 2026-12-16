@@ -9,8 +9,8 @@ import { useSession } from '@/lib/session';
 function Switch({ on, label, onChange, disabled }: { on: boolean; label: string; onChange: () => void; disabled?: boolean }) {
   return (
     <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onChange} className="relative inline-flex h-11 w-14 shrink-0 items-center justify-center disabled:opacity-40">
-      <span className={`relative h-7 w-12 rounded-full transition-colors ${on ? 'bg-acacia-600' : 'bg-line'}`}>
-        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-all ${on ? 'left-6' : 'left-1'}`} />
+      <span className={`relative h-7 w-12 rounded-full transition-colors ${on ? 'bg-ds-primary' : 'bg-ds-surface-sunken'}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-ds-surface-raised transition-all ${on ? 'left-6' : 'left-1'}`} />
       </span>
     </button>
   );
@@ -85,9 +85,9 @@ export function NotificationSettings() {
 
   return (
     <div className="grid gap-5">
-      {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+      {message && <p role="status" className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
 
-      <section className="rounded-2xl border border-line bg-white p-5">
+      <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
         <h2 className="text-lg font-bold">How you are notified</h2>
         <ul className="mt-3 divide-y divide-line text-sm">
           <li className="flex min-h-14 items-center justify-between gap-3">
@@ -119,7 +119,7 @@ export function NotificationSettings() {
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-line bg-white p-5">
+      <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
         <h2 className="text-lg font-bold">What you are notified about</h2>
         <p className="mt-1 text-sm text-ink-muted">Always on: {ESSENTIAL_NOTIFICATION_LABELS.join(', ').toLowerCase()}.</p>
         <div className="mt-3 grid gap-4">
@@ -128,7 +128,7 @@ export function NotificationSettings() {
             if (!items.length) return null;
             return (
               <div key={group} data-testid={`notif-group-${group.toLowerCase()}`}>
-                <h3 className="text-xs font-bold uppercase tracking-wider text-clay-600">{group}</h3>
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ds-primary-strong">{group}</h3>
                 <ul className="divide-y divide-line">
                   {items.map((item) => {
                     const enabled = !off.includes(item.key);
@@ -154,7 +154,7 @@ export function NotificationSettings() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-line bg-white p-5">
+      <section className="rounded-2xl border border-line bg-ds-surface-raised p-5">
         <h2 className="text-lg font-bold">Quiet hours</h2>
         <p className="mt-1 text-sm text-ink-muted">No push notifications in this window (East Africa Time), except essential ones. They still appear in your inbox.</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">

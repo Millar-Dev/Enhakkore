@@ -49,20 +49,20 @@ export default function MyStudyGroupsPage() {
       nav={TRAVELLER_NAV}
       allow={MEMBER_ROLES}
       title="My Study Groups"
-      action={<Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-acacia-600/30 bg-white px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>}
+      action={<Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-ds-primary/30 bg-ds-surface-raised px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>}
     >
       <div className="relative mx-auto max-w-2xl pb-24">
         {/* Phones: Discover sits at the top right of the page as well. */}
         <div className="mb-3 flex items-center justify-between md:hidden">
           <h2 className="text-xl font-bold">My Study Groups</h2>
-          <Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-acacia-600/30 bg-white px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>
+          <Link href="/experiences/study-groups" className="inline-flex h-10 items-center gap-1 rounded-full border border-ds-primary/30 bg-ds-surface-raised px-4 text-sm font-semibold text-acacia-700">⌕ Discover</Link>
         </div>
         <label className="block">
           <span className="sr-only">Search your groups and conversations</span>
-          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search your groups and conversations…" className="h-11 w-full rounded-full border border-line bg-white px-4 text-[0.9375rem] outline-none focus:border-acacia-600" />
+          <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search your groups and conversations…" className="h-11 w-full rounded-full border border-line bg-ds-surface-raised px-4 text-[0.9375rem] outline-none focus:border-ds-primary" />
         </label>
         {error && <p className="mt-4 text-sm text-danger">{error}</p>}
-        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+        <ul className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-ds-surface-raised">
           {items === null ? <li className="p-4 text-sm text-ink-muted">Loading…</li> : items.length === 0 ? (
             <li className="p-6 text-center text-sm text-ink-soft">
               {q ? 'No groups match.' : 'You have not joined a study group yet.'}{' '}
@@ -70,8 +70,8 @@ export default function MyStudyGroupsPage() {
             </li>
           ) : items.map((group) => (
             <li key={group.id}>
-              <Link href={group.conversationId ? `/account/chats/${group.conversationId}` : `/experiences/communities/${group.slug}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3 hover:bg-sand">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[#07090f] text-xl text-clay-400" aria-hidden>
+              <Link href={group.conversationId ? `/account/chats/${group.conversationId}` : `/experiences/communities/${group.slug}`} className="flex min-h-[4.5rem] items-center gap-3 px-4 py-3 hover:bg-ds-line">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-ds-ground text-xl text-ds-primary-strong" aria-hidden>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {group.coverImage ? <img src={group.coverImage} alt="" className="h-full w-full object-cover" /> : '📚'}
                 </span>
@@ -84,7 +84,7 @@ export default function MyStudyGroupsPage() {
                     <span className={`truncate text-sm ${group.unread ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
                       {group.lastMessage ? `${group.lastMessage.author}: ${group.lastMessage.preview}` : `${group.memberCount} member${group.memberCount === 1 ? '' : 's'}${group.subject ? ` · ${group.subject}` : ''}`}
                     </span>
-                    {group.unread > 0 && <span className="min-w-6 shrink-0 rounded-full bg-clay-400 px-2 text-center text-xs font-bold leading-6 text-acacia-700">{group.unread}</span>}
+                    {group.unread > 0 && <span className="min-w-6 shrink-0 rounded-full bg-ds-primary px-2 text-center text-xs font-bold leading-6 text-ds-primary-ink">{group.unread}</span>}
                   </span>
                 </span>
               </Link>
@@ -94,7 +94,7 @@ export default function MyStudyGroupsPage() {
         <Link
           href="/experiences/study-groups/new"
           aria-label="Create a study group"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-clay-400 text-3xl font-light text-acacia-700 shadow-[0_8px_24px_rgba(7,9,15,0.35)] md:bottom-8 md:right-8"
+          className="fixed bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] right-5 z-30 inline-flex h-14 w-14 items-center justify-center rounded-full bg-ds-primary text-3xl font-light text-ds-primary-ink shadow-[0_8px_24px_rgba(7,9,15,0.35)] md:bottom-8 md:right-8"
         >
           +
         </Link>

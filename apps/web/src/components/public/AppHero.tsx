@@ -39,14 +39,14 @@ export function AppHero({
         <h1 className="text-[clamp(1.35rem,5.2vw,2.6rem)] font-bold leading-tight tracking-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-[0.8125rem] text-white/70 md:text-base">{subtitle}</p>}
         {search && (
-          <form action={search.action} role="search" className="mx-auto mt-4 flex h-11 max-w-2xl items-center gap-2 rounded-full bg-white pl-4 pr-1 text-ink md:mx-0 md:h-12">
+          <form action={search.action} role="search" className="mx-auto mt-4 flex h-11 max-w-2xl items-center gap-2 rounded-full bg-ds-surface-raised pl-4 pr-1 text-ink md:mx-0 md:h-12">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="shrink-0 text-ink-muted" aria-hidden>
               <circle cx="11" cy="11" r="7" />
               <path d="m20 20-3.5-3.5" />
             </svg>
             {Object.entries(search.hidden ?? {}).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
             <input name="q" defaultValue={search.value} placeholder={search.placeholder} aria-label={search.placeholder} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
-            <button className="h-9 shrink-0 rounded-full bg-acacia-700 px-4 text-xs font-bold text-white md:h-10 md:text-sm">Search</button>
+            <button className="h-9 shrink-0 rounded-full bg-ds-primary px-4 text-xs font-bold text-ds-primary-ink md:h-10 md:text-sm">Search</button>
           </form>
         )}
         {(pills.length > 0 || location) && (
@@ -56,7 +56,7 @@ export function AppHero({
               <Link
                 key={pill.label}
                 href={pill.href}
-                className={`inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-semibold ${pill.active ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-white/35 text-white hover:border-clay-400'}`}
+                className={`inline-flex h-10 max-w-full items-center gap-1.5 rounded-full border px-3.5 text-[0.8125rem] font-semibold ${pill.active ? 'border-ds-primary bg-ds-primary text-ds-primary-ink' : 'border-white/35 text-white hover:border-ds-primary'}`}
               >
                 {pill.icon && <span aria-hidden>{pill.icon}</span>}
                 <span className="truncate">{pill.label}</span>

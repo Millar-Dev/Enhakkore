@@ -66,14 +66,14 @@ export function DocumentUpload({ types, value, onChange, disabled }: DocumentUpl
               key={type.label}
               className={cx(
                 'rounded-[var(--radius-field)] border px-4 py-3 transition-colors',
-                attached ? 'border-acacia-600 bg-acacia-50' : 'border-line-strong',
+                attached ? 'border-ds-primary bg-ds-primary-soft' : 'border-line-strong',
               )}
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span className="flex-1 text-[0.875rem] font-medium">{type.label}</span>
 
                 {type.required && !attached && (
-                  <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-clay-600">
+                  <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-ds-primary-strong">
                     Required
                   </span>
                 )}
@@ -105,9 +105,9 @@ export function DocumentUpload({ types, value, onChange, disabled }: DocumentUpl
               </div>
 
               {busy && (
-                <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-ds-surface-sunken">
                   <div
-                    className="h-full rounded-full bg-acacia-600 transition-[width] duration-200"
+                    className="h-full rounded-full bg-ds-primary transition-[width] duration-200"
                     style={{ width: `${Math.max(6, Math.round(progress * 100))}%` }}
                   />
                 </div>

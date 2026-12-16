@@ -26,7 +26,7 @@ export function ShareButton({ subjectType, subjectId, title }: { subjectType: st
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-3.5 text-xs font-bold text-acacia-700 hover:border-acacia-600"
+        className="inline-flex h-9 items-center rounded-full border border-line-strong bg-ds-surface-raised px-3.5 text-xs font-bold text-acacia-700 hover:border-ds-primary"
       >
         Invite friends
       </button>
@@ -77,13 +77,13 @@ function InviteSheet({ subjectType, subjectId, title, onClose }: { subjectType: 
   const text = `${title} — on Enhakkore: ${url}`;
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-black/55 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Invite friends" onClick={onClose}>
-      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 text-ink sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
+      <div className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-ds-surface-raised p-5 text-ink sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-lg font-bold">Invite friends</p>
             <p className="text-sm text-ink-muted [overflow-wrap:anywhere]">{title}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="h-11 w-11 shrink-0 rounded-full text-xl text-ink-muted hover:bg-sand">×</button>
+          <button type="button" onClick={onClose} aria-label="Close" className="h-11 w-11 shrink-0 rounded-full text-xl text-ink-muted hover:bg-ds-line">×</button>
         </div>
         <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs font-semibold">
           <button type="button" className="grid min-h-20 place-items-center gap-1 rounded-xl border border-line p-2" onClick={async () => { try { await navigator.clipboard.writeText(url); setCopied(true); track(); } catch { setMessage('Copy the address from the browser bar.'); } }}>
@@ -120,12 +120,12 @@ function InviteSheet({ subjectType, subjectId, title, onClose }: { subjectType: 
                     {chosen.map((name) => <button type="button" key={name} onClick={() => setChosen((list) => list.filter((item) => item !== name))} className="chip chip-active">@{name} ×</button>)}
                   </div>
                 )}
-                <button type="button" disabled={!chosen.length} onClick={send} className="mt-3 h-11 w-full rounded-full bg-acacia-600 text-sm font-bold text-white disabled:opacity-40">Send invitation</button>
+                <button type="button" disabled={!chosen.length} onClick={send} className="mt-3 h-11 w-full rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink disabled:opacity-40">Send invitation</button>
               </>
             )}
           </div>
         )}
-        {message && <p role="status" className="mt-3 rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
+        {message && <p role="status" className="mt-3 rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{message}</p>}
         <p className="mt-4 text-xs text-ink-faint">An invitation shares this page. It does not register anyone or hold a place.</p>
       </div>
     </div>,
@@ -140,7 +140,7 @@ export function GroupChatLink({ subjectType, subjectId, enabled }: { subjectType
   return (
     <Link
       href={status === 'authenticated' ? `/account/chats/open?type=${subjectType}&id=${subjectId}` : '/signin'}
-      className="inline-flex h-9 items-center rounded-full border border-line-strong bg-white px-3.5 text-xs font-bold text-acacia-700 hover:border-acacia-600"
+      className="inline-flex h-9 items-center rounded-full border border-line-strong bg-ds-surface-raised px-3.5 text-xs font-bold text-acacia-700 hover:border-ds-primary"
       title="For confirmed participants and members"
     >
       💬 Group chat

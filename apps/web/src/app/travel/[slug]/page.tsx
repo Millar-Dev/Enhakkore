@@ -305,7 +305,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
 
             <div className="flex items-center gap-3 rounded-ds-lg bg-ds-surface-raised p-4 shadow-ds-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/partners/enhakkore-mark.webp" alt="" className="h-11 w-11 shrink-0 rounded-full bg-white object-contain p-1 ring-1 ring-ds-line" />
+              <img src="/partners/enhakkore-mark.webp" alt="" className="h-11 w-11 shrink-0 rounded-full bg-ds-surface-raised object-contain p-1 ring-1 ring-ds-line" />
               <div className="min-w-0">
                 <p className="text-[0.75rem] text-ds-ink-muted">Organised by</p>
                 <p className="text-[0.9375rem] font-bold text-ds-ink">Enhakkore Travel</p>

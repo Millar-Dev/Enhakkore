@@ -123,7 +123,7 @@ export function NearbyAgent() {
   if (cards.length === 0 && !note) return null;
 
   return (
-    <div role="dialog" aria-label="Enhakkore Nearby" data-testid="nearby-float" className="fixed inset-x-3 top-3 z-[70] mx-auto max-w-md rounded-2xl bg-white shadow-xl ring-1 ring-line" style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}>
+    <div role="dialog" aria-label="Enhakkore Nearby" data-testid="nearby-float" className="fixed inset-x-3 top-3 z-[70] mx-auto max-w-md rounded-2xl bg-ds-surface-raised shadow-xl ring-1 ring-line" style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}>
       <div className="flex items-center justify-between gap-2 px-4 pt-3">
         <p className="text-sm font-bold text-ink">📍 {cards.length === 0 ? 'Enhakkore Nearby' : cards.length > 1 ? `${cards.length} Enhakkore members are nearby` : 'An Enhakkore member is nearby'}</p>
         <button type="button" aria-label="Close" onClick={close} className="grid h-9 w-9 place-items-center rounded-full text-lg text-ink-muted">×</button>
@@ -147,7 +147,7 @@ export function NearbyAgent() {
             }}
           />
         ) : cards.length > 1 ? (
-          <Link href="/account/nearby" onClick={close} className="flex h-11 items-center justify-center rounded-full bg-acacia-600 text-sm font-bold text-white">See who is nearby</Link>
+          <Link href="/account/nearby" onClick={close} className="flex h-11 items-center justify-center rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">See who is nearby</Link>
         ) : null}
       </div>
     </div>

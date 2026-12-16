@@ -31,9 +31,9 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
   return (
     <PublicShell footer={false} bottomBar="always">
-      <div className="min-h-[70svh] bg-white text-[#0b0e16]">
+      <div className="min-h-[70svh] bg-ds-surface-raised text-ds-ink">
         <div className="mx-auto max-w-6xl px-4 pb-10 pt-4 sm:px-6">
-          <nav aria-label="Breadcrumb" className="mb-2 text-sm"><Link href={c ? `/experiences/${sectionKey!.toLowerCase()}` : '/experiences'} className="inline-flex min-h-10 items-center font-semibold text-[#5d6474]">← {c ? c.label : 'Experiences'}</Link></nav>
+          <nav aria-label="Breadcrumb" className="mb-2 text-sm"><Link href={c ? `/experiences/${sectionKey!.toLowerCase()}` : '/experiences'} className="inline-flex min-h-10 items-center font-semibold text-ds-ink-muted">← {c ? c.label : 'Experiences'}</Link></nav>
           <XpIntro section={sectionKey} kicker="Communities" title={title} blurb="Join your country’s community, then the group for your area — or start a new group. Communities are run by Enhakkore.">
             <XpSearch
               action={base}
@@ -45,7 +45,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
                 <>
                   {!section && (
                     <label className="grid gap-1 text-sm font-semibold">Category
-                      <Select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                      <Select name="section" defaultValue={params.section ?? ''} className="h-11 rounded-xl border border-ds-line px-3">
                         <option value="">All</option>
                         {EXPERIENCE_CATEGORIES.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
                       </Select>
@@ -53,7 +53,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
                   )}
                   {subcategories.length > 0 && (
                     <label className="grid gap-1 text-sm font-semibold">{sectionKey === 'SPORTS' ? 'Sport' : 'Type'}
-                      <Select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-[#ddd] px-3">
+                      <Select name="category" defaultValue={params.category ?? ''} className="h-11 rounded-xl border border-ds-line px-3">
                         <option value="">All</option>
                         {subcategories.map((s) => <option key={s.slug} value={s.slug}>{s.name}</option>)}
                       </Select>
@@ -74,7 +74,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
           {!section && !params.section && (
             <ul className="no-scrollbar -mx-4 mt-6 flex gap-2 overflow-x-auto px-4">
               {EXPERIENCE_CATEGORIES.filter((x) => x.key !== 'EVENTS' && x.key !== 'NIGHTLIFE').map((x) => (
-                <li key={x.key}><Link href={`${base}?${qs({ section: x.key, country: params.country })}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-[#ddd] px-4 text-sm font-semibold">{x.label}</Link></li>
+                <li key={x.key}><Link href={`${base}?${qs({ section: x.key, country: params.country })}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-ds-line px-4 text-sm font-semibold">{x.label}</Link></li>
               ))}
             </ul>
           )}
@@ -88,7 +88,7 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
           <section className="mt-8">
             <h2 className="mb-1 flex items-center gap-2 text-[1.25rem] font-extrabold tracking-tight sm:text-[1.4rem]"><span aria-hidden>🏅</span>{params.q ? `Results for “${params.q}”` : chosen ? `${chosen.name} communities` : 'Official Communities'}</h2>
-            <p className="mb-3 text-sm text-[#5d6474]">Enhakkore-managed national communities{country ? '' : ''}. Join one, then pick the group for your area.</p>
+            <p className="mb-3 text-sm text-ds-ink-muted">Enhakkore-managed national communities{country ? '' : ''}. Join one, then pick the group for your area.</p>
             {data.items.length ? (
               <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{data.items.map((x) => <li key={x.id}><CommunityTile c={x} /></li>)}</ul>
             ) : (
@@ -113,9 +113,9 @@ export async function CommunitiesPage({ section, params, base }: { section?: str
 
           <DiscoverMore
             items={[
-              { href: '/experiences/discover?near=1', title: 'Nearby', body: 'Groups and activities near you', icon: '📍', tone: 'bg-[#fbf6ec]' },
-              { href: '/chats?tab=groups', title: 'My groups', body: 'Communities you joined are in Chats', icon: '💬', tone: 'bg-[#fbf6ec]' },
-              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Request a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-[#eaf5ef]' },
+              { href: '/experiences/discover?near=1', title: 'Nearby', body: 'Groups and activities near you', icon: '📍', tone: 'bg-ds-primary-soft' },
+              { href: '/chats?tab=groups', title: 'My groups', body: 'Communities you joined are in Chats', icon: '💬', tone: 'bg-ds-primary-soft' },
+              { href: `/experiences/suggest?${qs({ section: sectionKey })}`, title: 'Request a Community', body: 'Can’t find the community you’re looking for?', icon: '💡', tone: 'bg-ds-success-soft' },
             ]}
           />
         </div>

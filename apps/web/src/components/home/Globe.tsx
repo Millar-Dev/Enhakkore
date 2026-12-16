@@ -298,8 +298,8 @@ export function Globe({
         aria-label={`Interactive globe showing ${markers.map((marker) => marker.label).join(', ')}`}
       />
       <div className="absolute bottom-10 right-1 flex flex-col gap-1.5">
-        <button type="button" onClick={() => zoomBy(1.2)} aria-label="Zoom in" className="h-9 w-9 rounded-full border border-white/30 bg-acacia-700/70 text-lg font-bold text-white backdrop-blur hover:bg-acacia-600">+</button>
-        <button type="button" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" className="h-9 w-9 rounded-full border border-white/30 bg-acacia-700/70 text-lg font-bold text-white backdrop-blur hover:bg-acacia-600">−</button>
+        <button type="button" onClick={() => zoomBy(1.2)} aria-label="Zoom in" className="h-9 w-9 rounded-full border border-white/30 bg-acacia-700/70 text-lg font-bold text-white backdrop-blur hover:bg-ds-primary-hover">+</button>
+        <button type="button" onClick={() => zoomBy(1 / 1.2)} aria-label="Zoom out" className="h-9 w-9 rounded-full border border-white/30 bg-acacia-700/70 text-lg font-bold text-white backdrop-blur hover:bg-ds-primary-hover">−</button>
       </div>
       <p className={`pointer-events-none mt-2 text-center text-xs font-semibold ${label}`} aria-live="polite">
         {hover ? hover.label : markers.length ? 'Drag to turn · pinch or +/− to zoom · tap a gold marker' : 'Drag to turn · pinch or +/− to zoom'}

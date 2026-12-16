@@ -72,8 +72,8 @@ export default function ProfilePage() {
 
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="Your profile">
-      <Link href="/account/gaming?tab=cards" className="mb-5 flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-[#07090f] p-4 text-white hover:ring-2 hover:ring-clay-400">
-        <span><span className="block text-xs font-bold uppercase tracking-[0.18em] text-clay-400">Gaming Profiles</span><span className="block text-sm text-white/80">Your gaming cards — one per game, on this same account.</span></span>
+      <Link href="/account/gaming?tab=cards" className="mb-5 flex max-w-2xl items-center justify-between gap-3 rounded-2xl bg-ds-ground p-4 text-white hover:ring-2 hover:ring-ds-primary">
+        <span><span className="block text-xs font-bold uppercase tracking-[0.18em] text-ds-primary-strong">Gaming Profiles</span><span className="block text-sm text-white/80">Your gaming cards — one per game, on this same account.</span></span>
         <span aria-hidden className="text-xl">🎮</span>
       </Link>
       <form
@@ -118,11 +118,11 @@ export default function ProfilePage() {
 
         <label id="username" className="grid scroll-mt-24 gap-1 text-sm font-semibold text-ink-soft">
           Username
-          <span className="flex items-center rounded-xl border border-line bg-white focus-within:ring-2 focus-within:ring-acacia-500">
+          <span className="flex items-center rounded-xl border border-line bg-ds-surface-raised focus-within:ring-2 focus-within:ring-acacia-500">
             <span className="pl-3 text-ink-faint">@</span>
             <input value={username} onChange={(event) => setUsername(event.target.value.replace(/\s/g, '').toLowerCase())} maxLength={20} className="h-12 w-full rounded-xl bg-transparent px-1 font-normal outline-none" aria-describedby="username-hint" />
           </span>
-          <span id="username-hint" className={`text-xs font-normal ${check && !check.ok ? 'text-[#b42318]' : 'text-ink-muted'}`}>
+          <span id="username-hint" className={`text-xs font-normal ${check && !check.ok ? 'text-ds-danger' : 'text-ink-muted'}`}>
             {check ? (check.ok ? 'Available.' : check.reason) : 'Shown to other members instead of your phone number or email.'}
           </span>
         </label>
@@ -146,18 +146,18 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <fieldset id="privacy" className="scroll-mt-24 rounded-2xl border border-line bg-white p-4">
+        <fieldset id="privacy" className="scroll-mt-24 rounded-2xl border border-line bg-ds-surface-raised p-4">
           <legend className="px-1 text-sm font-bold text-ink">Who can see each part</legend>
           <p className="text-xs text-ink-muted">“Everyone” includes people who are not signed in, on your public card at /u/{user.username || 'username'}.</p>
           <div className="mt-3 grid gap-3">
             {Object.entries(FIELD_LABELS).map(([field, label]) => (
               <div key={field} className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <span className="text-sm text-ink-soft">{label}</span>
-                <div className="flex gap-1 rounded-full bg-sand p-1" role="radiogroup" aria-label={label}>
+                <div className="flex gap-1 rounded-full bg-ds-surface-sunken p-1" role="radiogroup" aria-label={label}>
                   {LEVELS.map((level) => {
                     const active = (visibility[field] ?? 'MEMBERS') === level.value;
                     return (
-                      <button key={level.value} type="button" role="radio" aria-checked={active} onClick={() => setVisibility((v) => ({ ...v, [field]: level.value }))} className={`min-h-9 rounded-full px-3 text-xs font-semibold ${active ? 'bg-acacia-700 text-white' : 'text-ink-muted'}`}>
+                      <button key={level.value} type="button" role="radio" aria-checked={active} onClick={() => setVisibility((v) => ({ ...v, [field]: level.value }))} className={`min-h-9 rounded-full px-3 text-xs font-semibold ${active ? 'bg-ds-primary text-ds-primary-ink' : 'text-ink-muted'}`}>
                         {level.label}
                       </button>
                     );
@@ -172,9 +172,9 @@ export default function ProfilePage() {
           <input type="checkbox" name="hidden" defaultChecked={user.profileVisibility === 'HIDDEN'} className="mt-1" />
           Hide my profile from member search and my public card (people you are already connected with can still see it)
         </label>
-        {message && <p role="status" className={`text-sm ${message.tone === 'ok' ? 'text-acacia-700' : 'text-[#b42318]'}`}>{message.text}</p>}
+        {message && <p role="status" className={`text-sm ${message.tone === 'ok' ? 'text-acacia-700' : 'text-ds-danger'}`}>{message.text}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button disabled={busy} className="h-12 w-fit rounded-full bg-acacia-600 px-8 font-bold text-white disabled:opacity-50">{busy ? 'Saving…' : 'Save profile'}</button>
+          <button disabled={busy} className="h-12 w-fit rounded-full bg-ds-primary px-8 font-bold text-ds-primary-ink disabled:opacity-50">{busy ? 'Saving…' : 'Save profile'}</button>
           {user.username && <Link href={`/u/${user.username}`} className="text-sm font-semibold text-acacia-700 underline">See your public card</Link>}
         </div>
       </form>

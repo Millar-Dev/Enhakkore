@@ -19,7 +19,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <section aria-labelledby={`step-${n}`} className="rounded-ds-lg bg-ds-surface-raised p-5 shadow-ds-1 md:p-7">
       <h2 id={`step-${n}`} className="flex items-center gap-3 text-[1.0625rem] font-bold text-ds-ink">
-        <span aria-hidden className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ds-coral text-[0.8125rem] font-bold text-[#15171f]">{n}</span>
+        <span aria-hidden className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-ds-coral text-[0.8125rem] font-bold text-ds-on-accent">{n}</span>
         <span><span className="sr-only">Step {n}: </span>{title}</span>
       </h2>
       <div className="mt-5">{children}</div>
@@ -50,7 +50,7 @@ export default async function DonatePage({ searchParams }: { searchParams: Promi
             <h1 className="mt-1 font-display text-[2rem] leading-[1.08] text-ds-ink md:text-[2.75rem]">Give to community outreach</h1>
             <p className="mt-3 max-w-2xl text-[0.9375rem] leading-relaxed text-ds-ink-muted md:text-[1rem]">{settings.impact.donationIntro}</p>
           </div>
-          <span className="w-fit rounded-ds-md bg-white p-2.5 shadow-ds-1"><WscLogo src={settings.brand.wscLogoUrl} height={64} /></span>
+          <span className="w-fit rounded-ds-md bg-ds-surface-raised p-2.5 shadow-ds-1"><WscLogo src={settings.brand.wscLogoUrl} height={64} /></span>
         </div>
         {project && (
           <div className={`${PAGE} pb-5`}>

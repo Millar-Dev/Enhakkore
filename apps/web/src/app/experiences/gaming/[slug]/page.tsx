@@ -94,7 +94,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
               { label: 'Platform', value: t.platform ?? null },
             ]}
           />
-          {t.memberCreated && <p className="rounded-xl bg-sand p-3 text-sm text-ink-soft">Organised by a member and published straight away. The Enhakkore team monitors listings and can be contacted about any concern.</p>}
+          {t.memberCreated && <p className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">Organised by a member and published straight away. The Enhakkore team monitors listings and can be contacted about any concern.</p>}
           {t.prizeDetails && (
             <div>
               <p className="font-display text-xl text-acacia-700">Prize (as stated by the organiser)</p>
@@ -118,16 +118,16 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
           {t.bracket.length > 0 && (
             <div>
               <p className="font-display text-xl text-acacia-700">Bracket</p>
-              <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-white">
+              <div className="mt-3 overflow-x-auto rounded-xl border border-line bg-ds-surface-raised">
                 <table className="w-full text-sm">
-                  <thead className="bg-sand text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="px-4 py-2">Round</th><th className="px-4 py-2">Match</th><th className="px-4 py-2">Result</th></tr></thead>
+                  <thead className="bg-ds-surface-sunken text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="px-4 py-2">Round</th><th className="px-4 py-2">Match</th><th className="px-4 py-2">Result</th></tr></thead>
                   <tbody>{t.bracket.map((row, index) => <tr key={index} className="border-t border-line"><td className="px-4 py-2">{row.round}</td><td className="px-4 py-2 font-semibold">{row.match}</td><td className="px-4 py-2">{row.result || '—'}</td></tr>)}</tbody>
                 </table>
               </div>
             </div>
           )}
           {t.results && (
-            <div className="rounded-xl border border-clay-100 bg-clay-50 p-5">
+            <div className="rounded-xl border border-clay-100 bg-ds-primary-soft p-5">
               <p className="font-display text-xl text-acacia-700">Results</p>
               <Prose text={t.results} className="mt-2" />
             </div>
@@ -135,16 +135,16 @@ export default async function TournamentPage({ params }: { params: Promise<{ slu
           <div>
             <p className="font-display text-xl text-acacia-700">Disputes and appeals</p>
             <Prose text={t.disputeProcedure ?? 'Raise any dispute with the organiser as soon as possible, with screenshots or a recording. See the gaming rules and disputes policy.'} className="mt-2" />
-            <Link href="/legal/gaming" className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-acacia-600 underline">Gaming rules and disputes</Link>
+            <Link href="/legal/gaming" className="mt-1 inline-flex min-h-10 items-center text-sm font-semibold text-ds-primary-strong underline">Gaming rules and disputes</Link>
           </div>
         </div>
         <aside className="space-y-4 lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-[1.2rem] border border-line bg-white p-5 shadow-[var(--shadow-card)]">
+          <div className="rounded-[1.2rem] border border-line bg-ds-surface-raised p-5 shadow-[var(--shadow-card)]">
             <TournamentJoin slug={t.slug} format={t.format} teamSize={t.teamSize} open={t.registrationOpen && !t.isDemo} minAge={t.minAge} />
           </div>
           <TournamentChat tournamentId={t.id} slug={t.slug} />
           <InviteFriendsToTournament slug={t.slug} />
-          <div className="rounded-[1.2rem] border border-line bg-white p-5">
+          <div className="rounded-[1.2rem] border border-line bg-ds-surface-raised p-5">
             <p className="font-bold text-acacia-700">Line-up ({data.lineup.length}{t.slots ? ` / ${t.slots}` : ''})</p>
             {data.lineup.length ? (
               <ul className="mt-3 divide-y divide-line text-sm">{data.lineup.map((entry, index) => <li key={index} className="flex justify-between py-2"><span className="font-semibold">{entry.name}</span><span className="text-ink-muted">{entry.players} player{entry.players === 1 ? '' : 's'}</span></li>)}</ul>

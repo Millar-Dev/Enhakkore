@@ -73,37 +73,37 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
   return (
     <div className="grid gap-2" data-testid="dob-locked">
       <span className="text-sm font-semibold text-ink-soft">Date of birth</span>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-ds-surface-raised px-4 py-3">
         <span className="flex items-center gap-2 text-[0.95rem] text-ink">
           <span aria-hidden>🔒</span>
           {status?.dateOfBirth ? pretty(status.dateOfBirth) : '—'}
         </span>
         {pending ? (
-          <span className="rounded-full bg-[#fbf6ec] px-3 py-1 text-xs font-bold text-[#8a6630]" data-testid="dob-pending">Correction under review</span>
+          <span className="rounded-full bg-ds-primary-soft px-3 py-1 text-xs font-bold text-ds-primary-strong" data-testid="dob-pending">Correction under review</span>
         ) : (
-          <button type="button" onClick={() => { setOpen((o) => !o); setError(null); }} aria-expanded={open} className="rounded-full px-3 py-1.5 text-xs font-semibold text-acacia-700 ring-1 ring-acacia-600/40 transition hover:bg-acacia-600 hover:text-white" data-testid="dob-request">
+          <button type="button" onClick={() => { setOpen((o) => !o); setError(null); }} aria-expanded={open} className="rounded-full px-3 py-1.5 text-xs font-semibold text-acacia-700 ring-1 ring-ds-primary/40 transition hover:bg-ds-primary-hover hover:text-ds-primary-ink" data-testid="dob-request">
             {open ? 'Cancel' : 'Request a correction'}
           </button>
         )}
       </div>
       {pending && (
-        <p className="rounded-xl bg-[#fbf6ec] px-3 py-2 text-xs text-[#6b4f24]">
+        <p className="rounded-xl bg-ds-primary-soft px-3 py-2 text-xs text-ds-primary-strong">
           You asked to change it to <strong>{pretty(pending.requestedDob)}</strong>. The safety team will review it; until then your saved date stays in place.
         </p>
       )}
       {!pending && last && (
-        <p className={`rounded-xl px-3 py-2 text-xs ${last.status === 'APPROVED' ? 'bg-[#eef7f1] text-acacia-700' : 'bg-[#fdf0ee] text-[#b42318]'}`}>
+        <p className={`rounded-xl px-3 py-2 text-xs ${last.status === 'APPROVED' ? 'bg-[#eef7f1] text-acacia-700' : 'bg-ds-danger-soft text-ds-danger'}`}>
           {last.status === 'APPROVED' ? 'Your last correction was approved.' : 'Your last correction was not approved.'}{last.note ? ` ${last.note}` : ''}
         </p>
       )}
       {status?.discoveryPausedUntil && (
-        <p className="rounded-xl bg-[#f4efe6] px-3 py-2 text-xs text-ink-soft">
+        <p className="rounded-xl bg-ds-surface-sunken px-3 py-2 text-xs text-ink-soft">
           Your age group changed recently. Finding people, Nearby and new friend requests are paused until {new Date(status.discoveryPausedUntil).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}.
         </p>
       )}
       <div className={`grid overflow-hidden transition-all duration-300 ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`} onKeyDown={stopEnter}>
         <div className="min-h-0">
-          <div className="grid gap-3 rounded-2xl bg-sand p-4">
+          <div className="grid gap-3 rounded-2xl bg-ds-surface-sunken p-4">
             <label className="grid gap-1 text-xs font-semibold text-ink-soft">
               Correct date of birth
               <input type="date" value={date} onChange={(e) => setDate(e.target.value)} max={maxDob()} className="field" data-testid="dob-correction-date" />
@@ -112,8 +112,8 @@ export function DateOfBirthField({ saved }: { saved: string | null }) {
               Why is the saved date wrong?
               <textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} rows={2} placeholder="For example: I picked the wrong year when I signed up." className="field" data-testid="dob-correction-reason" />
             </label>
-            {error && <p role="alert" className="text-xs text-[#b42318]">{error}</p>}
-            <button type="button" disabled={busy} onClick={submit} className="h-11 w-fit rounded-full bg-[#111521] px-6 text-sm font-semibold text-white transition active:scale-[0.98] disabled:opacity-50" data-testid="dob-correction-send">
+            {error && <p role="alert" className="text-xs text-ds-danger">{error}</p>}
+            <button type="button" disabled={busy} onClick={submit} className="h-11 w-fit rounded-full bg-ds-primary px-6 text-sm font-semibold text-ds-primary-ink transition active:scale-[0.98] disabled:opacity-50" data-testid="dob-correction-send">
               {busy ? 'Sending…' : 'Send for review'}
             </button>
             <p className="text-[0.7rem] text-ink-muted">One request at a time. If it moves you to another age group, Nearby is switched off and finding people pauses for 14 days.</p>

@@ -301,11 +301,11 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
 
       {/* Trending place card (only while browsing). */}
       {spot && !active && (
-        <Link href={`/experiences/places/${spot.slug}`} aria-live="polite" className={`absolute left-1/2 top-3 z-10 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-white/95 p-2 text-ink shadow-2xl backdrop-blur transition-all duration-500 md:left-auto md:right-6 md:top-5 md:translate-x-0 ${cardOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
+        <Link href={`/experiences/places/${spot.slug}`} aria-live="polite" className={`absolute left-1/2 top-3 z-10 flex w-[min(92vw,24rem)] -translate-x-1/2 items-center gap-3 rounded-2xl bg-ds-surface-raised/95 p-2 text-ink shadow-2xl backdrop-blur transition-all duration-500 md:left-auto md:right-6 md:top-5 md:translate-x-0 ${cardOn ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-3 opacity-0'}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {spot.image ? <img src={spot.image} alt="" className="h-16 w-20 shrink-0 rounded-xl object-cover" /> : <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-[#07090f] text-2xl" aria-hidden>📍</span>}
+          {spot.image ? <img src={spot.image} alt="" className="h-16 w-20 shrink-0 rounded-xl object-cover" /> : <span className="flex h-16 w-20 shrink-0 items-center justify-center rounded-xl bg-ds-ground text-2xl" aria-hidden>📍</span>}
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-[#a87d45]">Trending{spot.category ? ` · ${spot.category}` : ''}</span>
+            <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-ds-primary-strong">Trending{spot.category ? ` · ${spot.category}` : ''}</span>
             <span className="block truncate font-bold">{spot.name}</span>
             <span className="block truncate text-xs text-ink-muted">📍 {spot.where}</span>
             <span className="block text-xs text-ink-soft">{spot.rating ? `★ ${spot.rating.average.toFixed(1)} (${spot.rating.count})` : spot.verified ? '✓ Verified by Enhakkore' : 'View details'}</span>
@@ -318,7 +318,7 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
         <>
           <div className="absolute inset-x-3 top-3 z-20 mx-auto max-w-xl md:top-5">
             <div className="flex items-center gap-3 rounded-2xl bg-[#07090f]/95 p-3 shadow-2xl ring-1 ring-white/10 backdrop-blur" role="status" aria-live="polite">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#d4b07a] text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ds-primary text-2xl" aria-hidden>{arrived ? '🏁' : arrow(next)}</span>
               <span className="min-w-0 flex-1">
                 {arrived ? <span className="block text-lg font-bold">You have arrived at {dest.name}</span> : next ? (
                   <>
@@ -328,10 +328,10 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
                 ) : <span className="block text-sm text-white/85">{status ?? `Showing ${dest.name}`}</span>}
               </span>
             </div>
-            {status && route && <p className="mt-2 rounded-xl bg-white/90 px-3 py-2 text-xs text-ink shadow">{status}</p>}
+            {status && route && <p className="mt-2 rounded-xl bg-ds-surface-raised/90 px-3 py-2 text-xs text-ink shadow">{status}</p>}
           </div>
           <div className="absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-20 mx-auto max-w-xl md:bottom-6">
-            <div className="grid gap-2 rounded-2xl bg-white/95 p-3 text-ink shadow-2xl backdrop-blur">
+            <div className="grid gap-2 rounded-2xl bg-ds-surface-raised/95 p-3 text-ink shadow-2xl backdrop-blur">
               <div className="flex items-start justify-between gap-2">
                 <span className="min-w-0">
                   <span className="block truncate font-bold">{dest.name}</span>
@@ -339,17 +339,17 @@ export function ExploreGlobe({ children, tour = true }: { children?: ReactNode; 
                   {route && <span className="block text-sm font-semibold text-acacia-700">{km(remaining ?? route.distance)}{route.duration ? ` · ${minutes((route.duration * (remaining ?? route.distance)) / Math.max(1, route.distance))}` : ' in a straight line'}</span>}
                   {route?.kind === 'STRAIGHT' && <span className="block text-xs text-ink-muted">{route.note}</span>}
                 </span>
-                <button type="button" onClick={stop} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-[#b42318] px-4 text-sm font-bold text-white">End</button>
+                <button type="button" onClick={stop} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-ds-danger px-4 text-sm font-bold text-ds-surface">End</button>
               </div>
               <div className="flex flex-wrap gap-2 text-sm">
                 <span className="inline-flex overflow-hidden rounded-full border border-line">
                   {(['driving', 'walking'] as const).map((m) => (
-                    <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (me) void plan(me, dest, m, true); }} className={`min-h-10 px-3 ${mode === m ? 'bg-[#07090f] text-white' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
+                    <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); if (me) void plan(me, dest, m, true); }} className={`min-h-10 px-3 ${mode === m ? 'bg-ds-primary text-ds-primary-ink' : ''}`}>{m === 'driving' ? '🚗 Drive' : '🚶 Walk'}</button>
                   ))}
                 </span>
-                <button type="button" aria-pressed={voice} onClick={() => setVoice((v) => !v)} className={`min-h-10 rounded-full border px-3 ${voice ? 'border-[#d4b07a] bg-[#fbf6ec]' : 'border-line'}`}>{voice ? '🔊 Voice on' : '🔇 Voice off'}</button>
+                <button type="button" aria-pressed={voice} onClick={() => setVoice((v) => !v)} className={`min-h-10 rounded-full border px-3 ${voice ? 'border-ds-primary bg-ds-primary-soft' : 'border-line'}`}>{voice ? '🔊 Voice on' : '🔇 Voice off'}</button>
                 {me && <button type="button" onClick={() => { setFollow(true); mapRef.current?.easeTo({ center: me, zoom: 16.5, duration: 800 }); }} className="min-h-10 rounded-full border border-line px-3">◎ Recentre</button>}
-                {!me && <button type="button" onClick={() => void begin(dest)} className="min-h-10 rounded-full bg-clay-400 px-3 font-bold text-acacia-700">📍 Use my location</button>}
+                {!me && <button type="button" onClick={() => void begin(dest)} className="min-h-10 rounded-full bg-ds-primary px-3 font-bold text-ds-primary-ink">📍 Use my location</button>}
               </div>
             </div>
           </div>

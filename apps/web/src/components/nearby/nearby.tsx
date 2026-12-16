@@ -95,13 +95,13 @@ export async function nearbyAction(card: NearbyCard, action: NearbyAction): Prom
 
 export function NearbyCardView({ card, onAction, compact = false }: { card: NearbyCard; onAction: (action: NearbyAction) => void; compact?: boolean }) {
   return (
-    <article className="rounded-2xl border border-line bg-white p-4" data-testid="nearby-card">
+    <article className="rounded-2xl border border-line bg-ds-surface-raised p-4" data-testid="nearby-card">
       <div className="flex items-center gap-3">
         {card.avatarUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={card.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />
         ) : (
-          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sand text-lg font-bold text-ink-soft">{card.name.slice(0, 1)}</span>
+          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-ds-surface-sunken text-lg font-bold text-ink-soft">{card.name.slice(0, 1)}</span>
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-bold text-ink">{card.name}</p>
@@ -111,7 +111,7 @@ export function NearbyCardView({ card, onAction, compact = false }: { card: Near
       {card.sharedInterests.length > 0 && <p className="mt-2 text-sm text-ink-soft">You both like {card.sharedInterests.join(', ')}</p>}
       {!compact && card.interests.length > 0 && card.sharedInterests.length === 0 && <p className="mt-2 text-xs text-ink-muted">Interests: {card.interests.slice(0, 5).join(', ')}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        {card.username && <Link href={`/u/${card.username}`} className="inline-flex h-9 items-center rounded-full bg-acacia-600 px-4 text-xs font-bold text-white">View profile</Link>}
+        {card.username && <Link href={`/u/${card.username}`} className="inline-flex h-9 items-center rounded-full bg-ds-primary px-4 text-xs font-bold text-ds-primary-ink">View profile</Link>}
         <button type="button" onClick={() => onAction('connect')} className="h-9 rounded-full border border-line px-4 text-xs font-semibold">Connect</button>
         <button type="button" onClick={() => onAction('dismiss')} className="h-9 rounded-full border border-line px-4 text-xs font-semibold">Dismiss</button>
         <button type="button" onClick={() => onAction('block')} className="h-9 rounded-full border border-line px-4 text-xs font-semibold text-danger">Block</button>

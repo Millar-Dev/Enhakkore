@@ -13,12 +13,12 @@ interface Bundle { listingType: string; listingId: string; salt: string; issuedA
 interface Queued { code: string; scannedAt: string }
 
 const TONE: Record<string, string> = {
-  VALID: 'bg-[#1a6340] text-white',
-  ALREADY_CHECKED_IN: 'bg-[#d4b07a] text-[#0b0d14]',
-  REVIEW: 'bg-[#d4b07a] text-[#0b0d14]',
-  CANCELLED: 'bg-[#b42318] text-white',
-  EXPIRED: 'bg-[#b42318] text-white',
-  NOT_FOUND: 'bg-[#b42318] text-white',
+  VALID: 'bg-ds-success text-ds-surface',
+  ALREADY_CHECKED_IN: 'bg-ds-primary text-ds-primary-ink',
+  REVIEW: 'bg-ds-primary text-ds-primary-ink',
+  CANCELLED: 'bg-ds-danger text-ds-surface',
+  EXPIRED: 'bg-ds-danger text-ds-surface',
+  NOT_FOUND: 'bg-ds-danger text-ds-surface',
 };
 const key = (listing: { type: string; id: string }) => `enh.scan.${listing.type}.${listing.id}`;
 const store = {
@@ -222,11 +222,11 @@ export default function ScannerPage() {
         <section className="max-w-2xl">
           <p className="text-sm text-ink-muted">Choose what you are checking people in for. Only listings you manage, with check-in switched on, appear here.</p>
           {listings === null && <p className="mt-4 text-sm text-ink-muted">Loading…</p>}
-          {listings?.length === 0 && <p className="mt-4 rounded-2xl border border-dashed border-line bg-white p-5 text-sm text-ink-soft">Nothing to scan for. When you organise an activity or event with QR or manual check-in — or you are on the team for one — it appears here.</p>}
+          {listings?.length === 0 && <p className="mt-4 rounded-2xl border border-dashed border-line bg-ds-surface-raised p-5 text-sm text-ink-soft">Nothing to scan for. When you organise an activity or event with QR or manual check-in — or you are on the team for one — it appears here.</p>}
           <ul className="mt-4 grid gap-2">
             {listings?.map((item) => (
               <li key={`${item.type}-${item.id}`}>
-                <button type="button" onClick={() => setListing(item)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 text-left">
+                <button type="button" onClick={() => setListing(item)} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl border border-line bg-ds-surface-raised px-4 text-left">
                   <span><span className="block font-semibold text-ink">{item.title}</span><span className="text-xs text-ink-muted">{item.type.toLowerCase()} · {passDate(item.startsAt)}</span></span>
                   <span aria-hidden>›</span>
                 </button>
@@ -242,29 +242,29 @@ export default function ScannerPage() {
               <h2 className="text-xl font-bold text-ink">{listing.title}</h2>
               {counts && <p className="text-sm text-ink-muted">{counts.checkedIn} of {counts.total} checked in{queue.length ? ` · ${queue.length} waiting to sync` : ''}</p>}
             </div>
-            <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold">
+            <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-ds-surface-raised px-4 text-sm font-semibold">
               <input type="checkbox" checked={offline} onChange={(event) => setOffline(event.target.checked)} /> Offline mode
             </label>
           </div>
 
           {offline && (
-            <div className="rounded-2xl border border-[#d4b07a] bg-[#fbf6ec] p-4 text-sm text-ink-soft">
+            <div className="rounded-2xl border border-ds-primary bg-ds-primary-soft p-4 text-sm text-ink-soft">
               <p><strong>Offline results are provisional.</strong> They are confirmed when you sync. The list on this device holds pass references and short names only (no QR codes) and expires after 12 hours.</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" onClick={download} className="h-11 rounded-full bg-acacia-700 px-4 font-semibold text-white">{bundle ? 'Refresh offline list' : 'Download offline list'}</button>
-                <button type="button" onClick={sync} disabled={!queue.length} className="h-11 rounded-full border border-line bg-white px-4 font-semibold disabled:opacity-50">Sync {queue.length || ''}</button>
+                <button type="button" onClick={download} className="h-11 rounded-full bg-ds-primary px-4 font-semibold text-ds-primary-ink">{bundle ? 'Refresh offline list' : 'Download offline list'}</button>
+                <button type="button" onClick={sync} disabled={!queue.length} className="h-11 rounded-full border border-line bg-ds-surface-raised px-4 font-semibold disabled:opacity-50">Sync {queue.length || ''}</button>
               </div>
               {bundle && <p className="mt-2 text-xs text-ink-muted">List of {bundle.entries.length} · downloaded {passDate(bundle.issuedAt)} · expires {passDate(bundle.expiresAt)}</p>}
             </div>
           )}
 
-          <div className="overflow-hidden rounded-2xl bg-black">
+          <div className="overflow-hidden rounded-2xl bg-ds-ground">
             <video ref={video} playsInline muted className={`aspect-[4/3] w-full object-cover ${camera === 'on' ? '' : 'hidden'}`} />
             <div className="flex flex-wrap items-center justify-center gap-3 p-4 text-sm text-white/85">
               {camera === 'on' ? (
                 <button type="button" onClick={stopCamera} className="h-11 rounded-full bg-white/15 px-5 font-semibold">Stop camera</button>
               ) : (
-                <button type="button" onClick={startCamera} className="h-11 rounded-full bg-clay-400 px-5 font-bold text-acacia-700">Scan with camera</button>
+                <button type="button" onClick={startCamera} className="h-11 rounded-full bg-ds-primary px-5 font-bold text-ds-primary-ink">Scan with camera</button>
               )}
               {camera === 'unsupported' && <p className="w-full text-center">This browser cannot read QR codes from the camera. Type the reference below instead — Chrome on Android supports camera scanning.</p>}
               {camera === 'denied' && <p className="w-full text-center">Camera permission was refused. Allow it in the browser settings, or type the reference below.</p>}
@@ -273,27 +273,27 @@ export default function ScannerPage() {
 
           <form onSubmit={(event) => { event.preventDefault(); void check(code); }} className="flex flex-col gap-2 sm:flex-row">
             <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Pass reference, e.g. PASS-AB12CD34" className="field w-full sm:flex-1" aria-label="Pass reference" autoCapitalize="characters" />
-            <button className="h-12 rounded-full bg-acacia-600 px-6 font-bold text-white">Check</button>
+            <button className="h-12 rounded-full bg-ds-primary px-6 font-bold text-ds-primary-ink">Check</button>
           </form>
 
-          {error && <p role="alert" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{error}</p>}
+          {error && <p role="alert" className="rounded-xl bg-ds-surface-sunken p-3 text-sm text-ink-soft">{error}</p>}
 
           {last && (
-            <div className={`rounded-2xl p-5 ${TONE[last.result] ?? 'bg-sand'}`} role="status" aria-live="assertive">
+            <div className={`rounded-2xl p-5 ${TONE[last.result] ?? 'bg-ds-surface-sunken'}`} role="status" aria-live="assertive">
               <p className="text-2xl font-bold">{SCAN_RESULT_LABELS[last.result] ?? last.result}{last.provisional ? ' (provisional)' : ''}</p>
               {last.pass && <p className="mt-1 text-lg">{last.pass.holderName}{last.pass.username ? ` · @${last.pass.username}` : ''} · {last.pass.reference}</p>}
               {last.result === 'ALREADY_CHECKED_IN' && last.pass?.checkedInAt && <p className="mt-1 text-sm opacity-90">First checked in {passDate(last.pass.checkedInAt)}</p>}
               {last.result === 'REVIEW' && !offline && last.pass && (
                 <div className="mt-3">
                   <p className="text-sm opacity-90">A typed reference for a QR pass: confirm the person’s identity, then check them in.</p>
-                  <button type="button" onClick={() => last.pass && manual(last.pass)} className="mt-2 h-11 rounded-full bg-white px-5 font-bold text-ink">Identity confirmed — check in</button>
+                  <button type="button" onClick={() => last.pass && manual(last.pass)} className="mt-2 h-11 rounded-full bg-ds-surface-raised px-5 font-bold text-ink">Identity confirmed — check in</button>
                 </div>
               )}
             </div>
           )}
 
           {!offline && (
-            <div className="rounded-2xl border border-line bg-white p-4">
+            <div className="rounded-2xl border border-line bg-ds-surface-raised p-4">
               <p className="text-sm font-semibold text-ink">Find someone on the list</p>
               <div className="mt-2 flex gap-2">
                 <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void lookup(); } }} placeholder="Name, @username or reference" className="field w-full" aria-label="Search attendees" />
@@ -303,7 +303,7 @@ export default function ScannerPage() {
                 {found.map((pass) => (
                   <li key={pass.id} className="flex items-center justify-between gap-3 py-2 text-sm">
                     <span><strong>{pass.holderName}</strong>{pass.username ? ` · @${pass.username}` : ''}<span className="block text-xs text-ink-muted">{pass.reference} · {pass.status.replace('_', ' ').toLowerCase()}</span></span>
-                    {pass.status === 'VALID' && <button type="button" onClick={() => manual(pass)} className="h-10 rounded-full bg-acacia-700 px-4 text-xs font-bold text-white">Check in</button>}
+                    {pass.status === 'VALID' && <button type="button" onClick={() => manual(pass)} className="h-10 rounded-full bg-ds-primary px-4 text-xs font-bold text-ds-primary-ink">Check in</button>}
                   </li>
                 ))}
               </ul>

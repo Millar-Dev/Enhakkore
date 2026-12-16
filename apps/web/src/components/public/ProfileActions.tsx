@@ -58,15 +58,15 @@ export function ProfileActions({ username }: { username: string }) {
   }
   return (
     <div className="mt-4">
-      {message && <p role="status" className="mb-2 rounded-xl bg-sand p-2 text-sm">{message}</p>}
+      {message && <p role="status" className="mb-2 rounded-xl bg-ds-surface-sunken p-2 text-sm">{message}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => run(rel.following ? api.delete(`/social/follows/${id}`) : api.post(`/social/follows/${id}`))} className={`h-11 rounded-full px-5 text-sm font-bold ${rel.following ? 'border border-line bg-white' : 'bg-acacia-600 text-white'}`}>{rel.following ? 'Following' : rel.followsYou ? 'Follow back' : 'Follow'}</button>
-        {rel.friend ? <span className="inline-flex h-11 items-center rounded-full bg-sand px-4 text-sm font-semibold">✓ Friends</span> : rel.friendRequest?.incoming ? (
-          <button type="button" onClick={() => run(api.post(`/social/friends/${rel.friendRequest!.id}/respond`, { accept: true }), 'You are now friends.')} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Accept friend request</button>
-        ) : rel.friendRequest ? <span className="inline-flex h-11 items-center rounded-full bg-sand px-4 text-sm">Friend request sent</span> : (
-          <button type="button" onClick={() => run(api.post('/social/friends', { userId: id }), 'Friend request sent.')} className="h-11 rounded-full border border-line bg-white px-5 text-sm font-semibold">Add friend</button>
+        <button type="button" onClick={() => run(rel.following ? api.delete(`/social/follows/${id}`) : api.post(`/social/follows/${id}`))} className={`h-11 rounded-full px-5 text-sm font-bold ${rel.following ? 'border border-line bg-ds-surface-raised' : 'bg-ds-primary text-ds-primary-ink'}`}>{rel.following ? 'Following' : rel.followsYou ? 'Follow back' : 'Follow'}</button>
+        {rel.friend ? <span className="inline-flex h-11 items-center rounded-full bg-ds-surface-sunken px-4 text-sm font-semibold">✓ Friends</span> : rel.friendRequest?.incoming ? (
+          <button type="button" onClick={() => run(api.post(`/social/friends/${rel.friendRequest!.id}/respond`, { accept: true }), 'You are now friends.')} className="h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Accept friend request</button>
+        ) : rel.friendRequest ? <span className="inline-flex h-11 items-center rounded-full bg-ds-surface-sunken px-4 text-sm">Friend request sent</span> : (
+          <button type="button" onClick={() => run(api.post('/social/friends', { userId: id }), 'Friend request sent.')} className="h-11 rounded-full border border-line bg-ds-surface-raised px-5 text-sm font-semibold">Add friend</button>
         )}
-        {(rel.canMessage || rel.conversation) && <button type="button" onClick={openChat} className="h-11 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Message</button>}
+        {(rel.canMessage || rel.conversation) && <button type="button" onClick={openChat} className="h-11 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink">Message</button>}
       </div>
       {!rel.canMessage && !rel.conversation && <p className="mt-2 text-xs text-ink-muted">You can message friends, or members who follow you back.</p>}
       <div className="mt-3 flex gap-3 text-xs">

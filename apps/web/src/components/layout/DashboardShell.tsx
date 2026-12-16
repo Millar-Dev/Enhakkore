@@ -52,7 +52,7 @@ export function DashboardShell({
 
   if (status !== 'authenticated' || !user || !allow.includes(user.role)) {
     return (
-      <div className="min-h-screen bg-sand/40">
+      <div className="min-h-screen bg-ds-surface-sunken/40">
         <div className="shell py-16">
           <Skeleton className="h-8 w-48" />
           <div className="mt-8 grid gap-6 md:grid-cols-4">
@@ -70,7 +70,7 @@ export function DashboardShell({
     user.role === 'ADMIN' ? 'Admin console' : user.role === 'ORGANIZER' ? organizer?.companyName ?? 'Operator' : 'My account';
 
   return (
-    <div className="min-h-screen bg-sand/40">
+    <div className="min-h-screen bg-ds-surface-sunken/40">
       {/* Phones: a compact dark bar — back, the page's name, sign out. */}
       <header className="sticky top-0 z-40 border-b border-ds-line bg-ds-surface-raised pt-[env(safe-area-inset-top)] text-ds-ink md:hidden">
         <div className="shell grid h-14 grid-cols-[3rem_1fr_3rem] items-center">
@@ -82,13 +82,13 @@ export function DashboardShell({
         </div>
       </header>
 
-      <header className="sticky top-0 z-40 hidden border-b border-line bg-white/95 backdrop-blur-xl md:block">
+      <header className="sticky top-0 z-40 hidden border-b border-line bg-ds-surface-raised/95 backdrop-blur-xl md:block">
         <div className={cx(wide ? 'mx-auto w-full max-w-[96rem] px-5 md:px-8' : 'shell', 'flex h-16 items-center justify-between gap-4')}>
           <div className="flex min-w-0 items-center gap-4">
             <Link href="/" aria-label="Enhakkore — home" className="shrink-0">
               <Logo size="sm" />
             </Link>
-            <span className="hidden h-5 w-px bg-line sm:block" />
+            <span className="hidden h-5 w-px bg-ds-surface-sunken sm:block" />
             <span className="hidden truncate text-[0.8125rem] font-semibold text-ink-muted sm:block">
               {contextLabel}
             </span>
@@ -97,7 +97,7 @@ export function DashboardShell({
           <div className="flex items-center gap-2">
             <Link
               href="/account"
-              className="inline-flex items-center gap-2.5 rounded-[var(--radius-field)] px-2 py-1.5 transition-colors hover:bg-sand"
+              className="inline-flex items-center gap-2.5 rounded-[var(--radius-field)] px-2 py-1.5 transition-colors hover:bg-ds-line"
             >
               <Avatar name={user.name} src={user.avatarUrl} size="sm" />
               <span className="hidden text-[0.8125rem] font-semibold sm:block">{user.name}</span>
@@ -126,7 +126,7 @@ export function DashboardShell({
                 className={cx(
                   'shrink-0 border-b-2 px-3.5 py-3 text-[0.875rem] font-semibold transition-colors',
                   active
-                    ? 'border-ink text-ink'
+                    ? 'border-ds-ink text-ink'
                     : 'border-transparent text-ink-muted hover:text-ink',
                 )}
               >

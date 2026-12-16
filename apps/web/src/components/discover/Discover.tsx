@@ -51,7 +51,7 @@ const CATEGORIES: { key: string; label: string; icon: string; href?: string }[] 
 ];
 const TYPE_TO_TAB: Record<string, string> = { activity: 'activities', event: 'events', trip: 'trips', community: 'communities', group: 'groups', study: 'study', tournament: 'gaming', gaming_session: 'gaming', place: 'places' };
 const SAVE_TYPE: Partial<Record<Card['type'], string>> = { activity: 'ACTIVITY', event: 'EVENT', trip: 'TRIP', place: 'PLACE' };
-const BADGE: Record<Card['type'], string> = { activity: 'bg-[#217a4d]', event: 'bg-[#b42318]', trip: 'bg-[#d4b07a]', community: 'bg-[#d4b07a]', group: 'bg-[#d4b07a]', study: 'bg-[#6b4f24]', tournament: 'bg-[#d4b07a]', gaming_session: 'bg-[#d4b07a]', place: 'bg-[#6b4f24]' };
+const BADGE: Record<Card['type'], string> = { activity: 'bg-ds-success text-ds-surface', event: 'bg-[#b42318]', trip: 'bg-ds-primary text-ds-primary-ink', community: 'bg-ds-primary text-ds-primary-ink', group: 'bg-ds-primary text-ds-primary-ink', study: 'bg-[#6b4f24]', tournament: 'bg-ds-primary text-ds-primary-ink', gaming_session: 'bg-ds-primary text-ds-primary-ink', place: 'bg-[#6b4f24]' };
 
 function Icon({ d, size = 24 }: { d: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
@@ -79,17 +79,17 @@ export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: {
   const price = card.price ? `${formatMoney({ amount: card.price.amount, currency: card.price.currency })}${card.type === 'trip' ? ' per person' : ''}` : card.free ? 'Free' : null;
   const label = card.action === 'Join' ? 'Join' : card.action === 'Register' ? 'Register' : card.action === 'Book' ? 'View details' : 'View';
   return (
-    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-white shadow-[0_10px_28px_rgba(7,9,15,0.35)] ring-1 ring-white/10 ${wide ? '' : ''}`}>
+    <article className={`group relative flex h-full flex-col overflow-hidden rounded-2xl bg-ds-ground text-white shadow-[0_10px_28px_rgba(7,9,15,0.35)] ring-1 ring-white/10 ${wide ? '' : ''}`}>
       <Link href={card.href} className={`relative block ${wide ? 'aspect-[16/8]' : 'aspect-[4/3]'} bg-[radial-gradient(circle_at_30%_20%,#b38a52,#07090f)]`} aria-label={`${card.title} (${card.typeLabel})`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card.image && <img src={card.image} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
         <span className="absolute inset-0 bg-gradient-to-t from-[#07090f] via-[#07090f]/35 to-transparent" aria-hidden />
         <span className={`absolute left-3 top-3 rounded-md px-2 py-0.5 text-[0.6875rem] font-bold ${BADGE[card.type]}`}>{card.typeLabel}{card.isPrivate ? ' · Private' : ''}</span>
-        {card.isDemo && <span className="absolute left-3 top-9 rounded bg-white/90 px-1.5 text-[0.625rem] font-bold text-[#07090f]">DEMO</span>}
+        {card.isDemo && <span className="absolute left-3 top-9 rounded bg-ds-surface-raised/90 px-1.5 text-[0.625rem] font-bold text-ds-ink">DEMO</span>}
       </Link>
       {onSave && SAVE_TYPE[card.type] && (
         <button type="button" onClick={() => onSave(card)} aria-pressed={saved} aria-label={saved ? `Remove ${card.title} from your wishlist` : `Save ${card.title} to your wishlist`} className="absolute right-2.5 top-2.5 inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#07090f]/60 text-lg backdrop-blur hover:bg-[#07090f]/80">
-          <span className={saved ? 'text-[#b42318]' : 'text-white'}>{saved ? '♥' : '♡'}</span>
+          <span className={saved ? 'text-ds-danger' : 'text-white'}>{saved ? '♥' : '♡'}</span>
         </button>
       )}
       <div className="-mt-12 relative flex flex-1 flex-col gap-1 p-3.5 pt-0">
@@ -99,11 +99,11 @@ export function OpportunityCard({ card, saved, onSave, onJoin, wide = false }: {
           {facts.slice(0, 3).map((fact) => <li key={fact} className="truncate">{fact}</li>)}
         </ul>
         <div className="mt-auto flex items-center justify-between gap-2 pt-2.5">
-          <span className="min-w-0 truncate text-sm font-bold text-[#ecd9ae]">{price}</span>
+          <span className="min-w-0 truncate text-sm font-bold text-ds-primary-strong">{price}</span>
           {card.action === 'Join' && onJoin && !card.isPrivate ? (
-            <button type="button" onClick={() => onJoin(card)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 hover:bg-[#ecd9ae]">Join</button>
+            <button type="button" onClick={() => onJoin(card)} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink hover:bg-[#ecd9ae]">Join</button>
           ) : (
-            <Link href={card.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700 hover:bg-[#ecd9ae]">{card.open || card.action === 'View' ? label : 'View'}</Link>
+            <Link href={card.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink hover:bg-[#ecd9ae]">{card.open || card.action === 'View' ? label : 'View'}</Link>
           )}
         </div>
       </div>
@@ -120,7 +120,7 @@ function Row({ title, sub, cards, seeAll, render }: { title: string; sub?: strin
           <h2 className="text-xl font-bold text-white md:text-2xl">{title}</h2>
           {sub && <p className="text-sm text-white/65">{sub}</p>}
         </div>
-        {seeAll && <Link href={seeAll} className="inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-bold text-[#ecd9ae]">See all →</Link>}
+        {seeAll && <Link href={seeAll} className="inline-flex min-h-11 shrink-0 items-center px-1 text-sm font-bold text-ds-primary-strong">See all →</Link>}
       </div>
       <ul className="no-scrollbar -mx-4 mt-4 flex snap-x gap-4 overflow-x-auto px-4 pb-2 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 xl:grid-cols-4">
         {cards.map((card) => <li key={`${card.type}-${card.id}`} className="w-[78%] max-w-[20rem] shrink-0 snap-start sm:w-[45%] md:w-auto md:max-w-none">{render(card)}</li>)}
@@ -234,7 +234,7 @@ export function Discover() {
   const filtersOn = ['when', 'price', 'mode', 'open'].filter((key) => params.get(key)).length;
 
   return (
-    <div className="bg-[#07090f] pb-16 text-white">
+    <div className="bg-ds-ground pb-16 text-white">
       {/* Hero: location, heading, search, categories */}
       <div className="relative overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -246,7 +246,7 @@ export function Discover() {
           <p className="mt-2 max-w-xl text-base text-white/85 md:text-lg">Activities, events, trips, communities and more {location?.city ? `around ${location.city}` : location?.country ? `in ${location.country}` : 'around you'}.</p>
           <form
             role="search"
-            className="mt-5 flex max-w-2xl items-center gap-2 rounded-full bg-white/95 p-1.5 pl-4 text-ink shadow-xl"
+            className="mt-5 flex max-w-2xl items-center gap-2 rounded-full bg-ds-surface-raised/95 p-1.5 pl-4 text-ink shadow-xl"
             onSubmit={(event) => {
               event.preventDefault();
               set({ q: text.trim() || null });
@@ -254,11 +254,11 @@ export function Discover() {
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className="shrink-0 text-ink-muted"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Search activities, trips, groups, places…" aria-label="Search Discover" className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none" maxLength={120} />
-            <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={`Filters${filtersOn ? ` (${filtersOn} on)` : ''}`} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showFilters || filtersOn ? 'bg-[#07090f] text-[#ecd9ae]' : 'text-ink-soft hover:bg-sand'}`}>
+            <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={`Filters${filtersOn ? ` (${filtersOn} on)` : ''}`} className={`relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showFilters || filtersOn ? 'bg-ds-ground text-ds-primary-strong' : 'text-ink-soft hover:bg-ds-line'}`}>
               <Icon d="M4 6h10 M18 6h2 M4 12h4 M12 12h8 M4 18h12 M20 18h0 M14 4v4 M8 10v4 M16 16v4" size={20} />
-              {filtersOn > 0 && <span className="absolute -right-0.5 -top-0.5 h-4 min-w-4 rounded-full bg-clay-400 px-1 text-[0.625rem] font-bold leading-4 text-acacia-700">{filtersOn}</span>}
+              {filtersOn > 0 && <span className="absolute -right-0.5 -top-0.5 h-4 min-w-4 rounded-full bg-ds-primary px-1 text-[0.625rem] font-bold leading-4 text-ds-primary-ink">{filtersOn}</span>}
             </button>
-            <button className="hidden h-11 shrink-0 rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700 sm:block">Search</button>
+            <button className="hidden h-11 shrink-0 rounded-full bg-ds-primary px-5 text-sm font-bold text-ds-primary-ink sm:block">Search</button>
           </form>
           {showFilters && (
             <div className="mt-3 grid max-w-2xl gap-3 rounded-2xl bg-[#111521]/95 p-4 ring-1 ring-white/10 sm:grid-cols-2">
@@ -270,12 +270,12 @@ export function Discover() {
               ] as [string, string, [string, string][]][]).map(([key, label, options]) => (
                 <label key={key} className="grid gap-1 text-xs font-semibold text-white/70">
                   {label}
-                  <Select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-[#07090f] px-3 text-sm text-white">
+                  <Select value={params.get(key) ?? ''} onChange={(event) => set({ [key]: event.target.value || null })} className="h-11 rounded-xl border border-white/15 bg-ds-ground px-3 text-sm text-white">
                     {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
                   </Select>
                 </label>
               ))}
-              {filtersOn > 0 && <button type="button" onClick={() => set({ when: null, price: null, mode: null, open: null })} className="min-h-10 text-left text-sm font-semibold text-[#ecd9ae] underline sm:col-span-2">Clear filters</button>}
+              {filtersOn > 0 && <button type="button" onClick={() => set({ when: null, price: null, mode: null, open: null })} className="min-h-10 text-left text-sm font-semibold text-ds-primary-strong underline sm:col-span-2">Clear filters</button>}
             </div>
           )}
           <nav aria-label="Discover categories" className="no-scrollbar -mx-4 mt-5 flex gap-2.5 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-8 md:px-0">
@@ -287,9 +287,9 @@ export function Discover() {
                   type="button"
                   onClick={() => set({ type: active ? null : category.key })}
                   aria-pressed={active}
-                  className={`flex h-[5.25rem] w-[5.75rem] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-[0.75rem] font-semibold leading-tight ring-1 transition md:w-auto ${active ? 'bg-[#111521] text-white ring-2 ring-clay-400' : 'bg-white/[0.07] text-white/90 ring-white/15 hover:ring-clay-400/60'}`}
+                  className={`flex h-[5.25rem] w-[5.75rem] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-center text-[0.75rem] font-semibold leading-tight ring-1 transition md:w-auto ${active ? 'bg-ds-ground text-white ring-2 ring-ds-primary' : 'bg-white/[0.07] text-white/90 ring-white/15 hover:ring-ds-primary/60'}`}
                 >
-                  <span className="text-clay-400"><Icon d={category.icon} size={26} /></span>
+                  <span className="text-ds-primary-strong"><Icon d={category.icon} size={26} /></span>
                   {category.label}
                 </button>
               );
@@ -307,13 +307,13 @@ export function Discover() {
           <section className="mt-6">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="text-xl font-bold md:text-2xl">{data.q ? `Results for “${data.q}”` : CATEGORIES.find((c) => c.key === type)?.label ?? 'Results'}<span className="ml-2 text-base font-normal text-white/60">{data.results.length}{data.results.length === 60 ? '+' : ''}</span></h2>
-              {(data.q || type) && <button type="button" onClick={() => { setText(''); set({ q: null, type: null }); }} className="min-h-10 text-sm font-semibold text-[#ecd9ae] underline">Back to Discover</button>}
+              {(data.q || type) && <button type="button" onClick={() => { setText(''); set({ q: null, type: null }); }} className="min-h-10 text-sm font-semibold text-ds-primary-strong underline">Back to Discover</button>}
             </div>
             {data.related.length > 0 && <p className="mt-1 text-xs text-white/55">Also matching: {data.related.join(', ')}</p>}
             {!type && Object.keys(data.counts).length > 1 && (
               <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
                 {Object.entries(data.counts).map(([key, count]) => (
-                  <button key={key} type="button" onClick={() => set({ type: TYPE_TO_TAB[key] ?? null })} className="min-h-10 shrink-0 rounded-full border border-white/20 px-3.5 text-sm font-semibold hover:border-clay-400">
+                  <button key={key} type="button" onClick={() => set({ type: TYPE_TO_TAB[key] ?? null })} className="min-h-10 shrink-0 rounded-full border border-white/20 px-3.5 text-sm font-semibold hover:border-ds-primary">
                     {data.results.find((card) => card.type === key)?.typeLabel ?? key} ({count})
                   </button>
                 ))}
@@ -324,7 +324,7 @@ export function Discover() {
                 <p className="font-semibold">Nothing matches yet{placeLabel !== 'Anywhere' ? ` in ${placeLabel}` : ''}.</p>
                 <p className="mt-1 text-sm text-white/70">Try other words, fewer filters, or another city.</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {filtersOn > 0 && <button type="button" onClick={() => set({ when: null, price: null, mode: null, open: null })} className="min-h-10 rounded-full bg-clay-400 px-4 text-sm font-bold text-acacia-700">Clear filters</button>}
+                  {filtersOn > 0 && <button type="button" onClick={() => set({ when: null, price: null, mode: null, open: null })} className="min-h-10 rounded-full bg-ds-primary px-4 text-sm font-bold text-ds-primary-ink">Clear filters</button>}
                   {(params.get('country') || params.get('city')) && <button type="button" onClick={() => set({ country: null, city: null, anywhere: '1' })} className="min-h-10 rounded-full border border-white/30 px-4 text-sm font-semibold">Search everywhere</button>}
                   <Link href="/account/host" className="min-h-10 rounded-full border border-white/30 px-4 py-2.5 text-sm font-semibold">Host something yourself</Link>
                 </div>
@@ -350,7 +350,7 @@ export function Discover() {
                 <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {data.sections.exploreMore.map((category) => (
                     <li key={category.id}>
-                      <Link href={`/explore?q=${encodeURIComponent(category.name)}${params.get('country') ? `&country=${params.get('country')}` : ''}${params.get('city') ? `&city=${params.get('city')}` : ''}`} className="flex min-h-16 items-center justify-between gap-2 rounded-2xl bg-white/[0.07] px-4 py-3 ring-1 ring-white/10 hover:ring-clay-400/60">
+                      <Link href={`/explore?q=${encodeURIComponent(category.name)}${params.get('country') ? `&country=${params.get('country')}` : ''}${params.get('city') ? `&city=${params.get('city')}` : ''}`} className="flex min-h-16 items-center justify-between gap-2 rounded-2xl bg-white/[0.07] px-4 py-3 ring-1 ring-white/10 hover:ring-ds-primary/60">
                         <span className="font-semibold">{category.name}</span>
                         <span className="text-xs text-white/60">{category.count}</span>
                       </Link>
@@ -365,7 +365,7 @@ export function Discover() {
                 <p className="font-semibold">Nothing is listed {placeLabel !== 'Anywhere' ? `in ${placeLabel}` : ''} yet.</p>
                 <p className="mt-1 text-sm text-white/70">Be the first: host an activity, start a group, or look further afield.</p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  <Link href="/account/host" className="min-h-10 rounded-full bg-clay-400 px-4 py-2.5 text-sm font-bold text-acacia-700">Host & organise</Link>
+                  <Link href="/account/host" className="min-h-10 rounded-full bg-ds-primary px-4 py-2.5 text-sm font-bold text-ds-primary-ink">Host & organise</Link>
                   <button type="button" onClick={() => set({ country: null, city: null, anywhere: '1' })} className="min-h-10 rounded-full border border-white/30 px-4 text-sm font-semibold">Show everywhere</button>
                 </div>
               </div>

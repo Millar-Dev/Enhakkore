@@ -65,7 +65,7 @@ function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; 
         {manager && <button type="button" onClick={() => setOpen((v) => !v)} className="h-10 rounded-full border border-line px-4 text-sm font-semibold">+ Add session</button>}
       </div>
       {open && (
-        <form onSubmit={create} className="mt-3 grid gap-3 rounded-2xl border border-line bg-white p-4 sm:grid-cols-2">
+        <form onSubmit={create} className="mt-3 grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4 sm:grid-cols-2">
           {error && <p className="text-sm text-danger sm:col-span-2">{error}</p>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Title<input required minLength={3} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" /></label>
           <label className="grid gap-1 text-sm font-semibold">How<Select value={form.mode} onChange={(e) => setForm((f) => ({ ...f, mode: e.target.value }))} className="field"><option value="ONLINE">Online</option><option value="PHYSICAL">In person</option><option value="HYBRID">Hybrid</option></Select></label>
@@ -73,12 +73,12 @@ function Sessions({ slug, manager, isStudy }: { slug: string; manager: boolean; 
           {form.mode !== 'ONLINE' && <label className="grid gap-1 text-sm font-semibold">Place<input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} className="field" /></label>}
           {form.mode !== 'PHYSICAL' && <label className="grid gap-1 text-sm font-semibold">Meeting link<input type="url" value={form.link} onChange={(e) => setForm((f) => ({ ...f, link: e.target.value }))} className="field" placeholder="https://" /></label>}
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Notes<textarea rows={2} value={form.description} onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))} className="field" /></label>
-          <button className="h-11 rounded-full bg-acacia-600 text-sm font-bold text-white sm:col-span-2">Add session and tell members</button>
+          <button className="h-11 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink sm:col-span-2">Add session and tell members</button>
         </form>
       )}
       <ul className="mt-3 grid gap-2">
         {items === null ? <li className="text-sm text-ink-muted">Loading…</li> : items.length === 0 ? <li className="text-sm text-ink-muted">No sessions scheduled.</li> : items.map((s) => (
-          <li key={s.id} className="rounded-xl border border-line bg-white p-4 text-sm">
+          <li key={s.id} className="rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
             <p className="font-semibold">{s.title}</p>
             <p className="text-ink-muted">{when(s.startsAt)} · {s.mode === 'ONLINE' ? 'Online' : s.mode === 'HYBRID' ? 'Hybrid' : 'In person'}{s.location ? ` · ${s.location}` : ''}</p>
             {s.link && <a href={s.link} target="_blank" rel="noreferrer noopener" className="text-acacia-700 underline">Meeting link</a>}
@@ -126,7 +126,7 @@ function Resources({ slug, manager }: { slug: string; manager: boolean }) {
         <button type="button" onClick={() => setOpen((v) => !v)} className="h-10 rounded-full border border-line px-4 text-sm font-semibold">+ Share</button>
       </div>
       {open && (
-        <form onSubmit={add} className="mt-3 grid gap-3 rounded-2xl border border-line bg-white p-4">
+        <form onSubmit={add} className="mt-3 grid gap-3 rounded-2xl border border-line bg-ds-surface-raised p-4">
           {error && <p className="text-sm text-danger">{error}</p>}
           <div className="flex gap-2">{(['NOTE', 'LINK', 'FILE'] as const).map((k) => <button key={k} type="button" onClick={() => setKind(k)} className={`chip ${kind === k ? 'chip-active' : ''}`}>{k === 'NOTE' ? 'Note' : k === 'LINK' ? 'Link' : 'File (PDF…)'}</button>)}</div>
           <label className="grid gap-1 text-sm font-semibold">Title<input required minLength={2} maxLength={160} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} className="field" /></label>
@@ -139,12 +139,12 @@ function Resources({ slug, manager }: { slug: string; manager: boolean }) {
             </label>
           )}
           <p className="text-xs text-ink-muted">Share only material you are allowed to share.</p>
-          <button className="h-11 rounded-full bg-acacia-600 text-sm font-bold text-white">Share with the group</button>
+          <button className="h-11 rounded-full bg-ds-primary text-sm font-bold text-ds-primary-ink">Share with the group</button>
         </form>
       )}
       <ul className="mt-3 grid gap-2">
         {items === null ? <li className="text-sm text-ink-muted">Loading…</li> : items.length === 0 ? <li className="text-sm text-ink-muted">Nothing shared yet.</li> : items.map((r) => (
-          <li key={r.id} className="rounded-xl border border-line bg-white p-4 text-sm">
+          <li key={r.id} className="rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
             <p className="flex items-start justify-between gap-2">
               <span className="font-semibold">{r.kind === 'NOTE' ? '📝' : r.kind === 'LINK' ? '🔗' : '📄'} {r.url ? <a href={r.url} target="_blank" rel="noreferrer noopener" className="underline">{r.title}</a> : r.title}</span>
               {(r.mine || manager) && <button type="button" onClick={async () => (await askConfirm('Remove this?')) && api.delete(`/community/groups/${slug}/resources/${r.id}`).then(load)} className="shrink-0 text-xs text-danger underline">Remove</button>}
@@ -177,15 +177,15 @@ function ManageAccess({ slug, isPrivate }: { slug: string; isPrivate: boolean })
     }
   }
   return (
-    <section className="rounded-2xl border border-clay-400/60 bg-[#fbf6ec] p-4 text-sm">
+    <section className="rounded-2xl border border-ds-primary/60 bg-ds-primary-soft p-4 text-sm">
       <h2 className="font-bold">Invitations & access (admins and moderators)</h2>
-      {message && <p className="mt-2 rounded-lg bg-white p-2">{message}</p>}
+      {message && <p className="mt-2 rounded-lg bg-ds-surface-raised p-2">{message}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 }).then((r) => { setLink(r.link); void load(); }).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not create a link.'))} className="h-10 rounded-full bg-acacia-600 px-4 font-bold text-white">New invitation link (7 days)</button>
-        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 2, maxUses: 1 }).then((r) => { setLink(r.link); void load(); })} className="h-10 rounded-full border border-line bg-white px-4 font-semibold">Single-use link</button>
+        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 7 }).then((r) => { setLink(r.link); void load(); }).catch((caught) => setMessage(caught instanceof ApiError ? caught.message : 'Could not create a link.'))} className="h-10 rounded-full bg-ds-primary px-4 font-bold text-ds-primary-ink">New invitation link (7 days)</button>
+        <button type="button" onClick={() => api.post<{ link: string }>(`/community/groups/${slug}/invites`, { days: 2, maxUses: 1 }).then((r) => { setLink(r.link); void load(); })} className="h-10 rounded-full border border-line bg-ds-surface-raised px-4 font-semibold">Single-use link</button>
       </div>
       {link && (
-        <div className="mt-3 rounded-lg bg-white p-3">
+        <div className="mt-3 rounded-lg bg-ds-surface-raised p-3">
           <p className="break-all font-mono text-xs">{link}</p>
           <div className="mt-2 flex gap-2">
             <button type="button" onClick={() => navigator.clipboard?.writeText(link).then(() => setMessage('Link copied.'))} className="h-9 rounded-full border border-line px-3 text-xs font-semibold">Copy</button>
@@ -197,7 +197,7 @@ function ManageAccess({ slug, isPrivate }: { slug: string; isPrivate: boolean })
       {data && data.items.length > 0 && (
         <ul className="mt-3 grid gap-1">
           {data.items.slice(0, 8).map((item) => (
-            <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-3 py-2 text-xs">
+            <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg bg-ds-surface-raised px-3 py-2 text-xs">
               <span>Created {new Date(item.createdAt).toLocaleDateString('en-GB')} · used {item.uses}{item.maxUses ? `/${item.maxUses}` : ''}{item.expiresAt ? ` · until ${new Date(item.expiresAt).toLocaleDateString('en-GB')}` : ''}</span>
               {item.active ? <button type="button" onClick={() => run(api.delete(`/community/groups/${slug}/invites/${item.id}`), 'Link revoked.')} className="text-danger underline">Revoke</button> : <span className="text-ink-faint">inactive</span>}
             </li>
@@ -209,8 +209,8 @@ function ManageAccess({ slug, isPrivate }: { slug: string; isPrivate: boolean })
           <p className="font-semibold">Group password {data?.hasPassword ? '(set)' : '(not set)'}</p>
           <p className="text-xs text-ink-muted">Stored scrambled — nobody can read it back, not even the Enhakkore team. Setting a new one replaces it.</p>
           <div className="flex gap-2">
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} maxLength={100} placeholder="New password (6+ characters)" aria-label="New group password" className="field flex-1 bg-white" autoComplete="new-password" />
-            <button className="h-11 rounded-full border border-line bg-white px-4 font-semibold">{password ? 'Set' : 'Remove'}</button>
+            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} maxLength={100} placeholder="New password (6+ characters)" aria-label="New group password" className="field flex-1 bg-ds-surface-raised" autoComplete="new-password" />
+            <button className="h-11 rounded-full border border-line bg-ds-surface-raised px-4 font-semibold">{password ? 'Set' : 'Remove'}</button>
           </div>
         </form>
       )}

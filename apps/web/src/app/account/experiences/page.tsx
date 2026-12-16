@@ -31,13 +31,13 @@ function List({ items, empty }: { items: Item[]; empty: React.ReactNode }) {
     <ul className="mt-3 grid gap-2">
       {items.map((item, index) => (
         <li key={`${item.href}-${index}`}>
-          <Link href={item.href} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-white p-4 text-sm">
+          <Link href={item.href} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
             <span>
-              <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{item.kind}</span>
+              <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-ds-primary-strong">{item.kind}</span>
               <span className="font-semibold text-ink">{item.title}</span>
               {item.startsAt && <span className="block text-xs text-ink-muted">{formatInZone(item.startsAt, 'Africa/Dar_es_Salaam', 'datetime')}</span>}
             </span>
-            <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
+            <span className="rounded-full bg-ds-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
           </Link>
         </li>
       ))}
@@ -61,14 +61,14 @@ export default function MyExperiences() {
         <div className="mt-6 space-y-9">
           <section id="registrations" className="scroll-mt-24">
             <h2 className={heading}>Upcoming</h2>
-            <List items={data.upcoming} empty={<>Nothing booked yet. <Link href="/experiences" className="font-semibold text-acacia-600 underline">Find something to do</Link>.</>} />
+            <List items={data.upcoming} empty={<>Nothing booked yet. <Link href="/experiences" className="font-semibold text-ds-primary-strong underline">Find something to do</Link>.</>} />
           </section>
           <section id="teams" className="scroll-mt-24">
             <h2 className={heading}>Teams & squads</h2>
             {data.teams.length ? (
               <ul className="mt-3 grid gap-2">
                 {data.teams.map((team, index) => (
-                  <li key={index} className="rounded-xl border border-line bg-white p-4 text-sm">
+                  <li key={index} className="rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
                     <Link href={team.href} className="font-semibold text-acacia-700">{team.teamName ?? 'Team'} · {team.tournament}</Link>
                     <p className="text-xs text-ink-muted">{team.captain ? 'You are the captain' : 'Member'}{team.members.length ? ` · ${team.members.join(', ')}` : ''}</p>
                     {team.inviteCode && <p className="mt-1 text-xs">Team code: <strong className="font-mono">{team.inviteCode}</strong></p>}
@@ -76,7 +76,7 @@ export default function MyExperiences() {
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-ink-soft">No teams. <Link href="/experiences/gaming" className="font-semibold text-acacia-600 underline">See gaming tournaments</Link>.</p>
+              <p className="mt-3 text-sm text-ink-soft">No teams. <Link href="/experiences/gaming" className="font-semibold text-ds-primary-strong underline">See gaming tournaments</Link>.</p>
             )}
           </section>
           <section id="communities" className="scroll-mt-24">
@@ -84,7 +84,7 @@ export default function MyExperiences() {
             {data.communities.length ? (
               <div className="mt-3 flex flex-wrap gap-2">{data.communities.map((community) => <Link key={community.href} href={community.href} className="chip">{community.name}</Link>)}</div>
             ) : (
-              <p className="mt-3 text-sm text-ink-soft">None yet. <Link href="/experiences/communities" className="font-semibold text-acacia-600 underline">Find a community</Link>.</p>
+              <p className="mt-3 text-sm text-ink-soft">None yet. <Link href="/experiences/communities" className="font-semibold text-ds-primary-strong underline">Find a community</Link>.</p>
             )}
           </section>
           <section id="plans" className="scroll-mt-24">
@@ -92,14 +92,14 @@ export default function MyExperiences() {
             {data.eventPlans.length ? (
               <ul className="mt-3 grid gap-2">
                 {data.eventPlans.map((plan) => (
-                  <li key={plan.reference} className="flex items-center justify-between rounded-xl border border-line bg-white p-4 text-sm">
+                  <li key={plan.reference} className="flex items-center justify-between rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
                     <span><strong>{plan.reference}</strong> <span className="text-ink-muted">· {new Date(plan.createdAt).toLocaleDateString('en-GB')}</span></span>
-                    <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-ink-muted">{ENQUIRY_STATUS_LABELS[plan.status] ?? plan.status}</span>
+                    <span className="rounded-full bg-ds-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted">{ENQUIRY_STATUS_LABELS[plan.status] ?? plan.status}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-ink-soft">None. <Link href="/experiences/plan" className="font-semibold text-acacia-600 underline">Plan an event</Link>.</p>
+              <p className="mt-3 text-sm text-ink-soft">None. <Link href="/experiences/plan" className="font-semibold text-ds-primary-strong underline">Plan an event</Link>.</p>
             )}
           </section>
           <section id="published" className="scroll-mt-24">
@@ -107,21 +107,21 @@ export default function MyExperiences() {
             {data.published.length ? (
               <ul className="mt-3 grid gap-2">
                 {data.published.map((item) => (
-                  <li key={item.href} className="flex items-center justify-between rounded-xl border border-line bg-white p-4 text-sm">
+                  <li key={item.href} className="flex items-center justify-between rounded-xl border border-line bg-ds-surface-raised p-4 text-sm">
                     {['PUBLISHED', 'FULL', 'COMPLETED'].includes(item.status) ? <Link href={item.href} className="font-semibold text-acacia-700">{item.title}</Link> : <span className="font-semibold">{item.title}</span>}
-                    <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
+                    <span className="rounded-full bg-ds-surface-sunken px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-3 text-sm text-ink-soft">None. <Link href="/experiences/publish" className="font-semibold text-acacia-600 underline">Publish an activity</Link>.</p>
+              <p className="mt-3 text-sm text-ink-soft">None. <Link href="/experiences/publish" className="font-semibold text-ds-primary-strong underline">Publish an activity</Link>.</p>
             )}
           </section>
           <section id="past" className="scroll-mt-24">
             <h2 className={heading}>Past experiences</h2>
             <List items={data.past} empty="Nothing yet." />
           </section>
-          <p className="text-sm text-ink-muted"><Link href="/account/saved" className="font-semibold text-acacia-600 underline">Saved items ({data.savedCount})</Link> · <Link href="/account/notifications" className="font-semibold text-acacia-600 underline">Notifications</Link> · <Link href="/account/profile" className="font-semibold text-acacia-600 underline">My profile</Link></p>
+          <p className="text-sm text-ink-muted"><Link href="/account/saved" className="font-semibold text-ds-primary-strong underline">Saved items ({data.savedCount})</Link> · <Link href="/account/notifications" className="font-semibold text-ds-primary-strong underline">Notifications</Link> · <Link href="/account/profile" className="font-semibold text-ds-primary-strong underline">My profile</Link></p>
         </div>
       )}
     </DashboardShell>
