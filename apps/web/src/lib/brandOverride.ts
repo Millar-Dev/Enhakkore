@@ -28,6 +28,16 @@ export interface BrandOverrideResult {
  *   ignored and the design system's own colour stays.
  */
 export function brandOverride(primaryColor: unknown, accentColor: unknown): BrandOverrideResult {
+  // Navy & gold (site-wide): the legacy tokens now follow the theme, and their
+  // fills carry navy type in both the navy and the ivory variant, so a colour
+  // checked against white text would no longer be safe. Nothing is re-tinted;
+  // the notes still say what the guard would have decided.
+  return { css: '', notes: [NAVY_NOTE, ...legacyDecision(primaryColor, accentColor).notes] };
+}
+
+const NAVY_NOTE = 'Navy & gold is the site palette: brand colours from Settings are not applied (they were checked for the old light palette only).';
+
+function legacyDecision(primaryColor: unknown, accentColor: unknown): BrandOverrideResult {
   const decl: string[] = [];
   const notes: string[] = [];
   if (isHex(primaryColor)) {

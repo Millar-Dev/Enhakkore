@@ -31,7 +31,9 @@ export function BrandIntro() {
         <div ref={ref} className="enh-intro" onClick={skip} role="presentation" aria-hidden>
           <div className="enh-intro-stage">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/refined/enhakkore-logo-full.png" alt="" width={240} height={188} className="enh-intro-logo" />
+            <img src="/brand/refined/enhakkore-logo-full.png" alt="" width={240} height={188} className="enh-intro-logo enh-intro-on-light" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/refined/enhakkore-logo-on-dark.png" alt="" width={240} height={188} className="enh-intro-logo enh-intro-on-dark" />
           </div>
           <span className="enh-intro-skip">Tap to skip</span>
         </div>

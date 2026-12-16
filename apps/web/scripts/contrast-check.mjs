@@ -39,8 +39,10 @@ function vars(text) {
 }
 
 const light = vars(block(/:root,\s*\[data-theme='light'\]\s*\{\s*color-scheme:\s*light/));
-const dark = { ...light, ...vars(block(/:root\[data-theme='dark'\],\s*\[data-theme='dark'\]\s*\{/)) };
-const legacy = vars(block(/@theme\s*\{\s*\/\* --- Legacy colour names/));
+const dark = { ...light, ...vars(block(/:root\[data-theme='dark'\],\s*\[data-theme='dark'\],\s*\.bg-ds-ground\s*\{/)) };
+// Legacy names now point at semantic tokens (--color-x: var(--ds-y)), so they are checked in both themes.
+const legacyMap = Object.fromEntries([...block(/@theme\s*\{\s*\/\* --- Legacy colour names/).matchAll(/--(color-[a-z0-9-]+)\s*:\s*var\(--(ds-[a-z-]+)\)/g)].map((m) => [m[1], m[2]]));
+light.white = '#ffffff'; dark.white = '#ffffff';
 
 function lum(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -57,8 +59,12 @@ const SEMANTIC = [
   ['ds-ink-muted', 'ds-surface', 4.5, 'Secondary text on the page'],
   ['ds-ink-muted', 'ds-surface-raised', 4.5, 'Secondary text on cards'],
   ['ds-ink-muted', 'ds-surface-sunken', 4.5, 'Secondary text in wells'],
-  ['ds-primary', 'ds-surface', 4.5, 'Primary as link text on the page'],
-  ['ds-primary', 'ds-surface-raised', 4.5, 'Primary as link text on cards'],
+  ['ds-primary-strong', 'ds-surface', 4.5, 'Gold as link text on the page'],
+  ['ds-primary-strong', 'ds-surface-raised', 4.5, 'Gold as link text on cards'],
+  ['ds-ink-soft', 'ds-surface-raised', 4.5, 'Soft body text on cards'],
+  ['white', 'ds-ground', 4.5, 'White type on the always-dark navy band'],
+  ['ds-surface', 'ds-success', 4.5, 'Label on a success fill'],
+  ['ds-surface', 'ds-danger', 4.5, 'Label on a danger fill'],
   ['ds-primary-ink', 'ds-primary', 4.5, 'Label on a primary button'],
   ['ds-primary-ink', 'ds-primary-hover', 4.5, 'Label on a hovered primary button'],
   ['ds-primary-strong', 'ds-primary-soft', 4.5, 'Active chip / selected tab label'],
@@ -82,27 +88,26 @@ const SEMANTIC = [
   ['ds-focus', 'ds-surface-raised', 3, 'Focus ring on cards (non-text)'],
 ];
 
-/** Legacy names as older pages pair them (light only). */
+/** Legacy names as older pages pair them, after the navy/gold codemod (fills carry --ds-primary-ink). */
 const LEGACY = [
-  ['color-ink', 'color-paper', 4.5, 'text-ink on white'],
-  ['color-ink-muted', 'color-paper', 4.5, 'text-ink-muted on white'],
+  ['color-ink', 'color-paper', 4.5, 'text-ink on bg-paper'],
+  ['color-ink-soft', 'color-paper', 4.5, 'text-ink-soft on bg-paper'],
+  ['color-ink-muted', 'color-paper', 4.5, 'text-ink-muted on bg-paper'],
   ['color-ink-muted', 'color-sand', 4.5, 'text-ink-muted on bg-sand'],
-  ['color-ink-muted', 'color-cream', 4.5, 'text-ink-muted on the porcelain page'],
-  ['color-acacia-700', 'color-paper', 4.5, 'Headings (text-acacia-700) on white'],
+  ['color-ink-muted', 'color-cream', 4.5, 'text-ink-muted on the page'],
+  ['color-acacia-700', 'color-paper', 4.5, 'Headings (text-acacia-700) on bg-paper'],
   ['color-acacia-700', 'color-sand', 4.5, 'Headings on bg-sand'],
-  ['color-acacia-600', 'color-paper', 4.5, 'Links (text-acacia-600) on white'],
-  ['color-paper', 'color-acacia-600', 4.5, 'White on bg-acacia-600 (buttons, active chips)'],
-  ['color-paper', 'color-acacia-700', 4.5, 'White on bg-acacia-700 (dark bands)'],
-  ['color-acacia-700', 'color-clay-400', 4.5, 'Ink on bg-clay-400 (accent fill)'],
-  ['color-paper', 'color-clay-500', 4.5, 'White on hover:bg-clay-500'],
-  ['color-paper', 'color-acacia-500', 4.5, 'White on hover:bg-acacia-500'],
-  ['color-clay-600', 'color-paper', 4.5, 'text-clay-600 on white'],
+  ['color-clay-600', 'color-paper', 4.5, 'Gold text (text-clay-600) on bg-paper'],
   ['color-clay-700', 'color-clay-50', 4.5, 'text-clay-700 on bg-clay-50'],
   ['color-safari-700', 'color-safari-50', 4.5, 'text-safari-700 on bg-safari-50'],
-  ['color-paper', 'color-safari-500', 4.5, 'White on bg-safari-500'],
-  ['color-danger', 'color-paper', 4.5, 'text-danger on white'],
+  ['color-danger', 'color-paper', 4.5, 'text-danger on bg-paper'],
   ['color-danger', 'color-danger-soft', 4.5, 'text-danger on bg-danger-soft'],
-  ['color-warning', 'color-paper', 4.5, 'text-warning on white'],
+  ['color-warning', 'color-paper', 4.5, 'text-warning on bg-paper'],
+];
+const LEGACY_FILLS = [
+  ['ds-primary-ink', 'color-acacia-600', 'Label on bg-acacia-600 (buttons, active chips)'],
+  ['ds-primary-ink', 'color-clay-400', 'Label on bg-clay-400 (accent fill)'],
+  ['ds-primary-ink', 'color-acacia-500', 'Label on bg-acacia-500'],
 ];
 
 const rows = [];
@@ -114,11 +119,14 @@ for (const [theme, set] of [['light', light], ['dark', dark]]) {
     rows.push({ theme, fg: `--${fg}`, bg: `--${bg}`, a, b, ratio: r, min, pass: r >= min, what });
   }
 }
-for (const [fg, bg, min, what] of LEGACY) {
-  const a = legacy[fg]; const b = legacy[bg];
-  if (!a || !b) throw new Error(`missing legacy token ${!a ? fg : bg}`);
-  const r = ratio(a, b);
-  rows.push({ theme: 'legacy (light)', fg: `--${fg}`, bg: `--${bg}`, a, b, ratio: r, min, pass: r >= min, what });
+const pick = (set, name) => set[legacyMap[name] ?? name];
+for (const [theme, set] of [['light', light], ['dark', dark]]) {
+  for (const [fg, bg, min, what] of [...LEGACY, ...LEGACY_FILLS.map(([f, b, w]) => [f, b, 4.5, w])]) {
+    const a = pick(set, fg); const b = pick(set, bg);
+    if (!a || !b) throw new Error(`missing legacy token ${!a ? fg : bg}`);
+    const r = ratio(a, b);
+    rows.push({ theme: `legacy (${theme})`, fg: `--${fg}`, bg: `--${bg}`, a, b, ratio: r, min, pass: r >= min, what });
+  }
 }
 
 if (process.argv.includes('--json')) {

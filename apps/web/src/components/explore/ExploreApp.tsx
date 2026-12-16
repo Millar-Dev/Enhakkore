@@ -91,14 +91,6 @@ export function ExploreApp({ heroImage, whatsapp = [], logoOnDarkUrl }: { heroIm
   // "Your city": where distances are measured from (optional).
   const [home, setHome] = useState('');
   useEffect(() => { if (effectiveCountry !== null) setHome(effectiveCountry ? readHome(effectiveCountry) : ''); }, [effectiveCountry]);
-  // Explore's navy scheme also on <body> while Explore is open, so its sheets (rendered at the body) match.
-  useEffect(() => {
-    const body = document.body;
-    if (body.hasAttribute('data-theme')) return;
-    body.classList.add('explore-navy');
-    body.setAttribute('data-theme', 'dark');
-    return () => { body.classList.remove('explore-navy'); body.removeAttribute('data-theme'); };
-  }, []);
   const [countries, setCountries] = useState<{ code: string; name: string }[]>([]);
   useEffect(() => {
     const cached = readCache<{ code: string; name: string }[]>('countries');
@@ -209,7 +201,7 @@ export function ExploreApp({ heroImage, whatsapp = [], logoOnDarkUrl }: { heroIm
           <div className="min-w-0 flex-1"><TextTabs options={secondary} value={secondaryValue} onChange={onSecondary} label={`${noun} views`} size="sm" testPrefix="explore-view" /></div>
           {!voting && !recaps && (
             <button type="button" onClick={() => setFilters(true)} aria-haspopup="dialog" aria-label={`Filters${filterCount ? `, ${filterCount} on` : ''}`} data-testid="explore-filters"
-              className={cx('relative mb-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus', filterCount ? 'bg-ds-primary-soft text-ds-primary' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
+              className={cx('relative mb-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus', filterCount ? 'bg-ds-primary-soft text-ds-primary-strong' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
               <DsIcon.filter size={20} />
               {filterCount ? <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-ds-primary px-1 text-[0.65rem] font-bold text-ds-primary-ink">{filterCount}</span> : null}
             </button>
@@ -349,13 +341,13 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
 
       {country && (
         <RailSection id="feed-around" icon={<DsIcon.location size={20} />} title="Around you" per={{ base: 1.18, sm: 2.25, md: 3.25, lg: 4.25 }}
-          context={<span className="inline-flex min-w-0 items-center gap-1">{home ? `Closest to ${home} first` : `Across ${countryName}`} · <button type="button" onClick={onPickPlace} className="min-h-6 font-semibold text-ds-primary underline-offset-2 hover:underline" data-testid="explore-around-place">{home ? 'Change' : 'Pick your city'}</button></span>}
+          context={<span className="inline-flex min-w-0 items-center gap-1">{home ? `Closest to ${home} first` : `Across ${countryName}`} · <button type="button" onClick={onPickPlace} className="min-h-6 font-semibold text-ds-primary-strong underline-offset-2 hover:underline" data-testid="explore-around-place">{home ? 'Change' : 'Pick your city'}</button></span>}
           onViewAll={near && near.total > 0 ? () => onView({ view: 'near' }) : undefined}
           fallback={near === null ? (
             <ul className="grid grid-cols-2 gap-3 px-[var(--ds-gutter)] md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 2 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
           ) : around.length === 0 ? (
             <p className="mx-[var(--ds-gutter)] rounded-ds-md border border-dashed border-ds-line px-4 py-5 text-[0.875rem] text-ds-ink-muted">
-              Nothing in {countryName} yet.{near.total > 0 ? <> <button type="button" className="font-semibold text-ds-primary hover:underline" onClick={() => onView({ view: 'near' })}>See the nearest, in other countries</button>.</> : null}
+              Nothing in {countryName} yet.{near.total > 0 ? <> <button type="button" className="font-semibold text-ds-primary-strong hover:underline" onClick={() => onView({ view: 'near' })}>See the nearest, in other countries</button>.</> : null}
             </p>
           ) : null}>
           {around.map((c) => <ExploreCard key={key(c)} c={c} shape="wide" showAction={false} lead={aroundLead(c)} />)}
@@ -389,7 +381,7 @@ function RailSection({ id, icon, title, context, onViewAll, per, children, fallb
     <section id={id} aria-labelledby={`${id}-title`} className="pt-6 md:pt-8">
       <div className="mb-2 flex items-end justify-between gap-3 px-[var(--ds-gutter)]">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="text-ds-primary">{icon}</span>
+          <span className="text-ds-primary-strong">{icon}</span>
           <div className="min-w-0">
             <h2 id={`${id}-title`} className="truncate text-[1.125rem] font-bold tracking-[-0.01em] text-ds-ink md:text-[1.25rem]">{title}</h2>
             {context && <p className="truncate text-[0.8125rem] text-ds-ink-muted">{context}</p>}
@@ -398,7 +390,7 @@ function RailSection({ id, icon, title, context, onViewAll, per, children, fallb
         <div className="flex shrink-0 items-center gap-3">
           {!fallback && <CarouselArrows api={api} label={title} />}
           {onViewAll && (
-            <button type="button" onClick={onViewAll} aria-label={`View all: ${title}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[0.875rem] font-semibold text-ds-primary hover:bg-ds-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus" data-testid={`${id}-viewall`}>
+            <button type="button" onClick={onViewAll} aria-label={`View all: ${title}`} className="-mr-2 inline-flex min-h-11 items-center gap-1 rounded-full px-2 text-[0.875rem] font-semibold text-ds-primary-strong hover:bg-ds-primary-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ds-focus" data-testid={`${id}-viewall`}>
               View all <DsIcon.arrowRight size={16} strokeWidth={2.2} />
             </button>
           )}
