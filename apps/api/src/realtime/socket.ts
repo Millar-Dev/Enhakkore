@@ -6,6 +6,7 @@ import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { isTokenStale } from '../middleware/auth';
+import { scheduler } from '../services/quietScheduler';
 
 let io: SocketServer | null = null;
 
@@ -56,6 +57,9 @@ export function attachRealtime(server: HttpServer) {
   });
 
   io.on('connection', (socket) => {
+    // Realtime use counts as activity, like a request (see quietScheduler).
+    scheduler.noteActivity();
+    socket.onAny(() => scheduler.noteActivity());
     const userId = socket.data.userId as string;
     // A personal room, so inboxes and unread badges update on every signed-in device.
     socket.join(userRoom(userId));

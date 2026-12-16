@@ -4,6 +4,7 @@ import { shortCode } from '../lib/ids';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { ownerAccount } from './owner';
+import { scheduler } from './quietScheduler';
 import { processImage, putStoredFile } from './storage/db';
 
 /**
@@ -255,10 +256,21 @@ export async function runWorldClubsOnce(leagues = 3) {
   return s;
 }
 
-let topTimer: NodeJS.Timeout | null = null;
+let topStarted = false;
 /** Creates the big clubs' communities shortly after start, then keeps filling their badges until all have one. */
 export function startTopClubs() {
-  if (topTimer) return;
+  if (topStarted) return;
+  topStarted = true;
   setTimeout(() => void ensureTopClubs().then(() => fillTopClubLogos()).catch((e) => console.error('[clubs]', e)), 20_000);
-  topTimer = setInterval(() => void fillTopClubLogos().then((n) => { if (n === 0 && topTimer) { void prisma.club.count({ where: { topRank: { not: null }, logoUrl: null } }).then((left) => { if (!left && topTimer) { clearInterval(topTimer); topTimer = null; } }); } }).catch((e) => console.error('[clubs]', e)), 3 * 60_000);
+  // Background work: runs while people are using Enhakkore (see quietScheduler) and stops for good once every badge is in.
+  scheduler.register({
+    name: 'top-club-logos',
+    everyMs: 3 * 60_000,
+    run: async () => {
+      const filled = await fillTopClubLogos();
+      if (filled > 0) return;
+      const left = await prisma.club.count({ where: { topRank: { not: null }, logoUrl: null } });
+      if (!left) scheduler.unregister('top-club-logos');
+    },
+  });
 }

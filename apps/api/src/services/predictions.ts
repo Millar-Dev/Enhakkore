@@ -10,6 +10,7 @@ import { can } from '../middleware/auth';
 import { matchDetail, sportsConnected } from './liveSports';
 import * as sdb from './sportsDb';
 import { paidSportsDbKey } from './worldClubs';
+import { scheduler } from './quietScheduler';
 import { ownerAccount } from './owner';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 
@@ -392,17 +393,27 @@ export async function remindSlips(now = new Date()) {
   return sent;
 }
 
-let timer: NodeJS.Timeout | null = null;
-let slipTimer: NodeJS.Timeout | null = null;
+/** When the next slip expires or its reminder falls due (null: nothing waiting). */
+export async function nextSlipDue(now = new Date()): Promise<Date | null> {
+  const [expiring, reminders] = await Promise.all([
+    prisma.predictionPost.findFirst({ where: { kind: 'SLIP', status: 'PUBLISHED', validUntil: { not: null }, awaitingSince: null, verifiedAt: null }, orderBy: { validUntil: 'asc' }, select: { validUntil: true } }),
+    prisma.predictionPost.findMany({ where: { kind: 'SLIP', status: 'PUBLISHED', reminderMinutes: { not: null }, reminderSentAt: null, validUntil: { gt: now } }, select: { validUntil: true, reminderMinutes: true } }),
+  ]);
+  const times = reminders.map((p) => p.validUntil!.getTime() - p.reminderMinutes! * 60_000);
+  if (expiring?.validUntil) times.push(expiring.validUntil.getTime());
+  return times.length ? new Date(Math.min(...times)) : null;
+}
+
+let started = false;
 /** Every 10 minutes: settle finished fixtures from the real results. Every minute: slip expiry and reminders. */
 export function startPredictionChecks() {
-  if (timer || env.nodeEnv === 'test') return;
-  timer = setInterval(() => { void proposeResults().catch(() => undefined); }, 10 * 60_000);
-  timer.unref();
-  const slips = () => { void expireSlips().then(() => remindSlips()).catch((e) => console.error('[slips]', e)); };
-  slips();
-  slipTimer = setInterval(slips, 60_000);
-  slipTimer.unref();
+  if (started || env.nodeEnv === 'test') return;
+  started = true;
+  // Settlement proposals ask the sports provider; they wait while nobody is using Enhakkore.
+  scheduler.register({ name: 'prediction-results', everyMs: 10 * 60_000, run: () => proposeResults() });
+  const slips = () => expireSlips().then(() => remindSlips());
+  void slips().catch((e) => console.error('[slips]', e));
+  scheduler.register({ name: 'slips', everyMs: 60_000, run: slips, nextDue: () => nextSlipDue() });
 }
 
 /* ------------------------------ Views ------------------------------ */

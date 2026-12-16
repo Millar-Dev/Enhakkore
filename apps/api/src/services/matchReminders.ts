@@ -1,9 +1,12 @@
 import { prisma } from '../lib/prisma';
 import { notify } from './notifications';
+import { scheduler } from './quietScheduler';
+
+const LEAD_MS = 30 * 60_000;
 
 /** Sends "Remind me" notifications about 30 minutes before kick-off. */
 export async function sendDueReminders(now = Date.now()) {
-  const due = await prisma.matchReminder.findMany({ where: { sentAt: null, kickoffAt: { lte: new Date(now + 30 * 60_000), gte: new Date(now - 15 * 60_000) } }, take: 500 });
+  const due = await prisma.matchReminder.findMany({ where: { sentAt: null, kickoffAt: { lte: new Date(now + LEAD_MS), gte: new Date(now - 15 * 60_000) } }, take: 500 });
   for (const r of due) {
     await notify({ userId: r.userId, type: 'ANNOUNCEMENT', title: `⚽ Starting soon: ${r.title}`, body: `Kick-off ${r.kickoffAt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })} (East Africa time).`, link: r.link });
     await prisma.matchReminder.update({ where: { id: r.id }, data: { sentAt: new Date() } });
@@ -11,8 +14,15 @@ export async function sendDueReminders(now = Date.now()) {
   return due.length;
 }
 
-let timer: NodeJS.Timeout | null = null;
+/** When the next unsent reminder falls due (null: none waiting). */
+export async function nextMatchReminderDue(now = Date.now()): Promise<Date | null> {
+  const next = await prisma.matchReminder.findFirst({ where: { sentAt: null, kickoffAt: { gte: new Date(now - 15 * 60_000) } }, orderBy: { kickoffAt: 'asc' }, select: { kickoffAt: true } });
+  return next ? new Date(next.kickoffAt.getTime() - LEAD_MS) : null;
+}
+
+let started = false;
 export function startMatchReminders() {
-  if (timer) return;
-  timer = setInterval(() => void sendDueReminders().catch((e) => console.error('[reminders]', e)), 60_000);
+  if (started) return;
+  started = true;
+  scheduler.register({ name: 'match-reminders', everyMs: 60_000, run: () => sendDueReminders(), nextDue: () => nextMatchReminderDue() });
 }
