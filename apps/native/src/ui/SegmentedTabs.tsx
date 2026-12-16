@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { selection } from './haptics';
@@ -42,6 +42,11 @@ export interface SegmentedTabsProps<K extends string> {
   scrollable?: boolean;
   /** 'md' (default) or 'sm'. Every tab's touch area is at least 48 high. */
   size?: SegmentedTabsSize;
+  /**
+   * Pinned at the end of the row, outside the tabs (a "Create" button). With `scrollable`
+   * the tabs scroll up to it. Pass null to keep the layout with nothing in it.
+   */
+  trailing?: ReactNode;
   /** On the tab list; each tab gets `${testID}-${key}` (`${testID}-all` for an empty key) and the indicator `${testID}-indicator`. */
   testID?: string;
 }
@@ -55,6 +60,13 @@ const HEIGHT: Record<SegmentedTabsVariant, Record<SegmentedTabsSize, number>> = 
 const TRACK_INSET = 4;
 /** The underline bar's thickness. */
 const BAR = 2;
+/**
+ * The words redrawn inside the pill get this much more room on each side than the
+ * tab's own words. A tab's measured width can be a fraction of a point wider than
+ * the box its copy is given (the web rounds onLayout to whole pixels), and a label
+ * that fits exactly would then lose its last letters to "…" inside the pill.
+ */
+const COPY_SLACK = 1;
 
 /**
  * Tabs with an indicator that glides to the chosen one (about 200 ms, measured from
@@ -62,7 +74,7 @@ const BAR = 2;
  * chosen words are drawn inside the moving pill, so a label is never ivory on ivory
  * or obsidian on midnight while the pill travels. Screen readers get a tab list.
  */
-export function SegmentedTabs<K extends string>({ label, items, selected, onSelect, variant = 'pill', scrollable = false, size = 'md', testID }: SegmentedTabsProps<K>) {
+export function SegmentedTabs<K extends string>({ label, items, selected, onSelect, variant = 'pill', scrollable = false, size = 'md', trailing, testID }: SegmentedTabsProps<K>) {
   const t = useTheme();
   const reduce = useReducedMotion();
   const { layouts, onItemLayout } = useItemLayouts<K>();
@@ -92,9 +104,13 @@ export function SegmentedTabs<K extends string>({ label, items, selected, onSele
   const fit = !scrollable;
   const minScale = t.type.micro.size / t.type[words].size;
   const slop = Math.max(0, (t.touchTarget - height) / 2);
+  // Equal underline tabs are told apart by their width and the bar, so they keep only a
+  // little side room: "Activities | Communities | Events" fits a 360-point phone at full size.
+  // Small scrolling pills keep 12 a side, so three of them and a pinned action fit a 360-point row.
+  const padX = scrollable ? (size === 'sm' ? t.space[3] : t.space[4]) : pill ? t.space[3] : t.space[1];
   const box: ViewStyle = {
     minHeight: height,
-    paddingHorizontal: scrollable ? t.space[4] : t.space[3],
+    paddingHorizontal: padX,
     borderRadius: t.radius.pill,
     flexDirection: 'row',
     alignItems: 'center',
@@ -158,7 +174,19 @@ export function SegmentedTabs<K extends string>({ label, items, selected, onSele
             return at ? (
               <View
                 key={`copy-${item.key}`}
-                style={[box, { position: 'absolute', left: at.x, top: at.y, width: at.width, height: at.height, borderColor: 'transparent', backgroundColor: 'transparent' }]}
+                style={[
+                  box,
+                  {
+                    position: 'absolute',
+                    left: at.x,
+                    top: at.y,
+                    width: at.width,
+                    height: at.height,
+                    paddingHorizontal: Math.max(0, padX - COPY_SLACK),
+                    borderColor: 'transparent',
+                    backgroundColor: 'transparent',
+                  },
+                ]}
               >
                 {content(item, t.colors.onPrimary, t.colors.onPrimary, t.colors.primary)}
               </View>
@@ -176,6 +204,7 @@ export function SegmentedTabs<K extends string>({ label, items, selected, onSele
         accessibilityRole="tablist"
         accessibilityLabel={label}
         keepInView={current}
+        trailing={trailing}
         gap={pill ? undefined : 0}
         // Underline: the bar rests on a hairline that runs edge to edge.
         style={pill ? undefined : { borderBottomWidth: 1, borderBottomColor: t.colors.border }}
@@ -198,6 +227,12 @@ export function SegmentedTabs<K extends string>({ label, items, selected, onSele
       {indicator}
     </View>
   );
-  if (!pill) return row;
-  return <View style={{ padding: TRACK_INSET, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>{row}</View>;
+  const track = pill ? <View style={{ padding: TRACK_INSET, borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>{row}</View> : row;
+  if (trailing === undefined) return track;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
+      <View style={{ flex: 1, minWidth: 0 }}>{track}</View>
+      {trailing}
+    </View>
+  );
 }

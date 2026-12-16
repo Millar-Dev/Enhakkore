@@ -335,11 +335,22 @@ export type ExploreTab = 'activities' | 'communities' | 'events';
 
 /** One trip in GET /public/trips (the Travel list). */
 export interface TripListing {
+  /** Sent by the API; optional because a list cached on the phone by an older app may lack it. */
+  id?: string;
   slug: string;
   title: string;
   subtitle: string | null;
   summary: string;
+  /** Kind of trip: GROUP, PRIVATE, SAFARI, BEACH, ADVENTURE, CULTURAL or INTERNATIONAL. */
+  type?: string;
+  /** Where the trip stands: REGISTRATION_OPEN, MINIMUM_NOT_REACHED, MINIMUM_REACHED, SUPPLIER_CONFIRMATION, TRIP_CONFIRMED, DEPARTURE_READY, COMPLETED or CANCELLED. */
+  stage?: string;
+  featured?: boolean;
+  depositAmount?: number | null;
   destinationLabel: string | null;
+  departureCity?: string | null;
+  country?: { name: string; slug: string; code: string } | null;
+  city?: { name: string; slug: string } | null;
   durationDays: number;
   durationNights: number;
   basePrice: number;
@@ -347,8 +358,32 @@ export interface TripListing {
   priceTiers: { label: string; amount: number; currency: string; note?: string }[];
   heroImage: string;
   isPast: boolean;
-  nextDeparture: { startDate: string; endDate: string; seatsLeft: number; bookable: boolean; price: number } | null;
-  departures: { startDate: string; endDate: string }[];
+  nextDeparture: {
+    id?: string;
+    startDate: string;
+    endDate: string;
+    /** Places on this departure; seatsLeft is what is still free. */
+    capacity?: number;
+    seatsLeft: number;
+    bookable: boolean;
+    price: number;
+    bookingDeadline?: string | null;
+    past?: boolean;
+    /** OPEN, ALMOST_FULL, FULL, CLOSED or DEPARTED. */
+    status?: string;
+  } | null;
+  departures: {
+    id?: string;
+    startDate: string;
+    endDate: string;
+    capacity?: number;
+    seatsLeft?: number;
+    price?: number;
+    bookingDeadline?: string | null;
+    past?: boolean;
+    bookable?: boolean;
+    status?: string;
+  }[];
 }
 
 export interface TripDeparture {

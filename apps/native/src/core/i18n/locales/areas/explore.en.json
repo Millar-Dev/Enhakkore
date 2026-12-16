@@ -1,1 +1,39 @@
-{}
+{
+  "explore": {
+    "subtitle": "Discover activities around you",
+    "worldwide": "Worldwide",
+    "people": {
+      "joined_one": "{{n}} joined",
+      "joined_other": "{{n}} joined",
+      "going_one": "{{n}} going",
+      "going_other": "{{n}} going",
+      "registered_one": "{{n}} registered",
+      "registered_other": "{{n}} registered",
+      "members_one": "{{n}} member",
+      "members_other": "{{n}} members"
+    },
+    "peopleOf": {
+      "joined_one": "{{n}} joined of {{capacity}}",
+      "joined_other": "{{n}} joined of {{capacity}}",
+      "going_one": "{{n}} going of {{capacity}}",
+      "going_other": "{{n}} going of {{capacity}}",
+      "registered_one": "{{n}} registered of {{capacity}}",
+      "registered_other": "{{n}} registered of {{capacity}}",
+      "members_one": "{{n}} member of {{capacity}}",
+      "members_other": "{{n}} members of {{capacity}}"
+    },
+    "emptyFilteredTitle": "No {{what}} match these filters.",
+    "emptyFilteredBody": "Try another category, city or date, or clear the filters.",
+    "noCountries": "No country matches your search.",
+    "pastEvents": "Past events",
+    "searchButton": "Search",
+    "searchActive": "Search, showing results for “{{q}}”",
+    "removeSearch": "Remove the search “{{q}}”",
+    "removeCity": "Remove the city filter: {{city}}"
+  },
+  "host": {
+    "banner": {
+      "activity": "Start a jog, game, meetup or trip"
+    }
+  }
+}

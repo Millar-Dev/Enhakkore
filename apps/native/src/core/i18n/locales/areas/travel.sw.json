@@ -1,1 +1,35 @@
-{}
+{
+  "travel": {
+    "type": {
+      "GROUP": "Safari ya kikundi",
+      "PRIVATE": "Safari binafsi",
+      "SAFARI": "Safari ya mbugani",
+      "BEACH": "Fukwe na visiwa",
+      "ADVENTURE": "Safari ya kusisimua",
+      "CULTURAL": "Safari ya kitamaduni",
+      "INTERNATIONAL": "Safari ya kimataifa"
+    },
+    "stage": {
+      "REGISTRATION_OPEN": "Usajili uko wazi",
+      "MINIMUM_NOT_REACHED": "Idadi ya chini bado haijafikiwa",
+      "MINIMUM_REACHED": "Idadi ya chini imefikiwa",
+      "SUPPLIER_CONFIRMATION": "Inathibitishwa na watoa huduma",
+      "TRIP_CONFIRMED": "Safari imethibitishwa",
+      "DEPARTURE_READY": "Tayari kuondoka",
+      "COMPLETED": "Imekamilika",
+      "CANCELLED": "Imeghairiwa"
+    },
+    "card": {
+      "viewPackage": "Tazama kifurushi"
+    },
+    "save": "Hifadhi {{title}}",
+    "unsave": "Ondoa {{title}} kwenye ulivyohifadhi",
+    "carousel": {
+      "position": "Safari {{n}} kati ya {{total}}",
+      "previous": "Safari iliyotangulia",
+      "next": "Safari inayofuata"
+    },
+    "emptyCompletedBody": "Safari huonekana hapa baada ya kufanyika.",
+    "seeUpcoming": "Tazama safari zijazo"
+  }
+}

@@ -90,8 +90,10 @@ export const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function Te
               fontSize: t.type.input.size,
               color: t.colors.text,
               paddingVertical: t.space[3],
-              // The gold ring marks focus; no second browser outline on the web.
+              // The gold ring marks focus; no second browser outline on the web (with the style
+              // set too: Chrome draws its "auto" focus ring at any width).
               outlineWidth: 0,
+              outlineStyle: 'solid',
             },
             style,
           ]}

@@ -1,17 +1,11 @@
-import { Image } from 'expo-image';
-import { sized } from '@/core/images';
-import { View } from 'react-native';
-import { Text, useTheme } from '@/ui';
-import { initialsOf } from './format';
+import { Avatar as AppAvatar, type AvatarSize } from '@/ui';
 
+/**
+ * A member's or group's round photo, or their initials (kept for the screens that take it
+ * from Chats). It is the app's Avatar from @/ui: ivory initials on slate, and the initials
+ * again if a photo fails to load. Any size in points works (the sizes named in AvatarSize
+ * are the usual ones; others get initials in proportion).
+ */
 export function Avatar({ name, uri, size = 48 }: { name: string; uri: string | null; size?: number }) {
-  const t = useTheme();
-  if (uri) return <Image source={{ uri: sized(uri, size) }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.colors.surfaceRaised }} contentFit="cover" accessibilityIgnoresInvertColors />;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.colors.header, borderWidth: t.name === 'dark' ? 1 : 0, borderColor: t.colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-      <Text weight="bold" style={{ color: t.colors.highlight, fontSize: size * 0.36 }}>
-        {initialsOf(name)}
-      </Text>
-    </View>
-  );
+  return <AppAvatar name={name} uri={uri} size={size as AvatarSize} />;
 }

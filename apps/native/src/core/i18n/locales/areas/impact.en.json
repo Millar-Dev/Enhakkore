@@ -1,1 +1,19 @@
-{}
+{
+  "impact": {
+    "tagline": "WSC – We Save Children",
+    "wscName": "WSC — We Save Children",
+    "heroPhoto": "Photograph from {{title}}",
+    "status": {
+      "ACTIVE": "Ongoing",
+      "FUNDED": "Funded",
+      "PAUSED": "Paused"
+    },
+    "gallery": "Photographs",
+    "photoCount_one": "{{count}} photo",
+    "photoCount_other": "{{count}} photos",
+    "photoOf": "{{title}}, photo {{n}} of {{total}}",
+    "allPhotos": "See all {{count}} photos",
+    "follow": "Follow our work",
+    "instagramOf": "{{name}} on Instagram ({{handle}})"
+  }
+}

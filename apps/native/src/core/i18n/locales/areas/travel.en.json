@@ -1,1 +1,35 @@
-{}
+{
+  "travel": {
+    "type": {
+      "GROUP": "Group trip",
+      "PRIVATE": "Private trip",
+      "SAFARI": "Safari",
+      "BEACH": "Beach & island",
+      "ADVENTURE": "Adventure",
+      "CULTURAL": "Cultural trip",
+      "INTERNATIONAL": "International trip"
+    },
+    "stage": {
+      "REGISTRATION_OPEN": "Registration open",
+      "MINIMUM_NOT_REACHED": "Minimum not reached yet",
+      "MINIMUM_REACHED": "Minimum reached",
+      "SUPPLIER_CONFIRMATION": "Confirming with suppliers",
+      "TRIP_CONFIRMED": "Trip confirmed",
+      "DEPARTURE_READY": "Ready to depart",
+      "COMPLETED": "Completed",
+      "CANCELLED": "Cancelled"
+    },
+    "card": {
+      "viewPackage": "View package"
+    },
+    "save": "Save {{title}}",
+    "unsave": "Remove {{title}} from saved",
+    "carousel": {
+      "position": "Trip {{n}} of {{total}}",
+      "previous": "Previous trip",
+      "next": "Next trip"
+    },
+    "emptyCompletedBody": "Trips appear here once they have taken place.",
+    "seeUpcoming": "See upcoming trips"
+  }
+}

@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { createRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { initI18n } from '@/core/i18n';
 import { Chip, chipLook } from '../src/ui/Chip';
@@ -455,6 +455,12 @@ describe('SearchField', () => {
     expect(screen.getByRole('button', { name: 'Filters' })).toBeOnTheScreen();
   });
 
+  test('no browser focus ring on the web: the gold ring is the only focus mark', async () => {
+    // Chrome draws its "auto" focus ring even at a width of 0, so the style must be set too.
+    await render(<Field />);
+    expect(screen.getByTestId('search')).toHaveStyle({ outlineWidth: 0, outlineStyle: 'solid' });
+  });
+
   test('a gold ring fades in on focus (150 ms) and out on blur', async () => {
     jest.useFakeTimers();
     await render(<Field />);
@@ -522,6 +528,8 @@ async function layOutTrips(widths: [number, number, number] = [110, 130, 100], y
 }
 
 const indicator = () => screen.getByTestId('trips-indicator', { includeHiddenElements: true });
+/** A tab's own box (the pressable's inner view): its padding, gap and height. */
+const tabBoxOf = (name: string) => flat((screen.getByRole('tab', { name }).children[0] as unknown as { props: { style: unknown } }).props.style);
 
 describe('SegmentedTabs', () => {
   test('a named tab list; the chosen tab is selected; testIDs per tab', async () => {
@@ -652,6 +660,60 @@ describe('SegmentedTabs', () => {
     // Private ends at 340; a gutter and a peek (44) must show past it too: 384 − 320 = 64.
     expect(scrollTo()).toHaveBeenLastCalledWith({ x: 64, animated: false });
     expect(screen.getByText('Upcoming').props.adjustsFontSizeToFit).toBe(false);
+  });
+
+  test('side room: 12 a side on fixed pills and small scrolling pills, 16 on medium scrolling pills, 4 on equal underline tabs', async () => {
+    const room = () => tabBoxOf('Upcoming').paddingHorizontal;
+    await render(<Trips />);
+    expect(room()).toBe(theme.space[3]);
+    await render(<Trips scrollable size="sm" />);
+    expect(room()).toBe(theme.space[3]);
+    await render(<Trips scrollable />);
+    expect(room()).toBe(theme.space[4]);
+    // "Activities | Communities | Events" must fit a 360-point phone at full size.
+    await render(<Trips variant="underline" />);
+    expect(room()).toBe(theme.space[1]);
+  });
+
+  test('pill: the redrawn words keep a point of slack a side, so a width rounded down never cuts them', async () => {
+    // The web rounds a measured width down (89.4 → 89): the copy in the pill must still fit its words.
+    await render(<Trips />);
+    await layOutTrips();
+    const copy = () => screen.getAllByText('Upcoming', { includeHiddenElements: true }).find((node) => isHiddenFromAccessibility(node))!.parent!;
+    expect(copy()).toHaveStyle({ left: 0, width: 110, paddingHorizontal: theme.space[3] - 1 });
+    await render(<Trips scrollable size="sm" />);
+    await layOutTrips([89, 98, 80], 6, 32);
+    expect(copy()).toHaveStyle({ width: 89, height: 32, paddingHorizontal: theme.space[3] - 1 });
+    // Tabs and copy share every other part of the box, so the words sit in the same place.
+    const tabBox = tabBoxOf('Upcoming');
+    expect(copy()).toHaveStyle({ gap: tabBox.gap as number, minHeight: tabBox.minHeight as number, justifyContent: 'center' });
+  });
+
+  test('trailing: an action pinned after a scrolling row, outside the part that scrolls', async () => {
+    await render(<Trips scrollable size="sm" selected="private" trailing={<View testID="pinned" />} />);
+    const rail = screen.getByTestId('trips');
+    const pinned = screen.getByTestId('pinned');
+    expectTabList(rail, 'Trips');
+    // Side by side in one row that bleeds to the screen edges; the slot keeps the right gutter.
+    expect(pinned.parent).toBe(rail.parent);
+    expect(rail.parent).toHaveStyle({ flexDirection: 'row', marginHorizontal: -layout.gutter, paddingRight: layout.gutter });
+    expect(rail).toHaveStyle({ flex: 1, minWidth: 0 });
+    expect(flat(rail.props.contentContainerStyle)).toMatchObject({ paddingLeft: layout.gutter, paddingRight: theme.space[2] });
+    // The chosen tab is kept in view up to the slot: Private ends at 270, plus 8 and a 24 peek, less a 240 viewport.
+    await layOutTrips([90, 100, 80], 6, 32);
+    await fireEvent(rail, 'layout', laidOut(0, 240, 44));
+    await fireEvent(rail, 'contentSizeChange', 400, 44);
+    expect(scrollTo()).toHaveBeenLastCalledWith({ x: 62, animated: false });
+  });
+
+  test('trailing on fixed tabs: the track takes the room the slot leaves', async () => {
+    await render(<Trips trailing={<View testID="pinned" />} />);
+    const pinned = screen.getByTestId('pinned');
+    expect(pinned.parent).toHaveStyle({ flexDirection: 'row', gap: theme.space[2] });
+    expect(screen.getByTestId('trips')).toBeTruthy();
+    // Nothing pinned: no extra row.
+    await render(<Trips />);
+    expect(screen.queryByTestId('pinned')).toBeNull();
   });
 });
 

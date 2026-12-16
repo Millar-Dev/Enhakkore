@@ -547,6 +547,46 @@ describe('MediaCard', () => {
     expect(CATEGORY_ICON).toEqual({ food: 'utensils', stays: 'bed-double', venues: 'building-2', attractions: 'mountain' });
   });
 
+  test('stacked: badges top-left and bottomBadges along the photo’s bottom; a fallback icon of the caller’s choosing', async () => {
+    const { seen, restore } = recordDrawings(['trophy', 'image']);
+    try {
+      await render(
+        <MediaCard
+          title="Dar Music Awards"
+          ratio={2}
+          fallbackIcon="trophy"
+          badges={<Badge label="Awards" tone="gold" size="sm" testID="cat" />}
+          bottomBadges={<StatusPill status="open" label="Voting open" size="sm" testID="phase" />}
+          favourite={{ saved: false, onToggle: jest.fn(), label: 'Save Dar Music Awards', testID: 'save' }}
+          onPress={jest.fn()}
+          testID="vote"
+        />,
+      );
+    } finally {
+      restore();
+    }
+    // No photo: the caller's icon on the slate panel, not the plain image icon.
+    expect(seen.map((d) => d.name)).toEqual(['trophy']);
+    const photo = screen.getByTestId('vote-media');
+    const inPhoto = (id: string) => {
+      for (let n = screen.getByTestId(id).parent; n; n = n.parent) if (n === photo) return true;
+      return false;
+    };
+    expect(inPhoto('cat')).toBe(true);
+    expect(inPhoto('phase')).toBe(true);
+    expect(inPhoto('vote-title')).toBe(false);
+    expect(screen.getByTestId('vote-title')).toHaveTextContent('Dar Music Awards');
+    // Bottom badges: a row along the photo's bottom, inset like the top ones.
+    expect(screen.getByTestId('phase').parent).toHaveStyle({ position: 'absolute', left: 12, right: 12, bottom: 12, flexDirection: 'row' });
+    // Top badges leave the heart's corner free.
+    expect(screen.getByTestId('cat').parent).toHaveStyle({ position: 'absolute', top: 12, left: 12, right: 8 + 40 + 8 });
+  });
+
+  test('bottomBadges are for stacked cards only', async () => {
+    await render(<MediaCard title="Morning run" layout="row" bottomBadges={<Badge label="Open" testID="b" />} onPress={jest.fn()} />);
+    expect(screen.queryByTestId('b')).toBeNull();
+  });
+
   test('everything it is given, where it belongs', async () => {
     await render(
       <MediaCard

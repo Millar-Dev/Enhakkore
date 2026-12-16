@@ -24,6 +24,14 @@ export interface InboxRow {
   startsAt?: string | null;
   lifecycle?: string | null;
   archived?: boolean;
+  /**
+   * For the card only (directCard / groupCard): the last message's kind (TEXT, IMAGE, VIDEO,
+   * VOICE, DOCUMENT, ANNOUNCEMENT, SYSTEM), who wrote it (group chats, to say "You"), and the
+   * kind of group the server says it is (COMMUNITY, STUDY_GROUP, GUILD, TEAM, ACTIVITY, ...).
+   */
+  lastKind?: string | null;
+  lastAuthorId?: string | null;
+  category?: string | null;
 }
 
 /** Community chats (and the groups in them); every other group chat belongs under Activities & Events. */
@@ -59,6 +67,23 @@ export const groupRow = (g: GroupSummary): InboxRow => ({
   startsAt: g.startsAt ?? null,
   lifecycle: g.lifecycle ?? null,
   archived: g.archived,
+});
+
+/** Private chats: the server sums up a photo, video or file as "[image]", "[video]", "[document]". */
+const DIRECT_MEDIA = /^\[([a-z]+)\]$/i;
+
+/** directRow, plus the kind of the last message (read from the server's "[image]" summary) for the card. */
+export const directCard = (d: DirectSummary): InboxRow => {
+  const media = DIRECT_MEDIA.exec(d.lastMessage?.preview?.trim() ?? '');
+  return { ...directRow(d), lastKind: d.lastMessage ? (media ? media[1]!.toUpperCase() : 'TEXT') : null };
+};
+
+/** groupRow, plus the last message's kind and author id and the kind of group, for the card. */
+export const groupCard = (g: GroupSummary): InboxRow => ({
+  ...groupRow(g),
+  lastKind: g.lastMessage ? g.lastMessage.kind ?? 'TEXT' : null,
+  lastAuthorId: g.lastMessage?.author.id ?? null,
+  category: g.category ?? null,
 });
 
 /** Newest first; chats with no messages last. */
@@ -97,14 +122,29 @@ export function useInbox() {
   );
 
   return {
-    personal: (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directRow).sort(byRecent),
-    groups: (groups.data?.items ?? []).map(groupRow).filter(isCommunityChat).sort(byRecent),
+    personal: (direct.data?.items ?? []).filter((d) => d.requestStatus !== 'PENDING' || !d.incomingRequest).map(directCard).sort(byRecent),
+    groups: (groups.data?.items ?? []).map(groupCard).filter(isCommunityChat).sort(byRecent),
     // One row per activity or event (never combined), most recent first.
-    activities: (groups.data?.items ?? []).map(groupRow).filter((r) => !isCommunityChat(r)).sort(byRecent),
-    requests: (requests.data?.items ?? []).map(directRow),
+    activities: (groups.data?.items ?? []).map(groupCard).filter((r) => !isCommunityChat(r)).sort(byRecent),
+    requests: (requests.data?.items ?? []).map(directCard),
     loading: (direct.isPending || groups.isPending) && !direct.data && !groups.data,
     error: direct.error ?? groups.error ?? null,
+    /** Each tab's own list: first load still running, or nothing saved and it could not load. */
+    status: { personal: listStatus(direct), groups: listStatus(groups), activities: listStatus(groups), requests: listStatus(requests) },
     refreshing: direct.isFetching || groups.isFetching || requests.isFetching,
     refresh: () => Promise.all([direct.refetch(), requests.refetch(), groups.refetch()]),
   };
+}
+
+export interface ListStatus {
+  /** The first load is running and nothing is saved on this phone yet: show placeholders. */
+  loading: boolean;
+  /** Nothing saved and it could not load (an error, or waiting for a connection): say so, with a retry. */
+  failed: boolean;
+}
+
+/** Saved lists always show at once; placeholders and errors only stand in for a list never loaded. */
+export function listStatus(q: { data: unknown; error: unknown; isPending: boolean; fetchStatus: string }): ListStatus {
+  const waitingForNetwork = q.isPending && q.fetchStatus === 'paused';
+  return { loading: q.isPending && !waitingForNetwork, failed: !q.data && (!!q.error || waitingForNetwork) };
 }

@@ -1,1 +1,31 @@
-{}
+{
+  "chats": {
+    "subtitle": "Your conversations and groups",
+    "clearSearch": "Clear search",
+    "muted": "Muted",
+    "empty": {
+      "personal": {
+        "body": "Private chats start with friends. Add a friend from a member's profile, or find members near you, and your chats appear here."
+      }
+    },
+    "emptyAction": {
+      "nearby": "Find people nearby",
+      "friends": "Friends & followers",
+      "explore": "Open Explore"
+    },
+    "media": {
+      "photo": "Photo",
+      "video": "Video",
+      "voice": "Voice message",
+      "document": "Document",
+      "announcement": "Announcement",
+      "notice": "Notice"
+    },
+    "kind": {
+      "STUDY_GROUP": "Study group",
+      "GUILD": "Guild",
+      "TEAM": "Team",
+      "GROUP": "Group"
+    }
+  }
+}

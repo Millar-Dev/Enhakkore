@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { ScrollView, type LayoutChangeEvent, type LayoutRectangle, type ScrollViewProps } from 'react-native';
+import { ScrollView, View, type LayoutChangeEvent, type LayoutRectangle, type ScrollViewProps } from 'react-native';
 import { useGutter } from './layout';
 import { useReducedMotion } from './motion';
 import { useTheme } from './theme';
@@ -23,6 +23,13 @@ export interface HRailProps extends Omit<ScrollViewProps, 'horizontal'> {
    * next item: straight there the first time and under reduced motion, smoothly after.
    */
   keepInView?: RailSpan | null;
+  /**
+   * Pinned at the end of the row, outside the part that scrolls (a "Create" button
+   * beside a row of tabs). The row then runs to the screen's left edge only and
+   * scrolls up to this slot. Pass null to keep the layout with nothing in it.
+   * With it, `style` goes on the row around the rail and the slot.
+   */
+  trailing?: ReactNode;
 }
 
 /** Room above and below the items, so borders, badges and press effects are never cut off. */
@@ -41,6 +48,7 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
     children,
     gap,
     keepInView,
+    trailing,
     style,
     contentContainerStyle,
     onLayout,
@@ -72,23 +80,27 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
     [ref],
   );
 
+  const pinned = trailing !== undefined;
+  // The padding the rail keeps before its first item and after its last one.
+  const endPad = pinned ? t.space[2] : gutter;
   const spanX = keepInView?.x;
   const spanWidth = keepInView?.width;
   useEffect(() => {
     if (spanX == null || spanWidth == null || !viewport || !content) return;
-    const room = gutter + PEEK;
+    const before = gutter + PEEK;
+    const after = endPad + PEEK;
     let target = offset.current;
-    if (spanX - room < target) target = spanX - room;
-    else if (spanX + spanWidth + room > target + viewport) target = spanX + spanWidth + room - viewport;
+    if (spanX - before < target) target = spanX - before;
+    else if (spanX + spanWidth + after > target + viewport) target = spanX + spanWidth + after - viewport;
     target = Math.min(Math.max(target, 0), Math.max(0, content - viewport));
     const animated = revealed.current && !reduce;
     revealed.current = true;
     if (Math.abs(target - offset.current) < 1) return;
     offset.current = target;
     scroller.current?.scrollTo({ x: target, animated });
-  }, [spanX, spanWidth, viewport, content, gutter, reduce]);
+  }, [spanX, spanWidth, viewport, content, gutter, endPad, reduce]);
 
-  return (
+  const rail = (
     <ScrollView
       ref={attach}
       horizontal
@@ -96,8 +108,13 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
       keyboardShouldPersistTaps={keyboardShouldPersistTaps}
       scrollEventThrottle={scrollEventThrottle}
       // flexGrow 0: a sideways row never stretches to fill the height of its screen.
-      style={[{ flexGrow: 0, marginHorizontal: -gutter }, style]}
-      contentContainerStyle={[{ paddingHorizontal: gutter, paddingVertical: RAIL_PAD_VERTICAL, gap: gap ?? t.space[2], alignItems: 'center' }, contentContainerStyle]}
+      // With a pinned slot the rail takes the row's width left of it instead.
+      style={pinned ? { flex: 1, minWidth: 0 } : [{ flexGrow: 0, marginHorizontal: -gutter }, style]}
+      contentContainerStyle={[
+        pinned ? { paddingLeft: gutter, paddingRight: endPad } : { paddingHorizontal: gutter },
+        { paddingVertical: RAIL_PAD_VERTICAL, gap: gap ?? t.space[2], alignItems: 'center' },
+        contentContainerStyle,
+      ]}
       onLayout={(e) => {
         setViewport(e.nativeEvent.layout.width);
         onLayout?.(e);
@@ -114,6 +131,14 @@ export const HRail = forwardRef<HRailHandle, HRailProps>(function HRail(
     >
       {children}
     </ScrollView>
+  );
+  if (!pinned) return rail;
+  // The row bleeds to both screen edges; the slot keeps the gutter on the right.
+  return (
+    <View style={[{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -gutter, paddingRight: gutter }, style]}>
+      {rail}
+      {trailing}
+    </View>
   );
 });
 

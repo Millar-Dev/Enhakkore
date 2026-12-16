@@ -1,18 +1,21 @@
 import type { TripListing } from '@enhakkore/api-client';
-import { sized } from '@/core/images';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, View, useWindowDimensions } from 'react-native';
+import { api } from '@/core/api';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { AccountButton } from '@/ui/AccountButton';
-import { usePullRefresh } from '@/ui/usePullRefresh';
-import { Segmented } from '../explore/Chips';
-import { Badge } from '../experiences/ExperiencesScreen';
-import { TRAVEL_TABS, cardDates, tripLength, leadPrice, tripWhatsApp, useSite, useTrips, type TravelTab } from './data';
-import { TripCover } from './TripCover';
+import { useOnline } from '@/core/net/useOnline';
+import { useSession } from '@/core/session/SessionProvider';
+import { EmptyState, ErrorState, Screen, ScreenHeader, SegmentedTabs, useGutter, usePullRefresh, useRefreshControl, useTheme } from '@/ui';
+import { useSavedIds, useToggleSaved } from '../explore/data';
+import { TRAVEL_TABS, tripWhatsApp, useSite, useTrips, type TravelTab } from './data';
+import { PrivateTripCard } from './PrivateTripCard';
+import { TravelSkeleton } from './TravelSkeleton';
+import { TripCard, type TripCardFavourite } from './TripCard';
+import { TripCarousel } from './TripCarousel';
+import { TripMemoryCard } from './TripMemoryCard';
 
 /**
  * Travel, as on the website: Upcoming and Completed group trips, and a way to
@@ -20,109 +23,168 @@ import { TripCover } from './TripCover';
  * itself; nothing is estimated here.
  */
 export function TravelScreen() {
-  const t = useTheme();
-  const { t: tr, i18n } = useTranslation();
-  const [tab, setTab] = useState<TravelTab>('upcoming');
-  const trips = useTrips(tab);
-  const site = useSite();
-  const pull = usePullRefresh(trips.refetch);
-  const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
-  const privateWa = tripWhatsApp(site.data, null, 'privateTrip');
-  const generalWa = tripWhatsApp(site.data, null, 'general');
-
-  const header = (
-    <View style={{ gap: t.space[4], marginBottom: t.space[2] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="title" accessibilityRole="header">{tr('tabs.travel')}</Text>
-          <Text tone="muted">{tr('travel.subtitle')}</Text>
-        </View>
-        <AccountButton />
-      </View>
-      <Segmented items={TRAVEL_TABS.map((k) => [k, tr(`travel.tab.${k}`)] as [TravelTab, string])} selected={tab} onSelect={setTab} label={tr('tabs.travel')} />
-    </View>
-  );
-
-  const footer = (
-    <View style={{ marginTop: t.space[4], borderRadius: 22, padding: t.space[5], gap: t.space[3], backgroundColor: t.colors.header }}>
-      <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
-      <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('travel.privateTitle')}</Text>
-      <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('travel.privateBody')}</Text>
-      {privateWa ? <Button label={tr('travel.planOnWhatsApp')} onPress={() => void openLink(privateWa, router)} /> : null}
-      <Button label={tr('travel.sendRequest')} variant="secondary" onPress={() => router.push('/private-trips' as never)} testID="private-trip-start" />
-    </View>
-  );
-
-  const list = trips.data?.items ?? [];
-  let empty: ReactElement;
-  if (trips.isPending) empty = <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />;
-  else if (trips.isError && !trips.data)
-    empty = (
-      <Card>
-        <Text>{tr('travel.error')}</Text>
-        <Button label={tr('common.retry')} variant="secondary" onPress={() => void trips.refetch()} />
-      </Card>
-    );
-  else
-    empty = (
-      <Card>
-        <Text variant="heading">{tab === 'completed' ? tr('travel.emptyCompleted') : tr('travel.emptyUpcoming')}</Text>
-        <Text tone="muted">{tr('travel.emptyBody')}</Text>
-        {generalWa ? <Button label={tr('travel.messageUs')} variant="secondary" onPress={() => void openLink(generalWa, router)} /> : null}
-      </Card>
-    );
-
+  const { t: tr } = useTranslation();
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <OfflineBanner />
-      <FlatList
-        data={list}
-        keyExtractor={(trip) => trip.slug}
-        contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        ListFooterComponent={footer}
-        renderItem={({ item }) => <TripCard trip={item} locale={locale} />}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
-        testID="travel-list"
-      />
-    </SafeAreaView>
+    <Screen tabRoot variant="list" testID="travel-screen" header={<ScreenHeader variant="large" title={tr('tabs.travel')} subtitle={tr('travel.subtitle')} testID="travel-header" />}>
+      <TravelList />
+    </Screen>
   );
 }
 
-function TripCard({ trip, locale }: { trip: TripListing; locale: string }) {
+type Row =
+  | { key: string; kind: 'tabs' | 'loading' | 'error' | 'empty' | 'carousel' | 'private' }
+  | { key: string; kind: 'memory'; trip: TripListing; index: number };
+
+/** Both lists load from the start, so switching between Upcoming and Completed is instant. */
+function TravelList() {
   const t = useTheme();
-  const { t: tr } = useTranslation();
-  const next = trip.nextDeparture;
-  const dates = cardDates(trip, locale);
-  const length = tripLength(tr, trip.durationDays, trip.durationNights);
+  const gutter = useGutter();
+  const { t: tr, i18n } = useTranslation();
+  const screen = useWindowDimensions();
+  const online = useOnline();
+  const { status } = useSession();
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<TravelTab>('upcoming');
+  const upcoming = useTrips('upcoming');
+  const completed = useTrips('completed');
+  const trips = tab === 'completed' ? completed : upcoming;
+  const site = useSite();
+  const saved = useSavedIds();
+  const toggle = useToggleSaved();
+  const pull = usePullRefresh(trips.refetch);
+  const refreshControl = useRefreshControl(pull);
+  const locale = i18n.language === 'sw' ? 'sw-TZ' : 'en-GB';
+  const privateWa = tripWhatsApp(site.data, null, 'privateTrip');
+  const generalWa = tripWhatsApp(site.data, null, 'general');
+  // The list's own width: the screen, or the centred column on a wide screen.
+  const listWidth = Math.min(screen.width, t.layout.maxContent + gutter * 2) - gutter * 2;
+
+  const items: TripListing[] = Array.isArray(trips.data?.items) ? trips.data.items : [];
+  const hasUpcoming = Array.isArray(upcoming.data?.items) && upcoming.data.items.length > 0;
+  const savedIds = Array.isArray(saved.data) ? saved.data : [];
+
+  const open = (trip: TripListing) => router.push(`/travel/${encodeURIComponent(trip.slug)}`);
+  // The trip page starts loading as the finger lands; it opens on the same cached query.
+  const warm = (trip: TripListing) =>
+    void queryClient.prefetchQuery({ queryKey: ['travel', 'trip', trip.slug], queryFn: () => api.travel.trip(trip.slug), staleTime: 2 * 60_000 });
+  const favourite = (trip: TripListing): TripCardFavourite | undefined => {
+    const id = trip.id;
+    if (status !== 'signedIn' || !id) return undefined;
+    return { saved: savedIds.includes(`TRIP:${id}`), onToggle: () => toggle.mutate({ type: 'TRIP', id }) };
+  };
+
+  const rows: Row[] = [{ key: 'tabs', kind: 'tabs' }];
+  // A skeleton only with nothing saved: a refetch keeps the cards on screen.
+  if (!trips.data && trips.isPending) rows.push({ key: `loading-${tab}`, kind: 'loading' });
+  else if (!trips.data && trips.isError) rows.push({ key: `error-${tab}`, kind: 'error' });
+  else if (!items.length) rows.push({ key: `empty-${tab}`, kind: 'empty' });
+  else if (tab === 'upcoming') rows.push({ key: 'carousel', kind: 'carousel' });
+  else items.forEach((trip, index) => rows.push({ key: `trip-${trip.slug}`, kind: 'memory', trip, index }));
+  rows.push({ key: 'private', kind: 'private' });
+
+  const renderRow = ({ item: row }: { item: Row }): ReactElement => {
+    switch (row.kind) {
+      case 'tabs':
+        return (
+          <SegmentedTabs
+            label={tr('tabs.travel')}
+            items={TRAVEL_TABS.map((key) => ({ key, label: tr(`travel.tab.${key}`) }))}
+            selected={tab}
+            onSelect={setTab}
+            testID="travel-tabs"
+          />
+        );
+      case 'loading':
+        return (
+          <View style={{ marginTop: t.space[4] }}>
+            <TravelSkeleton kind={tab} width={listWidth} />
+          </View>
+        );
+      case 'error':
+        return (
+          <ErrorState
+            body={online ? tr('travel.error') : undefined}
+            offline={!online}
+            onRetry={() => void trips.refetch()}
+            retrying={trips.isFetching}
+            testID="travel-error"
+            style={{ marginTop: t.space[2] }}
+          />
+        );
+      case 'empty':
+        return tab === 'completed' ? (
+          <EmptyState
+            icon="images"
+            title={tr('travel.emptyCompleted')}
+            body={tr('travel.emptyCompletedBody')}
+            // Only when there is something to see there.
+            action={hasUpcoming ? { label: tr('travel.seeUpcoming'), onPress: () => setTab('upcoming'), variant: 'secondary', testID: 'travel-see-upcoming' } : undefined}
+            testID="travel-empty"
+            style={{ marginTop: t.space[2] }}
+          />
+        ) : (
+          <EmptyState
+            icon="plane"
+            title={tr('travel.emptyUpcoming')}
+            body={tr('travel.emptyBody')}
+            action={generalWa ? { label: tr('travel.messageUs'), onPress: () => void openLink(generalWa, router), variant: 'secondary', testID: 'travel-message-us' } : undefined}
+            testID="travel-empty"
+            style={{ marginTop: t.space[2] }}
+          />
+        );
+      case 'carousel':
+        return (
+          <View style={{ marginTop: t.space[4] }}>
+            <TripCarousel
+              items={items}
+              keyOf={(trip) => trip.slug}
+              renderCard={(trip, { index, width, details }) => (
+                <TripCard
+                  trip={trip}
+                  width={width}
+                  locale={locale}
+                  onPress={() => open(trip)}
+                  onPressIn={() => warm(trip)}
+                  favourite={favourite(trip)}
+                  priority={index === 0 ? 'high' : 'normal'}
+                  detailsMinHeight={details.minHeight}
+                  onDetailsLayout={details.onLayout}
+                />
+              )}
+            />
+          </View>
+        );
+      case 'memory':
+        return (
+          <View style={{ marginTop: t.space[4] }}>
+            <TripMemoryCard
+              trip={row.trip}
+              width={listWidth}
+              locale={locale}
+              onPress={() => open(row.trip)}
+              onPressIn={() => warm(row.trip)}
+              priority={row.index === 0 ? 'high' : 'normal'}
+            />
+          </View>
+        );
+      case 'private':
+        return (
+          <View style={{ marginTop: t.space[6] }}>
+            <PrivateTripCard onRequest={() => router.push('/private-trips' as never)} onWhatsApp={privateWa ? () => void openLink(privateWa, router) : undefined} />
+          </View>
+        );
+    }
+  };
+
   return (
-    <Pressable
-      onPress={() => router.push(`/travel/${encodeURIComponent(trip.slug)}`)}
-      accessibilityRole="link"
-      accessibilityLabel={[trip.title, dates, trip.destinationLabel].filter(Boolean).join('. ')}
-      testID="trip-card"
-      style={({ pressed }) => ({ borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, opacity: pressed ? 0.9 : 1 })}
-    >
-      <View style={{ width: '100%', aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceRaised }}>
-        <TripCover uri={sized(trip.heroImage, 430)} slug={trip.slug} label={trip.destinationLabel} />
-        <Badge label={trip.isPast ? tr('travel.completedTrip') : tr('travel.groupTrip')} style={{ position: 'absolute', left: 12, top: 12 }} />
-      </View>
-      <View style={{ padding: t.space[4], gap: 6 }}>
-        <Text variant="heading" weight="bold">{trip.title}</Text>
-        {dates ? <Text tone="muted">{`📅 ${dates} · ${length}`}</Text> : null}
-        {trip.destinationLabel ? <Text tone="muted">{`📍 ${trip.destinationLabel}`}</Text> : null}
-        {next ? <Text tone="muted">{`👥 ${tr('travel.seatsLeft', { count: next.seatsLeft })}`}</Text> : null}
-        {!trip.isPast ? (
-          <Text weight="bold">
-            {`💳 ${leadPrice(trip, next)}`}
-            <Text variant="caption" tone="muted">{` ${tr('travel.perPerson')}`}</Text>
-          </Text>
-        ) : null}
-        <View style={{ marginTop: t.space[2], height: 44, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: trip.isPast ? 'transparent' : t.colors.highlight, borderWidth: trip.isPast ? 1 : 0, borderColor: t.colors.border }}>
-          <Text weight="bold" style={{ color: trip.isPast ? t.colors.text : t.colors.onHighlight }}>{trip.isPast ? tr('travel.seeTrip') : tr('travel.viewPackage')}</Text>
-        </View>
-      </View>
-    </Pressable>
+    <FlatList
+      testID="travel-list"
+      data={rows}
+      keyExtractor={(row) => row.key}
+      renderItem={renderRow}
+      refreshControl={refreshControl}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{ paddingHorizontal: gutter, paddingTop: t.space[2], paddingBottom: t.space[10] }}
+    />
   );
 }

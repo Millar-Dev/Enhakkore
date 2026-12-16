@@ -74,6 +74,7 @@ describe('Explore', () => {
     await waitFor(() => expect(screen.getAllByTestId('explore-card')).toHaveLength(1));
     await fireEvent.press(screen.getByRole('tab', { name: 'Events' }));
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'events', country: 'TZ', page: 1 }));
+    await fireEvent.press(screen.getByTestId('explore-search-open'));
     await fireEvent.changeText(screen.getByTestId('explore-search'), ' jazz ');
     await fireEvent(screen.getByTestId('explore-search'), 'submitEditing');
     await waitFor(() => expect(mockList).toHaveBeenLastCalledWith({ tab: 'events', country: 'TZ', q: 'jazz', page: 1 }));

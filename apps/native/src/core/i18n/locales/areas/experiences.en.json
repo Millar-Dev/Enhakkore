@@ -1,1 +1,12 @@
-{}
+{
+  "xp": {
+    "searchPlaces": "Search places by name or area",
+    "categories": "Kinds of place",
+    "featuredBadge": "Featured",
+    "emptyFilteredTitle": "No places match this search or category.",
+    "emptyFilteredBody": "Try another word or category, or show every place.",
+    "clearFilters": "Show all places",
+    "emptyBody": "Places appear here as soon as they are published.",
+    "emptyCountryBody": "Choose all countries to see places elsewhere."
+  }
+}

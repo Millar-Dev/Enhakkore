@@ -130,8 +130,10 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
           color: t.colors.text,
           fontFamily: t.fonts.body,
           fontSize: t.type.input.size,
-          // The gold ring is the focus mark; no second browser outline on the web.
+          // The gold ring is the focus mark; no second browser outline on the web. A width of 0
+          // alone is not enough: Chrome still draws its "auto" focus ring, so the style is set too.
           outlineWidth: 0,
+          outlineStyle: 'solid',
         }}
       />
       <View style={{ position: 'absolute', left: start, top: 0, bottom: 0, justifyContent: 'center', pointerEvents: 'none' }}>

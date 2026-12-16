@@ -30,3 +30,15 @@ export function bubbleTime(iso: string, locale = 'en-GB'): string {
     return '';
   }
 }
+
+/** "Sat 20 Dec": the day an activity or event starts (East Africa Time). Empty when unknown. */
+export function startDay(iso: string | null | undefined, locale = 'en-GB'): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return date.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Dar_es_Salaam' });
+  } catch {
+    return date.toLocaleDateString();
+  }
+}

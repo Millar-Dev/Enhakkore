@@ -1,1 +1,39 @@
-{}
+{
+  "explore": {
+    "subtitle": "Gundua shughuli karibu nawe",
+    "worldwide": "Duniani kote",
+    "people": {
+      "joined_one": "{{n}} amejiunga",
+      "joined_other": "{{n}} wamejiunga",
+      "going_one": "{{n}} anakuja",
+      "going_other": "{{n}} wanakuja",
+      "registered_one": "{{n}} amejisajili",
+      "registered_other": "{{n}} wamejisajili",
+      "members_one": "Mwanachama {{n}}",
+      "members_other": "Wanachama {{n}}"
+    },
+    "peopleOf": {
+      "joined_one": "{{n}} amejiunga kati ya {{capacity}}",
+      "joined_other": "{{n}} wamejiunga kati ya {{capacity}}",
+      "going_one": "{{n}} anakuja kati ya {{capacity}}",
+      "going_other": "{{n}} wanakuja kati ya {{capacity}}",
+      "registered_one": "{{n}} amejisajili kati ya {{capacity}}",
+      "registered_other": "{{n}} wamejisajili kati ya {{capacity}}",
+      "members_one": "Mwanachama {{n}} kati ya {{capacity}}",
+      "members_other": "Wanachama {{n}} kati ya {{capacity}}"
+    },
+    "emptyFilteredTitle": "Hakuna matokeo ya {{what}} kwa vichujio hivi.",
+    "emptyFilteredBody": "Jaribu aina, mji au tarehe nyingine, au ondoa vichujio.",
+    "noCountries": "Hakuna nchi inayolingana na utafutaji wako.",
+    "pastEvents": "Matukio yaliyopita",
+    "searchButton": "Tafuta",
+    "searchActive": "Tafuta, inaonyesha matokeo ya “{{q}}”",
+    "removeSearch": "Ondoa utafutaji “{{q}}”",
+    "removeCity": "Ondoa kichujio cha mji: {{city}}"
+  },
+  "host": {
+    "banner": {
+      "activity": "Anzisha mbio, mchezo, mkutano au safari"
+    }
+  }
+}

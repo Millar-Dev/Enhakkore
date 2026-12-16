@@ -1,1 +1,12 @@
-{}
+{
+  "xp": {
+    "searchPlaces": "Tafuta maeneo kwa jina au mtaa",
+    "categories": "Aina za maeneo",
+    "featuredBadge": "Imechaguliwa",
+    "emptyFilteredTitle": "Hakuna maeneo yanayolingana na utafutaji au aina hii.",
+    "emptyFilteredBody": "Jaribu neno au aina nyingine, au onyesha maeneo yote.",
+    "clearFilters": "Onyesha maeneo yote",
+    "emptyBody": "Maeneo yataonekana hapa mara tu yatakapochapishwa.",
+    "emptyCountryBody": "Chagua nchi zote ili uone maeneo ya kwingineko."
+  }
+}

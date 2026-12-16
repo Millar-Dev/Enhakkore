@@ -1,32 +1,57 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ExploreCard, ExploreTab } from '@enhakkore/api-client';
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { openAppPath } from './appPath';
+import { FlatList, useWindowDimensions, View } from 'react-native';
+import { useOnline } from '@/core/net/useOnline';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { AccountButton } from '@/ui/AccountButton';
-import { Chips, Segmented } from './Chips';
-import { ExploreCardView } from './ExploreCardView';
+import {
+  CountryPill,
+  EmptyState,
+  ErrorState,
+  FilterChips,
+  Icon,
+  IconButton,
+  PressableScale,
+  Screen,
+  SearchField,
+  SegmentedTabs,
+  Text,
+  TopBar,
+  gutterFor,
+  usePullRefresh,
+  useRefreshControl,
+  useTheme,
+  type StateAction,
+} from '@/ui';
+import { openAppPath } from './appPath';
+import { TAB_ICON, categoryIcon } from './categoryIcons';
+import { ExploreCardSkeleton, ExploreCardView } from './ExploreCardView';
+import { exploreListStyle } from './listStyle';
 import { CountrySheet, FiltersSheet, type FilterValues } from './Sheets';
 import { SAVE_TYPE, flag, rememberCountry, savedCountry, useCountries, useExplore, usePrefetchTabs, useSavedIds, useToggleSaved, type ExploreFilters } from './data';
-import { usePullRefresh } from '@/ui/usePullRefresh';
 import { RecapFeed } from '../recaps/RecapFeed';
-import { HostBanner } from '../host/HostBanner';
+import { HostAction } from '../host/HostAction';
 import { VotingList } from '../voting/VotingList';
 
 /**
  * Explore — the app's first screen, matching the website's Explore:
  * Activities, Communities and Events by country (Tanzania until the member
  * picks another), with category chips, search, city/date filters and hearts.
+ *
+ * Content first: no large title (the tab bar already says Explore; screen
+ * readers hear it from the top bar). One 48-point bar holds the brand mark,
+ * the country, search, filters and the account; under it the three tabs, the
+ * views with Create & Host, the categories and a one-line count, then the feed.
+ * The header rows sit at the same place in every view, so nothing jumps.
  */
 export function ExploreScreen() {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const { status } = useSession();
+  const online = useOnline();
+  const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
   const [tab, setTab] = useState<ExploreTab>('activities');
   const [view, setView] = useState<'discover' | 'upcoming' | 'recaps'>('discover');
   const [eventsView, setEventsView] = useState<'all' | 'voting'>('all');
@@ -36,6 +61,8 @@ export function ExploreScreen() {
   const [q, setQ] = useState('');
   const [filters, setFilters] = useState<FilterValues>({ city: '', from: '', past: false });
   const [sheet, setSheet] = useState<'country' | 'filters' | null>(null);
+  // The top bar shows the search field instead of its buttons.
+  const [searching, setSearching] = useState(false);
 
   const query: ExploreFilters = useMemo(
     () => ({
@@ -55,11 +82,18 @@ export function ExploreScreen() {
   const explore = useExplore(query);
   usePrefetchTabs(country);
   const pull = usePullRefresh(explore.refetch);
+  const refreshControl = useRefreshControl(pull);
   const countries = useCountries();
   const saved = useSavedIds();
   const toggle = useToggleSaved();
 
   const first = explore.data?.pages[0];
+  // While a new category, search or city loads, the chip row keeps this tab's last chips,
+  // so it does not shrink to "All" and jump back a moment later.
+  const lastChips = useRef<{ key: string; all: number; chips: NonNullable<typeof first>['chips'] } | null>(null);
+  const chipsKey = `${tab}|${country}`;
+  if (first) lastChips.current = { key: chipsKey, all: first.all, chips: first.chips };
+  const chipSource = first ?? (lastChips.current?.key === chipsKey ? lastChips.current : null);
   const items = useMemo(() => {
     // Pages can overlap if something is published between two loads; show each card once.
     const seen = new Set<string>();
@@ -67,7 +101,10 @@ export function ExploreScreen() {
   }, [explore.data]);
   const countryName = country ? countries.data?.find((c) => c.code === country)?.name ?? country : tr('explore.allCountries');
   const noun = tr(`explore.noun.${tab}`, { count: first?.total ?? 0 });
+  const nounPlural = tr(`explore.noun.${tab}`, { count: 2 });
   const filterCount = [filters.city, tab !== 'communities' ? filters.from : '', tab === 'events' && filters.past ? 'x' : ''].filter(Boolean).length;
+  // Anything that narrows the list (including past events only widens it, so it does not count).
+  const narrowed = !!(cat || q || filters.city || (tab !== 'communities' && filters.from));
 
   const chooseTab = (next: ExploreTab) => {
     setTab(next);
@@ -80,6 +117,33 @@ export function ExploreScreen() {
     setFilters((f) => ({ ...f, city: '' }));
     setSheet(null);
   };
+  const clearAll = () => {
+    setCat('');
+    setSearch('');
+    setQ('');
+    setFilters((f) => ({ ...f, city: '', from: '' }));
+  };
+  // Search: open it with the words in use; submitting applies them (as before, `q`) and closes the
+  // field; Cancel closes it and keeps the search in use; the clear button and the token take it off.
+  const openSearch = () => {
+    setSearch(q);
+    setSearching(true);
+  };
+  const submitSearch = (text: string) => {
+    const next = text.trim();
+    setQ(next);
+    setSearch(next);
+    setSearching(false);
+  };
+  const cancelSearch = () => {
+    setSearch(q);
+    setSearching(false);
+  };
+  const clearSearch = () => {
+    setSearch('');
+    setQ('');
+  };
+  const host = () => router.push('/host' as never);
   // Activities, events and communities all have app screens; nothing here opens the website.
   const open = (card: ExploreCard) => void openAppPath(card.href, router);
   const heart = (card: ExploreCard) => {
@@ -89,141 +153,215 @@ export function ExploreScreen() {
     return () => toggle.mutate({ type, id: card.id });
   };
 
-  const header = (
-    <View style={{ gap: t.space[3], paddingBottom: t.space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
-        <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>
-          {tr('tabs.explore')}
-        </Text>
-        <Pressable
+  const searchLabel = tr('explore.searchPlaceholder', { what: nounPlural });
+  const showHost = tab !== 'communities' && !showVoting && !showRecaps;
+
+  const searchField = (
+    <SearchField
+      value={search}
+      onChangeText={setSearch}
+      onSubmit={submitSearch}
+      onClear={() => setQ('')}
+      clearLabel={tr('explore.clearSearch')}
+      placeholder={searchLabel}
+      autoFocus
+      testID="explore-search"
+      style={{ minWidth: 0 }}
+    />
+  );
+
+  const topBar = (
+    <TopBar
+      title={tr('tabs.explore')}
+      testID="explore-topbar"
+      style={{ paddingHorizontal: 0 }}
+      leading={
+        <CountryPill
+          flag={country ? flag(country) : null}
+          name={countryName}
+          label={tr('explore.countryButton', { country: countryName })}
           onPress={() => setSheet('country')}
-          accessibilityRole="button"
-          accessibilityLabel={tr('explore.countryButton', { country: countryName })}
           testID="explore-country"
-          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: '55%' }}
-        >
-          <Text>{country ? flag(country) : '🌍'}</Text>
-          <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>
-            {countryName}
-          </Text>
-          <Ionicons name="chevron-down" size={14} color={t.colors.text} />
-        </Pressable>
-        <AccountButton />
-      </View>
-
-      <View style={{ flexDirection: 'row', gap: t.space[2] }}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4] }}>
-          <Ionicons name="search" size={18} color={t.colors.textMuted} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            onSubmitEditing={() => setQ(search.trim())}
-            returnKeyType="search"
-            placeholder={tr('explore.searchPlaceholder', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}
-            placeholderTextColor={t.colors.textFaint}
-            accessibilityLabel={tr('explore.searchPlaceholder', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}
-            testID="explore-search"
-            style={{ flex: 1, minHeight: 48, marginLeft: t.space[2], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
+        />
+      }
+      actions={
+        <>
+          <IconButton
+            icon="search"
+            label={q ? tr('explore.searchActive', { q }) : tr('explore.searchButton')}
+            onPress={openSearch}
+            variant="filled"
+            selected={q ? true : undefined}
+            testID="explore-search-open"
           />
-          {search ? (
-            <Pressable onPress={() => { setSearch(''); setQ(''); }} accessibilityRole="button" accessibilityLabel={tr('explore.clearSearch')} hitSlop={10}>
-              <Ionicons name="close-circle" size={18} color={t.colors.textFaint} />
-            </Pressable>
-          ) : null}
-        </View>
-        <Pressable
-          onPress={() => setSheet('filters')}
-          accessibilityRole="button"
-          accessibilityLabel={filterCount ? tr('explore.filtersOn', { count: filterCount }) : tr('explore.filters')}
-          testID="explore-filters"
-          style={{ width: 50, height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: filterCount ? t.colors.highlight : t.colors.border, backgroundColor: filterCount ? t.colors.highlight : t.colors.surface }}
-        >
-          <Ionicons name="options-outline" size={20} color={filterCount ? t.colors.onHighlight : t.colors.text} />
-        </Pressable>
-      </View>
+          <IconButton
+            icon="sliders-horizontal"
+            label={filterCount ? tr('explore.filtersOn', { count: filterCount }) : tr('explore.filters')}
+            onPress={() => setSheet('filters')}
+            variant="filled"
+            badge={filterCount}
+            selected={filterCount ? true : undefined}
+            testID="explore-filters"
+          />
+        </>
+      }
+      search={searching ? { field: searchField, onCancel: cancelSearch, cancelTestID: 'explore-search-cancel' } : null}
+    />
+  );
 
-      <Segmented
-        label={tr('tabs.explore')}
-        selected={tab}
-        onSelect={chooseTab}
+  const categoryItems = showRecaps || showVoting
+    ? []
+    : [
+        { key: '', label: tr('explore.all'), count: chipSource?.all, icon: categoryIcon(tab, '') },
+        // Events list only the categories that have events (and the chosen one).
+        ...(chipSource?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => ({ key: c.key, label: c.label, count: c.count, icon: categoryIcon(tab, c.key) })),
+      ].map((c) => ({ ...c, count: c.count && c.count > 0 ? c.count : undefined }));
+
+  const hostSlot = showHost ? <HostAction kind={tab === 'events' ? 'event' : 'activity'} /> : null;
+  const views =
+    tab === 'activities' ? (
+      <SegmentedTabs
+        label={tr('explore.tabs.activities')}
+        size="sm"
+        scrollable
+        selected={view}
+        onSelect={setView}
+        trailing={hostSlot}
+        testID="explore-views"
         items={[
-          ['activities', tr('explore.tabs.activities')],
-          ['communities', tr('explore.tabs.communities')],
-          ['events', tr('explore.tabs.events')],
+          { key: 'discover', label: tr('explore.discover') },
+          { key: 'upcoming', label: tr('explore.upcoming') },
+          { key: 'recaps', label: tr('recaps.title') },
         ]}
       />
-
-      {tab === 'activities' ? (
-        <Chips label={tr('explore.tabs.activities')} selected={view} onSelect={(v) => setView(v as 'discover' | 'upcoming' | 'recaps')} items={[{ key: 'discover', label: tr('explore.discover') }, { key: 'upcoming', label: tr('explore.upcoming') }, { key: 'recaps', label: tr('recaps.title') }]} />
-      ) : null}
-      {tab === 'events' ? (
-        <Chips label={tr('explore.tabs.events')} selected={eventsView} onSelect={(v) => setEventsView(v as 'all' | 'voting')} items={[{ key: 'all', label: tr('voting.allEvents') }, { key: 'voting', label: tr('voting.tab') }]} />
-      ) : null}
-      {tab !== 'communities' && !showVoting && !showRecaps ? <HostBanner kind={tab === 'events' ? 'event' : 'activity'} /> : null}
-
-      {showRecaps || showVoting ? null : (
-      <Chips
-        label={tr('explore.category')}
-        selected={cat}
-        onSelect={setCat}
-        items={[{ key: '', label: tr('explore.all'), count: first?.all }, ...(first?.chips ?? []).filter((c) => c.count > 0 || c.key === cat || tab !== 'events').map((c) => ({ key: c.key, label: c.label, count: c.count }))]}
+    ) : tab === 'events' ? (
+      <SegmentedTabs
+        label={tr('explore.tabs.events')}
+        size="sm"
+        scrollable
+        selected={eventsView}
+        onSelect={setEventsView}
+        trailing={hostSlot}
+        testID="explore-views"
+        items={[
+          { key: 'all', label: tr('voting.allEvents') },
+          { key: 'voting', label: tr('voting.tab') },
+        ]}
       />
-      )}
+    ) : null;
 
-      {q || filters.city ? (
-        <Text variant="caption" tone="muted">
-          {[q ? tr('explore.resultsFor', { q }) : '', filters.city ? tr('explore.inCity', { city: filters.city }) : ''].filter(Boolean).join(' · ')}
-        </Text>
+  // The search and city in use, each with a way to take it off; the city does not apply to Voting.
+  const tokens = showRecaps
+    ? []
+    : [
+        q ? { key: 'q', text: tr('explore.resultsFor', { q }), label: tr('explore.removeSearch', { q }), onRemove: clearSearch } : null,
+        filters.city && !showVoting ? { key: 'city', text: tr('explore.inCity', { city: filters.city }), label: tr('explore.removeCity', { city: filters.city }), onRemove: () => setFilters((f) => ({ ...f, city: '' })) } : null,
+      ].filter((x): x is NonNullable<typeof x> => !!x);
+  const showCount = !!(first && items.length && !showRecaps && !showVoting);
+
+  const header = (
+    <View style={{ paddingTop: t.space[1] }}>
+      {topBar}
+
+      <View style={{ marginTop: t.space[1] }}>
+        <SegmentedTabs
+          label={tr('tabs.explore')}
+          variant="underline"
+          selected={tab}
+          onSelect={chooseTab}
+          testID="explore-tabs"
+          items={[
+            { key: 'activities', label: tr('explore.tabs.activities') },
+            { key: 'communities', label: tr('explore.tabs.communities') },
+            { key: 'events', label: tr('explore.tabs.events') },
+          ]}
+        />
+      </View>
+
+      {views ? <View style={{ marginTop: t.space[1] }}>{views}</View> : null}
+
+      {categoryItems.length ? (
+        <View style={{ marginTop: views ? 0 : t.space[1] }}>
+          <FilterChips label={tr('explore.category')} size="sm" selected={cat} onSelect={setCat} items={categoryItems} testID="explore-cats" />
+        </View>
       ) : null}
-      {first && items.length && !showRecaps && !showVoting ? (
-        <Text variant="caption" weight="semibold" tone="muted" testID="explore-count">
-          {`${first.total} ${noun} · ${countryName}`}
-        </Text>
+
+      {showCount || tokens.length ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: t.space[2], rowGap: t.space[1], marginTop: t.space[1] }}>
+          {showCount && first ? (
+            <Text variant="caption" weight="semibold" testID="explore-count">
+              {`${first.total} ${noun}`}
+              <Text variant="caption" tone="muted">{` · ${countryName}`}</Text>
+            </Text>
+          ) : null}
+          {tokens.map((token) => (
+            <RemovableToken key={token.key} text={token.text} label={token.label} onRemove={token.onRemove} testID={`explore-active-${token.key}`} />
+          ))}
+        </View>
       ) : null}
     </View>
   );
 
+  const hostAction: StateAction | undefined = tab !== 'communities' ? { label: tr('host.banner.title'), onPress: host, testID: 'explore-empty-host' } : undefined;
+  const allCountriesAction: StateAction | undefined = country ? { label: tr('explore.seeAllCountries'), onPress: () => chooseCountry(''), testID: 'explore-empty-countries' } : undefined;
   const empty = explore.isError && !first ? (
-    <Card>
-      <Text>{tr('explore.error')}</Text>
-      <Button label={tr('common.retry')} variant="secondary" onPress={() => void explore.refetch()} />
-    </Card>
+    <ErrorState
+      testID="explore-error"
+      offline={!online}
+      body={online ? tr('explore.error') : undefined}
+      onRetry={() => void explore.refetch()}
+      retrying={explore.isFetching}
+      style={{ marginTop: t.space[4] }}
+    />
   ) : !first ? (
-    <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
+    <ExploreCardSkeleton count={4} testID="explore-loading" />
+  ) : narrowed ? (
+    <EmptyState
+      testID="explore-empty"
+      icon="search"
+      title={tr('explore.emptyFilteredTitle', { what: nounPlural })}
+      body={tr('explore.emptyFilteredBody')}
+      action={{ label: tr('explore.clearFilters'), onPress: clearAll, testID: 'explore-empty-clear' }}
+      secondaryAction={hostAction}
+      style={{ marginTop: t.space[2] }}
+    />
   ) : (
-    <Card testID="explore-empty">
-      <Text weight="bold">{filters.city || country
-          ? tr('explore.emptyTitleIn', { what: tr(`explore.noun.${tab}`, { count: 2 }), where: filters.city || countryName })
-          : tr('explore.emptyTitle', { what: tr(`explore.noun.${tab}`, { count: 2 }) })}</Text>
-      <Text tone="muted">{country ? tr('explore.emptyBodyCountry') : tr('explore.emptyBody')}</Text>
-      {country ? <Button label={tr('explore.seeAllCountries')} variant="secondary" onPress={() => chooseCountry('')} /> : null}
-    </Card>
+    <EmptyState
+      testID="explore-empty"
+      icon={TAB_ICON[tab]}
+      title={country ? tr('explore.emptyTitleIn', { what: nounPlural, where: countryName }) : tr('explore.emptyTitle', { what: nounPlural })}
+      body={country ? tr('explore.emptyBodyCountry') : tr('explore.emptyBody')}
+      action={allCountriesAction ?? hostAction}
+      secondaryAction={allCountriesAction ? hostAction : undefined}
+      style={{ marginTop: t.space[2] }}
+    />
   );
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <OfflineBanner />
+    <Screen variant="list" tabRoot gutter={gutter}>
       {showRecaps ? (
         <RecapFeed header={header} />
       ) : showVoting ? (
         <VotingList header={header} q={q} country={country} />
       ) : (
-      <FlatList
-        data={items}
-        keyExtractor={(c) => `${c.type}:${c.id}`}
-        contentContainerStyle={{ padding: t.space[4], gap: t.space[2] }}
-        ListHeaderComponent={header}
-        ListEmptyComponent={empty}
-        renderItem={({ item }) => <ExploreCardView card={item} saved={(saved.data ?? []).includes(`${SAVE_TYPE[item.type]}:${item.id}`)} onPress={() => open(item)} onSave={heart(item)} />}
-        onEndReachedThreshold={0.5}
-        onEndReached={() => {
-          if (explore.hasNextPage && !explore.isFetchingNextPage) void explore.fetchNextPage();
-        }}
-        ListFooterComponent={explore.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
-        keyboardShouldPersistTaps="handled"
-        testID="explore-list"
-      />
+        <FlatList
+          data={items}
+          keyExtractor={(c) => `${c.type}:${c.id}`}
+          contentContainerStyle={exploreListStyle(t, gutter)}
+          ListHeaderComponent={header}
+          ListEmptyComponent={empty}
+          renderItem={({ item, index }) => (
+            <ExploreCardView card={item} index={index} saved={(saved.data ?? []).includes(`${SAVE_TYPE[item.type]}:${item.id}`)} onPress={() => open(item)} onSave={heart(item)} />
+          )}
+          onEndReachedThreshold={0.5}
+          onEndReached={() => {
+            if (explore.hasNextPage && !explore.isFetchingNextPage) void explore.fetchNextPage();
+          }}
+          ListFooterComponent={explore.isFetchingNextPage ? <ExploreCardSkeleton count={1} testID="explore-more" /> : undefined}
+          refreshControl={refreshControl}
+          keyboardShouldPersistTaps="handled"
+          testID="explore-list"
+        />
       )}
       <CountrySheet visible={sheet === 'country'} countries={countries.data ?? []} selected={country} onPick={chooseCountry} onClose={() => setSheet(null)} />
       <FiltersSheet
@@ -238,6 +376,43 @@ export function ExploreScreen() {
         }}
         onClose={() => setSheet(null)}
       />
-    </SafeAreaView>
+    </Screen>
+  );
+}
+
+/**
+ * A filter in use, shown on the count line with a way to take it off ("Results for “jazz” ×").
+ * 32 points high, 48 to the finger; screen readers hear what pressing it does.
+ */
+function RemovableToken({ text, label, onRemove, testID }: { text: string; label: string; onRemove: () => void; testID?: string }) {
+  const t = useTheme();
+  const height = 32;
+  return (
+    <PressableScale
+      onPress={onRemove}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={{ top: (t.touchTarget - height) / 2, bottom: (t.touchTarget - height) / 2 }}
+      scaleTo={t.motion.scale.tab}
+      testID={testID}
+      containerStyle={{ maxWidth: '100%' }}
+      style={{
+        minHeight: height,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: t.space[1],
+        paddingLeft: t.space[3],
+        paddingRight: t.space[2],
+        borderRadius: t.radius.chip,
+        borderWidth: 1,
+        borderColor: t.colors.borderControl,
+        backgroundColor: t.colors.surface,
+      }}
+    >
+      <Text variant="caption" weight="semibold" style={{ flexShrink: 1 }}>
+        {text}
+      </Text>
+      <Icon name="x" size={t.layout.icon.sm} color={t.colors.textMuted} />
+    </PressableScale>
   );
 }

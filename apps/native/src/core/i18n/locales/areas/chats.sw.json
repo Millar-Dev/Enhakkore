@@ -1,1 +1,31 @@
-{}
+{
+  "chats": {
+    "subtitle": "Mazungumzo na vikundi vyako",
+    "clearSearch": "Futa utafutaji",
+    "muted": "Imenyamazishwa",
+    "empty": {
+      "personal": {
+        "body": "Gumzo binafsi huanza na marafiki. Ongeza rafiki kutoka kwenye wasifu wa mwanachama, au tafuta wanachama walio karibu nawe, na gumzo zako zitaonekana hapa."
+      }
+    },
+    "emptyAction": {
+      "nearby": "Tafuta watu walio karibu",
+      "friends": "Marafiki na wafuasi",
+      "explore": "Fungua Gundua"
+    },
+    "media": {
+      "photo": "Picha",
+      "video": "Video",
+      "voice": "Ujumbe wa sauti",
+      "document": "Hati",
+      "announcement": "Tangazo",
+      "notice": "Taarifa"
+    },
+    "kind": {
+      "STUDY_GROUP": "Kikundi cha kujisomea",
+      "GUILD": "Chama",
+      "TEAM": "Timu",
+      "GROUP": "Kikundi"
+    }
+  }
+}

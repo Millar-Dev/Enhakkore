@@ -31,6 +31,8 @@ jest.mock('expo-router', () => {
   const router = { push: jest.fn(), back: jest.fn(), replace: jest.fn(), canGoBack: () => true };
   return { router, useRouter: () => router };
 });
+// The Travel list reads the session (the save heart is for signed-in members); a visitor here.
+jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 
 let client: QueryClient | null = null;
 async function show(node: ReactElement) {

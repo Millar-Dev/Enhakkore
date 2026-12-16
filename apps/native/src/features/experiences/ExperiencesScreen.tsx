@@ -1,271 +1,264 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import type { PlaceSection } from '@enhakkore/api-client';
-import { Image } from 'expo-image';
-import { sized } from '@/core/images';
 import { router } from 'expo-router';
-import { useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
-import { AccountButton } from '@/ui/AccountButton';
-import { flag, rememberCountry, savedCountry, useCountries } from '@/features/explore/data';
+import { FlatList, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { useOnline } from '@/core/net/useOnline';
+import { useSession } from '@/core/session/SessionProvider';
+import {
+  EmptyState,
+  ErrorState,
+  Screen,
+  ScreenHeader,
+  SearchField,
+  SectionHeader,
+  SkeletonMedia,
+  Text,
+  gutterFor,
+  usePullRefresh,
+  useReducedMotion,
+  useRefreshControl,
+  useTheme,
+  type StateAction,
+} from '@/ui';
+import { rememberCountry, savedCountry, useCountries, useSavedIds, useToggleSaved } from '@/features/explore/data';
 import { CountrySheet } from '@/features/explore/Sheets';
-import { SECTIONS, slugOf, toCard, usePlaces, useShowcase, youTubeThumb, type PlaceCard } from './data';
-import { usePullRefresh } from '@/ui/usePullRefresh';
+import { CategoryTiles } from './CategoryTiles';
+import { CountryPill, CountryPillFace } from './CountryPill';
+import { toCard, usePlaces, useShowcase, type PlaceCard } from './data';
+import { FeaturedCarousel } from './FeaturedCarousel';
+import { featuredWidth, gridColumns, localWhere, pillShowsName, tileWidth } from './layout';
+import { PlaceTile, PlaceTileSkeleton } from './PlaceTile';
+import { VisitsReel, reelItems } from './VisitsReel';
+
+/** The legacy badge stays importable from here for the screens that use it (now drawn by the design system). */
+export { Badge } from './LegacyBadge';
 
 /**
  * Experiences — the website's showcase of places: restaurants, stays, venues
  * and attractions, the places Enhakkore genuinely visited, and its latest
- * videos. No booking and no maps, as on the website. Same country choice as
- * Explore (remembered on this phone).
+ * videos. Photo-led: four category tiles, the featured places in a carousel,
+ * then every place in a photo grid (two columns on phones, more on wide
+ * screens). No booking and no maps here, as on the website; a place's page has
+ * its contact and WhatsApp. Same country choice as Explore (remembered on this
+ * phone). Saved places show at once from the phone's cache and refresh behind.
  */
-
-const ICON: Record<PlaceSection, { name: ComponentProps<typeof Ionicons>['name']; color: string }> = {
-  FOOD: { name: 'restaurant', color: '#ff2d78' },
-  STAYS: { name: 'bed', color: '#1f8fff' },
-  VENUES: { name: 'calendar', color: '#7b3ff2' },
-  ATTRACTIONS: { name: 'image', color: '#16a34a' },
-};
 
 export const openPlace = (slug: string, tab?: 'media') => router.push({ pathname: '/experiences/places/[slug]', params: tab ? { slug, tab } : { slug } });
 
 export function ExperiencesScreen() {
   const t = useTheme();
   const { t: tr } = useTranslation();
+  const { status } = useSession();
+  const online = useOnline();
+  const reduce = useReducedMotion();
   const { width } = useWindowDimensions();
+  const gutter = gutterFor(width);
+  const contentWidth = Math.max(0, Math.min(width - gutter * 2, t.layout.maxContent));
+  const gap = t.layout.cardGap;
+  const columns = gridColumns(contentWidth);
+  const tile = tileWidth(contentWidth, columns, gap);
   const list = useRef<FlatList<PlaceCard>>(null);
   const [country, setCountry] = useState(savedCountry);
   const [section, setSection] = useState<PlaceSection | ''>('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [countrySheet, setCountrySheet] = useState(false);
+  // The header row, the title and the full country pill as drawn: decides whether the pill has room for the name.
+  const [fit, setFit] = useState({ row: 0, title: 0, pill: 0 });
+  // Where "All Places" starts in the list, for "See all".
+  const [allY, setAllY] = useState(0);
 
   const countries = useCountries();
   const show = useShowcase(country);
   const places = usePlaces({ country, section, q });
+  const saved = useSavedIds();
+  const toggle = useToggleSaved();
   const pull = usePullRefresh(() => Promise.all([places.refetch(), show.refetch()]));
+  const refreshControl = useRefreshControl(pull);
 
   const first = places.data?.pages[0];
   const total = first?.total ?? 0;
   const items = useMemo(() => {
+    // Pages can overlap if something is published between two loads; show each place once.
     const seen = new Set<string>();
     return (places.data?.pages ?? []).flatMap((p) => p?.items ?? []).filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).map(toCard);
   }, [places.data]);
 
-  const countryName = country ? countries.data?.find((c) => c.code === country)?.name ?? country : tr('explore.allCountries');
+  const countryName = country ? (countries.data?.find((c) => c.code === country)?.name ?? country) : tr('explore.allCountries');
   const browsing = !section && !q;
+  const narrowed = !!(section || q);
   const featured = show.data?.featured ?? [];
-  const featuredIds = new Set(featured.map((p) => p.id));
-  const reel = [
-    ...(show.data?.videos ?? []).map((v) => ({ key: v.url, slug: slugOf(v.place.href), image: v.poster || youTubeThumb(v.url), label: `${v.title} — ${v.place.name}`, video: true, sponsored: v.place.sponsored })),
-    ...(show.data?.visits ?? []).filter((p) => !featuredIds.has(p.id)).map((p) => ({ key: p.id, slug: p.slug, image: p.image, label: `${p.name}${p.where ? `, ${p.where}` : ''}`, video: false, sponsored: p.sponsored })),
-  ].slice(0, 12);
+  // With one country chosen its name is in the header line, so cards leave it out of the location.
+  const shownCountry = country ? countryName : null;
+  const reel = reelItems(show.data, featured, shownCountry);
+  const savedIds = saved.data ?? [];
+  const isSaved = (id: string) => savedIds.includes(`PLACE:${id}`);
+  const onSave = status === 'signedIn' ? (place: PlaceCard) => toggle.mutate({ type: 'PLACE', id: place.id }) : undefined;
+  const showName = pillShowsName(fit);
 
   const chooseCountry = (code: string) => {
     rememberCountry(code);
     setCountry(code);
     setCountrySheet(false);
   };
-  const toList = () => list.current?.scrollToOffset({ offset: 0, animated: true });
-  const tileWidth = (Math.min(width, 640) - t.space[4] * 2 - t.space[3]) / 2;
-  // 320pt phones: smaller title and category names, so nothing wraps mid-word or is cut off.
-  const narrow = width < 360;
+  const chooseSection = (key: PlaceSection) => setSection((now) => (now === key ? '' : key));
+  const clearAll = () => {
+    setSection('');
+    setSearch('');
+    setQ('');
+  };
+  const toAllPlaces = () => list.current?.scrollToOffset({ offset: allY, animated: !reduce });
+  const remember = (key: keyof typeof fit) => (width: number) => {
+    const size = Math.ceil(width);
+    setFit((now) => (now[key] === size ? now : { ...now, [key]: size }));
+  };
+  const measure = (key: keyof typeof fit) => (e: LayoutChangeEvent) => remember(key)(e.nativeEvent.layout.width);
 
-  const sectionHead = (title: string) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[3] }}>
-      <Text variant="heading" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</Text>
-      <Pressable onPress={() => list.current?.scrollToIndex({ index: 0, animated: true, viewOffset: 0 })} accessibilityRole="button" hitSlop={8} disabled={!items.length}>
-        <Text weight="bold" style={{ color: t.colors.highlightText }}>{tr('xp.seeAll')}</Text>
-      </Pressable>
-    </View>
+  const pill = (
+    <CountryPill
+      code={country}
+      name={countryName}
+      compact={!showName}
+      label={tr('explore.countryButton', { country: countryName })}
+      onPress={() => setCountrySheet(true)}
+      testID="xp-country"
+    />
   );
 
+  const heading = q ? tr('xp.resultsFor', { q }) : section ? tr(`xp.long.${section}`) : tr('xp.allPlaces');
   const header = (
-    <View style={{ gap: t.space[4], paddingBottom: t.space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
-        <View style={{ flex: 1 }}>
-          <Text variant="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={narrow ? { fontSize: 24, lineHeight: 30 } : undefined}>{tr('tabs.experiences')}</Text>
-          <Text variant="caption" tone="muted" numberOfLines={1}>{tr('xp.tagline')}</Text>
-        </View>
-        <Pressable
-          onPress={() => setCountrySheet(true)}
-          accessibilityRole="button"
-          accessibilityLabel={tr('explore.countryButton', { country: countryName })}
-          testID="xp-country"
-          style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: t.space[3], borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.highlight, backgroundColor: t.colors.surface, maxWidth: narrow ? '42%' : '45%' }}
-        >
-          <Text>{country ? flag(country) : '🌍'}</Text>
-          {narrow ? null : <Text variant="label" weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{countryName}</Text>}
-          <Ionicons name="chevron-down" size={14} color={t.colors.text} />
-        </Pressable>
-        <AccountButton />
+    <View style={{ paddingBottom: t.space[2] }}>
+      {/* Drawn invisibly to measure the title and the full country pill at the member's text size. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ position: 'absolute', top: 0, left: 0, opacity: 0, pointerEvents: 'none' }}>
+        <Text variant="title" numberOfLines={1} maxFontSizeMultiplier={1.2} onLayout={measure('title')} style={{ alignSelf: 'flex-start' }}>
+          {tr('tabs.experiences')}
+        </Text>
+        <CountryPillFace code={country} name={countryName} onLayout={remember('pill')} />
       </View>
 
-      <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: t.radius.pill, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[4] }}>
-        <Ionicons name="search" size={18} color={t.colors.textMuted} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          onSubmitEditing={() => setQ(search.trim())}
-          returnKeyType="search"
-          placeholder={tr('xp.searchPlaceholder')}
-          placeholderTextColor={t.colors.textFaint}
-          accessibilityLabel={tr('xp.searchPlaceholder')}
-          testID="xp-search"
-          style={{ flex: 1, minHeight: 48, marginLeft: t.space[2], color: t.colors.text, fontFamily: t.fonts.body, fontSize: 16 }}
-        />
-        {search ? (
-          <Pressable onPress={() => { setSearch(''); setQ(''); }} accessibilityRole="button" accessibilityLabel={tr('explore.clearSearch')} hitSlop={10}>
-            <Ionicons name="close-circle" size={18} color={t.colors.textFaint} />
-          </Pressable>
-        ) : null}
+      <View onLayout={measure('row')}>
+        <ScreenHeader variant="large" title={tr('tabs.experiences')} subtitle={tr('xp.tagline')} actions={pill} testID="xp-header" style={{ paddingHorizontal: 0 }} />
       </View>
 
-      <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: t.colors.border }} accessibilityRole="tablist">
-        {SECTIONS.map((key) => {
-          const on = section === key;
-          return (
-            <Pressable key={key} onPress={() => setSection(on ? '' : key)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`xp-chip-${key}`} style={{ flex: 1, alignItems: 'center', gap: 4, paddingTop: 4 }}>
-              <Ionicons name={ICON[key].name} size={28} color={ICON[key].color} />
-              <Text variant="label" weight="bold" numberOfLines={1} adjustsFontSizeToFit style={narrow ? { fontSize: 11, letterSpacing: -0.2 } : undefined}>{tr(`xp.short.${key}`)}</Text>
-              <View style={{ marginTop: 6, height: 3, width: 48, borderRadius: 2, backgroundColor: on ? t.colors.highlight : 'transparent' }} />
-            </Pressable>
-          );
-        })}
+      <SearchField
+        value={search}
+        onChangeText={setSearch}
+        onSubmit={(text) => setQ(text.trim())}
+        onClear={() => setQ('')}
+        clearLabel={tr('explore.clearSearch')}
+        placeholder={tr('xp.searchPlaces')}
+        testID="xp-search"
+        style={{ marginTop: t.space[3], minWidth: 0 }}
+      />
+
+      <View style={{ marginTop: t.space[4] }}>
+        <CategoryTiles selected={section} onSelect={chooseSection} />
       </View>
 
       {browsing && featured.length > 0 ? (
-        <View style={{ gap: t.space[3] }} testID="xp-featured">
-          {sectionHead(tr('xp.featured'))}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[3] }} snapToInterval={width * 0.82 + t.space[3]} decelerationRate="fast">
-            {featured.map((p) => <FeaturedCard key={p.id} place={p} width={Math.min(width * 0.82, 430)} />)}
-          </ScrollView>
+        <View testID="xp-featured" style={{ marginTop: t.space[5], gap: t.space[2] }}>
+          <SectionHeader title={tr('xp.featured')} action={items.length ? { label: tr('xp.seeAll'), onPress: toAllPlaces } : undefined} testID="xp-featured-head" />
+          <FeaturedCarousel places={featured} countryName={shownCountry} cardWidth={featuredWidth(contentWidth, gap)} isSaved={isSaved} onSave={onSave} onOpen={(p) => openPlace(p.slug)} />
         </View>
+      ) : browsing && !show.data && show.isPending ? (
+        // The grid's skeleton below tells screen readers it is loading; this one stays silent.
+        <SkeletonMedia ratio="card" width={featuredWidth(contentWidth, gap)} radius={t.radius.card} accessibilityLabel={null} testID="xp-featured-loading" style={{ marginTop: t.space[5] }} />
       ) : null}
 
       {browsing && reel.length > 0 ? (
-        <View style={{ gap: t.space[3] }} testID="xp-videos">
-          {sectionHead(tr('xp.visits'))}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space[2] }}>
-            {reel.map((r) => (
-              <Pressable key={r.key} onPress={() => r.slug && openPlace(r.slug, r.video ? 'media' : undefined)} disabled={!r.slug} accessibilityRole="link" accessibilityLabel={r.label} style={{ width: 150, aspectRatio: 16 / 10.5, borderRadius: 16, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-                {r.image ? <Image source={{ uri: sized(r.image, 150) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text>📍</Text></View>}
-                {r.video ? (
-                  <View style={{ position: 'absolute', right: 8, top: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(0,0,0,0.6)', borderWidth: 2, borderColor: 'white', alignItems: 'center', justifyContent: 'center' }}>
-                    <Ionicons name="play" size={13} color="white" />
-                  </View>
-                ) : null}
-                {r.sponsored ? <Badge label={tr('xp.paid')} gold style={{ position: 'absolute', left: 6, bottom: 6 }} /> : null}
-              </Pressable>
-            ))}
-          </ScrollView>
+        <View style={{ marginTop: t.space[6], gap: t.space[2] }}>
+          <SectionHeader title={tr('xp.visits')} testID="xp-visits-head" />
+          <VisitsReel items={reel} onOpen={(r) => openPlace(r.slug, r.video ? 'media' : undefined)} />
         </View>
       ) : null}
 
-      <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: t.space[2], marginTop: t.space[2] }}>
-        <Text variant="heading" accessibilityRole="header" style={{ flexShrink: 1 }}>
-          {q ? tr('xp.resultsFor', { q }) : section ? tr(`xp.long.${section}`) : tr('xp.allPlaces')}
+      <View
+        testID="xp-all"
+        onLayout={(e) => setAllY(Math.max(0, Math.round(e.nativeEvent.layout.y - t.space[2])))}
+        style={{ marginTop: t.space[6], flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: t.space[3], rowGap: 2 }}
+      >
+        <Text variant="section" accessibilityRole="header" testID="xp-heading" style={{ flexShrink: 1 }}>
+          {heading}
         </Text>
-        {first ? <Text variant="caption" tone="muted" testID="xp-count">{`${tr('xp.places', { count: total })} · ${countryName}`}</Text> : null}
+        {first ? (
+          <Text variant="caption" tone="muted" testID="xp-count">
+            {`${tr('xp.places', { count: total })} · ${countryName}`}
+          </Text>
+        ) : null}
       </View>
     </View>
   );
 
-  const empty = places.isError && !first ? (
-    <Card>
-      <Text>{tr('xp.error')}</Text>
-      <Button label={tr('common.retry')} variant="secondary" onPress={() => void places.refetch()} />
-    </Card>
-  ) : !first ? (
-    <ActivityIndicator style={{ marginTop: t.space[8] }} color={t.colors.primary} accessibilityLabel={tr('common.loading')} />
-  ) : (
-    <Card testID="xp-empty">
-      <Text weight="bold">{country ? tr('xp.emptyIn', { where: countryName }) : tr('xp.empty')}</Text>
-      {country ? <Button label={tr('explore.seeAllCountries')} variant="secondary" onPress={() => chooseCountry('')} /> : null}
-    </Card>
-  );
+  const allCountries: StateAction | undefined = country ? { label: tr('explore.seeAllCountries'), onPress: () => chooseCountry(''), testID: 'xp-empty-countries' } : undefined;
+  const empty =
+    places.isError && !first ? (
+      <ErrorState
+        testID="xp-error"
+        offline={!online}
+        body={online ? tr('xp.error') : undefined}
+        onRetry={() => void Promise.all([places.refetch(), show.refetch()])}
+        retrying={places.isFetching}
+        style={{ marginTop: t.space[2] }}
+      />
+    ) : !first ? (
+      <PlaceTileSkeleton width={tile} columns={columns} testID="xp-loading" />
+    ) : narrowed ? (
+      <EmptyState
+        testID="xp-empty"
+        icon="search"
+        title={tr('xp.emptyFilteredTitle')}
+        body={tr('xp.emptyFilteredBody')}
+        action={{ label: tr('xp.clearFilters'), onPress: clearAll, testID: 'xp-empty-clear' }}
+        secondaryAction={allCountries}
+        style={{ marginTop: t.space[2] }}
+      />
+    ) : (
+      <EmptyState
+        testID="xp-empty"
+        icon="map-pin"
+        title={country ? tr('xp.emptyIn', { where: countryName }) : tr('xp.empty')}
+        body={country ? tr('xp.emptyCountryBody') : tr('xp.emptyBody')}
+        action={allCountries}
+        style={{ marginTop: t.space[2] }}
+      />
+    );
 
   return (
-    <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }}>
-      <OfflineBanner />
+    <Screen variant="list" tabRoot gutter={gutter}>
       <FlatList
+        // A new column count needs a fresh list (React Native cannot change it in place).
+        key={`grid-${columns}`}
         ref={list}
         data={items}
         keyExtractor={(p) => p.id}
-        numColumns={2}
-        columnWrapperStyle={{ gap: t.space[3] }}
-        contentContainerStyle={{ padding: t.space[4], gap: t.space[3] }}
+        numColumns={columns}
+        columnWrapperStyle={{ gap }}
+        contentContainerStyle={{ paddingHorizontal: gutter, paddingBottom: t.space[8], gap }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
-        renderItem={({ item }) => <Tile place={item} width={tileWidth} />}
+        renderItem={({ item, index }) => (
+          <PlaceTile
+            place={item}
+            location={localWhere(item.where, shownCountry)}
+            width={tile}
+            section={section || null}
+            saved={isSaved(item.id)}
+            onSave={onSave ? () => onSave(item) : undefined}
+            onPress={() => openPlace(item.slug)}
+            priority={index < columns ? 'high' : 'normal'}
+          />
+        )}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (places.hasNextPage && !places.isFetchingNextPage) void places.fetchNextPage();
         }}
-        onScrollToIndexFailed={toList}
-        ListFooterComponent={places.isFetchingNextPage ? <ActivityIndicator style={{ margin: t.space[4] }} color={t.colors.primary} /> : undefined}
-        refreshControl={<RefreshControl {...pull} tintColor={t.colors.primary} />}
+        ListFooterComponent={places.isFetchingNextPage ? <PlaceTileSkeleton width={tile} columns={columns} rows={1} testID="xp-more" /> : undefined}
+        refreshControl={refreshControl}
         keyboardShouldPersistTaps="handled"
         testID="xp-list"
       />
       <CountrySheet visible={countrySheet} countries={countries.data ?? []} selected={country} onPick={chooseCountry} onClose={() => setCountrySheet(false)} />
-    </SafeAreaView>
-  );
-}
-
-export function Badge({ label, gold, style }: { label: string; gold?: boolean; style?: object }) {
-  const t = useTheme();
-  return (
-    <View style={[{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: gold ? t.colors.highlight : t.colors.header }, style]}>
-      <Text variant="caption" weight="bold" style={{ fontSize: 10.5, color: gold ? t.colors.onHighlight : t.colors.gradientStart }}>{label}</Text>
-    </View>
-  );
-}
-
-/** A wide card for a place the team featured. The tick means Enhakkore really visited it. */
-function FeaturedCard({ place, width }: { place: PlaceCard; width: number }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  return (
-    <Pressable onPress={() => openPlace(place.slug)} accessibilityRole="link" accessibilityLabel={[place.name, place.category, place.where].filter(Boolean).join('. ')} testID="xp-card" style={{ width, aspectRatio: 16 / 8.4, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1b1b22' }}>
-      {place.image ? <Image source={{ uri: sized(place.image, width) }} style={{ position: 'absolute', width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : null}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: '35%', backgroundColor: 'rgba(0,0,0,0.45)' }} />
-      {place.sponsored ? <Badge label={tr('xp.paid')} gold style={{ position: 'absolute', left: 12, top: 12 }} /> : null}
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], gap: 4 }}>
-        {place.category ? (
-          <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: '#ff2d78' }}>
-            <Text variant="caption" weight="bold" style={{ color: 'white' }}>{place.category}</Text>
-          </View>
-        ) : null}
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text variant="heading" weight="bold" numberOfLines={1} style={{ color: 'white', flexShrink: 1 }}>{place.name}</Text>
-          {place.visitedAt ? (
-            <View accessibilityLabel={tr('xp.visitedBy')} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#f5b301', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="checkmark" size={14} color="white" />
-            </View>
-          ) : null}
-        </View>
-        {place.where ? <Text variant="caption" numberOfLines={1} style={{ color: 'rgba(255,255,255,0.9)' }}>📍 {place.where}</Text> : null}
-      </View>
-    </Pressable>
-  );
-}
-
-function Tile({ place, width }: { place: PlaceCard; width: number }) {
-  const t = useTheme();
-  const { t: tr } = useTranslation();
-  return (
-    <Pressable onPress={() => openPlace(place.slug)} accessibilityRole="link" accessibilityLabel={[place.name, place.category, place.where].filter(Boolean).join('. ')} testID="xp-card" style={({ pressed }) => ({ width, opacity: pressed ? 0.85 : 1 })}>
-      <View style={{ width: '100%', aspectRatio: 4 / 5, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised }}>
-        {place.image ? <Image source={{ uri: sized(place.image, width) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} /> : <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text variant="title">📍</Text></View>}
-        <View style={{ position: 'absolute', left: 6, top: 6, gap: 4 }}>
-          {place.visitedAt ? <Badge label={`★ ${tr('xp.visited')}`} /> : null}
-          {place.sponsored ? <Badge label={tr('xp.paid')} gold /> : null}
-        </View>
-      </View>
-      <Text weight="bold" numberOfLines={1} style={{ marginTop: 6 }}>{place.name}</Text>
-      <Text variant="caption" tone="muted" numberOfLines={1}>{[place.category, place.where].filter(Boolean).join(' · ')}</Text>
-    </Pressable>
+    </Screen>
   );
 }

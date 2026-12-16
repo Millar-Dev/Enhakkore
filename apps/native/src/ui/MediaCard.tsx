@@ -78,6 +78,8 @@ export interface MediaCardProps {
    */
   layout?: MediaCardLayout;
   title: string;
+  /** How many lines the title may wrap to before it is cut with "…". Default 2. */
+  titleLines?: number;
   /** A line under the title (category and city, a date). */
   subtitle?: string | null;
   /** A short label above the title in small gold capitals (a category). */
@@ -86,6 +88,10 @@ export interface MediaCardProps {
   meta?: ReactNode;
   /** Badge or StatusPill elements: on the photo's top-left corner, or above the title in a row card. */
   badges?: ReactNode;
+  /** Stacked cards: Badge or StatusPill elements on the photo's bottom-left corner (whether it is open, full...). */
+  bottomBadges?: ReactNode;
+  /** The icon shown when there is no photo. Default: the Experiences category's icon, or an image. */
+  fallbackIcon?: IconName;
   /** The end of the card: a call to action, who's going. Under the text, or under the photo of an overlay card. */
   footer?: ReactNode;
   /** An Experiences category: picks the icon shown when there is no photo. */
@@ -107,6 +113,7 @@ export interface MediaCardProps {
   imagePriority?: 'low' | 'normal' | 'high';
   /** Keeps a recycled list row from flashing its previous photo (pass the item's id). */
   recyclingKey?: string;
+  /** On the card's touch area; the photo gets `${testID}-media` and the title `${testID}-title`. */
   testID?: string;
   /** The outer box: margins, flex. */
   style?: StyleProp<ViewStyle>;
@@ -128,12 +135,15 @@ export function MediaCard({
   ratio,
   layout = 'stacked',
   title,
+  titleLines = 2,
   subtitle,
   eyebrow,
   meta,
   badges,
+  bottomBadges,
   footer,
   category,
+  fallbackIcon,
   favourite,
   onPress,
   accessibilityLabel,
@@ -169,13 +179,20 @@ export function MediaCard({
     </View>
   ) : null;
 
+  // Along the bottom of a stacked card's photo, clear of the heart in the top corner.
+  const bottomCorner =
+    bottomBadges && layout === 'stacked' ? (
+      <View style={{ position: 'absolute', left: t.space[3], right: t.space[3], bottom: t.space[3], flexDirection: 'row', flexWrap: 'wrap', gap: t.space[1] }}>{bottomBadges}</View>
+    ) : null;
+
   const photo = (overlay?: ReactNode) => (
     <ImageWithFallback
       uri={image}
       width={photoWidth}
       ratio={ratio ?? (row ? 'square' : 'card')}
       radius={row ? t.radius.small : 0}
-      fallbackIcon={category ? CATEGORY_ICON[category] : 'image'}
+      fallbackIcon={fallbackIcon ?? (category ? CATEGORY_ICON[category] : 'image')}
+      testID={testID ? `${testID}-media` : undefined}
       recyclingKey={recyclingKey}
       priority={imagePriority}
       style={row ? undefined : { width: '100%' }}
@@ -185,7 +202,9 @@ export function MediaCard({
     </ImageWithFallback>
   );
 
-  const copy = <Copy eyebrow={eyebrow} title={title} subtitle={subtitle} meta={meta} subtitleLines={layout === 'stacked' ? 2 : 1} />;
+  const copy = (
+    <Copy eyebrow={eyebrow} title={title} titleLines={titleLines} subtitle={subtitle} meta={meta} subtitleLines={layout === 'stacked' ? 2 : 1} titleTestID={testID ? `${testID}-title` : undefined} />
+  );
 
   let content: ReactNode;
   if (row) {
@@ -214,7 +233,14 @@ export function MediaCard({
   } else {
     content = (
       <>
-        {photo(corner)}
+        {photo(
+          corner || bottomCorner ? (
+            <>
+              {corner}
+              {bottomCorner}
+            </>
+          ) : undefined,
+        )}
         <View style={{ padding: t.space[4], gap: t.space[1] }}>
           {copy}
           {footer ? <View style={{ marginTop: t.space[3] }}>{footer}</View> : null}
@@ -252,7 +278,23 @@ export function MediaCard({
 }
 
 /** Eyebrow, title, subtitle and meta, in the colours of where they sit. */
-function Copy({ eyebrow, title, subtitle, meta, subtitleLines }: { eyebrow?: string | null; title: string; subtitle?: string | null; meta?: ReactNode; subtitleLines: number }) {
+function Copy({
+  eyebrow,
+  title,
+  titleLines,
+  subtitle,
+  meta,
+  subtitleLines,
+  titleTestID,
+}: {
+  eyebrow?: string | null;
+  title: string;
+  titleLines: number;
+  subtitle?: string | null;
+  meta?: ReactNode;
+  subtitleLines: number;
+  titleTestID?: string;
+}) {
   const t = useTheme();
   const onImage = useContext(OnImageContext);
   return (
@@ -262,7 +304,7 @@ function Copy({ eyebrow, title, subtitle, meta, subtitleLines }: { eyebrow?: str
           {eyebrow}
         </Text>
       ) : null}
-      <Text variant="heading" tone={onImage ? 'onImage' : 'default'} numberOfLines={2}>
+      <Text variant="heading" tone={onImage ? 'onImage' : 'default'} numberOfLines={titleLines} testID={titleTestID}>
         {title}
       </Text>
       {subtitle ? (

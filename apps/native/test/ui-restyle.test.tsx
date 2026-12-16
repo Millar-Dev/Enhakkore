@@ -368,6 +368,8 @@ describe('TextField', () => {
     expect(input).toBe(screen.getByTestId('email'));
     expect(screen.getByText('Email')).toHaveStyle({ color: c.textMuted, fontFamily: fonts.bodyMedium });
     expect(input).toHaveStyle({ fontSize: 16, color: c.text, fontFamily: fonts.body });
+    // No browser focus ring on the web (Chrome draws its "auto" ring at any width): the gold ring marks focus.
+    expect(input).toHaveStyle({ outlineWidth: 0, outlineStyle: 'solid' });
     expect(input.props.placeholderTextColor).toBe(c.textFaint);
     expect(input.props.selectionColor).toBe(c.gold);
     expect(input.parent).toHaveStyle({

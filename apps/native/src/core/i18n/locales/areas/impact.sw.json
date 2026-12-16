@@ -1,1 +1,19 @@
-{}
+{
+  "impact": {
+    "tagline": "WSC – We Save Children",
+    "wscName": "WSC — We Save Children",
+    "heroPhoto": "Picha kutoka {{title}}",
+    "status": {
+      "ACTIVE": "Unaendelea",
+      "FUNDED": "Umefadhiliwa",
+      "PAUSED": "Umesitishwa"
+    },
+    "gallery": "Picha",
+    "photoCount_one": "Picha {{count}}",
+    "photoCount_other": "Picha {{count}}",
+    "photoOf": "{{title}}, picha ya {{n}} kati ya {{total}}",
+    "allPhotos": "Ona picha zote {{count}}",
+    "follow": "Fuatilia kazi yetu",
+    "instagramOf": "{{name}} kwenye Instagram ({{handle}})"
+  }
+}
