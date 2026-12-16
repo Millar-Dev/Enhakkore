@@ -8,9 +8,11 @@ import { markWelcomeSkipped } from '@/lib/welcome';
 import { SmartImage } from '@/components/public/SmartImage';
 import { Select } from '@/components/ui/Select';
 import { COUNTRIES } from '@enhakkore/shared';
-import { Fredoka } from 'next/font/google';
+import { preload } from 'react-dom';
+import fredoka from './fredoka.module.css';
 
-const rounded = Fredoka({ subsets: ['latin'], weight: ['600', '700'], display: 'swap' });
+/** Fredoka for the heading, served from this site (see fredoka.module.css). */
+const FREDOKA_LATIN = '/fonts/fredoka/fredoka-v17-latin.woff2';
 
 /** Real photos from Enhakkore's own outreach day in Mkuranga: one big picture and a ring of faces. */
 const MAIN_PHOTO = '/impact/mkuranga/together.webp';
@@ -30,6 +32,7 @@ export const GLASS = 'bg-gradient-to-b from-white/[0.11] to-white/[0.04] ring-1 
  * upcoming event when one is published — never an invented one.
  */
 export function GetStarted() {
+  preload(FREDOKA_LATIN, { as: 'font', type: 'font/woff2', crossOrigin: '' });
   const router = useRouter();
   const params = useSearchParams();
   const { status, user, refresh } = useSession();
@@ -104,7 +107,7 @@ export function GetStarted() {
               <SmartImage src={FACES[0]!} alt="" fill sizes="140px" className="object-cover" />
             </span>
           </div>
-          <h1 className={`${rounded.className} mt-7 text-center text-[clamp(2rem,9vw,2.6rem)] font-bold leading-[1.08] drop-shadow-sm`}>Come meet,<br />play &amp; belong</h1>
+          <h1 className={`${fredoka.rounded} mt-7 text-center text-[clamp(2rem,9vw,2.6rem)] font-bold leading-[1.08] drop-shadow-sm`}>Come meet,<br />play &amp; belong</h1>
         </div>
 
         <div className="text-center">
