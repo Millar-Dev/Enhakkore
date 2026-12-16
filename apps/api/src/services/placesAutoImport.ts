@@ -7,6 +7,7 @@ import { cityFor, createPlaceFromCandidate, enrichFromWebsite, findFreePhotos } 
 import { googleEnabled, matchPlacesBatch } from './googlePlaces';
 import { runTanzaniaSeedOnce, tanzaniaSeedState, LANDMARKS, DEMOS } from './tanzaniaSeed';
 import { runWorldClubsOnce } from './worldClubs';
+import { scheduler } from './quietScheduler';
 import { ensureTopicGroups, fillMissingCovers, recheckCovers, runDefaultCommunitiesOnce } from './defaultCommunities';
 import { mergeEntertainment, runGlobalCommunitiesOnce } from './globalCommunities';
 
@@ -226,18 +227,25 @@ async function communitiesWhileUnfinished() {
   }
 }
 
-let timer: NodeJS.Timeout | null = null;
-/** One city every few minutes while the API is awake. */
+let started = false;
+/** One city every few minutes while people are using Enhakkore (background work: see quietScheduler). */
 export function startAutoImport(intervalMs = 4 * 60 * 1000) {
-  if (timer || (env.nodeEnv === 'test')) return;
-  timer = setInterval(() => {
-    void runAutoImportOnce().catch((e) => console.error('[places]', e));
-    void runGoogleMatchOnce().catch((e) => console.error('[google]', e));
-    void runFreePhotosOnce().catch((e) => console.error('[photos]', e));
-    void seedWhileUnfinished();
-    void communitiesWhileUnfinished();
-    if (process.env.WORLD_CLUBS !== 'off') void runWorldClubsOnce(3).catch((e) => console.error('[clubs]', e));
-  }, intervalMs);
+  if (started || (env.nodeEnv === 'test')) return;
+  started = true;
+  scheduler.register({
+    name: 'places-import',
+    everyMs: intervalMs,
+    run: async () => {
+      await Promise.allSettled([
+        runAutoImportOnce().catch((e) => console.error('[places]', e)),
+        runGoogleMatchOnce().catch((e) => console.error('[google]', e)),
+        runFreePhotosOnce().catch((e) => console.error('[photos]', e)),
+        seedWhileUnfinished(),
+        communitiesWhileUnfinished(),
+        process.env.WORLD_CLUBS !== 'off' ? runWorldClubsOnce(3).catch((e) => console.error('[clubs]', e)) : Promise.resolve(),
+      ]);
+    },
+  });
   setTimeout(() => void communitiesWhileUnfinished(), 45_000);
   setTimeout(() => void seedWhileUnfinished(), 30_000);
   setTimeout(() => void runAutoImportOnce().catch((e) => console.error('[places]', e)), 60_000);
