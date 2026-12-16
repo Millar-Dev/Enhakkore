@@ -10,8 +10,8 @@ import { Sheet } from '@/components/ds/Sheet';
 import { ThemeToggle } from '@/components/ds/ThemeToggle';
 import { DsIcon } from '@/components/ds/icons';
 import { DESTINATIONS, activeDestination } from '@/components/layout/destinations';
-import { api } from '@/lib/api';
 import { useScrollHide } from '@/lib/useScrollHide';
+import { useUnreadNotifications } from '@/lib/unread';
 import { SearchOverlay } from './SearchOverlay';
 import { homeFor, useSession } from '@/lib/session';
 import { SocialIcon } from './SocialIcon';
@@ -24,6 +24,8 @@ export interface HeaderProps {
   nav: { label: string; href: string }[];
   whatsapp: { label: string; display: string; href: string }[];
   hostHref?: string;
+  /** Explore: phones and tablets use the page's own action bar instead; computers keep this bar. */
+  hideBelowLg?: boolean;
 }
 
 /** What sits inside each main destination — the computer dropdowns. */
@@ -76,10 +78,10 @@ const EMBLEM_ON_DARK = '/brand/refined/enhakkore-emblem-on-dark-96.png';
  * is a sheet (bottom on phones, side panel on computers). The bar slides away
  * while scrolling down and returns on the way up.
  */
-export function Header({ logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps) {
+export function Header({ logoOnDarkUrl, brandName, nav, whatsapp, hideBelowLg = false }: HeaderProps) {
   const pathname = usePathname();
-  const { user, status, signOut } = useSession();
-  const [unread, setUnread] = useState(0);
+  const { user, status } = useSession();
+  const unread = useUnreadNotifications();
   const [open, setOpen] = useState(false);
   const [searching, setSearching] = useState(false);
   const [dropdown, setDropdown] = useState<string | null>(null);
@@ -87,13 +89,6 @@ export function Header({ logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps)
   const current = activeDestination(pathname);
   const wordmark = (brandName || 'Enhakkore').split(/\s+/)[0]!.toUpperCase();
 
-  useEffect(() => {
-    if (status !== 'authenticated') return;
-    api
-      .get<{ items: { read: boolean }[]; unread?: number }>('/me/notifications')
-      .then((data) => setUnread(data.unread ?? data.items.filter((item) => !item.read).length))
-      .catch(() => undefined);
-  }, [status, pathname]);
   useEffect(() => {
     setOpen(false);
     setDropdown(null);
@@ -135,6 +130,7 @@ export function Header({ logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps)
         className={cx(
           'sticky top-0 z-50 border-b border-ds-line bg-ds-surface-raised/92 pt-[env(safe-area-inset-top)] text-ds-ink backdrop-blur-xl transition-transform duration-[var(--ds-dur-slow)] ease-ds-standard',
           hidden && !open && !searching && !dropdown && '-translate-y-full',
+          hideBelowLg && 'max-lg:hidden',
         )}
         data-testid="site-header"
       >
@@ -221,63 +217,96 @@ export function Header({ logoOnDarkUrl, brandName, nav, whatsapp }: HeaderProps)
       {searching && <SearchOverlay onClose={() => setSearching(false)} />}
 
       {/* The menu: everything beyond the six destinations, appearance and the account. */}
-      <Sheet open={open} onClose={() => setOpen(false)} title="Menu" desktop="side">
-        <nav aria-label="Menu" className="-mx-2 grid">
-          <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted lg:hidden">Destinations</p>
-          <ul className="grid grid-cols-3 gap-1 pb-3 lg:hidden">
-            {DESTINATIONS.map((item) => {
-              const Glyph = DsIcon[item.icon];
-              const active = current?.key === item.key;
-              return (
-                <li key={item.key}>
-                  <Link href={item.href} aria-current={active ? 'page' : undefined} className={cx('flex min-h-16 flex-col items-center justify-center gap-1 rounded-ds-md text-[0.75rem] font-semibold', active ? 'bg-ds-primary-soft text-ds-primary-strong' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
-                    <Glyph size={22} filled={active} />
-                    {item.label}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">More</p>
-          <ul className="divide-y divide-ds-line">
-            {MORE.map((item) => {
-              const Glyph = DsIcon[item.icon];
-              return (
-                <li key={item.href}>
-                  <Link href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-ds-sm px-2 hover:bg-ds-surface-sunken">
-                    <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ds-surface-sunken text-ds-ink"><Glyph size={18} /></span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[0.9375rem] font-semibold text-ds-ink">{item.label}</span>
-                      <span className="block truncate text-[0.75rem] text-ds-ink-muted">{item.note}</span>
-                    </span>
-                    <DsIcon.chevronRight size={18} className="text-ds-ink-faint" />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-        <div className="mt-5">
-          <p className="pb-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">Appearance</p>
-          <ThemeToggle />
-        </div>
-        <div className="mt-6 grid gap-2">
+      <SiteMenu open={open} onClose={() => setOpen(false)} whatsapp={whatsapp} />
+    </>
+  );
+}
+
+/**
+ * The menu sheet: everything beyond the six destinations, appearance and the
+ * account. The header opens it from its menu button; Explore's action bar
+ * opens it from the account button (`profileFirst` puts the profile on top).
+ */
+export function SiteMenu({ open, onClose, whatsapp, profileFirst = false }: { open: boolean; onClose: () => void; whatsapp: HeaderProps['whatsapp']; profileFirst?: boolean }) {
+  const pathname = usePathname();
+  const { user, status, signOut } = useSession();
+  const current = activeDestination(pathname);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const staff = user && (user.role === 'ADMIN' || user.role === 'STAFF');
+  const accountHref = status === 'authenticated' && user ? (staff ? '/admin' : homeFor(user.role)) : '/signin';
+  return (
+    <Sheet open={open} onClose={onClose} title={profileFirst ? 'Account & menu' : 'Menu'} desktop="side">
+      {profileFirst && (
+        <div className="mb-4" data-testid="menu-profile">
           {status === 'authenticated' && user ? (
-            <>
-              <ButtonLink href={accountHref} full>{staff ? 'Control centre' : 'My account'}</ButtonLink>
-              <button type="button" onClick={signOut} className="h-11 text-[0.875rem] font-semibold text-ds-ink-muted hover:text-ds-ink">Sign out</button>
-            </>
+            <Link href={accountHref} className="flex min-h-16 items-center gap-3 rounded-ds-md border border-ds-line bg-ds-surface-raised p-3 hover:border-ds-line-strong">
+              <Avatar name={user.name} src={user.avatarUrl} size="md" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[0.9375rem] font-semibold text-ds-ink">{user.name}</span>
+                <span className="block text-[0.8125rem] text-ds-primary-strong">{staff ? 'Open the control centre' : 'View my account'}</span>
+              </span>
+              <DsIcon.chevronRight size={18} className="text-ds-ink-faint" />
+            </Link>
           ) : (
             <ButtonLink href="/join" full>Join / Sign in</ButtonLink>
           )}
-          {whatsapp[0] && (
-            <a href={whatsapp[0].href} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ds-line text-[0.875rem] font-semibold text-ds-ink hover:border-ds-line-strong">
-              <span className="text-[#1a8f4c]"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
-            </a>
-          )}
         </div>
-      </Sheet>
-    </>
+      )}
+      <nav aria-label="Menu" className="-mx-2 grid">
+        <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted lg:hidden">Destinations</p>
+        <ul className="grid grid-cols-3 gap-1 pb-3 lg:hidden">
+          {DESTINATIONS.map((item) => {
+            const Glyph = DsIcon[item.icon];
+            const active = current?.key === item.key;
+            return (
+              <li key={item.key}>
+                <Link href={item.href} aria-current={active ? 'page' : undefined} className={cx('flex min-h-16 flex-col items-center justify-center gap-1 rounded-ds-md text-[0.75rem] font-semibold', active ? 'bg-ds-primary-soft text-ds-primary-strong' : 'text-ds-ink hover:bg-ds-surface-sunken')}>
+                  <Glyph size={22} filled={active} />
+                  {item.label}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="px-2 pb-1 pt-1 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">More</p>
+        <ul className="divide-y divide-ds-line">
+          {MORE.map((item) => {
+            const Glyph = DsIcon[item.icon];
+            return (
+              <li key={item.href}>
+                <Link href={item.href} aria-current={isActive(item.href) ? 'page' : undefined} className="flex min-h-14 items-center gap-3 rounded-ds-sm px-2 hover:bg-ds-surface-sunken">
+                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-ds-surface-sunken text-ds-ink"><Glyph size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[0.9375rem] font-semibold text-ds-ink">{item.label}</span>
+                    <span className="block truncate text-[0.75rem] text-ds-ink-muted">{item.note}</span>
+                  </span>
+                  <DsIcon.chevronRight size={18} className="text-ds-ink-faint" />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+      <div className="mt-5">
+        <p className="pb-2 text-[0.6875rem] font-bold uppercase tracking-[0.12em] text-ds-ink-muted">Appearance</p>
+        <ThemeToggle />
+      </div>
+      <div className="mt-6 grid gap-2">
+        {status === 'authenticated' && user ? (
+          <>
+            {!profileFirst && <ButtonLink href={accountHref} full>{staff ? 'Control centre' : 'My account'}</ButtonLink>}
+            <button type="button" onClick={signOut} className="h-11 text-[0.875rem] font-semibold text-ds-ink-muted hover:text-ds-ink">Sign out</button>
+          </>
+        ) : profileFirst ? null : (
+          <ButtonLink href="/join" full>Join / Sign in</ButtonLink>
+        )}
+        {whatsapp[0] && (
+          <a href={whatsapp[0].href} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-ds-line text-[0.875rem] font-semibold text-ds-ink hover:border-ds-line-strong">
+            <span className="text-[#1a8f4c]"><SocialIcon platform="whatsapp" size={18} /></span> {whatsapp[0].display}
+          </a>
+        )}
+      </div>
+    </Sheet>
   );
 }
 

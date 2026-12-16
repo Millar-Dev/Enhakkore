@@ -18,6 +18,7 @@ export async function PublicShell({
   footer = true,
   bottomBar,
   app = false,
+  header = 'always',
 }: {
   children: ReactNode;
   /** Kept for older pages; the header is always solid now. */
@@ -27,6 +28,8 @@ export async function PublicShell({
   bottomBar?: 'always';
   /** App screens (Experiences, Chats): no site header, banner, footer or WhatsApp bubble — only the page's own app bar and the bottom icons. */
   app?: boolean;
+  /** "desktop": the site header on computers only; the page brings its own compact bar for phones and tablets (Explore). */
+  header?: 'always' | 'desktop';
 }) {
   const { settings, banners, nia } = await getSite();
   const numbers = waNumbers(settings);
@@ -65,6 +68,7 @@ export async function PublicShell({
         nav={settings.navigation.primary}
         hostHref="/activities/host"
         whatsapp={numbers.map((number, index) => ({ label: number.label, display: number.display, href: waHref(settings, 'general', null, index) }))}
+        hideBelowLg={header === 'desktop'}
       />}
       <main id="main" className="flex-1">
         {children}

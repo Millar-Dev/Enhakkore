@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PublicShell } from '@/components/layout/PublicShell';
-import { getSite } from '@/lib/site';
+import { getSite, waHref, waNumbers } from '@/lib/site';
 import { ExploreApp } from '@/components/explore/ExploreApp';
 
 export const metadata: Metadata = {
@@ -10,16 +10,18 @@ export const metadata: Metadata = {
 };
 
 /**
- * The app opens on Explore: Activities, Communities and Events, by country
- * (Tanzania first). The site header and tab bar carry the navigation; the
- * page starts with a compact "near you" header and goes straight to what is on.
+ * The app opens on Explore: Activities, Communities and Events, by the
+ * member's chosen place. Computers keep the site header (six destinations);
+ * phones and tablets get Explore's own compact action bar instead of it, with
+ * the six destinations in the bottom tab bar.
  */
 export default async function ExplorePage() {
   const { settings } = await getSite();
+  const whatsapp = waNumbers(settings).map((number, index) => ({ label: number.label, display: number.display, href: waHref(settings, 'general', null, index) }));
   return (
-    <PublicShell footer={false}>
+    <PublicShell footer={false} header="desktop">
       <div className="min-h-[80svh] bg-ds-surface">
-        <Suspense fallback={null}><ExploreApp heroImage={settings.pages?.exploreHeroImage} /></Suspense>
+        <Suspense fallback={null}><ExploreApp heroImage={settings.pages?.exploreHeroImage} whatsapp={whatsapp} logoOnDarkUrl={settings.brand.logoOnDarkUrl} /></Suspense>
       </div>
     </PublicShell>
   );
