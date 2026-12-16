@@ -104,6 +104,13 @@ describe('sort=near', () => {
     assert.ok(r.items.some((c) => c.countryCode === 'KE'), 'another country is included');
   });
 
+  test('a city that is not in the City table is placed by the worldwide city list (GeoNames)', async () => {
+    // Moshi is ~75 km from Arusha ("North"), far from the coast.
+    const r = await get(`tab=activities&country=TZ&city=Moshi&sort=near&q=${Q}`);
+    assert.deepEqual(titles(r.items).slice(0, 2), ['North', 'Capital']);
+    assert.ok((r.items[0]!.distanceKm as number) < 120, String(r.items[0]!.distanceKm));
+  });
+
   test('no city chosen: measured from the country', async () => {
     const r = await get(`tab=activities&country=KE&sort=near&q=${Q}`);
     // Blank sits on Kenya's own point (0 km); Nairobi ~290 km; then Tanzania.

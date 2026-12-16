@@ -7,6 +7,7 @@ import { textContains } from '../lib/search';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
+import { citiesOf } from './geo';
 
 /**
  * Explore: one directory for Activities (activities and Social & Nightlife
@@ -245,7 +246,9 @@ async function distances(list: ExploreCard[], country: string | undefined, city:
   const countryPt = new Map(countryRows.map((r) => [r.code, pt(r)]));
   const cityPt = new Map<string, { lat: number; lng: number }>();
   for (const r of cityRows) { const p = pt(r); if (p && !cityPt.has(`${r.country.code}|${r.name}`)) cityPt.set(`${r.country.code}|${r.name}`, p); }
-  const origin = pt(originCity.find((r) => r.name.toLowerCase() === city?.toLowerCase())) ?? (country ? countryPt.get(country) ?? null : null);
+  // The chosen city: the City table first, then the worldwide GeoNames list the location pickers use, then the country.
+  const geo = country && city ? citiesOf(country).find((r) => r.name.toLowerCase() === city.toLowerCase()) : undefined;
+  const origin = pt(originCity.find((r) => r.name.toLowerCase() === city?.toLowerCase())) ?? (geo ? { lat: geo.lat, lng: geo.lng } : null) ?? (country ? countryPt.get(country) ?? null : null);
   for (const c of list) {
     const p = c.global || !c.countryCode ? null : (c.city ? cityPt.get(`${c.countryCode}|${c.city}`) : undefined) ?? countryPt.get(c.countryCode) ?? null;
     out.set(c, origin && p ? Math.round(km(origin, p)) : null);
