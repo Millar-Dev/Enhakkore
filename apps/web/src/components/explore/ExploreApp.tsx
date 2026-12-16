@@ -299,7 +299,7 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
   if (!data) {
     return (
       <div className="px-[var(--ds-gutter)] py-5" aria-busy="true" aria-label="Loading">
-        <div className="mb-6 aspect-[16/10] animate-pulse rounded-ds-lg bg-ds-surface-sunken sm:aspect-[2/1] lg:aspect-[5/2]" />
+        <div className="mb-6 aspect-[16/10] animate-pulse rounded-ds-lg bg-ds-surface-sunken sm:aspect-[2/1] lg:aspect-[3/1]" />
         <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">{Array.from({ length: 4 }, (_, i) => <li key={i}><CardSkeleton /></li>)}</ul>
       </div>
     );
@@ -421,7 +421,8 @@ function FeaturedRail({ items }: { items: Card[] }) {
   return (
     <section aria-labelledby="feed-featured-title" id="feed-featured" className="relative pt-4 md:pt-5">
       <h2 id="feed-featured-title" className="sr-only">Featured</h2>
-      <CarouselTrack api={api} label="Featured" per={many ? { base: 1.1, sm: 1.12, md: 1.08, lg: 1 } : { base: 1 }} testId="feed-featured-track">
+      {/* From lg one hero shows at a time; the gap equals the gutter there, so no sliver of the next hero shows at the edge. */}
+      <CarouselTrack api={api} label="Featured" per={many ? { base: 1.1, sm: 1.12, md: 1.08, lg: 1 } : { base: 1 }} testId="feed-featured-track" className="lg:[--rail-gap:var(--ds-gutter)]">
         {items.map((c, i) => <FeatureStory key={`${c.type}-${c.id}`} c={c} priority={i === 0} />)}
       </CarouselTrack>
       {many && (

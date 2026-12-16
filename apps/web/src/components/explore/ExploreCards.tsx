@@ -81,7 +81,7 @@ export function FeatureStory({ c, priority }: { c: Card; priority?: boolean }) {
   return (
     <div className="relative h-full">
       <Link href={c.href} prefetch={false} className={cx(LINK, 'h-full')} data-testid="explore-featured-card" aria-label={`Explore ${c.title}`}>
-        <div className="relative aspect-[16/10] overflow-hidden rounded-ds-lg bg-ds-surface-sunken ring-1 ring-inset ring-white/10 sm:aspect-[2/1] lg:aspect-[5/2]">
+        <div className="relative aspect-[16/10] overflow-hidden rounded-ds-lg bg-ds-surface-sunken ring-1 ring-inset ring-white/10 sm:aspect-[2/1] lg:aspect-[3/1]">
           <SmartImage src={c.image} alt="" category={imageCat(c)} priority={priority} sizes="(max-width: 640px) 90vw, (max-width: 1280px) 88vw, 1200px" className={ZOOM} />
           <span className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/35 to-transparent" aria-hidden />
           <span className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" aria-hidden />
