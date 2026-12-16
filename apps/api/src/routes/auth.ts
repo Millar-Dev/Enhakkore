@@ -15,6 +15,7 @@ import { recordLogin, sessionPayload } from '../services/sessions';
 import { checkLogin, clearLoginFailures, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
+import { sendSecurityNotice } from '../services/securityNotices';
 import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { toOrganizerSummary, toPublicUser } from '../serializers';

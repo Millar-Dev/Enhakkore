@@ -118,3 +118,45 @@ export function passwordChangedEmail(input: { to: string; name: string; resetUrl
 
   return { to: input.to, subject, html, text };
 }
+
+/**
+ * A change to how the account is protected (two-factor on or off, devices
+ * signed out, a burst of failed sign-ins). Carries no secret: no codes, keys,
+ * sign-in links or addresses. If it was not the holder, they act on it.
+ */
+export function securityNoticeEmail(input: {
+  to: string;
+  name: string;
+  subject: string;
+  heading: string;
+  body: string;
+  settingsUrl: string;
+  resetUrl: string;
+}): OutgoingEmail {
+  const firstName = input.name.split(' ')[0] || 'there';
+
+  const html = layout(
+    input.subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">${escape(input.heading)}</h1>
+     <p style="margin:0;font-size:15px;line-height:1.6;">Hi ${escape(firstName)}, ${escape(input.body)}</p>
+     <p style="margin:20px 0 0;font-size:14px;line-height:1.6;color:${MUTED};"><strong style="color:${INK};">If this was you,</strong> there is nothing more to do.</p>
+     <p style="margin:12px 0 0;font-size:14px;line-height:1.6;color:${MUTED};"><strong style="color:${INK};">If it wasn't,</strong> reset your password straight away, check your security settings and contact support@enhakkore.com.</p>
+     ${button(input.resetUrl, 'Reset my password')}
+     <p style="margin:0;font-size:13px;line-height:1.6;color:${MUTED};">Security settings: ${escape(input.settingsUrl)}</p>`,
+  );
+
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    input.body,
+    '',
+    'If this was you, there is nothing more to do.',
+    "If it wasn't, reset your password straight away, check your security settings and contact support@enhakkore.com.",
+    `Reset your password: ${input.resetUrl}`,
+    `Security settings: ${input.settingsUrl}`,
+    '',
+    '— Enhakkore · Travel & Impact',
+  ].join('\n');
+
+  return { to: input.to, subject: input.subject, html, text };
+}
