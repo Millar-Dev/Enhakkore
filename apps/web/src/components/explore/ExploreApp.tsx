@@ -336,19 +336,19 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
 
       {upcoming.length > 0 && (
         <RailSection id="feed-upcoming" icon={<DsIcon.calendar size={20} />} title="Upcoming" context={`Soonest first · ${country ? countryName : 'all countries'}`}
-          onViewAll={() => onView(tab === 'activities' ? { view: 'upcoming' } : { all: '1' })} per={{ base: 1.2, sm: 2.2, md: 3.2, lg: 4.2 }}>
+          onViewAll={() => onView(tab === 'activities' ? { view: 'upcoming' } : { all: '1' })} per={{ base: 1.15, sm: 2.2, md: 3.2, lg: 4.2 }}>
           {upcoming.map((c, i) => <ExploreCard key={key(c)} c={c} priority={i === 0 && featured.length === 0} />)}
         </RailSection>
       )}
 
       {official.length > 0 && (
-        <RailSection id="feed-official" icon={<DsIcon.check size={20} />} title="Official communities" context="Run by the Enhakkore team" per={{ base: 1.2, sm: 2.2, md: 3.2, lg: 4.2 }}>
+        <RailSection id="feed-official" icon={<DsIcon.check size={20} />} title="Official communities" context="Run by the Enhakkore team" per={{ base: 1.15, sm: 2.2, md: 3.2, lg: 4.2 }}>
           {official.map((c) => <ExploreCard key={key(c)} c={c} />)}
         </RailSection>
       )}
 
       {country && (
-        <RailSection id="feed-around" icon={<DsIcon.location size={20} />} title="Around you" per={{ base: 1.25, sm: 2.25, md: 3.25, lg: 4.25 }}
+        <RailSection id="feed-around" icon={<DsIcon.location size={20} />} title="Around you" per={{ base: 1.18, sm: 2.25, md: 3.25, lg: 4.25 }}
           context={<span className="inline-flex min-w-0 items-center gap-1">{home ? `Closest to ${home} first` : `Across ${countryName}`} · <button type="button" onClick={onPickPlace} className="min-h-6 font-semibold text-ds-primary underline-offset-2 hover:underline" data-testid="explore-around-place">{home ? 'Change' : 'Pick your city'}</button></span>}
           onViewAll={near && near.total > 0 ? () => onView({ view: 'near' }) : undefined}
           fallback={near === null ? (
@@ -363,7 +363,7 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
       )}
 
       {away.length > 0 && (
-        <RailSection id="feed-world" icon={<GlobeIcon />} title="Discover worldwide" context={country ? `Outside ${countryName}` : 'Every country'} per={{ base: 1.25, sm: 2.25, md: 3.25, lg: 4.25 }}
+        <RailSection id="feed-world" icon={<GlobeIcon />} title="Discover worldwide" context={country ? `Outside ${countryName}` : 'Every country'} per={{ base: 1.18, sm: 2.25, md: 3.25, lg: 4.25 }}
           onViewAll={() => onView(country ? { view: 'world' } : { all: '1' })}>
           {away.map((c) => <ExploreCard key={key(c)} c={c} shape="wide" showAction={false} lead={c.countryCode && !c.global ? `${flag(c.countryCode)} ${placeLine(c)}` : placeLine(c) ?? undefined} />)}
         </RailSection>
@@ -371,7 +371,7 @@ function Feed({ tab, data, items, near, world, countryName, country, home, noun,
 
       {items.length > 0 && (
         <div className="flex justify-center px-[var(--ds-gutter)] pt-4">
-          <Button variant="secondary" onClick={() => onView({ all: '1' })} data-testid="explore-view-all" icon={<DsIcon.explore size={18} />}>View all {data.total} {noun}{country ? ` in ${countryName}` : ''}</Button>
+          <Button variant="secondary" onClick={() => onView({ all: '1' })} data-testid="explore-view-everything" icon={<DsIcon.explore size={18} />}>View all {data.total} {noun}{country ? ` in ${countryName}` : ''}</Button>
         </div>
       )}
     </div>
