@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiError } from '@enhakkore/api-client';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
@@ -13,6 +14,9 @@ export default function ForgotScreen() {
   const [sent, setSent] = useState<null | { emailConnected: boolean }>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
+  /** Accounts with two-factor sign-in also need the authenticator code to finish a reset. */
+  const [needsTotp, setNeedsTotp] = useState(false);
+  const [totp, setTotp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +26,11 @@ export default function ForgotScreen() {
     try {
       await task();
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'two_factor_required') {
+        setNeedsTotp(true);
+        setError(null);
+        return;
+      }
       setError(errorMessage(e));
     } finally {
       setBusy(false);
@@ -56,11 +65,24 @@ export default function ForgotScreen() {
             textContentType="oneTimeCode"
           />
           <TextField label={t('auth.newPassword')} value={password} onChangeText={setPassword} secret autoComplete="new-password" textContentType="newPassword" />
+          {needsTotp ? (
+            <>
+              <Text tone="muted">{t('auth.twoFactorBody')}</Text>
+              <TextField
+                label={t('auth.twoFactorTitle')}
+                value={totp}
+                onChangeText={(v) => setTotp(v.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                textContentType="oneTimeCode"
+              />
+            </>
+          ) : null}
           <Button
             label={t('auth.resetWithCode')}
             loading={busy}
-            disabled={code.length !== 6 || password.length < 8}
-            onPress={() => run(() => resetWithCode(email.trim(), code, password))}
+            disabled={code.length !== 6 || password.length < 8 || (needsTotp && totp.length !== 6)}
+            onPress={() => run(() => resetWithCode(email.trim(), code, password, needsTotp ? totp : undefined))}
           />
         </>
       )}

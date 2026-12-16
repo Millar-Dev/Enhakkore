@@ -78,6 +78,10 @@ model User {
   /// Date of birth: age-appropriate protections (under 18: no nearby discovery,
   /// no message requests from non-friends). Never shown to other members.
   dateOfBirth     DateTime?
+  /// When an approved date-of-birth correction last moved this member between age categories
+  /// (under 16 / 16+). For 14 days afterwards they are left out of discovery, Nearby and new
+  /// friend requests (services/ageSafety.ts). Null: never changed category this way.
+  ageCategoryChangedAt DateTime?
   /// Show others when you have read their private messages.
   readReceipts    Boolean   @default(true)
   /// Games, platforms and gamer tags (JSON). Shown on the gaming profile per privacy settings.
@@ -138,6 +142,7 @@ model User {
   communitySuggestions CommunitySuggestion[]
   moderationStrikes    ModerationStrike[]
   hostDrafts           HostDraft[]
+  dobCorrections       DobCorrectionRequest[]  @relation("DobCorrectionMember")
 
   @@index([role])
   @@index([status])
@@ -767,6 +772,9 @@ model Donation {
   method       String    @default("CHECKOUT")
   reference    String?
   receivedAt   DateTime?
+  /// The team member who recorded this donation by hand (null for gifts made
+  /// online). Maker-checker: they can never verify it themselves.
+  recordedById String?
   verifiedById String?
   verifiedAt   DateTime?
   notes        String?
@@ -1819,6 +1827,29 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([createdAt])
   @@index([actorId])
+}
+
+/// A member's request to correct their date of birth once one is on file. Members cannot change a
+/// saved date of birth themselves: the safety team reviews each request (docs/nearby/AGE_SAFETY_POLICY.md).
+/// Dates are kept here for the reviewer; audit summaries never contain them.
+model DobCorrectionRequest {
+  id           String    @id @default(cuid())
+  userId       String
+  currentDob   DateTime
+  requestedDob DateTime
+  reason       String
+  /// PENDING | APPROVED | REJECTED
+  status       String    @default("PENDING")
+  reviewerId   String?
+  reviewedAt   DateTime?
+  /// The reviewer's note, shown to the member.
+  note         String?
+  createdAt    DateTime  @default(now())
+
+  user User @relation("DobCorrectionMember", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([status, createdAt])
 }
 
 // ---------------------------------------------------------------------------

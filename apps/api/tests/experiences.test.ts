@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { totpCode } from '../src/lib/totp';
 import { whatsappTestOutbox } from '../src/services/whatsapp';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * The rebuild's additions: hotel and restaurant requests with the team's
@@ -243,7 +243,7 @@ describe('two-factor sign-in for team accounts', () => {
     const role = await prisma.adminRole.findUniqueOrThrow({ where: { name: 'Content Manager' } });
     const invited = await api.request('POST', '/cc/people/staff', { token: owner, body: { email, name: 'Two Factor', roleId: role.id } });
     assert.ok([200, 201].includes(invited.status), JSON.stringify(invited.body));
-    const password = await api.acceptInvite(invited.body.invitationLink);
+    const password = await api.acceptInvite(invitationLinkFor(email));
     const token = await api.login(email, password);
     const setup = await api.request('POST', '/auth/2fa/setup', { token });
     assert.equal(setup.status, 200);
@@ -259,7 +259,8 @@ describe('two-factor sign-in for team accounts', () => {
     assert.equal((noCode.body as any).error.code, 'two_factor_required');
     const badCode = await api.request('POST', '/auth/login', { body: { email, password, code: '123456' } });
     assert.equal(badCode.status, 401);
-    const ok = await api.request('POST', '/auth/login', { body: { email, password, code: totpCode(setup.body.secret) } });
+    // The enabling code is used up (no replay, audit L-2): sign in with the next step's code.
+    const ok = await api.request('POST', '/auth/login', { body: { email, password, code: totpCode(setup.body.secret, Date.now() + 30_000) } });
     assert.equal(ok.status, 200);
   });
 });

@@ -1,5 +1,6 @@
 import { ADULT_AGE, ageFrom } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
+import { CELL_M, fuzzyDistanceM, type PositionGroup } from './locationPrivacy';
 
 /** True when either member blocked the other. */
 export async function blockedEither(a: string, b: string) {
@@ -44,10 +45,19 @@ export function isMinor(dateOfBirth: Date | null | undefined) {
   return age !== null && age < ADULT_AGE;
 }
 
-/** Rounds a position to a ~500 m grid. Exact GPS is never stored. */
-export function toGrid(lat: number, lng: number) {
-  const step = 0.005;
-  return { lat: Math.round(lat / step) * step, lng: Math.round(lng / step) * step };
+/** Snaps a position to the member's grid cell (about 500 m for 16+, 1.5 km otherwise). Exact GPS is never stored. */
+export { snapFor as toGrid } from './locationPrivacy';
+
+/** Profile "location" (city and country) shown only when the member did not make it private. */
+export function locationShown(user: { profileFields?: string | null }, audience: 'MEMBERS' | 'PUBLIC' = 'MEMBERS') {
+  let level = 'MEMBERS';
+  try {
+    const parsed = JSON.parse(user.profileFields || '{}');
+    if (parsed && typeof parsed === 'object' && typeof parsed.location === 'string') level = parsed.location;
+  } catch {
+    /* default */
+  }
+  return level === 'PUBLIC' || (level === 'MEMBERS' && audience === 'MEMBERS');
 }
 
 export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number) {
@@ -66,6 +76,22 @@ export function distanceBand(km: number) {
   if (km < 20) return '5–20 km';
   return 'More than 20 km';
 }
+
+/**
+ * The distance band two members see for each other from their stored
+ * approximate (snapped) positions: measured between cell centres with a
+ * stable per-pair daily offset, using the coarser grid of the two. Under-16
+ * pairs only ever get "Within 2 km" (or nothing).
+ */
+export function approxBand(a: { id: string; lat: number; lng: number; group: PositionGroup }, b: { id: string; lat: number; lng: number; group: PositionGroup }, purpose: string) {
+  const cell = Math.max(CELL_M[a.group], CELL_M[b.group]);
+  const km = fuzzyDistanceM(a, b, cell, purpose) / 1000;
+  if (a.group === 'UNDER16' || b.group === 'UNDER16') return { km, band: km <= 2 ? 'Within 2 km' : null };
+  return { km, band: distanceBand(km) };
+}
+
+/** Order of the bands, for sorting lists without exposing distances. */
+export const BAND_ORDER = ['Within 2 km', 'Under 1 km', '1–2 km', '2–5 km', '5–20 km', 'More than 20 km'];
 
 /** A recent position: approximate locations older than this are ignored. */
 export const LOCATION_FRESH_MS = 2 * 60 * 60 * 1000;

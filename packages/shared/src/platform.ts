@@ -489,6 +489,7 @@ export const PERMISSION_MODULES = [
   { key: 'nia', label: 'Nia AI settings' },
   { key: 'predictions', label: 'Sports predictions, bet slips & results' },
   { key: 'voting', label: 'Voting campaigns, candidates & results' },
+  { key: 'ages', label: 'Date-of-birth corrections (age category reviews)' },
 ] as const;
 export type PermissionModule = (typeof PERMISSION_MODULES)[number]['key'];
 
@@ -894,6 +895,24 @@ export function ageGroup(dateOfBirth: string | Date | null | undefined, at = new
   return age < AGE_SAFETY_SPLIT ? 'UNDER16' : 'SIXTEEN_PLUS';
 }
 export const isMinorGroup = (g: AgeGroup) => g === 'UNDER16';
+/**
+ * Date-of-birth corrections (docs/nearby/AGE_SAFETY_POLICY.md). A member adds their date of
+ * birth once; after that only the safety team can change it, through a reviewed request.
+ * After an approved change that moves a member between categories, they are left out of
+ * discovery, Nearby and new friend requests for this many days.
+ */
+export const AGE_CATEGORY_CHANGE_COOLDOWN_DAYS = 14;
+export const DOB_CORRECTION_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const;
+export type DobCorrectionStatus = (typeof DOB_CORRECTION_STATUSES)[number];
+/** At most this many correction requests per member in any 365 days (pending, approved or rejected). */
+export const DOB_CORRECTION_MAX_PER_YEAR = 3;
+/** True while a member is inside the cooldown after an approved change of age category. */
+export function inAgeCategoryCooldown(changedAt: string | Date | null | undefined, at = new Date()): boolean {
+  if (!changedAt) return false;
+  const t = new Date(changedAt).getTime();
+  if (Number.isNaN(t)) return false;
+  return at.getTime() - t < AGE_CATEGORY_CHANGE_COOLDOWN_DAYS * 86_400_000;
+}
 /**
  * Whether two members may have a private relationship (new friend request,
  * direct messages, location sharing, private invite chats): only within the

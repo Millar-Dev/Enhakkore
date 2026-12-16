@@ -103,7 +103,7 @@ export function usePlaces(filters: { country: string; section: PlaceSection | ''
         sort: 'recent',
       }),
     initialPageParam: 1,
-    getNextPageParam: (last: Paged<PlaceRow>) => (last.page * last.pageSize < last.total ? last.page + 1 : undefined),
+    getNextPageParam: (last: Paged<PlaceRow> | null) => (last && last.page * last.pageSize < last.total ? last.page + 1 : undefined),
     staleTime: 60_000,
   });
 }

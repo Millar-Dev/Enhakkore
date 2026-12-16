@@ -4,9 +4,12 @@ import { IMPACT_CATEGORIES, money } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import rateLimit from 'express-rate-limit';
+import { env } from '../env';
 import { paymentGateway } from '../services/payments';
+import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from '../services/payments/policy';
 import { paymentReference } from '../lib/ids';
-import { optionalAuth } from '../middleware/auth';
+import { requireAuth } from '../middleware/auth';
 import { toImpactProjectDetail, toImpactProjectSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 
@@ -128,8 +131,13 @@ impactRouter.get(
 );
 
 const donateSchema = z.object({
-  amount: z.number().int().positive('Enter an amount greater than zero.'),
-  currency: z.string().length(3).default('TZS'),
+  amount: z
+    .number()
+    .int()
+    .positive('Enter an amount greater than zero.')
+    .max(MAX_CONTRIBUTION, 'That is more than we can accept online in one go. Please contact us to give by transfer.'),
+  /** Must be the project's own currency; omitted means the project's currency. */
+  currency: z.string().trim().toUpperCase().length(3).optional(),
   anonymous: z.boolean().default(false),
   message: z.string().trim().max(400).optional(),
   donorName: z.string().trim().max(80).optional(),
@@ -138,53 +146,69 @@ const donateSchema = z.object({
   paymentInstrument: z.string().trim().max(40).optional(),
 });
 
+const donateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.isProduction ? 10 : 1000,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'rate_limited', message: 'Too many attempts. Please try again a little later.' } },
+});
+
 /**
  * Standalone contribution to a project (outside a booking).
  *
  * Runs through the same payment gateway seam as checkout, so when a real rail is
- * connected donations settle through it too. Only successful charges move the
- * project's raised total.
+ * connected donations settle through it too. Only settled charges move the
+ * project's raised total — a simulated "success" never does where simulation
+ * is not allowed (always in production), and then the route refuses up front.
+ * Signing in is required, so no contribution is recorded for nobody; the
+ * `anonymous` flag only hides the donor's name from the public page.
  */
 impactRouter.post(
   '/projects/:slug/donate',
-  optionalAuth,
+  donateLimiter,
+  requireAuth,
   route(async (req, res) => {
     const input = donateSchema.parse(req.body);
+    const gateway = paymentGateway();
+    assertGatewayUsable(gateway, 'donation');
 
     const project = await prisma.impactProject.findUnique({ where: { slug: req.params.slug } });
     if (!project) throw ApiError.notFound('We could not find that project.');
-    if (project.status === 'DRAFT' || project.status === 'PAUSED') {
+    // Only open projects collect money: not drafts or paused ones, nor finished (FUNDED / COMPLETED) ones.
+    if (!projectAcceptsContributions(project)) {
       throw ApiError.unprocessable('This project is not accepting contributions right now.', 'project_closed');
     }
-
-    const donor = req.auth ? await prisma.user.findUnique({ where: { id: req.auth.id } }) : null;
-    const donorName = input.anonymous ? null : donor?.name ?? input.donorName ?? null;
-
-    if (!donor && !input.donorEmail) {
-      throw ApiError.badRequest('Enter an email so we can send your receipt.');
+    const currency = input.currency ?? project.currency;
+    if (currency !== project.currency) {
+      throw ApiError.badRequest(`Contributions to this project are taken in ${project.currency} only.`);
     }
 
-    const gateway = paymentGateway();
-    const result = await gateway.charge({
+    const donor = await prisma.user.findUnique({ where: { id: req.auth!.id } });
+    if (!donor) throw ApiError.unauthorized();
+    const donorName = input.anonymous ? null : donor.name;
+
+    const charged = await gateway.charge({
       bookingId: `donation:${project.id}`,
       reference: paymentReference('DON'),
       amount: input.amount,
-      currency: input.currency,
+      currency,
       method: input.paymentMethod,
       instrument: input.paymentInstrument,
-      customer: {
-        id: donor?.id ?? 'guest',
-        name: donor?.name ?? input.donorName ?? 'Guest',
-        email: donor?.email ?? input.donorEmail ?? 'guest@enhakkore.local',
-      },
+      customer: { id: donor.id, name: donor.name, email: donor.email },
     });
+    // Defence in depth: never store a simulated "success" as money where simulation is not allowed.
+    const result =
+      charged.status === 'SUCCEEDED' && !chargeSettles(gateway, charged)
+        ? { ...charged, status: 'FAILED' as const, failureCode: 'SIMULATED_NOT_ALLOWED', message: 'No real payment was taken.' }
+        : charged;
 
     const donation = await prisma.donation.create({
       data: {
         projectId: project.id,
-        userId: donor?.id ?? null,
+        userId: donor.id,
         amount: input.amount,
-        currency: input.currency,
+        currency,
         status: result.status,
         anonymous: input.anonymous,
         message: input.message ?? null,

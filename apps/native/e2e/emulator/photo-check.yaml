@@ -1,0 +1,157 @@
+# Android check: signs in to the throwaway API that .github/workflows/android-check.yml
+# starts, opens Travel and the Arusha trip, and keeps screenshots of each step.
+# Trip photos stored as website paths load from the live website, as on a phone.
+appId: com.enhakkore.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+# The brand intro plays first, then the sign-in form. If the emulator shows
+# "... isn't responding" for its own home screen on top of the app, answer
+# "Wait" and keep waiting (up to 12 x 10 seconds).
+- repeat:
+    while:
+      notVisible: "Email"
+    times: 12
+    commands:
+      - runFlow:
+          when:
+            visible: ".*isn.t responding.*"
+          commands:
+            - tapOn: "Wait"
+      - extendedWaitUntil:
+          visible: "Email"
+          timeout: 10000
+          optional: true
+- assertVisible: "Email"
+- takeScreenshot: 00-sign-in
+# The visible "Email" label comes first, the text box (labelled "Email" for screen readers) second.
+- tapOn:
+    text: "Email"
+    index: 1
+- inputText: "photo.check@example.com"
+# Enter moves to the password box; Enter there signs in.
+- pressKey: Enter
+- inputText: "photo-check-123"
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible: "Email"
+    timeout: 60000
+- takeScreenshot: 01-signed-in
+# The workflow saves the test account's interests so onboarding is skipped; if it
+# shows anyway, skip it here so the check still reaches Travel.
+- runFlow:
+    when:
+      visible: "What are you into?"
+    commands:
+      - tapOn: "Skip for now"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
+# Pressing Enter above leaves Android in keyboard mode, which draws a focus box
+# on the first tab. One tap on the tab already open puts it back in touch mode,
+# so the screenshots show what someone using the phone sees.
+- tapOn:
+    id: "tab-index"
+    optional: true
+- openLink: "enhakkore://travel"
+- extendedWaitUntil:
+    visible: "Arusha Escape"
+    timeout: 90000
+# Time for the photo to download and fade in.
+- evalScript: "${(function () { var end = Date.now() + 8000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
+- takeScreenshot: 02-travel-list
+- tapOn: "Arusha Escape"
+- evalScript: "${(function () { var end = Date.now() + 10000; while (Date.now() < end) {} })()}"
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
+- takeScreenshot: 03-trip-page
+# Swipe the photo carousel at the top of the trip page to the second photo.
+- swipe:
+    start: "85%, 22%"
+    end: "10%, 22%"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 04-trip-second-photo
+# A look at each main tab and Settings on Android, for the redesign. These
+# waits are optional: a changed heading must not fail the photo check above.
+- runFlow:
+    when:
+      visible: ".*isn.t responding.*"
+    commands:
+      - tapOn: "Wait"
+- openLink:
+    link: "enhakkore://"
+    optional: true
+- extendedWaitUntil:
+    visible: "Explore"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 05-explore
+- openLink:
+    link: "enhakkore://experiences"
+    optional: true
+- extendedWaitUntil:
+    visible: "Experiences"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 06-experiences
+- openLink:
+    link: "enhakkore://chats"
+    optional: true
+- extendedWaitUntil:
+    visible: "Chats"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 07-chats
+- openLink:
+    link: "enhakkore://impact"
+    optional: true
+- extendedWaitUntil:
+    visible: "Impact"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 08-impact
+- openLink:
+    link: "enhakkore://predictions"
+    optional: true
+- extendedWaitUntil:
+    visible: "Predictions"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 09-predictions
+- openLink:
+    link: "enhakkore://me"
+    optional: true
+- extendedWaitUntil:
+    visible: "My Account"
+    timeout: 30000
+    optional: true
+- evalScript: "${(function () { var end = Date.now() + 3000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 10-account
+# Settings ends with the app version and build label.
+- openLink:
+    link: "enhakkore://account/settings"
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: "settings-version"
+    direction: DOWN
+    timeout: 30000
+    optional: true
+- takeScreenshot: 11-settings

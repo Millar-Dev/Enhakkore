@@ -51,7 +51,7 @@ const exploreOptions = (filters: ExploreFilters) => ({
   queryKey: ['explore', filters],
   queryFn: ({ pageParam }: { pageParam: number }) => api.explore.list({ ...filters, page: pageParam }),
   initialPageParam: 1,
-  getNextPageParam: (last: ExplorePage) => (last.hasMore ? last.page + 1 : undefined),
+  getNextPageParam: (last: ExplorePage | null) => (last?.hasMore ? last.page + 1 : undefined),
   staleTime: LIST_STALE,
 });
 

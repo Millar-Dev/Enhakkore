@@ -1,10 +1,13 @@
 import type { NextFunction, Request, Response } from 'express';
+import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { hasPermission, type Role } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
+import type { Prisma } from '@prisma/client';
 
 export interface AuthUser {
   id: string;
@@ -20,6 +23,12 @@ export interface AuthUser {
   /** ALL, or OWN for partner roles limited to their assigned listings. */
   scope: 'ALL' | 'OWN';
   adminRoleName: string | null;
+  /**
+   * When this session's holder last proved who they are with a full sign-in
+   * (password, plus the authenticator code when two-factor is on), in ms.
+   * Null for sessions minted any other way (password change, reset, renew).
+   */
+  authAt: number | null;
 }
 
 declare global {
@@ -38,6 +47,15 @@ interface TokenPayload {
   sid: string;
   /** Issued-at, in whole seconds. Added by jsonwebtoken on sign. */
   iat?: number;
+  /** Issued-at in milliseconds, so staleness can be judged more finely than `iat` allows. */
+  iatMs?: number;
+  /**
+   * Set only on sessions opened by a full sign-in (password + authenticator
+   * code when two-factor is on): when that happened, in ms. Sessions handed
+   * out by a password change, a reset or a renewal never carry it, so they
+   * never count as "recently authenticated" (see assertRecentAuth).
+   */
+  authAt?: number;
 }
 
 /** Session lifetime, matching the token's own expiry. */
@@ -50,8 +68,10 @@ export function sessionLifetimeMs(): number {
   return n * unit;
 }
 
-export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number): string {
-  return jwt.sign({ sub: userId, role, sid: sessionId } satisfies TokenPayload, env.jwtSecret, {
+export function signToken(userId: string, role: Role, sessionId: string, lifetimeMs?: number, authAt?: number): string {
+  const now = Date.now();
+  const payload: TokenPayload = { sub: userId, role, sid: sessionId, iatMs: now, ...(authAt ? { authAt } : {}) };
+  return jwt.sign(payload, env.jwtSecret, {
     expiresIn: lifetimeMs ? Math.floor(lifetimeMs / 1000) : env.jwtExpiresIn,
   } as jwt.SignOptions);
 }
@@ -70,11 +90,17 @@ export function rememberedLifetime(role: string, remember: boolean): number | un
 /**
  * Starts a session and returns its token. Called on sign-in, sign-up and
  * password resets — never anywhere a token could be minted without a row.
+ *
+ * `fullAuth: true` only where the caller has just checked the password AND,
+ * for a two-factor account, a fresh authenticator code (sign-in, sign-up,
+ * founder setup). Such a session satisfies assertRecentAuth for
+ * REAUTH_WINDOW_MS. Every other session (password change, reset, renewal)
+ * must step up with POST /auth/reauth before a sensitive change.
  */
 export async function issueSession(
   user: { id: string; role: string },
   req?: Pick<Request, 'ip' | 'headers'>,
-  options: { remember?: boolean } = {},
+  options: { remember?: boolean; fullAuth?: boolean } = {},
 ): Promise<string> {
   const lifetime = rememberedLifetime(user.role, !!options.remember) ?? sessionLifetimeMs();
   const session = await prisma.session.create({
@@ -85,18 +111,26 @@ export async function issueSession(
       expiresAt: new Date(Date.now() + lifetime),
     },
   });
-  return signToken(user.id, user.role as Role, session.id, lifetime);
+  return signToken(user.id, user.role as Role, session.id, lifetime, options.fullAuth ? session.createdAt.getTime() : undefined);
 }
 
 /**
  * True when a session token predates the account's last password change.
  *
- * `iat` is whole seconds, so the change time is floored to match: a token
- * issued in the same second as the change (the new session handed back by a
- * reset) stays valid.
+ * Tokens signed by this version carry `iatMs` (milliseconds), and are judged at
+ * millisecond precision: a token minted before the change, even in the same
+ * second, is stale; the new session handed back by a reset (minted after the
+ * change) is not. Older tokens only have jsonwebtoken's whole-second `iat`, so
+ * the change time is floored to match and a token from the same second as the
+ * change survives this check. That gap is closed elsewhere: every password
+ * change and reset also revokes all of the account's existing Session rows
+ * (services/passwordReset.ts), and a revoked session fails before this runs.
  */
-export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | null): boolean {
+export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | null, iatMs?: number): boolean {
   if (!passwordChangedAt) return false;
+  if (typeof iatMs === 'number' && Number.isFinite(iatMs)) {
+    return iatMs < passwordChangedAt.getTime();
+  }
   if (typeof iat !== 'number') return true;
   return iat < Math.floor(passwordChangedAt.getTime() / 1000);
 }
@@ -104,7 +138,8 @@ export function isTokenStale(iat: number | undefined, passwordChangedAt: Date | 
 /** `lastSeenAt` is written at most this often, so reads stay cheap. */
 const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 
-async function resolveUser(token: string): Promise<AuthUser | null> {
+/** Verifies a bearer token against the live session, account and password records. Shared with the realtime handshake. */
+export async function resolveUser(token: string): Promise<AuthUser | null> {
   let payload: TokenPayload;
   try {
     payload = jwt.verify(token, env.jwtSecret) as TokenPayload;
@@ -143,7 +178,7 @@ async function resolveUser(token: string): Promise<AuthUser | null> {
   if (!session || session.userId !== payload.sub) return null;
   if (session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
   const user = session.user;
-  if (isTokenStale(payload.iat, user.passwordChangedAt)) return null;
+  if (isTokenStale(payload.iat, user.passwordChangedAt, payload.iatMs)) return null;
 
   if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
     void prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
@@ -166,6 +201,7 @@ async function resolveUser(token: string): Promise<AuthUser | null> {
     permissions,
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
+    authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
   };
 }
 
@@ -259,4 +295,183 @@ export function assertPermission(req: Request, permission: string): void {
 
 export function can(req: Request, permission: string): boolean {
   return !!req.auth && hasPermission(req.auth.permissions, permission);
+}
+
+/* --------------------------- Recent re-authentication --------------------------- */
+
+/**
+ * Sensitive changes (roles, permissions, team membership, password links,
+ * resetting someone's two-factor, suspending a team account) need proof that
+ * the person at the keyboard signed in recently (audit L-3). Either:
+ *  - this session was opened by a full sign-in (password, plus the
+ *    authenticator code when two-factor is on) within REAUTH_WINDOW_MS —
+ *    marked by the signed `authAt` claim, which only the sign-in, sign-up and
+ *    founder-setup routes set. A session from a password change, a reset or
+ *    a renewal is new but carries no such claim, so it does not count
+ *    (round-2 finding: changing the password with only the password must not
+ *    stand in for the authenticator code), or
+ *  - the request carries an `X-Reauth` step-up token from POST /auth/reauth
+ *    (password, plus a fresh authenticator code when two-factor is on),
+ *    bound to this account and this session, valid for REAUTH_WINDOW_MS.
+ * The step-up token is signed with a key derived for this purpose only, so it
+ * can never be used as a session token, and a session token is never accepted
+ * as a step-up token.
+ */
+export const REAUTH_WINDOW_MS = 10 * 60 * 1000;
+
+const reauthKey = () => createHash('sha256').update(`${env.jwtSecret}:reauth`).digest('hex');
+
+interface ReauthPayload {
+  sub: string;
+  sid: string;
+  typ: 'reauth';
+}
+
+export function signReauthToken(userId: string, sessionId: string): { token: string; expiresAt: Date } {
+  const token = jwt.sign({ sub: userId, sid: sessionId, typ: 'reauth' } satisfies ReauthPayload, reauthKey(), {
+    expiresIn: Math.floor(REAUTH_WINDOW_MS / 1000),
+    algorithm: 'HS256',
+  });
+  return { token, expiresAt: new Date(Date.now() + REAUTH_WINDOW_MS) };
+}
+
+function validReauthHeader(req: Request): boolean {
+  const raw = req.headers['x-reauth'];
+  const token = Array.isArray(raw) ? raw[0] : raw;
+  if (!token || !req.auth) return false;
+  try {
+    const payload = jwt.verify(token, reauthKey(), { algorithms: ['HS256'] }) as Partial<ReauthPayload>;
+    return payload.typ === 'reauth' && payload.sub === req.auth.id && payload.sid === req.auth.sessionId;
+  } catch {
+    return false;
+  }
+}
+
+/** Throws `reauth_required` (403) unless the viewer re-authenticated recently. */
+export async function assertRecentAuth(req: Request): Promise<void> {
+  if (!req.auth) throw ApiError.unauthorized();
+  if (validReauthHeader(req)) return;
+  const authAt = req.auth.authAt;
+  if (authAt !== null && authAt <= Date.now() + 60_000 && Date.now() - authAt <= REAUTH_WINDOW_MS) {
+    // The claim is stamped from the session row's creation time; the row is
+    // re-checked too, so a token can only count for the session it names.
+    const session = await prisma.session.findUnique({ where: { id: req.auth.sessionId }, select: { createdAt: true } });
+    if (session && session.createdAt.getTime() === authAt) return;
+  }
+  throw new ApiError(
+    403,
+    'For your security, confirm it is you: sign in again (or confirm your password and authenticator code) and repeat this within 10 minutes.',
+    'reauth_required',
+  );
+}
+
+/** Route middleware form of assertRecentAuth. */
+export function requireRecentAuth(req: Request, _res: Response, next: NextFunction) {
+  assertRecentAuth(req).then(() => next(), next);
+}
+
+/* ------------------------- Acting on another account ------------------------- */
+
+type TargetAccount = {
+  id: string;
+  role: string;
+  adminRole?: { permissions: string } | null;
+  extraRoles?: { role: { permissions: string } }[];
+};
+
+/** The control-centre permissions an account holds (owner: `*`). */
+export function permissionsOf(target: TargetAccount): string[] {
+  if (target.role === 'ADMIN') return ['*'];
+  if (target.role !== 'STAFF') return [];
+  const lists = [target.adminRole?.permissions, ...(target.extraRoles ?? []).map((item) => item.role.permissions)].filter((item): item is string => !!item);
+  return [...new Set(lists.flatMap((item) => parseList(item)))];
+}
+
+/**
+ * Hierarchy rule for team actions on another account (audit item 5):
+ *  - nobody acts on their own account through these routes;
+ *  - only the owner (ADMIN) acts on an ADMIN account;
+ *  - a STAFF member may act on another STAFF account only when they strictly
+ *    out-rank it: every permission the target holds is covered by the actor's,
+ *    and the actor holds something the target does not. Equal or greater
+ *    permissions are refused.
+ * Members and organisers (no control-centre permissions) can be acted on by
+ * anyone who has the route's own permission.
+ */
+export function assertCanActOn(req: Request, target: TargetAccount): void {
+  const viewer = req.auth;
+  if (!viewer) throw ApiError.unauthorized();
+  if (target.id === viewer.id) throw ApiError.forbidden('You cannot do this to your own account.');
+  if (viewer.role === 'ADMIN') return;
+  if (target.role === 'ADMIN') throw ApiError.forbidden('Only the owner can do this to the owner account.');
+  const theirs = permissionsOf(target);
+  if (theirs.length === 0) return;
+  const covered = theirs.every((permission) => hasPermission(viewer.permissions, permission));
+  const more = viewer.permissions.some((permission) => !hasPermission(theirs, permission));
+  if (!covered || !more) throw ApiError.forbidden('You cannot do this to a team member whose access is equal to or greater than yours.');
+}
+
+/**
+ * Maker-checker for money (audit L-9): nobody on the team confirms, records a
+ * payment on, refunds or verifies money on their own booking, registration or
+ * donation. Another member of the team has to. Same answer as the receipt
+ * self-approval refusal.
+ */
+export function assertNotOwnMoney(req: Request, ownerUserId: string | null | undefined, message = 'You cannot verify a payment on your own booking. Ask another member of the team.'): void {
+  if (!req.auth) throw ApiError.unauthorized();
+  if (ownerUserId && ownerUserId === req.auth.id) throw ApiError.forbidden(message);
+}
+
+/** Refuses a change that would leave no active, real owner account. Pass `db` to check inside a transaction. */
+export async function assertNotLastAdmin(targetId: string, db: Prisma.TransactionClient = prisma): Promise<void> {
+  const others = await db.user.count({ where: { role: 'ADMIN', status: 'ACTIVE', isDemo: false, id: { not: targetId } } });
+  if (others === 0) throw ApiError.unprocessable('This is the last owner account. Add another owner before changing it.', 'last_admin');
+}
+
+/** The PlatformSetting row every change to a team account's status or role locks first. */
+const ACCOUNT_LOCK_KEY = 'lock.team-accounts';
+
+/**
+ * Runs a change to another account's status or role so that it can never
+ * leave the platform without an active, real owner, even when two owners act
+ * on each other at the same moment (audit item 5, last-owner race).
+ *
+ * How: one transaction that first writes a shared lock row. On PostgreSQL the
+ * row lock queues concurrent changes behind each other, and each statement
+ * after it reads committed data, so the second change sees the first one's
+ * result; on SQLite the first write takes the database's single writer lock,
+ * with the same effect. Only then is the target re-read and the check made, so
+ * the check and the update are atomic. A losing transaction that hits a
+ * database-level conflict is retried, and then fails the check cleanly.
+ *
+ *  - `owner: 'protect'` (suspending or demoting someone who may be an owner):
+ *    refused with 422 last_admin if the target is an active real owner and no
+ *    other one exists.
+ *  - `owner: 'refuse'` (routes that never act on the owner): refused with 403
+ *    if the target is an owner by the time the lock is held.
+ */
+export async function changeAccountKeepingAnOwner<T>(
+  targetId: string,
+  owner: 'protect' | 'refuse',
+  apply: (tx: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  // Make sure the lock row exists (outside the transaction: two first-ever
+  // creations racing each other is harmless, the loser's insert just fails).
+  await prisma.platformSetting
+    .upsert({ where: { key: ACCOUNT_LOCK_KEY }, create: { key: ACCOUNT_LOCK_KEY, value: '0' }, update: {} })
+    .catch(() => undefined);
+  return retryOnConflict(() =>
+    prisma.$transaction(
+      async (tx) => {
+        await tx.platformSetting.update({ where: { key: ACCOUNT_LOCK_KEY }, data: { value: String(Date.now()) } });
+        const target = await tx.user.findUniqueOrThrow({ where: { id: targetId }, select: { id: true, role: true, status: true, isDemo: true } });
+        if (target.role === 'ADMIN') {
+          if (owner === 'refuse') throw ApiError.forbidden('The owner account cannot be changed here.');
+          if (target.status === 'ACTIVE' && !target.isDemo) await assertNotLastAdmin(target.id, tx);
+        }
+        return apply(tx);
+      },
+      { maxWait: 10_000, timeout: 20_000 },
+    ),
+  );
 }

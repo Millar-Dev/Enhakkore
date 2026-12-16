@@ -79,6 +79,34 @@ test('401 on an authorised call clears the token once and reports it', async () 
   assert.equal(ended, 1);
 });
 
+test('a late 401 for a token that has since been replaced leaves the newer session alone', async () => {
+  // The request goes out with the first member's token; before it answers, the phone signs out
+  // and another member signs in. The late 401 is about the old session only.
+  const tokens = memoryTokens('old-token');
+  let ended = 0;
+  const impl = (async () => {
+    tokens.set('new-token');
+    return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'Sign in' } }), { status: 401 });
+  }) as unknown as typeof fetch;
+  const client = createClient({ baseUrl: 'https://x.test', tokens, fetchImpl: impl, onSessionEnded: () => { ended++; } });
+  await assert.rejects(client.get('/auth/session'), (e: unknown) => e instanceof ApiError && e.status === 401);
+  assert.equal(tokens.peek(), 'new-token');
+  assert.equal(ended, 0);
+});
+
+test('a late 401 after signing out does not report a second session ending', async () => {
+  const tokens = memoryTokens('old-token');
+  let ended = 0;
+  const impl = (async () => {
+    tokens.set(null);
+    return new Response(JSON.stringify({ error: { code: 'unauthorized', message: 'Sign in' } }), { status: 401 });
+  }) as unknown as typeof fetch;
+  const client = createClient({ baseUrl: 'https://x.test', tokens, fetchImpl: impl, onSessionEnded: () => { ended++; } });
+  await assert.rejects(client.get('/me/notifications'));
+  assert.equal(tokens.peek(), null);
+  assert.equal(ended, 0);
+});
+
 test('network failures become status 0 with an offline code', async () => {
   const { impl } = fakeFetch(() => new TypeError('Network request failed'));
   const client = createClient({ baseUrl: 'https://x.test', tokens: memoryTokens(), fetchImpl: impl });

@@ -54,6 +54,14 @@ jobs:
         working-directory: apps/native
         run: npm ci
 
+      # The app's own checks come first, so a build that breaks sign-in or the
+      # screen guards never reaches a tester's phone.
+      - name: Check the app (typecheck and tests)
+        working-directory: apps/native
+        run: |
+          npm run typecheck
+          npx jest --ci --forceExit
+
       # Phone notifications need the owner's Firebase file (google-services.json),
       # saved as the repository secret GOOGLE_SERVICES_JSON. Without it the app
       # is built exactly the same, just without push.
@@ -69,6 +77,10 @@ jobs:
           else
             echo "No GOOGLE_SERVICES_JSON secret: building without notifications."
           fi
+
+      # Settings shows this line ("build 58 (dd0a9bb)"), so a tester can tell which preview is installed.
+      - name: Name the build
+        run: echo "APP_BUILD=${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
 
       - name: Generate the Android project
         working-directory: apps/native

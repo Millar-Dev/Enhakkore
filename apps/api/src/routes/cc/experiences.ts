@@ -4,7 +4,9 @@ import { ENTRY_STATUSES, SESSION_STATUSES, localToUtc } from '@enhakkore/shared'
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission } from '../../middleware/auth';
+import { recheckSubjectChatLive } from '../../realtime/socket';
 import { audit } from '../../services/audit';
+import { declineMember, removeMember } from '../../services/communityMembership';
 import { notify, notifyMany } from '../../services/notifications';
 import { engagementTotals } from '../../services/popularity';
 import { whatsappConfigured } from '../../services/whatsapp';
@@ -164,6 +166,8 @@ ccExperiencesRouter.patch(
         body: before.teamName ? `Team ${before.teamName}` : `Reference ${before.reference}`,
         link: `/experiences/gaming/${before.tournament.slug}`,
       });
+      // Disqualified or withdrawn by staff: the team leaves the tournament's live chat now.
+      await recheckSubjectChatLive('TOURNAMENT', before.tournamentId, [before.captainId, ...before.members.map((member) => member.userId)]);
     }
     await audit(req, { action: 'update', entityType: 'tournaments', entityId: before.tournamentId, summary: `Entry ${before.reference} → ${entry.status}`, before: { status: before.status }, after: { status: entry.status } });
     res.json(entry);
@@ -242,9 +246,11 @@ ccExperiencesRouter.post(
     const input = z.object({ role: z.enum(['MEMBER', 'MODERATOR', 'REMOVE', 'APPROVE', 'DECLINE']) }).parse(req.body);
     if (input.role === 'APPROVE' || input.role === 'DECLINE') {
       const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
-      const status = input.role === 'APPROVE' ? 'ACTIVE' : 'DECLINED';
-      const changed = await prisma.communityMember.updateMany({ where: { communityId: community.id, userId: req.params.userId, status: { not: status } }, data: { status } });
-      if (changed.count) {
+      // Declining an ACTIVE member works like a removal: role cleared, off the chat and its live channel, out of sub-groups.
+      const changed = input.role === 'APPROVE'
+        ? (await prisma.communityMember.updateMany({ where: { communityId: community.id, userId: req.params.userId, status: { not: 'ACTIVE' } }, data: { status: 'ACTIVE' } })).count > 0
+        : await declineMember(community, req.params.userId);
+      if (changed) {
         await notify({
           userId: req.params.userId,
           type: 'ENQUIRY_UPDATE',
@@ -254,7 +260,9 @@ ccExperiencesRouter.post(
         });
       }
     } else if (input.role === 'REMOVE') {
-      await prisma.communityMember.deleteMany({ where: { communityId: req.params.id, userId: req.params.userId } });
+      // Kept as REMOVED (so they cannot rejoin by themselves) and taken off the chat at once.
+      const community = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
+      await removeMember(community, req.params.userId);
     } else {
       await prisma.communityMember.updateMany({ where: { communityId: req.params.id, userId: req.params.userId }, data: { role: input.role } });
     }

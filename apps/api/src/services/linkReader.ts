@@ -1,6 +1,6 @@
 import dns from 'node:dns/promises';
-import net from 'node:net';
 import { coordsFromMapsLink } from './osm';
+import { assertHttpUrl, isPrivateIp, safeFetch } from '../lib/urlGuard';
 
 /**
  * Reads a link the team pastes when adding a place, and suggests details to
@@ -50,28 +50,32 @@ const empty = (kind: LinkSuggestion['kind']): LinkSuggestion => ({ kind, name: n
 
 export const socialLabel = (url: URL) => SOCIAL.find(([re]) => re.test(url.hostname))?.[1] ?? null;
 
-/** Only public internet addresses — never this server, the private network or cloud metadata. */
-function privateAddress(ip: string) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number) as [number, number];
-    return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v6 = ip.toLowerCase();
-  return v6 === '::1' || v6 === '::' || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('fe80') || v6.startsWith('::ffff:127.') || v6.startsWith('::ffff:10.') || v6.startsWith('::ffff:192.168.');
-}
-
+/**
+ * Friendly pre-check before a link is read: web scheme, normal port, and the
+ * name must resolve only to public addresses. The authoritative block happens
+ * at connect time inside `safeFetch` (see ../lib/urlGuard), which re-resolves
+ * and re-validates the exact address the socket uses, so a name that passes
+ * this check and then rebinds to a private address is still refused.
+ */
 async function assertPublic(url: URL) {
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Only web links (http or https) can be read.');
-  if (url.port && !['80', '443'].includes(url.port)) throw new Error('That link uses an unusual port and cannot be read.');
+  assertHttpUrl(url);
   const records = await dns.lookup(url.hostname, { all: true }).catch(() => []);
   if (records.length === 0) throw new Error('That website could not be found.');
-  if (records.some((r) => privateAddress(r.address))) throw new Error('That address cannot be read.');
+  if (records.some((r) => isPrivateIp(r.address))) throw new Error('That address cannot be read.');
 }
 
 type Fetcher = typeof fetch;
-let http: Fetcher = (...args) => fetch(...args);
+const guardedFetch: Fetcher = ((input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) =>
+  safeFetch(input as string | URL, {
+    method: init?.method,
+    headers: init?.headers as Record<string, string> | undefined,
+    redirect: init?.redirect === 'manual' ? 'manual' : 'manual',
+    maxBytes: 2_000_000,
+    signal: init?.signal ?? undefined,
+  })) as unknown as Fetcher;
+let http: Fetcher = guardedFetch;
 export function setLinkFetch(next: Fetcher | null) {
-  http = next ?? ((...args) => fetch(...args));
+  http = next ?? guardedFetch;
 }
 let checkHost = assertPublic;
 /** Tests use a stand-in website, so the address check is relaxed there. */

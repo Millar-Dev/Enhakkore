@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { cleanupNearby, NEARBY_DEFAULTS } from '../src/services/nearby';
+import { snapToCell } from '../src/services/locationPrivacy';
 import { pushTestOutbox } from '../src/services/push';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
@@ -10,8 +11,10 @@ let admin: string;
 const stamp = Date.now().toString(36);
 let counter = 0;
 
-// A spot in Dar es Salaam, and offsets in metres.
-const BASE = { lat: -6.8161, lng: 39.2803 };
+// A spot in Dar es Salaam (the centre of a 500 m Nearby grid cell), and offsets in metres.
+// Positions are snapped to 500 m cells for 16+: offsets under 250 m stay in BASE's cell,
+// 250–750 m land in the next cell, and so on.
+const BASE = snapToCell(-6.8161, 39.2803, 500);
 const at = (northM: number, eastM = 0) => ({ lat: BASE.lat + northM / 111_320, lng: BASE.lng + eastM / (111_320 * Math.cos((BASE.lat * Math.PI) / 180)) });
 
 async function member(prefix: string, opts: { dob?: string; interests?: string[] } = {}) {
@@ -169,15 +172,16 @@ describe('Nearby: discovery', () => {
   test('each side’s radius applies: the smaller one wins', async () => {
     const a = await member('nbs');
     const b = await member('nbt');
-    await turnOn(a, { radiusM: 1000 });
+    await turnOn(a, { radiusM: 2000 });
     await turnOn(b, { radiusM: 250 });
     await move(a, at(0));
-    const r = await move(b, at(400));
+    // Two cells away (cell centres 1 km apart, plus the pair's offset of up to ±250 m).
+    const r = await move(b, at(1000));
     assert.equal(r.matches.length, 0);
-    await api.request('PUT', '/nearby/settings', { token: b.token, body: { radiusM: 500 } });
-    const r2 = await move(b, at(410));
+    await api.request('PUT', '/nearby/settings', { token: b.token, body: { radiusM: 2000 } });
+    const r2 = await move(b, at(1010));
     assert.equal(r2.matches.length, 1);
-    assert.equal(r2.matches[0]!.band, 'LT500');
+    assert.ok(['LT1000', 'LT2000'].includes(r2.matches[0]!.band), r2.matches[0]!.band);
   });
 
   test('blocking hides both members from each other at once and stops alerts', async () => {
@@ -214,6 +218,10 @@ describe('Nearby: discovery', () => {
     assert.equal((await move(b, at(30))).stored, false);
     assert.deepEqual(await list(a), []);
     await api.request('PUT', '/nearby/settings', { token: b.token, body: { invisible: false } });
+    // A pair that separated rests before it can match again (anti-probing); simulate the wait.
+    assert.equal((await move(b, at(30))).matches.length, 0, 'no immediate re-match after a close');
+    await prisma.nearbyMatch.updateMany({ data: { leftAt: new Date(Date.now() - 16 * 60_000) } });
+    await prisma.nearbyLocation.updateMany({ where: { userId: b.id }, data: { updatedAt: new Date(Date.now() - 60_000) } });
     assert.equal((await move(b, at(30))).matches.length, 1);
     const gone = await api.request('DELETE', '/nearby', { token: b.token });
     assert.equal(gone.status, 200);
@@ -252,18 +260,22 @@ describe('Nearby: alerts', () => {
     await move(b, at(60));
     await move(a, at(5));
     assert.equal(await nearbyNotes(a.id), 1, 'still near: no new alert');
-    // Small drift past the radius stays "near" (hysteresis): no flapping.
-    await move(b, at(290));
+    // Small drift inside the same grid cell changes nothing: no flapping.
+    await move(b, at(200));
     assert.equal((await list(a)).length, 1);
-    // Leave, then come back within 30 minutes: listed again, but no new notification.
+    // Leave, then come straight back: the pair rests first (no instant re-match to probe with).
     await move(b, at(3000));
     assert.deepEqual(await list(a), []);
+    await move(b, at(40));
+    assert.deepEqual(await list(a), [], 'no re-match while the pair rests');
+    // After the rest (15 min) but within the 30-minute alert cooldown: listed again, but no new notification.
+    await prisma.nearbyMatch.updateMany({ data: { leftAt: new Date(Date.now() - 16 * 60_000) } });
     await move(b, at(40));
     assert.equal((await list(a)).length, 1);
     assert.equal(await nearbyNotes(a.id), 1);
     // Leave and return after the cooldown: one new alert (notifications are grouped per 10 minutes, so clear the old one's key).
     await move(b, at(3000));
-    await prisma.nearbyMatch.updateMany({ data: { lastNotifiedAt: new Date(Date.now() - 31 * 60_000) } });
+    await prisma.nearbyMatch.updateMany({ data: { lastNotifiedAt: new Date(Date.now() - 31 * 60_000), leftAt: new Date(Date.now() - 16 * 60_000) } });
     await prisma.notification.updateMany({ where: { userId: { in: [a.id, b.id] }, type: 'NEARBY' }, data: { dedupeKey: null } });
     await move(b, at(40));
     assert.equal(await nearbyNotes(a.id), 2);

@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
@@ -18,7 +19,8 @@ import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf } from '../services/ageSafety';
+import { locationShown } from '../services/social';
+import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -381,9 +383,20 @@ communityRouter.post(
       throw ApiError.unprocessable(booking.status === 'CONFIRMED' ? 'Your booking is confirmed — contact Enhakkore on WhatsApp to cancel, under the cancellation policy.' : 'This application is already closed.');
     }
     await prisma.$transaction(async (tx) => {
-      await tx.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' } });
-      const seatsBooked = Math.max(0, booking.departure.seatsBooked - booking.travellers);
-      await tx.tripDate.update({ where: { id: booking.tripDateId }, data: { seatsBooked, status: booking.departure.status === 'CLOSED' ? 'CLOSED' : departureStatus(seatsBooked, booking.departure.capacity) } });
+      // Conditional on the status at the moment of writing: a confirmation
+      // (or a second withdrawal) that lands first wins, and the seats are
+      // given back once, by an atomic decrement rather than a stale total.
+      const moved = await tx.booking.updateMany({
+        where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT'] } },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' },
+      });
+      if (moved.count === 0) throw new ApiError(409, 'This application changed meanwhile (it may have just been confirmed). Refresh to see it.', 'already_decided');
+      const freed = await tx.tripDate.updateMany({ where: { id: booking.tripDateId, seatsBooked: { gte: booking.travellers } }, data: { seatsBooked: { decrement: booking.travellers } } });
+      if (freed.count === 0) await tx.tripDate.update({ where: { id: booking.tripDateId }, data: { seatsBooked: 0 } });
+      const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId } });
+      if (departure.status !== 'CLOSED') {
+        await tx.tripDate.update({ where: { id: departure.id }, data: { status: departureStatus(departure.seatsBooked, departure.capacity) } });
+      }
     });
     res.json({ ok: true });
   }),
@@ -393,7 +406,7 @@ communityRouter.post(
 
 const registerSchema = z.object({
   ticketId: z.string().min(5),
-  quantity: z.number().int().min(1).max(20),
+  quantity: z.number().int().min(1).max(MAX_TICKETS_PER_ORDER),
   name: z.string().trim().min(2, 'Tell us your name.').max(100),
   phone,
   email: z.string().trim().toLowerCase().email().optional().or(z.literal('')),
@@ -417,8 +430,41 @@ communityRouter.post(
     if ((event.endsAt ?? event.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('This event has already taken place.');
     const ticket = event.tickets.find((item) => item.id === input.ticketId && item.active);
     if (!ticket) throw ApiError.badRequest('Choose a ticket.');
+    // One canonical phone and email, so reformatting a number is not a new person.
+    const phoneKey = normalizePhone(input.phone);
+    const emailKey = normalizeEmail(input.email);
+    // Paid tickets need an account (audit M-13): a held paid ticket is
+    // inventory, and a signed-out guest could hold a whole ticket type unpaid
+    // by changing phone numbers. Free tickets stay open to guests.
+    if (ticket.price > 0 && !req.auth) {
+      throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
+    }
 
     const registration = await prisma.$transaction(async (tx) => {
+      // Lock the event row first, so registrations for one event run one at a
+      // time and the event-wide capacity check below cannot be raced.
+      await tx.event.update({ where: { id: event.id }, data: { updatedAt: new Date() } });
+      // Unpaid holds older than EVENT_HOLD_MINUTES give their tickets back first,
+      // so they count neither against the limits nor as someone's open hold.
+      await releaseExpiredHolds(event.id, tx);
+      // A paid ticket is held unpaid until the team checks the money. One
+      // unpaid hold per person (account, phone or email, compared in canonical
+      // form) per event, so nobody can sit on the whole event without paying.
+      if (ticket.price > 0) {
+        const open = await tx.eventRegistration.findMany({
+          where: liveHoldWhere(event.id),
+          select: { reference: true, userId: true, phone: true, email: true },
+        });
+        const holding = open.find(
+          (row) =>
+            (req.auth && row.userId === req.auth.id) ||
+            normalizePhone(row.phone) === phoneKey ||
+            (emailKey !== null && normalizeEmail(row.email) === emailKey),
+        );
+        if (holding) {
+          throw ApiError.conflict(`You already have tickets waiting for payment (${holding.reference}). Pay for those, or ask us to change them.`, 'pending_hold');
+        }
+      }
       if (ticket.capacity !== null) {
         const claimed = await tx.eventTicket.updateMany({
           where: { id: ticket.id, sold: { lte: ticket.capacity - input.quantity } },
@@ -439,8 +485,8 @@ communityRouter.post(
           ticketId: ticket.id,
           userId: req.auth?.id ?? null,
           name: input.name,
-          phone: input.phone,
-          email: input.email || null,
+          phone: phoneKey,
+          email: emailKey,
           quantity: input.quantity,
           amountDue: ticket.price * input.quantity,
           currency: ticket.currency,
@@ -484,6 +530,9 @@ communityRouter.post(
       throw ApiError.unprocessable('This activity has already happened.');
     }
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
+    // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
+    // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
+    await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'));
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -544,9 +593,12 @@ communityRouter.get(
   route(async (req, res) => {
     const rows = await prisma.activity.findMany({
       where: { organiserUserId: req.auth!.id },
-      include: { participants: { include: { user: { select: { id: true, name: true, avatarUrl: true, city: true, country: true } } }, orderBy: { createdAt: 'asc' } } },
+      include: { participants: { include: { user: { select: { id: true, name: true, avatarUrl: true, city: true, country: true, dateOfBirth: true, profileFields: true } } }, orderBy: { createdAt: 'asc' } } },
       orderBy: { startsAt: 'desc' },
     });
+    // Age safety: in a single-category activity the organiser sees only their own category; in an
+    // approved mixed-age one everyone they are responsible for. The city follows the member's choice.
+    const filters = new Map(await Promise.all(rows.map(async (row) => [row.id, await rosterFilter(req.auth!.id, await activityIsMixedAge(row))] as const)));
     const checkedIn = await prisma.pass.groupBy({ by: ['listingId'], where: { listingType: 'ACTIVITY', listingId: { in: rows.map((row) => row.id) }, status: 'CHECKED_IN' }, _count: { _all: true } });
     const attendance = new Map(checkedIn.map((row) => [row.listingId, row._count._all]));
     res.json(
@@ -555,7 +607,9 @@ communityRouter.get(
         verification: row.verification, chatEnabled: row.chatEnabled, checkedIn: attendance.get(row.id) ?? 0,
         // The team's note is shown to the organiser when it asks for changes.
         reviewNotes: row.status === 'CHANGES_REQUESTED' || row.status === 'REJECTED' ? row.reviewNotes : null,
-        participants: row.participants.map((p) => ({ ...p, user: { ...p.user, country: undefined } })),
+        participants: row.participants
+          .filter((p) => filters.get(row.id)!(p.user))
+          .map((p) => ({ ...p, user: { id: p.user.id, name: p.user.name, avatarUrl: p.user.avatarUrl, city: locationShown(p.user) ? p.user.city : null } })),
       })),
     );
   }),
@@ -568,6 +622,7 @@ communityRouter.post(
     const { status } = z.object({ status: z.enum(['APPROVED', 'DECLINED', 'WAITLIST']) }).parse(req.body);
     const participant = await prisma.activityParticipant.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!participant || participant.activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
+    if (status === 'APPROVED' && !(await spaceAdmits(await activitySpaceHost(participant.activity), participant.userId))) throw ApiError.notFound();
     const result = await decideParticipant(participant.id, status);
     if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', participant.activityId, participant.userId).catch(() => null);
     else await leaveSubjectChat('ACTIVITY', participant.activityId, participant.userId);
@@ -651,6 +706,15 @@ export function memberCard(user: CardUser, audience: 'MEMBERS' | 'PUBLIC' | 'SEL
 
 const MEMBER_FIELDS = { id: true, name: true, username: true, coverImage: true, profileFields: true, avatarUrl: true, country: true, city: true, headline: true, bio: true, interests: true, activityPrefs: true, createdAt: true } as const;
 
+/**
+ * Age safety for profiles opened directly (by id or username), following the
+ * age policy (docs/nearby/AGE_SAFETY_POLICY.md):
+ *  - an under-16's profile only to the member themselves or another under-16;
+ *  - an under-16 viewer only sees other under-16s' profiles;
+ *  - a profile without a valid date of birth is excluded from discovery, so it
+ *    is only returned to the member themselves and to the team.
+ * Everyone else gets the same 404 as for a profile that does not exist.
+ */
 communityRouter.get(
   '/members',
   requireAuth,
@@ -673,7 +737,11 @@ communityRouter.get(
     if (interest) and.push({ OR: [{ interests: textContains(interest) }, { activityPrefs: textContains(interest) }] });
     const q = typeof req.query.q === 'string' && req.query.q.trim() ? req.query.q.trim() : null;
     if (q) and.push({ OR: [{ name: textContains(q) }, { username: textContains(q.replace(/^@/, '').toLowerCase()) }, { headline: textContains(q) }] });
-    const rows = await prisma.user.findMany({ where: { AND: and }, select: MEMBER_FIELDS, orderBy: { lastLoginAt: 'desc' }, take: 60 });
+    // A city or country filter never matches members who made their location private (M-9):
+    // otherwise the filter itself would reveal where they are.
+    const placeFilter = !!(country || city);
+    const found = await prisma.user.findMany({ where: { AND: and }, select: MEMBER_FIELDS, orderBy: { lastLoginAt: 'desc' }, take: placeFilter ? 200 : 60 });
+    const rows = placeFilter ? found.filter((row) => (fieldVisibility(row).location ?? 'MEMBERS') !== 'PRIVATE').slice(0, 60) : found;
     const connections = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }] },
     });
@@ -697,9 +765,9 @@ communityRouter.get(
     if (hidden.includes(req.params.id)) throw ApiError.notFound('That member is not available.');
     const user = await prisma.user.findFirst({
       where: { id: req.params.id, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: req.auth!.id }] },
-      select: MEMBER_FIELDS,
+      select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user) throw ApiError.notFound('That member is not available.');
+    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That member is not available.');
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
@@ -784,7 +852,7 @@ communityRouter.post(
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound();
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     const updated = await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     if (accept) await notify({ userId: connection.requesterId, type: 'ANNOUNCEMENT', title: 'Connection accepted', body: `${req.auth!.name} accepted your request.`, link: `/connect/members/${req.auth!.id}` });
     res.json({ id: updated.id, status: updated.status });
@@ -1086,7 +1154,10 @@ communityRouter.post(
     for (const user of recipients) {
       await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
-    const found = new Set(users.map((u) => u.username));
+    // A username the sender may not reach (other age category, or a block) is reported exactly like
+    // one that does not exist, so the reply never reveals someone's age category.
+    const found = new Set(recipients.map((u) => u.username));
+    if (users.some((u) => u.id === req.auth!.id) && me.username) found.add(me.username);
     res.json({ sent: recipients.length, notFound: usernames.filter((u) => !found.has(u)) });
   }),
 );
@@ -1123,7 +1194,7 @@ communityRouter.get(
     const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const rows = await prisma.user.findMany({
-      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, id: { notIn: [req.auth!.id, ...hidden] } },
+      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden] } },
       select: { username: true, name: true, avatarUrl: true },
       take: 8,
       orderBy: { username: 'asc' },
@@ -1150,9 +1221,10 @@ profilePublic.get(
   route(async (req, res) => {
     const user = await prisma.user.findFirst({
       where: { username: req.params.username.toLowerCase(), status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' } },
-      select: MEMBER_FIELDS,
+      select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user) throw ApiError.notFound('That profile is not available.');
+    // Age safety: under-16 profiles are never shown to signed-out visitors or 16+ members (same 404).
+    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That profile is not available.');
     const card = memberCard(user, 'PUBLIC');
     // Signed-in members get the id so they can follow, add or message; visitors do not.
     res.json({ ...card, id: req.auth ? user.id : undefined });

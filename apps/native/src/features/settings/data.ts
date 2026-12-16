@@ -11,6 +11,11 @@ export function deviceKind(agent: string | null): 'app' | 'iphone' | 'android' |
   return 'browser';
 }
 
+/** "Enhakkore 0.1.0 · build 58 (dd0a9bb)": the version, and the preview build when there is one, so a tester can say which build they have. */
+export function versionLabel(tr: (key: string, values: Record<string, string>) => string, version: string, build: string | null): string {
+  return build ? tr('settings.versionBuild', { version, build }) : tr('settings.version', { version });
+}
+
 /** The Policy Centre, grouped as on the website (Platform, Experiences, Travel…). */
 export function legalGroups(): { group: string; pages: { key: string; title: string }[] }[] {
   const out: { group: string; pages: { key: string; title: string }[] }[] = [];

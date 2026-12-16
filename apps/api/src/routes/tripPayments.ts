@@ -1,16 +1,19 @@
 import { Router } from 'express';
+import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { formatMoney } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
 import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
 import { ledgerIncome } from '../services/ledger';
 import { notify, notifyStaff } from '../services/notifications';
 import { paymentGateway } from '../services/payments';
+import { MAX_MANUAL_PAYMENT } from '../services/payments/policy';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { notifyTeam } from '../services/whatsapp';
 
@@ -253,8 +256,12 @@ tripPaymentsAdmin.get(
 const decisionSchema = z.object({
   action: z.enum(['verify', 'approve', 'reject']),
   note: z.string().trim().max(1000).optional(),
-  /** The amount that actually arrived, if different from what was reported. */
-  amount: z.number().int().positive().max(1e12).optional(),
+  /**
+   * The amount that actually arrived (minor units), if different from what was
+   * reported. Bounded below (MAX_MANUAL_PAYMENT, and what is still due) before
+   * anything is written.
+   */
+  amount: z.number().int().positive().optional(),
   method: z.enum(['MOBILE_MONEY', 'BANK_TRANSFER', 'CASH', 'CARD', 'OTHER']).default('MOBILE_MONEY'),
 });
 
@@ -275,24 +282,81 @@ tripPaymentsAdmin.post(
     if (!receipt) throw ApiError.notFound('Receipt not found.');
     if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status)) throw ApiError.unprocessable(`This receipt was already ${receipt.status.toLowerCase()}.`);
     if (input.action === 'reject' && !input.note) throw ApiError.badRequest('Give a reason — the traveller sees it.');
+    // Maker-checker: nobody decides on money they paid themselves.
+    if (receipt.userId === req.auth!.id || receipt.booking.userId === req.auth!.id) {
+      throw ApiError.forbidden('You cannot verify a payment on your own booking. Ask another member of the team.');
+    }
     const booking = receipt.booking;
     const link = `/account/applications/${booking.reference}`;
+    const OPEN_RECEIPT = { in: ['SUBMITTED', 'UNDER_VERIFICATION'] };
+    const alreadyDecided = () =>
+      new ApiError(409, 'Someone has already decided this receipt. Refresh to see its current status.', 'already_decided');
+    // Every write below is conditional on the receipt still being open, so a
+    // transaction that loses a database-level race (SQLite's writer lock,
+    // PostgreSQL serialization) is simply retried: by then the winner has
+    // committed and the retry ends in a clean 409, never a 500.
+    const decide = async (work: (tx: Prisma.TransactionClient) => Promise<void>) => {
+      try {
+        await retryOnConflict(() => prisma.$transaction(work, { maxWait: 10_000, timeout: 20_000 }));
+      } catch (error) {
+        if (!isTransactionConflict(error)) throw error;
+        const now = await prisma.paymentReceipt.findUnique({ where: { id: receipt.id }, select: { status: true } });
+        if (now && !['SUBMITTED', 'UNDER_VERIFICATION'].includes(now.status)) throw alreadyDecided();
+        throw new ApiError(409, 'Another decision on this receipt is being saved. Refresh and try again.', 'decision_busy');
+      }
+    };
 
     if (input.action === 'verify') {
-      await prisma.$transaction([
-        prisma.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } }),
-        prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } }),
-      ]);
+      await decide(async (tx) => {
+        const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } });
+        if (moved.count === 0) throw alreadyDecided();
+        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } });
+      });
     } else if (input.action === 'reject') {
-      await prisma.$transaction([
-        prisma.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } }),
-        prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } }),
-      ]);
+      await decide(async (tx) => {
+        const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } });
+        if (moved.count === 0) throw alreadyDecided();
+        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } });
+      });
       await notify({ userId: booking.userId, type: 'PAYMENT_FAILED', title: `Payment not verified · ${booking.trip.title}`, body: input.note!, link });
     } else {
       if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed.');
       const amount = input.amount ?? receipt.amount;
-      await prisma.$transaction(async (tx) => {
+      // The same bounds as a payment recorded by hand: a positive whole number
+      // of minor units, at most MAX_MANUAL_PAYMENT and at most what is still
+      // outstanding. Checked before any write (so no value can overflow a
+      // database column), and the balance again atomically below.
+      const outstanding = booking.totalAmount - booking.amountPaid;
+      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_MANUAL_PAYMENT || amount > Math.max(0, outstanding)) {
+        throw ApiError.unprocessable(
+          outstanding <= 0 ? 'This booking is already paid in full.' : `That is more than is still due on this booking (${formatMoney({ amount: Math.max(0, outstanding), currency: booking.currency })}). Check the amount.`,
+          outstanding <= 0 ? 'already_paid' : 'invalid_amount',
+        );
+      }
+      const receiptTag = `Receipt ${receipt.reference}`;
+      await decide(async (tx) => {
+        // The receipt moves to APPROVED exactly once. A double click or two
+        // staff approving at the same moment: the second finds nothing to
+        // move and records no second payment, ledger line or paid amount.
+        const moved = await tx.paymentReceipt.updateMany({
+          where: { id: receipt.id, status: OPEN_RECEIPT },
+          data: { status: 'APPROVED', amount, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() },
+        });
+        if (moved.count === 0) throw alreadyDecided();
+        // Belt and braces: one manual payment per receipt, ever.
+        const duplicate = await tx.payment.findFirst({ where: { bookingId: booking.id, provider: 'manual', note: { startsWith: receiptTag } } });
+        if (duplicate) throw alreadyDecided();
+        // The booking must still be open at the moment the money is recorded.
+        // ...and never take it past the total (another payment recorded meanwhile).
+        const open = await tx.booking.updateMany({
+          where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] }, totalAmount: booking.totalAmount, amountPaid: { lte: booking.totalAmount - amount } },
+          data: { amountPaid: { increment: amount }, paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() },
+        });
+        if (open.count === 0) {
+          const now = await tx.booking.findUniqueOrThrow({ where: { id: booking.id }, select: { status: true } });
+          if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(now.status)) throw ApiError.unprocessable('This booking is closed.');
+          throw new ApiError(409, 'Another payment was recorded on this booking meanwhile, and this one would pay more than is due. Refresh and check the balance.', 'payment_conflict');
+        }
         const payment = await tx.payment.create({
           data: {
             bookingId: booking.id,
@@ -305,11 +369,9 @@ tripPaymentsAdmin.post(
             simulated: false,
             settledAt: new Date(),
             recordedById: req.auth!.id,
-            note: `Receipt ${receipt.reference}${input.note ? ` · ${input.note}` : ''}`,
+            note: `${receiptTag}${input.note ? ` · ${input.note}` : ''}`,
           },
         });
-        await tx.booking.update({ where: { id: booking.id }, data: { amountPaid: { increment: amount }, paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() } });
-        await tx.paymentReceipt.update({ where: { id: receipt.id }, data: { status: 'APPROVED', amount, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() } });
         await ledgerIncome(tx, {
           amount,
           currency: booking.currency,

@@ -1,32 +1,40 @@
-import { fonts, radius, space, themes, touchTarget, type, type ThemeColors, type ThemeName } from '@enhakkore/design-tokens';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { category, elevation, fonts, layout, motion, radius, space, themes, touchTarget, type, type ThemeColors, type ThemeName } from '@enhakkore/design-tokens';
+import { createContext, useContext, type ReactNode } from 'react';
 
 export interface Theme {
+  /** Always 'dark': the app has one appearance. */
   name: ThemeName;
   colors: ThemeColors;
   space: typeof space;
   radius: typeof radius;
   fonts: typeof fonts;
   type: typeof type;
+  layout: typeof layout;
+  motion: typeof motion;
+  elevation: typeof elevation;
+  category: typeof category;
   touchTarget: number;
 }
 
-export function buildTheme(name: ThemeName): Theme {
-  return { name, colors: themes[name], space, radius, fonts, type, touchTarget };
+/**
+ * Midnight Horizon. Every name gives the same dark theme: `name` is accepted
+ * only so older call sites keep compiling.
+ */
+export function buildTheme(_name?: ThemeName): Theme {
+  return { name: 'dark', colors: themes.dark, space, radius, fonts, type, layout, motion, elevation, category, touchTarget };
 }
 
-const ThemeContext = createContext<Theme>(buildTheme('light'));
+const midnightHorizon = buildTheme();
+const ThemeContext = createContext<Theme>(midnightHorizon);
 
-/** Navy and beige, following the phone's light or dark setting. */
-export function ThemeProvider({ children, override }: { children: ReactNode; override?: ThemeName }) {
-  const scheme = useColorScheme();
-  const name: ThemeName = override ?? (scheme === 'dark' ? 'dark' : 'light');
-  const theme = useMemo(() => buildTheme(name), [name]);
-  return <ThemeContext.Provider value={theme}>{children}</ThemeContext.Provider>;
+/**
+ * Midnight Horizon, dark whatever the phone's light or dark setting.
+ * `override` is kept so existing call sites compile; it changes nothing.
+ */
+export function ThemeProvider({ children }: { children: ReactNode; override?: ThemeName }) {
+  return <ThemeContext.Provider value={midnightHorizon}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): Theme {
   return useContext(ThemeContext);
 }
-

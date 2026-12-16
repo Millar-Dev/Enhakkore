@@ -4,7 +4,11 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { createBooking, releaseBooking } from '../services/bookings';
+import { reverseBookingContributions } from '../services/impactContributions';
 import { paymentGateway } from '../services/payments';
+import { MAX_CONTRIBUTION, refundableThroughGateway } from '../services/payments/policy';
+import { audit } from '../services/audit';
+import { notifyStaff } from '../services/notifications';
 import { toBooking } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 
@@ -26,7 +30,7 @@ const BOOKING_INCLUDE = {
 const createSchema = z.object({
   tripDateId: z.string().min(1, 'Choose a departure date.'),
   travellers: z.number().int().min(1, 'At least one traveller.').max(20),
-  impactAmount: z.number().int().min(0).default(0),
+  impactAmount: z.number().int().min(0).max(MAX_CONTRIBUTION, 'That contribution is larger than we can accept online in one go.').default(0),
   impactProjectId: z.string().optional().nullable(),
   travellerDetails: z
     .array(
@@ -144,7 +148,10 @@ bookingsRouter.get(
 bookingsRouter.post(
   '/:reference/cancel',
   route(async (req, res) => {
-    const booking = await prisma.booking.findUnique({ where: { reference: req.params.reference } });
+    const booking = await prisma.booking.findUnique({
+      where: { reference: req.params.reference },
+      include: { departure: { select: { startDate: true } } },
+    });
     if (!booking) throw ApiError.notFound('We could not find that booking.');
     if (booking.userId !== req.auth!.id && req.auth!.role !== 'ADMIN') {
       throw ApiError.forbidden('You cannot cancel this booking.');
@@ -152,41 +159,99 @@ bookingsRouter.post(
     if (booking.status === 'COMPLETED') {
       throw ApiError.unprocessable('This trip has already taken place.', 'already_completed');
     }
+    if (['CANCELLED', 'REFUNDED', 'DECLINED'].includes(booking.status)) {
+      throw ApiError.conflict('This booking is already cancelled.', 'already_cancelled');
+    }
+    // Confirmed places booked by application are cancelled by the team, under
+    // the trip's cancellation policy (the same rule as /applications/:ref/withdraw).
+    if (booking.channel === 'APPLICATION' && booking.status === 'CONFIRMED') {
+      throw ApiError.unprocessable(
+        'Your booking is confirmed — contact Enhakkore on WhatsApp to cancel, under the cancellation policy.',
+        'contact_team_to_cancel',
+      );
+    }
+    if (booking.departure.startDate.getTime() < Date.now()) {
+      throw ApiError.unprocessable('This departure has already left, so the booking can no longer be cancelled here.', 'departure_past');
+    }
 
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.slice(0, 300) : 'Cancelled by traveller';
 
-    // Refund the simulated charge so the ledger stays consistent. Real refund
-    // policy (windows, partial amounts) belongs here once a rail is connected.
-    const payment = await prisma.payment.findFirst({
+    // Claim the cancellation first: only the request that actually moves the
+    // booking out of its live state goes on to touch any payment.
+    const { released } = await releaseBooking(booking.id, reason, 'CANCELLED', { keepPaymentStatus: true });
+    if (!released) throw ApiError.conflict('This booking is already cancelled.', 'already_cancelled');
+
+    const gateway = paymentGateway();
+    const payments = await prisma.payment.findMany({
       where: { bookingId: booking.id, status: 'SUCCEEDED' },
       orderBy: { createdAt: 'desc' },
     });
 
     let refunded = false;
-    if (payment?.providerRef) {
-      const result = await paymentGateway().refund({
-        providerRef: payment.providerRef,
-        amount: payment.amount,
-        currency: payment.currency,
-        reason,
+    const needsFinance: typeof payments = [];
+    for (const payment of payments) {
+      if (!refundableThroughGateway(gateway, payment)) {
+        // Manual (receipt / transfer) money, or a payment some other rail took:
+        // no gateway can send it back, so nobody is told it was refunded.
+        needsFinance.push(payment);
+        continue;
+      }
+      // Conditional, so a parallel request can never refund the same payment twice.
+      const claimed = await prisma.payment.updateMany({
+        where: { id: payment.id, status: 'SUCCEEDED' },
+        data: { status: 'REFUNDED', refundedAt: new Date() },
       });
-      refunded = result.status === 'REFUNDED';
-      if (refunded) {
-        await prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: 'REFUNDED', refundedAt: new Date() },
-        });
+      if (claimed.count === 0) continue;
+      const result = await gateway
+        .refund({ providerRef: payment.providerRef!, amount: payment.amount, currency: payment.currency, reason })
+        .catch(() => null);
+      if (result?.status === 'REFUNDED') {
+        refunded = true;
+      } else {
+        await prisma.payment.updateMany({ where: { id: payment.id, status: 'REFUNDED' }, data: { status: 'SUCCEEDED', refundedAt: null } });
+        needsFinance.push(payment);
       }
     }
 
-    await releaseBooking(booking.id, reason, refunded ? 'REFUNDED' : 'CANCELLED');
+    // A refunded checkout also gives back its impact contribution, so the
+    // project's public total only ever counts money that stayed.
+    if (refunded) await reverseBookingContributions(booking.id);
+
+    const refundDue = needsFinance.length > 0;
+    await prisma.booking.update({
+      where: { id: booking.id },
+      data: refunded && !refundDue
+        ? { status: 'REFUNDED', paymentStatus: 'REFUNDED' }
+        : refundDue
+          ? { cancelReason: `${reason} · refund due: finance to return ${needsFinance.length} payment(s)`.slice(0, 500) }
+          : { paymentStatus: 'CANCELLED' },
+    });
+
+    if (refundDue) {
+      const total = needsFinance.reduce((sum, payment) => sum + payment.amount, 0);
+      await notifyStaff('finance.view', {
+        type: 'TRIP_UPDATE',
+        title: `Refund to arrange · ${booking.reference}`,
+        body: `A traveller cancelled a booking with ${total} ${booking.currency} paid by transfer. Return it by hand under the cancellation policy.`,
+        link: `/admin/applications?ref=${booking.reference}`,
+      }).catch(() => undefined);
+    }
+    await audit(req, {
+      action: 'payment',
+      entityType: 'bookings',
+      entityId: booking.id,
+      summary: `Cancelled booking ${booking.reference}${refunded ? ' (refunded through the gateway)' : ''}${refundDue ? ' (refund due from finance)' : ''}`,
+      before: { status: booking.status, paymentStatus: booking.paymentStatus },
+      after: { refunded, refundDue, paymentsForFinance: needsFinance.map((payment) => payment.id) },
+      sensitive: true,
+    });
 
     const updated = await prisma.booking.findUniqueOrThrow({
       where: { id: booking.id },
       include: BOOKING_INCLUDE,
     });
 
-    res.json({ booking: toBooking(updated), refunded });
+    res.json({ booking: toBooking(updated), refunded, refundDue });
   }),
 );
 
@@ -195,7 +260,7 @@ bookingsRouter.get(
   '/quote/:tripDateId',
   route(async (req, res) => {
     const travellers = Math.max(1, Math.min(20, Number(req.query.travellers ?? 1) || 1));
-    const impactAmount = Math.max(0, Number(req.query.impactAmount ?? 0) || 0);
+    const impactAmount = Math.min(MAX_CONTRIBUTION, Math.max(0, Math.round(Number(req.query.impactAmount ?? 0)) || 0));
 
     const departure = await prisma.tripDate.findUnique({
       where: { id: req.params.tripDateId },

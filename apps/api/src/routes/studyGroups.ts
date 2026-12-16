@@ -9,6 +9,8 @@ import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
+import { removeMember } from '../services/communityMembership';
+import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
  * Study groups: any signed-in member can start one without prior approval.
@@ -96,7 +98,7 @@ studyGroupsRouter.get(
   '/mine',
   route(async (req, res) => {
     const rows = await prisma.communityMember.findMany({
-      where: { userId: req.auth!.id, community: { kind: 'STUDY_GROUP', status: { not: 'ARCHIVED' } }, status: { not: 'DECLINED' } },
+      where: { userId: req.auth!.id, community: { kind: 'STUDY_GROUP', status: { not: 'ARCHIVED' } }, status: { in: ['ACTIVE', 'PENDING'] } },
       include: { community: { include: { _count: { select: { members: { where: { status: 'ACTIVE' } } } } } } },
       orderBy: { joinedAt: 'desc' },
     });
@@ -123,7 +125,8 @@ async function managed(slug: string, auth: NonNullable<Express.Request['auth']>,
   const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: group.id, userId: auth.id } } });
   const staff = auth.permissions.includes('*') || auth.permissions.includes('communities.edit') || auth.permissions.includes('communities.*');
   const role = me?.status === 'ACTIVE' ? me.role : null;
-  const allowed = staff || role === 'ADMIN' || (!needAdmin && role === 'MODERATOR');
+  // The owner outranks the admin, like everywhere else.
+  const allowed = staff || role === 'OWNER' || role === 'ADMIN' || (!needAdmin && role === 'MODERATOR');
   if (!allowed) throw ApiError.forbidden(needAdmin ? 'Only the group admin can do that.' : 'Only the group’s admin and moderators can do that.');
   return { group, role, staff };
 }
@@ -134,13 +137,15 @@ studyGroupsRouter.get(
   route(async (req, res) => {
     const { group, role, staff } = await managed(req.params.slug, req.auth!);
     const rows = await prisma.communityMember.findMany({
-      where: { communityId: group.id, status: { not: 'DECLINED' } },
-      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } },
+      where: { communityId: group.id, status: { in: ['ACTIVE', 'PENDING'] } },
+      include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } },
       orderBy: [{ status: 'desc' }, { joinedAt: 'asc' }],
     });
+    // Age safety: a member-created study group is single-category; its managers see only their own category.
+    const sees = staff ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(group));
     res.json({
       viewerRole: role ?? (staff ? 'STAFF' : null),
-      items: rows.map((row) => ({
+      items: rows.filter((row) => sees(row.user)).map((row) => ({
         userId: row.user.id,
         name: row.user.username ? `@${row.user.username}` : row.user.name.split(' ')[0],
         avatarUrl: row.user.avatarUrl,
@@ -165,10 +170,17 @@ studyGroupsRouter.post(
   route(async (req, res) => {
     const input = memberAction.parse(req.body);
     const needsAdmin = input.action === 'moderator' || input.action === 'member';
-    const { group } = await managed(req.params.slug, req.auth!, needsAdmin);
+    const { group, role, staff } = await managed(req.params.slug, req.auth!, needsAdmin);
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: group.id, userId: req.params.userId } } });
     if (!target) throw ApiError.notFound('That person is not in this group.');
-    if (target.role === 'ADMIN' && req.params.userId !== req.auth!.id) throw ApiError.forbidden('The group admin cannot be changed here. Ask the Enhakkore team.');
+    if (input.action === 'approve' && !(await spaceAdmits(await communitySpaceHost(group), target.userId))) throw ApiError.notFound('That person is not in this group.');
+    if (target.role === 'OWNER' && !staff) throw ApiError.forbidden('The owner account cannot be changed here.');
+    if (target.role === 'ADMIN' && req.params.userId !== req.auth!.id && !staff && role !== 'OWNER') throw ApiError.forbidden('The group admin cannot be changed here. Ask the Enhakkore team.');
+    // Moderators act on ordinary members only: never on the owner, the admin or another moderator.
+    if (!staff && role === 'MODERATOR' && target.role !== 'MEMBER') throw ApiError.forbidden('Moderators can only act on members.');
+    // Approve and decline answer a request; they never bring back someone who was removed.
+    if ((input.action === 'approve' || input.action === 'decline') && target.status !== 'PENDING' && !(staff && input.action === 'approve')) throw ApiError.conflict('That request was already answered.');
+    if (['moderator', 'member', 'mute', 'unmute'].includes(input.action) && target.status !== 'ACTIVE' && !(input.action === 'unmute' && staff)) throw ApiError.conflict('That person is not an active member.');
     const where = { communityId_userId: { communityId: group.id, userId: target.userId } };
     const link = `/experiences/communities/${group.slug}`;
     switch (input.action) {
@@ -181,8 +193,8 @@ studyGroupsRouter.post(
         await notify({ userId: target.userId, type: 'ENQUIRY_UPDATE', title: `${group.name}: request not approved`, body: 'The group admin did not approve your request.', link });
         break;
       case 'remove':
-        await prisma.communityMember.delete({ where });
-        await prisma.conversationMember.deleteMany({ where: { userId: target.userId, conversation: { subjectType: 'COMMUNITY', subjectId: group.id } } });
+        // Kept as REMOVED so they cannot rejoin by themselves; off the group chat at once (history stays readable for the group).
+        await removeMember(group, target.userId);
         break;
       case 'moderator':
       case 'member':

@@ -20,7 +20,7 @@ interface SessionValue {
   /** Resolves on success; throws ApiError (e.g. two_factor_required). */
   signIn(email: string, password: string, code?: string): Promise<void>;
   register(input: RegisterInput): Promise<void>;
-  resetWithCode(email: string, code: string, password: string): Promise<void>;
+  resetWithCode(email: string, code: string, password: string, totpCode?: string): Promise<void>;
   signOut(): Promise<void>;
   refresh(): Promise<void>;
   setUser(user: PublicUser): void;
@@ -40,6 +40,59 @@ function readCachedUser(): PublicUser | null {
   }
 }
 
+/**
+ * Which session the phone is on. It moves on whenever signing out starts and whenever a member
+ * signs in. Work begun for an earlier session (a launch check or a token renewal still waiting on a
+ * slow network, even after its screen has gone) compares it before writing anything, so a late
+ * answer can never put a signed-out member's profile, language or token back on the phone, or onto
+ * the next member's session.
+ */
+let sessionGeneration = 0;
+function beginNewSession(): void {
+  sessionGeneration += 1;
+}
+
+/** Removes this member's session and saved data from the phone. The account on the server is untouched. */
+async function clearLocalSession(): Promise<void> {
+  beginNewSession();
+  disconnectRealtime();
+  outbox.clear();
+  await tokenStore.set(null);
+  getStore().remove(USER_KEY);
+  await wipeCache();
+  resetLanguage();
+}
+
+/** Gives up waiting after `ms`, so a slow or missing network never blocks signing out. */
+function within<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const giveUp = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+  });
+  return Promise.race([promise, giveUp]).finally(() => clearTimeout(timer));
+}
+
+/**
+ * Signs out on this phone from outside the app's screens: the crash screen,
+ * where the session context may be gone. The same steps as signOut, but it
+ * never waits long on the network and carries on past any step that fails.
+ */
+export async function signOutOnThisPhone(): Promise<void> {
+  beginNewSession();
+  await within(disablePushHere().catch(() => undefined), 3000);
+  await within(api.auth.logout().catch(() => undefined), 3000);
+  try {
+    await clearLocalSession();
+  } catch {
+    // Storage may not have opened. Still drop the session token, which is what keeps the phone signed in.
+    try {
+      await tokenStore.set(null);
+    } catch {
+      // Nothing more can be done from here; the token expires on its own.
+    }
+  }
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUserState] = useState<PublicUser | null>(null);
@@ -52,17 +105,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearLocal = useCallback(async () => {
-    disconnectRealtime();
-    outbox.clear();
-    await tokenStore.set(null);
-    setUser(null);
-    await wipeCache();
-    resetLanguage();
+    await clearLocalSession();
+    setUserState(null);
     setStatus('signedOut');
-  }, [setUser]);
+  }, []);
 
   const applyAuth = useCallback(
     async (result: AuthResponse) => {
+      beginNewSession();
       await wipeCache(); // never show one member's cached screens to another
       await tokenStore.set(result.token);
       setUser(result.user);
@@ -73,11 +123,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const maybeRenew = useCallback(async () => {
+    const generation = sessionGeneration;
     const token = await tokenStore.get();
     if (!token || renewing.current || !shouldRenew(token)) return;
     renewing.current = true;
     try {
       const fresh = await api.auth.renew();
+      // Signed out, or another member signed in, while the renewal was on its way: drop it.
+      if (generation !== sessionGeneration) return;
       await tokenStore.set(fresh.token);
     } catch {
       // Not fatal: the current token keeps working until it expires.
@@ -87,7 +140,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    const generation = sessionGeneration;
+    /** True once the phone has signed out or another member has signed in since this check began. */
+    const outdated = () => generation !== sessionGeneration;
     const token = await tokenStore.get();
+    if (outdated()) return;
     if (!token) {
       setStatus('signedOut');
       return;
@@ -101,11 +158,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     try {
       const session = await api.auth.session();
+      if (outdated()) return;
       setUser(session.user);
       void syncLanguage(session.user.locale);
       setStatus('signedIn');
       void maybeRenew();
     } catch (error) {
+      if (outdated()) return;
       if (error instanceof ApiError && error.status === 401) {
         await clearLocal();
       } else {
@@ -139,8 +198,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       signIn: async (email, password, code) => applyAuth(await api.auth.login(email, password, code)),
       register: async (input) => applyAuth(await api.auth.register(input)),
-      resetWithCode: async (email, code, password) => applyAuth(await api.auth.resetWithCode(email, code, password)),
+      resetWithCode: async (email, code, password, totpCode) => applyAuth(await api.auth.resetWithCode(email, code, password, totpCode)),
       signOut: async () => {
+        beginNewSession();
         // Stop notifications to this phone first, while still signed in.
         await disablePushHere().catch(() => undefined);
         try {

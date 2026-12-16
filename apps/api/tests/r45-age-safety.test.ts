@@ -270,10 +270,11 @@ describe('friend requests, people search and player directories', () => {
     const s30 = await member('fd', 30);
     const unknown = await member('fe', null);
     for (const [from, to] of [[s30, u14], [u14, s30], [s16, u15], [u15, s16], [unknown, u14]] as const) {
+      // Round 48: refused with the same 404 as a member that does not exist, so it is no age oracle.
       const r1 = await api.request('POST', '/social/friends', { token: from.token, body: { userId: to.id } });
-      assert.equal(r1.status, 403, `social ${from.username}→${to.username}`);
-      assert.equal(r1.body.error.message, "You can't send a request to this member.");
-      assert.equal((await api.request('POST', '/community/connections', { token: from.token, body: { userId: to.id } })).status, 403, `community ${from.username}→${to.username}`);
+      assert.equal(r1.status, 404, `social ${from.username}→${to.username}`);
+      assert.equal(r1.body.error.message, 'That member is not available.');
+      assert.equal((await api.request('POST', '/community/connections', { token: from.token, body: { userId: to.id } })).status, 404, `community ${from.username}→${to.username}`);
     }
     const ok1 = await api.request('POST', '/social/friends', { token: u15.token, body: { userId: u14.id } });
     assert.equal(ok1.status, 201);
@@ -320,8 +321,11 @@ describe('existing cross-category friendships: preserved, private contact closed
     });
     const before = await counts();
     const friends = await api.request('GET', '/social/friends', { token: adult.token });
-    const row = friends.body.friends.find((f: { member: { id: string } }) => f.member.id === teen.id);
+    // r49: the friendship is still listed, but as an unavailable member with no card details.
+    const row = friends.body.friends.find((f: { id: string }) => f.id === connection.id);
     assert.ok(row, 'still listed as a friend');
+    assert.equal(row.unavailable, true);
+    assert.ok(!JSON.stringify(row).includes(teen.id) && !JSON.stringify(row).includes(teen.username), 'no card details across categories');
     assert.equal(row.distance, null, 'no location sharing');
     const start = await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } });
     assert.equal(start.body.readOnly, true);
@@ -355,7 +359,7 @@ describe('existing cross-category friendships: preserved, private contact closed
     const unknown = await member('ua', null);
     const teen = await member('ub', 14);
     await prisma.follow.createMany({ data: [{ followerId: unknown.id, followingId: teen.id }, { followerId: teen.id, followingId: unknown.id }] });
-    assert.equal((await api.request('POST', '/messages/start', { token: unknown.token, body: { userId: teen.id } })).status, 403);
+    assert.equal((await api.request('POST', '/messages/start', { token: unknown.token, body: { userId: teen.id } })).status, 404, 'answers like a missing member (r49)');
   });
 });
 
@@ -368,11 +372,13 @@ describe('group spaces and gaming', () => {
       body: { kind: 'COMMUNITY', name: `Mixed Age Football ${stamp}`, description: 'Football for everyone in the neighbourhood, all ages.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000998' },
     });
     assert.equal(created.status, 201, JSON.stringify(created.body));
+    // r49: member-created groups are single-category; an approved (official) community stays mixed-age.
+    await prisma.community.update({ where: { slug: created.body.slug }, data: { official: true } });
     const joined = await api.request('POST', `/community/groups/${created.body.slug}/join`, { token: teen.token, body: {} });
     assert.equal(joined.status, 200);
     assert.equal((await api.request('POST', `/experience-chats/${joined.body.chatId}/messages`, { token: teen.token, body: { body: 'Training Saturday?' } })).status, 201);
     assert.equal((await api.request('POST', `/experience-chats/${joined.body.chatId}/messages`, { token: adult.token, body: { body: '9am at the field.' } })).status, 201);
-    assert.equal((await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } })).status, 403, 'sharing a group does not open DMs');
+    assert.equal((await api.request('POST', '/messages/start', { token: adult.token, body: { userId: teen.id } })).status, 404, 'sharing a group does not open DMs');
   });
 
   test('gaming friend invitations and outside links stay within one category', async () => {
@@ -508,7 +514,7 @@ describe('security review fixes', () => {
     assert.equal(created.status, 201, JSON.stringify(created.body));
     const slug = created.body.slug;
     const add = (u: M) => api.request('POST', `/community/xp/communities/${slug}/add`, { token: adult.token, body: { username: u.username } });
-    assert.equal((await add(minor)).status, 403);
+    assert.equal((await add(minor)).status, 404, 'answers like an unknown username (r49)');
     assert.equal(await prisma.communityMember.count({ where: { userId: minor.id, community: { slug } } }), 0);
     assert.equal((await add(adult2)).status, 201);
   });
@@ -522,6 +528,8 @@ describe('security review fixes', () => {
       body: { kind: 'COMMUNITY', name: `Directory ${stamp}`, description: 'A community for testing the member directory filter.', country: 'Tanzania', city: 'Dar es Salaam', contactName: 'Owner Person', contactPhone: '+255700000996' },
     });
     const slug = created.body.slug;
+    // r49: only an approved mixed-age (official) community admits both categories.
+    await prisma.community.update({ where: { slug }, data: { official: true } });
     for (const who of [minor, unknown]) await api.request('POST', `/community/xp/communities/${slug}/join`, { token: who.token, body: {} });
     assert.equal(await prisma.communityMember.count({ where: { userId: { in: [minor.id, unknown.id] }, community: { slug } } }), 2, 'both really joined');
     const list = await api.request('GET', `/community/xp/communities/${slug}/people`, { token: adult.token });
@@ -560,8 +568,8 @@ describe('security review fixes', () => {
     assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } })).radiusM, 2000);
     await prisma.nearbyPreference.updateMany({ where: { userId: { in: [a.id, b.id] } }, data: { radiusM: 250 } }); // an older saved value
     await move(a, at(0));
-    await move(b, at(1500));
-    assert.deepEqual((await seen(a)).map((x) => x.userId), [b.id], '1.5 km apart still matches: 2 km, never 250 m');
+    await move(b, at(1000));
+    assert.deepEqual((await seen(a)).map((x) => x.userId), [b.id], '1 km apart (same 1.5 km cell) still matches: 2 km, never 250 m');
   });
 
   test('Gaming Hub nearby players: under-16s only see "Within 2 km"', async () => {
@@ -578,54 +586,24 @@ describe('security review fixes', () => {
   });
 });
 
-describe('members change their own date of birth', () => {
+describe('members cannot change a saved date of birth themselves (H-5)', () => {
   const day = (age: number) => dobFor(age).toISOString().slice(0, 10);
   const dobAudits = (id: string) => prisma.auditLog.findMany({ where: { entityType: 'user', entityId: id, summary: { startsWith: 'Date of birth' } }, orderBy: { createdAt: 'asc' } });
 
-  test('a change within the same group is saved, audited without the date, and leaves Nearby on', async () => {
+  test('a different date is refused (409 dob_locked) in the same group and across groups; nothing changes', async () => {
     const m = await member('dc1', 30);
     assert.equal((await nearbyOn(m)).status, 200);
-    const r = await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: day(31) } });
-    assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).dateOfBirth?.toISOString().slice(0, 10), day(31));
+    const before = (await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).dateOfBirth!.toISOString();
+    for (const age of [31, 14]) {
+      const r = await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: day(age), name: 'Should Not Save' } });
+      assert.equal(r.status, 409, JSON.stringify(r.body));
+      assert.equal(r.body.error.code, 'dob_locked');
+    }
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: m.id } });
+    assert.equal(after.dateOfBirth!.toISOString(), before);
+    assert.notEqual(after.name, 'Should Not Save', 'the whole update is refused, not half-applied');
     assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: m.id } })).status, 'ACTIVE');
-    const logs = await dobAudits(m.id);
-    assert.equal(logs.length, 1);
-    assert.match(logs[0].summary, /SIXTEEN_PLUS, unchanged/);
-    assert.ok(!logs[0].summary.includes(day(31).slice(0, 4)), 'the audit never contains the date');
-  });
-
-  test('a change of group moves the member at once, switches Nearby off and is counted for staff', async () => {
-    const a = await member('dc2', 14);
-    const b = await member('dc3', 15);
-    const adult = await member('dc4', 30);
-    for (const x of [a, b]) assert.equal((await nearbyOn(x)).status, 200);
-    await move(a, at(0));
-    await move(b, at(100));
-    assert.deepEqual((await seen(b)).map((x) => x.userId), [a.id]);
-
-    assert.equal((await api.request('PATCH', '/me', { token: a.token, body: { dateOfBirth: day(20) } })).status, 200);
-    assert.equal((await prisma.nearbyPreference.findUniqueOrThrow({ where: { userId: a.id } })).status, 'OFF');
-    assert.deepEqual(await seen(b), [], 'their Nearby card is gone for the under-16');
-    const logs = await dobAudits(a.id);
-    assert.match(logs[0].summary, /UNDER16 → SIXTEEN_PLUS; Nearby switched off/);
-    // The new group applies everywhere straight away.
-    const search = await api.request('GET', `/social/players?q=${encodeURIComponent(adult.username)}`, { token: a.token });
-    assert.ok((search.body.items as { id: string }[]).some((i) => i.id === adult.id), 'now finds 16+ members');
-    const kids = await api.request('GET', `/social/players?q=${encodeURIComponent(b.username)}`, { token: a.token });
-    assert.ok(!(kids.body.items as { id: string }[]).some((i) => i.id === b.id), 'and no longer finds under-16s');
-
-    // Changing back into the under-16 group is allowed too; the profile goes private again.
-    await prisma.user.update({ where: { id: a.id }, data: { profileVisibility: 'MEMBERS' } });
-    assert.equal((await api.request('PATCH', '/me', { token: a.token, body: { dateOfBirth: day(14) } })).status, 200);
-    const back = await prisma.user.findUniqueOrThrow({ where: { id: a.id } });
-    assert.equal(ageGroup(back.dateOfBirth), 'UNDER16');
-    assert.equal(back.profileVisibility, 'HIDDEN');
-    assert.equal(back.nearbyGaming, false);
-
-    const rows = await api.request('GET', `/cc/nearby/accounts?q=${encodeURIComponent(a.username)}`, { token: admin });
-    assert.equal(rows.status, 200, JSON.stringify(rows.body));
-    assert.equal(rows.body.items.find((r: { id: string }) => r.id === a.id).categoryChanges, 2);
+    assert.equal((await dobAudits(m.id)).length, 0);
   });
 
   test('the date must still be real and 13 or over; saving the same date changes nothing', async () => {
@@ -636,12 +614,5 @@ describe('members change their own date of birth', () => {
     const before = (await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).dateOfBirth!.toISOString().slice(0, 10);
     assert.equal((await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: before } })).status, 200);
     assert.equal((await dobAudits(m.id)).length, 0);
-  });
-
-  test('an under-16 fixing their date within the group keeps their own privacy choice', async () => {
-    const m = await member('dc6', 14);
-    await prisma.user.update({ where: { id: m.id }, data: { profileVisibility: 'MEMBERS' } });
-    assert.equal((await api.request('PATCH', '/me', { token: m.token, body: { dateOfBirth: day(15) } })).status, 200);
-    assert.equal((await prisma.user.findUniqueOrThrow({ where: { id: m.id } })).profileVisibility, 'MEMBERS');
   });
 });

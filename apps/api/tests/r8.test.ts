@@ -3,7 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import { getSettings, saveSettingsGroup } from '../src/services/settings';
 import { pushTestOutbox } from '../src/services/push';
 import { expandQuery, scoreText } from '../src/services/semantic';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * R8 (Account Centre phases 1A–1H): age protections, staff roles and
@@ -59,8 +59,9 @@ describe('1A accounts', () => {
     assert.ok(gaming);
     const created = await api.request('POST', '/cc/people/staff', { token: owner, body: { email: `multi-${stamp}@test.local`, name: 'Multi Role', roleIds: [finance.id, gaming!.id] } });
     assert.equal(created.status, 201, JSON.stringify(created.body));
-    assert.match(created.body.invitationLink, /reset-password\?token=/);
-    const token = await api.login(created.body.email, await api.acceptInvite(created.body.invitationLink));
+    assert.equal(created.body.invitationLink, undefined, 'the invitation is emailed, not returned');
+    assert.match(invitationLinkFor(created.body.email), /reset-password\?token=/);
+    const token = await api.login(created.body.email, await api.acceptInvite(invitationLinkFor(created.body.email)));
     assert.equal((await api.request('GET', '/cc/finance/transactions', { token })).status, 200);
     assert.equal((await api.request('GET', '/cc/gaming/overview', { token })).status, 200);
     assert.equal((await api.request('GET', '/cc/messages/reports', { token })).status, 403, 'no private-message access without the permission');
@@ -88,7 +89,8 @@ describe('1D private messages', () => {
     const a = await member('dma');
     const b = await member('dmb');
     const refused = await api.request('POST', '/messages/start', { token: a.token, body: { userId: b.id } });
-    assert.equal(refused.status, 403);
+    // r49: every refusal answers like a missing member, so it cannot reveal a member's age category.
+    assert.equal(refused.status, 404);
     assert.equal((await api.request('POST', `/social/follows/${b.id}`, { token: a.token })).status, 201);
     const back = await api.request('POST', `/social/follows/${a.id}`, { token: b.token });
     assert.equal(back.body.mutual, true);
@@ -153,7 +155,7 @@ describe('1D private messages', () => {
     await api.request('POST', `/social/follows/${teen.id}`, { token: a.token });
     await api.request('POST', `/social/follows/${a.id}`, { token: teen.token });
     const toTeen = await api.request('POST', '/messages/start', { token: a.token, body: { userId: teen.id } });
-    assert.equal(toTeen.status, 403);
+    assert.equal(toTeen.status, 404);
     const activity = await api.request('GET', '/me/activity', { token: a.token });
     assert.ok(activity.body.items.some((i: { action: string }) => i.action === 'FRIEND_ADDED'));
   });
@@ -356,7 +358,8 @@ describe('1G gaming', () => {
     const teen = await member('nteen', `${new Date().getUTCFullYear() - 15}-01-01`); // 15: under 16
     // Mlimani City area (-6.774, 39.229); far = Arusha.
     const spots: [typeof requester, number, number][] = [[requester, -6.774, 39.229], [near1, -6.776, 39.231], [near2, -6.78, 39.235], [near3, -6.77, 39.225], [far, -3.387, 36.683], [teen, -6.775, 39.23]];
-    for (const [who] of spots.slice(1)) {
+    // Everyone opts in, the requester included: nearby invitations are mutual opt-in.
+    for (const [who] of spots) {
       const optIn = await api.request('PUT', '/social/me', { token: who.token, body: { nearbyGaming: true } });
       assert.equal(optIn.status, 200, 'minors may opt in; they are only matched within their own category');
     }

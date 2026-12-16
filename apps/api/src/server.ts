@@ -74,5 +74,36 @@ async function shutdown(signal: string) {
   process.exit(0);
 }
 
+/**
+ * Last line of defence. Request and socket handlers catch their own errors; these
+ * only see what slipped through.
+ *
+ * - unhandledRejection: a promise somebody forgot to await or catch. The failure
+ *   is confined to that one operation (a fire-and-forget email, a background
+ *   refresh), so it is logged and the API keeps serving. Node's default would
+ *   exit, which turned one bad socket payload into a full outage (audit H-1).
+ * - uncaughtException: a synchronous throw unwound an arbitrary stack, so
+ *   in-memory state may be half-updated. Continuing is unsafe; log it, stop
+ *   taking connections, give in-flight work a moment, then exit non-zero so the
+ *   platform restarts a clean process.
+ */
+function describeError(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}\n${error.stack ?? ''}` : String(error);
+}
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[api] unhandled promise rejection (kept running):', describeError(reason));
+});
+
+let crashing = false;
+process.on('uncaughtException', (error) => {
+  console.error('[api] uncaught exception, shutting down:', describeError(error));
+  if (crashing) process.exit(1);
+  crashing = true;
+  server.close();
+  setTimeout(() => process.exit(1), 3000).unref();
+  void prisma.$disconnect().finally(() => process.exit(1));
+});
+
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));

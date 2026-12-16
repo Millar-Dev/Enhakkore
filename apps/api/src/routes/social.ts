@@ -10,14 +10,15 @@ import { notify } from '../services/notifications';
 import {
   LOCATION_FRESH_MS,
   PUBLIC_MEMBER,
+  approxBand,
   blockedEither,
   blockedSet,
-  distanceBand,
-  distanceKm,
   isAdult,
+  locationShown,
   toGrid,
 } from '../services/social';
-import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
+import { checkMove, recordMove } from '../services/locationPrivacy';
+import { inAgeCategoryCooldown, ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
 
 /**
  * Friends (Game Friends), follows, player discovery and the member's
@@ -25,10 +26,11 @@ import { ageGroup, assertCanConnect, canPrivatelyInteract, discoverableWhere, di
  *
  * Friendship needs the other person's acceptance. Following is one-way;
  * follows in both directions let either person send a message request.
- * Location: a member may share an approximate position (rounded to about
- * 500 m) for nearby features. It is never shown to anyone; friends only see a
- * distance band, and only when the friend switched "show friends my
- * approximate distance" on.
+ * Location: a member may share an approximate position (snapped to a grid
+ * cell of about 500 m, or 1.5 km for under-16s) for nearby features. It is
+ * never shown to anyone; friends only see a distance band, and only when BOTH
+ * friends switched "show friends my approximate distance" on. Under-16 pairs
+ * only ever see "Within 2 km".
  */
 export const socialRouter = Router();
 socialRouter.use(requireAuth);
@@ -41,7 +43,12 @@ const limiter = rateLimit({
   message: { error: { code: 'rate_limited', message: 'Too many requests. Try again later.' } },
 });
 
-const card = (user: { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null; gamingProfile?: string }) => {
+/** What a member card needs: the public fields plus the privacy settings that decide which are shown. */
+const CARD_MEMBER = { ...PUBLIC_MEMBER, profileFields: true } as const;
+
+const card = (user: { id: string; name: string; username: string | null; avatarUrl: string | null; city: string | null; country: string | null; headline: string | null; profileFields?: string | null; gamingProfile?: string }) => {
+  // "Location: private" is respected on every card (M-9).
+  const where = locationShown(user);
   let gaming: { games?: string[]; platforms?: string[] } = {};
   try {
     gaming = JSON.parse(user.gamingProfile || '{}');
@@ -53,8 +60,8 @@ const card = (user: { id: string; name: string; username: string | null; avatarU
     name: user.name,
     username: user.username,
     avatarUrl: user.avatarUrl,
-    city: user.city,
-    country: user.country,
+    city: where ? user.city : null,
+    country: where ? user.country : null,
     headline: user.headline,
     games: Array.isArray(gaming.games) ? gaming.games.slice(0, 6) : [],
     platforms: Array.isArray(gaming.platforms) ? gaming.platforms.slice(0, 4) : [],
@@ -76,24 +83,33 @@ async function findTarget(input: { userId?: string; username?: string }) {
 socialRouter.get(
   '/friends',
   route(async (req, res) => {
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, friendLocation: true, ageCategoryChangedAt: true } });
     const myGroup = ageGroup(me.dateOfBirth);
     const rows = await prisma.connection.findMany({
       where: { OR: [{ requesterId: req.auth!.id }, { addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } },
       include: {
-        requester: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
-        addressee: { select: { ...PUBLIC_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true } },
+        requester: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
+        addressee: { select: { ...CARD_MEMBER, gamingProfile: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true, dateOfBirth: true, ageCategoryChangedAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
     const fresh = (at: Date | null) => !!at && Date.now() - at.getTime() < LOCATION_FRESH_MS;
     const view = (row: (typeof rows)[number]) => {
       const other = row.requesterId === req.auth!.id ? row.addressee : row.requester;
-      // A distance band only when the friend allowed it, both positions are recent,
-      // and the pair may share location (never adult–minor or unknown–minor).
+      // A distance band only when BOTH friends allowed it (mutual opt-in), both positions
+      // are recent, and the pair may share location (never adult–minor or unknown–minor).
+      // Bands come from snapped cells plus a per-pair offset; under-16 pairs get "Within 2 km" only.
+      const otherGroup = ageGroup(other.dateOfBirth);
+      // Age safety: a friendship from before one of them changed category (or any adult–minor pair)
+      // stays as a row, but shows nothing about the other member: no name, username, id or picture.
+      if (!canPrivatelyInteract(myGroup, otherGroup)) {
+        return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: { id: '', name: 'Member unavailable', username: null, avatarUrl: null, city: null, country: null, headline: null, games: [], platforms: [] }, distance: null, unavailable: true };
+      }
+      // No distance band while either friend is inside the pause after a change of category.
+      const paused = inAgeCategoryCooldown(me.ageCategoryChangedAt) || inAgeCategoryCooldown(other.ageCategoryChangedAt);
       const distance =
-        row.status === 'ACCEPTED' && canPrivatelyInteract(myGroup, ageGroup(other.dateOfBirth)) && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && me.approxLat !== null
-          ? distanceBand(distanceKm(me.approxLat!, me.approxLng!, other.approxLat!, other.approxLng!))
+        row.status === 'ACCEPTED' && !paused && canPrivatelyInteract(myGroup, otherGroup) && me.friendLocation && other.friendLocation && fresh(other.approxLocatedAt) && fresh(me.approxLocatedAt) && other.approxLat !== null && other.approxLng !== null && me.approxLat !== null && me.approxLng !== null
+          ? approxBand({ id: req.auth!.id, lat: me.approxLat, lng: me.approxLng, group: myGroup }, { id: other.id, lat: other.approxLat, lng: other.approxLng, group: otherGroup }, 'friends').band
           : null;
       return { id: row.id, status: row.status, since: row.respondedAt ?? row.createdAt, member: card(other), distance };
     };
@@ -179,7 +195,7 @@ socialRouter.post(
     const connection = await prisma.connection.findUnique({ where: { id: req.params.id }, include: { requester: { select: { name: true } } } });
     if (!connection || connection.addresseeId !== req.auth!.id || connection.status !== 'PENDING') throw ApiError.notFound('That request is no longer open.');
     // An old pending request that age safety no longer allows cannot be accepted; the row is left as it is.
-    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId);
+    if (accept) await assertCanConnect(req.auth!.id, connection.requesterId, 'forbidden');
     await prisma.connection.update({ where: { id: connection.id }, data: { status: accept ? 'ACCEPTED' : 'DECLINED', respondedAt: new Date() } });
     const conversationId = accept ? await afterAccepted(req.auth!.id, req.auth!.name, connection.requesterId, connection.requester.name) : null;
     res.json({ ok: true, status: accept ? 'ACCEPTED' : 'DECLINED', conversationId });
@@ -203,8 +219,8 @@ socialRouter.get(
   '/follows',
   route(async (req, res) => {
     const [following, followers] = await Promise.all([
-      prisma.follow.findMany({ where: { followerId: req.auth!.id }, include: { following: { select: PUBLIC_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
-      prisma.follow.findMany({ where: { followingId: req.auth!.id }, include: { follower: { select: PUBLIC_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
+      prisma.follow.findMany({ where: { followerId: req.auth!.id }, include: { following: { select: CARD_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
+      prisma.follow.findMany({ where: { followingId: req.auth!.id }, include: { follower: { select: CARD_MEMBER } }, orderBy: { createdAt: 'desc' }, take: 500 }),
     ]);
     const followingIds = new Set(following.map((row) => row.followingId));
     const followerIds = new Set(followers.map((row) => row.followerId));
@@ -224,7 +240,12 @@ socialRouter.post(
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     // Age safety: following sends a personal notification and can lead to a message request,
     // so it stays within one age category (existing follows are kept).
-    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw ApiError.notFound('That member is not available.');
+    // The same answer as for a member that does not exist, so the refusal reveals nothing.
+    if (!(await mayPrivatelyInteract(req.auth!.id, target.id))) throw memberUnavailable();
+    // The 14-day pause after a change of age category covers new follows too (like friend requests):
+    // the actor is told about their own pause; the other member's is never revealed.
+    await assertUserNotInAgeCooldown(req.auth!.id);
+    if (await userInAgeCooldown(target.id)) throw memberUnavailable();
     const existing = await prisma.follow.findUnique({ where: { followerId_followingId: { followerId: req.auth!.id, followingId: target.id } } });
     if (!existing) {
       await prisma.follow.create({ data: { followerId: req.auth!.id, followingId: target.id } });
@@ -254,15 +275,21 @@ socialRouter.get(
       prisma.connection.findFirst({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: other }, { requesterId: other, addresseeId: req.auth!.id }], status: { in: ['PENDING', 'ACCEPTED'] } } }),
       prisma.block.findUnique({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other } } }),
       prisma.conversation.findUnique({ where: { directKey: [req.auth!.id, other].sort().join(':') }, select: { id: true, requestStatus: true } }),
-      prisma.user.findUnique({ where: { id: other }, select: { username: true } }),
+      prisma.user.findUnique({ where: { id: other }, select: { username: true, dateOfBirth: true, status: true } }),
     ]);
     const [mine, theirs] = await Promise.all([
       prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } }),
       prisma.user.findUnique({ where: { id: other }, select: { dateOfBirth: true } }),
     ]);
-    const privateAllowed = canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
+    // A member that does not exist (or is not active) answers exactly like one across the age
+    // boundary: no username, cannot connect, cannot message. So the answer is no age oracle.
+    const exists = !!person && person.status === 'ACTIVE';
+    const privateAllowed = exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
+    // An under-16's username is never given to a 16+ or unknown-age viewer who only has their id.
+    const theirGroup = ageGroup(person?.dateOfBirth);
+    const nameVisible = other === req.auth!.id || (exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), theirGroup));
     res.json({
-      username: person?.username ?? null,
+      username: nameVisible ? (person?.username ?? null) : null,
       following: !!iFollow,
       followsYou: !!followsMe,
       friend: friendship?.status === 'ACCEPTED',
@@ -295,7 +322,7 @@ socialRouter.get(
         ...(q ? { OR: [{ username: textContains(q.replace(/^@/, '').toLowerCase()) }, { name: textContains(q) }] } : {}),
         ...(game ? { gamingProfile: textContains(game) } : q ? {} : { gamingProfile: { not: '{}' } }),
       },
-      select: { ...PUBLIC_MEMBER, gamingProfile: true },
+      select: { ...CARD_MEMBER, gamingProfile: true },
       orderBy: { lastLoginAt: 'desc' },
       take: 40,
     });
@@ -347,16 +374,20 @@ socialRouter.put(
         readReceipts: z.boolean().optional(),
       })
       .parse(req.body);
-    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true, ageCategoryChangedAt: true, nearbyGaming: true, friendLocation: true } });
     if (input.nearbyGaming && !me.dateOfBirth) {
       throw ApiError.forbidden('Add your date of birth in your profile first — nearby invitations need it to keep members safe.');
     }
+    // Paused for 14 days after an approved change of age category (friends' distance too).
+    if (input.nearbyGaming || input.friendLocation) assertNoAgeCooldown(me.ageCategoryChangedAt);
     await prisma.user.update({
       where: { id: req.auth!.id },
       data: {
         ...(input.gaming ? { gamingProfile: JSON.stringify(input.gaming) } : {}),
         ...(input.nearbyGaming !== undefined ? { nearbyGaming: input.nearbyGaming, ...(input.nearbyGaming ? {} : { approxLat: null, approxLng: null, approxLocatedAt: null }) } : {}),
         ...(input.friendLocation !== undefined ? { friendLocation: input.friendLocation } : {}),
+        // With neither location feature on, the approximate position is forgotten.
+        ...((input.nearbyGaming ?? me.nearbyGaming) === false && (input.friendLocation ?? me.friendLocation) === false && (input.nearbyGaming !== undefined || input.friendLocation !== undefined) ? { approxLat: null, approxLng: null, approxLocatedAt: null } : {}),
         ...(input.readReceipts !== undefined ? { readReceipts: input.readReceipts } : {}),
       },
     });
@@ -364,18 +395,41 @@ socialRouter.put(
   }),
 );
 
+/** Per account: at most one stored approximate position every this many seconds. */
+const LOCATION_MIN_INTERVAL_MS = 20_000;
+const locationLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: process.env.NODE_ENV === 'test' ? 10_000 : 120,
+  keyGenerator: (req) => (req as unknown as { auth?: { id: string } }).auth?.id ?? 'anon',
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: { code: 'rate_limited', message: 'Too many location updates. Try again later.' } },
+});
+
 /**
  * Updates the member's approximate position (from the browser, with their
- * permission). Stored rounded to about 500 m; exact coordinates are discarded.
+ * permission), for gaming Nearby and friends' distance bands. Only accepted
+ * while one of those is switched on. Stored as the centre of a grid cell
+ * (about 500 m for 16+, 1.5 km otherwise); exact coordinates are discarded.
+ * The same speed, hourly-distance, update-count and lockout rules as Nearby apply.
  */
 socialRouter.post(
   '/location',
-  limiter,
+  locationLimiter,
   route(async (req, res) => {
-    const input = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) }).parse(req.body);
-    const grid = toGrid(input.lat, input.lng);
-    await prisma.user.update({ where: { id: req.auth!.id }, data: { approxLat: grid.lat, approxLng: grid.lng, approxLocatedAt: new Date() } });
-    res.json({ ok: true });
+    const input = z.object({ lat: z.number().finite().min(-90).max(90), lng: z.number().finite().min(-180).max(180) }).parse(req.body);
+    if (Math.abs(input.lat) < 1e-6 && Math.abs(input.lng) < 1e-6) throw ApiError.badRequest('That location is not valid.');
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id }, select: { dateOfBirth: true, nearbyGaming: true, friendLocation: true, approxLat: true, approxLng: true, approxLocatedAt: true } });
+    if (!me.nearbyGaming && !me.friendLocation) throw new ApiError(409, 'Switch on nearby gaming or friends’ distance first.', 'opt_in');
+    const now = new Date();
+    if (me.approxLocatedAt && now.getTime() - me.approxLocatedAt.getTime() < LOCATION_MIN_INTERVAL_MS) return res.json({ ok: true, stored: false, throttled: true });
+    const grid = toGrid(input.lat, input.lng, ageGroup(me.dateOfBirth));
+    const previous = me.approxLat !== null && me.approxLng !== null && me.approxLocatedAt ? { lat: me.approxLat, lng: me.approxLng, at: me.approxLocatedAt } : null;
+    const move = await checkMove(req.auth!.id, 'social', grid, previous, { now });
+    if (!move.ok) return res.json({ ok: false, stored: false, throttled: move.code === 'too_many', reason: move.reason });
+    await prisma.user.update({ where: { id: req.auth!.id }, data: { approxLat: grid.lat, approxLng: grid.lng, approxLocatedAt: now } });
+    recordMove(req.auth!.id, 'social', grid, now);
+    res.json({ ok: true, stored: true, throttled: false });
   }),
 );
 

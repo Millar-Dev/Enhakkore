@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { accumulatorOutcome, betLine, pickChoices } from '@enhakkore/shared';
 import { evaluate } from '../src/services/predictions';
 import { setSportsDbFetch } from '../src/services/sportsDb';
-import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
 
 /**
  * Sports Predictions: bet slips with booking codes, predictions from real
@@ -77,7 +77,7 @@ before(async () => {
   const email = `predictions-${Date.now()}@test.local`;
   const invited = await req('POST', '/cc/people/staff', owner, { email, name: 'Predictions Manager', roleId: role.id });
   assert.ok([200, 201].includes(invited.status), JSON.stringify(invited.body));
-  manager = await api.login(email, await api.acceptInvite(invited.body.invitationLink));
+  manager = await api.login(email, await api.acceptInvite(invitationLinkFor(email)));
   managerId = (await prisma.user.findUniqueOrThrow({ where: { email } })).id;
 });
 after(async () => {

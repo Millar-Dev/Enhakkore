@@ -7,10 +7,11 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission, can, requireAdmin } from '../../middleware/auth';
+import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
+import { disconnectSession, disconnectUser, revalidateUserSockets } from '../../realtime/socket';
 import { sendEmail } from '../../services/email';
 import { env } from '../../env';
 
@@ -19,7 +20,19 @@ import { env } from '../../env';
  *
  * Member details are shown only to people whose role covers members, and
  * opening one person's full record is itself written to the audit trail.
- * Passwords, session tokens and payment credentials are never returned.
+ * Passwords, session tokens, password links and payment credentials are never returned.
+ *
+ * Privilege rules (audit item 5, L-3, M-16):
+ *  - Roles, permissions and team membership are owner-only (requireAdmin) and
+ *    need recent re-authentication (requireRecentAuth: a sign-in within 10
+ *    minutes, or an X-Reauth step-up token from POST /auth/reauth).
+ *  - Nobody changes their own role, permissions or status here; staff never
+ *    act on the owner, nor on team members with equal or greater access
+ *    (assertCanActOn).
+ *  - `*` ("everything") may be put in a role by the owner only. It is still
+ *    bounded: a STAFF account holding it never passes owner-only routes, and
+ *    cannot act on the owner. Granting it is written to the audit log as such.
+ *  - Password links are emailed to the account holder, never shown to staff.
  */
 export const peopleRouter = Router();
 
@@ -43,6 +56,18 @@ const MEMBER_SELECT = {
   isDemo: true,
   adminRole: { select: { id: true, name: true } },
   extraRoles: { select: { role: { select: { id: true, name: true } } } },
+} as const;
+
+/** What assertCanActOn needs to compare the viewer with another account. */
+const TARGET_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  status: true,
+  totpEnabled: true,
+  adminRole: { select: { permissions: true } },
+  extraRoles: { select: { role: { select: { permissions: true } } } },
 } as const;
 
 /* --------------------------------- Members -------------------------------- */
@@ -116,12 +141,19 @@ peopleRouter.post(
       .object({ status: z.enum(['ACTIVE', 'SUSPENDED']), reason: z.string().trim().min(3, 'Give a reason.').max(500) })
       .parse(req.body);
     if (req.params.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
-    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id } });
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
     if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
-    if (target.role === 'STAFF') assertPermission(req, 'staff.edit');
-    const user = await prisma.user.update({ where: { id: target.id }, data: { status, statusReason: reason } });
+    if (target.role === 'STAFF') {
+      assertPermission(req, 'staff.edit');
+      // Team accounts: staff only act on those they strictly out-rank, after re-authenticating.
+      assertCanActOn(req, target);
+      await assertRecentAuth(req);
+    }
+    // Re-checked under the account lock: the owner is never changed through this route, even by a racing promotion.
+    const user = await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status, statusReason: reason } }));
     if (status === 'SUSPENDED') {
       await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      await disconnectUser(user.id);
     }
     await audit(req, { action: 'security', entityType: 'members', entityId: user.id, summary: `${status === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} ${user.name}: ${reason}`, before: { status: target.status }, after: { status }, sensitive: true });
     res.json({ id: user.id, status: user.status });
@@ -174,12 +206,13 @@ const roleSchema = z.object({
 peopleRouter.post(
   '/roles',
   requireAdmin,
+  requireRecentAuth,
   route(async (req, res) => {
     const input = roleSchema.parse(req.body);
     const bad = input.permissions.find((permission) => !VALID_PERMISSIONS.has(permission));
     if (bad) throw ApiError.badRequest(`Unknown permission: ${bad}`);
     const role = await prisma.adminRole.create({ data: { ...input, permissions: JSON.stringify(input.permissions) } });
-    await audit(req, { action: 'permissions', entityType: 'roles', entityId: role.id, summary: `Created role “${role.name}”`, after: input, sensitive: true });
+    await audit(req, { action: 'permissions', entityType: 'roles', entityId: role.id, summary: `Created role “${role.name}”${input.permissions.includes('*') ? ' with FULL ACCESS (*)' : ''}`, after: input, sensitive: true });
     res.status(201).json({ ...role, permissions: input.permissions });
   }),
 );
@@ -187,6 +220,7 @@ peopleRouter.post(
 peopleRouter.patch(
   '/roles/:id',
   requireAdmin,
+  requireRecentAuth,
   route(async (req, res) => {
     const input = roleSchema.partial().parse(req.body);
     const bad = input.permissions?.find((permission) => !VALID_PERMISSIONS.has(permission));
@@ -201,7 +235,7 @@ peopleRouter.patch(
       action: 'permissions',
       entityType: 'roles',
       entityId: role.id,
-      summary: `Changed role “${role.name}”`,
+      summary: `Changed role “${role.name}”${permissions?.includes('*') && !parseList(before.permissions).includes('*') ? ' and granted FULL ACCESS (*)' : ''}`,
       before: { ...before, permissions: parseList(before.permissions) },
       after: { ...role, permissions: parseList(role.permissions) },
       sensitive: true,
@@ -213,6 +247,7 @@ peopleRouter.patch(
 peopleRouter.delete(
   '/roles/:id',
   requireAdmin,
+  requireRecentAuth,
   route(async (req, res) => {
     if (req.query.confirm !== 'yes') throw new ApiError(428, 'Confirm to continue.', 'confirmation_required');
     const role = await prisma.adminRole.findUniqueOrThrow({ where: { id: req.params.id }, include: { _count: { select: { users: true, members: true } } } });
@@ -242,8 +277,12 @@ peopleRouter.get(
  * Gives a team member access with one or more roles (permissions are the
  * union). Team accounts are invitation-only: a new person receives a one-time
  * link (72 hours) to choose their own password — no password is ever shown or
- * sent by the team. The link is emailed when email is connected and always
- * returned here so the owner can pass it on privately.
+ * sent by the team. The link is EMAILED to the invitee and never returned in
+ * this response (like password links, M-16): whoever holds the owner's session
+ * cannot use it to set the new account's password and act as that person.
+ * The reply says whether the email was handed to the provider and to which
+ * (masked) address. Without an email service connected the invitee cannot
+ * receive it; connect one (RESEND_API_KEY) to invite new team members.
  */
 const roleIdsSchema = z
   .object({ roleIds: z.array(z.string().min(5)).max(10).optional(), roleId: z.string().min(5).nullable().optional() })
@@ -252,26 +291,32 @@ const roleIdsSchema = z
 async function setRoles(userId: string, roleIds: string[]) {
   const roles = await prisma.adminRole.findMany({ where: { id: { in: roleIds } } });
   if (roles.length !== roleIds.length) throw ApiError.badRequest('Choose roles from the list.');
-  await prisma.$transaction([
-    prisma.userAdminRole.deleteMany({ where: { userId } }),
-    prisma.user.update({ where: { id: userId }, data: { role: 'STAFF', adminRoleId: roles[0]!.id, status: 'ACTIVE' } }),
-    ...roles.slice(1).map((role) => prisma.userAdminRole.create({ data: { userId, roleId: role.id } })),
-  ]);
+  // Under the account lock, and never on an owner: making an owner STAFF would demote them.
+  await changeAccountKeepingAnOwner(userId, 'refuse', async (tx) => {
+    await tx.userAdminRole.deleteMany({ where: { userId } });
+    // Status is never touched here: giving someone a role must not quietly lift a suspension.
+    await tx.user.update({ where: { id: userId }, data: { role: 'STAFF', adminRoleId: roles[0]!.id } });
+    for (const role of roles.slice(1)) await tx.userAdminRole.create({ data: { userId, roleId: role.id } });
+  });
   return roles;
 }
 
 peopleRouter.post(
   '/staff',
   requireAdmin,
+  requireRecentAuth,
   route(async (req, res) => {
     const base = z.object({ email: z.string().trim().toLowerCase().email(), name: z.string().trim().min(2).max(80).optional() }).parse(req.body);
     const roleIds = roleIdsSchema.parse(req.body);
     if (!roleIds || roleIds.length === 0) throw ApiError.badRequest('Choose at least one role.');
     let user = await prisma.user.findUnique({ where: { email: base.email } });
     let invitation: { link: string; expiresAt: Date } | null = null;
+    let emailed = false;
     if (user) {
       if (user.role === 'ADMIN') throw ApiError.badRequest('That is the owner account, which already has every permission.');
       if (user.role === 'ORGANIZER') throw ApiError.badRequest('That email belongs to a tour-operator account. Use a different email for staff access.');
+      if (user.id === req.auth!.id) throw ApiError.forbidden('You cannot change your own role.');
+      if (user.status !== 'ACTIVE') throw ApiError.unprocessable('That account is suspended or closed. Reactivate it first.');
     } else {
       if (!base.name) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { name: 'Give their name, to create the account.' });
       // An unusable random password: the person sets their own through the invitation link.
@@ -279,36 +324,51 @@ peopleRouter.post(
         data: { email: base.email, name: base.name, role: 'STAFF', passwordHash: await hashPassword(crypto.randomBytes(32).toString('hex')) },
       });
       invitation = await createPasswordLink(user.id, 72);
-      void sendEmail({
+      const sent = await sendEmail({
         to: user.email,
         subject: 'You have been invited to the Enhakkore team',
         text: `Hello ${user.name},\n\nYou have been given a team account on Enhakkore. Choose your password here (the link works once, for 72 hours):\n${invitation.link}\n\nThen sign in at ${env.appUrl}/admin/login.`,
         html: `<p>Hello ${user.name.replace(/[<>&]/g, '')},</p><p>You have been given a team account on Enhakkore. <a href="${invitation.link}">Choose your password</a> (the link works once, for 72 hours), then sign in at ${env.appUrl}/admin/login.</p>`,
       });
+      emailed = sent.delivered;
     }
     const roles = await setRoles(user.id, roleIds);
     // A change of role takes effect on the next request; signing them out makes it obvious.
     await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    await disconnectUser(user.id);
     await audit(req, { action: 'permissions', entityType: 'staff', entityId: user.id, summary: `Gave ${user.name} (${user.email}) the role(s) ${roles.map((role) => `“${role.name}”`).join(', ')}`, sensitive: true });
-    res.status(201).json({ id: user.id, email: user.email, invitationLink: invitation?.link ?? null, invitationExpiresAt: invitation?.expiresAt ?? null, emailed: env.email.provider === 'resend' && !!invitation });
+    res.status(201).json({
+      id: user.id,
+      email: user.email,
+      invited: !!invitation,
+      emailed,
+      sentTo: invitation ? maskEmail(user.email) : null,
+      emailConnected: env.email.provider === 'resend',
+      invitationExpiresAt: invitation?.expiresAt ?? null,
+    });
   }),
 );
 
 peopleRouter.patch(
   '/staff/:id',
   requireAdmin,
+  requireRecentAuth,
   route(async (req, res) => {
     const roleIds = roleIdsSchema.parse(req.body);
     if (roleIds === undefined) throw ApiError.badRequest('Choose roles, or remove access.');
+    if (req.params.id === req.auth!.id) throw ApiError.forbidden('You cannot change your own role.');
     const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id } });
     if (target.role === 'ADMIN') throw ApiError.badRequest('The owner account always has every permission.');
+    // Only team accounts (or members being promoted through POST /staff) are managed here.
+    if (target.role !== 'STAFF') throw ApiError.badRequest('That account is not a team member. Use “Add team member” instead.');
     if (roleIds.length === 0) {
       // Revoke access: back to an ordinary member account.
-      await prisma.$transaction([
-        prisma.userAdminRole.deleteMany({ where: { userId: target.id } }),
-        prisma.user.update({ where: { id: target.id }, data: { role: 'TRAVELER', adminRoleId: null } }),
-      ]);
+      await changeAccountKeepingAnOwner(target.id, 'refuse', async (tx) => {
+        await tx.userAdminRole.deleteMany({ where: { userId: target.id } });
+        await tx.user.update({ where: { id: target.id }, data: { role: 'TRAVELER', adminRoleId: null } });
+      });
       await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+      await disconnectUser(target.id);
       await audit(req, { action: 'permissions', entityType: 'staff', entityId: target.id, summary: `Revoked control-centre access for ${target.name}`, sensitive: true });
       return res.json({ ok: true });
     }
@@ -318,17 +378,73 @@ peopleRouter.patch(
   }),
 );
 
-/** A new one-time password link for a team member or a member (email not connected, or lost). */
+/**
+ * A new one-time password link for a team member or a member (M-16). The link
+ * is EMAILED to the account holder and never returned to the person asking, so
+ * a staff member cannot use it to take an account over. Owner accounts recover
+ * with the server recovery token. Team accounts: owner only. Needs recent
+ * re-authentication and is audit-logged. If the account has two-factor sign-in
+ * on, the link alone is still not enough: the reset asks for the authenticator code.
+ */
 peopleRouter.post(
   '/people/:id/password-link',
   route(async (req, res) => {
     assertPermission(req, 'members.edit');
-    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id } });
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
     if (target.role === 'ADMIN') throw ApiError.forbidden('The owner recovers access with the server recovery token, not a link.');
     if (target.role === 'STAFF' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can reset a team member’s password.');
-    const result = await createPasswordLink(target.id, target.role === 'STAFF' ? 24 : 2);
-    await audit(req, { action: 'security', entityType: 'users', entityId: target.id, summary: `Created a one-time password link for ${target.name}`, sensitive: true });
-    res.json(result);
+    assertCanActOn(req, target);
+    await assertRecentAuth(req);
+    const hours = target.role === 'STAFF' ? 24 : 2;
+    const result = await createPasswordLink(target.id, hours);
+    const sent = await sendEmail({
+      to: target.email,
+      subject: 'Set a new password for your Enhakkore account',
+      text: `Hello ${target.name},\n\nThe Enhakkore team created a link for you to set a new password (it works once, for ${hours} hours):\n${result.link}\n\nIf you did not ask the team for this, ignore this email and contact Enhakkore. Your current password keeps working until the link is used.`,
+      html: `<p>Hello ${target.name.replace(/[<>&]/g, '')},</p><p>The Enhakkore team created a link for you to set a new password (it works once, for ${hours} hours): <a href="${result.link}">Set a new password</a>.</p><p>If you did not ask the team for this, ignore this email and contact Enhakkore. Your current password keeps working until the link is used.</p>`,
+    });
+    const emailed = sent.delivered;
+    await audit(req, { action: 'security', entityType: 'users', entityId: target.id, summary: `Emailed a one-time password link to ${target.name}`, sensitive: true });
+    res.json({ ok: true, emailed, sentTo: maskEmail(target.email), expiresAt: result.expiresAt });
+  }),
+);
+
+function maskEmail(email: string): string {
+  const [name, domain] = email.split('@');
+  return `${(name ?? '').slice(0, 2)}${'•'.repeat(Math.max(1, (name ?? '').length - 2))}@${domain ?? ''}`;
+}
+
+/**
+ * Lost authenticator: team-assisted two-factor recovery. Owner only, after
+ * re-authentication, never for the owner's own account (which uses
+ * OWNER_RECOVERY_TOKEN). The owner must first confirm the person's identity
+ * outside Enhakkore (see SECURITY note in the report / runbook). This switches
+ * two-factor off, signs the account out everywhere and emails the holder;
+ * they then sign in (or reset by email) and set two-factor up again.
+ */
+peopleRouter.post(
+  '/people/:id/two-factor/reset',
+  requireAdmin,
+  requireRecentAuth,
+  route(async (req, res) => {
+    const { reason } = z.object({ reason: z.string().trim().min(10, 'Say how you confirmed who they are.').max(500) }).parse(req.body);
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
+    if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account recovers two-factor with the server recovery token.');
+    assertCanActOn(req, target);
+    if (!target.totpEnabled) throw ApiError.unprocessable('Two-factor sign-in is not on for this account.');
+    const now = new Date();
+    await prisma.$transaction([
+      prisma.user.update({ where: { id: target.id }, data: { totpEnabled: false, totpSecret: null } }),
+      prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: now, revokedBy: req.auth!.id } }),
+    ]);
+    void sendEmail({
+      to: target.email,
+      subject: 'Two-factor sign-in was switched off on your Enhakkore account',
+      text: `Hello ${target.name},\n\nAt your request, the Enhakkore owner switched off two-factor sign-in on your account and signed it out everywhere. Sign in and set up your authenticator again.\n\nIf you did not ask for this, contact Enhakkore immediately.`,
+      html: `<p>Hello ${target.name.replace(/[<>&]/g, '')},</p><p>At your request, the Enhakkore owner switched off two-factor sign-in on your account and signed it out everywhere. Sign in and set up your authenticator again.</p><p>If you did not ask for this, contact Enhakkore immediately.</p>`,
+    });
+    await audit(req, { action: 'security', entityType: 'users', entityId: target.id, summary: `Switched off two-factor sign-in for ${target.name} (lost authenticator): ${reason}`, sensitive: true });
+    res.json({ ok: true });
   }),
 );
 
@@ -353,9 +469,11 @@ peopleRouter.post(
   '/security/sessions/:id/revoke',
   route(async (req, res) => {
     assertPermission(req, 'security.edit');
-    const session = await prisma.session.findUniqueOrThrow({ where: { id: req.params.id }, include: { user: { select: { name: true, role: true } } } });
+    const session = await prisma.session.findUniqueOrThrow({ where: { id: req.params.id }, include: { user: { select: TARGET_SELECT } } });
     if (session.user.role === 'ADMIN' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can sign the owner out.');
+    if (session.user.id !== req.auth!.id) assertCanActOn(req, session.user);
     await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    await disconnectSession(session.id);
     await audit(req, { action: 'security', entityType: 'sessions', entityId: session.id, summary: `Signed out a session of ${session.user.name}`, sensitive: true });
     res.json({ ok: true });
   }),
@@ -366,12 +484,14 @@ peopleRouter.post(
   '/security/users/:id/revoke-all',
   route(async (req, res) => {
     assertPermission(req, 'security.edit');
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id } });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
     if (user.role === 'ADMIN' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can sign the owner out.');
+    if (user.id !== req.auth!.id) assertCanActOn(req, user);
     const result = await prisma.session.updateMany({
       where: { userId: user.id, revokedAt: null, ...(user.id === req.auth!.id ? { id: { not: req.auth!.sessionId } } : {}) },
       data: { revokedAt: new Date(), revokedBy: req.auth!.id },
     });
+    await revalidateUserSockets(user.id);
     await audit(req, { action: 'security', entityType: 'sessions', entityId: user.id, summary: `Signed ${user.name} out of ${result.count} session(s)`, sensitive: true });
     res.json({ revoked: result.count });
   }),

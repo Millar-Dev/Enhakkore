@@ -1,4 +1,5 @@
 import { FOOTBALL_LEAGUES } from '@enhakkore/shared';
+import { eatDate, eatDayStart } from '../lib/eatDay';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import * as sdb from './sportsDb';
 import { paidSportsDbKey } from './worldClubs';
@@ -85,7 +86,9 @@ async function get<T>(path: string, ttlSeconds: number, base = BASE): Promise<T>
   if (!process.env.API_FOOTBALL_KEY) throw new SportsUnavailable('Live sports data is not connected yet.');
   const key = `${base}${path}`;
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < hit.ttl * 1000) return hit.value as T;
+  // The shorter of the freshness it was kept with and the one asked for now: a list kept as a
+  // coming day (ten minutes) is fetched again once midnight makes it today (live).
+  if (hit && Date.now() - hit.at < Math.min(hit.ttl, ttlSeconds) * 1000) return hit.value as T;
   // No bursts: at most one request a second to the provider (waits up to a second).
   if (process.env.NODE_ENV !== 'test') {
     while (Date.now() - lastSent < 1_000) await new Promise((r) => setTimeout(r, 1_000 - (Date.now() - lastSent) + 5));
@@ -275,12 +278,29 @@ export async function liveFixtures() {
   return rows.filter((f) => ours.has(f.league.id)).map((f) => toFixture(f, ours));
 }
 
+/**
+ * How long a day's list stays fresh, in seconds (`live` for the day being played). The lists
+ * are East Africa days (asked with timezone=Africa/Dar_es_Salaam), so "today" is the East
+ * Africa date, read from Date.now like the cache's ages. Compared with the UTC date, from
+ * 00:00 to 03:00 EAT today's list counted as a future day and stayed 10 minutes fresh, so its
+ * scores and kick-offs were up to 10 minutes old. Yesterday's list keeps the live freshness
+ * until 03:00, as before: matches that kicked off late the evening before are still being
+ * played after midnight. Then it is a past day (an hour).
+ */
+function dayFreshness(date: string, live: number) {
+  const now = Date.now();
+  const today = eatDate(now);
+  if (date === today) return live;
+  if (date > today) return 600;
+  const lateMatchesStillOn = date === eatDate(now - 86_400_000) && now < eatDayStart(today).getTime() + 3 * 3600_000;
+  return lateMatchesStillOn ? live : 3600;
+}
+
 /** All fixtures on a day (one request), filtered to the followed competitions. */
 export async function fixturesOn(date: string, leagueSlug?: string, all = false) {
   if (usingSportsDb()) return viaSdb(() => sdb.fixturesOn(date, leagueSlug, all));
   const ours = await ourLeagueIds();
-  const today = new Date().toISOString().slice(0, 10);
-  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 20 : date < today ? 3600 : 600);
+  const rows = await get<ProviderFixture[]>(`/fixtures?date=${date}&timezone=Africa/Dar_es_Salaam`, dayFreshness(date, 20));
   const wanted = leagueSlug ? [...ours.entries()].find(([, s]) => s === leagueSlug)?.[0] : undefined;
   return rows.filter((f) => ours.has(f.league.id) && (!wanted || f.league.id === wanted)).map((f) => toFixture(f, ours)).sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -451,8 +471,7 @@ export async function sportGamesOn(sport: string, date: string, opts: { all?: bo
   const conf = OTHER_SPORTS[sport];
   if (!conf) throw new SportsUnavailable('Unknown sport.');
   const ours = await sportLeagueIds(sport);
-  const today = new Date().toISOString().slice(0, 10);
-  const rows = await get<ProviderGame[]>(`/games?date=${date}&timezone=Africa/Dar_es_Salaam`, date === today ? 15 : date < today ? 3600 : 600, conf.base);
+  const rows = await get<ProviderGame[]>(`/games?date=${date}&timezone=Africa/Dar_es_Salaam`, dayFreshness(date, 15), conf.base);
   const wanted = opts.league ? [...ours.entries()].find(([, s]) => s === opts.league)?.[0] : undefined;
   return rows.filter((g) => (wanted ? g.league.id === wanted : opts.all || ours.has(g.league.id))).map((g) => gameOut(g, sport, ours)).sort((a, b) => a.date.localeCompare(b.date));
 }

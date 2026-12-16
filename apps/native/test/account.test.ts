@@ -1,5 +1,5 @@
 import type { PublicUser } from '@enhakkore/shared';
-import { absoluteLink, canDelete, changesOf, channelsOf, countFor, formFrom, formatDobInput, menuFor, nextBefore, USERNAME, validDob } from '@/features/account/data';
+import { absoluteLink, canDelete, changesOf, channelsOf, countFor, dobLocked, formFrom, formatDobInput, menuFor, nextBefore, USERNAME, validDob } from '@/features/account/data';
 
 import { resolveIncoming } from '@/core/links';
 
@@ -16,14 +16,18 @@ describe('My Account', () => {
     expect(changesOf(u, { ...formFrom(u), username: 'Asha_T', hidden: true })).toEqual({ username: 'asha_t', profileVisibility: 'HIDDEN' });
   });
 
-  test('date of birth: added or changed, never cleared; a saved date shows as YYYY-MM-DD', () => {
+  test('date of birth: added once, never changed or cleared from the form; a saved date shows as YYYY-MM-DD', () => {
     const none = user();
     expect(formFrom(none).dob).toBe('');
     expect(changesOf(none, { ...formFrom(none), dob: '2001-07-24' })).toEqual({ dateOfBirth: '2001-07-24' });
     const saved = user({ dateOfBirth: '2001-07-24T00:00:00.000Z' } as Partial<PublicUser>);
     expect(formFrom(saved).dob).toBe('2001-07-24');
     expect(changesOf(saved, formFrom(saved))).toEqual({});
-    expect(changesOf(saved, { ...formFrom(saved), dob: '2001-07-25' })).toEqual({ dateOfBirth: '2001-07-25' });
+    // Once saved it is locked: a different date is never sent (corrections go through a reviewed request).
+    expect(changesOf(saved, { ...formFrom(saved), dob: '2001-07-25' })).toEqual({});
+    expect(dobLocked(saved)).toBe(true);
+    expect(dobLocked(none)).toBe(false);
+    expect(dobLocked(saved, { dateOfBirth: null, locked: false, ageCategory: 'UNKNOWN', request: null, discoveryPausedUntil: null })).toBe(false);
     expect(changesOf(saved, { ...formFrom(saved), dob: '' })).toEqual({});
   });
 
@@ -61,6 +65,9 @@ describe('My Account', () => {
     const counts = { unread: 0, messages: 0, requests: 0, updates: 0 };
     expect(nextBefore({ items: [item], unread: 0, counts, hasMore: true })).toBe('2026-12-01T10:00:00Z');
     expect(nextBefore({ items: [item], unread: 0, counts, hasMore: false })).toBeUndefined();
+    // An empty reply from the server: nothing more to load, not a crash.
+    expect(nextBefore(null)).toBeUndefined();
+    expect(nextBefore({ hasMore: true } as never)).toBeUndefined();
     expect(countFor('requests', { unread: 5, messages: 1, requests: 3, updates: 1 })).toBe(3);
     expect(countFor('archived', { unread: 5, messages: 1, requests: 3, updates: 1 })).toBe(0);
   });

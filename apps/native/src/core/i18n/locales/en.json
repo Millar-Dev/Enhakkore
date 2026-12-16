@@ -25,6 +25,12 @@
     "predictions": "Predictions"
   },
   "auth": {
+    "kicker": "WELCOME TO ENHAKKORE",
+    "heroLines": [
+      "Travel further.",
+      "Connect deeper.",
+      "Create impact."
+    ],
     "welcomeTitle": "Travel further. Connect deeper.",
     "welcomeBody": "Sign in to your Enhakkore account, or create one in a minute.",
     "signIn": "Sign in",
@@ -461,8 +467,24 @@
     "usernameRule": "3–20 letters, numbers, dots or underscores.",
     "nameTooShort": "Enter at least 2 characters.",
     "dob": "Date of birth (YYYY-MM-DD)",
-    "dobHint": "Never shown to other members. Used to keep members under 16 and members aged 16 or over apart. Moving into the other age group switches Nearby off.",
+    "dobHint": "Never shown to other members. Used to keep members under 16 and members aged 16 or over apart.",
     "dobInvalid": "Enter a real date as YYYY-MM-DD, for example 2001-07-24.",
+    "dobLocked": "Date of birth",
+    "dobLockedHint": "Never shown to other members. It decides your age group (under 16, or 16 and over). Once saved, only the Enhakkore safety team can correct it.",
+    "dobAddOnce": "You can add it once. After that, corrections are checked by the safety team.",
+    "dobRequest": "Request a correction",
+    "dobPending": "Under review",
+    "dobPendingNote": "You asked to change it to {{date}}. Your saved date stays in place until the safety team decides.",
+    "dobApproved": "Your last correction was approved.",
+    "dobRejected": "Your last correction was not approved.",
+    "dobPaused": "Your age group changed recently. Finding people, Nearby and new friend requests are paused until {{date}}.",
+    "dobSheetTitle": "Correct your date of birth",
+    "dobNew": "Correct date of birth (YYYY-MM-DD)",
+    "dobReason": "Why is the saved date wrong?",
+    "dobReasonPlaceholder": "For example: I picked the wrong year when I signed up.",
+    "dobReasonShort": "Tell the team briefly why the saved date is wrong.",
+    "dobSend": "Send for review",
+    "dobSheetNote": "One request at a time. If it moves you to another age group, Nearby is switched off and finding people pauses for 14 days.",
     "saved": "Saved. The website shows the same.",
     "moreOnWebsite": "Photo, cover, interests and privacy for each detail: edit on the website"
   },
@@ -961,7 +983,9 @@
     "security": "Password & security",
     "passwordBody": "Change your password on the website. It opens here in the app.",
     "changePassword": "Change password",
-    "policies": "Policies & terms"
+    "policies": "Policies & terms",
+    "version": "Enhakkore {{version}}",
+    "versionBuild": "Enhakkore {{version}} · build {{build}}"
   },
   "legal": {
     "title": "Policy Centre",
@@ -2083,6 +2107,24 @@
       "final_other": "Final results · verified and published {{when}} · {{count}} votes",
       "provisional_one": "Provisional totals · counted by the server, not yet verified · {{count}} vote",
       "provisional_other": "Provisional totals · counted by the server, not yet verified · {{count}} votes"
+    }
+  },
+  "crash": {
+    "title": "Something went wrong",
+    "body": "Enhakkore ran into a problem on this screen. Your account and everything in it are safe.",
+    "retry": "Try again",
+    "reset": "Sign out and start again",
+    "resetHelp": "If this keeps happening, signing out clears what is saved on this phone. Sign back in to carry on.",
+    "details": "Technical details"
+  },
+  "states": {
+    "error": {
+      "title": "Something went wrong",
+      "body": "This could not load right now. Please try again in a moment."
+    },
+    "offline": {
+      "title": "You're offline",
+      "body": "Nothing here is saved on this phone yet. Connect to the internet and try again."
     }
   }
 }

@@ -1,61 +1,53 @@
-import { Tabs } from 'expo-router';
-import type { ComponentType } from 'react';
+import { useIsFocused } from 'expo-router';
+import { Tabs } from 'expo-router/tabs';
 import { useTranslation } from 'react-i18next';
-import { Pressable, Text, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Easing } from 'react-native';
 import { usePrefetchPredictions } from '@/features/predictions/data';
 import { usePrefetchTrips } from '@/features/travel/data';
 import { useWarmTabs } from '@/features/warmup';
 import { useTheme } from '@/ui';
-import { ChatsIcon, CompassIcon, HeartIcon, PinIcon, PlaneIcon, TargetIcon } from '@/ui/TabIcons';
+import type { IconName } from '@/ui/Icon';
+import { useReducedMotion } from '@/ui/motion';
+import { TabBar, tabIcon } from '@/ui/TabBar';
+import { useToastInset } from '@/ui/Toast';
 
 /**
- * The website's six-button bottom bar, in the same order with the same icons:
+ * The website's six-button bottom bar, in the same order:
  * Explore · Experiences · Chats · Travel · Impact · Predictions.
  * My Account is the button at the top right of each screen, as on the website.
  */
-const TABS: { name: string; label: string; Icon: ComponentType<{ color: string; size?: number }> }[] = [
-  { name: 'index', label: 'tabs.explore', Icon: CompassIcon },
-  { name: 'experiences', label: 'tabs.experiences', Icon: PinIcon },
-  { name: 'chats', label: 'tabs.chats', Icon: ChatsIcon },
-  { name: 'travel', label: 'tabs.travel', Icon: PlaneIcon },
-  { name: 'impact', label: 'tabs.impact', Icon: HeartIcon },
-  { name: 'predictions', label: 'tabs.predictions', Icon: TargetIcon },
+const TABS: { name: string; label: string; icon: IconName }[] = [
+  { name: 'index', label: 'tabs.explore', icon: 'compass' },
+  { name: 'experiences', label: 'tabs.experiences', icon: 'map-pin' },
+  { name: 'chats', label: 'tabs.chats', icon: 'message-circle' },
+  { name: 'travel', label: 'tabs.travel', icon: 'plane' },
+  { name: 'impact', label: 'tabs.impact', icon: 'hand-heart' },
+  { name: 'predictions', label: 'tabs.predictions', icon: 'target' },
 ];
 
 export default function TabsLayout() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const reduce = useReducedMotion();
   usePrefetchTrips();
   usePrefetchPredictions();
   useWarmTabs();
-  // As on the website: 10px labels, 9px and tighter on narrow phones, so all six names fit.
-  const { width } = useWindowDimensions();
-  const labelSize = width < 390 ? 9 : 10;
+  // Toasts float just above the bar while the tabs are on screen (not under a pushed page).
+  useToastInset(theme.layout.tabBarHeight, useIsFocused());
+  const [x1, y1, x2, y2] = theme.motion.easing.standard;
   return (
     <Tabs
+      tabBar={(p) => <TabBar {...p} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: theme.colors.tabActive,
-        tabBarInactiveTintColor: theme.colors.tabInactive,
-        // Room for the icon and a full line of label text, plus the phone's home-indicator area.
-        tabBarStyle: { backgroundColor: theme.colors.tabBar, borderTopColor: theme.colors.border, height: 60 + insets.bottom, paddingBottom: insets.bottom },
-        // The bar pads each button by 5px on every side; six buttons need that width for their names.
-        tabBarButton: ({ style, ref: _ref, ...props }) => <Pressable {...(props as object)} style={[style as object, { paddingLeft: 0, paddingRight: 0 }]} />,
-        tabBarAllowFontScaling: false,
+        // Tabs cross-fade at the page pace; with reduced motion they simply switch.
+        animation: reduce ? 'none' : 'fade',
+        transitionSpec: { animation: 'timing', config: { duration: theme.motion.duration.page, easing: Easing.bezier(x1, y1, x2, y2) } },
+        tabBarHideOnKeyboard: true,
       }}
     >
-      {TABS.map(({ name, label, Icon }) => (
-        <Tabs.Screen key={name} name={name} options={{
-            title: t(label),
-            tabBarIcon: ({ color }) => <Icon color={color as string} size={22} />,
-            tabBarLabel: ({ color }) => (
-              <Text numberOfLines={1} allowFontScaling={false} style={{ color, fontFamily: theme.fonts.bodyMedium, fontSize: labelSize, lineHeight: labelSize + 4, letterSpacing: -0.3, marginTop: 2, textAlign: 'center' }}>
-                {t(label)}
-              </Text>
-            ),
-          }} />
+      {TABS.map(({ name, label, icon }) => (
+        <Tabs.Screen key={name} name={name} options={{ title: t(label), tabBarIcon: tabIcon(icon) }} />
       ))}
     </Tabs>
   );

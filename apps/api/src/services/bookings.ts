@@ -1,9 +1,11 @@
-import type { PaymentMethod } from '@enhakkore/shared';
+import { departureStatus, type PaymentMethod } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 import { ApiError } from '../lib/http';
 import { bookingReference } from '../lib/ids';
 import { paymentGateway } from './payments';
+import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from './payments/policy';
 import { notify } from './notifications';
+import { removeFromConversation } from '../realtime/socket';
 
 export interface CreateBookingInput {
   userId: string;
@@ -26,6 +28,11 @@ export interface CreateBookingInput {
  * oversold departure.
  */
 export async function createBooking(input: CreateBookingInput) {
+  // Nothing is held or created when the only gateway is a simulator that may
+  // not settle money here (always the case in production today).
+  const gateway = paymentGateway();
+  assertGatewayUsable(gateway, 'booking');
+
   const departure = await prisma.tripDate.findUnique({
     where: { id: input.tripDateId },
     include: {
@@ -58,6 +65,9 @@ export async function createBooking(input: CreateBookingInput) {
   const unitPrice = departure.price ?? departure.trip.basePrice;
   const tripAmount = unitPrice * input.travellers;
   const impactAmount = Math.max(0, Math.round(input.impactAmount));
+  if (!Number.isFinite(impactAmount) || impactAmount > MAX_CONTRIBUTION) {
+    throw ApiError.badRequest('That contribution is larger than we can accept online in one go.');
+  }
   const totalAmount = tripAmount + impactAmount;
 
   // Commission is charged on travel value only. Impact contributions pass
@@ -68,6 +78,16 @@ export async function createBooking(input: CreateBookingInput) {
   const impactProjectId = impactAmount > 0 ? input.impactProjectId ?? departure.trip.impactProjectId ?? null : null;
   if (impactAmount > 0 && !impactProjectId) {
     throw ApiError.badRequest('Choose a project for your impact contribution.');
+  }
+  if (impactProjectId) {
+    const project = await prisma.impactProject.findUnique({ where: { id: impactProjectId } });
+    if (!projectAcceptsContributions(project)) {
+      throw ApiError.badRequest('That project is not accepting contributions right now.');
+    }
+    // One project total must never mix currencies.
+    if (project.currency !== departure.trip.currency) {
+      throw ApiError.badRequest(`Contributions to this project are taken in ${project.currency} only.`);
+    }
   }
 
   const booking = await prisma.$transaction(async (tx) => {
@@ -124,10 +144,9 @@ export async function createBooking(input: CreateBookingInput) {
     return created;
   });
 
-  const gateway = paymentGateway();
   const user = await prisma.user.findUniqueOrThrow({ where: { id: input.userId } });
 
-  const result = await gateway.charge({
+  let result = await gateway.charge({
     bookingId: booking.id,
     reference: booking.reference,
     amount: totalAmount,
@@ -136,6 +155,17 @@ export async function createBooking(input: CreateBookingInput) {
     instrument: input.paymentInstrument,
     customer: { id: user.id, name: user.name, email: user.email },
   });
+
+  // Defence in depth: a "success" that is only simulated, where simulation is
+  // not allowed, is stored and treated as a failure — never as money.
+  if (result.status === 'SUCCEEDED' && !chargeSettles(gateway, result)) {
+    result = {
+      ...result,
+      status: 'FAILED',
+      failureCode: 'SIMULATED_NOT_ALLOWED',
+      message: 'No real payment was taken, so this booking was not confirmed.',
+    };
+  }
 
   await prisma.payment.create({
     data: {
@@ -177,28 +207,43 @@ export async function createBooking(input: CreateBookingInput) {
   return { bookingId: booking.id, reference: booking.reference, payment: result };
 }
 
+/** Booking states from which a booking may become CONFIRMED. */
+const CONFIRMABLE = ['PENDING_PAYMENT', 'APPLIED'];
+
 /**
  * Marks a booking confirmed: records the impact contribution, banks the
  * commission, and adds the traveller to the departure's private group.
+ *
+ * Callers must only reach this after verified money (a live gateway, or a
+ * person approving a receipt / recorded transfer) or an authorised staff
+ * decision. The status change is conditional, so two approvals racing each
+ * other confirm once: the second is a no-op (returns false) and records no
+ * second donation. A cancelled or closed booking is never revived.
  */
-export async function confirmBooking(bookingId: string, impactProjectId: string | null, impactAmount: number) {
+export async function confirmBooking(bookingId: string, impactProjectId: string | null, impactAmount: number): Promise<boolean> {
   const booking = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
     include: { trip: { include: { organizer: true } }, departure: { include: { conversation: true } } },
   });
+  if (booking.status === 'CONFIRMED') return false;
+  if (!CONFIRMABLE.includes(booking.status)) {
+    throw new ApiError(409, `This booking is ${booking.status.toLowerCase().replace('_', ' ')} and cannot be confirmed.`, 'booking_closed');
+  }
+  const contribution = Math.min(Math.max(0, Math.round(impactAmount)), MAX_CONTRIBUTION);
 
-  await prisma.$transaction(async (tx) => {
-    await tx.booking.update({ where: { id: bookingId }, data: { status: 'CONFIRMED' } });
+  return prisma.$transaction(async (tx) => {
+    const moved = await tx.booking.updateMany({ where: { id: bookingId, status: { in: CONFIRMABLE } }, data: { status: 'CONFIRMED' } });
+    if (moved.count === 0) return false;
     await tx.platformCommission.updateMany({ where: { bookingId }, data: { status: 'EARNED' } });
 
-    if (impactProjectId && impactAmount > 0) {
+    if (impactProjectId && contribution > 0) {
       const donor = await tx.user.findUniqueOrThrow({ where: { id: booking.userId } });
       await tx.donation.create({
         data: {
           projectId: impactProjectId,
           userId: booking.userId,
           bookingId,
-          amount: impactAmount,
+          amount: contribution,
           currency: booking.currency,
           status: 'SUCCEEDED',
           donorName: donor.name,
@@ -206,7 +251,7 @@ export async function confirmBooking(bookingId: string, impactProjectId: string 
       });
       await tx.impactProject.update({
         where: { id: impactProjectId },
-        data: { raised: { increment: impactAmount }, contributorCount: { increment: 1 } },
+        data: { raised: { increment: contribution }, contributorCount: { increment: 1 } },
       });
     }
 
@@ -239,41 +284,68 @@ export async function confirmBooking(bookingId: string, impactProjectId: string 
       create: { conversationId: conversation.id, userId: booking.userId, role: 'TRAVELER' },
       update: {},
     });
+    return true;
   });
 }
 
-/** Cancels a booking and returns its seats to the departure. */
-export async function releaseBooking(bookingId: string, reason: string, status: 'CANCELLED' | 'REFUNDED' = 'CANCELLED') {
-  const booking = await prisma.booking.findUniqueOrThrow({
-    where: { id: bookingId },
-    include: { departure: { include: { conversation: true } } },
-  });
+/** Booking states that no longer hold seats. Releasing one of these again is a no-op. */
+const RELEASED = ['CANCELLED', 'REFUNDED', 'DECLINED', 'COMPLETED'];
 
-  if (booking.status === 'CANCELLED' || booking.status === 'REFUNDED') return booking;
+/**
+ * Cancels a booking and returns its seats to the departure.
+ *
+ * The status change is conditional, so two cancellations racing each other
+ * release the seats once. The departure's status is recomputed from its seats
+ * — a CLOSED or DEPARTED departure stays that way, and a still-full one is not
+ * reopened. Returns whether this call did the release.
+ */
+export async function releaseBooking(
+  bookingId: string,
+  reason: string,
+  status: 'CANCELLED' | 'REFUNDED' = 'CANCELLED',
+  options: { keepPaymentStatus?: boolean } = {},
+): Promise<{ booking: Awaited<ReturnType<typeof prisma.booking.findUniqueOrThrow>>; released: boolean }> {
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
 
-  await prisma.$transaction(async (tx) => {
-    await tx.booking.update({
-      where: { id: bookingId },
-      data: { status, cancelledAt: new Date(), cancelReason: reason },
-    });
+  if (RELEASED.includes(booking.status)) return { booking, released: false };
 
-    await tx.tripDate.update({
-      where: { id: booking.tripDateId },
+  const released = await prisma.$transaction(async (tx) => {
+    const moved = await tx.booking.updateMany({
+      where: { id: bookingId, status: { notIn: RELEASED } },
       data: {
-        seatsBooked: { decrement: Math.min(booking.travellers, booking.departure.seatsBooked) },
-        status: 'OPEN',
+        status,
+        cancelledAt: new Date(),
+        cancelReason: reason,
+        ...(options.keepPaymentStatus ? {} : { paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED' }),
+      },
+    });
+    if (moved.count === 0) return false;
+
+    const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
+    const seatsBooked = Math.max(0, departure.seatsBooked - booking.travellers);
+    await tx.tripDate.update({
+      where: { id: departure.id },
+      data: {
+        seatsBooked,
+        status: departure.status === 'CLOSED' || departure.status === 'DEPARTED' ? departure.status : departureStatus(seatsBooked, departure.capacity),
       },
     });
 
     await tx.platformCommission.updateMany({ where: { bookingId }, data: { status: 'REVERSED' } });
 
     // Access to the private group ends with the booking.
-    if (booking.departure.conversation) {
+    if (departure.conversation) {
       await tx.conversationMember.deleteMany({
-        where: { conversationId: booking.departure.conversation.id, userId: booking.userId },
+        where: { conversationId: departure.conversation.id, userId: booking.userId },
       });
     }
+    return true;
   });
 
-  return booking;
+  // Off the trip group's live channel at once (the chat row went with the booking).
+  if (released) {
+    const conversation = await prisma.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
+    if (conversation) await removeFromConversation(conversation.id, booking.userId).catch(() => undefined);
+  }
+  return { booking, released };
 }

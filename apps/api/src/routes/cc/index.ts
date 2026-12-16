@@ -21,6 +21,7 @@ import { experienceBannersRouter } from './experienceBanners';
 import { nearbyAdminRouter } from './nearby';
 import { builderAdminRouter } from './builderAdmin';
 import { moderationRouter } from './moderation';
+import { ageReviewRouter } from './ageReview';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -38,5 +39,6 @@ controlCentreRouter.use(experienceBannersRouter);
 controlCentreRouter.use(nearbyAdminRouter);
 controlCentreRouter.use(builderAdminRouter);
 controlCentreRouter.use(moderationRouter);
+controlCentreRouter.use(ageReviewRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

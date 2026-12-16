@@ -129,12 +129,18 @@ export function createClient(options: ClientOptions): ApiClient {
     if (!response.ok) {
       const err = (data as { error?: { code?: string; message?: string; fields?: Record<string, string>; details?: unknown } } | null)?.error;
       if (response.status === 401 && token && opts.token === undefined && !ending) {
-        ending = true;
-        try {
-          await options.tokens.set(null);
-          options.onSessionEnded?.();
-        } finally {
-          ending = false;
+        // A 401 ends only the session this request was sent with. If the phone has moved on since
+        // (signed out, renewed its token, or another member signed in), the answer is about an
+        // older session and must not sign out the current one.
+        const current = await options.tokens.get();
+        if (current === token && !ending) {
+          ending = true;
+          try {
+            await options.tokens.set(null);
+            options.onSessionEnded?.();
+          } finally {
+            ending = false;
+          }
         }
       }
       throw new ApiError(response.status, err?.code ?? `http_${response.status}`, err?.message ?? 'Something went wrong.', err?.fields, err?.details);

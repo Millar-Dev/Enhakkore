@@ -5,12 +5,14 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
+import { ReducedMotionConfig, ReduceMotion } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { CACHE_MAX_AGE, persister, queryClient, shouldPersistQuery, wireAppLifecycle } from '@/core/cache';
 import { useAppConfig } from '@/core/config/useAppConfig';
 import { initI18n } from '@/core/i18n';
+import { accessFor, landingFor } from '@/core/session/landing';
 import { SessionProvider, useSession } from '@/core/session/SessionProvider';
 import { savedLanguage } from '@/core/settings/language';
 import { openStore } from '@/core/storage/store';
@@ -18,13 +20,23 @@ import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
 import { Banner, ThemeProvider, useTheme } from '@/ui';
+import { BrandIntro } from '@/ui/BrandIntro';
+import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
+import { useReducedMotion } from '@/ui/motion';
+import { ToastProvider } from '@/ui/Toast';
+import { ConfirmProvider } from '@/ui/useConfirm';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+/** A screen that fails to draw shows a recovery screen instead of closing the app. */
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(FONT_FILES);
   const [storeReady, setStoreReady] = useState(false);
+  // The opening animation plays once per start, over the app while it loads.
+  const [intro, setIntro] = useState(true);
 
   useEffect(() => wireAppLifecycle(), []);
 
@@ -43,14 +55,22 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
+      {/* Every Reanimated animation follows the phone's reduce-motion setting. */}
+      <ReducedMotionConfig mode={ReduceMotion.System} />
       <KeyboardProvider>
       <ThemeProvider>
-        <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
-          <SessionProvider>
-            <RootNavigator />
-          </SessionProvider>
-        </PersistQueryClientProvider>
+        {/* Toasts and confirmation dialogs, available to every screen. */}
+        <ToastProvider>
+          <ConfirmProvider>
+            <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
+              <SessionProvider>
+                <RootNavigator />
+              </SessionProvider>
+            </PersistQueryClientProvider>
+          </ConfirmProvider>
+        </ToastProvider>
       </ThemeProvider>
+      {intro ? <BrandIntro onDone={() => setIntro(false)} /> : null}
       </KeyboardProvider>
     </SafeAreaProvider>
   );
@@ -60,6 +80,7 @@ function RootNavigator() {
   const { status, user } = useSession();
   const { updateRequired, maintenance } = useAppConfig();
   const theme = useTheme();
+  const reduce = useReducedMotion();
   useTranslation(); // re-render on language change
 
   if (updateRequired) return <UpdateRequired />;
@@ -67,23 +88,34 @@ function RootNavigator() {
 
   const signedIn = status === 'signedIn';
   const onboarding = signedIn && needsOnboarding(user);
+  // Exactly one group is open, and a closed screen always sends the member to it, so redirects cannot loop.
+  const access = accessFor(signedIn, onboarding);
+  const landing = landingFor(signedIn, onboarding);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <StatusBar style={theme.name === 'dark' ? 'light' : 'dark'} />
-      {maintenance ? <Banner message={maintenance} tone="warning" /> : null}
-      {signedIn && !onboarding ? <PushBridge /> : null}
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.colors.background } }}>
-        <Stack.Protected guard={!signedIn}>
+      <StatusBar style="light" />
+      {/* Edge to edge across the top, as before the restyle (Banner's default is now a rounded inline box). */}
+      {maintenance ? <Banner message={maintenance} tone="warning" variant="strip" /> : null}
+      {access.members ? <PushBridge /> : null}
+      {/* Pages slide in from the right on both platforms (Android's own default is a fade-up); with reduced motion they simply appear. */}
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.colors.background },
+          animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
+        }}
+      >
+        <Stack.Protected guard={access.auth} redirectTo={landing}>
           <Stack.Screen name="(auth)" />
         </Stack.Protected>
         {/* The Policy Centre is readable signed in or out (sign-up links to it). */}
         <Stack.Screen name="legal/index" />
         <Stack.Screen name="legal/[doc]" />
-        <Stack.Protected guard={onboarding}>
+        <Stack.Protected guard={access.onboarding} redirectTo={landing}>
           <Stack.Screen name="onboarding" />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !onboarding}>
+        <Stack.Protected guard={access.members} redirectTo={landing}>
           <Stack.Screen name="(tabs)" />
           {/* Opened from the account button at the top right, on top of the tabs, as on the website. */}
           <Stack.Screen name="me" />

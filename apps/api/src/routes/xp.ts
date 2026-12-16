@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, isEntertainmentKey, slugify } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, isEntertainmentKey, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -14,6 +14,7 @@ import { audit } from '../services/audit';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
+import { locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
 import { imageCheckAvailable } from '../services/safety';
@@ -23,7 +24,8 @@ import { writeJsonSetting } from '../lib/json';
 import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
-import { discoverableWhere, discoveryGroupOf, mayPrivatelyInteract } from '../services/ageSafety';
+import { ageGroup, appearsTo, appearsToWhere, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
  * Experiences, restructured: six categories, one shared discovery engine,
@@ -118,19 +120,24 @@ async function upcomingRecords(o: DiscoverOptions) {
       ? []
       : prisma.gathering.findMany({
           where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: new Date(now.getTime() - 6 * 3600_000) }, ...countryWhere(o.country), ...(o.categorySlug ? { categoryId: (await prisma.category.findFirst({ where: { slug: o.categorySlug }, select: { id: true } }))?.id ?? '-' } : {}), ...(q ? { title: textContains(q) } : {}) },
-          include: { city: true, country: true, host: { select: { name: true, username: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
+          include: { city: true, country: true, host: { select: { name: true, username: true, dateOfBirth: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
           orderBy: { startsAt: 'asc' },
           take: 60,
         }),
   ]);
-  const cats = new Map((await prisma.category.findMany({ where: { id: { in: gatherings.map((g) => g.categoryId).filter((x): x is string => !!x) } }, select: { id: true, name: true, slug: true, experienceSection: true } })).map((c) => [c.id, c]));
+  // Age safety: an experience hosted by an under-16 is listed only to under-16s, and a host of the
+  // other age category is never named on a card (signed-out visitors count as not under 16).
+  const viewer = await viewerGroup(o.viewer?.id);
+  const hostVisible = (g: { hostId: string; host: { dateOfBirth: Date | null } }) => g.hostId === o.viewer?.id || appearsTo(viewer, g.host.dateOfBirth);
+  const listedGatherings = gatherings.filter((g) => hostVisible(g) || ageGroup(g.host.dateOfBirth) !== 'UNDER16');
+  const cats = new Map((await prisma.category.findMany({ where: { id: { in: listedGatherings.map((g) => g.categoryId).filter((x): x is string => !!x) } }, select: { id: true, name: true, slug: true, experienceSection: true } })).map((c) => [c.id, c]));
   const cards: Card[] = [
     ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName, city: a.city?.name ?? null, country: a.country?.name ?? null })),
     ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName, city: e.city?.name ?? null, country: e.country?.name ?? null })),
-    ...gatherings.map((g) => {
+    ...listedGatherings.map((g) => {
       const c = g.categoryId ? cats.get(g.categoryId) : null;
       const list = photos(g.photos);
-      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0], city: g.city?.name ?? null, country: g.country?.name ?? null };
+      return { type: 'GATHERING' as const, id: g.id, slug: g.slug, title: g.title, href: `/experiences/nightlife/${g.slug}`, image: list[g.coverIndex] ?? list[0] ?? null, startsAt: g.startsAt.toISOString(), where: placeOf(g), category: c?.name ?? null, categorySlug: c?.slug ?? null, section: 'NIGHTLIFE', count: g._count.rsvps, countLabel: 'going', capacity: g.capacity, featured: g.featured, host: hostVisible(g) ? (g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0]) : null, city: g.city?.name ?? null, country: g.country?.name ?? null };
     }),
   ];
   cards.sort((a, b) => (a.startsAt ?? '9').localeCompare(b.startsAt ?? '9'));
@@ -361,7 +368,7 @@ xpPublic.get(
     const groups = row.kind === 'COMMUNITY' ? await prisma.community.findMany({ where: { parentId: row.id, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, select: COMMUNITY_SELECT, orderBy: [{ featured: 'desc' }, { name: 'asc' }], take: 400 }) : [];
     const [announcements, admins, me, activities, club] = await Promise.all([
       prisma.communityAnnouncement.findMany({ where: { communityId: row.parentId && row.kind === 'GROUP' ? { in: [row.id] } : row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
-      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 30 }),
+      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } }, take: 30 }),
       req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: row.id, userId: req.auth.id } } }) : null,
       prisma.activity.findMany({ where: { visibility: 'PUBLIC', communityId: row.kind === 'COMMUNITY' ? { in: [row.id, ...groups.map((g) => g.id)] } : row.id, status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: new Date() } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, include: { city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: { startsAt: 'asc' }, take: 20 }),
       row.clubId ? prisma.club.findUnique({ where: { id: row.clubId }, select: { name: true, slug: true, logoUrl: true, verified: true } }) : null,
@@ -370,13 +377,15 @@ xpPublic.get(
     const myGroups = req.auth && row.kind === 'COMMUNITY' ? new Set((await prisma.communityMember.findMany({ where: { userId: req.auth.id, status: 'ACTIVE', communityId: { in: groups.map((g) => g.id) } }, select: { communityId: true } })).map((m) => m.communityId)) : new Set<string>();
     const staff = (await staffIn(req.auth, row));
     const hiddenOwners = await hiddenOwnerIds();
+    const teamViewer = await viewerGroup(req.auth?.id);
     res.json({
       community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules, noGroups: isEntertainmentKey(row.defaultKey) },
       parent: parent ? communityCard(parent) : null,
       club,
       groups: groups.map((g) => ({ ...communityCard(g, row.coverImage), mine: myGroups.has(g.id) })),
       announcements: announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, createdAt: a.createdAt })),
-      team: admins.filter((m) => !hiddenOwners.has(m.user.id)).map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
+      // Age safety: the team is named only where its members may appear to the viewer by age.
+      team: admins.filter((m) => !hiddenOwners.has(m.user.id) && (m.user.id === req.auth?.id || staff || appearsTo(teamViewer, m.user.dateOfBirth))).map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
       activities: activities.map((a) => ({ id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, where: a.meetingPoint ?? placeOf(a), host: a.community?.name ?? null, joined: a._count.participants, capacity: a.capacity })),
       viewer: req.auth
         ? {
@@ -400,17 +409,15 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' } });
     if (!c) throw ApiError.notFound('That community is not listed.');
     if (c.isDemo) throw ApiError.conflict('This community cannot be joined.');
-    if (c.accessType === 'PRIVATE') throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
     const uid = req.auth!.id;
-    // Joining a group also makes you a member of its community (never the other way round).
-    if (c.parentId) {
-      const parent = await prisma.community.findUnique({ where: { id: c.parentId } });
-      if (parent) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: parent.id, userId: uid } }, create: { communityId: parent.id, userId: uid, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
-    }
-    const status = c.accessType === 'APPROVAL' || c.accessType === 'PAID' ? 'PENDING' : 'ACTIVE';
     const existing = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: uid } } });
     if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(c, uid) });
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: uid } }, create: { communityId: c.id, userId: uid, status }, update: { status, joinedAt: new Date() } });
+    // One rule for every join path: removed/declined people stay out; private needs an invitation (see /community/groups/:slug/join).
+    const { status } = await canJoin(c, uid, {}, existing);
+    // A group inside a community that is not FREE is only for that community's ACTIVE members.
+    // In a FREE community, joining one of its groups also joins the community (never the other way round).
+    if (c.parentId) await ensureParentAccess(c.parentId, uid);
+    await saveJoin(c.id, uid, status);
     if (status === 'PENDING') {
       const admins = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, select: { userId: true } });
       await notifyMany(admins.map((a) => a.userId), { type: 'INVITATION', title: `Request to join ${c.name}`, body: `${req.auth!.name} asked to join.`, link: `/experiences/communities/${c.slug}` });
@@ -431,11 +438,8 @@ xpMember.post(
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
     if (me?.role === 'OWNER') throw ApiError.conflict('The owner account cannot leave its own community.');
-    await prisma.communityMember.deleteMany({ where: { communityId: c.id, userId: req.auth!.id } });
-    // Leaving a community also leaves its groups.
-    if (!c.parentId) await prisma.communityMember.deleteMany({ where: { userId: req.auth!.id, community: { parentId: c.id }, role: { not: 'OWNER' } } });
-    const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
-    if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: req.auth!.id, leftAt: null }, data: { leftAt: new Date() } });
+    // Leaving a community also leaves its groups. A removal or a running mute is never erased by leaving.
+    await leaveCommunity(c, req.auth!.id);
     res.json({ joined: false });
   }),
 );
@@ -471,6 +475,14 @@ xpMember.post(
     const uid = req.auth!.id;
     const user = await prisma.user.findUnique({ where: { id: uid }, select: { status: true } });
     if (user?.status !== 'ACTIVE') throw ApiError.forbidden('Your account cannot create groups right now.');
+    // Only members can start a group inside a community that is not FREE (and nobody removed or declined).
+    // Checked before anything is created; a FREE community is joined as if directly.
+    const parentRow = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: uid } } });
+    if (parentRow?.status !== 'ACTIVE') {
+      if (isBarred(parentRow)) await canJoin(parent, uid, {}, parentRow);
+      if (parent.accessType !== 'FREE') throw new ApiError(403, `Join ${parent.name} first. Its groups are started by its members.`, 'join_parent_first');
+      if (parentRow?.status === 'PENDING') throw new ApiError(403, `Your request to join ${parent.name} is still waiting for an admin.`, 'join_parent_first');
+    }
     if ((await prisma.community.count({ where: { kind: 'GROUP', createdById: uid, createdAt: { gt: new Date(Date.now() - 86_400_000) } } })) >= 5) throw ApiError.conflict('You have created several groups today. Try again tomorrow.');
     if (await prisma.community.findFirst({ where: { parentId: parent.id, name: textContains(input.name), status: { not: 'ARCHIVED' } } })) throw ApiError.conflict('A group with that name already exists in this community. Join it instead.');
     let slug = slugify(`${input.name}`) || `group-${shortCode(4).toLowerCase()}`;
@@ -486,8 +498,8 @@ xpMember.post(
         members: { create: { userId: uid, role: 'ADMIN', status: 'ACTIVE' } },
       },
     });
-    // The creator is also in the community, and in the group's chat.
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: parent.id, userId: uid } }, create: { communityId: parent.id, userId: uid, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
+    // The creator is also in the community (FREE communities only; checked above), and in the group's chat.
+    await ensureParentAccess(parent.id, uid);
     await addToChat(group, uid);
     await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: `New group in ${parent.name}: ${group.name}`, body: 'Created by a member. It is live; moderate it if needed.', link: `/experiences/communities/${group.slug}` });
     res.status(201).json({ slug: group.slug, href: `/experiences/communities/${group.slug}` });
@@ -527,7 +539,7 @@ xpMember.post(
     if (!c) throw ApiError.notFound();
     const staff = (await staffIn(req.auth, c));
     const mine = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    const parentRole = c.parentId ? (await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.parentId, userId: req.auth!.id } } }))?.role : null;
+    const parentRole = c.parentId ? await activeRoleIn(c.parentId, req.auth!.id) : null; // a declined, removed or departed parent admin manages nothing
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: input.userId } } });
     if (!target) throw ApiError.notFound('That person is not a member.');
     if (target.role === 'OWNER') throw ApiError.forbidden('The owner account cannot be changed.');
@@ -540,11 +552,11 @@ xpMember.post(
     if (!allowed && c.kind === 'COMMUNITY' && myRole === 'ADMIN') allowed = input.role !== 'ADMIN' && target.role !== 'ADMIN';
     if (!allowed && myRole === 'MODERATOR') allowed = input.role === 'REMOVE' && target.role === 'MEMBER';
     if (!allowed) throw ApiError.forbidden(c.kind === 'GROUP' ? 'Only the group admin, the community admins or Enhakkore can do that.' : 'Only Enhakkore can appoint or remove community admins.');
+    // Someone removed or no longer in it only gets a role back through being let in again.
+    if (input.role !== 'REMOVE' && target.status !== 'ACTIVE') throw ApiError.conflict('That person is not an active member.');
     if (input.role === 'REMOVE') {
-      await prisma.communityMember.delete({ where: { id: target.id } });
-      // Removed from the community or group's chat too (history stays).
-      const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } });
-      if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: input.userId, leftAt: null }, data: { leftAt: new Date() } });
+      // Kept as REMOVED so no join path lets them back in; off the chat at once (history stays).
+      await removeMember(c, input.userId);
       await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: `You were removed from ${c.name}`, body: '', link: `/experiences/communities/${c.slug}` });
     }
     else await prisma.communityMember.update({ where: { id: target.id }, data: { role: input.role } });
@@ -566,17 +578,40 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
+    const actorStaff = await staffIn(req.auth, c);
+    if (!actorStaff && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden('Only the admins can add people.');
     const person = await prisma.user.findFirst({ where: { username: username.replace(/^@/, '').toLowerCase(), status: 'ACTIVE' }, select: { id: true, name: true } });
     if (!person) throw ApiError.notFound('No member has that username.');
     const blocked = await prisma.block.findFirst({ where: { OR: [{ blockerId: person.id, blockedId: req.auth!.id }, { blockerId: req.auth!.id, blockedId: person.id }] } }).catch(() => null);
     if (blocked) throw ApiError.forbidden('You cannot add this member.');
     // Age safety: adding someone without their consent puts both in one chat, which in a small group is
     // private contact. Only within the same age category; anyone else can join through the group's page.
-    if (!(await staffIn(req.auth, c)) && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.forbidden('You cannot add this member. Share the group link so they can join themselves.');
-    await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: person.id } }, create: { communityId: c.id, userId: person.id, status: 'ACTIVE' }, update: { status: 'ACTIVE' } });
-    // In a group, they are also in its community.
-    if (c.parentId) await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.parentId, userId: person.id } }, create: { communityId: c.parentId, userId: person.id, status: 'ACTIVE' }, update: {} });
+    // Answered exactly like a username that does not exist, so it never reveals someone's age category.
+    if (!actorStaff && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.notFound('No member has that username.');
+    // A member-created group or community is single-category (its creator's): nobody from the other category is added, even by the team.
+    if (!(await spaceAdmits(await communitySpaceHost(c), person.id))) throw ApiError.notFound('No member has that username.');
+    // Only the owner, an admin or the team can take back someone who was removed or declined (not a moderator).
+    const canOverride = actorStaff || (me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role));
+    const theirs = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: person.id } } });
+    if (isBarred(theirs) && !canOverride) throw ApiError.forbidden(isRemoved(theirs) ? 'This member was removed. Only an admin can add them back.' : 'This member’s request was declined. Only an admin can add them.');
+    // In a group: adding to the group never opens its community by itself. They must already be in it,
+    // the community must be FREE (as if they joined it), or the person adding must run the community too.
+    let parentGrant = false;
+    let parentOverride = false;
+    if (c.parentId) {
+      const parent = await prisma.community.findUniqueOrThrow({ where: { id: c.parentId } });
+      const theirParent = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: person.id } } });
+      if (theirParent?.status !== 'ACTIVE') {
+        const myParent = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: parent.id, userId: req.auth!.id } } });
+        const runsParent = (await staffIn(req.auth, parent)) || (myParent?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(myParent.role));
+        const freeOpen = parent.accessType === 'FREE' && !parent.isDemo && parent.status === 'PUBLISHED' && !isBarred(theirParent) && theirParent?.status !== 'PENDING';
+        if (!runsParent && !freeOpen) throw new ApiError(403, `They need to join ${parent.name} first. Share its page with them.`, 'join_parent_first');
+        parentGrant = true;
+        parentOverride = !!runsParent;
+      }
+    }
+    await saveJoin(c.id, person.id, 'ACTIVE', null, { allowBarred: canOverride });
+    if (parentGrant && c.parentId) await saveJoin(c.parentId, person.id, 'ACTIVE', null, { allowBarred: parentOverride });
     if (c.chatEnabled || c.kind === 'GROUP') await addToChat(c, person.id);
     await notify({ userId: person.id, type: 'ANNOUNCEMENT', title: `You were added to ${c.name}`, body: 'You can leave at any time.', link: `/experiences/communities/${c.slug}` });
     await audit(req, { action: 'COMMUNITY_ADD', entityType: 'Community', entityId: c.id, summary: `Added ${person.name} to ${c.name}` });
@@ -591,11 +626,15 @@ xpMember.get(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
-    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
+    const teamView = await staffIn(req.auth, c);
+    if (!teamView && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw ApiError.forbidden();
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } }, orderBy: [{ role: 'asc' }, { joinedAt: 'asc' }], take: 500 });
     // Community admins do not see the invisible owner; Enhakkore's team does.
-    const hiddenOwners = (await staffIn(req.auth, c)) ? new Set<string>() : await hiddenOwnerIds();
-    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
+    const hiddenOwners = teamView ? new Set<string>() : await hiddenOwnerIds();
+    // Age safety: managers of a member-created group see only their own category; managers of an
+    // approved mixed-age (official) community see everyone they are responsible for.
+    const sees = teamView ? () => true : await rosterFilter(req.auth!.id, await communityIsMixedAge(c));
+    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) && sees(r.user)).map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, role: r.role, status: r.status, joinedAt: r.joinedAt })) });
   }),
 );
 
@@ -896,7 +935,7 @@ xpMember.post(
 const RSVP_COUNTED = ['GOING'];
 
 async function loadGathering(slug: string, code: string | undefined, viewer: AuthUser | undefined, allowHidden = false) {
-  const g = await prisma.gathering.findUnique({ where: { slug }, include: { host: { select: { id: true, name: true, username: true, avatarUrl: true } }, city: true, country: true } });
+  const g = await prisma.gathering.findUnique({ where: { slug }, include: { host: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } }, city: true, country: true } });
   if (!g) throw ApiError.notFound('That experience is not listed.');
   const staff = isStaff(viewer, 'experiences') || isStaff(viewer);
   const isHost = viewer?.id === g.hostId;
@@ -904,18 +943,42 @@ async function loadGathering(slug: string, code: string | undefined, viewer: Aut
   const rsvp = viewer ? await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: viewer.id } } }) : null;
   // Private and unlisted experiences open with their link (or for guests already on the list).
   if (g.visibility !== 'PUBLIC' && !isHost && !staff && code !== g.shareCode && !rsvp) throw ApiError.notFound('That experience is not listed. Ask the host for the link.');
-  return { g, staff, isHost, rsvp };
+  // Age safety: the viewer's category decides which guests (and host) they may see. An experience
+  // hosted by an under-16 is not shown at all to anyone who is not under 16 (signed-out included).
+  const group = await viewerGroup(viewer?.id);
+  const hostShown = isHost || staff || appearsTo(group, g.host.dateOfBirth);
+  if (!hostShown && ageGroup(g.host.dateOfBirth) === 'UNDER16' && !rsvp) throw ApiError.notFound('That experience is not available.');
+  return { g, staff, isHost, rsvp, group, hostShown };
+}
+
+/** Minimum age for a gathering's age restriction ("16+", "18+", "21+"), or null. */
+function minimumAge(restriction: string | null | undefined) {
+  const m = /^(\d{2})\+$/.exec(restriction ?? '');
+  return m ? Number(m[1]) : null;
+}
+
+/** Refuses a place at an age-restricted gathering to members under the age, or without a valid date of birth. */
+async function assertMeetsAgeRestriction(restriction: string | null | undefined, userId: string) {
+  const min = minimumAge(restriction);
+  if (min === null) return;
+  const me = await prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } });
+  const age = ageGroup(me?.dateOfBirth ?? null) === 'UNKNOWN' ? null : ageFrom(me!.dateOfBirth!);
+  if (age === null) throw new ApiError(403, `This experience is for ages ${restriction} only. Add your date of birth in your profile first.`, 'dob_required');
+  if (age < min) throw new ApiError(403, `This experience is for ages ${restriction} only.`, 'age_restricted');
 }
 
 xpPublic.get(
   '/xp/gatherings/:slug',
   route(async (req, res) => {
-    const { g, staff, isHost, rsvp } = await loadGathering(req.params.slug, str(req.query.code), req.auth);
+    const { g, staff, isHost, rsvp, group, hostShown } = await loadGathering(req.params.slug, str(req.query.code), req.auth);
+    // Guests are filtered by the viewer's age category; a gathering is a single-category space, so
+    // the host too sees only their own category (the team sees everyone).
+    const guestAge = staff ? {} : appearsToWhere(group);
     const [counts, updates, category, guests] = await Promise.all([
       prisma.gatheringRsvp.groupBy({ by: ['status'], where: { gatheringId: g.id }, _count: true }),
       prisma.gatheringUpdate.findMany({ where: { gatheringId: g.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
       g.categoryId ? prisma.category.findUnique({ where: { id: g.categoryId }, select: { name: true, slug: true } }) : null,
-      prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'GOING', user: { profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 60, orderBy: { createdAt: 'asc' } }),
+      prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'GOING', OR: [{ user: { AND: [guestAge], profileVisibility: { not: 'HIDDEN' } } }, ...(req.auth ? [{ userId: req.auth.id }] : [])] }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 60, orderBy: { createdAt: 'asc' } }),
     ]);
     const by = Object.fromEntries(counts.map((c) => [c.status, c._count]));
     const approved = rsvp?.status === 'GOING';
@@ -931,7 +994,8 @@ xpPublic.get(
         address: showAddress ? g.address : null, addressHidden: !showAddress && !!g.address,
         capacity: g.capacity, entryRequirements: g.entryRequirements, ageRestriction: g.ageRestriction, visibility: g.visibility,
         photos: list, cover: list[g.coverIndex] ?? list[0] ?? null, chatEnabled: g.chatEnabled, status: g.status,
-        host: { id: g.host.id, name: g.host.name, username: g.host.username, avatarUrl: g.host.avatarUrl },
+        // A host of the other age category is not named (the page stays usable).
+        host: hostShown ? { id: g.host.id, name: g.host.name, username: g.host.username, avatarUrl: g.host.avatarUrl } : { id: '', name: 'Host', username: null, avatarUrl: null },
         shareCode: isHost || staff ? g.shareCode : g.visibility === 'PUBLIC' ? null : str(req.query.code) ?? null,
       },
       counts: { going: by.GOING ?? 0, maybe: by.MAYBE ?? 0, notGoing: by.NOT_GOING ?? 0, requested: isHost || staff ? by.REQUESTED ?? 0 : undefined, waitlist: by.WAITLIST ?? 0 },
@@ -964,6 +1028,12 @@ xpMember.post(
     if (g.status !== 'PUBLISHED') throw ApiError.conflict(g.status === 'CANCELLED' ? 'This experience was cancelled.' : 'This experience is not open.');
     if ((g.endsAt ?? g.startsAt).getTime() < Date.now()) throw ApiError.conflict('This experience has already happened.');
     if (isHost) throw ApiError.badRequest('You are the host.');
+    // The host's age restriction is enforced first (it is shown on the page, so it reveals nothing): no Going or Maybe below the age, or without a valid date of birth.
+    if (input.status !== 'NOT_GOING') await assertMeetsAgeRestriction(g.ageRestriction, req.auth!.id);
+    // Age safety: a gathering belongs to its host's age category (single-category member space).
+    // Nobody from the other category, and nobody inside the pause after a change of category, can
+    // answer Going or Maybe; the refusal matches a gathering that is not available.
+    if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'));
     let status: string = input.status;
     const result = await prisma.$transaction(async (tx) => {
       if (input.status === 'GOING') {
@@ -986,10 +1056,10 @@ xpMember.post(
     }
     if (status === 'REQUESTED') await notify({ userId: g.hostId, type: 'INVITATION', title: `${req.auth!.name} wants to come to ${g.title}`, body: 'Approve or decline in your guest list.', link: `/experiences/nightlife/${g.slug}` });
     if (status === 'GOING') void recordEngagement(req, 'EVENT', g.id, 'REGISTER').catch(() => undefined);
-    // Leaving the guest list leaves the chat (history kept).
+    // Leaving the guest list leaves the chat (history kept) and its live channel at once.
     if (status !== 'GOING' && rsvp?.status === 'GOING') {
-      const conv = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'GATHERING', subjectId: g.id } } });
-      if (conv) await prisma.conversationMember.updateMany({ where: { conversationId: conv.id, userId: req.auth!.id, leftAt: null }, data: { leftAt: new Date() } });
+      const { leaveSubjectChat } = await import('../services/subjectChat');
+      await leaveSubjectChat('GATHERING', g.id, req.auth!.id);
     }
     res.json({ status: result.status, notify: result.notify });
   }),
@@ -1007,7 +1077,9 @@ xpMember.get(
   '/xp/gatherings/:slug/guests',
   route(async (req, res) => {
     const g = await hostOrStaff(req.params.slug, req.auth!);
-    const rows = await prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' } });
+    // The host sees only guests of their own category (the team sees everyone).
+    const staffView = isStaff(req.auth, 'experiences') || isStaff(req.auth);
+    const rows = await prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, ...(staffView ? {} : { user: await rosterWhere(req.auth!.id) }) }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, orderBy: { createdAt: 'asc' } });
     res.json({ items: rows.map((r) => ({ userId: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, status: r.status })) });
   }),
 );
@@ -1019,6 +1091,8 @@ xpMember.post(
     const g = await hostOrStaff(req.params.slug, req.auth!);
     const row = await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.params.userId } } });
     if (!row || !['REQUESTED', 'WAITLIST'].includes(row.status)) throw ApiError.notFound('No request from that member.');
+    if (approve && !(await spaceAdmits(g.hostId, row.userId))) throw ApiError.notFound('No request from that member.');
+    if (approve) await assertMeetsAgeRestriction(g.ageRestriction, row.userId).catch(() => { throw ApiError.conflict(`This member cannot be approved: the experience is for ages ${g.ageRestriction} only.`); });
     if (approve && g.capacity && (await prisma.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } })) >= g.capacity) throw ApiError.conflict('The experience is full.');
     await prisma.gatheringRsvp.update({ where: { id: row.id }, data: { status: approve ? 'GOING' : 'DECLINED' } });
     await notify({ userId: row.userId, type: 'ANNOUNCEMENT', title: approve ? `You're on the list: ${g.title}` : `Not this time: ${g.title}`, body: approve ? 'The host approved you. The address is now on the page.' : 'The host could not take your request.', link: `/experiences/nightlife/${g.slug}` });
@@ -1386,9 +1460,17 @@ xpAdmin.post(
 /* ------------------------------------------------------------------ */
 
 /**
+ * A picked day (YYYY-MM-DD) as the moment it starts in East Africa Time, the
+ * product's day, as Discover and Explore read dates. Anything else is read as given.
+ */
+const eatDayStart = (v: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(v) ? `${v}T00:00:00+03:00` : v);
+
+/**
  * The continuous activities list: All, Upcoming, Following (hosted by people
  * you follow or by groups you are in), country, sport and dates. Real records
- * only; counts are approved participants.
+ * only; counts are approved participants. A picked day runs from 00:00 to
+ * 23:59:59.999 East Africa Time: read as a UTC day it ran from 03:00 to 02:59
+ * the next night, so activities between midnight and 3am were listed a day early.
  */
 xpPublic.get(
   '/xp/activities',
@@ -1398,8 +1480,8 @@ xpPublic.get(
     const now = new Date();
     const filter = str(req.query.filter) ?? 'all';
     const section = str(req.query.section) ?? 'SPORTS';
-    const from = str(req.query.from) ? new Date(String(req.query.from)) : null;
-    const to = str(req.query.to) ? new Date(new Date(String(req.query.to)).getTime() + 86_400_000 - 1) : null;
+    const from = str(req.query.from) ? eatDayStart(str(req.query.from)!) : null;
+    const to = str(req.query.to) ? new Date(eatDayStart(str(req.query.to)!).getTime() + 86_400_000 - 1) : null;
     const and: Record<string, unknown>[] = [
       { status: { in: ['PUBLISHED', 'FULL', 'PAUSED', 'COMPLETED'] }, isDemo: false },
       { category: { experienceSection: section, ...(str(req.query.category) ? { slug: str(req.query.category) } : {}) } },
@@ -1454,9 +1536,10 @@ xpMember.get(
     // Age safety: the member list is a people directory — own category only, valid date of birth only.
     // A viewer without one is asked to add it (403 dob_required). Managers use /members for moderation.
     const group = await discoveryGroupOf(req.auth!.id);
-    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
     const hiddenOwners = await hiddenOwnerIds();
-    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) || r.user.id === req.auth!.id).map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.city, role: r.role })) });
+    // "Location: private" is respected (M-9).
+    res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) || r.user.id === req.auth!.id).map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.id === req.auth!.id || locationShown(r.user) ? r.user.city : null, role: r.role })) });
   }),
 );
 

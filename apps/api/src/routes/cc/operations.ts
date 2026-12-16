@@ -1,17 +1,20 @@
 import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
+import { removeFromConversation } from '../../realtime/socket';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
-  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMinor } from '@enhakkore/shared';
+  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMajor, toMinor } from '@enhakkore/shared';
 import { notifyEnquiry, notifyTeam } from '../../services/whatsapp';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { paymentReference } from '../../lib/ids';
 import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { confirmBooking } from '../../services/bookings';
+import { releaseExpiredHolds } from '../../services/eventHolds';
+import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { notify } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
@@ -206,7 +209,7 @@ operationsRouter.get(
 
 /** Returns seats to the departure and takes the traveller out of the group. */
 async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
-  await prisma.$transaction(async (tx) => {
+  const chatId = await prisma.$transaction(async (tx) => {
     const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
     // Guarded so two people cancelling or declining at once cannot release the seats twice.
     const moved = await tx.booking.updateMany({
@@ -222,7 +225,10 @@ async function releaseSeats(booking: { id: string; tripDateId: string; traveller
     if (departure.conversation) {
       await tx.conversationMember.deleteMany({ where: { conversationId: departure.conversation.id, userId: booking.userId } });
     }
+    return departure.conversation?.id ?? null;
   });
+  // Off the trip group's live channel at once.
+  if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
 }
 
 const decisionSchema = z.object({
@@ -245,6 +251,11 @@ operationsRouter.post(
     const { action, reason } = decisionSchema.parse(req.body);
     const booking = await loadApplication(req.params.id);
     const from = booking.status;
+    // Maker-checker: nobody moves their own application towards a confirmed place.
+    // (Declining or cancelling one's own only gives the seats back.)
+    if (action === 'approve' || action === 'confirm' || action === 'complete') {
+      assertNotOwnMoney(req, booking.userId, 'You cannot decide on your own booking. Ask another member of the team.');
+    }
 
     const allowed: Record<string, string[]> = {
       approve: ['APPLIED'],
@@ -273,7 +284,8 @@ operationsRouter.post(
       await releaseSeats(booking, 'CANCELLED', reason ?? 'Cancelled by Enhakkore');
       await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Booking cancelled · ${booking.trip.title}`, body: reason ?? 'Contact Enhakkore on WhatsApp for details.', link });
     } else {
-      await prisma.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      const moved = await prisma.booking.updateMany({ where: { id: booking.id, status: 'CONFIRMED' }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      if (moved.count === 0) throw new ApiError(409, 'Someone has already changed this booking. Refresh to see its current status.', 'already_decided');
     }
 
     const after = await loadApplication(booking.id);
@@ -290,7 +302,10 @@ operationsRouter.post(
 );
 
 const paymentSchema = z.object({
+  /** Major units (e.g. 150.50 USD, 20000 TZS). Checked against the booking's currency below. */
   amount: z.number().positive().max(1e12),
+  /** Optional; when given it must be the booking's (or registration's) own currency. */
+  currency: z.string().trim().length(3).optional(),
   method: z.enum(PAYMENT_RECORD_METHODS),
   reference: z.string().trim().max(120).optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}/).optional(),
@@ -298,6 +313,40 @@ const paymentSchema = z.object({
   /** Confirm the booking once this payment covers it in full. */
   confirmWhenPaid: z.boolean().default(true),
 });
+
+/** A major-unit amount as whole minor units, or a 422: 10.5 TZS or 1.005 USD is a typo, not money. */
+function wholeMinorUnits(major: number, currency: string, message = 'Enter the amount that arrived, to the smallest unit of the currency.'): number {
+  const amount = toMinor(major, currency);
+  if (!Number.isSafeInteger(amount) || amount <= 0 || Math.abs(toMajor(amount, currency) - major) > 1e-9) {
+    throw ApiError.unprocessable(message, 'invalid_amount');
+  }
+  return amount;
+}
+
+/**
+ * Turns a recorded payment's amount into minor units, refusing anything that
+ * is not a whole number of minor units, is zero, is larger than what is still
+ * OUTSTANDING (total less what has already been paid) or MAX_MANUAL_PAYMENT,
+ * or names a different currency. The outstanding check is repeated atomically
+ * when the payment is written (see the conditional updates below), so two
+ * payments recorded at the same moment cannot together pay more than is due.
+ */
+function manualPaymentAmount(input: { amount: number; currency?: string }, currency: string, due: number, paid: number): number {
+  if (input.currency && input.currency.toUpperCase() !== currency.toUpperCase()) {
+    throw ApiError.unprocessable(`This is recorded in ${currency}. Convert the amount to ${currency} first.`, 'currency_mismatch');
+  }
+  const amount = wholeMinorUnits(input.amount, currency);
+  if (amount > MAX_MANUAL_PAYMENT || amount > Math.max(0, due - paid)) {
+    throw ApiError.unprocessable(
+      due - paid <= 0 ? 'This is already paid in full.' : 'That is more than is still due. Check the amount.',
+      due - paid <= 0 ? 'already_paid' : 'invalid_amount',
+    );
+  }
+  return amount;
+}
+
+/** Thrown when a payment lost a race: by the time it was written, it no longer fitted the balance. */
+const overpaid = () => new ApiError(409, 'Another payment was recorded at the same moment, and this one would pay more than is due. Refresh and check the balance.', 'payment_conflict');
 
 /**
  * Records a payment someone made by transfer, after a person has checked it
@@ -310,13 +359,21 @@ operationsRouter.post(
     assertPermission(req, 'bookings.edit');
     const input = paymentSchema.parse(req.body);
     const booking = await loadApplication(req.params.id);
+    // Maker-checker: nobody records money on their own booking (it would confirm their place).
+    assertNotOwnMoney(req, booking.userId);
     if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) {
       throw ApiError.unprocessable('Payments can only be recorded on an open or confirmed booking.');
     }
-    const amount = toMinor(input.amount, booking.currency);
+    const amount = manualPaymentAmount(input, booking.currency, booking.totalAmount, booking.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
 
     await prisma.$transaction(async (tx) => {
+      // Conditional on the balance and status at the moment of writing: never more than is due.
+      const counted = await tx.booking.updateMany({
+        where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] }, totalAmount: booking.totalAmount, amountPaid: { lte: booking.totalAmount - amount } },
+        data: { amountPaid: { increment: amount } },
+      });
+      if (counted.count === 0) throw overpaid();
       const payment = await tx.payment.create({
         data: {
           bookingId: booking.id,
@@ -332,7 +389,6 @@ operationsRouter.post(
           note: input.note ?? null,
         },
       });
-      await tx.booking.update({ where: { id: booking.id }, data: { amountPaid: { increment: amount } } });
       await ledgerIncome(tx, {
         amount,
         currency: booking.currency,
@@ -397,10 +453,14 @@ operationsRouter.post(
       .object({ amount: z.number().positive(), reference: z.string().max(120).optional(), reason: z.string().max(1000).optional(), cancel: z.boolean().default(true) })
       .parse(req.body);
     const booking = await loadApplication(req.params.id);
-    const amount = toMinor(input.amount, booking.currency);
+    assertNotOwnMoney(req, booking.userId, 'You cannot refund your own booking. Ask another member of the team.');
+    const amount = wholeMinorUnits(input.amount, booking.currency, 'Enter the amount given back, to the smallest unit of the currency.');
     if (amount > booking.amountPaid) throw ApiError.unprocessable('That is more than has been paid on this booking.');
     await prisma.$transaction(async (tx) => {
-      await tx.booking.update({ where: { id: booking.id }, data: { amountPaid: { decrement: amount } } });
+      // Atomic: only if that much is still recorded as paid at the moment of
+      // writing, so two refunds at once never give back more than was paid.
+      const taken = await tx.booking.updateMany({ where: { id: booking.id, amountPaid: { gte: amount } }, data: { amountPaid: { decrement: amount } } });
+      if (taken.count === 0) throw new ApiError(409, 'Another refund was recorded at the same moment, and this one would give back more than was paid. Refresh and check the balance.', 'refund_conflict');
       await ledgerRefund(tx, {
         amount,
         currency: booking.currency,
@@ -492,6 +552,8 @@ operationsRouter.get(
     const page = pageParams(req.query as Record<string, unknown>, 50, 200);
     const where: Record<string, unknown> = {};
     const eventId = str(req.query.eventId);
+    // Expired unpaid holds are released before the team sees the list.
+    await releaseExpiredHolds(eventId);
     if (eventId) where.eventId = eventId;
     const status = str(req.query.status);
     if (status && status !== 'all') where.status = status;
@@ -516,6 +578,7 @@ operationsRouter.get(
   '/events/:id/summary',
   route(async (req, res) => {
     assertPermission(req, 'events.view');
+    await releaseExpiredHolds(req.params.id);
     const event = await prisma.event.findUnique({ where: { id: req.params.id }, include: { tickets: { orderBy: { sortOrder: 'asc' } } } });
     if (!event) throw ApiError.notFound();
     const registrations = await prisma.eventRegistration.findMany({ where: { eventId: event.id } });
@@ -545,13 +608,58 @@ operationsRouter.get(
   }),
 );
 
+/**
+ * Confirms a registration by hand. Only valid moves:
+ *  - PENDING_PAYMENT → CONFIRMED: its tickets are still held, so nothing is
+ *    re-taken; the move is conditional, so a hold released at the same moment
+ *    (expired) is not confirmed without its tickets.
+ *  - CANCELLED → CONFIRMED (e.g. an expired hold the person did pay for): the
+ *    tickets were given back, so they are taken again under the same rules as
+ *    a new registration — event row locked, expired holds released, ticket
+ *    and event limits checked — or the confirmation is refused with 409.
+ *  - REFUNDED: refused (the money was given back; register again).
+ *  - CONFIRMED: nothing to do.
+ */
+async function confirmRegistration(registration: { id: string; status: string }) {
+  if (registration.status === 'CONFIRMED') return;
+  if (registration.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
+  await prisma.$transaction(
+    async (tx) => {
+      const held = await tx.eventRegistration.updateMany({ where: { id: registration.id, status: 'PENDING_PAYMENT' }, data: { status: 'CONFIRMED' } });
+      if (held.count === 1) return;
+      const current = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id }, include: { event: { select: { id: true, capacity: true } } } });
+      if (current.status === 'CONFIRMED') return;
+      if (current.status !== 'CANCELLED') throw ApiError.unprocessable(`A ${current.status.toLowerCase()} registration cannot be confirmed.`, 'invalid_transition');
+      if (!current.ticketId) throw new ApiError(409, 'The ticket on this registration no longer exists. Ask the person to register again.', 'sold_out');
+      // Same order as a new registration: lock the event, then free expired holds.
+      await tx.event.update({ where: { id: current.eventId }, data: { updatedAt: new Date() } });
+      await releaseExpiredHolds(current.eventId, tx);
+      const ticket = await tx.eventTicket.findUniqueOrThrow({ where: { id: current.ticketId } });
+      const claimed = await tx.eventTicket.updateMany({
+        where: { id: ticket.id, ...(ticket.capacity !== null ? { sold: { lte: ticket.capacity - current.quantity } } : {}) },
+        data: { sold: { increment: current.quantity } },
+      });
+      if (claimed.count === 0) throw new ApiError(409, 'Its tickets have been sold to someone else since this registration was cancelled. It cannot be confirmed.', 'sold_out');
+      if (current.event.capacity !== null) {
+        const sold = await tx.eventTicket.aggregate({ where: { eventId: current.eventId }, _sum: { sold: true } });
+        if ((sold._sum.sold ?? 0) > current.event.capacity) throw new ApiError(409, 'The event is full, so this cancelled registration cannot be confirmed.', 'sold_out');
+      }
+      const moved = await tx.eventRegistration.updateMany({ where: { id: current.id, status: 'CANCELLED' }, data: { status: 'CONFIRMED' } });
+      if (moved.count === 0) throw new ApiError(409, 'This registration changed meanwhile. Refresh and try again.', 'already_decided');
+    },
+    { maxWait: 10_000, timeout: 20_000 },
+  );
+}
+
 async function releaseRegistration(id: string, status: 'CANCELLED' | 'REFUNDED') {
   await prisma.$transaction(async (tx) => {
     const registration = await tx.eventRegistration.findUniqueOrThrow({ where: { id } });
     if (['CANCELLED', 'REFUNDED'].includes(registration.status)) return;
-    await tx.eventRegistration.update({ where: { id }, data: { status } });
+    // Conditional, so two cancellations at once give the tickets back only once.
+    const moved = await tx.eventRegistration.updateMany({ where: { id, status: { notIn: ['CANCELLED', 'REFUNDED'] } }, data: { status } });
+    if (moved.count === 0) return;
     if (registration.ticketId) {
-      await tx.eventTicket.update({ where: { id: registration.ticketId }, data: { sold: { decrement: registration.quantity } } });
+      await tx.eventTicket.updateMany({ where: { id: registration.ticketId, sold: { gte: registration.quantity } }, data: { sold: { decrement: registration.quantity } } });
     }
   });
 }
@@ -563,14 +671,24 @@ operationsRouter.post(
     const input = paymentSchema.parse(req.body);
     const registration = await prisma.eventRegistration.findUnique({ where: { id: req.params.id }, include: { event: true } });
     if (!registration) throw ApiError.notFound();
+    // Maker-checker: nobody records money on their own registration.
+    assertNotOwnMoney(req, registration.userId, 'You cannot record a payment on your own registration. Ask another member of the team.');
     if (!['PENDING_PAYMENT', 'CONFIRMED'].includes(registration.status)) throw ApiError.unprocessable('This registration is cancelled.');
-    const amount = toMinor(input.amount, registration.currency);
+    const amount = manualPaymentAmount(input, registration.currency, registration.amountDue, registration.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
     await prisma.$transaction(async (tx) => {
-      const updated = await tx.eventRegistration.update({
-        where: { id: registration.id },
+      // Status and balance are checked at the moment of writing (an expired
+      // hold released meanwhile, or a second payment, loses with a 409).
+      const counted = await tx.eventRegistration.updateMany({
+        where: { id: registration.id, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] }, amountDue: registration.amountDue, amountPaid: { lte: registration.amountDue - amount } },
         data: { amountPaid: { increment: amount }, paymentReference: input.reference ?? registration.paymentReference },
       });
+      if (counted.count === 0) {
+        const now = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id }, select: { status: true } });
+        if (!['PENDING_PAYMENT', 'CONFIRMED'].includes(now.status)) throw new ApiError(409, 'This registration was cancelled meanwhile (for example, its unpaid hold expired). Refresh to see it.', 'registration_closed');
+        throw overpaid();
+      }
+      const updated = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } });
       if (input.confirmWhenPaid && updated.amountPaid >= updated.amountDue) {
         await tx.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CONFIRMED' } });
       }
@@ -605,12 +723,14 @@ operationsRouter.post(
     assertPermission(req, 'events.edit');
     const { status, reason } = z.object({ status: z.enum(['CONFIRMED', 'CANCELLED']), reason: z.string().max(500).optional() }).parse(req.body);
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id } });
+    // Confirming a registration lets the person in without paying: never one's own.
+    if (status === 'CONFIRMED') assertNotOwnMoney(req, registration.userId, 'You cannot confirm your own registration. Ask another member of the team.');
     if (status === 'CANCELLED') {
       await releaseRegistration(registration.id, 'CANCELLED');
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
     }
     else {
-      await prisma.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CONFIRMED' } });
+      await confirmRegistration(registration);
       if (registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
     }
     await audit(req, { action: 'status', entityType: 'registrations', entityId: registration.id, summary: `Registration ${registration.reference} → ${status}${reason ? ` (${reason})` : ''}` });

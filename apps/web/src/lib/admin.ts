@@ -37,6 +37,7 @@ export const MENU: MenuGroup[] = [
       { href: '/admin/applications', label: 'Trip applications', permission: 'bookings.view', keywords: 'bookings payments confirm participants' },
       { href: '/admin/registrations', label: 'Event registrations', permission: 'events.view', keywords: 'tickets check-in door' },
       { href: '/admin/moderation', label: 'Review queue (listings, reports, organisers, voting)', permission: '', keywords: 'review queue approve reject pending moderation reports safety block suspend remove organiser applications history place reviews' },
+      { href: '/admin/age-reviews', label: 'Date-of-birth corrections (age safety)', permission: 'ages.view', keywords: 'date of birth dob age birthday correction under 16 minor category review approve reject safety' },
       { href: '/admin/messages', label: 'Reported messages (restricted)', permission: 'messages.view', keywords: 'private messages dm reports safety audited' },
     ],
   },

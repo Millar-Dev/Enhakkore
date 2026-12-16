@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { FOOTBALL_LEAGUES, slugify } from '@enhakkore/shared';
 import { ApiError, route } from '../lib/http';
+import { eatDate, eatDayStart } from '../lib/eatDay';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
@@ -108,7 +109,12 @@ localSportsPublic.get(
   }),
 );
 
-/** Fixtures & Results for a range of days: the live provider's (followed competitions) and local ones. */
+/**
+ * Fixtures & Results for a range of days: the live provider's (followed competitions) and local ones.
+ * The days are East Africa days, the product's day, and "today" is read from Date.now (so tests can
+ * fix the instant). Counted from the UTC date, the days ran from 03:00 to 03:00, and between 00:00
+ * and 03:00 "today" asked the providers for yesterday's matches.
+ */
 localSportsPublic.get(
   '/sports/schedule',
   route(async (req, res) => {
@@ -116,7 +122,7 @@ localSportsPublic.get(
     const league = str(req.query.league);
     const range = str(req.query.range) ?? 'week';
     const day = 86_400_000;
-    const today = new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00Z').getTime();
+    const today = eatDayStart(eatDate(Date.now())).getTime();
     const [from, to] = range === 'today' ? [today, today + day] : range === 'next' ? [today + 7 * day, today + 14 * day] : range === 'last' ? [today - 7 * day, today] : mode === 'results' ? [today - 7 * day, today + day] : [today, today + 7 * day];
     const localOnly = league?.startsWith('local:');
     const local = await prisma.sportsCompetitionMatch.findMany({
@@ -130,7 +136,9 @@ localSportsPublic.get(
       else {
         try {
           const days = Math.min(8, Math.round((to - from) / day));
-          const lists = await Promise.all(Array.from({ length: days }, (_, i) => fixturesOn(new Date(from + i * day).toISOString().slice(0, 10), league || undefined).catch(() => [] as Fixture[])));
+          // fixturesOn takes an East Africa date on both providers (API-Football is asked with
+          // timezone=Africa/Dar_es_Salaam; TheSportsDB's UTC lists are joined into East Africa days).
+          const lists = await Promise.all(Array.from({ length: days }, (_, i) => fixturesOn(eatDate(from + i * day), league || undefined).catch(() => [] as Fixture[])));
           provider = lists.flat().filter((f) => (mode === 'results' ? f.finished : !f.finished));
         } catch (e) {
           unavailable = (e as Error).message;

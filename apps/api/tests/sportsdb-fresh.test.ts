@@ -18,6 +18,18 @@ let dayCalls: string[] = [];
 let waiting: (() => void)[] = [];
 const realNow = Date.now;
 let offset = 0;
+/** A fixed instant to run at instead of the real clock (null: the real clock). */
+let pinned: number | null = null;
+
+/**
+ * "Today" is the East Africa day the pages show (UTC+3), so the day rules are
+ * checked at fixed instants rather than at whatever hour the test runs.
+ */
+const INSTANTS = [
+  { at: '2026-12-14T12:00:00Z', today: '2026-12-14' }, // 15:00 EAT: UTC and East Africa agree on the date
+  { at: '2026-12-14T21:57:00Z', today: '2026-12-15' }, // 00:57 EAT: the UTC date is still the day before
+  { at: '2026-12-14T23:59:00Z', today: '2026-12-15' }, // 02:59 EAT: midnight UTC passes during the test
+];
 
 function event(day: string) {
   return { idEvent: '9001', idLeague: '4328', strLeague: 'English Premier League', idHomeTeam: '1', idAwayTeam: '2', strHomeTeam: `Home v${version}`, strAwayTeam: 'Away', intHomeScore: '1', intAwayScore: '0', strTimestamp: `${day}T12:00:00`, strStatus: 'FT' };
@@ -25,10 +37,11 @@ function event(day: string) {
 
 before(() => {
   process.env.THESPORTSDB_KEY = 'sdbkey';
-  Date.now = () => realNow() + offset;
+  Date.now = () => (pinned ?? realNow()) + offset;
 });
 afterEach(() => {
   offset = 0;
+  pinned = null;
   dayCalls = [];
   waiting = [];
 });
@@ -80,18 +93,35 @@ describe('sports answers stay quick', () => {
     assert.equal(await homeName(pastDay), 'Home v2');
   });
 
-  test('today is never shown more than two minutes old: after that the request waits for fresh scores', async () => {
+  for (const { at, today } of INSTANTS) {
+    test(`today is never shown more than two minutes old: after that the request waits for fresh scores (${at})`, async () => {
+      pinned = Date.parse(at);
+      version = 1;
+      useFeed();
+      assert.equal(await homeName(today), 'Home v1');
+      version = 2;
+      offset = 60_000; // expired (30 s) but within two minutes: saved copy, refresh behind it
+      assert.equal(await homeName(today), 'Home v1');
+      await settle();
+      version = 3;
+      offset = 10 * 60_000; // long expired: wait for the service
+      assert.equal(await homeName(today), 'Home v3');
+    });
+  }
+
+  test('a coming day kept for ten minutes before midnight is refreshed once midnight East Africa time makes it today', async () => {
+    pinned = Date.parse('2026-12-14T20:56:00Z'); // 23:56 EAT on 14 December
     version = 1;
     useFeed();
-    const today = new Date(Date.now() + 3 * 3600_000).toISOString().slice(0, 10);
-    assert.equal(await homeName(today), 'Home v1');
+    // East Africa's 15 December: the UTC lists of the 14th (live, today's evening) and the 15th (a coming day).
+    assert.equal(await homeName('2026-12-15'), 'Home v1');
+    const first = dayCalls.filter((d) => d === '2026-12-15').length;
     version = 2;
-    offset = 60_000; // expired (30 s) but within two minutes: saved copy, refresh behind it
-    assert.equal(await homeName(today), 'Home v1');
+    offset = 4.5 * 60_000; // 00:00:30 EAT on 15 December: the UTC list of the 15th now holds today's scores
+    assert.equal(await homeName('2026-12-15'), 'Home v1', 'the saved copy comes back at once');
     await settle();
-    version = 3;
-    offset = 10 * 60_000; // long expired: wait for the service
-    assert.equal(await homeName(today), 'Home v3');
+    assert.ok(dayCalls.filter((d) => d === '2026-12-15').length > first, 'and is refreshed behind it, not kept for its ten minutes');
+    assert.equal(await homeName('2026-12-15'), 'Home v2');
   });
 
   test('callers asking for the same day together share one request', async () => {
@@ -109,14 +139,20 @@ describe('sports answers stay quick', () => {
     assert.deepEqual(await both, ['Home v1', 'Home v1']);
   });
 
-  test('the offered days are kept loaded: eight days, and nothing again while fresh', async () => {
-    useFeed();
-    await warmFixtureDays();
-    const expected = Array.from({ length: 8 }, (_, i) => shift(utcToday, i - 4));
-    assert.deepEqual([...new Set(dayCalls)].sort(), expected);
-    const before = dayCalls.length;
-    offset = 20_000;
-    await warmFixtureDays();
-    assert.equal(dayCalls.length, before, 'fresh days are not asked for again');
-  });
+  for (const { at, today } of INSTANTS) {
+    test(`the offered days are kept loaded: eight days, and nothing again while fresh (${at})`, async () => {
+      pinned = Date.parse(at);
+      useFeed();
+      await warmFixtureDays();
+      // The days offered are East Africa days, three back to three ahead of today: TheSportsDB's UTC
+      // lists from the evening before the first. This expected the UTC date, which is a day behind
+      // between 00:00 and 03:00 EAT, when the last offered day was left unloaded.
+      const expected = Array.from({ length: 8 }, (_, i) => shift(today, i - 4));
+      assert.deepEqual([...new Set(dayCalls)].sort(), expected);
+      const before = dayCalls.length;
+      offset = 20_000;
+      await warmFixtureDays();
+      assert.equal(dayCalls.length, before, 'fresh days are not asked for again');
+    });
+  }
 });

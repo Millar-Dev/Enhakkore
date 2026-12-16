@@ -19,6 +19,8 @@ import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { eatDayEnd, eatDayStart } from '../lib/eatDay';
+import { releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
 import { toPublic, type Row } from '../services/resources/engine';
@@ -28,6 +30,8 @@ import { popularityScores, rankByPopularity } from '../services/popularity';
 import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
+import { appearsTo, viewerGroup } from '../services/ageSafety';
+import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
 const placeHasImage = () => ({ OR: [{ AND: [{ coverImage: { not: null } }, { NOT: { coverImage: '' } }] }, ...(googleEnabled() ? [{ googlePhotoCount: { gt: 0 } }] : [])] });
@@ -241,14 +245,20 @@ function activityWhen(req: Request): Row {
   };
 }
 
+/**
+ * From and to are picked days: a value that starts with a date (YYYY-MM-DD) is that
+ * day, from 00:00 to 23:59:59.999 East Africa Time. Read as a UTC day it ran from
+ * 03:00 to 02:59 the next night, so whatever starts between midnight and 3am was
+ * listed a day early.
+ */
 function dateRange(req: Request, field: string): Row | undefined {
   const from = str(req.query.from);
   const to = str(req.query.to);
   if (!from && !to) return undefined;
   return {
     [field]: {
-      ...(from && /^\d{4}-\d{2}-\d{2}/.test(from) ? { gte: new Date(`${from.slice(0, 10)}T00:00:00Z`) } : {}),
-      ...(to && /^\d{4}-\d{2}-\d{2}/.test(to) ? { lte: new Date(`${to.slice(0, 10)}T23:59:59Z`) } : {}),
+      ...(from && /^\d{4}-\d{2}-\d{2}/.test(from) ? { gte: eatDayStart(from.slice(0, 10)) } : {}),
+      ...(to && /^\d{4}-\d{2}-\d{2}/.test(to) ? { lte: eatDayEnd(to.slice(0, 10)) } : {}),
     },
   };
 }
@@ -339,11 +349,14 @@ publicRouter.get(
     // Who runs it: the hosting group (and its community) and the organiser's public name.
     const [group, organiser] = await Promise.all([
       row.communityId ? prisma.community.findUnique({ where: { id: row.communityId }, select: { name: true, slug: true, coverImage: true, parent: { select: { name: true, slug: true } } } }) : null,
-      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { name: true, username: true, avatarUrl: true, profileVisibility: true } }) : null,
+      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { id: true, name: true, username: true, avatarUrl: true, profileVisibility: true, dateOfBirth: true } }) : null,
     ]);
+    // Age safety: an organiser is named only to viewers they may appear to by age (an under-16
+    // organiser never to adults or signed-out visitors).
+    const organiserAgeOk = !!organiser && (organiser.id === req.auth?.id || appearsTo(await viewerGroup(req.auth?.id), organiser.dateOfBirth));
     const host = {
       group: group ? { name: group.name, slug: group.slug, parent: group.parent } : null,
-      organiser: organiser && organiser.profileVisibility !== 'HIDDEN' ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
+      organiser: organiser && organiserAgeOk && organiser.profileVisibility !== 'HIDDEN' ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
     };
     res.json({ activity, viewer, approvedCount: approved, host });
   }),
@@ -409,10 +422,17 @@ publicRouter.get(
     const row = await prisma.place.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, include: GEO });
     if (!row) throw ApiError.notFound('That place is not listed.');
     const today = new Date();
+    // Reviewers: first name and picture; never an under-16 by name to a signed-out visitor or 16+
+    // member, hidden profiles anonymised, and the country only when their location setting allows it.
+    const reviewViewer = { id: req.auth?.id ?? null, group: await viewerGroup(req.auth?.id) };
+    const placeAuthor = (user: TravellerUser) => {
+      const badge = travellerBadgeFor(user, reviewViewer) ?? ANONYMOUS_TRAVELLER;
+      return { name: badge.id ? badge.name.split(' ')[0] : badge.name, avatarUrl: badge.avatarUrl, country: badge.country };
+    };
     const [reviews, deals, aggregate] = await Promise.all([
       prisma.placeReview.findMany({
         where: { placeId: row.id, status: 'PUBLISHED' },
-        include: { user: { select: { name: true, avatarUrl: true, country: true } } },
+        include: { user: { select: TRAVELLER_SELECT } },
         orderBy: { createdAt: 'desc' },
         take: 30,
       }),
@@ -442,7 +462,7 @@ publicRouter.get(
       photoCredits,
       // Ratings only from real, moderated member reviews; none means none.
       rating: aggregate._count._all > 0 ? { average: Math.round((aggregate._avg.rating ?? 0) * 10) / 10, count: aggregate._count._all } : null,
-      reviews: reviews.map((review) => ({ id: review.id, rating: review.rating, body: review.body, createdAt: review.createdAt, author: { name: review.user.name.split(' ')[0], avatarUrl: review.user.avatarUrl, country: review.user.country } })),
+      reviews: reviews.map((review) => ({ id: review.id, rating: review.rating, body: review.body, createdAt: review.createdAt, author: placeAuthor(review.user) })),
       deals: deals.map((deal) => toPublic(DEAL_RESOURCE, deal)),
     });
   }),
@@ -576,11 +596,15 @@ publicRouter.get(
 publicRouter.get(
   '/events/:slug',
   route(async (req, res) => {
-    const row = await prisma.event.findFirst({
-      where: { slug: req.params.slug, status: { in: EVENT_PUBLIC_STATUSES } },
-      include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
-    });
+    const query = () =>
+      prisma.event.findFirst({
+        where: { slug: req.params.slug, status: { in: EVENT_PUBLIC_STATUSES } },
+        include: { ...GEO, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
+      });
+    let row = await query();
     if (!row) throw ApiError.notFound('That event is not listed.');
+    // Expired unpaid holds give their tickets back before "remaining" is shown.
+    if (await releaseExpiredHolds(row.id).catch(() => 0)) row = (await query()) ?? row;
     const event = toEvent(row);
     if (row.privateLocation && req.auth) {
       const allowed =
@@ -980,10 +1004,11 @@ publicRouter.get(
     else if (parsed.country) loc.countryId = parsed.country.id;
     if (countryParam) loc.country = { OR: [{ code: countryParam.toUpperCase() }, { slug: countryParam.toLowerCase() }] };
     if (cityParam) loc.city = { slug: cityParam.toLowerCase() };
+    // Picked days are East Africa days, as in dateRange above.
     const dateRangeWhere = (field: string): Row => {
       const r: Row = {};
-      if (fromParam && /^\d{4}-\d{2}-\d{2}/.test(fromParam)) r.gte = new Date(`${fromParam.slice(0, 10)}T00:00:00Z`);
-      if (toParam && /^\d{4}-\d{2}-\d{2}/.test(toParam)) r.lte = new Date(`${toParam.slice(0, 10)}T23:59:59Z`);
+      if (fromParam && /^\d{4}-\d{2}-\d{2}/.test(fromParam)) r.gte = eatDayStart(fromParam.slice(0, 10));
+      if (toParam && /^\d{4}-\d{2}-\d{2}/.test(toParam)) r.lte = eatDayEnd(toParam.slice(0, 10));
       return Object.keys(r).length ? { [field]: r } : {};
     };
     const text = (fields: string[], categoryField = true): Row => {

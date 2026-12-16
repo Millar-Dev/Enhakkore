@@ -4,6 +4,7 @@ import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { sendEmail } from './email';
 import { passwordChangedEmail, passwordResetEmail } from './email/templates';
+import { consumeTotp, decryptSecret } from '../lib/totp';
 
 /**
  * Password reset.
@@ -15,12 +16,25 @@ import { passwordChangedEmail, passwordResetEmail } from './email/templates';
  *   earlier unused ones, so only the most recent email ever works.
  * - At most one email per account per minute, so the form cannot be used to
  *   flood someone's inbox.
+ * - At most RESET_REQUESTS_PER_HOUR emails per account per hour, whatever
+ *   address or network the requests come from (audit M-14).
+ * - The 6-digit code allows MAX_CODE_ATTEMPTS guesses. Each guess is counted
+ *   with one atomic conditional update BEFORE the comparison, so parallel
+ *   guesses cannot slip past the limit (audit M-14).
+ * - Accounts with two-factor sign-in on must also give a current authenticator
+ *   code: an email inbox alone never resets the password or opens a session
+ *   (audit H-3). Wrong authenticator codes count against the same attempt limit.
+ *   Someone who lost their authenticator goes through team-assisted recovery
+ *   (see docs in routes/cc/people.ts, POST /people/:id/two-factor/reset).
  * - Completing a reset stamps `passwordChangedAt`, which invalidates every
- *   session issued before it (see isTokenStale), and emails the owner.
+ *   session issued before it (see isTokenStale), revokes every existing
+ *   Session row outright, and emails the owner.
  */
 
 export const RESET_TTL_MINUTES = 30;
 const RESEND_COOLDOWN_MS = 60 * 1000;
+/** Reset emails per account per rolling hour (per-account limit, independent of IP). */
+export const RESET_REQUESTS_PER_HOUR = 5;
 
 function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -41,6 +55,11 @@ export async function issuePasswordReset(email: string): Promise<void> {
     where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESEND_COOLDOWN_MS) } },
   });
   if (recent) return;
+  // Per-account ceiling: emailed resets (those with a code) in the last hour.
+  const lastHour = await prisma.passwordResetToken.count({
+    where: { userId: user.id, codeHash: { not: null }, createdAt: { gt: new Date(Date.now() - 60 * 60 * 1000) } },
+  });
+  if (lastHour >= RESET_REQUESTS_PER_HOUR) return;
 
   const token = crypto.randomBytes(32).toString('base64url');
   const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
@@ -77,7 +96,51 @@ function codeHashFor(userId: string, code: string): string {
   return crypto.createHash('sha256').update(`${userId}:${code}`).digest('hex');
 }
 
-const MAX_CODE_ATTEMPTS = 5;
+export const MAX_CODE_ATTEMPTS = 5;
+
+export type SecondFactorFailure = 'two_factor_required' | 'two_factor_invalid';
+
+/**
+ * Atomically takes one attempt from a reset record, or reports that none are
+ * left. The check and the increment are one conditional UPDATE, so twenty
+ * parallel requests cannot all read "4 attempts used" and all go ahead.
+ */
+async function takeAttempt(recordId: string): Promise<boolean> {
+  const taken = await prisma.passwordResetToken.updateMany({
+    where: { id: recordId, usedAt: null, attempts: { lt: MAX_CODE_ATTEMPTS } },
+    data: { attempts: { increment: 1 } },
+  });
+  return taken.count === 1;
+}
+
+/** After a wrong guess: retire the record once the limit is reached. True if it is now locked. */
+async function retireIfExhausted(recordId: string): Promise<boolean> {
+  const retired = await prisma.passwordResetToken.updateMany({
+    where: { id: recordId, usedAt: null, attempts: { gte: MAX_CODE_ATTEMPTS } },
+    data: { usedAt: new Date() },
+  });
+  return retired.count > 0;
+}
+
+/**
+ * The second factor for a reset. Accounts without two-factor sign-in pass.
+ * With it on, a missing code is refused without using an attempt (the page
+ * then asks for it); a given code takes an attempt first and is checked with
+ * replay protection.
+ */
+async function checkSecondFactor(
+  user: { id: string; totpEnabled: boolean; totpSecret: string | null },
+  recordId: string,
+  totpCode: string | undefined,
+  attemptAlreadyTaken: boolean,
+): Promise<'ok' | SecondFactorFailure | 'locked'> {
+  if (!user.totpEnabled) return 'ok';
+  if (!totpCode) return 'two_factor_required';
+  if (!attemptAlreadyTaken && !(await takeAttempt(recordId))) return 'locked';
+  const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
+  if (secret && (await consumeTotp(user.id, secret, totpCode))) return 'ok';
+  return (await retireIfExhausted(recordId)) ? 'locked' : 'two_factor_invalid';
+}
 
 /**
  * Resets the password with the 6-digit code from the email instead of the link.
@@ -89,8 +152,9 @@ export async function completePasswordResetWithCode(
   email: string,
   code: string,
   newPassword: string,
-): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' }> {
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true } });
+  totpCode?: string,
+): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' | SecondFactorFailure }> {
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true, totpEnabled: true, totpSecret: true } });
   if (!user || user.status !== 'ACTIVE') return { ok: false, reason: 'invalid' };
   const record = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, usedAt: null, codeHash: { not: null } }, orderBy: { createdAt: 'desc' } });
   if (!record) {
@@ -99,17 +163,15 @@ export async function completePasswordResetWithCode(
     return { ok: false, reason: latest && latest.attempts >= MAX_CODE_ATTEMPTS && latest.expiresAt.getTime() > Date.now() ? 'locked' : 'invalid' };
   }
   if (record.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'expired' };
-  if (record.attempts >= MAX_CODE_ATTEMPTS) return { ok: false, reason: 'locked' };
+  // Count the guess before comparing it (M-14).
+  if (!(await takeAttempt(record.id))) return { ok: false, reason: 'locked' };
   const given = Buffer.from(codeHashFor(user.id, code.replace(/\s/g, '')));
   const stored = Buffer.from(record.codeHash!);
   if (given.length !== stored.length || !crypto.timingSafeEqual(given, stored)) {
-    const updated = await prisma.passwordResetToken.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
-    if (updated.attempts >= MAX_CODE_ATTEMPTS) {
-      await prisma.passwordResetToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
-      return { ok: false, reason: 'locked' };
-    }
-    return { ok: false, reason: 'invalid' };
+    return { ok: false, reason: (await retireIfExhausted(record.id)) ? 'locked' : 'invalid' };
   }
+  const second = await checkSecondFactor(user, record.id, totpCode, true);
+  if (second !== 'ok') return { ok: false, reason: second };
   const consumed = await prisma.passwordResetToken.updateMany({ where: { id: record.id, usedAt: null }, data: { usedAt: new Date() } });
   if (consumed.count === 0) return { ok: false, reason: 'invalid' };
   await recordPasswordChange(user.id, newPassword);
@@ -117,7 +179,7 @@ export async function completePasswordResetWithCode(
 }
 
 type Lookup =
-  | { ok: true; tokenId: string; userId: string }
+  | { ok: true; tokenId: string; userId: string; user: { id: string; totpEnabled: boolean; totpSecret: string | null } }
   | { ok: false; reason: 'invalid' | 'used' | 'expired' };
 
 async function lookup(token: string): Promise<Lookup> {
@@ -125,19 +187,21 @@ async function lookup(token: string): Promise<Lookup> {
 
   const record = await prisma.passwordResetToken.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { status: true } } },
+    include: { user: { select: { id: true, status: true, totpEnabled: true, totpSecret: true } } },
   });
 
   if (!record || record.user.status !== 'ACTIVE') return { ok: false, reason: 'invalid' };
   if (record.usedAt) return { ok: false, reason: 'used' };
   if (record.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'expired' };
-  return { ok: true, tokenId: record.id, userId: record.userId };
+  if (record.attempts >= MAX_CODE_ATTEMPTS) return { ok: false, reason: 'used' };
+  return { ok: true, tokenId: record.id, userId: record.userId, user: record.user };
 }
 
 /** Lets the reset page say "this link has expired" before anyone types a password. */
 export async function checkPasswordReset(token: string) {
   const result = await lookup(token);
-  return result.ok ? { valid: true as const } : { valid: false as const, reason: result.reason };
+  // Only someone holding a working link learns whether an authenticator code will be needed.
+  return result.ok ? { valid: true as const, twoFactor: result.user.totpEnabled } : { valid: false as const, reason: result.reason };
 }
 
 /**
@@ -149,9 +213,14 @@ export async function checkPasswordReset(token: string) {
 export async function completePasswordReset(
   token: string,
   newPassword: string,
-): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'used' | 'expired' }> {
+  totpCode?: string,
+): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'used' | 'expired' | SecondFactorFailure }> {
   const found = await lookup(token);
   if (!found.ok) return found;
+  // Two-factor accounts: the link alone is not enough (H-3). Checked before anything is consumed.
+  const second = await checkSecondFactor(found.user, found.tokenId, totpCode, false);
+  if (second === 'locked') return { ok: false, reason: 'used' };
+  if (second !== 'ok') return { ok: false, reason: second };
 
   const passwordHash = await hashPassword(newPassword);
   const now = new Date();
@@ -162,10 +231,10 @@ export async function completePasswordReset(
   });
   if (consumed.count === 0) return { ok: false, reason: 'used' };
 
-  const user = await prisma.user.update({
-    where: { id: found.userId },
-    data: { passwordHash, passwordChangedAt: now },
-  });
+  const [user] = await prisma.$transaction([
+    prisma.user.update({ where: { id: found.userId }, data: { passwordHash, passwordChangedAt: now } }),
+    revokeAllSessions(found.userId, now),
+  ]);
 
   // Any other outstanding links for this account are now pointless.
   await prisma.passwordResetToken.updateMany({
@@ -180,12 +249,25 @@ export async function completePasswordReset(
   return { ok: true, userId: user.id };
 }
 
-/** Used by the signed-in "change password" route, which has the same effects. */
+/**
+ * Ends every existing session of the account. Done on each password change and
+ * reset, so no earlier token survives it — including one issued in the same
+ * whole second as the change, which a seconds-only staleness check alone
+ * cannot tell apart (see isTokenStale). The caller issues the new session
+ * afterwards.
+ */
+function revokeAllSessions(userId: string, at: Date) {
+  return prisma.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: at, revokedBy: userId } });
+}
+
+/** Used by the signed-in "change password" route and the code reset, which have the same effects. */
 export async function recordPasswordChange(userId: string, newPassword: string) {
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data: { passwordHash: await hashPassword(newPassword), passwordChangedAt: new Date() },
-  });
+  const passwordHash = await hashPassword(newPassword);
+  const now = new Date();
+  const [user] = await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { passwordHash, passwordChangedAt: now } }),
+    revokeAllSessions(userId, now),
+  ]);
   await prisma.passwordResetToken.updateMany({
     where: { userId, usedAt: null },
     data: { usedAt: new Date() },

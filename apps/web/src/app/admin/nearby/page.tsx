@@ -50,6 +50,7 @@ const METRICS: [string, string][] = [
   ['push_not_delivered', 'Push not delivered / not subscribed'],
   ['permission_denied', 'Location permission denied'],
   ['rejected_implausible', 'Implausible movement rejected'],
+  ['rejected_rate', 'Too many location updates rejected'],
   ['reports', 'Reports from Nearby'],
 ];
 

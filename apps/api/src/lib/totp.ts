@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { env } from '../env';
+import { prisma } from './prisma';
 
 /**
  * Time-based one-time passwords (RFC 6238) for two-factor sign-in with any
@@ -58,14 +59,66 @@ export function totpCode(secret: string, at = Date.now()): string {
   return code.padStart(6, '0');
 }
 
-/** Accepts the current code and one step either side, for clock drift. */
-export function verifyTotp(secret: string, code: string, at = Date.now()): boolean {
+/**
+ * The 30-second time step a code belongs to, or null when it matches none.
+ * Accepts the current step and one either side, for clock drift. Every
+ * candidate is compared (no early exit), in constant time.
+ */
+export function matchTotpStep(secret: string, code: string, at = Date.now()): number | null {
   const given = code.replace(/\s/g, '');
-  if (!/^\d{6}$/.test(given)) return false;
-  return [-1, 0, 1].some((step) => {
-    const expected = Buffer.from(totpCode(secret, at + step * 30000));
-    return timingSafeEqual(expected, Buffer.from(given));
-  });
+  if (!/^\d{6}$/.test(given)) return null;
+  let matched: number | null = null;
+  for (const offset of [-1, 0, 1]) {
+    const when = at + offset * 30000;
+    const expected = Buffer.from(totpCode(secret, when));
+    if (timingSafeEqual(expected, Buffer.from(given)) && matched === null) matched = Math.floor(when / 30000);
+  }
+  return matched;
+}
+
+/**
+ * Stateless check: is this a valid code right now? Does NOT stop a code being
+ * used twice, so anything that signs someone in or authorises a change must use
+ * consumeTotp instead.
+ */
+export function verifyTotp(secret: string, code: string, at = Date.now()): boolean {
+  return matchTotpStep(secret, code, at) !== null;
+}
+
+/*
+ * Replay protection (audit L-2). A code is accepted at most once per account:
+ * the last accepted time step is remembered and a code from the same or an
+ * earlier step is refused, even though it is still inside the drift window.
+ *
+ * The step is kept in the existing key/value table (PlatformSetting) under a
+ * key that the site-settings editor cannot reach (it only writes `site.*`),
+ * so no schema change is needed. Values are zero-padded so the conditional
+ * update below compares them correctly as text on SQLite and PostgreSQL alike.
+ */
+const LAST_STEP_PREFIX = 'security.totp-last-step:';
+const pad = (step: number) => String(step).padStart(16, '0');
+
+/** Records `step` as used for this account. False if it (or a later one) was already used. */
+export async function claimTotpStep(userId: string, step: number): Promise<boolean> {
+  const key = LAST_STEP_PREFIX + userId;
+  const value = pad(step);
+  // Atomic "only move forward": a parallel request with the same code cannot also pass.
+  const moved = await prisma.platformSetting.updateMany({ where: { key, value: { lt: value } }, data: { value } });
+  if (moved.count === 1) return true;
+  try {
+    await prisma.platformSetting.create({ data: { key, value } });
+    return true;
+  } catch {
+    // The row exists already with this step or a later one (or a racing request just created it).
+    return false;
+  }
+}
+
+/** Verifies a code for this account and uses it up, so the same code cannot be accepted again. */
+export async function consumeTotp(userId: string, secret: string, code: string, at = Date.now()): Promise<boolean> {
+  const step = matchTotpStep(secret, code, at);
+  if (step === null) return false;
+  return claimTotpStep(userId, step);
 }
 
 export function otpauthUrl(secret: string, account: string): string {

@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma';
 import { can, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 
 /**
  * Activity Recaps: photos, short videos and a caption from people who took
@@ -25,12 +26,25 @@ const PAGE = 12;
 
 const isStaffModerator = (req: Request) => can(req, 'activities.edit') || can(req, 'communities.edit');
 
-/** Profile visibility: HIDDEN shows only to the author (and moderators), MEMBERS to signed-in members, PUBLIC to all. */
-function visibleAuthors(req: Request): Prisma.ActivityRecapWhereInput {
+/**
+ * Profile visibility: HIDDEN shows only to the author (and moderators), MEMBERS to signed-in members, PUBLIC to all.
+ * Age safety: an author also has to be someone who may appear to the viewer by age — an under-16's
+ * recap only to under-16s, and an under-16 viewer only sees under-16 authors (signed-out visitors
+ * count as not under 16).
+ */
+async function visibleAuthors(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
   if (isStaffModerator(req)) return {};
   const me = req.auth?.id;
   const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
-  return { OR: [{ author: { profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
+  const age = appearsToWhere(await viewerGroup(me));
+  return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
+}
+
+/** Comment authors a viewer may see: the same age rule (moderators see every comment). */
+async function visibleCommenters(req: Request): Promise<Prisma.RecapCommentWhereInput> {
+  if (isStaffModerator(req)) return {};
+  const me = req.auth?.id;
+  return { OR: [{ author: appearsToWhere(await viewerGroup(me)) }, ...(me ? [{ userId: me }] : [])] };
 }
 
 const publicActivity: Prisma.ActivityWhereInput = { status: { in: ACTIVITY_PUBLIC_STATUSES }, isDemo: false };
@@ -111,15 +125,16 @@ recapsRouter.get(
   '/',
   route(async (req, res) => {
     const q = listQuery.parse(req.query);
-    const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] };
+    const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] };
     if (q.activity) {
       const activity = await prisma.activity.findFirst({ where: { OR: [{ id: q.activity }, { slug: q.activity }] }, select: { id: true } });
       if (!activity) throw ApiError.notFound('That activity is not listed.');
       where.activityId = activity.id;
     }
     if (q.user) {
-      const user = await prisma.user.findFirst({ where: { username: q.user.toLowerCase() }, select: { id: true } });
-      if (!user) throw ApiError.notFound('That profile is not available.');
+      const user = await prisma.user.findFirst({ where: { username: q.user.toLowerCase() }, select: { id: true, dateOfBirth: true } });
+      // A member who may not appear to the viewer by age answers like one that does not exist.
+      if (!user || (user.id !== req.auth?.id && !isStaffModerator(req) && !appearsTo(await viewerGroup(req.auth?.id), user.dateOfBirth))) throw ApiError.notFound('That profile is not available.');
       where.userId = user.id;
     }
     if (q.community) {
@@ -151,7 +166,7 @@ recapsRouter.get(
 recapsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, include: INCLUDE });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, include: INCLUDE });
     if (!row) throw ApiError.notFound('That recap is not available.');
     res.json((await serialize(req, [row]))[0]);
   }),
@@ -214,7 +229,7 @@ recapsRouter.post(
   requireAuth,
   route(async (req, res) => {
     const { emoji } = z.object({ emoji: z.enum(RECAP_REACTIONS) }).parse(req.body);
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     const key = { recapId_userId_emoji: { recapId: row.id, userId: req.auth!.id, emoji } };
     const existing = await prisma.recapReaction.findUnique({ where: key });
@@ -229,10 +244,10 @@ recapsRouter.post(
 recapsRouter.get(
   '/:id/comments',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     const comments = await prisma.recapComment.findMany({
-      where: { recapId: row.id, deletedAt: null },
+      where: { recapId: row.id, deletedAt: null, AND: [await visibleCommenters(req)] },
       include: { author: { select: { id: true, name: true, username: true, avatarUrl: true } } },
       orderBy: { createdAt: 'asc' },
       take: 200,
@@ -247,7 +262,7 @@ recapsRouter.post(
   requireAuth,
   route(async (req, res) => {
     const { body } = z.object({ body: z.string().trim().min(1, 'Write something first.').max(1000) }).parse(req.body);
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     if (sexualText(body)) throw new ApiError(422, 'This comment is not allowed.', 'validation_error', { body: 'This comment is not allowed.' });
     const c = await prisma.recapComment.create({ data: { recapId: row.id, userId: req.auth!.id, body }, include: { author: { select: { name: true, username: true, avatarUrl: true } } } });

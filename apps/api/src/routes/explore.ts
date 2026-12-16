@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
+import { appearsToWhere } from '../services/ageSafety';
 
 /**
  * Explore: one directory for Activities (activities and Social & Nightlife
@@ -109,7 +110,9 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
       take: 300,
     }),
     prisma.gathering.findMany({
-      where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: o.from }, ...country, ...city, ...(o.q ? { title: textContains(o.q) } : {}) },
+      // Age safety: this list is cached for every viewer (signed-out included), so experiences hosted
+      // by an under-16 are left out; under-16s find them in Social & Nightlife, filtered per viewer.
+      where: { status: 'PUBLISHED', visibility: 'PUBLIC', startsAt: { gte: o.from }, ...country, ...city, ...(o.q ? { title: textContains(o.q) } : {}), host: appearsToWhere('UNKNOWN') },
       include: { city: { select: { name: true } }, country: { select: { name: true, code: true } }, host: { select: { name: true, username: true } }, _count: { select: { rsvps: { where: { status: 'GOING' } } } } },
       orderBy: { startsAt: 'asc' },
       take: 200,

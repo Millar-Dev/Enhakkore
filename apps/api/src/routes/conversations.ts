@@ -8,7 +8,7 @@ import { requireAuth } from '../middleware/auth';
 import { notifyMany } from '../services/notifications';
 import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
-import { broadcastMessage } from '../realtime/socket';
+import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
 
 export const conversationsRouter = Router();
@@ -56,6 +56,31 @@ async function authorize(
 
   const canModerate = isOrganizer || viewer.role === 'ADMIN' || hasPermission(viewer.permissions ?? [], 'trips.edit');
   return { conversation: { ...conversation, departure }, isOrganizer, isMember, isAdmin, canModerate, organizerUserId, readOnly: isReadOnly({ archivedAt: conversation.archivedAt, departure }) };
+}
+
+/** Booking states that keep a traveller in a trip group (the chat row is only added once a booking is confirmed). */
+const SEAT_HELD = ['CONFIRMED', 'COMPLETED'];
+
+/**
+ * The live-channel gate for a trip group (socket conversation:join): the same check as authorize(),
+ * and a traveller's booking must still hold a seat. The organiser's side and the team pass as they do
+ * on the REST routes. Never throws.
+ */
+export async function mayUseTripChatLive(
+  conversationId: string,
+  viewer: { id: string; role: string; organizerId: string | null; permissions?: string[] },
+): Promise<boolean> {
+  try {
+    const { conversation, isOrganizer, isMember, isAdmin } = await authorize(conversationId, viewer);
+    if (isOrganizer || isAdmin) return true;
+    const mine = conversation.members.find((member) => member.userId === viewer.id);
+    if (!isMember || !mine) return false;
+    if (mine.role !== 'TRAVELER') return true;
+    const booking = await prisma.booking.findFirst({ where: { tripDateId: conversation.departure.id, userId: viewer.id, status: { in: SEAT_HELD } }, select: { id: true } });
+    return !!booking;
+  } catch {
+    return false;
+  }
 }
 
 /** A group becomes read-only when archived, or 30 days after its departure ends. History is kept. */
@@ -385,6 +410,8 @@ conversationsRouter.post(
     const input = z.object({ reason: z.string().trim().min(5, 'Give a reason — it is kept in the audit log.').max(500) }).parse(req.body);
     const removed = await prisma.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: req.params.userId } });
     if (removed.count === 0) throw ApiError.notFound('That person is not in this group.');
+    // Off the live channel at once: no new messages reach their open connections.
+    await removeFromConversation(conversation.id, req.params.userId).catch(() => undefined);
     await audit(req, { action: 'update', entityType: 'conversations', entityId: conversation.id, summary: `Removed a participant from ${conversation.title}: ${input.reason}`, before: { userId: req.params.userId } });
     res.json({ removed: true });
   }),

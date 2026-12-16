@@ -11,7 +11,19 @@ function required(name: string, fallback?: string): string {
   return value;
 }
 
-const nodeEnv = process.env.NODE_ENV ?? 'development';
+/**
+ * NODE_ENV, trimmed and lower-cased, so ` Production `, `PRODUCTION` and
+ * `production` all mean production — the same reading as the payment policy
+ * (services/payments/policy.ts). Otherwise a padded or capitalised value would
+ * refuse simulated payments but still relax rate limits and allow demo logins.
+ * A set value is written back in its normal form so libraries that read
+ * process.env.NODE_ENV themselves (Express) agree. An unset NODE_ENV is left
+ * unset (the payment policy treats unset as "not development") and means
+ * development here.
+ */
+const rawNodeEnv = process.env.NODE_ENV?.trim().toLowerCase();
+if (rawNodeEnv) process.env.NODE_ENV = rawNodeEnv;
+const nodeEnv = rawNodeEnv || 'development';
 const isProduction = nodeEnv === 'production';
 
 // A weak signing key is tolerable while developing locally but must never ship.
@@ -28,7 +40,7 @@ const corsOrigins = [
       .split(',')
       .map((origin) => origin.trim().replace(/\/+$/, ''))
       .filter(Boolean)
-      .concat(process.env.NODE_ENV === 'production' ? OWN_ORIGINS : []),
+      .concat(isProduction ? OWN_ORIGINS : []),
   ),
 ];
 

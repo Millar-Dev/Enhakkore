@@ -6,12 +6,15 @@ import { uniqueSlug } from '../lib/ids';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
-import { requireAdmin, requireAuth } from '../middleware/auth';
+import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
+import { disconnectUser } from '../realtime/socket';
+import { audit } from '../services/audit';
 import { notify } from '../services/notifications';
 import { documentsOf, sendDocument } from './organizers';
 import { platformStats } from '../services/stats';
 import { releaseBooking } from '../services/bookings';
-import { paymentGateway } from '../services/payments';
+import { reverseBookingContributions } from '../services/impactContributions';
+import { paymentGateway, refundableThroughGateway } from '../services/payments';
 import { ORGANIZER_WITH_COUNT } from '../lib/includes';
 import {
   toBooking,
@@ -112,12 +115,25 @@ adminRouter.post(
       throw ApiError.badRequest('You cannot change your own account status.');
     }
 
-    const user = await prisma.user.update({
-      where: { id: req.params.id },
-      data: { status: input.status },
-      include: { organizer: { select: { id: true } } },
-    });
+    // Team and owner accounts: re-authentication first, and never the last owner (audit item 5).
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, role: true, status: true, name: true } });
+    if (target.role === 'ADMIN' || target.role === 'STAFF') await assertRecentAuth(req);
 
+    // Suspending: the last-owner check and the update run atomically, so two
+    // owners suspending each other at the same moment cannot both succeed.
+    const write = (db: Pick<typeof prisma, 'user'>) =>
+      db.user.update({
+        where: { id: target.id },
+        data: { status: input.status, ...(input.reason ? { statusReason: input.reason } : {}) },
+        include: { organizer: { select: { id: true } } },
+      });
+    const user = input.status === 'SUSPENDED' ? await changeAccountKeepingAnOwner(target.id, 'protect', write) : await write(prisma);
+    if (input.status === 'SUSPENDED') {
+      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+    }
+    await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: `${input.status === 'SUSPENDED' ? 'Suspended' : 'Reactivated'} ${user.name}${input.reason ? `: ${input.reason}` : ''}`, before: { status: target.status }, after: { status: input.status }, sensitive: true });
+
+    if (input.status === 'SUSPENDED') await disconnectUser(user.id);
     // A suspended operator's listings come down with them.
     if (input.status === 'SUSPENDED' && user.organizer) {
       await prisma.organizer.update({
@@ -431,6 +447,8 @@ adminRouter.post(
     const input = refundSchema.parse(req.body ?? {});
     const booking = await prisma.booking.findUnique({ where: { id: req.params.id } });
     if (!booking) throw ApiError.notFound('We could not find that booking.');
+    // Maker-checker: nobody refunds their own booking.
+    assertNotOwnMoney(req, booking.userId, 'You cannot refund your own booking. Ask another member of the team.');
 
     const payment = await prisma.payment.findFirst({
       where: { bookingId: booking.id, status: 'SUCCEEDED' },
@@ -440,22 +458,48 @@ adminRouter.post(
       throw ApiError.unprocessable('There is no settled payment to refund.', 'no_payment');
     }
 
-    const result = await paymentGateway().refund({
-      providerRef: payment.providerRef,
-      amount: payment.amount,
-      currency: payment.currency,
-      reason: input.reason,
-    });
+    const gateway = paymentGateway();
+    // Only the gateway that took the money can send it back. A manual
+    // (receipt / transfer) payment is returned by finance, by hand — saying
+    // "refunded" here would be untrue.
+    if (!refundableThroughGateway(gateway, payment)) {
+      throw ApiError.unprocessable(
+        'This payment was not taken through an online gateway, so it cannot be refunded here. Return it by hand and record it in Finance.',
+        'manual_refund_required',
+      );
+    }
 
-    if (result.status !== 'REFUNDED') {
+    // Claim the payment atomically: of two refunds racing, only one proceeds.
+    const claimed = await prisma.payment.updateMany({
+      where: { id: payment.id, status: 'SUCCEEDED' },
+      data: { status: 'REFUNDED', refundedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      throw new ApiError(409, 'This payment has already been refunded.', 'already_refunded');
+    }
+
+    const result = await gateway
+      .refund({ providerRef: payment.providerRef, amount: payment.amount, currency: payment.currency, reason: input.reason })
+      .catch(() => null);
+
+    if (result?.status !== 'REFUNDED') {
+      await prisma.payment.updateMany({ where: { id: payment.id, status: 'REFUNDED' }, data: { status: 'SUCCEEDED', refundedAt: null } });
       throw ApiError.unprocessable('The refund could not be completed.', 'refund_failed');
     }
 
-    await prisma.payment.update({
-      where: { id: payment.id },
-      data: { status: 'REFUNDED', refundedAt: new Date() },
-    });
     await releaseBooking(booking.id, input.reason, 'REFUNDED');
+    // The same reversal as a traveller's own cancellation: the impact contribution goes back too.
+    await reverseBookingContributions(booking.id);
+
+    await audit(req, {
+      action: 'payment',
+      entityType: 'bookings',
+      entityId: booking.id,
+      summary: `Refunded ${payment.amount} ${payment.currency} on booking ${booking.reference} through ${gateway.name}${result.simulated ? ' (simulated)' : ''}`,
+      before: { bookingStatus: booking.status, paymentStatus: 'SUCCEEDED' },
+      after: { paymentId: payment.id, paymentStatus: 'REFUNDED', reason: input.reason },
+      sensitive: true,
+    });
 
     await notify({
       userId: booking.userId,

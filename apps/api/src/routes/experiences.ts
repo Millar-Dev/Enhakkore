@@ -17,6 +17,7 @@ import {
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
+import { eatDayEnd, eatDayStart, isPlainDay } from '../lib/eatDay';
 import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -28,6 +29,10 @@ import { toPublic, type Row } from '../services/resources/engine';
 import { LIVE, TRIP_PUBLIC_INCLUDE, toActivity, toEvent, toTrip } from './public';
 import { DEMO_MESSAGE } from './community';
 import { addToChat } from './groups';
+import { recheckSubjectChatLive } from '../realtime/socket';
+import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
+import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
+import { locationShown } from '../services/social';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -291,10 +296,15 @@ experiencesPublic.get(
       }),
       ...content.tournaments.map((row) => ({ kind: 'Gaming', id: row.id, subjectType: 'TOURNAMENT', title: row.title, href: `/experiences/gaming/${row.slug}`, image: row.coverImage, startsAt: row.startsAt, where: row.kind === 'ONLINE' ? 'Online' : (row.venue ?? where(row)), category: row.game?.name, section: 'GAMING', free: true, online: row.kind === 'ONLINE', adultsOnly: false, full: row.status !== 'REGISTRATION_OPEN', publishedAt: row.publishedAt, isDemo: row.isDemo })),
     ];
+    // A picked day (YYYY-MM-DD, the page's date inputs) runs from 00:00 to 23:59:59.999 East Africa
+    // Time. Read as a UTC day it ran from 03:00 to 02:59 the next night, so experiences starting
+    // between midnight and 3am were listed a day early. Other values are read as before.
     const from = str(req.query.from);
     const to = str(req.query.to);
-    if (from) cards = cards.filter((card) => !card.startsAt || card.startsAt >= new Date(`${from}T00:00:00Z`));
-    if (to) cards = cards.filter((card) => !!card.startsAt && card.startsAt <= new Date(`${to}T23:59:59Z`));
+    const fromAt = from ? (isPlainDay(from) ? eatDayStart(from) : new Date(`${from}T00:00:00Z`)) : null;
+    const toAt = to ? (isPlainDay(to) ? eatDayEnd(to) : new Date(`${to}T23:59:59Z`)) : null;
+    if (fromAt) cards = cards.filter((card) => !card.startsAt || card.startsAt >= fromAt);
+    if (toAt) cards = cards.filter((card) => !!card.startsAt && card.startsAt <= toAt);
     const price = str(req.query.price);
     if (price === 'free') cards = cards.filter((card) => card.free === true);
     if (price === 'paid') cards = cards.filter((card) => card.free === false);
@@ -391,13 +401,18 @@ experiencesPublic.get(
         orderBy: { startsAt: 'asc' },
         take: 12,
       }),
-      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, include: { user: { select: { name: true, username: true } } }, take: 10 }),
+      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, include: { user: { select: { name: true, username: true, dateOfBirth: true } } }, take: 10 }),
     ]);
+    // Age safety: the viewer's category decides who is named. Organisers only if they may appear to
+    // the viewer (signed-out visitors count as not under 16).
+    const viewer = await viewerGroup(req.auth?.id);
     // Members are listed to signed-in members only, and only those whose profile is not hidden. No contact details.
+    // The member list is a people directory (like /community/xp/communities/:slug/people): own age
+    // category only and a valid date of birth only; a viewer without one sees no members.
     const members = req.auth
       ? await prisma.communityMember.findMany({
-          where: { communityId: row.id, status: 'ACTIVE', user: { profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
-          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true } } },
+          where: { communityId: row.id, status: 'ACTIVE', user: { AND: [discoverableWhere(viewer)], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
+          include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } },
           orderBy: { joinedAt: 'asc' },
           take: 100,
         })
@@ -409,8 +424,9 @@ experiencesPublic.get(
       activities: activities.map(toActivity),
       // Every upcoming dated session of the community's published activities.
       sessions: sessions.map((session) => ({ id: session.id, startsAt: session.startsAt, endsAt: session.endsAt, meetingPoint: session.meetingPoint ?? session.activity.meetingPoint, route: session.route, status: session.status, notice: session.notice, capacity: session.capacity, activity: { title: session.activity.title, slug: session.activity.slug } })),
-      organisers: organisers.map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),
-      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.city, role: item.role })),
+      organisers: organisers.filter((item) => appearsTo(viewer, item.user.dateOfBirth)).map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),
+      // "Location: private" is respected (M-9): no city for members who made it private.
+      members: members.map((item) => ({ id: item.user.id, name: item.user.name, username: item.user.username, avatarUrl: item.user.avatarUrl, city: item.user.id === req.auth?.id || locationShown(item.user) ? item.user.city : null, role: item.role })),
       viewer: req.auth ? { isMember: membership?.status === 'ACTIVE', status: membership?.status ?? null, role: membership?.role ?? null } : null,
     });
   }),
@@ -427,16 +443,12 @@ experiencesMember.post(
     const key = { communityId_userId: { communityId: community.id, userId: req.auth!.id } };
     const existing = await prisma.communityMember.findUnique({ where: key });
     if (existing?.status === 'ACTIVE') return res.json({ joined: true, status: 'ACTIVE', chatId: await addToChat(community, req.auth!.id) });
-    // Private groups are joined with an invitation link or the group password (see /community/groups/:slug/join).
-    if (community.accessType === 'PRIVATE') throw new ApiError(403, 'This is a private group. Join with an invitation link or the group password.', 'private_group');
-    if (community.status !== 'PUBLISHED') throw ApiError.forbidden('This group is not accepting new members at the moment.');
-    // Free (the default): in at once and straight to the chat. APPROVAL: an admin accepts. Paid: the team approves.
-    const status = community.accessType === 'FREE' ? 'ACTIVE' : 'PENDING';
-    await prisma.communityMember.upsert({
-      where: key,
-      create: { communityId: community.id, userId: req.auth!.id, status, message: input.message || null },
-      update: { status, message: input.message || null, joinedAt: new Date() },
-    });
+    // One rule for every join path (services/communityMembership): free in at once, APPROVAL/PAID a request,
+    // private only with an invitation or password (see /community/groups/:slug/join), removed/declined stay out.
+    const { status } = await canJoin(community, req.auth!.id, {}, existing);
+    // A group inside a community that is not FREE is for that community's members only.
+    if (community.parentId) await ensureParentAccess(community.parentId, req.auth!.id);
+    await saveJoin(community.id, req.auth!.id, status, input.message || null);
     if (status === 'ACTIVE') {
       await recordEngagement(req, 'COMMUNITY', community.id, 'REGISTER');
       await recordActivity({ userId: req.auth!.id, action: community.kind === 'STUDY_GROUP' ? 'JOINED_STUDY_GROUP' : 'JOINED_COMMUNITY', title: `Joined ${community.name}`, link: `/experiences/communities/${community.slug}`, subjectType: 'COMMUNITY', subjectId: community.id });
@@ -464,7 +476,10 @@ experiencesMember.post(
   route(async (req, res) => {
     const community = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!community) throw ApiError.notFound('That community is not listed.');
-    await prisma.communityMember.deleteMany({ where: { communityId: community.id, userId: req.auth!.id } });
+    const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: community.id, userId: req.auth!.id } } });
+    if (me?.role === 'OWNER') throw ApiError.conflict('The owner account cannot leave its own community.');
+    // Leaving never erases a removal or a running mute.
+    await leaveCommunity(community, req.auth!.id);
     res.json({ joined: false });
   }),
 );
@@ -672,13 +687,17 @@ experiencesMember.post(
   '/tournaments/:slug/withdraw',
   requireAuth,
   route(async (req, res) => {
-    const entry = await prisma.tournamentEntry.findFirst({ where: { tournament: { slug: req.params.slug }, captainId: req.auth!.id } });
+    const entry = await prisma.tournamentEntry.findFirst({ where: { tournament: { slug: req.params.slug }, captainId: req.auth!.id }, include: { members: { select: { userId: true } } } });
     if (entry) {
       await prisma.tournamentEntry.update({ where: { id: entry.id }, data: { status: 'WITHDRAWN' } });
+      // The whole team lost its place: off the tournament's live chat now, not at the next re-join.
+      await recheckSubjectChatLive('TOURNAMENT', entry.tournamentId, [entry.captainId, ...entry.members.map((m) => m.userId)]);
       return res.json({ withdrawn: true });
     }
+    const tournament = await prisma.tournament.findUnique({ where: { slug: req.params.slug }, select: { id: true } });
     const removed = await prisma.tournamentTeamMember.deleteMany({ where: { userId: req.auth!.id, entry: { tournament: { slug: req.params.slug } } } });
     if (removed.count === 0) throw ApiError.notFound('You are not registered for this tournament.');
+    if (tournament) await recheckSubjectChatLive('TOURNAMENT', tournament.id, [req.auth!.id]);
     res.json({ withdrawn: true });
   }),
 );
@@ -729,6 +748,8 @@ experiencesMember.post(
     if (session.activity.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
+    // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
+    await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'));
     const capacity = session.capacity ?? session.activity.capacity;
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });
@@ -758,7 +779,12 @@ experiencesMember.post(
   '/sessions/:id/cancel',
   requireAuth,
   route(async (req, res) => {
-    await prisma.sessionRegistration.updateMany({ where: { sessionId: req.params.id, userId: req.auth!.id }, data: { status: 'CANCELLED' } });
+    const changed = await prisma.sessionRegistration.updateMany({ where: { sessionId: req.params.id, userId: req.auth!.id }, data: { status: 'CANCELLED' } });
+    if (changed.count > 0) {
+      // Their last registration may have been the only thing holding their place in the activity's chat.
+      const session = await prisma.activitySession.findUnique({ where: { id: req.params.id }, select: { activityId: true } });
+      if (session) await recheckSubjectChatLive('ACTIVITY', session.activityId, [req.auth!.id]);
+    }
     res.json({ registered: false });
   }),
 );
@@ -880,7 +906,7 @@ experiencesMember.get(
       prisma.eventRegistration.findMany({ where: { userId }, include: { event: true }, orderBy: { createdAt: 'desc' } }),
       prisma.tournamentEntry.findMany({ where: { captainId: userId }, include: { tournament: { include: { game: true } }, members: { select: { playerName: true } } } }),
       prisma.tournamentTeamMember.findMany({ where: { userId }, include: { entry: { include: { tournament: { include: { game: true } } } } } }),
-      prisma.communityMember.findMany({ where: { userId, status: { not: 'DECLINED' } }, include: { community: true } }),
+      prisma.communityMember.findMany({ where: { userId, status: { in: ['ACTIVE', 'PENDING'] } }, include: { community: true } }),
       prisma.enquiry.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
       prisma.activity.findMany({ where: { organiserUserId: userId }, orderBy: { createdAt: 'desc' } }),
       prisma.savedItem.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
