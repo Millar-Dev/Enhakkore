@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { preload } from 'react-dom';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
+import { ReauthSheetHost } from '@/components/auth/ReauthSheet';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { MessageBuzz } from '@/components/layout/MessageBuzz';
 import { NearbyAgent } from '@/components/nearby/NearbyAgent';
@@ -85,6 +86,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NativeAgent />
           <PushSync />
           {children}
+          <ReauthSheetHost />
         </SessionProvider>
         <AskSheetHost />
       </body>
