@@ -113,6 +113,8 @@ if (isPostgres) {
 }
 run('loading the demonstration content', 'npx', ['tsx', 'prisma/seed.ts']);
 run('loading the real starting content', 'npx', ['tsx', 'prisma/bootstrap.ts']);
+// Keeps the fixed-date Arusha Escape departure bookable whatever day the tests run.
+run('moving test departures into the future', 'npx', ['tsx', 'scripts/test-dates.ts']);
 
 console.log('\nRunning tests\n');
 // One file at a time: every file shares the same database.
