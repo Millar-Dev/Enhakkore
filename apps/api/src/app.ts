@@ -12,6 +12,7 @@ import { env } from './env';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { optionalAuth } from './middleware/auth';
 import { addressBackstop, perMemberLimiter } from './middleware/rateLimits';
+import { clientIpMiddleware } from './lib/clientIp';
 import { apiRouter } from './routes';
 import { activityMiddleware } from './services/quietScheduler';
 
@@ -20,8 +21,11 @@ const LIVE_PATH = /^\/sports\/(live|match\/|local\/|s\/[a-z-]+\/(live|games)|sch
 export function createApp() {
   const app = express();
 
-  // Behind a proxy in production; needed for correct client IPs in rate limiting.
+  // Behind proxies in production. `trust proxy` covers protocol/host; the visitor's
+  // address (req.ip, used by sign-in records, sessions, audit and rate limits) is
+  // worked out from the whole proxy chain by clientIpMiddleware (lib/clientIp.ts).
   app.set('trust proxy', 1);
+  app.use(clientIpMiddleware);
 
   // Any request except a health check counts as someone using Enhakkore (wakes background jobs; see quietScheduler).
   app.use(activityMiddleware);
