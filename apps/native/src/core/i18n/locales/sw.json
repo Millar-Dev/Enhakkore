@@ -307,7 +307,7 @@
     "retry": "Jaribu tena",
     "delete": "Futa",
     "removed": "Ujumbe huu uliondolewa",
-    "attachment": "Kiambatisho (fungua kwenye tovuti)",
+    "attachment": "Faili — gusa kufungua",
     "empty": {
       "personal": {
         "title": "Bado huna gumzo binafsi",
@@ -343,7 +343,13 @@
       "CANCELLED": "Imefutwa",
       "ARCHIVED": "Imehifadhiwa"
     },
-    "leftReadOnly": "Umeondoka · kusoma tu"
+    "leftReadOnly": "Umeondoka · kusoma tu",
+    "photo": "Picha",
+    "addPhoto": "Tuma picha",
+    "uploadingPhoto": "Inapakia picha…",
+    "photoFailed": "Picha haikutumwa",
+    "viewPhoto": "Hufungua picha kwenye skrini nzima",
+    "closePhoto": "Funga picha"
   },
   "xp": {
     "tagline": "Kula · Lala · Kutana · Gundua",

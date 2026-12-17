@@ -137,6 +137,9 @@ export interface Outgoing {
   body: string;
   createdAt: string;
   failed: boolean;
+  /** A photo: kind 'IMAGE' and its uploaded address. Left out for text (older saved items too). */
+  kind?: 'TEXT' | 'IMAGE';
+  attachments?: string[];
 }
 
 export function pendingBubble(item: Outgoing, meId: string): ChatMessage {
@@ -146,15 +149,32 @@ export function pendingBubble(item: Outgoing, meId: string): ChatMessage {
     authorId: meId,
     authorName: null,
     mine: true,
-    kind: 'TEXT',
+    kind: item.kind ?? 'TEXT',
     body: item.body,
-    attachments: [],
+    attachments: item.attachments ?? [],
     // Shown after everything stored: the server's time decides its place once sent.
     createdAt: item.createdAt,
     removed: false,
     replyTo: null,
     state: item.failed ? 'failed' : 'sending',
   };
+}
+
+/** Photos are shown as pictures; any other attachment (video, voice, document) as a link to open. */
+export function photoOf(m: Pick<ChatMessage, 'kind' | 'attachments' | 'removed'>): string | null {
+  if (m.removed || m.kind !== 'IMAGE') return null;
+  return m.attachments[0] ?? null;
+}
+
+/**
+ * The text under a photo. The website sends the file's name when no caption
+ * was written ("IMG_2041.jpg"), and this app sends its "Photo" label: neither
+ * is worth repeating under the picture.
+ */
+export function photoCaption(body: string, label: string): string {
+  const text = body.trim();
+  if (!text || text === label || /^[^\s/]+\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(text)) return '';
+  return text;
 }
 
 /** Why a send failed decides whether trying again can help. */
