@@ -1,3 +1,5 @@
+import { askReauth, heldReauthToken } from './reauth';
+
 /**
  * Single entry point for talking to the Enhakkore API.
  *
@@ -69,17 +71,44 @@ interface RequestOptions extends Omit<RequestInit, 'body'> {
   /** Override the Next.js fetch cache for server-side calls. */
   revalidate?: number | false;
   token?: string | null;
+  /** Internal: this is already the repeat after "Confirm it's you", so do not ask again. */
+  reauthRetry?: boolean;
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { body, revalidate, token: explicitToken, headers, ...rest } = options;
+  try {
+    return await send<T>(path, options);
+  } catch (error) {
+    // A sensitive team action the API wants confirmed: show "Confirm it's you"
+    // and, once confirmed, repeat the same request once with the step-up token.
+    if (
+      error instanceof ApiError &&
+      error.status === 403 &&
+      error.code === 'reauth_required' &&
+      typeof window !== 'undefined' &&
+      !options.reauthRetry &&
+      options.token === undefined &&
+      path !== '/auth/reauth' &&
+      (await askReauth())
+    ) {
+      return send<T>(path, { ...options, reauthRetry: true });
+    }
+    throw error;
+  }
+}
+
+async function send<T>(path: string, options: RequestOptions): Promise<T> {
+  const { body, revalidate, token: explicitToken, headers, reauthRetry: _retry, ...rest } = options;
   const token = explicitToken !== undefined ? explicitToken : getToken();
+  // Only the signed-in browser session ever carries a step-up token.
+  const reauth = explicitToken === undefined ? heldReauthToken(token) : null;
 
   const response = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(reauth ? { 'X-Reauth': reauth } : {}),
       ...(headers ?? {}),
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
