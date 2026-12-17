@@ -1,22 +1,35 @@
 import type { DirectSummary, DirectThread, GroupDetails, GroupSummary } from '@enhakkore/api-client';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { router } from 'expo-router';
-import { ActivityIndicator, Alert, FlatList, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, Modal, Pressable, TextInput, View, useWindowDimensions } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
+import { sized } from '@/core/images';
+import { openLink } from '@/core/links';
+import { uploadFile } from '@/core/upload';
 import { Button, OfflineBanner, ReportSheet, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from './Avatar';
-import type { ChatMessage } from './engine';
+import { type ChatMessage, photoCaption, photoOf } from './engine';
 import { bubbleTime } from './format';
 import { CHAT_REPORT_REASONS, canReport } from './safety';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 import { memberPath } from '../members/data';
+import { resizeFor } from '../recaps/compose';
+
+/** Photos leave the phone as JPEG, at most 2048 px on the long side: HEIC is accepted and the upload stays light. */
+async function preparePhoto(asset: { uri: string; width: number; height: number }): Promise<string> {
+  const { manipulateAsync, SaveFormat } = await import('expo-image-manipulator');
+  const resize = resizeFor(asset.width, asset.height);
+  const out = await manipulateAsync(asset.uri, resize ? [{ resize }] : [], { compress: 0.85, format: SaveFormat.JPEG });
+  return out.uri;
+}
 
 /**
  * One conversation: a private chat or a group/community/activity chat. Opens
@@ -32,6 +45,9 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   const [answering, setAnswering] = useState(false);
   /** What is being reported: one message, or (private chats) the whole conversation. */
   const [reporting, setReporting] = useState<{ message: ChatMessage | null } | null>(null);
+  const [uploading, setUploading] = useState(false);
+  /** The photo open full screen. */
+  const [viewing, setViewing] = useState<string | null>(null);
 
   const direct = kind === 'direct' ? (chat.info as DirectThread | null) : null;
   const group = kind === 'group' ? (chat.info as GroupDetails | null) : null;
@@ -132,6 +148,28 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     setDraft('');
   };
 
+  // A photo from the gallery: uploaded first (as on the website), then sent with whatever is typed as its caption.
+  const pickPhoto = async () => {
+    if (uploading) return;
+    const ImagePicker = await import('expo-image-picker');
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 });
+    const asset = result.canceled ? null : result.assets?.[0];
+    if (!asset) return;
+    setUploading(true);
+    try {
+      const uri = await preparePhoto(asset);
+      const stored = await uploadFile('CHAT_MEDIA', { uri, type: 'image/jpeg', name: 'photo.jpg', size: 0 });
+      chat.sendPhoto(stored.url, draft.trim() || tr('chats.photo'));
+      setDraft('');
+    } catch (error) {
+      Alert.alert(tr('chats.photoFailed'), errorMessage(error));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const openAttachment = (url: string) => void openLink(url, router);
+
   // Newest at the bottom: an inverted list holds the newest first.
   const data = useMemo(() => [...chat.messages].reverse(), [chat.messages]);
 
@@ -195,7 +233,17 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
             renderItem={({ item, index }) => {
               const older = data[index + 1];
               const showName = kind === 'group' && !item.mine && older?.authorId !== item.authorId;
-              return <Bubble message={item} showName={showName} locale={i18n.language} onFailed={() => onFailed(item)} onActions={canReport(item) ? () => onMessageActions(item) : undefined} />;
+              return (
+                <Bubble
+                  message={item}
+                  showName={showName}
+                  locale={i18n.language}
+                  onFailed={() => onFailed(item)}
+                  onActions={canReport(item) ? () => onMessageActions(item) : undefined}
+                  onOpenPhoto={setViewing}
+                  onOpenAttachment={openAttachment}
+                />
+              );
             }}
           />
         )}
@@ -220,6 +268,17 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
           </View>
         ) : (
           <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: t.space[2], padding: t.space[3], borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: t.colors.background }}>
+            <Pressable
+              onPress={() => void pickPhoto()}
+              disabled={uploading}
+              accessibilityRole="button"
+              accessibilityLabel={uploading ? tr('chats.uploadingPhoto') : tr('chats.addPhoto')}
+              accessibilityState={{ busy: uploading, disabled: uploading }}
+              testID="chat-photo"
+              style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.borderStrong, backgroundColor: t.colors.surface, opacity: pressed ? 0.8 : 1 })}
+            >
+              {uploading ? <ActivityIndicator size="small" color={t.colors.primary} /> : <Ionicons name="image-outline" size={22} color={t.colors.text} />}
+            </Pressable>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -247,6 +306,8 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
         )}
       </KeyboardAvoidingView>
 
+      <PhotoViewer uri={viewing} onClose={() => setViewing(null)} />
+
       <ReportSheet
         visible={!!reporting}
         title={reporting?.message ? tr('report.reportMessage') : tr('report.reportName', { name: title })}
@@ -260,11 +321,30 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
   );
 }
 
-function Bubble({ message: m, showName, locale, onFailed, onActions }: { message: ChatMessage; showName: boolean; locale: string; onFailed: () => void; onActions?: () => void }) {
+export function Bubble({
+  message: m,
+  showName,
+  locale,
+  onFailed,
+  onActions,
+  onOpenPhoto,
+  onOpenAttachment,
+}: {
+  message: ChatMessage;
+  showName: boolean;
+  locale: string;
+  onFailed: () => void;
+  onActions?: () => void;
+  onOpenPhoto: (uri: string) => void;
+  onOpenAttachment: (url: string) => void;
+}) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const status = m.state === 'sending' ? tr('chats.sending') : m.state === 'failed' ? tr('chats.notSentTap') : bubbleTime(m.createdAt, locale);
-  const body = m.removed ? tr('chats.removed') : m.body || (m.attachments.length ? tr('chats.attachment') : '');
+  const photo = photoOf(m);
+  // Video, voice notes and documents open in the in-app browser.
+  const file = !photo && !m.removed ? (m.attachments[0] ?? null) : null;
+  const body = m.removed ? tr('chats.removed') : photo ? photoCaption(m.body, tr('chats.photo')) : m.body || (file ? tr('chats.attachment') : '');
   const bubble = (
     <View
       style={{
@@ -294,9 +374,32 @@ function Bubble({ message: m, showName, locale, onFailed, onActions }: { message
           </Text>
         </View>
       ) : null}
-      <Text selectable style={{ color: m.mine ? t.colors.onPrimary : t.colors.text, fontStyle: m.removed ? 'italic' : 'normal' }}>
-        {body}
-      </Text>
+      {photo ? (
+        <Pressable
+          onPress={() => onOpenPhoto(photo)}
+          onLongPress={onActions}
+          delayLongPress={350}
+          accessibilityRole="imagebutton"
+          accessibilityLabel={body || tr('chats.photo')}
+          accessibilityHint={tr('chats.viewPhoto')}
+          testID="chat-bubble-photo"
+          style={{ marginTop: showName && m.authorName ? 4 : 0, marginBottom: 4, marginHorizontal: -6 }}
+        >
+          <Image testID="chat-photo-image" source={{ uri: sized(photo, 240) }} style={{ width: 240, height: 240, borderRadius: 12, backgroundColor: t.colors.surfaceRaised }} contentFit="cover" transition={150} recyclingKey={photo} />
+        </Pressable>
+      ) : null}
+      {file ? (
+        <Pressable onPress={() => onOpenAttachment(file)} accessibilityRole="link" hitSlop={6} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 }}>
+          <Ionicons name="document-attach-outline" size={18} color={m.mine ? t.colors.onPrimary : t.colors.primary} />
+          <Text weight="bold" style={{ color: m.mine ? t.colors.onPrimary : t.colors.primary, flexShrink: 1 }}>
+            {m.body || tr('chats.attachment')}
+          </Text>
+        </Pressable>
+      ) : body ? (
+        <Text selectable style={{ color: m.mine ? t.colors.onPrimary : t.colors.text, fontStyle: m.removed ? 'italic' : 'normal' }}>
+          {body}
+        </Text>
+      ) : null}
       <Text variant="caption" style={{ alignSelf: 'flex-end', fontSize: 11, color: m.state === 'failed' ? t.colors.danger : m.mine ? t.colors.onPrimary : t.colors.textFaint, opacity: m.state === 'failed' ? 1 : 0.8 }}>
         {status}
       </Text>
@@ -311,9 +414,26 @@ function Bubble({ message: m, showName, locale, onFailed, onActions }: { message
     );
   }
   return (
-    <Pressable onPress={onFailed} accessibilityRole="button" accessibilityLabel={`${body}. ${tr('chats.notSentTap')}`}>
+    <Pressable onPress={onFailed} accessibilityRole="button" accessibilityLabel={`${body || tr('chats.photo')}. ${tr('chats.notSentTap')}`}>
       {bubble}
     </Pressable>
+  );
+}
+
+/** A chat photo full screen, on black; tap anywhere or the close button to go back. */
+export function PhotoViewer({ uri, onClose }: { uri: string | null; onClose: () => void }) {
+  const t = useTheme();
+  const { t: tr } = useTranslation();
+  const { width, height } = useWindowDimensions();
+  return (
+    <Modal visible={!!uri} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={tr('chats.closePhoto')} style={{ flex: 1, backgroundColor: t.colors.scrim, alignItems: 'center', justifyContent: 'center' }}>
+        {uri ? <Image testID="chat-photo-full" source={{ uri: sized(uri, Math.max(width, height)) }} style={{ width, height: height * 0.86 }} contentFit="contain" transition={150} accessibilityIgnoresInvertColors /> : null}
+        <View pointerEvents="none" style={{ position: 'absolute', top: 48, right: 16, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.scrimSoft }}>
+          <Ionicons name="close" size={24} color={t.colors.onImage} />
+        </View>
+      </Pressable>
+    </Modal>
   );
 }
 
