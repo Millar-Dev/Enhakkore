@@ -156,6 +156,8 @@ export interface SafeFetchInit {
   maxRedirects?: number;
   /** Largest body accepted; the connection is dropped once it is exceeded. */
   maxBytes?: number;
+  /** What a body over `maxBytes` becomes: 'truncate' (default) keeps what arrived; 'error' rejects instead. */
+  onTooBig?: 'truncate' | 'error';
   timeoutMs?: number;
   signal?: AbortSignal;
 }
@@ -196,11 +198,16 @@ function requestOnce(url: URL, init: SafeFetchInit): Promise<Response> {
         const chunks: Buffer[] = [];
         let size = 0;
         let tooBig = false;
+        let settled = false;
         res.on('data', (chunk: Buffer) => {
           if (tooBig) return;
           size += chunk.length;
           if (size > maxBytes) {
             tooBig = true;
+            if (init.onTooBig === 'error') {
+              settled = true;
+              reject(new Error('That file is too large.'));
+            }
             res.destroy();
             req.destroy();
             return;
@@ -210,7 +217,6 @@ function requestOnce(url: URL, init: SafeFetchInit): Promise<Response> {
         res.on('end', () => finish());
         res.on('close', () => finish());
         res.on('error', (e) => reject(e));
-        let settled = false;
         function finish() {
           if (settled) return;
           settled = true;
