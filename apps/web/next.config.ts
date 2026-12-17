@@ -102,8 +102,9 @@ const nextConfig: NextConfig = {
     // iframe and Tailwind inline styles, so a policy has to be authored and
     // tested against those before it can be enforced (start in report-only).
     const securityHeaders = [
-      // Force HTTPS for two years, subdomains included; eligible for preload.
-      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+      // Force HTTPS for two years, subdomains included. No `preload` for now: the domain is not
+      // meant to be on browser preload lists yet (leaving them is slow).
+      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
       // Never let the browser second-guess a declared content type.
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       // This site is never meant to be framed by another origin.
