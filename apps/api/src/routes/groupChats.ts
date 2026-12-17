@@ -931,7 +931,7 @@ groupChatsRouter.post(
     const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { id: true, name: true, username: true } } } }) : null;
     if (input.replyToId && !replyRow) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
-    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
+    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments, req.get('host'))) === true ? 'SEXUAL_IMAGE' : null) : null);
     if (caught) {
       const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { name: true, username: true } });
       const notice = await prisma.message.create({

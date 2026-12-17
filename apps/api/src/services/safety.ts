@@ -4,6 +4,8 @@ import { prisma } from '../lib/prisma';
 import { notify, notifyStaff } from './notifications';
 import { removeMember } from './communityMembership';
 import { removeFromConversation } from '../realtime/socket';
+import { safeFetch } from '../lib/urlGuard';
+import { readPublicUpload } from './storage/publicFile';
 
 /**
  * Sexual content is not allowed in communities and groups.
@@ -48,18 +50,47 @@ const claudeClassifier: Classifier = async (image) => {
   return text.startsWith('YES') ? true : text.startsWith('NO') ? false : null;
 };
 
-/** True when any photo is sexual; null when it could not be checked. */
-export async function sexualImages(urls: string[]): Promise<boolean | null> {
+/** Largest photo the safety check downloads; chat uploads are capped at 25 MB. */
+const PHOTO_MAX_BYTES = 26 * 1024 * 1024;
+
+/**
+ * A chat photo's bytes for the safety check, or null when there is nothing to
+ * check (not an image). Throws when it could not be read.
+ *
+ * Our own uploads (`/uploads/…` on this site) are read straight from storage,
+ * never over the network: the "this site" test trusts the request's Host
+ * header, which the sender controls, so fetching the address as written could
+ * point the server at an internal one. Everything else (Cloudinary) goes
+ * through the shared link safety check (`safeFetch`), which refuses private,
+ * loopback and cloud-metadata addresses at connect time and on every redirect.
+ */
+async function photoBytes(url: string, ownHost?: string): Promise<Buffer | null> {
+  const u = new URL(url);
+  if (uploadedFile(url, ownHost) && u.pathname.startsWith('/uploads/')) {
+    const rel = decodeURIComponent(u.pathname.slice('/uploads/'.length));
+    const file = await readPublicUpload(rel);
+    if (!file) throw new Error('Photo not found in storage.');
+    if (file.contentType && !file.contentType.startsWith('image/')) return null;
+    return file.bytes;
+  }
+  // A photo over the limit is an error, never a cut-off body passed off as checked.
+  const r = await safeFetch(u, { redirect: 'follow', timeoutMs: 10_000, maxBytes: PHOTO_MAX_BYTES, onTooBig: 'error' });
+  if (!r.ok) throw new Error(`Photo could not be read (${r.status}).`);
+  const type = r.headers.get('content-type') ?? '';
+  if (type && !type.startsWith('image/')) return null;
+  return Buffer.from(await r.arrayBuffer());
+}
+
+/** True when any photo is sexual; null when it could not be checked. `ownHost` is this request's host, as for `uploadedFile`. */
+export async function sexualImages(urls: string[], ownHost?: string): Promise<boolean | null> {
   const check = classifier ?? claudeClassifier;
   let unknown = false;
   for (const url of urls.slice(0, 6)) {
     if (/\.(pdf|mp3|m4a|ogg|webm|mp4|mov|aac)(\?|$)/i.test(url)) continue;
     try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(10_000) });
-      if (!r.ok) { unknown = true; continue; }
-      const type = r.headers.get('content-type') ?? '';
-      if (type && !type.startsWith('image/')) continue;
-      const small = await sharp(Buffer.from(await r.arrayBuffer()), { failOn: 'none' }).rotate().resize({ width: 768, height: 768, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
+      const bytes = await photoBytes(url, ownHost);
+      if (!bytes) continue;
+      const small = await sharp(bytes, { failOn: 'none' }).rotate().resize({ width: 768, height: 768, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
       const verdict = await Promise.race([check({ data: small.toString('base64'), mediaType: 'image/jpeg' }), new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000))]);
       if (verdict === true) return true;
       if (verdict === null) unknown = true;

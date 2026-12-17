@@ -1,10 +1,9 @@
 import fs from 'node:fs';
 import compression from 'compression';
 import cors from 'cors';
-import { contentTypeOf } from './services/storage/db';
-import { readStored } from './services/storage/local';
+import { readPublicUpload as readOriginal } from './services/storage/publicFile';
 import { slowRequestLog } from './services/timing';
-import { fileCache, limitTo, resizeTo, sizedWidth, type CachedFile } from './services/storage/sized';
+import { fileCache, resizeTo, sizedWidth } from './services/storage/sized';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -130,32 +129,3 @@ export function createApp() {
   return app;
 }
 
-/**
- * A public upload's full-size bytes: from memory when recently served, else
- * from disk or the database copy (kept in memory for the next request).
- */
-async function readOriginal(rel: string): Promise<CachedFile | null> {
-  const cached = fileCache.get(rel);
-  if (cached) return cached;
-  // The same file asked for twice at once is read once.
-  const pending = reading.get(rel);
-  if (pending) return pending;
-  const read = (async () => {
-    const stored = await photoReads(() => readStored(`public/${rel}`));
-    if (!stored) return null;
-    const file = { bytes: stored.bytes, contentType: stored.contentType || contentTypeOf(rel.split('.').pop() ?? '') };
-    fileCache.set(rel, file);
-    return file;
-  })().finally(() => reading.delete(rel));
-  reading.set(rel, read);
-  return read;
-}
-
-const reading = new Map<string, Promise<CachedFile | null>>();
-
-/**
- * Photo reads from the database, at most two at a time. A page full of club
- * logos straight after a restart would otherwise take every database
- * connection and make ordinary requests wait behind it.
- */
-const photoReads = limitTo(2);

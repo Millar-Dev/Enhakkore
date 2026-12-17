@@ -196,7 +196,7 @@ recapsRouter.post(
     if (input.media.some((m) => !uploadedFile(m.url, req.get('host')))) throw ApiError.badRequest('Upload photos and videos from your device.');
     if (sexualText(input.caption)) throw new ApiError(422, 'This caption is not allowed.', 'validation_error', { caption: 'This caption is not allowed.' });
     const images = input.media.filter((m) => m.kind === 'IMAGE').map((m) => m.url);
-    if (images.length && (await sexualImages(images)) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
+    if (images.length && (await sexualImages(images, req.get('host'))) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
 
     const row = await prisma.activityRecap
       .create({ data: { activityId: input.activityId, userId: me, caption: input.caption, media: JSON.stringify(input.media), shareToCommunity: input.shareToCommunity, clientKey: input.clientKey ?? null }, include: INCLUDE })

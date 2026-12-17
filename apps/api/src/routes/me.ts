@@ -3,13 +3,11 @@ import { Router } from 'express';
 import { audit } from '../services/audit';
 import { z } from 'zod';
 import { textContains } from '../lib/search';
-import { publicVapidKey, sendPush } from '../services/push';
+import { assertPushEndpoint, publicVapidKey, sendPush } from '../services/push';
 import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage } from '@enhakkore/shared';
 import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
-import { isPrivateIp } from '../lib/urlGuard';
-import net from 'node:net';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
@@ -379,18 +377,17 @@ meRouter.post(
     const input = z
       .object({
         // Web-push endpoints are always https to a public push service. Refuse
-        // non-https and any endpoint that literally points at a private/loopback
-        // address, so a stored subscription cannot turn the sender into an SSRF.
+        // non-https, unusual ports and any endpoint that literally points at a
+        // private/loopback address. Names are checked again at send time (see
+        // services/push.ts), so a stored subscription cannot turn the sender into an SSRF.
         endpoint: z
           .string()
           .url()
           .max(1000)
           .refine((raw) => {
             try {
-              const u = new URL(raw);
-              if (u.protocol !== 'https:') return false;
-              const host = u.hostname.replace(/^\[|\]$/g, '');
-              return !(net.isIP(host) && isPrivateIp(host));
+              assertPushEndpoint(raw);
+              return true;
             } catch {
               return false;
             }
