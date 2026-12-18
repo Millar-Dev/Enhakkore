@@ -232,8 +232,10 @@ the current Payments policy for your organisation.
 
 1. Apple Developer Program membership and a Google Play Console account in
    Enhakkore's name.
-2. Signing: EAS credentials, or your own keystore and certificates. The Android
-   preview build from GitHub is for testing, not for the store.
+2. Signing: Android uses Play App Signing with an upload key kept in GitHub
+   secrets; the "Android Play bundle" workflow builds the signed `.aab`. Setup:
+   `PLAY_SIGNING.md`. The Android preview build from GitHub is for testing, not
+   for the store. iOS signing is still to be set up.
 3. Firebase file for Android push, and the Apple push key (see `PUSH_SETUP.md`).
 4. Screenshots (section 3), the reviewer account (section 6) and the content
    rating questionnaires (section 5).
