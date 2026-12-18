@@ -49,8 +49,9 @@ const nextConfig: NextConfig = {
     return [
       // Bare domain → www, done by the site rather than by a Vercel domain redirect, so the
       // redirect carries the same security headers (HSTS with includeSubDomains) as every page.
-      // Only takes effect once theenhakkore.com is attached to the project without a redirect.
-      { source: '/:path*', has: [{ type: 'host', value: 'theenhakkore.com' }], destination: 'https://www.theenhakkore.com/:path*', permanent: true },
+      // /.well-known/ is answered on the bare domain itself: Android and iOS fetch the app-link
+      // files from each host the app lists and do not follow redirects.
+      { source: '/:path((?!\\.well-known/).*)', has: [{ type: 'host', value: 'theenhakkore.com' }], destination: 'https://www.theenhakkore.com/:path', permanent: true },
       { source: '/packages/:slug', destination: '/travel/:slug', permanent: true },
       // Common guesses for the sign-up and sign-in pages.
       { source: '/signup', destination: '/join', permanent: true },
