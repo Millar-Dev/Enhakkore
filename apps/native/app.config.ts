@@ -25,6 +25,15 @@ const androidLinkData = APP_LINK_HOSTS.flatMap((host) =>
 /** Firebase settings for Android push, provided by the owner (see docs/native-app/PUSH_SETUP.md). */
 const GOOGLE_SERVICES = process.env.GOOGLE_SERVICES_FILE || undefined;
 
+/**
+ * Google Play needs a higher whole number for every upload. The Play bundle
+ * workflow sets ANDROID_VERSION_CODE; preview builds leave it unset (Expo's 1).
+ */
+const VERSION_CODE = process.env.ANDROID_VERSION_CODE ? Number(process.env.ANDROID_VERSION_CODE) : undefined;
+if (VERSION_CODE !== undefined && !(Number.isInteger(VERSION_CODE) && VERSION_CODE >= 1 && VERSION_CODE <= 2100000000)) {
+  throw new Error('ANDROID_VERSION_CODE must be a whole number from 1 to 2100000000.');
+}
+
 const NEARBY_LOCATION = 'Enhakkore Nearby uses your location while the app is open to show members near you as an approximate distance. Your exact location is never shown to anyone.';
 const SCAN_CAMERA = 'Scan the QR code on a pass to check people in at an activity, event or trip you organise.';
 
@@ -79,6 +88,7 @@ const config: ExpoConfig = {
   },
   android: {
     package: 'com.enhakkore.app',
+    ...(VERSION_CODE ? { versionCode: VERSION_CODE } : {}),
     ...(GOOGLE_SERVICES ? { googleServicesFile: GOOGLE_SERVICES } : {}),
     intentFilters: [{ action: 'VIEW', autoVerify: true, data: androidLinkData, category: ['BROWSABLE', 'DEFAULT'] }],
     adaptiveIcon: { foregroundImage: './assets/brand/adaptive-icon.png', backgroundColor: NIGHT },
@@ -128,6 +138,9 @@ const config: ExpoConfig = {
     // (google-services.json); without it the app works and simply has no push.
     ['expo-notifications', { defaultChannel: 'enhakkore', color: '#E7CD91', icon: './assets/brand/notification-icon.png' }],
     ['expo-local-authentication', { faceIDPermission: 'Use Face ID to unlock Enhakkore when you turn on the app lock.' }],
+    // Release builds use the Google Play upload key when the build is given one; otherwise the
+    // development key, as before. See docs/native-app/PLAY_SIGNING.md.
+    './plugins/withPlayUploadSigning',
   ],
   experiments: { typedRoutes: true },
   // APP_BUILD names the preview build (run number and commit) so Settings can show which one is installed.
