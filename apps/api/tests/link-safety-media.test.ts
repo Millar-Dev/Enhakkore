@@ -9,7 +9,7 @@ import webpush from 'web-push';
 import { env } from '../src/env';
 import { SsrfBlockedError } from '../src/lib/urlGuard';
 import { assertPushEndpoint, pushAgent } from '../src/services/push';
-import { setImageClassifier, sexualImages } from '../src/services/safety';
+import { checkPhotos, setImageClassifier } from '../src/services/safety';
 import { startApi, type Api } from './helpers';
 
 /**
@@ -56,10 +56,10 @@ describe('chat photo safety check never reaches internal addresses', () => {
   test('a literal loopback or cloud-metadata address is refused before any connection', async () => {
     hits = 0;
     checked = 0;
-    assert.equal(await sexualImages([`http://127.0.0.1:${internalPort}/a.png`]), null, 'unusual port refused: could not be checked');
-    assert.equal(await sexualImages(['http://127.0.0.1/a.png']), null);
-    assert.equal(await sexualImages(['http://169.254.169.254/latest/meta-data/a.png']), null);
-    assert.equal(await sexualImages(['http://[::1]/a.png']), null);
+    assert.equal((await checkPhotos([`http://127.0.0.1:${internalPort}/a.png`])).verdict, 'unchecked', 'unusual port refused: could not be checked');
+    assert.equal((await checkPhotos(['http://127.0.0.1/a.png'])).verdict, 'unchecked');
+    assert.equal((await checkPhotos(['http://169.254.169.254/latest/meta-data/a.png'])).verdict, 'unchecked');
+    assert.equal((await checkPhotos(['http://[::1]/a.png'])).verdict, 'unchecked');
     assert.equal(hits, 0, 'nothing connected to the internal service');
     assert.equal(checked, 0, 'nothing was passed to the classifier');
   });
@@ -71,7 +71,7 @@ describe('chat photo safety check never reaches internal addresses', () => {
       import('../src/lib/urlGuard').then(({ safeFetch }) => safeFetch('http://localhost/a.png', { timeoutMs: 3000 })),
       (e: unknown) => e instanceof SsrfBlockedError,
     );
-    assert.equal(await sexualImages(['http://localhost/a.png']), null);
+    assert.equal((await checkPhotos(['http://localhost/a.png'])).verdict, 'unchecked');
     assert.equal(hits, 0);
   });
 
@@ -79,17 +79,17 @@ describe('chat photo safety check never reaches internal addresses', () => {
     hits = 0;
     checked = 0;
     // `.invalid` never resolves: had the check fetched over the network, it could not have read the photo.
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/${rel}`], 'internal.invalid'), true, 'read from storage and checked');
+    assert.equal((await checkPhotos([`http://internal.invalid/uploads/${rel}`], 'internal.invalid')).verdict, 'sexual', 'read from storage and checked');
     assert.equal(checked, 1);
     // The sender points the "own host" at a private address: still read from storage, no connection made.
-    assert.equal(await sexualImages([`http://127.0.0.1:${internalPort}/uploads/${rel}`], `127.0.0.1:${internalPort}`), true);
+    assert.equal((await checkPhotos([`http://127.0.0.1:${internalPort}/uploads/${rel}`], `127.0.0.1:${internalPort}`)).verdict, 'sexual');
     assert.equal(hits, 0, 'nothing connected to the internal service');
   });
 
   test('path tricks stay inside public storage', async () => {
     checked = 0;
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/../private/${rel}`], 'internal.invalid'), null, 'no such public file');
-    assert.equal(await sexualImages([`http://internal.invalid/uploads/link-safety-test/missing.png`], 'internal.invalid'), null, 'a missing upload is "could not check", never "clean"');
+    assert.equal((await checkPhotos([`http://internal.invalid/uploads/../private/${rel}`], 'internal.invalid')).verdict, 'unchecked', 'no such public file');
+    assert.equal((await checkPhotos([`http://internal.invalid/uploads/link-safety-test/missing.png`], 'internal.invalid')).verdict, 'unchecked', 'a missing upload is "could not check", never "clean"');
     assert.equal(checked, 0);
   });
 });
