@@ -49,3 +49,12 @@ coverage/
 
 # Uploaded files held on local disk while no image service is configured.
 apps/api/uploads/
+
+# Android signing keys and app builds never belong in the repository
+# (see docs/native-app/PLAY_SIGNING.md).
+*.jks
+*.keystore
+*.p12
+*.aab
+*.apk
+upload-keystore-base64.txt

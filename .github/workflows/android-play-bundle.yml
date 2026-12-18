@@ -1,0 +1,228 @@
+# Builds the Google Play app bundle (.aab) of the phone app (apps/native),
+# signed with Enhakkore's private upload key. It does not upload anything to
+# Google Play: the owner uploads the bundle in Play Console.
+#
+# Two ways it runs:
+#
+#   By hand (Actions → Android Play bundle → Run workflow), from main only:
+#     signs with the upload key from the "play-upload" environment's secrets
+#     and attaches the bundle as the "enhakkore-play-bundle-<version code>"
+#     artifact. Setup and secret formats: docs/native-app/PLAY_SIGNING.md.
+#
+#   By itself, when this workflow, the signing plugin or the bundle scripts
+#     change: the same build with a throwaway key made on the runner and
+#     discarded, to prove the signing setup works without any real secret.
+#     Nothing is attached.
+#
+# The upload key and passwords never enter the repository, the logs or the
+# artifact: GitHub masks secret values, the keystore is written outside the
+# checkout and deleted after the build, and passwords reach Gradle only as
+# environment variables.
+#
+# The preview APK (android-preview.yml) and the emulator check are unchanged:
+# without the upload key, release builds use the development key as before.
+
+name: Android Play bundle
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Version code (whole number, higher than any earlier upload). Leave empty to use this run number.'
+        required: false
+        default: ''
+  push:
+    paths:
+      - '.github/workflows/android-play-bundle.yml'
+      - 'apps/native/plugins/withPlayUploadSigning.js'
+      - 'apps/native/scripts/play-bundle/**'
+
+concurrency:
+  group: android-play-bundle-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  self-test:
+    name: Signing self-test (throwaway key)
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      # A key made here, used once and thrown away with the runner. It is not
+      # Enhakkore's upload key and can never be used with Google Play.
+      - name: Make a throwaway key
+        run: |
+          umask 077
+          pw="$(openssl rand -hex 24)"
+          echo "::add-mask::$pw"
+          echo "UPLOAD_STORE_PASSWORD=$pw" >> "$GITHUB_ENV"
+          echo "UPLOAD_KEY_PASSWORD=$pw" >> "$GITHUB_ENV"
+          UPLOAD_STORE_PASSWORD="$pw" keytool -genkeypair -noprompt -storetype PKCS12 \
+            -keystore "$RUNNER_TEMP/selftest.p12" -alias selftest -keyalg RSA -keysize 2048 -validity 1 \
+            -dname 'CN=Enhakkore signing self-test (throwaway)' \
+            -storepass:env UPLOAD_STORE_PASSWORD -keypass:env UPLOAD_STORE_PASSWORD
+
+      - name: Build the bundle with the throwaway key
+        env:
+          UPLOAD_STORE_FILE: ${{ runner.temp }}/selftest.p12
+          UPLOAD_KEY_ALIAS: selftest
+          ANDROID_VERSION_CODE: '1'
+          PLAY_BUNDLE_OUT: ${{ runner.temp }}/play-bundle
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+        run: bash apps/native/scripts/play-bundle/build.sh
+
+      - name: Throw the key away
+        if: always()
+        run: rm -f "$RUNNER_TEMP/selftest.p12"
+
+      - name: Check the bundle
+        run: bash apps/native/scripts/play-bundle/verify.sh "$RUNNER_TEMP/play-bundle/enhakkore-1.aab" "$RUNNER_TEMP/play-bundle/expected-sha256.txt" 1
+
+      # Without the upload key, release builds must still use the development
+      # key (the preview APK), and must refuse to build when the Play workflow
+      # requires the upload key.
+      - name: Check the preview fallback and the safety stop
+        working-directory: apps/native/android
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+        run: |
+          ./gradlew :app:signingReport --no-daemon > "$RUNNER_TEMP/signing-report.txt"
+          release_sha="$(awk '/^Variant: release$/{f=1} f && /^SHA-256:/{print $2; exit}' "$RUNNER_TEMP/signing-report.txt")"
+          echo "Release signing without the upload key: $release_sha"
+          test "$release_sha" = 'FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C'
+          if ORG_GRADLE_PROJECT_ENHAKKORE_REQUIRE_UPLOAD_SIGNING=true ./gradlew :app:signingReport --no-daemon > "$RUNNER_TEMP/required.txt" 2>&1; then
+            echo "A build that requires the upload key went ahead without one."; exit 1
+          fi
+          grep -q 'Play upload signing was required' "$RUNNER_TEMP/required.txt"
+          echo "Without the upload key: development key (preview). When required: the build stops."
+
+  bundle:
+    name: Signed Play bundle
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    # The upload key lives in this environment's secrets. Limit the environment
+    # to the main branch in Settings → Environments (see PLAY_SIGNING.md).
+    environment: play-upload
+    steps:
+      - name: Play bundles come from main only
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "Run this from main. Got $GITHUB_REF."; exit 1
+          fi
+
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      - name: Check the app (typecheck and tests)
+        working-directory: apps/native
+        run: |
+          npm run typecheck
+          npx jest --ci --forceExit
+
+      - name: Choose the version code
+        env:
+          REQUESTED: ${{ inputs.version_code }}
+        run: |
+          code="${REQUESTED:-$GITHUB_RUN_NUMBER}"
+          if ! [[ "$code" =~ ^[1-9][0-9]{0,9}$ ]]; then echo "Version code must be a whole number."; exit 1; fi
+          echo "ANDROID_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "Version code: $code"
+
+      # Same as the preview: push needs the owner's Firebase file. Without it the
+      # app is built the same, just without notifications.
+      - name: Add the Firebase settings for notifications (if provided)
+        working-directory: apps/native
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json
+            echo "GOOGLE_SERVICES_FILE=./google-services.json" >> "$GITHUB_ENV"
+            echo "Firebase settings added: notifications on."
+          else
+            echo "No GOOGLE_SERVICES_JSON secret: building without notifications."
+          fi
+
+      - name: Write the upload key (outside the repository)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          umask 077
+          if [ -z "$KEYSTORE_BASE64" ]; then echo "Missing secret ANDROID_UPLOAD_KEYSTORE_BASE64."; exit 1; fi
+          printf '%s' "$KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/upload.keystore"
+
+      - name: Build the signed bundle
+        env:
+          UPLOAD_STORE_FILE: ${{ runner.temp }}/upload.keystore
+          UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          PLAY_BUNDLE_OUT: ${{ runner.temp }}/play-bundle
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+        run: bash apps/native/scripts/play-bundle/build.sh
+
+      - name: Delete the upload key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore" apps/native/google-services.json
+
+      - name: Check the bundle
+        run: bash apps/native/scripts/play-bundle/verify.sh "$RUNNER_TEMP/play-bundle/enhakkore-$ANDROID_VERSION_CODE.aab" "$RUNNER_TEMP/play-bundle/expected-sha256.txt" "$ANDROID_VERSION_CODE"
+
+      # Only the bundle: no keystore, no passwords. On this public repository,
+      # signed-in GitHub users can download artifacts; the bundle holds the
+      # same app code as the repository and no secrets.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enhakkore-play-bundle-${{ env.ANDROID_VERSION_CODE }}
+          path: ${{ runner.temp }}/play-bundle/enhakkore-${{ env.ANDROID_VERSION_CODE }}.aab
+          if-no-files-found: error
+          retention-days: 7
