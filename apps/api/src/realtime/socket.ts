@@ -8,6 +8,7 @@ import { resolveUser, type AuthUser } from '../middleware/auth';
 import { type ViewerGroup, ageGroup, appearsTo, inAgeCategoryCooldown, mayPrivatelyInteract } from '../services/ageSafety';
 import { blockedEither, blockedSet } from '../services/social';
 import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
+import { scheduler } from '../services/quietScheduler';
 
 let io: SocketServer | null = null;
 
@@ -69,6 +70,9 @@ export function attachRealtime(server: HttpServer) {
   });
 
   io.on('connection', (socket) => {
+    // Realtime use counts as activity, like a request (see quietScheduler).
+    scheduler.noteActivity();
+    socket.onAny(() => scheduler.noteActivity());
     try {
       onConnection(socket);
     } catch (error) {

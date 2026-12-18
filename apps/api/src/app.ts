@@ -1,10 +1,9 @@
 import fs from 'node:fs';
 import compression from 'compression';
 import cors from 'cors';
-import { contentTypeOf } from './services/storage/db';
-import { readStored } from './services/storage/local';
+import { readPublicUpload as readOriginal } from './services/storage/publicFile';
 import { slowRequestLog } from './services/timing';
-import { fileCache, limitTo, resizeTo, sizedWidth, type CachedFile } from './services/storage/sized';
+import { fileCache, resizeTo, sizedWidth } from './services/storage/sized';
 import express from 'express';
 import helmet from 'helmet';
 import morgan from 'morgan';
@@ -12,16 +11,23 @@ import { env } from './env';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import { optionalAuth } from './middleware/auth';
 import { addressBackstop, perMemberLimiter } from './middleware/rateLimits';
+import { clientIpMiddleware } from './lib/clientIp';
 import { apiRouter } from './routes';
+import { activityMiddleware } from './services/quietScheduler';
 
 const LIVE_PATH = /^\/sports\/(live|match\/|local\/|s\/[a-z-]+\/(live|games)|schedule|fixtures)/;
 
 export function createApp() {
   const app = express();
 
-  // Behind a proxy in production; needed for correct client IPs in rate limiting.
+  // Behind proxies in production. `trust proxy` covers protocol/host; the visitor's
+  // address (req.ip, used by sign-in records, sessions, audit and rate limits) is
+  // worked out from the whole proxy chain by clientIpMiddleware (lib/clientIp.ts).
   app.set('trust proxy', 1);
+  app.use(clientIpMiddleware);
 
+  // Any request except a health check counts as someone using Enhakkore (wakes background jobs; see quietScheduler).
+  app.use(activityMiddleware);
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
   app.use(
     cors({
@@ -110,7 +116,7 @@ export function createApp() {
     else res.setHeader('Cache-Control', 'private, no-store');
     next();
   });
-  app.get('/api/health', (_req, res, next) => {
+  app.get(['/api/health', '/api/health/db'], (_req, res, next) => {
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
@@ -123,32 +129,3 @@ export function createApp() {
   return app;
 }
 
-/**
- * A public upload's full-size bytes: from memory when recently served, else
- * from disk or the database copy (kept in memory for the next request).
- */
-async function readOriginal(rel: string): Promise<CachedFile | null> {
-  const cached = fileCache.get(rel);
-  if (cached) return cached;
-  // The same file asked for twice at once is read once.
-  const pending = reading.get(rel);
-  if (pending) return pending;
-  const read = (async () => {
-    const stored = await photoReads(() => readStored(`public/${rel}`));
-    if (!stored) return null;
-    const file = { bytes: stored.bytes, contentType: stored.contentType || contentTypeOf(rel.split('.').pop() ?? '') };
-    fileCache.set(rel, file);
-    return file;
-  })().finally(() => reading.delete(rel));
-  reading.set(rel, read);
-  return read;
-}
-
-const reading = new Map<string, Promise<CachedFile | null>>();
-
-/**
- * Photo reads from the database, at most two at a time. A page full of club
- * logos straight after a restart would otherwise take every database
- * connection and make ordinary requests wait behind it.
- */
-const photoReads = limitTo(2);

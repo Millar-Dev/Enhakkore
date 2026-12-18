@@ -307,7 +307,7 @@
     "retry": "Try again",
     "delete": "Delete",
     "removed": "This message was removed",
-    "attachment": "Attachment (open on the website)",
+    "attachment": "File — tap to open",
     "empty": {
       "personal": {
         "title": "No personal chats yet",
@@ -343,7 +343,13 @@
       "CANCELLED": "Cancelled",
       "ARCHIVED": "Archived"
     },
-    "leftReadOnly": "You left · read-only"
+    "leftReadOnly": "You left · read-only",
+    "photo": "Photo",
+    "addPhoto": "Send a photo",
+    "uploadingPhoto": "Uploading photo…",
+    "photoFailed": "Photo not sent",
+    "viewPhoto": "Opens the photo full screen",
+    "closePhoto": "Close photo"
   },
   "xp": {
     "tagline": "Eat · Stay · Gather · Explore",

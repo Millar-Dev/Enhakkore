@@ -721,6 +721,10 @@ export interface SendInput {
   /** Chosen on this phone. Sending again with the same id never makes a second message. */
   clientId: string;
   replyToId?: string;
+  /** 'TEXT' when left out. A photo is 'IMAGE' with its uploaded address in `attachments`. */
+  kind?: 'TEXT' | 'IMAGE';
+  /** Addresses returned by an upload (CHAT_MEDIA); the server refuses any other address. */
+  attachments?: string[];
 }
 
 /** The notification centre's tabs, as on the website. */

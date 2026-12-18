@@ -7,8 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { AppSettingsCard } from '@/components/native/AppSettingsCard';
-import { withStepUp } from '@/components/ui/StepUpSheet';
-import { APP_LANGUAGES, StepUpCancelled, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
+import { APP_LANGUAGES, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
 
 function PrivacySwitches() {
   const [state, setState] = useState<{ readReceipts: boolean; friendLocation: boolean } | null>(null);
@@ -69,15 +68,17 @@ function DevicesSection() {
     void load();
   }, []);
   const [note, setNote] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
-  // Signing other devices out needs a recent sign-in: the sheet asks for the password if the server says so.
+  // Signing other devices out needs a recent sign-in: if the server asks, the site-wide
+  // "Confirm it's you" sheet (ReauthSheetHost) asks for the password and repeats the request.
   const signOut = async (id: string) => {
     setNote(null);
     try {
-      await withStepUp((headers) => api.post(`/me/sessions/${encodeURIComponent(id)}/revoke`, {}, { headers }));
+      await api.post(`/me/sessions/${encodeURIComponent(id)}/revoke`, {});
       setRows((list) => list?.filter((row) => row.current || (id !== 'others' && row.id !== id)) ?? null);
       setNote({ tone: 'ok', text: id === 'others' ? 'Other devices are signed out.' : 'That device is signed out.' });
     } catch (caught) {
-      if (!(caught instanceof StepUpCancelled)) setNote({ tone: 'error', text: caught instanceof ApiError ? caught.message : 'That did not work. Try again.' });
+      // Cancelling the confirmation sheet is not an error.
+      if (!(caught instanceof ApiError && caught.code === 'reauth_required')) setNote({ tone: 'error', text: caught instanceof ApiError ? caught.message : 'That did not work. Try again.' });
     }
     void load();
   };

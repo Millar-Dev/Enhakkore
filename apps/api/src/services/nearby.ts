@@ -5,6 +5,7 @@ import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { emitToUser } from '../realtime/socket';
 import { notify } from './notifications';
+import { scheduler } from './quietScheduler';
 
 /**
  * Enhakkore Nearby — finding other members who are physically close.
@@ -470,9 +471,15 @@ export async function cleanupNearby() {
   return { expired: expired.length };
 }
 
-let timer: NodeJS.Timeout | null = null;
+/** When the next shared position expires (null: nobody is sharing). Old rows are tidied at the same runs. */
+export async function nextNearbyExpiry(): Promise<Date | null> {
+  const next = await prisma.nearbyLocation.findFirst({ orderBy: { expiresAt: 'asc' }, select: { expiresAt: true } });
+  return next?.expiresAt ?? null;
+}
+
+let started = false;
 export function startNearbyCleanup(intervalMs = 60_000) {
-  if (timer) return;
-  timer = setInterval(() => void cleanupNearby().catch((error) => console.error('[nearby] cleanup failed', error)), intervalMs);
-  timer.unref();
+  if (started) return;
+  started = true;
+  scheduler.register({ name: 'nearby-cleanup', everyMs: intervalMs, run: () => cleanupNearby(), nextDue: () => nextNearbyExpiry() });
 }

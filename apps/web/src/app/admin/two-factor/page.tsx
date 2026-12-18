@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
-import { withStepUp } from '@/components/ui/StepUpSheet';
-import { StepUpCancelled } from '@enhakkore/shared';
 
 /** Two-factor sign-in for the signed-in team member, with any authenticator app. */
 export default function TwoFactorPage() {
@@ -16,8 +14,8 @@ export default function TwoFactorPage() {
     void load();
   }, []);
   const fail = (caught: unknown) => {
-    // Closing the "confirm it's you" sheet is not an error.
-    if (caught instanceof StepUpCancelled) return;
+    // Closing the "Confirm it's you" sheet is not an error.
+    if (caught instanceof ApiError && caught.code === 'reauth_required') return;
     setMessage({ tone: 'error', text: caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'That did not work.' });
   };
 
@@ -58,7 +56,7 @@ export default function TwoFactorPage() {
               try {
                 // Turning it on needs a recent sign-in (the sheet asks for the password if not) and signs other devices out.
                 const code = String(form.get('code'));
-                const result = await withStepUp((headers) => api.post<{ enabled: true; signedOutOthers?: number }>('/auth/2fa/enable', { code }, { headers }));
+                const result = await api.post<{ enabled: true; signedOutOthers?: number }>('/auth/2fa/enable', { code });
                 setSetup(null);
                 const others = result.signedOutOthers ?? 0;
                 setMessage({ tone: 'ok', text: `Two-factor sign-in is on. You will be asked for a code each time you sign in.${others > 0 ? ` Your other ${others === 1 ? 'device was' : `${others} devices were`} signed out.` : ''}` });
@@ -84,7 +82,7 @@ export default function TwoFactorPage() {
             onClick={async () => {
               try {
                 setMessage(null);
-                setSetup(await withStepUp((headers) => api.post<{ secret: string; otpauthUrl: string }>('/auth/2fa/setup', {}, { headers })));
+                setSetup(await api.post<{ secret: string; otpauthUrl: string }>('/auth/2fa/setup', {}));
               } catch (caught) {
                 fail(caught);
               }

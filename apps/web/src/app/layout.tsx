@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, Manrope } from 'next/font/google';
+import { preload } from 'react-dom';
 import { getSite } from '@/lib/site';
 import { SessionProvider } from '@/lib/session';
+import { ReauthSheetHost } from '@/components/auth/ReauthSheet';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
 import { MessageBuzz } from '@/components/layout/MessageBuzz';
 import { NearbyAgent } from '@/components/nearby/NearbyAgent';
@@ -15,24 +16,19 @@ import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
-import { StepUpSheetHost } from '@/components/ui/StepUpSheet';
+import './fonts.css';
 import './globals.css';
 
-/** Champagne Night type: Manrope for the interface, Instrument Serif for titles. */
-const manrope = Manrope({
-  subsets: ['latin'],
-  variable: '--font-manrope',
-  display: 'swap',
-  weight: ['400', '500', '600', '700', '800'],
-});
-
-const instrument = Instrument_Serif({
-  subsets: ['latin'],
-  variable: '--font-instrument',
-  display: 'swap',
-  weight: '400',
-  style: ['normal', 'italic'],
-});
+/**
+ * Champagne Night type: Manrope for the interface, Instrument Serif for titles.
+ * Served from this site (see fonts.css); these are the files the old Google
+ * loader preloaded: Latin Manrope, and Latin Instrument Serif upright and italic.
+ */
+const PRELOADED_FONTS = [
+  '/fonts/instrument-serif/instrument-serif-v5-italic-latin.woff2',
+  '/fonts/instrument-serif/instrument-serif-v5-latin.woff2',
+  '/fonts/manrope/manrope-v23-latin.woff2',
+];
 
 /** Title, description and icon come from the control centre (Settings → Brand and SEO). */
 export async function generateMetadata(): Promise<Metadata> {
@@ -63,8 +59,9 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  for (const href of PRELOADED_FONTS) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
   return (
-    <html lang="en" suppressHydrationWarning className={`${manrope.variable} ${instrument.variable}`}>
+    <html lang="en" suppressHydrationWarning>
       <body>
         {/* First, so it covers the page from the very first paint. */}
         <BrandIntro />
@@ -89,9 +86,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <NativeAgent />
           <PushSync />
           {children}
+          <ReauthSheetHost />
         </SessionProvider>
         <AskSheetHost />
-        <StepUpSheetHost />
       </body>
     </html>
   );

@@ -1,4 +1,4 @@
-import { compareMessages, makeClientId, mergeMessages, newestStored, oldestStored, pendingBubble, reconcileLatest, retryable, fromDirect, type ChatMessage } from '@/features/chats/engine';
+import { compareMessages, makeClientId, mergeMessages, newestStored, oldestStored, pendingBubble, photoCaption, photoOf, reconcileLatest, retryable, fromDirect, type ChatMessage } from '@/features/chats/engine';
 import { initialsOf } from '@/features/chats/format';
 
 const msg = (id: string, at: string, extra: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -89,5 +89,42 @@ describe('chat engine', () => {
     expect(initialsOf('Amina Juma')).toBe('AJ');
     expect(initialsOf('@kili')).toBe('KI');
     expect(initialsOf('')).toBe('?');
+  });
+});
+
+describe('photos in chats', () => {
+  const T0 = '2026-12-17T08:00:00.000Z';
+
+  test('a photo waiting to send shows as a photo bubble, not as text', () => {
+    const bubble = pendingBubble({ thread: 'group:g1', clientId: 'PHOTO1', body: 'Photo', kind: 'IMAGE', attachments: ['https://res.cloudinary.com/x/image/upload/v1/a.jpg'], createdAt: T0, failed: false }, 'me');
+    expect(bubble.kind).toBe('IMAGE');
+    expect(bubble.attachments).toEqual(['https://res.cloudinary.com/x/image/upload/v1/a.jpg']);
+    expect(photoOf(bubble)).toBe('https://res.cloudinary.com/x/image/upload/v1/a.jpg');
+  });
+
+  test('text saved in the outbox before photos existed still sends as text', () => {
+    const bubble = pendingBubble({ thread: 'direct:x', clientId: 'OLD', body: 'hi', createdAt: T0, failed: false }, 'me');
+    expect(bubble.kind).toBe('TEXT');
+    expect(bubble.attachments).toEqual([]);
+    expect(photoOf(bubble)).toBeNull();
+  });
+
+  test('only image messages show a picture; removed photos never do', () => {
+    expect(photoOf({ kind: 'IMAGE', attachments: ['https://a/b.jpg'], removed: false })).toBe('https://a/b.jpg');
+    expect(photoOf({ kind: 'IMAGE', attachments: ['https://a/b.jpg'], removed: true })).toBeNull();
+    expect(photoOf({ kind: 'VIDEO', attachments: ['https://a/b.mp4'], removed: false })).toBeNull();
+    expect(photoOf({ kind: 'DOCUMENT', attachments: ['https://a/b.pdf'], removed: false })).toBeNull();
+    expect(photoOf({ kind: 'IMAGE', attachments: [], removed: false })).toBeNull();
+  });
+
+  test('captions: a real caption shows; a file name or the "Photo" label does not', () => {
+    expect(photoCaption('At the stadium!', 'Photo')).toBe('At the stadium!');
+    expect(photoCaption('Photo', 'Photo')).toBe('');
+    expect(photoCaption('Picha', 'Picha')).toBe('');
+    expect(photoCaption('IMG_2041.jpg', 'Photo')).toBe('');
+    expect(photoCaption('Screenshot_20261217-092600.png', 'Photo')).toBe('');
+    expect(photoCaption('photo.HEIC', 'Photo')).toBe('');
+    expect(photoCaption('  ', 'Photo')).toBe('');
+    expect(photoCaption('see notes.pdf here', 'Photo')).toBe('see notes.pdf here');
   });
 });

@@ -47,6 +47,11 @@ const nextConfig: NextConfig = {
   // /travel pages, so old links (shared on WhatsApp and Instagram) still work.
   async redirects() {
     return [
+      // Bare domain → www, done by the site rather than by a Vercel domain redirect, so the
+      // redirect carries the same security headers (HSTS with includeSubDomains) as every page.
+      // /.well-known/ is answered on the bare domain itself: Android and iOS fetch the app-link
+      // files from each host the app lists and do not follow redirects.
+      { source: '/:path((?!\\.well-known/).*)', has: [{ type: 'host', value: 'theenhakkore.com' }], destination: 'https://www.theenhakkore.com/:path', permanent: true },
       { source: '/packages/:slug', destination: '/travel/:slug', permanent: true },
       // Common guesses for the sign-up and sign-in pages.
       { source: '/signup', destination: '/join', permanent: true },
@@ -98,8 +103,9 @@ const nextConfig: NextConfig = {
     // iframe and Tailwind inline styles, so a policy has to be authored and
     // tested against those before it can be enforced (start in report-only).
     const securityHeaders = [
-      // Force HTTPS for two years, subdomains included; eligible for preload.
-      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
+      // Force HTTPS for two years, subdomains included. No `preload` for now: the domain is not
+      // meant to be on browser preload lists yet (leaving them is slow).
+      { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
       // Never let the browser second-guess a declared content type.
       { key: 'X-Content-Type-Options', value: 'nosniff' },
       // This site is never meant to be framed by another origin.
@@ -117,6 +123,11 @@ const nextConfig: NextConfig = {
       },
       {
         source: '/media/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+      },
+      {
+        // Self-hosted fonts. File names carry the font version, so they never change in place.
+        source: '/fonts/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];

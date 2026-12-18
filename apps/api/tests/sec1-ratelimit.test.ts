@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
+import { clientIpMiddleware } from '../src/lib/clientIp';
 import bcrypt from 'bcryptjs';
 import { after, afterEach, before, describe, mock, test } from 'node:test';
 import { ACCOUNTS, type Api, prisma, startApi, waitFor } from './helpers';
@@ -15,7 +16,7 @@ import { RESET_REQUESTS_PER_HOUR } from '../src/services/passwordReset';
  * The attacker model is someone who can vary their source address at will —
  * a botnet, a pool of rotating proxies, or a spoofed `X-Forwarded-For` header
  * if the proxy hop count is ever misconfigured. Every request below carries a
- * different `x-forwarded-for`, which under `trust proxy = 1` becomes `req.ip`,
+ * different `x-forwarded-for`, which becomes `req.ip` (see src/lib/clientIp.ts),
  * so these tests prove the limits that must NOT depend on the address.
  */
 
@@ -122,18 +123,22 @@ describe('sign-in brute force', () => {
   });
 });
 
-describe('client IP derivation (trust proxy)', () => {
-  test('under trust proxy = 1 the X-Forwarded-For value becomes req.ip — so IP-keyed limits follow a spoofable header', async () => {
+describe('client IP derivation (proxy chain)', () => {
+  test('req.ip follows the proxy chain the way src/app.ts sets it up; a forged leftmost value is ignored behind a proxy', async () => {
     const app = express();
-    app.set('trust proxy', 1); // same setting as src/app.ts
+    app.set('trust proxy', 1); // same setup as src/app.ts
+    app.use(clientIpMiddleware);
     app.get('/ip', (req, res) => res.json({ ip: req.ip }));
     const server = app.listen(0);
     const port = (server.address() as AddressInfo).port;
+    const ipFor = async (xff: string) =>
+      ((await fetch(`http://127.0.0.1:${port}/ip`, { headers: { 'x-forwarded-for': xff } }).then((r) => r.json())) as { ip: string }).ip;
     try {
-      const spoof = (await fetch(`http://127.0.0.1:${port}/ip`, { headers: { 'x-forwarded-for': '1.2.3.4' } }).then((r) => r.json())) as { ip: string };
-      assert.equal(spoof.ip, '1.2.3.4', 'the client-supplied X-Forwarded-For is taken as the client IP');
-      const other = (await fetch(`http://127.0.0.1:${port}/ip`, { headers: { 'x-forwarded-for': '5.6.7.8' } }).then((r) => r.json())) as { ip: string };
-      assert.equal(other.ip, '5.6.7.8', 'rotating the header rotates the IP used for per-address limits');
+      // Here the test client connects from 127.0.0.1, so it plays the local proxy:
+      // the rightmost public entry is taken, exactly as in production.
+      assert.equal(await ipFor('203.0.113.4'), '203.0.113.4');
+      assert.equal(await ipFor('1.2.3.4, 203.0.113.4, 10.194.182.155'), '203.0.113.4', 'a value the visitor typed in front of the real chain is never used');
+      assert.equal(await ipFor('203.0.113.5'), '203.0.113.5', 'a different visitor gets a different address');
     } finally {
       server.close();
     }
