@@ -58,21 +58,29 @@ export interface AuditEntry {
  */
 export async function audit(req: Request | null, entry: AuditEntry): Promise<void> {
   try {
-    await prisma.auditLog.create({
-      data: {
-        actorId: req?.auth?.id ?? null,
-        actorName: req?.auth ? `${req.auth.name} (${req.auth.email})` : 'System',
-        action: entry.action,
-        entityType: entry.entityType,
-        entityId: entry.entityId ?? null,
-        summary: entry.summary.slice(0, 500),
-        before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
-        after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
-        sensitive: entry.sensitive ?? false,
-        ip: req?.ip ?? null,
-      },
-    });
+    await prisma.auditLog.create({ data: auditRow(req, entry) });
   } catch (error) {
     console.error('[audit] FAILED to write audit entry:', entry.summary, error instanceof Error ? error.message : error);
   }
+}
+
+/**
+ * The audit row for an entry, without writing it. For changes that must never
+ * happen without their record: the caller writes this row in the same
+ * database transaction as the change, so either both are saved or neither is
+ * (audit() above, by design, lets the change stand if its log line fails).
+ */
+export function auditRow(req: Request | null, entry: AuditEntry) {
+  return {
+    actorId: req?.auth?.id ?? null,
+    actorName: req?.auth ? `${req.auth.name} (${req.auth.email})` : 'System',
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId ?? null,
+    summary: entry.summary.slice(0, 500),
+    before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
+    after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
+    sensitive: entry.sensitive ?? false,
+    ip: req?.ip ?? null,
+  };
 }

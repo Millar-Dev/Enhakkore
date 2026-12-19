@@ -516,6 +516,12 @@ export const SPECIAL_PERMISSIONS = [
     label: 'Confirm without payment',
     description: 'Confirm a trip application or event registration that has no recorded payment covering what is due. Needs a written reason; it is audited and Finance is told.',
   },
+  {
+    key: 'reviews.word_filter',
+    module: 'reviews',
+    label: 'Manage abusive-word moderation',
+    description: 'Turn abusive-word moderation on or off for community and general posts, switch its categories on or off, and manage the flagged-word library. Needs a recent sign-in and a reason; every change is audited. Reviewing held posts does not need this.',
+  },
 ] as const;
 export type SpecialPermission = (typeof SPECIAL_PERMISSIONS)[number]['key'];
 const SPECIAL_KEYS: ReadonlySet<string> = new Set(SPECIAL_PERMISSIONS.map((item) => item.key));
