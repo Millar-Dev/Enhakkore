@@ -610,7 +610,7 @@ describe('RT H-3: password reset vs two-factor', () => {
     const m = await memberWith2fa('rt-pwlink-2fa');
     const r = await api.request('POST', `/cc/people/people/${m.id}/password-link`, { token: owner, body: {} });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    const mail = await waitFor(() => testOutbox.find((x) => x.to === m.email));
+    const mail = await waitFor(() => testOutbox.find((x) => x.to === m.email && /reset-password\?token=/.test(x.text)));
     const token = decodeURIComponent(mail.text.match(/reset-password\?token=([^\s]+)/)![1]!);
     const noCode = await api.request('POST', '/auth/reset-password', { body: { token, password: 'Hijack-12345' } });
     assert.equal(noCode.status, 401);

@@ -18,7 +18,7 @@ import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from './Avatar';
 import { type ChatMessage, photoCaption, photoOf } from './engine';
 import { bubbleTime } from './format';
-import { CHAT_REPORT_REASONS, canReport } from './safety';
+import { CHAT_REPORT_REASONS, canBlockAuthor, canReport } from './safety';
 import { type ThreadKind, infoKey, useThread } from './useThread';
 import { memberPath } from '../members/data';
 import { resizeFor } from '../recaps/compose';
@@ -112,7 +112,7 @@ export function ThreadScreen({ kind, id }: { kind: ThreadKind; id: string }) {
     const name = m.authorName ?? direct?.member.name ?? '';
     Alert.alert(name || tr('report.message'), undefined, [
       { text: tr('report.reportMessage'), onPress: () => setReporting({ message: m }) },
-      ...(kind === 'group' && name ? [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(m.authorId, name) }] : []),
+      ...(kind === 'group' && name && canBlockAuthor(m) ? [{ text: tr('report.blockName', { name }), style: 'destructive' as const, onPress: () => blockMember(m.authorId, name) }] : []),
       { text: tr('common.cancel'), style: 'cancel' as const },
     ]);
   };

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { formatMoney } from '@enhakkore/shared';
 import { AdminShell, Panel } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
-import { useApi } from '@/lib/useApi';
+import { useApi, useQueryParam } from '@/lib/useApi';
 
 interface Row {
   id: string;
@@ -16,6 +16,11 @@ interface Row {
   methodName: string;
   payerPhone: string | null;
   transactionRef: string | null;
+  /** Another receipt or a recorded payment quoting the same transaction (P-1). */
+  duplicateOf:
+    | { kind: 'receipt'; id: string; reference: string; status: string; bookingReference: string }
+    | { kind: 'payment'; id: string; bookingReference: string; receiptReference: string | null }
+    | null;
   hasFile: boolean;
   status: string;
   reviewNote: string | null;
@@ -48,7 +53,13 @@ const FILTERS = [
  */
 export default function PaymentsPage() {
   const [status, setStatus] = useState('SUBMITTED');
-  const { data, reload } = useApi<{ items: Row[]; counts: Record<string, number> }>(`/cc/receipts?pageSize=100${status ? `&status=${status}` : ''}`);
+  // One receipt on its own (e.g. opened from a "Duplicate reference" badge).
+  const linked = useQueryParam('receipt');
+  const [focus, setFocus] = useState<string | null | undefined>(undefined);
+  const only = focus === undefined ? linked : focus;
+  const { data, reload } = useApi<{ items: Row[]; counts: Record<string, number> }>(
+    only ? `/cc/receipts?pageSize=100&reference=${encodeURIComponent(only)}` : `/cc/receipts?pageSize=100${status ? `&status=${status}` : ''}`,
+  );
   const [message, setMessage] = useState<string | null>(null);
 
   async function act(row: Row, action: 'verify' | 'approve' | 'reject') {
@@ -91,8 +102,13 @@ export default function PaymentsPage() {
   return (
     <AdminShell title="Payments & receipts" permission="bookings.view">
       <div className="mb-4 flex flex-wrap gap-2">
+        {only && (
+          <button type="button" onClick={() => setFocus(null)} className="chip chip-active">
+            Receipt {only} · show all ✕
+          </button>
+        )}
         {FILTERS.map(([value, label]) => (
-          <button key={value} type="button" onClick={() => setStatus(value)} className={`chip ${status === value ? 'chip-active' : ''}`}>
+          <button key={value} type="button" onClick={() => { setFocus(null); setStatus(value); }} className={`chip ${!only && status === value ? 'chip-active' : ''}`}>
             {label}{value && data?.counts[value] ? ` (${data.counts[value]})` : ''}
           </button>
         ))}
@@ -108,8 +124,32 @@ export default function PaymentsPage() {
                     <p className="font-semibold text-ink">{formatMoney({ amount: row.amount, currency: row.currency })} · {row.methodName}</p>
                     <p className="text-xs text-ink-muted">{row.reference} · {new Date(row.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}{row.transactionRef ? ` · transaction ${row.transactionRef}` : ''}{row.payerPhone ? ` · from ${row.payerPhone}` : ''}</p>
                   </div>
-                  <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-acacia-700">{row.status.replace('_', ' ').toLowerCase()}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {row.duplicateOf && (
+                      <span className="rounded-full bg-danger px-2.5 py-1 text-xs font-bold text-white" title="Another receipt or payment quotes the same transaction reference">
+                        Duplicate reference
+                      </span>
+                    )}
+                    <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-acacia-700">{row.status.replace('_', ' ').toLowerCase()}</span>
+                  </div>
                 </div>
+                {row.duplicateOf && (
+                  <div className="rounded-xl border border-danger bg-danger-soft p-3 text-xs text-danger">
+                    <p className="font-semibold">The same transaction reference is {row.duplicateOf.kind === 'payment' ? 'already recorded as a payment' : 'on another receipt'}.</p>
+                    <p className="mt-1">
+                      {row.duplicateOf.kind === 'payment' ? (
+                        <Link href={`/admin/applications?q=${encodeURIComponent(row.duplicateOf.bookingReference)}`} className="font-semibold underline">
+                          Payment on {row.duplicateOf.bookingReference}{row.duplicateOf.receiptReference ? ` (receipt ${row.duplicateOf.receiptReference})` : ''} →
+                        </Link>
+                      ) : (
+                        <button type="button" onClick={() => setFocus((row.duplicateOf as { reference: string }).reference)} className="font-semibold underline">
+                          Receipt {row.duplicateOf.reference} on {row.duplicateOf.bookingReference} ({row.duplicateOf.status.replace('_', ' ').toLowerCase()}) →
+                        </button>
+                      )}
+                    </p>
+                    <p className="mt-1 text-danger/80">One bank or M-Pesa transaction counts once. Check the statement; a second approval with this reference is refused.</p>
+                  </div>
+                )}
                 <p className="text-xs text-ink-soft">
                   <Link href="/admin/applications" className="font-semibold text-acacia-700 underline">{row.booking.reference}</Link> · {row.booking.trip} · {row.booking.customer.name}{row.booking.customer.username ? ` (@${row.booking.customer.username})` : ''} · {row.booking.travellers} traveller{row.booking.travellers === 1 ? '' : 's'}
                 </p>

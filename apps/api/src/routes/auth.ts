@@ -10,12 +10,12 @@ import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import jwt from 'jsonwebtoken';
-import { REMEMBERED_SESSION_MS, issueSession, requireAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
+import { REMEMBERED_SESSION_MS, issueSession, requireAuth, requireRecentAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
+import { sendSecurityNotice } from '../services/securityNotices';
 import { recordLogin, sessionPayload } from '../services/sessions';
 import { checkLogin, clearLoginFailures, loginThrottleKey, recordLoginFailure } from '../services/loginThrottle';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { audit } from '../services/audit';
-import { sendSecurityNotice } from '../services/securityNotices';
 import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl } from '../lib/totp';
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { toOrganizerSummary, toPublicUser } from '../serializers';
@@ -512,11 +512,21 @@ authRouter.post(
 
 /* ------------------------------ Two-factor sign-in ----------------------------- */
 
+/*
+ * Turning two-factor on changes who can sign in to the account, so setup and
+ * enable need step-up (A6): a full sign-in in the last 10 minutes, or an
+ * X-Reauth token from POST /auth/reauth (password, plus code when 2FA is on).
+ * Without it, a stolen or renewed session could switch 2FA on, lock the holder
+ * out (email reset needs the code) and keep its own access. Clients answer
+ * `reauth_required` by asking for the password and retrying with X-Reauth.
+ */
+
 /** Starts setup: a new secret, shown once so it can be added to an authenticator app. */
 authRouter.post(
   '/2fa/setup',
   requireAuth,
   credentialLimiter,
+  requireRecentAuth,
   route(async (req, res) => {
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
     if (user.totpEnabled) throw ApiError.conflict('Two-factor sign-in is already on. Turn it off first to set up a new device.');
@@ -526,19 +536,31 @@ authRouter.post(
   }),
 );
 
+/**
+ * Turns two-factor on. Every other session is signed out (and its live
+ * connections closed): whoever else held a session must now sign in with the
+ * code. This device stays signed in. The holder is told by email and in-app.
+ */
 authRouter.post(
   '/2fa/enable',
   requireAuth,
   credentialLimiter,
+  requireRecentAuth,
   route(async (req, res) => {
     const { code } = z.object({ code: z.string().trim().min(6).max(10) }).parse(req.body);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
     const secret = user.totpSecret ? decryptSecret(user.totpSecret) : null;
     if (!secret) throw ApiError.badRequest('Start the setup again.');
     if (!(await consumeTotp(user.id, secret, code))) throw new ApiError(422, 'That code is not right.', 'validation_error', { code: 'That code is not right. Codes change every 30 seconds.' });
-    await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } });
-    await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Turned on two-factor sign-in', sensitive: true });
-    res.json({ enabled: true });
+    const now = new Date();
+    const [, revoked] = await prisma.$transaction([
+      prisma.user.update({ where: { id: user.id }, data: { totpEnabled: true } }),
+      prisma.session.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: req.auth!.sessionId } }, data: { revokedAt: now, revokedBy: user.id } }),
+    ]);
+    await revalidateUserSockets(user.id);
+    await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: `Turned on two-factor sign-in (signed out ${revoked.count} other session${revoked.count === 1 ? '' : 's'})`, sensitive: true });
+    await sendSecurityNotice(user.id, 'two_factor_on', revoked.count);
+    res.json({ enabled: true, signedOutOthers: revoked.count });
   }),
 );
 
@@ -554,6 +576,7 @@ authRouter.post(
     if (user.totpEnabled && (!secret || !(await consumeTotp(user.id, secret, input.code)))) throw ApiError.badRequest('That code is not right.');
     await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: false, totpSecret: null } });
     await audit(req, { action: 'security', entityType: 'users', entityId: user.id, summary: 'Turned off two-factor sign-in', sensitive: true });
+    await sendSecurityNotice(user.id, 'two_factor_off');
     res.json({ enabled: false });
   }),
 );

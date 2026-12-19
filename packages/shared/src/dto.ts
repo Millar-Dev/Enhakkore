@@ -295,12 +295,16 @@ export interface MessageDto {
     role: Role;
     /** True when the author organises this trip — drives the organizer badge. */
     isOrganizer: boolean;
+    /** Age safety: an author the viewer may not see by name ("Member", no id, picture or profile link). */
+    anonymous?: boolean;
   };
 }
 
 export interface ConversationMemberDto extends TravellerBadge {
   role: 'ORGANIZER' | 'TRAVELER' | 'ADMIN';
   joinedAt: string;
+  /** Age safety: a member the viewer may not see by name ("Member"; the id is a placeholder, not theirs). */
+  anonymous?: boolean;
 }
 
 export interface ConversationDto {

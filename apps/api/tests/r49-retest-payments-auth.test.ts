@@ -466,7 +466,7 @@ describe('R2 M-13: event ticket holds', () => {
     assert.equal((await register(slug, ticket.id, 2, '+255700300002', b.token)).status, 201);
     const regA = await prisma.eventRegistration.findFirstOrThrow({ where: { reference: ra.body.reference } });
     assert.equal(regA.status, 'CANCELLED');
-    const confirm = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED' });
+    const confirm = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' });
     const live = await prisma.eventRegistration.aggregate({ where: { eventId: event.id, status: { in: ['PENDING_PAYMENT', 'CONFIRMED'] } }, _sum: { quantity: true } });
     assert.ok((live._sum.quantity ?? 0) <= 2, `confirm → ${confirm.status}; live tickets ${live._sum.quantity}/2`);
   });
@@ -494,7 +494,7 @@ describe('R2 booking state: withdraw vs confirm', () => {
       const seatsBefore = (await prisma.tripDate.findUniqueOrThrow({ where: { id: dep.id } })).seatsBooked - 1;
       await Promise.all([
         api.request('POST', `/community/applications/${booking.reference}/withdraw`, { token: m.token }),
-        asOwner('POST', `/cc/applications/${booking.id}/decision`, { action: 'confirm' }),
+        asOwner('POST', `/cc/applications/${booking.id}/decision`, { action: 'confirm', reason: 'P-3: owner confirms without payment (test)' }),
       ]);
       const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
       const seats = (await prisma.tripDate.findUniqueOrThrow({ where: { id: dep.id } })).seatsBooked;

@@ -542,6 +542,11 @@ model Payment {
   /// For payments recorded by hand: who checked it, and the transfer's own reference.
   recordedById String?
   note         String?
+  /// Hand-checked payments only: "<METHOD>:<transaction reference>", upper-cased
+  /// with spaces and dashes removed. Unique, so one bank or M-Pesa transaction
+  /// can never be counted as two payments (P-1). NULL for gateway payments,
+  /// payments recorded without a reference, and every row from before the key.
+  refKey       String? @unique
 
   createdAt  DateTime  @default(now())
   settledAt  DateTime?
@@ -1428,6 +1433,12 @@ model EventRegistration {
   notes            String?
   checkedInAt      DateTime?
   checkedInCount   Int       @default(0)
+  /// Set only when staff confirm it with less paid than is due (bookings.confirm_unpaid):
+  /// the written reason, who confirmed it and when. Staff-only; never shown to the member.
+  /// Written by POST /cc/registrations/:id/status in the confirming transaction, nowhere else.
+  unpaidConfirmReason String?
+  unpaidConfirmedById String?
+  unpaidConfirmedAt   DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -1908,6 +1919,10 @@ model FinanceTransaction {
   bookingId      String?
   registrationId String?
   paymentId      String?
+  /// Same key as Payment.refKey, on income lines written for hand-checked trip
+  /// and ticket payments. Ticket payments have no Payment row, so this is what
+  /// keeps one transaction from being counted twice across trips and tickets.
+  refKey         String?   @unique
   createdById    String?
   verifiedById   String?
   verifiedAt     DateTime?
@@ -2356,6 +2371,10 @@ model PaymentReceipt {
   payerPhone     String?
   /// The transaction ID from the member's M-Pesa / bank message.
   transactionRef String?
+  /// transactionRef upper-cased with spaces and dashes removed, for spotting
+  /// the same transaction on another receipt or payment. Not unique: a second
+  /// open receipt with the same reference is accepted but flagged.
+  refNorm        String?
   /// Private upload (PAYMENT_RECEIPT); opened only through a checked link.
   fileAssetId    String?
   fileFormat     String?
@@ -2371,6 +2390,7 @@ model PaymentReceipt {
 
   @@index([status])
   @@index([bookingId])
+  @@index([refNorm])
 }
 
 /// The admin assistant's history: every request, and every action it proposed

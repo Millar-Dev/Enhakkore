@@ -18,7 +18,7 @@ export default function StaffPage() {
   const { user } = useSession();
   const owner = user?.role === 'ADMIN';
   const staff = useApi<any[]>('/cc/people/staff');
-  const roles = useApi<{ roles: any[]; modules: { key: string; label: string }[]; actions: { key: string; label: string }[] }>('/cc/people/roles');
+  const roles = useApi<{ roles: any[]; modules: { key: string; label: string }[]; actions: { key: string; label: string }[]; special?: { key: string; module: string; label: string; description: string }[] }>('/cc/people/roles');
   const [editing, setEditing] = useState<any | null>(null);
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -180,6 +180,21 @@ export default function StaffPage() {
                 </tbody>
               </table>
             </div>
+            {(roles.data.special ?? []).length > 0 && (
+              <div className="mt-4 grid gap-2">
+                <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Sensitive permissions</p>
+                <p className="text-xs text-ink-muted">Never included by “all” in a section — give them one by one.</p>
+                {roles.data.special!.map((perm) => {
+                  const all = editing.permissions.includes('*');
+                  return (
+                    <label key={perm.key} className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/10 p-3 text-sm">
+                      <input type="checkbox" className="mt-1" disabled={all} checked={all || editing.permissions.includes(perm.key)} onChange={() => toggle(perm.key)} />
+                      <span><span className="font-semibold">{perm.label}</span><span className="block text-xs text-ink-muted">{perm.description}</span></span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
             <div className="mt-4 flex gap-2"><button className={btn.primary} onClick={async () => { if ((await askConfirm('Save these permissions? Changes apply to everyone with this role on their next action.'))) void saveRole(); }}>Save role</button><button className={btn.secondary} onClick={() => setEditing(null)}>Cancel</button></div>
           </div>
         </div>

@@ -10,6 +10,7 @@ import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
+import { askUnpaidReason } from '@/lib/unpaid';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -19,12 +20,32 @@ export default function ApplicationsAdmin() {
   const departureId = useQueryParam('departureId');
   const initialStatus = useQueryParam('status');
   const [status, setStatus] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const initialQ = useQueryParam('q');
+  const [typed, setQ] = useState<string | null>(null);
+  const q = typed ?? initialQ ?? '';
   const current = status ?? initialStatus ?? '';
   const { data, reload } = useApi<{ items: any[]; statusCounts: Record<string, number> }>(`/cc/applications?pageSize=100${current ? `&status=${current}` : ''}${departureId ? `&departureId=${departureId}` : ''}${q ? `&q=${encodeURIComponent(q)}` : ''}`);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const edit = can(user, 'bookings.edit');
+  const confirmUnpaid = can(user, 'bookings.confirm_unpaid');
+  /** What must be paid before a booking can be confirmed in the normal way (mirrors depositDue on the API). */
+  const depositDue = (item: any) => (item.trip?.depositAmount ? Math.min(item.trip.depositAmount * item.travellers, item.totalAmount) : item.totalAmount);
+  const unpaid = (item: any) => item.amountPaid < depositDue(item);
+
+  /** Confirming without the deposit needs bookings.confirm_unpaid and a written reason. */
+  const confirmBooking = async (item: any) => {
+    if (!unpaid(item)) return decide(item.id, 'confirm');
+    const reason = await askUnpaidReason(`Booking ${item.reference}`);
+    if (reason === null) return;
+    setError(null);
+    try {
+      await api.post(`/cc/applications/${item.id}/decision`, { action: 'confirm', reason });
+      await reload();
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Could not update.');
+    }
+  };
 
   const decide = async (id: string, action: string, ask?: string) => {
     let reason: string | undefined;
@@ -86,11 +107,14 @@ export default function ApplicationsAdmin() {
                       <div className="flex flex-wrap gap-2">
                         {(item.contactPhone || item.user.phone) && <a className={btn.secondary} target="_blank" rel="noreferrer" href={`https://wa.me/${String(item.contactPhone ?? item.user.phone).replace(/\D/g, '')}`}>WhatsApp</a>}
                         {item.status === 'APPLIED' && <button className={btn.primary} onClick={() => decide(item.id, 'approve')}>Approve</button>}
-                        {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && <button className={btn.gold} onClick={() => decide(item.id, 'confirm')}>Confirm booking</button>}
+                        {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && (!unpaid(item) || confirmUnpaid) && <button className={btn.gold} onClick={() => void confirmBooking(item)}>{unpaid(item) ? 'Confirm without payment' : 'Confirm booking'}</button>}
                         {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && <button className={btn.secondary} onClick={() => decide(item.id, 'decline', 'Reason for declining (shown to the applicant):')}>Decline</button>}
                         {['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <button className={btn.danger} onClick={() => decide(item.id, 'cancel', 'Reason for cancelling (shown to the traveller):')}>Cancel</button>}
                         {item.status === 'CONFIRMED' && <button className={btn.secondary} onClick={() => decide(item.id, 'complete')}>Mark completed</button>}
                       </div>
+                    )}
+                    {edit && !confirmUnpaid && ['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && unpaid(item) && (
+                      <p className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Record the deposit ({formatMoney({ amount: depositDue(item), currency: item.currency })}) to confirm this booking. Confirming without payment needs the “Confirm without payment” permission.</p>
                     )}
                     {edit && ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <PaymentForm endpoint={`/cc/applications/${item.id}/payments`} currency={item.currency} onDone={reload} />}
                     {edit && can(user, 'finance.create') && item.amountPaid > 0 && (

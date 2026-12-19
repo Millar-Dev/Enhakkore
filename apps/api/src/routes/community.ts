@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
@@ -391,12 +392,8 @@ communityRouter.post(
         data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' },
       });
       if (moved.count === 0) throw new ApiError(409, 'This application changed meanwhile (it may have just been confirmed). Refresh to see it.', 'already_decided');
-      const freed = await tx.tripDate.updateMany({ where: { id: booking.tripDateId, seatsBooked: { gte: booking.travellers } }, data: { seatsBooked: { decrement: booking.travellers } } });
-      if (freed.count === 0) await tx.tripDate.update({ where: { id: booking.tripDateId }, data: { seatsBooked: 0 } });
-      const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId } });
-      if (departure.status !== 'CLOSED') {
-        await tx.tripDate.update({ where: { id: departure.id }, data: { status: departureStatus(departure.seatsBooked, departure.capacity) } });
-      }
+      // Same guarded decrement as every other release (with a recount if the counter was already too low).
+      await returnSeats(tx, booking.tripDateId, booking.travellers);
     });
     res.json({ ok: true });
   }),
