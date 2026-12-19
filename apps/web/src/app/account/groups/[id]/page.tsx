@@ -576,7 +576,7 @@ export default function TripGroupPage() {
                     </p>
                   </div>
                   {member.role === 'ORGANIZER' && <Badge tone="brand">Organizer</Badge>}
-                  {conversation.canModerate && member.id !== user?.id && member.role !== 'ORGANIZER' && (
+                  {conversation.canModerate && !member.anonymous && member.id !== user?.id && member.role !== 'ORGANIZER' && (
                     <button
                       type="button"
                       onClick={async () => {

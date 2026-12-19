@@ -47,7 +47,7 @@ async function memberWith2fa(prefix: string) {
 
 async function resetEmail(email: string) {
   assert.equal((await api.request('POST', '/auth/forgot-password', { body: { email } })).status, 200);
-  const mail = await waitFor(() => testOutbox.find((m) => m.to === email));
+  const mail = await waitFor(() => testOutbox.find((m) => m.to === email && /reset-password\?token=/.test(m.text)));
   const link = mail.text.match(/reset-password\?token=([^\s]+)/)?.[1];
   const code = mail.text.match(/Your code: (\d{6})/)?.[1];
   assert.ok(link && code);

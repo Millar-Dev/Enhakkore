@@ -3,20 +3,21 @@ import { removeFromConversation } from '../../realtime/socket';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
-  enquiryStatusLabel, PAYMENT_RECORD_METHODS, departureStatus, toMajor, toMinor } from '@enhakkore/shared';
+  enquiryStatusLabel, PAYMENT_RECORD_METHODS, toMajor, toMinor } from '@enhakkore/shared';
 import { notifyEnquiry, notifyTeam } from '../../services/whatsapp';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { paymentReference } from '../../lib/ids';
 import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { confirmBooking } from '../../services/bookings';
+import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
-import { notify } from '../../services/notifications';
+import { assertReferenceUnused, claimReference, paymentRefKey, withReferenceGuard } from '../../services/paymentRefs';
+import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 
 /**
@@ -210,25 +211,64 @@ operationsRouter.get(
 /** Returns seats to the departure and takes the traveller out of the group. */
 async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
   const chatId = await prisma.$transaction(async (tx) => {
-    const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
     // Guarded so two people cancelling or declining at once cannot release the seats twice.
     const moved = await tx.booking.updateMany({
       where: { id: booking.id, status: { notIn: ['DECLINED', 'CANCELLED', 'REFUNDED', 'COMPLETED'] } },
       data: { status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED', ...(actorId && status === 'DECLINED' ? { reviewedById: actorId, reviewedAt: new Date() } : {}) },
     });
     if (moved.count === 0) throw new ApiError(409, 'This booking was already closed by someone else. Refresh to see its current status.', 'already_decided');
-    const seatsBooked = Math.max(0, departure.seatsBooked - booking.travellers);
-    await tx.tripDate.update({
-      where: { id: departure.id },
-      data: { seatsBooked, status: departure.status === 'CLOSED' ? 'CLOSED' : departureStatus(seatsBooked, departure.capacity) },
-    });
-    if (departure.conversation) {
-      await tx.conversationMember.deleteMany({ where: { conversationId: departure.conversation.id, userId: booking.userId } });
+    // Atomic guarded decrement in this same transaction (never a stale read-then-write: P-4).
+    await returnSeats(tx, booking.tripDateId, booking.travellers);
+    const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
+    if (conversation) {
+      await tx.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: booking.userId } });
     }
-    return departure.conversation?.id ?? null;
+    return conversation?.id ?? null;
   });
   // Off the trip group's live channel at once.
   if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
+}
+
+/* ------------------------- Confirming without payment ------------------------ */
+
+/** Shortest reason accepted for confirming without payment. */
+const UNPAID_REASON_MIN = 10;
+
+/**
+ * P-3: confirming a booking or registration that has no recorded payment
+ * covering what is due lets someone in for free. It needs the special
+ * permission bookings.confirm_unpaid (the Owner and the Super Administrator by
+ * default; never through a bookings.* wildcard) and a written reason. Checked
+ * in that order, so someone without the permission learns that first.
+ */
+function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[0], reason: string | undefined): string {
+  if (!can(req, 'bookings.confirm_unpaid')) {
+    throw new ApiError(
+      403,
+      'Nothing has been paid towards this yet. Record the payment first, or ask someone allowed to confirm without payment (bookings.confirm_unpaid).',
+      'confirm_unpaid_forbidden',
+    );
+  }
+  const text = reason?.trim() ?? '';
+  if (text.length < UNPAID_REASON_MIN) {
+    throw new ApiError(400, `Say why this is confirmed without payment (at least ${UNPAID_REASON_MIN} characters). It is kept in the audit log and Finance is told.`, 'reason_required');
+  }
+  return text;
+}
+
+/** Tells everyone holding a finance permission that a place was confirmed without payment. */
+async function tellFinanceUnpaid(input: { reference: string; what: string; who: string; actor: string; reason: string; due: string; link: string }) {
+  await notifyStaff('finance.view', {
+    type: 'SYSTEM_ALERT',
+    title: `Confirmed without payment · ${input.reference}`,
+    body: `${input.actor} confirmed ${input.who} (${input.what}) with nothing recorded towards ${input.due}. Reason: ${input.reason}`.slice(0, 500),
+    link: input.link,
+  }).catch(() => undefined);
+}
+
+/** What must be recorded before an application is "paid": the deposit if the trip has one, otherwise the total. */
+function depositDue(booking: { travellers: number; totalAmount: number; trip: { depositAmount: number | null } }) {
+  return booking.trip.depositAmount ? Math.min(booking.trip.depositAmount * booking.travellers, booking.totalAmount) : booking.totalAmount;
 }
 
 const decisionSchema = z.object({
@@ -269,6 +309,7 @@ operationsRouter.post(
     }
 
     const link = `/account/applications/${booking.reference}`;
+    let unpaid: { reason: string; amountPaid: number; due: number } | null = null;
     if (action === 'approve') {
       const moved = await prisma.booking.updateMany({ where: { id: booking.id, status: 'APPLIED' }, data: { status: 'PENDING_PAYMENT', reviewedById: req.auth!.id, reviewedAt: new Date() } });
       if (moved.count === 0) throw new ApiError(409, 'Someone has already decided this application. Refresh to see its current status.', 'already_decided');
@@ -277,7 +318,15 @@ operationsRouter.post(
       await releaseSeats(booking, 'DECLINED', reason ?? 'Declined', req.auth!.id);
       await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Application not accepted · ${booking.trip.title}`, body: reason ?? 'Contact Enhakkore on WhatsApp for details.', link });
     } else if (action === 'confirm') {
-      await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date() } });
+      const due = depositDue(booking);
+      if (booking.amountPaid < due) {
+        const why = assertMayConfirmUnpaid(req, reason);
+        unpaid = { reason: why, amountPaid: booking.amountPaid, due };
+      }
+      const stamp = unpaid
+        ? { adminNotes: `${booking.adminNotes ? `${booking.adminNotes}\n` : ''}Confirmed without payment by ${req.auth!.name} on ${new Date().toISOString().slice(0, 10)}: ${unpaid.reason}`.slice(0, 5000) }
+        : {};
+      await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date(), ...stamp } });
       await confirmBooking(booking.id, null, 0);
       await notify({ userId: booking.userId, type: 'BOOKING_CONFIRMED', title: `Booking confirmed · ${booking.trip.title}`, body: 'You are confirmed, and the private group for your departure is now open to you.', link });
     } else if (action === 'cancel') {
@@ -293,10 +342,22 @@ operationsRouter.post(
       action: 'status',
       entityType: 'applications',
       entityId: booking.id,
-      summary: `${action[0]!.toUpperCase()}${action.slice(1)}d application ${booking.reference} (${booking.user.name}, ${booking.trip.title})`,
-      before: { status: from },
-      after: { status: after.status, ...(reason ? { reason } : {}) },
+      summary: `${action[0]!.toUpperCase()}${action.slice(1)}d application ${booking.reference} (${booking.user.name}, ${booking.trip.title})${unpaid ? ' WITHOUT PAYMENT' : ''}`,
+      before: { status: from, ...(unpaid ? { amountPaid: unpaid.amountPaid, due: unpaid.due } : {}) },
+      after: { status: after.status, ...(reason ? { reason: unpaid?.reason ?? reason } : {}), ...(unpaid ? { confirmedWithoutPayment: true } : {}) },
+      sensitive: !!unpaid,
     });
+    if (unpaid) {
+      await tellFinanceUnpaid({
+        reference: booking.reference,
+        what: booking.trip.title,
+        who: booking.user.name,
+        actor: req.auth!.name,
+        reason: unpaid.reason,
+        due: `${toMajor(unpaid.due, booking.currency)} ${booking.currency} due`,
+        link: `/admin/applications?q=${encodeURIComponent(booking.reference)}`,
+      });
+    }
     res.json(applicationView(after));
   }),
 );
@@ -366,8 +427,12 @@ operationsRouter.post(
     }
     const amount = manualPaymentAmount(input, booking.currency, booking.totalAmount, booking.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
+    // P-1: a transaction reference counts once, across every booking and ticket.
+    const refKey = paymentRefKey(input.method, input.reference);
+    await assertReferenceUnused(prisma, input.reference);
 
-    await prisma.$transaction(async (tx) => {
+    await withReferenceGuard(() => prisma.$transaction(async (tx) => {
+      await claimReference(tx, input.reference);
       // Conditional on the balance and status at the moment of writing: never more than is due.
       const counted = await tx.booking.updateMany({
         where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] }, totalAmount: booking.totalAmount, amountPaid: { lte: booking.totalAmount - amount } },
@@ -387,6 +452,7 @@ operationsRouter.post(
           settledAt: date,
           recordedById: req.auth!.id,
           note: input.note ?? null,
+          refKey,
         },
       });
       await ledgerIncome(tx, {
@@ -403,10 +469,11 @@ operationsRouter.post(
         date,
         bookingId: booking.id,
         paymentId: payment.id,
+        refKey,
         actorId: req.auth!.id,
         notes: `Booking ${booking.reference}`,
       });
-    });
+    }));
 
     let updated = await loadApplication(booking.id);
     // With a deposit, the place is confirmed once the deposit is covered; the balance is paid later.
@@ -512,6 +579,9 @@ operationsRouter.get(
       const refunds = byCurrency(verified.filter((line) => line.type === 'REFUND'));
       const expenses = byCurrency(verified.filter((line) => line.type === 'EXPENSE'));
       const pendingExpenses = byCurrency(lines.filter((line) => line.type === 'EXPENSE' && line.status === 'PENDING'));
+      // Payments recorded on bookings wait for a second person's check (P-2): shown apart, not in "received".
+      const incomeAwaitingCheck = byCurrency(lines.filter((line) => line.type === 'INCOME' && line.status === 'PENDING'));
+      const refundsAwaitingCheck = byCurrency(lines.filter((line) => line.type === 'REFUND' && line.status === 'PENDING'));
       const expensesByCategory: Record<string, Record<string, number>> = {};
       for (const line of lines.filter((item) => item.type === 'EXPENSE')) {
         expensesByCategory[line.category] ??= {};
@@ -525,7 +595,7 @@ operationsRouter.get(
         actualProfit[currency] = (income[currency] ?? 0) - (refunds[currency] ?? 0) - (expenses[currency] ?? 0);
         estimatedProfit[currency] = (expectedRevenue[currency] ?? 0) - (expenses[currency] ?? 0) - (pendingExpenses[currency] ?? 0);
       }
-      finance = { lines, income, refunds, expenses, pendingExpenses, expensesByCategory, expectedRevenue, actualProfit, estimatedProfit };
+      finance = { lines, income, refunds, expenses, pendingExpenses, incomeAwaitingCheck, refundsAwaitingCheck, expensesByCategory, expectedRevenue, actualProfit, estimatedProfit };
     }
 
     res.json({
@@ -569,7 +639,18 @@ operationsRouter.get(
       }),
       prisma.eventRegistration.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    // Who confirmed a registration without payment, by name, for the read-only note on the page.
+    const confirmerIds = [...new Set(items.map((row) => row.unpaidConfirmedById).filter((id): id is string => !!id))];
+    const confirmers = confirmerIds.length
+      ? new Map((await prisma.user.findMany({ where: { id: { in: confirmerIds } }, select: { id: true, name: true } })).map((user) => [user.id, user]))
+      : new Map<string, { id: string; name: string }>();
+    res.json(
+      paginated(
+        items.map((row) => ({ ...row, unpaidConfirmedBy: row.unpaidConfirmedById ? (confirmers.get(row.unpaidConfirmedById) ?? { id: row.unpaidConfirmedById, name: 'Former staff member' }) : null })),
+        total,
+        page,
+      ),
+    );
   }),
 );
 
@@ -586,6 +667,8 @@ operationsRouter.get(
     let finance: unknown = null;
     if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
       const lines = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } });
+      const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
+      const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));
       const income = byCurrency(lines.filter((line) => line.type === 'INCOME'));
       const refunds = byCurrency(lines.filter((line) => line.type === 'REFUND'));
       const expenses = byCurrency(lines.filter((line) => line.type === 'EXPENSE'));
@@ -593,7 +676,7 @@ operationsRouter.get(
       for (const currency of new Set([...Object.keys(income), ...Object.keys(expenses), ...Object.keys(refunds)])) {
         net[currency] = (income[currency] ?? 0) - (refunds[currency] ?? 0) - (expenses[currency] ?? 0);
       }
-      finance = { income, refunds, expenses, net, lines };
+      finance = { income, refunds, expenses, net, lines, incomeAwaitingCheck };
     }
     res.json({
       event: { id: event.id, title: event.title, startsAt: event.startsAt, timezone: event.timezone, capacity: event.capacity },
@@ -620,12 +703,18 @@ operationsRouter.get(
  *  - REFUNDED: refused (the money was given back; register again).
  *  - CONFIRMED: nothing to do.
  */
-async function confirmRegistration(registration: { id: string; status: string }) {
+/** Who confirmed a registration without payment, why and when — written with the confirmation itself. */
+type UnpaidStamp = { unpaidConfirmReason: string; unpaidConfirmedById: string; unpaidConfirmedAt: Date };
+
+async function confirmRegistration(registration: { id: string; status: string }, unpaidStamp?: UnpaidStamp) {
   if (registration.status === 'CONFIRMED') return;
   if (registration.status === 'REFUNDED') throw ApiError.unprocessable('This registration was refunded. Ask the person to register again.', 'invalid_transition');
+  // The unpaid stamp goes into the same conditional write that confirms, so the
+  // reason is on the record exactly when the confirmation is, never one without the other.
+  const confirmed = { status: 'CONFIRMED', ...(unpaidStamp ?? {}) };
   await prisma.$transaction(
     async (tx) => {
-      const held = await tx.eventRegistration.updateMany({ where: { id: registration.id, status: 'PENDING_PAYMENT' }, data: { status: 'CONFIRMED' } });
+      const held = await tx.eventRegistration.updateMany({ where: { id: registration.id, status: 'PENDING_PAYMENT' }, data: confirmed });
       if (held.count === 1) return;
       const current = await tx.eventRegistration.findUniqueOrThrow({ where: { id: registration.id }, include: { event: { select: { id: true, capacity: true } } } });
       if (current.status === 'CONFIRMED') return;
@@ -644,7 +733,7 @@ async function confirmRegistration(registration: { id: string; status: string })
         const sold = await tx.eventTicket.aggregate({ where: { eventId: current.eventId }, _sum: { sold: true } });
         if ((sold._sum.sold ?? 0) > current.event.capacity) throw new ApiError(409, 'The event is full, so this cancelled registration cannot be confirmed.', 'sold_out');
       }
-      const moved = await tx.eventRegistration.updateMany({ where: { id: current.id, status: 'CANCELLED' }, data: { status: 'CONFIRMED' } });
+      const moved = await tx.eventRegistration.updateMany({ where: { id: current.id, status: 'CANCELLED' }, data: confirmed });
       if (moved.count === 0) throw new ApiError(409, 'This registration changed meanwhile. Refresh and try again.', 'already_decided');
     },
     { maxWait: 10_000, timeout: 20_000 },
@@ -676,7 +765,11 @@ operationsRouter.post(
     if (!['PENDING_PAYMENT', 'CONFIRMED'].includes(registration.status)) throw ApiError.unprocessable('This registration is cancelled.');
     const amount = manualPaymentAmount(input, registration.currency, registration.amountDue, registration.amountPaid);
     const date = input.date ? new Date(`${input.date.slice(0, 10)}T12:00:00Z`) : new Date();
-    await prisma.$transaction(async (tx) => {
+    // P-1: ticket payments have no Payment row, so the key lives on the ledger line (also unique).
+    const refKey = paymentRefKey(input.method, input.reference);
+    await assertReferenceUnused(prisma, input.reference);
+    await withReferenceGuard(() => prisma.$transaction(async (tx) => {
+      await claimReference(tx, input.reference);
       // Status and balance are checked at the moment of writing (an expired
       // hold released meanwhile, or a second payment, loses with a 409).
       const counted = await tx.eventRegistration.updateMany({
@@ -705,10 +798,11 @@ operationsRouter.post(
         counterparty: registration.name,
         date,
         registrationId: registration.id,
+        refKey,
         actorId: req.auth!.id,
         notes: `Registration ${registration.reference}`,
       });
-    });
+    }));
     const after = await prisma.eventRegistration.findUnique({ where: { id: registration.id }, select: { status: true } });
     // Payment confirmed: the attendee's event chat opens.
     if (after?.status === 'CONFIRMED' && registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
@@ -722,18 +816,45 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'events.edit');
     const { status, reason } = z.object({ status: z.enum(['CONFIRMED', 'CANCELLED']), reason: z.string().max(500).optional() }).parse(req.body);
-    const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id } });
+    const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: req.params.id }, include: { event: { select: { title: true } } } });
     // Confirming a registration lets the person in without paying: never one's own.
     if (status === 'CONFIRMED') assertNotOwnMoney(req, registration.userId, 'You cannot confirm your own registration. Ask another member of the team.');
+    // P-3: with nothing recorded covering what is due, it needs bookings.confirm_unpaid and a reason.
+    const unpaid =
+      status === 'CONFIRMED' && registration.status !== 'CONFIRMED' && registration.amountPaid < registration.amountDue
+        ? { reason: assertMayConfirmUnpaid(req, reason), amountPaid: registration.amountPaid, due: registration.amountDue }
+        : null;
     if (status === 'CANCELLED') {
       await releaseRegistration(registration.id, 'CANCELLED');
       await leaveSubjectChat('EVENT', registration.eventId, registration.userId);
     }
     else {
-      await confirmRegistration(registration);
+      await confirmRegistration(
+        registration,
+        unpaid ? { unpaidConfirmReason: unpaid.reason, unpaidConfirmedById: req.auth!.id, unpaidConfirmedAt: new Date() } : undefined,
+      );
       if (registration.status !== 'CONFIRMED') await chatOpenedFor('EVENT', registration.eventId, registration.userId).catch(() => null);
     }
-    await audit(req, { action: 'status', entityType: 'registrations', entityId: registration.id, summary: `Registration ${registration.reference} → ${status}${reason ? ` (${reason})` : ''}` });
+    await audit(req, {
+      action: 'status',
+      entityType: 'registrations',
+      entityId: registration.id,
+      summary: `Registration ${registration.reference} → ${status}${unpaid ? ' WITHOUT PAYMENT' : ''}${reason ? ` (${reason})` : ''}`,
+      ...(unpaid
+        ? { before: { status: registration.status, amountPaid: unpaid.amountPaid, due: unpaid.due }, after: { status, reason: unpaid.reason, confirmedWithoutPayment: true }, sensitive: true }
+        : {}),
+    });
+    if (unpaid) {
+      await tellFinanceUnpaid({
+        reference: registration.reference,
+        what: registration.event.title,
+        who: registration.name,
+        actor: req.auth!.name,
+        reason: unpaid.reason,
+        due: `${toMajor(unpaid.due, registration.currency)} ${registration.currency} due`,
+        link: `/admin/registrations?eventId=${registration.eventId}`,
+      });
+    }
     res.json(await prisma.eventRegistration.findUnique({ where: { id: registration.id } }));
   }),
 );

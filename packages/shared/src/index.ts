@@ -16,3 +16,4 @@ export * from './betMarkets';
 export * from './languages';
 export * from './appLinks';
 export * from './hosting';
+export * from './stepUp';

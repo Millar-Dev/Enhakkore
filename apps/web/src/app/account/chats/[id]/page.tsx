@@ -13,8 +13,12 @@ import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
 import { ConfirmSheet, EmojiButton, EmojiTray, ForwardSheet, ICONS, MemberSheet, ReportSheet, Sheet, SheetButton, type SheetMember } from '@/components/chat/Sheets';
 
-interface Message { id: string; clientId?: string | null; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
+interface Message { id: string; clientId?: string | null; body: string; kind: string; attachments?: string[]; pinned: boolean; createdAt: string; author: { id: string; name: string; avatarUrl: string | null; isOrganizer: boolean; official?: boolean; anonymous?: boolean }; replyTo?: { id: string; body: string; author: string } | null; reactions?: { emoji: string; count: number; mine: boolean }[] }
 const REACTIONS = ['👍', '❤️', '😂', '🔥', '🙏'];
+/** Age safety: an author the viewer may not see by name ("Member") has no profile to open. */
+function isAnonymous(author: { id: string; anonymous?: boolean }) {
+  return !!author.anonymous || !author.id;
+}
 interface Chat { id: string; subjectType: string; image?: string | null; kindLabel?: string; communitySlug?: string | null; adminIds?: string[]; subjectId: string; title: string; href: string; enabled: boolean; archivedAt: string | null; historyUntil?: string | null; canPost: boolean; canModerate: boolean; muted?: boolean; viewerIsOrganiser: boolean; members: { id: string; name: string; groupRole?: string; silencedUntil?: string | null }[]; pinned: Message[]; viewerRole?: string | null; isStaff?: boolean; roles?: Record<string, string>; lifecycle?: string | null; readOnly?: boolean; startsAt?: string | null; viewerIsModerator?: boolean; moderatorIds?: string[]; silencedUntil?: string | null }
 
 /**
@@ -384,7 +388,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                     tone={message.kind === 'ANNOUNCEMENT' ? 'announcement' : undefined}
                     onTap={() => setOpenActions(message.id)}
                     selected={openActions === message.id}
-                    onAuthorTap={mine ? undefined : () => setPerson({ id: message.author.id, name: message.author.name, avatarUrl: message.author.avatarUrl, username: message.author.name.startsWith('@') ? message.author.name.slice(1) : null, role: roleOf(message.author.id), official: message.author.official })}
+                    onAuthorTap={mine || isAnonymous(message.author) ? undefined : () => setPerson({ id: message.author.id, name: message.author.name, avatarUrl: message.author.avatarUrl, username: message.author.name.startsWith('@') ? message.author.name.slice(1) : null, role: roleOf(message.author.id), official: message.author.official })}
                     footer={
                       !!message.reactions?.length && (
                         <span className={`absolute -bottom-3 ${mine ? 'right-2' : 'left-2'} flex gap-0.5 rounded-full bg-white px-1.5 text-xs shadow`}>
@@ -423,7 +427,7 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
                 <SheetButton icon={ICONS.forward} onClick={() => { setForwarding(selected); setOpenActions(null); }}>Forward</SheetButton>
                 <SheetButton icon={ICONS.share} onClick={() => { share(selected); setOpenActions(null); }}>Share</SheetButton>
                 {chat?.canModerate && <SheetButton icon={ICONS.pin} onClick={() => { void act(selected, 'pin'); setOpenActions(null); }}>{selected.pinned ? 'Unpin' : 'Pin'}</SheetButton>}
-                {!mine && !selected.author.official && <SheetButton icon={ICONS.person} onClick={() => { setOpenActions(null); setPerson({ id: selected.author.id, name: selected.author.name, avatarUrl: selected.author.avatarUrl, username: selected.author.name.startsWith('@') ? selected.author.name.slice(1) : null, role: roleOf(selected.author.id) }); }}>About {selected.author.name}</SheetButton>}
+                {!mine && !selected.author.official && !isAnonymous(selected.author) && <SheetButton icon={ICONS.person} onClick={() => { setOpenActions(null); setPerson({ id: selected.author.id, name: selected.author.name, avatarUrl: selected.author.avatarUrl, username: selected.author.name.startsWith('@') ? selected.author.name.slice(1) : null, role: roleOf(selected.author.id) }); }}>About {selected.author.name}</SheetButton>}
                 {!mine && <SheetButton icon={ICONS.flag} onClick={() => { setReporting(selected); setOpenActions(null); }}>Report</SheetButton>}
                 {(mine || chat?.canModerate) && <SheetButton tone="danger" icon={ICONS.trash} onClick={() => { setDeleting(selected); setOpenActions(null); }}>Delete{mine ? '' : ' for everyone'}</SheetButton>}
               </div>

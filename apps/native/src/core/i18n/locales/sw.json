@@ -991,7 +991,17 @@
     "changePassword": "Badilisha nenosiri",
     "policies": "Sera na masharti",
     "version": "Enhakkore {{version}}",
-    "versionBuild": "Enhakkore {{version}} · toleo {{build}}"
+    "versionBuild": "Enhakkore {{version}} · toleo {{build}}",
+    "signedOutOne": "Kifaa hicho kimetolewa.",
+    "signedOutOthers": "Vifaa vingine vimetolewa.",
+    "stepUp": {
+      "title": "Thibitisha ni wewe",
+      "body": "Kwa usalama wako, weka nenosiri lako ili kuendelea. Hutaulizwa tena kwa dakika 10.",
+      "bodyCode": "Weka nenosiri lako na msimbo wa tarakimu 6 kutoka kwenye programu yako ya uthibitishaji.",
+      "password": "Nenosiri",
+      "code": "Msimbo wa tarakimu 6",
+      "confirm": "Thibitisha"
+    }
   },
   "legal": {
     "title": "Kituo cha Sera",
