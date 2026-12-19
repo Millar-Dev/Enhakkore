@@ -188,6 +188,10 @@
       "nia": {
         "label": "Ask Nia",
         "body": "Enhakkore's assistant: find activities, events and groups, or where things are in your account"
+      },
+      "heldPosts": {
+        "label": "Posts in review",
+        "body": "Posts a moderator is checking, and what was decided."
       }
     }
   },
@@ -2142,5 +2146,26 @@
       "title": "You're offline",
       "body": "Nothing here is saved on this phone yet. Connect to the internet and try again."
     }
+  },
+  "heldPosts": {
+    "sheetTitle": "Thanks — we’ll take a quick look first",
+    "willNotify": "You will get a notification when a moderator has decided.",
+    "see": "My posts in review",
+    "gotIt": "Got it",
+    "note": "Some posts are checked by a moderator before they appear. Only you can see this list.",
+    "tab": {
+      "all": "All",
+      "PENDING": "Waiting",
+      "APPROVED": "Published",
+      "REJECTED": "Not published"
+    },
+    "none": "Nothing in review. Posts a moderator needs to check will appear here.",
+    "noneHere": "No posts here.",
+    "about": "About: {{list}}",
+    "view": "View post",
+    "withdraw": "Withdraw",
+    "withdrawTitle": "Withdraw this post?",
+    "withdrawBody": "It will not be published, and a moderator will no longer review it.",
+    "withdrawn": "Withdrawn. It will not be published."
   }
 }

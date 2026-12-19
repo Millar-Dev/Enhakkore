@@ -8,4 +8,5 @@ export const ACCOUNT_ROUTES: readonly string[] = [
   '/account/privacy',
   '/account/help',
   '/account/password',
+  '/account/held-posts',
 ];

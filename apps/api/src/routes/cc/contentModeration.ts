@@ -19,11 +19,15 @@ import {
   type ContentModerationSettings,
 } from '../../services/contentModerationSettings';
 import { TERM_AUDIT_ENTITY, createTerm, listTerms, removeTerm, testSentence, updateTerm } from '../../services/moderationTerms';
+import { HELD_SURFACES, HOLD_AUDIT_ENTITY, REJECT_REASON_KEYS, approveHold, rejectHold } from '../../services/contentScreening';
+import { heldPostForModerators, listHeldPosts } from '../../services/heldPostQueue';
+import { HELD_POST_REJECT_REASONS } from '@enhakkore/shared';
+import { ApiError } from '../../lib/http';
 
 /**
  * Admin → Content Moderation Control Centre: the master switch, the category
  * switches, the flagged-word library, the sentence test box and the history.
- * (The held-posts queue is added by a later task.)
+ * and the held-posts review queue.
  *
  * Permissions, all checked here on the server:
  *  - reviews.view          see the settings, the word library, the test box
@@ -32,6 +36,7 @@ import { TERM_AUDIT_ENTITY, createTerm, listTerms, removeTerm, testSentence, upd
  *                          library. A special
  *                          permission: only `*` (Owner, Super Administrator)
  *                          or a role that names it — `reviews.*` does not.
+ *  - reviews.edit          approve or reject held posts (moderators)
  * The master switch also needs a recent sign-in and a written reason.
  */
 export const contentModerationRouter = Router();
@@ -134,7 +139,7 @@ contentModerationRouter.get(
         id: r.id,
         at: r.createdAt,
         by: r.actorId ? { id: r.actorId, name: nameOf.get(r.actorId) ?? 'Former team member' } : { id: null, name: 'System' },
-        what: r.entityType === TERM_AUDIT_ENTITY ? 'word' : r.entityId,
+        what: r.entityType === TERM_AUDIT_ENTITY ? 'word' : r.entityType === HOLD_AUDIT_ENTITY ? 'held_post' : r.entityId,
         entityId: r.entityId,
         summary: r.summary,
         before: parse(r.before),
@@ -247,5 +252,68 @@ contentModerationRouter.post(
       .strict()
       .parse(req.body);
     res.json(await testSentence(input.text, input.candidate));
+  }),
+);
+
+/* ------------------------------------------------------------------ */
+/* Held posts — the review queue                                       */
+/* ------------------------------------------------------------------ */
+
+const DECIDE = 'reviews.edit';
+
+const queueQuery = z.object({
+  status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN', 'ALL']).default('PENDING'),
+  surface: z.enum(HELD_SURFACES).optional(),
+  category: z.enum(CATEGORY_KEYS).optional(),
+  q: z.string().trim().max(80).optional().transform((v) => v || undefined),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+/** The queue: waiting posts first come, first served; filters by kind, category and author; counts for the badges. */
+contentModerationRouter.get(
+  '/content-moderation/holds',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.view');
+    const result = await listHeldPosts(queueQuery.parse(req.query));
+    res.json({ ...result, canDecide: can(req, DECIDE), reasons: HELD_POST_REJECT_REASONS });
+  }),
+);
+
+contentModerationRouter.get(
+  '/content-moderation/holds/:id',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.view');
+    const item = await heldPostForModerators(String(req.params.id));
+    if (!item) throw ApiError.notFound('That held post no longer exists.');
+    res.json({ ...item, canDecide: can(req, DECIDE), reasons: HELD_POST_REJECT_REASONS });
+  }),
+);
+
+const note = z.string().trim().max(500).optional().transform((v) => v || null);
+
+/**
+ * Approve: the post is published now, under its author, with its usual side
+ * effects. Refused (409) if someone else already decided it, or if the author
+ * may no longer post there.
+ */
+contentModerationRouter.post(
+  '/content-moderation/holds/:id/approve',
+  route(async (req, res) => {
+    assertPermission(req, DECIDE);
+    const input = z.object({ note }).parse(req.body ?? {});
+    const { hold, publishedId } = await approveHold(req, String(req.params.id), input.note);
+    res.json({ ...(await heldPostForModerators(hold.id)), publishedId });
+  }),
+);
+
+/** Reject: nothing is published. A reason from the list is required; the note stays internal. */
+contentModerationRouter.post(
+  '/content-moderation/holds/:id/reject',
+  route(async (req, res) => {
+    assertPermission(req, DECIDE);
+    const input = z.object({ reason: z.enum(REJECT_REASON_KEYS, { errorMap: () => ({ message: 'Choose a reason.' }) }), note }).parse(req.body ?? {});
+    const hold = await rejectHold(req, String(req.params.id), input.reason, input.note);
+    res.json(await heldPostForModerators(hold.id));
   }),
 );

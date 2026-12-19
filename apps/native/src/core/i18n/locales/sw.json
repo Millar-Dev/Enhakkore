@@ -188,6 +188,10 @@
       "nia": {
         "label": "Muulize Nia",
         "body": "Msaidizi wa Enhakkore: tafuta shughuli, matukio na vikundi, au mahali vitu vilipo kwenye akaunti yako"
+      },
+      "heldPosts": {
+        "label": "Machapisho yanayokaguliwa",
+        "body": "Machapisho ambayo msimamizi anayakagua, na uamuzi uliofanywa."
       }
     }
   },
@@ -2142,5 +2146,26 @@
       "title": "Huna mtandao",
       "body": "Bado hakuna kilichohifadhiwa kwenye simu hii. Unganisha kwenye mtandao kisha ujaribu tena."
     }
+  },
+  "heldPosts": {
+    "sheetTitle": "Asante — tutaliangalia kwanza",
+    "willNotify": "Utapata arifa msimamizi akishafanya uamuzi.",
+    "see": "Machapisho yangu yanayokaguliwa",
+    "gotIt": "Sawa",
+    "note": "Baadhi ya machapisho hukaguliwa na msimamizi kabla ya kuonekana. Ni wewe tu unayeona orodha hii.",
+    "tab": {
+      "all": "Yote",
+      "PENDING": "Yanasubiri",
+      "APPROVED": "Yamechapishwa",
+      "REJECTED": "Hayakuchapishwa"
+    },
+    "none": "Hakuna kinachokaguliwa. Machapisho yanayohitaji kukaguliwa na msimamizi yataonekana hapa.",
+    "noneHere": "Hakuna machapisho hapa.",
+    "about": "Kuhusu: {{list}}",
+    "view": "Tazama chapisho",
+    "withdraw": "Ondoa",
+    "withdrawTitle": "Uondoe chapisho hili?",
+    "withdrawBody": "Halitachapishwa, na msimamizi hatalikagua tena.",
+    "withdrawn": "Limeondolewa. Halitachapishwa."
   }
 }

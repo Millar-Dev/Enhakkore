@@ -5,7 +5,8 @@ import { after, before, describe, test } from 'node:test';
 import type { Request } from 'express';
 import { CONTENT_MODERATION_KEY, clearContentModerationCache } from '../src/services/contentModerationSettings';
 import { clearWordFilterCache } from '../src/services/moderationTerms';
-import { HELD_MESSAGE, approveHold, rejectHold } from '../src/services/contentScreening';
+import { heldPostStatusMessage } from '@enhakkore/shared';
+import { approveHold, rejectHold } from '../src/services/contentScreening';
 import { ACCOUNTS, DEMO_PASSWORD, type Api, prisma, startApi } from './helpers';
 
 /**
@@ -120,7 +121,7 @@ describe('community announcements', () => {
     assert.equal(r.body.held, true);
     assert.equal(r.body.status, 'PENDING');
     assert.equal(r.body.surface, 'ANNOUNCEMENT');
-    assert.equal(r.body.message, HELD_MESSAGE);
+    assert.equal(r.body.message, heldPostStatusMessage({ surface: 'ANNOUNCEMENT', status: 'PENDING' }).message);
     assert.equal(await holdCount(), before + 1);
     assert.equal(await prisma.communityAnnouncement.count({ where: { communityId: c.id, title } }), 0, 'the announcement does not exist');
     assert.equal(await prisma.message.count({ where: { conversationId: conv.id } }), messagesBefore, 'no chat copy');
@@ -171,7 +172,7 @@ describe('community announcements', () => {
 
     // A second decision is refused and names who decided.
     await expectApiError(approveHold(moderatorReq(), hold.id), 409, 'already_decided');
-    await expectApiError(rejectHold(moderatorReq(), hold.id, 'Abusive language'), 409, 'already_decided');
+    await expectApiError(rejectHold(moderatorReq(), hold.id, 'ABUSIVE'), 409, 'already_decided');
     assert.equal(await chatCopies(title), 1, 'still one chat copy');
   });
 
@@ -189,9 +190,9 @@ describe('community announcements', () => {
   test('reject: nothing is published; the author learns the category, never the word; audited', async () => {
     const title = `Reject me ${stamp}`;
     const held = await post(adminMember.token, title, `I will ${WORD2} anyone who is late`);
-    const hold = await rejectHold(moderatorReq(), held.body.holdId, 'Threats', 'Second warning');
+    const hold = await rejectHold(moderatorReq(), held.body.holdId, 'THREATS', 'Second warning');
     assert.equal(hold.status, 'REJECTED');
-    assert.equal(hold.reason, 'Threats');
+    assert.equal(hold.reason, 'THREATS');
     assert.equal(hold.note, 'Second warning');
     assert.equal(hold.publishedId, null);
     assert.equal(await prisma.communityAnnouncement.count({ where: { communityId: c.id, title } }), 0);
@@ -202,7 +203,7 @@ describe('community announcements', () => {
     assert.ok(!told[0]!.body.includes(WORD2), 'the exact word is never sent to the author');
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'content_moderation_hold', entityId: hold.id } });
     assert.equal(audit.action, 'reject');
-    assert.match(audit.summary, /Reason: Threats\. Note: Second warning$/);
+    assert.match(audit.summary, /Reason: Threats or intimidation\. Note: Second warning$/);
     assert.ok(await prisma.moderationHold.findUnique({ where: { id: hold.id } }), 'the held entry is kept');
   });
 
@@ -216,7 +217,7 @@ describe('community announcements', () => {
       assert.equal(await prisma.communityAnnouncement.count({ where: { communityId: c.id, title } }), 0);
       assert.equal(await chatCopies(title), 0);
       // Rejecting it still works.
-      assert.equal((await rejectHold(moderatorReq(), held.body.holdId, 'Author no longer admin')).status, 'REJECTED');
+      assert.equal((await rejectHold(moderatorReq(), held.body.holdId, 'OTHER')).status, 'REJECTED');
     } finally {
       await prisma.communityMember.update({ where: { communityId_userId: { communityId: c.id, userId: adminMember.id } }, data: { role: 'ADMIN' } });
     }
@@ -272,7 +273,7 @@ describe('study-group announcements', () => {
   test('rejected: members are never notified', async () => {
     const title = `Rejected revision ${stamp}`;
     const r = await post(groupAdmin.token, title, `${WORD2} you`);
-    await rejectHold(moderatorReq(), r.body.holdId, 'Threats');
+    await rejectHold(moderatorReq(), r.body.holdId, 'THREATS');
     assert.equal(await prisma.communityAnnouncement.count({ where: { communityId: g.id, title } }), 0);
     assert.equal(await memberNotices(title), 0);
   });
@@ -339,7 +340,7 @@ describe('activity recaps and recap comments', () => {
   test('rejected recap is never published', async () => {
     const r = await api.request('POST', '/recaps', { token: joinedB.token, body: { activityId: act.id, caption: `${WORD2} the referee`, media: [{ url: img(3), kind: 'IMAGE' }] } });
     assert.equal(r.status, 202);
-    await rejectHold(moderatorReq(), r.body.holdId, 'Threats');
+    await rejectHold(moderatorReq(), r.body.holdId, 'THREATS');
     assert.equal(await prisma.activityRecap.count({ where: { activityId: act.id, userId: joinedB.id } }), 1, 'only the earlier clean recap');
   });
 
@@ -365,7 +366,7 @@ describe('activity recaps and recap comments', () => {
     assert.equal((await prisma.recapComment.findUniqueOrThrow({ where: { id: publishedId } })).body, `You ran like a ${WORD}`);
 
     const flagged2 = await api.request('POST', path, { token: joinedA.token, body: { body: `${WORD2} you all` } });
-    await rejectHold(moderatorReq(), flagged2.body.holdId, 'Threats');
+    await rejectHold(moderatorReq(), flagged2.body.holdId, 'THREATS');
     assert.equal(await prisma.recapComment.count({ where: { recapId: cleanRecapId, body: { contains: WORD2 } } }), 0);
   });
 });
@@ -425,7 +426,7 @@ describe('trip reviews', () => {
     const b = await finishedBooking(m.id);
     const r = await review(m.token, b.reference, `I will ${WORD2} the organiser if this happens again.`);
     assert.equal(r.status, 202);
-    await rejectHold(moderatorReq(), r.body.holdId, 'Threats');
+    await rejectHold(moderatorReq(), r.body.holdId, 'THREATS');
     assert.equal(await prisma.review.count({ where: { bookingId: b.id } }), 0);
     assert.equal((await prisma.trip.findUniqueOrThrow({ where: { id: trip.id } })).reviewCount, 2);
     const again = await review(m.token, b.reference, 'Calmer now: the trip was fine but the bus was late.');
@@ -463,7 +464,7 @@ describe('group resources', () => {
     assert.equal(res.body, 'Chapter 3 summary.');
 
     const rejected = await add(`Chapter 4 ${stamp}`, `${WORD2} anyone who copies`);
-    await rejectHold(moderatorReq(), rejected.body.holdId, 'Threats');
+    await rejectHold(moderatorReq(), rejected.body.holdId, 'THREATS');
     assert.equal(await prisma.groupResource.count({ where: { communityId: g.id, title: `Chapter 4 ${stamp}` } }), 0);
   });
 
@@ -559,7 +560,13 @@ describe('personal chats, group chats and community chat messages are never scre
       .filter((f) => !f.endsWith('contentScreening.ts') && /contentScreening/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(root.length + 1))
       .sort();
-    assert.deepEqual(users, ['routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts']);
+    // The five posting routes, plus (from M6) the moderators' queue and the author's own list, which only read and decide holds.
+    assert.deepEqual(users, ['routes/cc/contentModeration.ts', 'routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts', 'services/heldPostQueue.ts']);
+    const screeners = files
+      .filter((f) => !f.endsWith('contentScreening.ts') && /screenPost\(/.test(readFileSync(f, 'utf8')))
+      .map((f) => f.slice(root.length + 1))
+      .sort();
+    assert.deepEqual(screeners, ['routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts']);
     // The chat, DM, realtime, story, place-review and prediction code does not screen.
     for (const f of ['routes/messages.ts', 'routes/groupChats.ts', 'routes/conversations.ts', 'realtime/socket.ts', 'routes/predictions.ts', 'routes/explore.ts', 'routes/community.ts']) {
       assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /screenPost|contentScreening/, f);

@@ -330,6 +330,9 @@ registerHeldPublisher('RECAP', {
     });
     return { id: row.id };
   },
+  async link(_hold, _payload, publishedId) {
+    return publishedId ? `/recaps/${publishedId}` : null;
+  },
 });
 
 registerHeldPublisher('RECAP_COMMENT', {
@@ -342,5 +345,8 @@ registerHeldPublisher('RECAP_COMMENT', {
   async create(tx, hold, payload) {
     const c = await tx.recapComment.create({ data: { recapId: hold.contextId, userId: hold.authorId, body: String(payload.body) } });
     return { id: c.id };
+  },
+  async link(hold) {
+    return `/recaps/${hold.contextId}`;
   },
 });

@@ -18,6 +18,7 @@ import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { communityKey, roleChangesFor, sortMembers, useCommunity } from './data';
 import { GroupLook } from './GroupLook';
+import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
 /**
  * Managing a community or group from the phone, for its owner, admins and
@@ -126,11 +127,14 @@ export function ManageCommunityScreen({ slug }: { slug: string }) {
   const announce = () => {
     if (title.trim().length < 3 || body.trim().length < 3) return setNote(tr('manage.announceTooShort'));
     void run('announce', async () => {
-      await api.communities.announce(slug, { title: title.trim(), body: body.trim() });
+      const reply = await api.communities.announce(slug, { title: title.trim(), body: body.trim() });
       setTitle('');
       setBody('');
+      // Held for a moderator: no chat copy and no notifications until it is approved.
+      if (heldForReview(reply)) return;
       await qc.invalidateQueries({ queryKey: ['chats'] });
-    }, tr('manage.announced'));
+      setNote(tr('manage.announced'));
+    });
   };
 
   const field = { borderWidth: 1, borderColor: t.colors.border, borderRadius: 12, padding: t.space[3], color: t.colors.text, backgroundColor: t.colors.surface } as const;

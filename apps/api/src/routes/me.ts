@@ -16,7 +16,8 @@ import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { refreshRatings } from '../services/stats';
-import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld, withdrawHold } from '../services/contentScreening';
+import { myHeldPosts, presentForAuthor } from '../services/heldPostQueue';
 import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
@@ -564,6 +565,10 @@ registerHeldPublisher('TRIP_REVIEW', {
       },
     };
   },
+  async link(hold) {
+    const booking = await prisma.booking.findUnique({ where: { id: hold.contextId }, select: { trip: { select: { slug: true } } } });
+    return booking ? `/travel/${booking.trip.slug}` : null;
+  },
 });
 
 meRouter.get(
@@ -575,6 +580,30 @@ meRouter.get(
       orderBy: { createdAt: 'desc' },
     });
     res.json({ items: reviews.map(toReview) });
+  }),
+);
+
+/* -------------------------- Posts waiting for review -------------------------- */
+
+/**
+ * The member's own posts held by abusive-word moderation: waiting, published,
+ * not published or withdrawn, with the same messages the app shows. Their own
+ * text only — never the matched word or a moderator's internal note.
+ */
+meRouter.get(
+  '/held-posts',
+  route(async (req, res) => {
+    const q = z.object({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']).optional() }).parse(req.query);
+    res.json(await myHeldPosts(req.auth!.id, q.status));
+  }),
+);
+
+/** The author takes back a post that is still waiting. Nothing is published. */
+meRouter.post(
+  '/held-posts/:id/withdraw',
+  route(async (req, res) => {
+    const hold = await withdrawHold(req, String(req.params.id));
+    res.json((await presentForAuthor([hold]))[0]);
   }),
 );
 

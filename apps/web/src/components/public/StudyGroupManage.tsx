@@ -4,6 +4,7 @@ import { askConfirm } from '@/components/ui/AskSheet';
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { heldForReview } from '@/components/moderation/HeldPostSheet';
 
 interface Member { userId: string; name: string; role: string; status: string; message: string | null; mutedUntil: string | null }
 
@@ -77,9 +78,11 @@ export function StudyGroupManage({ slug }: { slug: string }) {
           event.preventDefault();
           const form = new FormData(event.currentTarget);
           try {
-            await api.post(`/community/study-groups/${slug}/announcements`, { title: String(form.get('title')), body: String(form.get('body')) });
-            setMessage('Announcement posted. Every member was notified.');
+            const reply = await api.post<unknown>(`/community/study-groups/${slug}/announcements`, { title: String(form.get('title')), body: String(form.get('body')) });
             (event.target as HTMLFormElement).reset();
+            // Held for a moderator: members are notified only once it is approved.
+            if (heldForReview(reply)) { setMessage('Announcement sent for review. Members will see it once a moderator approves it.'); return; }
+            setMessage('Announcement posted. Every member was notified.');
           } catch (caught) {
             setMessage(caught instanceof ApiError ? caught.message : 'Could not post.');
           }

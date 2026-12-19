@@ -18,6 +18,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { ReportLink } from '../happenings/parts';
 import { absolute } from '../impact/data';
 import { RSVP_OPTIONS, canManage, cleanUrl, joinAction, modeKey, sessionModeKey, sessionWhen, studyGroupKey, subjectLine } from './data';
+import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
 /**
  * A study group, as on the website: what it studies, where and when it meets,
@@ -359,8 +360,10 @@ function AddResource({ slug, onAdded }: { slug: string; onAdded: () => void }) {
     if (kind === 'NOTE' && !body.trim()) return setError(tr('studyGroups.needNote'));
     setBusy(true);
     try {
-      await api.studyGroups.addResource(slug, kind === 'NOTE' ? { kind, title: title.trim(), body: body.trim() } : { kind, title: title.trim(), url: url! });
+      const reply = await api.studyGroups.addResource(slug, kind === 'NOTE' ? { kind, title: title.trim(), body: body.trim() } : { kind, title: title.trim(), url: url! });
       reset();
+      // Held for a moderator: the list stays as it is until it is approved.
+      if (heldForReview(reply)) return;
       onAdded();
     } catch (e) {
       setError(errorMessage(e));
