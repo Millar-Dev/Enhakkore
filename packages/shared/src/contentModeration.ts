@@ -200,3 +200,28 @@ export function highlightPieces(text: string, ranges: readonly HighlightRange[])
   if (at < text.length || !out.length) out.push({ text: text.slice(at), hit: false, labels: [] });
   return out;
 }
+
+/** One listed word found in an item a moderator is reviewing (stories, place reviews). */
+export interface WordHighlight {
+  /** Which part of the item: "title", "excerpt", "body". */
+  field: string;
+  term: string;
+  category: ModerationCategory;
+  categoryLabel: string;
+  /** UTF-16 offsets into that field's text, end exclusive. */
+  start: number;
+  end: number;
+  found: string;
+}
+
+/**
+ * Read-only word check attached to items in the existing human review queues.
+ * It only marks words for the moderator; it never holds, hides or rejects.
+ * `on` is false while Abusive-Word Moderation is switched off, and then
+ * nothing is marked.
+ */
+export interface WordCheck {
+  on: boolean;
+  matches: WordHighlight[];
+  categories: { key: ModerationCategory; label: string }[];
+}

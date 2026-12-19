@@ -10,6 +10,7 @@ import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Select } from '@/components/ui/Select';
+import { DetectedWords } from './moderation/WordCheckView';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -186,6 +187,7 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
                           <span key={key}>{cell(resource, row, key)}</span>
                         ))}
                     </p>
+                    {row.wordCheck?.matches?.length ? <div className="mt-1.5"><DetectedWords check={row.wordCheck} compact testId="row-detected-words" /></div> : null}
                   </div>
                   {resource.statusField && <StatusPill status={String(row[resource.statusField])} />}
                 </Link>

@@ -5,6 +5,7 @@ import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { notify } from '../../services/notifications';
+import { wordChecker } from '../../services/wordHighlights';
 
 /**
  * Admin → Review queue. One place for everything waiting on the team:
@@ -92,10 +93,14 @@ moderationRouter.get(
         : [],
       can(req, 'voting.view') ? votingSteps() : [],
     ]);
+    // Matched-word highlights for place reviews (read only: the human review is unchanged).
+    const check = await wordChecker();
+    const wordFilter = { on: check({}).on };
     res.json({
       listings,
       reports,
-      placeReviews,
+      placeReviews: placeReviews.map((r) => ({ ...r, wordCheck: check({ body: r.body }) })),
+      wordFilter,
       applications: applications.map((a) => ({ ...a, categories: safeList(a.categories) })),
       campaigns,
       counts: { listings: listings.length, reports: reports.length, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
