@@ -424,6 +424,8 @@ export function compileWordFilter(
     for (const w of scanWords) {
       if (w.masked) {
         for (const term of wordsByLength.get(length(w.base)) ?? []) if (maskFits(w.base, term.tokens[0])) record(term, w.start, w.end);
+        // A starred word the same length as a Contains entry: "f*ck" for "fuck".
+        for (const term of contains) if (length(term.tokens[0]) === length(w.base) && maskFits(w.base, term.tokens[0])) record(term, w.start, w.end);
       } else {
         checkSpellings(w.spellings, w.start, w.end);
       }

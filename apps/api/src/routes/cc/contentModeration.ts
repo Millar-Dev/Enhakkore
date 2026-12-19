@@ -1,6 +1,13 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { MODERATION_CATEGORIES, type ModerationCategory } from '@enhakkore/shared';
+import {
+  MODERATION_CATEGORIES,
+  MODERATION_LANGUAGES,
+  MODERATION_MATCH_TYPES,
+  type ModerationCategory,
+  type ModerationLanguage,
+  type ModerationMatchType,
+} from '@enhakkore/shared';
 import { route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, assertRecentAuth, can } from '../../middleware/auth';
@@ -11,15 +18,18 @@ import {
   type ChangeStamp,
   type ContentModerationSettings,
 } from '../../services/contentModerationSettings';
+import { TERM_AUDIT_ENTITY, createTerm, listTerms, removeTerm, testSentence, updateTerm } from '../../services/moderationTerms';
 
 /**
  * Admin → Content Moderation Control Centre: the master switch, the category
- * switches and their history. (The word library and the held-posts queue are
- * added by later tasks.)
+ * switches, the flagged-word library, the sentence test box and the history.
+ * (The held-posts queue is added by a later task.)
  *
  * Permissions, all checked here on the server:
- *  - reviews.view          see the settings and the history (moderators)
- *  - reviews.word_filter   change the switch or the categories. A special
+ *  - reviews.view          see the settings, the word library, the test box
+ *                          and the history (moderators)
+ *  - reviews.word_filter   change the switch, the categories or the word
+ *                          library. A special
  *                          permission: only `*` (Owner, Super Administrator)
  *                          or a role that names it — `reviews.*` does not.
  * The master switch also needs a recent sign-in and a written reason.
@@ -124,12 +134,118 @@ contentModerationRouter.get(
         id: r.id,
         at: r.createdAt,
         by: r.actorId ? { id: r.actorId, name: nameOf.get(r.actorId) ?? 'Former team member' } : { id: null, name: 'System' },
-        what: r.entityId,
+        what: r.entityType === TERM_AUDIT_ENTITY ? 'word' : r.entityId,
+        entityId: r.entityId,
         summary: r.summary,
         before: parse(r.before),
         after: parse(r.after),
       })),
       nextBefore: rows.length > q.limit ? page[page.length - 1].createdAt : null,
     });
+  }),
+);
+
+// ---------------------------------------------------------------------------
+// The flagged-word library
+// ---------------------------------------------------------------------------
+
+const LANGUAGE_KEYS = MODERATION_LANGUAGES.map((l) => l.key) as [ModerationLanguage, ...ModerationLanguage[]];
+const MATCH_KEYS = MODERATION_MATCH_TYPES.map((m) => m.key) as [ModerationMatchType, ...ModerationMatchType[]];
+/** Length and content are checked by the word filter itself (clear messages for the form). */
+const termText = z.string().max(200, 'Keep it under 100 characters.');
+
+contentModerationRouter.get(
+  '/content-moderation/terms',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.view');
+    const q = z
+      .object({
+        q: z.string().max(100).optional(),
+        category: z.enum(CATEGORY_KEYS).optional(),
+        language: z.enum(LANGUAGE_KEYS).optional(),
+        matchType: z.enum(MATCH_KEYS).optional(),
+        status: z.enum(['all', 'enabled', 'disabled']).default('all'),
+        sort: z.enum(['az', 'newest', 'updated']).default('az'),
+        page: z.coerce.number().int().min(1).max(10_000).default(1),
+        limit: z.coerce.number().int().min(1).max(200).default(50),
+      })
+      .parse(req.query);
+    res.json({ ...(await listTerms(q)), canManage: can(req, MANAGE) });
+  }),
+);
+
+contentModerationRouter.post(
+  '/content-moderation/terms',
+  route(async (req, res) => {
+    assertPermission(req, MANAGE);
+    const input = z
+      .object({
+        term: termText,
+        category: z.enum(CATEGORY_KEYS),
+        language: z.enum(LANGUAGE_KEYS).default('BOTH'),
+        matchType: z.enum(MATCH_KEYS).default('WORD'),
+        enabled: z.boolean().default(true),
+        reason: reason.optional(),
+      })
+      .strict()
+      .parse(req.body);
+    const { reason: why, ...term } = input;
+    res.status(201).json(await createTerm(req, term, why ?? null));
+  }),
+);
+
+contentModerationRouter.patch(
+  '/content-moderation/terms/:id',
+  route(async (req, res) => {
+    assertPermission(req, MANAGE);
+    const input = z
+      .object({
+        term: termText.optional(),
+        category: z.enum(CATEGORY_KEYS).optional(),
+        language: z.enum(LANGUAGE_KEYS).optional(),
+        matchType: z.enum(MATCH_KEYS).optional(),
+        enabled: z.boolean().optional(),
+        reason: reason.optional(),
+        /** The version the editor was looking at; a newer one gives 409. */
+        updatedAt: z.string().datetime().optional(),
+      })
+      .strict()
+      .refine((v) => ['term', 'category', 'language', 'matchType', 'enabled'].some((k) => v[k as keyof typeof v] !== undefined), 'Nothing to change.')
+      .parse(req.body);
+    const { reason: why, updatedAt, ...patch } = input;
+    const result = await updateTerm(req, String(req.params.id), patch, { reason: why ?? null, expectedUpdatedAt: updatedAt });
+    res.json({ ...result.term, changed: result.changed });
+  }),
+);
+
+contentModerationRouter.delete(
+  '/content-moderation/terms/:id',
+  route(async (req, res) => {
+    assertPermission(req, MANAGE);
+    const input = z.object({ reason: reason.optional() }).strict().parse(req.body ?? {});
+    await removeTerm(req, String(req.params.id), input.reason ?? null);
+    res.status(204).end();
+  }),
+);
+
+/**
+ * The test box: checks a sentence as a new post would be checked, and can try
+ * out a word before adding it. Nothing is saved or logged.
+ */
+contentModerationRouter.post(
+  '/content-moderation/test',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.view');
+    const input = z
+      .object({
+        text: z.string().trim().min(1, 'Type a sentence to test.').max(5000, 'Keep the test under 5,000 characters.'),
+        candidate: z
+          .object({ term: termText, matchType: z.enum(MATCH_KEYS).default('WORD'), category: z.enum(CATEGORY_KEYS).default('OTHER') })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .parse(req.body);
+    res.json(await testSentence(input.text, input.candidate));
   }),
 );

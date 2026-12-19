@@ -235,3 +235,13 @@ describe('word filter — safety of the matcher itself', () => {
     assert.deepEqual(splitWords(text).map((w) => w.raw), ['Habari', 'rafiki', 'ng’ombe', 'sh!t']);
   });
 });
+
+describe('starred spellings and Contains entries (added in M4)', () => {
+  const contains = compileWordFilter([{ id: 'c', term: 'fuck', category: 'PROFANITY', matchType: 'CONTAINS' }]);
+  test('a starred word the same length as a Contains entry is caught', () => {
+    for (const text of ['what the f*ck', 'F**K this', 'f*ck!']) assert.equal(contains.scan(text).flagged, true, text);
+  });
+  test('a starred word of another length, or that does not fit, is not', () => {
+    for (const text of ['a f*ckwit', 'b**k', 'f*', 'd*ck']) assert.equal(contains.scan(text).flagged, false, text);
+  });
+});
