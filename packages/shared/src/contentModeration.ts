@@ -153,3 +153,50 @@ export interface MyHeldPostsPage {
   /** How many are still waiting for a moderator. */
   pending: number;
 }
+
+/** A stretch of text to mark, by character offsets in that text (end exclusive). */
+export interface HighlightRange {
+  start: number;
+  end: number;
+  /** Shown to the moderator on hover, e.g. the category. */
+  label?: string;
+}
+
+export interface HighlightPiece {
+  text: string;
+  hit: boolean;
+  labels: string[];
+}
+
+/**
+ * Splits a text into plain and marked pieces for showing the words the filter
+ * found. Ranges may overlap or arrive in any order; overlapping ranges are
+ * merged into one marked piece carrying every label. Ranges outside the text
+ * (or empty ones) are ignored, so a stale offset can never break the page or
+ * mark the wrong characters beyond the text.
+ */
+export function highlightPieces(text: string, ranges: readonly HighlightRange[]): HighlightPiece[] {
+  const valid = ranges
+    .map((r) => ({ start: Math.max(0, Math.floor(r.start)), end: Math.min(text.length, Math.floor(r.end)), label: r.label }))
+    .filter((r) => Number.isFinite(r.start) && Number.isFinite(r.end) && r.end > r.start)
+    .sort((a, b) => a.start - b.start || b.end - a.end);
+  const merged: { start: number; end: number; labels: string[] }[] = [];
+  for (const r of valid) {
+    const last = merged[merged.length - 1];
+    if (last && r.start < last.end) {
+      last.end = Math.max(last.end, r.end);
+      if (r.label && !last.labels.includes(r.label)) last.labels.push(r.label);
+    } else {
+      merged.push({ start: r.start, end: r.end, labels: r.label ? [r.label] : [] });
+    }
+  }
+  const out: HighlightPiece[] = [];
+  let at = 0;
+  for (const m of merged) {
+    if (m.start > at) out.push({ text: text.slice(at, m.start), hit: false, labels: [] });
+    out.push({ text: text.slice(m.start, m.end), hit: true, labels: m.labels });
+    at = m.end;
+  }
+  if (at < text.length || !out.length) out.push({ text: text.slice(at), hit: false, labels: [] });
+  return out;
+}
