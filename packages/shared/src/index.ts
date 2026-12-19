@@ -17,3 +17,4 @@ export * from './languages';
 export * from './appLinks';
 export * from './hosting';
 export * from './stepUp';
+export * from './contentModeration';
