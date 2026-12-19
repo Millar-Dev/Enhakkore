@@ -7,6 +7,7 @@ import { prisma } from '../lib/prisma';
 import { can, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -189,6 +190,8 @@ recapsRouter.post(
     if (input.clientKey) {
       const existing = await prisma.activityRecap.findUnique({ where: { userId_clientKey: { userId: me, clientKey: input.clientKey } }, include: INCLUDE });
       if (existing) return res.status(200).json({ ...(await serialize(req, [existing]))[0], replayed: true });
+      const held = await heldByClientKey('RECAP', me, input.clientKey);
+      if (held) return sendHeld(res, held);
     }
     const { canPost, reason } = await eligibility(input.activityId, me);
     if (!canPost) throw ApiError.forbidden(reason ?? 'You cannot add a recap to this activity.');
@@ -197,6 +200,12 @@ recapsRouter.post(
     if (sexualText(input.caption)) throw new ApiError(422, 'This caption is not allowed.', 'validation_error', { caption: 'This caption is not allowed.' });
     const images = input.media.filter((m) => m.kind === 'IMAGE').map((m) => m.url);
     if (images.length && (await sexualImages(images, req.get('host'))) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
+    // Abusive-word moderation: a caption with a listed word waits for a moderator.
+    const matches = await screenPost({ caption: input.caption });
+    if (matches) {
+      const payload = { caption: input.caption, media: input.media, shareToCommunity: input.shareToCommunity, clientKey: input.clientKey ?? null };
+      return sendHeld(res, await holdPost({ surface: 'RECAP', contextId: input.activityId, authorId: me, payload, matches, clientKey: input.clientKey }));
+    }
 
     const row = await prisma.activityRecap
       .create({ data: { activityId: input.activityId, userId: me, caption: input.caption, media: JSON.stringify(input.media), shareToCommunity: input.shareToCommunity, clientKey: input.clientKey ?? null }, include: INCLUDE })
@@ -265,6 +274,9 @@ recapsRouter.post(
     const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     if (sexualText(body)) throw new ApiError(422, 'This comment is not allowed.', 'validation_error', { body: 'This comment is not allowed.' });
+    // Abusive-word moderation: a comment with a listed word waits for a moderator.
+    const matches = await screenPost({ body });
+    if (matches) return sendHeld(res, await holdPost({ surface: 'RECAP_COMMENT', contextId: row.id, authorId: req.auth!.id, payload: { body }, matches }));
     const c = await prisma.recapComment.create({ data: { recapId: row.id, userId: req.auth!.id, body }, include: { author: { select: { name: true, username: true, avatarUrl: true } } } });
     res.status(201).json({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: true });
   }),
@@ -301,3 +313,34 @@ recapsRouter.post(
     res.json({ ok: true, attended });
   }),
 );
+
+/* ------------------------------------------------------------------ */
+/* Held recaps and comments, published when a moderator approves them   */
+/* ------------------------------------------------------------------ */
+
+registerHeldPublisher('RECAP', {
+  async check(hold) {
+    const { canPost, reason } = await eligibility(hold.contextId, hold.authorId);
+    if (!canPost) throw cannotPublish(reason ?? 'The author can no longer add a recap to this activity.');
+  },
+  async create(tx, hold, payload) {
+    const clientKey = typeof payload.clientKey === 'string' ? payload.clientKey : null;
+    const row = await tx.activityRecap.create({
+      data: { activityId: hold.contextId, userId: hold.authorId, caption: String(payload.caption ?? ''), media: JSON.stringify(payload.media ?? []), shareToCommunity: payload.shareToCommunity !== false, clientKey },
+    });
+    return { id: row.id };
+  },
+});
+
+registerHeldPublisher('RECAP_COMMENT', {
+  async check(hold) {
+    const recap = await prisma.activityRecap.findFirst({ where: { id: hold.contextId, status: 'PUBLISHED', activity: publicActivity }, select: { id: true } });
+    if (!recap) throw cannotPublish('The recap this comment was for is no longer available.');
+    const author = await prisma.user.findUnique({ where: { id: hold.authorId }, select: { status: true } });
+    if (author?.status !== 'ACTIVE') throw cannotPublish('The author’s account is no longer active.');
+  },
+  async create(tx, hold, payload) {
+    const c = await tx.recapComment.create({ data: { recapId: hold.contextId, userId: hold.authorId, body: String(payload.body) } });
+    return { id: c.id };
+  },
+});

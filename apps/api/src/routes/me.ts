@@ -16,6 +16,8 @@ import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { refreshRatings } from '../services/stats';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
+import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 
@@ -495,31 +497,74 @@ meRouter.post(
     if (new Date(booking.departure.endDate).getTime() > Date.now()) {
       throw ApiError.unprocessable('You can review this trip once it has finished.', 'trip_not_finished');
     }
+    // One review per booking, also while one is waiting for a moderator.
+    if (await prisma.moderationHold.findFirst({ where: { surface: 'TRIP_REVIEW', contextId: booking.id, authorId: req.auth!.id, status: 'PENDING' }, select: { id: true } })) {
+      throw ApiError.conflict('Your review of this trip is waiting for a moderator.', 'review_pending');
+    }
+    // Abusive-word moderation: a review with a listed word waits for a moderator.
+    const matches = await screenPost({ title: input.title, body: input.body });
+    if (matches) {
+      const payload = { rating: input.rating, title: input.title ?? null, body: input.body, photos: input.photos };
+      return sendHeld(res, await holdPost({ surface: 'TRIP_REVIEW', contextId: booking.id, authorId: req.auth!.id, payload, matches }));
+    }
 
-    const review = await prisma.review.create({
-      data: {
-        tripId: booking.tripId,
-        organizerId: booking.trip.organizerId,
-        userId: req.auth!.id,
-        bookingId: booking.id,
-        rating: input.rating,
-        title: input.title ?? null,
-        body: input.body,
-        photos: stringify(input.photos),
-      },
-      include: { user: true, trip: { select: { title: true } } },
-    });
-
-    await prisma.booking.update({
-      where: { id: booking.id },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    });
-
+    const review = await createReview(prisma, booking, req.auth!.id, { ...input, title: input.title ?? null });
     await refreshRatings(booking.tripId, booking.trip.organizerId);
 
     res.status(201).json(toReview(review));
   }),
 );
+
+/** Saves a review and marks its booking completed. Used for new reviews and for held ones on approval. */
+function createReview(
+  db: Prisma.TransactionClient,
+  booking: { id: string; tripId: string; trip: { organizerId: string } },
+  userId: string,
+  input: { rating: number; title: string | null; body: string; photos: string[] },
+) {
+  return db.review
+    .create({
+      data: {
+        tripId: booking.tripId,
+        organizerId: booking.trip.organizerId,
+        userId,
+        bookingId: booking.id,
+        rating: input.rating,
+        title: input.title,
+        body: input.body,
+        photos: stringify(input.photos),
+      },
+      include: { user: true, trip: { select: { title: true } } },
+    })
+    .then(async (review) => {
+      await db.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      return review;
+    });
+}
+
+registerHeldPublisher('TRIP_REVIEW', {
+  async check(hold) {
+    const booking = await prisma.booking.findUnique({ where: { id: hold.contextId }, include: { review: true } });
+    if (!booking || booking.userId !== hold.authorId) throw cannotPublish('The booking for this review no longer exists.');
+    if (booking.review) throw cannotPublish('The author has already reviewed this trip.');
+    if (booking.status === 'CANCELLED' || booking.status === 'REFUNDED') throw cannotPublish('This booking was cancelled.');
+  },
+  async create(tx, hold, payload) {
+    const booking = await tx.booking.findUniqueOrThrow({ where: { id: hold.contextId }, include: { trip: { select: { organizerId: true } } } });
+    const review = await createReview(tx, booking, hold.authorId, {
+      rating: Number(payload.rating),
+      title: typeof payload.title === 'string' ? payload.title : null,
+      body: String(payload.body),
+      photos: Array.isArray(payload.photos) ? (payload.photos as string[]) : [],
+    });
+    return {
+      id: review.id,
+      after: async () => {
+        await refreshRatings(booking.tripId, booking.trip.organizerId);
+      },
+    };
+  },
+});
 
 meRouter.get(
   '/reviews',
