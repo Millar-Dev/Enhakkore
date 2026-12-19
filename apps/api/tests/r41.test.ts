@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
+import sharp from 'sharp';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { setImageClassifier, setPhotoFetch } from '../src/services/safety';
 
 /** R41: reliable chat sending (idempotent ids, fast replies), event categories, activity recaps. */
 let api: Api;
@@ -267,6 +269,17 @@ describe('R41 Experiences banners', () => {
 
 describe('R41 activity recaps', () => {
   const img = (n: number) => `https://res.cloudinary.com/demo/image/upload/v1/enhakkore/recaps/r${stamp}${n}.jpg`;
+  // Recap photos must pass the photo check (photos that cannot be checked are refused). These tests are
+  // about recaps, not the check: the Cloudinary host answers with a real photo and the classifier says clean.
+  before(async () => {
+    const jpeg = await sharp({ create: { width: 64, height: 64, channels: 3, background: '#3a7' } }).jpeg().toBuffer();
+    setPhotoFetch(async () => new Response(jpeg, { status: 200, headers: { 'content-type': 'image/jpeg' } }));
+    setImageClassifier(async () => false);
+  });
+  after(() => {
+    setPhotoFetch(null);
+    setImageClassifier(null);
+  });
   async function activity(organiserUserId: string, extra: Record<string, unknown> = {}) {
     counter += 1;
     return prisma.activity.create({ data: { slug: `recap-act-${stamp}-${counter}`, title: `Recap activity ${counter}`, description: 'A real activity.', organiserName: 'Org', organiserUserId, status: 'COMPLETED', startsAt: new Date(Date.now() - 86400000), ...extra } });

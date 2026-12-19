@@ -509,10 +509,20 @@ describe('every photo is checked', () => {
 });
 
 describe('photo checking switched off', () => {
-  test('no classifier and no key: "off", nothing is read', async () => {
+  test('no classifier and no key: "unchecked", never "clean", and nothing is read', async () => {
     setImageClassifier(null);
     remote({ type: 'image/jpeg', body: await photo('jpeg') });
-    assert.equal(await verdictOf([CLOUD, `http://${OWN}/uploads/${folder}/never-uploaded.jpg`]), 'off');
+    const good = stored('off-good.jpg', await photo('jpeg'));
+    assert.equal(await verdictOf([good]), 'unchecked', 'even a perfect photo');
+    assert.equal(await reasonOf([good]), 'photo checking is not set up');
+    assert.equal(await verdictOf([CLOUD, `http://${OWN}/uploads/${folder}/never-uploaded.jpg`]), 'unchecked');
     assert.equal(requests.length, 0);
+  });
+
+  test('no photos at all is "clean" whether or not checking is set up (there is nothing to check)', async () => {
+    setImageClassifier(null);
+    assert.equal(await verdictOf([]), 'clean');
+    setImageClassifier(flagsRed);
+    assert.equal(await verdictOf([]), 'clean');
   });
 });

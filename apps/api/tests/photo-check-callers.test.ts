@@ -12,8 +12,8 @@ import { prisma, startApi, type Api } from './helpers';
  * A chat or recap photo that the safety check could not fully check is never
  * delivered as if it were clean: the sender is told to try again, nothing is
  * stored, and no strike is recorded (it was not caught, only not checked).
- * With photo checking switched off (no classifier and no Anthropic key) the
- * documented behaviour is unchanged: photos rely on member reports.
+ * With photo checking switched off (no classifier and no Anthropic key) no
+ * photo can be checked, so none is delivered: the same retry message, no strike.
  */
 
 let api: Api;
@@ -121,9 +121,29 @@ describe('community chat: a photo that could not be fully checked is not deliver
     assert.equal(await prisma.moderationStrike.count({ where: { userId: sender.id, reason: 'SEXUAL_IMAGE' } }), 1);
   });
 
-  test('with photo checking switched off (no classifier, no key) photos are delivered, as the admin panel says', async () => {
+  test('with photo checking switched off (no classifier, no key) a photo is not delivered: the sender gets the retry message, no strike', async () => {
     setImageClassifier(null);
     const res = await send(`check off ${stamp}`, stored('off.jpg', await photo('#7a7')));
+    assert.equal(res.status, 422, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'photo_unchecked');
+    assert.match(res.body.error.message, /couldn.t check this photo, so it wasn.t sent\. Try sending it again/);
+    assert.equal(await prisma.message.count({ where: { conversationId, body: `check off ${stamp}` } }), 0, 'never stored');
+    assert.equal(await prisma.moderationStrike.count({ where: { userId: sender.id, reason: { not: 'SEXUAL_IMAGE' } } }), 0, 'not checked is not caught: no strike');
+    assert.equal(await prisma.moderationStrike.count({ where: { userId: sender.id } }), 1, 'only the earlier flagged photo counts');
+  });
+
+  test('with photo checking switched off, a text message that carries a photo is not delivered either', async () => {
+    setImageClassifier(null);
+    const body = `text with photo ${stamp}`;
+    const res = await api.request('POST', `/experience-chats/${conversationId}/messages`, { token: sender.token, body: { body, kind: 'TEXT', attachments: [stored('text-off.jpg', await photo('#77a'))] } });
+    assert.equal(res.status, 422, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'photo_unchecked');
+    assert.equal(await prisma.message.count({ where: { conversationId, body } }), 0, 'never stored');
+  });
+
+  test('with photo checking switched off, a text message without photos is still delivered', async () => {
+    setImageClassifier(null);
+    const res = await api.request('POST', `/experience-chats/${conversationId}/messages`, { token: sender.token, body: { body: `plain text ${stamp}`, kind: 'TEXT', attachments: [] } });
     assert.equal(res.status, 201, JSON.stringify(res.body));
   });
 });
@@ -145,6 +165,16 @@ describe('activity recaps: every photo is fully checked before publishing', () =
     const res = await api.request('POST', '/recaps', { token: author.token, body: { activityId: activity.id, media: [{ url: stored('r-ok.jpg', await photo('#a73')), kind: 'IMAGE' }, { url: stored('r-cut.jpg', full.subarray(0, Math.floor(full.length / 2))), kind: 'IMAGE' }] } });
     assert.equal(res.status, 422, JSON.stringify(res.body));
     assert.equal(res.body.error.code, 'photo_unchecked');
+    assert.equal(await prisma.activityRecap.count({ where: { activityId: activity.id } }), 0);
+  });
+
+  test('with photo checking switched off, a recap with photos is refused and nothing is published', async () => {
+    setImageClassifier(null);
+    const { author, activity } = await recapper();
+    const res = await api.request('POST', '/recaps', { token: author.token, body: { activityId: activity.id, media: [{ url: stored('r-off.jpg', await photo('#7a7')), kind: 'IMAGE' }] } });
+    assert.equal(res.status, 422, JSON.stringify(res.body));
+    assert.equal(res.body.error.code, 'photo_unchecked');
+    assert.match(res.body.error.message, /couldn.t check one of these photos.*Try again/);
     assert.equal(await prisma.activityRecap.count({ where: { activityId: activity.id } }), 0);
   });
 

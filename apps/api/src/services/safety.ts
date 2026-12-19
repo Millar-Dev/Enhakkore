@@ -15,8 +15,9 @@ import { env } from '../env';
  * sites. Photos are checked by an AI image classifier (Claude) before anyone
  * sees them. Anything caught is never delivered; the chat shows a warning ⚠️,
  * the sender is warned, and three strikes in 30 days remove them from that
- * chat and alert the team. Without an Anthropic key photos cannot be checked
- * automatically and rely on member reports (said in the admin panel).
+ * chat and alert the team. Without an Anthropic key photos cannot be checked,
+ * so they are not delivered (the sender is asked to try again; the admin panel
+ * says checking is off).
  */
 
 const ADULT_SITES = /\b(pornhub|xvideos|xnxx|xhamster|redtube|youporn|brazzers|onlyfans|chaturbate|stripchat|spankbang|eporner|porntrex|rule34|fansly|livejasmin|bongacams)\b/i;
@@ -246,9 +247,7 @@ async function checkOne(url: string, ownHost: string | undefined, check: Classif
 export type PhotoCheck =
   | { verdict: 'sexual' }
   | { verdict: 'clean' }
-  | { verdict: 'unchecked'; reason: string }
-  /** No classifier configured: photos rely on member reports (said in the admin panel). */
-  | { verdict: 'off' };
+  | { verdict: 'unchecked'; reason: string };
 
 /**
  * Checks every photo in a message or recap. `ownHost` is this request's host,
@@ -257,12 +256,16 @@ export type PhotoCheck =
  * - 'sexual': at least one photo is sexual.
  * - 'clean': every photo was read whole and the classifier said NO to each.
  * - 'unchecked': at least one photo could not be checked (missing, empty,
- *   cut off, too large, animated, not a still picture, or no answer). Never
- *   delivered as if clean.
- * - 'off': photo checking is not configured.
+ *   cut off, too large, animated, not a still picture, no answer, or photo
+ *   checking is not set up at all). Never delivered as if clean.
  */
 export async function checkPhotos(urls: string[], ownHost?: string): Promise<PhotoCheck> {
-  if (!imageCheckAvailable()) return { verdict: 'off' };
+  if (!urls.length) return { verdict: 'clean' };
+  if (!imageCheckAvailable()) {
+    // No classifier configured: nothing can be checked, so nothing is delivered as if clean.
+    console.warn('[photo-check] photo not delivered, could not be checked: photo checking is not set up');
+    return { verdict: 'unchecked', reason: 'photo checking is not set up' };
+  }
   if (urls.length > PHOTO_MAX_COUNT) return { verdict: 'unchecked', reason: 'too many photos' };
   const check = classifier ?? claudeClassifier;
   let unchecked: string | null = null;
