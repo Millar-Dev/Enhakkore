@@ -181,13 +181,26 @@ export function parse<T>(value: string, fallback: T): T {
   }
 }
 
-async function alreadyDecided(holdId: string): Promise<ApiError> {
+/**
+ * The "already decided" answer. Moderators see who decided; the author never
+ * does (the moderator's identity stays internal, as in the author's own list).
+ */
+async function alreadyDecided(holdId: string, forAuthor = false): Promise<ApiError> {
   const hold = await prisma.moderationHold.findUnique({ where: { id: holdId } });
   if (!hold) return ApiError.notFound('That held post no longer exists.');
-  const who = hold.decidedById ? (await prisma.user.findUnique({ where: { id: hold.decidedById }, select: { name: true } }))?.name : null;
+  const who = hold.decidedById && !forAuthor ? (await prisma.user.findUnique({ where: { id: hold.decidedById }, select: { name: true } }))?.name : null;
   const what = hold.status === 'APPROVED' ? 'approved' : hold.status === 'REJECTED' ? 'rejected' : 'withdrawn by its author';
   return ApiError.conflict(`This post was already ${what}${who && hold.status !== 'WITHDRAWN' ? ` by ${who}` : ''}.`, 'already_decided');
 }
+
+/**
+ * Publishing a held post runs its normal side effects inside the approval
+ * transaction. For a community announcement that includes adding every member
+ * to the community chat, one row each, which can take longer than Prisma's
+ * 5-second default in a large community. A longer limit, for approvals only,
+ * so a big community's announcement can still be approved.
+ */
+export const APPROVE_TRANSACTION = { maxWait: 10_000, timeout: 60_000 } as const;
 
 /**
  * Approves a held post: it is created now, with its normal side effects. Two
@@ -228,7 +241,7 @@ export async function approveHold(req: Request, holdId: string, note?: string | 
         }),
       });
       return { publishedId: created.id, after: created.after };
-    })
+    }, APPROVE_TRANSACTION)
     .catch(async (error) => {
       if (error instanceof DecidedElsewhere) throw await alreadyDecided(hold.id);
       throw error;
@@ -305,7 +318,7 @@ export async function withdrawHold(req: Request, holdId: string): Promise<Modera
   const me = req.auth!.id;
   const hold = await prisma.moderationHold.findUnique({ where: { id: holdId } });
   if (!hold || hold.authorId !== me) throw ApiError.notFound('We could not find that post.');
-  if (hold.status !== 'PENDING') throw await alreadyDecided(holdId);
+  if (hold.status !== 'PENDING') throw await alreadyDecided(holdId, true);
   await prisma
     .$transaction(async (tx) => {
       const claimed = await tx.moderationHold.updateMany({ where: { id: hold.id, authorId: me, status: 'PENDING' }, data: { status: 'WITHDRAWN', decidedById: me, decidedAt: new Date() } });
@@ -322,7 +335,7 @@ export async function withdrawHold(req: Request, holdId: string): Promise<Modera
       });
     })
     .catch(async (error) => {
-      if (error instanceof DecidedElsewhere) throw await alreadyDecided(hold.id);
+      if (error instanceof DecidedElsewhere) throw await alreadyDecided(hold.id, true);
       throw error;
     });
   return prisma.moderationHold.findUniqueOrThrow({ where: { id: hold.id } });
