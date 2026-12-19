@@ -323,7 +323,7 @@ function Safety() {
   return (
     <Panel title="Safety filter">
       <p className="text-sm text-ink-soft">Sexual content is removed automatically from community and group chats before anyone sees it. The chat shows a ⚠️ notice, the sender is warned, and three warnings in 30 days remove them from that chat. Explicit words and adult-site links are always checked.</p>
-      {d && <p className={`mt-2 text-sm font-semibold ${d.imageCheck ? 'text-success' : 'text-danger'}`}>Photo checking: {d.imageCheck ? 'on (AI image check)' : 'off — needs ANTHROPIC_API_KEY on the API service; until then photos rely on member reports'}</p>}
+      {d && <p className={`mt-2 text-sm font-semibold ${d.imageCheck ? 'text-success' : 'text-danger'}`}>Photo checking: {d.imageCheck ? 'on (AI image check)' : 'off — needs ANTHROPIC_API_KEY on the API service; until then photos sent to community and group chats and to activity recaps are not delivered (members are asked to try again)'}</p>}
       {d === null ? <p className="mt-3 text-sm">Loading…</p> : d.items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing removed yet.</p> : (
         <ul className="mt-3 divide-y divide-line text-sm">{d.items.map((r) => <li key={r.id} className="py-2"><strong>{r.member}</strong> <span className="text-ink-muted">· {label[r.reason] ?? r.reason} · {r.chat ?? 'chat'} · {new Date(r.at).toLocaleString()}</span></li>)}</ul>
       )}

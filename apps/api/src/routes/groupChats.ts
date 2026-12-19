@@ -12,7 +12,7 @@ import { broadcastMessage, emitToUser, namedToViewer, removeFromConversation } f
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
-import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { checkPhotos, outsideLink, sexualText, strike, uploadedFile } from '../services/safety';
 import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -996,7 +996,13 @@ groupChatsRouter.post(
     const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { id: true, name: true, username: true, dateOfBirth: true } } } }) : null;
     if (input.replyToId && !replyRow) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
-    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments, req.get('host'))) === true ? 'SEXUAL_IMAGE' : null) : null);
+    // A photo that could not be checked whole (missing, cut off, too large, no answer) is not sent, and is no strike.
+    let caught = sexualText(input.body);
+    if (!caught && ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE')) {
+      const photos = await checkPhotos(input.attachments, req.get('host'));
+      if (photos.verdict === 'sexual') caught = 'SEXUAL_IMAGE';
+      else if (photos.verdict === 'unchecked') throw new ApiError(422, "We couldn't check this photo, so it wasn't sent. Try sending it again, or send a different photo.", 'photo_unchecked');
+    }
     if (caught) {
       // The notice names nobody; the sender stays on its record (and the strike) for moderation.
       const notice = await prisma.message.create({

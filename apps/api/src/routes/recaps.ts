@@ -6,7 +6,7 @@ import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { can, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
-import { sexualImages, sexualText, uploadedFile } from '../services/safety';
+import { checkPhotos, sexualText, uploadedFile } from '../services/safety';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -196,7 +196,10 @@ recapsRouter.post(
     if (input.media.some((m) => !uploadedFile(m.url, req.get('host')))) throw ApiError.badRequest('Upload photos and videos from your device.');
     if (sexualText(input.caption)) throw new ApiError(422, 'This caption is not allowed.', 'validation_error', { caption: 'This caption is not allowed.' });
     const images = input.media.filter((m) => m.kind === 'IMAGE').map((m) => m.url);
-    if (images.length && (await sexualImages(images, req.get('host'))) === true) throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
+    const photos = images.length ? await checkPhotos(images, req.get('host')) : null;
+    if (photos?.verdict === 'sexual') throw new ApiError(422, 'One of these photos is not allowed.', 'validation_error', { media: 'One of these photos is not allowed.' });
+    // Never published as if clean: a photo missing, cut off, too large or not answered for.
+    if (photos?.verdict === 'unchecked') throw new ApiError(422, "We couldn't check one of these photos, so the recap wasn't posted. Try again, or remove that photo.", 'photo_unchecked', { media: "We couldn't check one of these photos. Try again, or remove that photo." });
 
     const row = await prisma.activityRecap
       .create({ data: { activityId: input.activityId, userId: me, caption: input.caption, media: JSON.stringify(input.media), shareToCommunity: input.shareToCommunity, clientKey: input.clientKey ?? null }, include: INCLUDE })

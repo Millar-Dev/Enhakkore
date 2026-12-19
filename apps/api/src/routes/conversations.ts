@@ -11,7 +11,7 @@ import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
 import { type ViewerGroup, appearsTo, viewerGroup } from '../services/ageSafety';
-import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { checkPhotos, outsideLink, sexualText, strike, uploadedFile } from '../services/safety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
 import { ANONYMOUS_AUTHOR } from './groupChats';
@@ -405,7 +405,13 @@ conversationsRouter.post(
     // Sexual content is never delivered: the group gets a notice that names nobody, the sender a warning, and
     // three strikes in 30 days remove them from the group (services/safety.ts). Who it was stays in the
     // moderation history (the strike and the notice's own record), never in the chat.
-    const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
+    // A photo that could not be checked whole (missing, cut off, too large, no answer, no checker) is not sent, and is no strike.
+    let caught = sexualText(input.body);
+    if (!caught && ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE')) {
+      const photos = await checkPhotos(input.attachments, req.get('host'));
+      if (photos.verdict === 'sexual') caught = 'SEXUAL_IMAGE';
+      else if (photos.verdict === 'unchecked') throw new ApiError(422, "We couldn't check this photo, so it wasn't sent. Try sending it again, or send a different photo.", 'photo_unchecked');
+    }
     if (caught) {
       const notice = await prisma.message.create({
         data: { conversationId: conversation.id, userId: viewer.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed on Enhakkore.', moderatedAt: new Date(), moderationReason: caught },

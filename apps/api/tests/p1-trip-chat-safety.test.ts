@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import sharp from 'sharp';
+import { env } from '../src/env';
+import { setImageClassifier } from '../src/services/safety';
 import { ACCOUNTS, prisma } from './helpers';
 import { pushTestOutbox } from '../src/services/push';
 import { eventually, harness, settle, type Harness, type Member } from './p1-child-helpers';
@@ -60,7 +66,21 @@ before(async () => {
   for (const m of [kid, kid2, adult]) await seat(m);
   ownHost = new URL(h.api.base).host;
 });
-after(async () => h.close());
+after(async () => {
+  setImageClassifier(null);
+  fs.rmSync(path.join(env.storage.localDir, 'public', photoFolder), { recursive: true, force: true });
+  await h.close();
+});
+
+const photoFolder = `p1-trip-photo-${crypto.randomUUID()}`;
+/** A real photo written into public storage, as a stored upload, at its address on this API. */
+async function storedPhoto() {
+  const rel = `${photoFolder}/${crypto.randomUUID()}.jpg`;
+  const onDisk = path.join(env.storage.localDir, 'public', rel);
+  fs.mkdirSync(path.dirname(onDisk), { recursive: true });
+  fs.writeFileSync(onDisk, await sharp({ create: { width: 64, height: 64, channels: 3, background: '#3a7' } }).jpeg().toBuffer());
+  return `http://${ownHost}/uploads/${rel}`;
+}
 
 describe('A2-1 names follow the age rule', () => {
   test('REGRESSION (sec-final VULN trip group): an adult traveller sees an under-16 only as "Member" in the members list, messages, pinned items, documents and the inbox row', async () => {
@@ -199,8 +219,23 @@ describe('A2-1 posting safety', () => {
       const r = await post(kid.token, { kind: 'IMAGE', body: 'look', attachments: [url] });
       assert.equal(r.status, 400, `${url}: ${JSON.stringify(r.body)}`);
     }
-    const ok = await post(kid.token, { kind: 'IMAGE', body: 'our photo', attachments: [`http://${ownHost}/api/uploads/p1-photo.jpg`] });
+    // A stored photo is delivered once the photo check has looked at it (and found it clean)...
+    const photo = await storedPhoto();
+    setImageClassifier(async () => false);
+    const ok = await post(kid.token, { kind: 'IMAGE', body: 'our photo', attachments: [photo] });
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
+    // ...and is not delivered when it cannot be checked (photo checking not set up): the sender is asked to retry.
+    setImageClassifier(null);
+    const savedKey = process.env.ANTHROPIC_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    try {
+      const unchecked = await post(kid.token, { kind: 'IMAGE', body: 'unchecked photo', attachments: [await storedPhoto()] });
+      assert.equal(unchecked.status, 422, JSON.stringify(unchecked.body));
+      assert.equal(unchecked.body.error?.code, 'photo_unchecked');
+      assert.equal(await prisma.message.count({ where: { conversationId, body: 'unchecked photo' } }), 0, 'never stored');
+    } finally {
+      if (savedKey !== undefined) process.env.ANTHROPIC_API_KEY = savedKey;
+    }
     const stored = await prisma.message.count({ where: { conversationId, attachments: { contains: 'javascript:' } } });
     assert.equal(stored, 0);
   });
