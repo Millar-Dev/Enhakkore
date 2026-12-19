@@ -64,8 +64,15 @@ export default function PaymentsPage() {
       body = { ...body, note };
     }
     try {
-      await api.post(`/cc/receipts/${row.id}/decision`, body);
-      setMessage(`${row.reference}: ${action === 'approve' ? 'approved and recorded' : action === 'reject' ? 'rejected' : 'marked under verification'}. The traveller has been notified.`);
+      const saved = await api.post<{ unfinished?: string[] }>(`/cc/receipts/${row.id}/decision`, body);
+      // The decision is saved; the server names any follow-up step that did not finish.
+      const unfinished = saved?.unfinished ?? [];
+      const parts = [`${row.reference}: ${action === 'approve' ? 'approved and recorded' : action === 'reject' ? 'rejected' : 'marked under verification'}.`];
+      if (unfinished.includes('confirm_place')) parts.push('The payment is saved, but the place was not confirmed automatically: confirm it under Applications.');
+      if (unfinished.includes('check_place')) parts.push('The payment is saved. Check the application under Applications and confirm the place if the deposit is covered.');
+      if (unfinished.includes('booking_closed')) parts.push('The payment is saved, but the booking was closed while this was being saved: check it under Applications.');
+      if (action !== 'verify') parts.push(unfinished.includes('notify_traveller') ? 'The traveller could not be notified: please tell them directly.' : 'The traveller has been notified.');
+      setMessage(parts.join(' '));
       await reload();
     } catch (caught) {
       setMessage(caught instanceof ApiError ? caught.message : 'That did not work.');
