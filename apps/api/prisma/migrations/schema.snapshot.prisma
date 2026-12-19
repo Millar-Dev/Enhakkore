@@ -3885,3 +3885,64 @@ model VotingAudit {
 
   @@index([campaignId, createdAt])
 }
+
+/// Content Moderation Control Centre — the flagged-word library, managed by
+/// administrators from the dashboard. Words are never hard-coded: the matcher
+/// (services/wordFilter.ts) folds `term` the same way it folds posts, and
+/// `normalized` is that folded form, used to stop the same word being entered
+/// twice in one category ("Idiot", "IDIOT" and "1d1ot" are one entry).
+model ModerationTerm {
+  id          String   @id @default(cuid())
+  /// As the administrator typed it.
+  term        String
+  normalized  String
+  /// PROFANITY | INSULTS | HATE | THREATS | SEXUAL_HARASSMENT | OTHER
+  category    String
+  /// EN | SW | BOTH
+  language    String   @default("BOTH")
+  /// WORD | PHRASE | CONTAINS
+  matchType   String   @default("WORD")
+  enabled     Boolean  @default(true)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([normalized, category])
+  @@index([enabled, category])
+}
+
+/// A community or general post held because it contained a listed word. The
+/// post is NOT created in its own table until a moderator approves it, so a
+/// held or rejected post cannot appear anywhere public. Rows are never deleted
+/// by the system. No foreign keys on purpose: the record must outlive whatever
+/// it points at (a deleted community, a closed account) for the audit trail.
+model ModerationHold {
+  id          String    @id @default(cuid())
+  /// ANNOUNCEMENT | RECAP | RECAP_COMMENT | TRIP_REVIEW | GROUP_RESOURCE
+  surface     String
+  /// The community, activity, recap or trip the post belongs to.
+  contextId   String
+  authorId    String
+  /// JSON: exactly what the author submitted.
+  payload     String
+  /// JSON: [{ termId, term, category }] — one entry per matched word.
+  matches     String
+  /// PENDING | APPROVED | REJECTED | WITHDRAWN
+  status      String    @default("PENDING")
+  /// Stops a double tap creating two holds.
+  clientKey   String?
+  /// Id of the real post once approved.
+  publishedId String?
+  decidedById String?
+  decidedAt   DateTime?
+  reason      String?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([authorId, clientKey])
+  @@index([status, createdAt])
+  @@index([authorId, status])
+  @@index([surface, status])
+}
