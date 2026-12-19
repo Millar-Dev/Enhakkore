@@ -177,6 +177,8 @@ coreRouter.get(
     let income: { currency: string; amount: number }[] | null = null;
     let expenses: { currency: string; amount: number }[] | null = null;
     let donations: { currency: string; amount: number }[] | null = null;
+    let incomeAwaitingCheck: { currency: string; amount: number }[] | null = null;
+    let awaitingCheckCount = 0;
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     if (can(req, 'finance.view')) {
       const grouped = await prisma.financeTransaction.groupBy({
@@ -186,6 +188,14 @@ coreRouter.get(
       });
       income = grouped.filter((row) => row.type === 'INCOME').map((row) => ({ currency: row.currency, amount: row._sum.amount ?? 0 }));
       expenses = grouped.filter((row) => row.type !== 'INCOME').map((row) => ({ currency: row.currency, amount: row._sum.amount ?? 0 }));
+      // Recorded booking and ticket payments waiting for a second person's check (P-2): shown apart.
+      const waiting = await prisma.financeTransaction.groupBy({
+        by: ['currency'],
+        where: { status: 'PENDING', type: 'INCOME', date: { gte: monthStart } },
+        _sum: { amount: true },
+      });
+      incomeAwaitingCheck = waiting.map((row) => ({ currency: row.currency, amount: row._sum.amount ?? 0 }));
+      awaitingCheckCount = await prisma.financeTransaction.count({ where: { status: 'PENDING', OR: [{ bookingId: { not: null } }, { registrationId: { not: null } }] } });
     }
     if (can(req, 'donations.view')) {
       const grouped = await prisma.donation.groupBy({
@@ -227,6 +237,13 @@ coreRouter.get(
     if (tripsAwaitingVerification > 0 && can(req, 'trips.view')) {
       alerts.push({ tone: 'info', message: `${tripsAwaitingVerification} upcoming trip${tripsAwaitingVerification === 1 ? ' is' : 's are'} waiting for your final check before publishing.`, href: '/admin/r/trips?status=DRAFT' });
     }
+    if (awaitingCheckCount > 0 && can(req, 'finance.publish')) {
+      alerts.push({
+        tone: 'info',
+        message: `${awaitingCheckCount} recorded payment${awaitingCheckCount === 1 ? ' is' : 's are'} awaiting a second check in Finance. Verify the ones someone else recorded.`,
+        href: '/admin/finance?status=PENDING',
+      });
+    }
     if (failedLogins && failedLogins >= 10) {
       alerts.push({ tone: 'warning', message: `${failedLogins} failed sign-in attempts in the last 24 hours.`, href: '/admin/security' });
     }
@@ -259,7 +276,7 @@ coreRouter.get(
         tripsAwaitingVerification,
         pendingApprovals: pendingActivities + pendingCommunities + pendingStories + pendingReviews,
       },
-      money: { monthStart: monthStart.toISOString(), income, expenses, donations },
+      money: { monthStart: monthStart.toISOString(), income, expenses, donations, incomeAwaitingCheck },
       visitors: process.env.ANALYTICS_DASHBOARD_URL ? { dashboardUrl: process.env.ANALYTICS_DASHBOARD_URL } : null,
       recent,
       alerts,

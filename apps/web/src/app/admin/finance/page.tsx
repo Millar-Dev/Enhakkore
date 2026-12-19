@@ -18,16 +18,24 @@ import { Select } from '@/components/ui/Select';
 export default function FinancePage() {
   const { user } = useSession();
   const addParam = useQueryParam('add');
+  const statusParam = useQueryParam('status');
   const [tab, setTab] = useState<'reports' | 'transactions'>('reports');
   const [year, setYear] = useState(new Date().getUTCFullYear());
   const [adding, setAdding] = useState<string | null>(null);
-  const [filters, setFilters] = useState({ type: '', division: '', currency: '', q: '', from: '', to: '' });
+  const [filters, setFilters] = useState({ type: '', division: '', currency: '', q: '', from: '', to: '', status: '' });
   useEffect(() => {
     if (addParam) {
       setAdding(addParam);
       setTab('transactions');
     }
   }, [addParam]);
+  // Opened from "awaiting a second check" on the dashboard.
+  useEffect(() => {
+    if (statusParam === 'PENDING' || statusParam === 'VERIFIED') {
+      setFilters((current) => ({ ...current, status: statusParam }));
+      setTab('transactions');
+    }
+  }, [statusParam]);
   const reports = useApi<any>(`/cc/finance/reports?year=${year}`);
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
   const list = useApi<{ items: any[]; total: number; totals: any[] }>(`/cc/finance/transactions?pageSize=200&${query}`);
@@ -72,7 +80,7 @@ export default function FinancePage() {
           {!r ? <p className="text-ink-muted">Loading…</p> : (
             <>
               <div className="grid gap-3 md:grid-cols-4">
-                {[['Total income', r.totals.income, 'text-safari-700'], ['Total expenses', r.totals.expenses, 'text-danger'], ['Refunds', r.totals.refunds, 'text-warning'], ['Net profit', r.totals.net, 'text-acacia-700']].map(([label, value, tone]: any) => (
+                {[['Verified income', r.totals.income, 'text-safari-700'], ['Verified expenses', r.totals.expenses, 'text-danger'], ['Verified refunds', r.totals.refunds, 'text-warning'], ['Net profit (verified)', r.totals.net, 'text-acacia-700']].map(([label, value, tone]: any) => (
                   <div key={label} className="rounded-2xl border border-line bg-white p-4"><p className="text-xs text-ink-muted">{label}</p><p className={`mt-1 text-lg font-bold ${tone}`}>{sums(value)}</p></div>
                 ))}
               </div>
@@ -104,7 +112,21 @@ export default function FinancePage() {
               <Panel title={`Outstanding payments · ${sums(r.outstanding.total)}`}>
                 <ul className="grid gap-1 text-sm">{r.outstanding.items.map((row: any) => <li key={row.reference} className="flex justify-between gap-2 rounded-lg bg-[#fbf9f5] px-3 py-2"><span>{row.kind}: {row.who} — {row.what} <span className="font-mono text-xs">{row.reference}</span></span><strong>{formatMoney({ amount: row.amount, currency: row.currency })}</strong></li>)}{r.outstanding.items.length === 0 && <li className="text-ink-muted">Nothing outstanding.</li>}</ul>
               </Panel>
-              {r.pending.length > 0 && <p className="text-xs text-ink-muted">Not yet verified (not in the totals above): {r.pending.map((row: any) => `${row.type.toLowerCase()} ${formatMoney({ amount: row.amount, currency: row.currency })}`).join(' · ')}</p>}
+              {r.awaitingCheck && r.awaitingCheck.count > 0 && (
+                <button
+                  type="button"
+                  onClick={() => { setFilters({ ...filters, status: 'PENDING' }); setTab('transactions'); }}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4 text-left"
+                >
+                  <span>
+                    <span className="block text-xs font-bold uppercase tracking-wider text-warning">Awaiting second check · {r.awaitingCheck.count} line{r.awaitingCheck.count === 1 ? '' : 's'}</span>
+                    <span className="mt-1 block text-sm text-ink-soft">Income {sums(r.awaitingCheck.income)}{Object.keys(r.awaitingCheck.refunds).length ? ` · refunds ${sums(r.awaitingCheck.refunds)}` : ''}{Object.keys(r.awaitingCheck.expenses).length ? ` · expenses ${sums(r.awaitingCheck.expenses)}` : ''}</span>
+                    <span className="mt-1 block text-xs text-ink-muted">Recorded, but not in the verified totals above until someone other than the recorder checks them.</span>
+                  </span>
+                  <span className="text-sm font-semibold text-acacia-700">Review →</span>
+                </button>
+              )}
+              {r.pending.length > 0 && <p className="text-xs text-ink-muted">All lines not yet verified (any date, not in the totals above): {r.pending.map((row: any) => `${row.type.toLowerCase()} ${formatMoney({ amount: row.amount, currency: row.currency })}`).join(' · ')}</p>}
             </>
           )}
         </div>
@@ -117,6 +139,11 @@ export default function FinancePage() {
               <TransactionForm defaults={{ type: adding }} onDone={() => { setAdding(null); void list.reload(); void reports.reload(); }} onCancel={() => setAdding(null)} />
             </Panel>
           )}
+          <div className="no-scrollbar -mx-3 flex gap-2 overflow-x-auto px-3">
+            {([['', 'All'], ['PENDING', 'Awaiting second check'], ['VERIFIED', 'Verified']] as const).map(([value, label]) => (
+              <button key={value} type="button" className={`chip ${filters.status === value ? 'chip-active' : ''}`} onClick={() => setFilters({ ...filters, status: value })}>{label}</button>
+            ))}
+          </div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Select className="field" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option><option value="REFUND">Refund</option></Select>
             <Select className="field" value={filters.division} onChange={(event) => setFilters({ ...filters, division: event.target.value })}><option value="">All divisions</option>{Object.entries(DIVISION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
@@ -125,7 +152,14 @@ export default function FinancePage() {
             <input className="field" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
             <input className="field" placeholder="Search" value={filters.q} onChange={(event) => setFilters({ ...filters, q: event.target.value })} />
           </div>
-          {list.data && list.data.totals.length > 0 && <p className="text-xs text-ink-muted">Shown: {list.data.totals.map((row: any) => `${row.type.toLowerCase()} ${formatMoney({ amount: row.amount, currency: row.currency })}`).join(' · ')}</p>}
+          {list.data && list.data.totals.length > 0 && (
+            <div className="grid gap-1 text-xs text-ink-muted">
+              {[['VERIFIED', 'Verified'], ['PENDING', 'Awaiting second check']].map(([key, label]) => {
+                const rows = list.data!.totals.filter((row: any) => row.status === key);
+                return rows.length ? <p key={key}><span className="font-semibold text-ink-soft">{label}:</span> {rows.map((row: any) => `${row.type.toLowerCase()} ${formatMoney({ amount: row.amount, currency: row.currency })}`).join(' · ')}</p> : null;
+              })}
+            </div>
+          )}
           <Panel className="!p-0">
             {!list.data ? <p className="p-5 text-sm text-ink-muted">Loading…</p> : list.data.items.length === 0 ? <p className="p-5 text-sm text-ink-muted">No transactions match.</p> : (
               <ul className="divide-y divide-line">
@@ -139,7 +173,7 @@ export default function FinancePage() {
                     </div>
                     <div className="text-right">
                       <p className={`font-bold ${row.type === 'INCOME' ? 'text-safari-700' : 'text-danger'}`}>{row.type === 'INCOME' ? '+' : '−'} {formatMoney({ amount: row.amount, currency: row.currency })}</p>
-                      <StatusPill status={row.status} />
+                      {row.status === 'PENDING' ? <span className="inline-flex rounded-full bg-warning/10 px-2.5 py-1 text-xs font-bold text-warning">Awaiting second check</span> : <StatusPill status={row.status} />}
                       {row.status === 'PENDING' && can(user, 'finance.publish') && row.createdById !== user?.id && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-2" onClick={async () => { try { await api.patch(`/cc/finance/transactions/${row.id}`, { status: 'VERIFIED' }); } catch (caught) { void tell(caught instanceof ApiError ? caught.message : 'Could not verify.'); } await Promise.all([list.reload(), reports.reload()]); }}>Verify</button>}
                       {row.status === 'PENDING' && row.createdById === user?.id && <span className="ml-2 text-xs text-[#888]">Recorded by you — another person verifies it</span>}
                       {row.status !== 'CANCELLED' && can(user, 'finance.delete') && !row.bookingId && !row.registrationId && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-white px-3 text-xs font-semibold text-danger hover:bg-danger-soft ml-2" onClick={() => cancel(row.id)}>Cancel</button>}

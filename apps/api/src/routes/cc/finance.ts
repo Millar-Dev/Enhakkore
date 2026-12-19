@@ -114,6 +114,57 @@ function makerChecker(message: string) {
   return new ApiError(403, message, 'maker_checker');
 }
 
+/** Who recorded a line and who checked it, with both times — what the audit trail keeps for every verification. */
+function makerChecked(row: { createdById: string | null; createdAt: Date; verifiedById: string | null; verifiedAt: Date | null }) {
+  return { makerId: row.createdById, makerAt: row.createdAt.toISOString(), checkerId: row.verifiedById, checkerAt: row.verifiedAt?.toISOString() ?? null };
+}
+
+/**
+ * The second check on a line written by a booking or ticket payment (P-2).
+ * Booking money is confirmed at once by the person who recorded it; the
+ * ledger line stays PENDING until someone else with finance.publish verifies
+ * it here. Refused for the maker, for money on the checker's own booking or
+ * registration, and for any move other than PENDING → VERIFIED (a mistake is
+ * corrected by a refund on the booking, never by editing the books). The move
+ * is conditional, so two checkers at once verify it once.
+ */
+async function verifyPaymentLine(
+  req: Parameters<typeof assertPermission>[0],
+  before: { id: string; status: string; type: string; amount: number; currency: string; createdById: string | null; bookingId: string | null; registrationId: string | null },
+  status: string,
+  notes: { notes?: string | null; receiptUrl?: string | null },
+) {
+  if (status !== 'VERIFIED') {
+    throw ApiError.unprocessable('This line came from a recorded booking or ticket payment. It can only be verified; to correct it, refund on the booking.', 'verified_locked');
+  }
+  if (before.status !== 'PENDING') {
+    throw new ApiError(409, before.status === 'VERIFIED' ? 'This line has already been verified.' : 'This line is cancelled.', 'already_verified');
+  }
+  assertPermission(req, 'finance.publish');
+  if (before.createdById === req.auth!.id) throw makerChecker('You recorded this payment, so someone else has to verify it.');
+  const owner = before.bookingId
+    ? (await prisma.booking.findUnique({ where: { id: before.bookingId }, select: { userId: true } }))?.userId
+    : (await prisma.eventRegistration.findUnique({ where: { id: before.registrationId! }, select: { userId: true } }))?.userId;
+  assertNotOwnMoney(req, owner, 'This payment is on your own booking, so someone else has to verify it.');
+  const now = new Date();
+  const moved = await prisma.financeTransaction.updateMany({
+    where: { id: before.id, status: 'PENDING' },
+    data: { ...notes, status: 'VERIFIED', verifiedById: req.auth!.id, verifiedAt: now },
+  });
+  if (moved.count === 0) throw new ApiError(409, 'Someone has just verified this line. Refresh to see it.', 'already_verified');
+  const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
+  await audit(req, {
+    action: 'finance',
+    entityType: 'transactions',
+    entityId: row.id,
+    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)`,
+    before: { status: before.status },
+    after: { status: row.status, ...makerChecked(row) },
+    sensitive: true,
+  });
+  return row;
+}
+
 financeRouter.get(
   '/transactions',
   route(async (req, res) => {
@@ -123,9 +174,14 @@ financeRouter.get(
     const [items, total, sums] = await Promise.all([
       prisma.financeTransaction.findMany({ where, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip: page.skip, take: page.take }),
       prisma.financeTransaction.count({ where }),
-      prisma.financeTransaction.groupBy({ by: ['type', 'currency'], where, _sum: { amount: true } }),
+      prisma.financeTransaction.groupBy({ by: ['type', 'currency', 'status'], where, _sum: { amount: true } }),
     ]);
-    res.json({ ...paginated(items, total, page), totals: sums.map((row) => ({ type: row.type, currency: row.currency, amount: row._sum.amount ?? 0 })) });
+    // Totals are split by status: verified money and money awaiting its second
+    // check are never added together (P-2).
+    res.json({
+      ...paginated(items.map((row) => ({ ...row, awaitingSecondCheck: row.status === 'PENDING' })), total, page),
+      totals: sums.map((row) => ({ type: row.type, currency: row.currency, status: row.status, amount: row._sum.amount ?? 0 })),
+    });
   }),
 );
 
@@ -209,9 +265,19 @@ financeRouter.patch(
     if (before.bookingId || before.registrationId) {
       // Lines written by a recorded booking payment are changed by refunding
       // on the booking, so the booking's paid total never disagrees with the books.
-      const allowed = z.object({ notes: z.string().max(3000).optional().nullable(), receiptUrl: z.string().max(2000).optional().nullable() }).parse(req.body);
-      const row = await prisma.financeTransaction.update({ where: { id: before.id }, data: allowed });
-      return res.json(row);
+      // Their figures are locked; the only status move is the second person's check.
+      const allowed = z
+        .object({ notes: z.string().max(3000).optional().nullable(), receiptUrl: z.string().max(2000).optional().nullable(), status: z.enum(['PENDING', 'VERIFIED', 'CANCELLED']).optional() })
+        .parse(req.body);
+      if (transactionFiguresChange(transactionSchema.partial().parse(req.body), before)) {
+        throw ApiError.unprocessable('This line came from a recorded booking or ticket payment, so its amount and details are locked. To correct it, refund on the booking.', 'verified_locked');
+      }
+      const { status, ...notes } = allowed;
+      if (status === undefined || (status === before.status && status !== 'VERIFIED')) {
+        const row = await prisma.financeTransaction.update({ where: { id: before.id }, data: notes });
+        return res.json(row);
+      }
+      return res.json(await verifyPaymentLine(req, before, status, notes));
     }
     const input = transactionSchema.partial().parse(req.body);
     const type = input.type ?? before.type;
@@ -248,7 +314,18 @@ financeRouter.patch(
     }
     const row = await prisma.financeTransaction.update({ where: { id: before.id }, data });
     const diff = changedFields(before, row);
-    await audit(req, { action: 'finance', entityType: 'transactions', entityId: row.id, summary: `Edited ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}`, before: diff.before, after: diff.after, sensitive: true });
+    const verified = input.status === 'VERIFIED' && before.status !== 'VERIFIED';
+    await audit(req, {
+      action: 'finance',
+      entityType: 'transactions',
+      entityId: row.id,
+      summary: verified
+        ? `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} (second check)`
+        : `Edited ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}`,
+      before: diff.before,
+      after: verified ? { ...diff.after, ...makerChecked(row) } : diff.after,
+      sensitive: true,
+    });
     res.json(row);
   }),
 );
@@ -346,6 +423,18 @@ financeRouter.get(
       }),
       prisma.financeTransaction.groupBy({ by: ['type', 'currency'], where: { status: 'PENDING' }, _sum: { amount: true } }),
     ]);
+    // Recorded in this period but still waiting for a second person's check:
+    // shown beside the verified totals, never inside them.
+    const waiting = await prisma.financeTransaction.findMany({
+      where: { status: 'PENDING', date: { gte: new Date(`${from}T00:00:00Z`), lte: new Date(`${to}T23:59:59Z`) } },
+      select: { type: true, currency: true, amount: true },
+    });
+    const awaitingCheck = {
+      income: byCurrency(waiting.filter((line) => line.type === 'INCOME')),
+      refunds: byCurrency(waiting.filter((line) => line.type === 'REFUND')),
+      expenses: byCurrency(waiting.filter((line) => line.type === 'EXPENSE')),
+      count: waiting.length,
+    };
     const outstandingItems = [
       ...openBookings
         .filter((row) => row.totalAmount > row.amountPaid)
@@ -365,6 +454,7 @@ financeRouter.get(
       events: Object.entries(events).map(([id, entry]) => ({ id, ...entry, net: net(entry) })),
       outstanding: { total: byCurrency(outstandingItems), items: outstandingItems },
       pending: pendingLines.map((row) => ({ type: row.type, currency: row.currency, amount: row._sum.amount ?? 0 })),
+      awaitingCheck,
       cashFlow: Object.entries(monthly).map(([month, entry]) => ({ month, in: entry.income, out: Object.fromEntries(Object.keys({ ...entry.expenses, ...entry.refunds }).map((c) => [c, (entry.expenses[c] ?? 0) + (entry.refunds[c] ?? 0)])) })),
     });
   }),

@@ -1,4 +1,5 @@
 import { departureStatus, type PaymentMethod } from '@enhakkore/shared';
+import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { ApiError } from '../lib/http';
 import { bookingReference } from '../lib/ids';
@@ -292,6 +293,51 @@ export async function confirmBooking(bookingId: string, impactProjectId: string 
 const RELEASED = ['CANCELLED', 'REFUNDED', 'DECLINED', 'COMPLETED'];
 
 /**
+ * Booking states whose travellers count towards a departure's `seatsBooked`.
+ * A COMPLETED trip keeps its seats (the departure happened); it is only
+ * "released" in the sense that cancelling it again does nothing.
+ */
+export const SEAT_HOLDING_STATUSES = ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'];
+
+/**
+ * Gives `seats` back to a departure, inside the caller's transaction (the same
+ * one that moved the booking out of its live state).
+ *
+ * Never a read-then-write of the counter: a seat claim committed between such
+ * a read and its write would be overwritten on PostgreSQL, and the departure
+ * could then be oversold (P-4). Instead:
+ *  1. one guarded, atomic decrement (`seatsBooked >= seats`), which also takes
+ *     the departure's row lock until the transaction ends;
+ *  2. if the guard fails, the counter is already lower than the seats being
+ *     returned (damaged earlier), so it is set to the true number of seats
+ *     held by live bookings — never negative. The row is locked first, so a
+ *     claim that is mid-flight either committed before the recount (and is
+ *     counted) or applies its increment after it (and is not lost);
+ *  3. the row is re-read under that lock and its OPEN/ALMOST_FULL/FULL badge
+ *     recomputed. A CLOSED or DEPARTED departure stays as it is.
+ */
+export async function returnSeats(tx: Prisma.TransactionClient, tripDateId: string, seats: number) {
+  const freed = await tx.tripDate.updateMany({
+    where: { id: tripDateId, seatsBooked: { gte: seats } },
+    data: { seatsBooked: { decrement: seats } },
+  });
+  if (freed.count === 0) {
+    // Lock the row (a no-op write) before counting, then repair from the bookings.
+    await tx.tripDate.updateMany({ where: { id: tripDateId }, data: { seatsBooked: { increment: 0 } } });
+    const held = await tx.booking.aggregate({
+      where: { tripDateId, status: { in: SEAT_HOLDING_STATUSES } },
+      _sum: { travellers: true },
+    });
+    await tx.tripDate.update({ where: { id: tripDateId }, data: { seatsBooked: Math.max(0, held._sum.travellers ?? 0) } });
+  }
+  const fresh = await tx.tripDate.findUniqueOrThrow({ where: { id: tripDateId } });
+  if (fresh.status === 'CLOSED' || fresh.status === 'DEPARTED') return fresh;
+  const status = departureStatus(fresh.seatsBooked, fresh.capacity);
+  if (status === fresh.status) return fresh;
+  return tx.tripDate.update({ where: { id: tripDateId }, data: { status } });
+}
+
+/**
  * Cancels a booking and returns its seats to the departure.
  *
  * The status change is conditional, so two cancellations racing each other
@@ -321,22 +367,15 @@ export async function releaseBooking(
     });
     if (moved.count === 0) return false;
 
-    const departure = await tx.tripDate.findUniqueOrThrow({ where: { id: booking.tripDateId }, include: { conversation: true } });
-    const seatsBooked = Math.max(0, departure.seatsBooked - booking.travellers);
-    await tx.tripDate.update({
-      where: { id: departure.id },
-      data: {
-        seatsBooked,
-        status: departure.status === 'CLOSED' || departure.status === 'DEPARTED' ? departure.status : departureStatus(seatsBooked, departure.capacity),
-      },
-    });
+    await returnSeats(tx, booking.tripDateId, booking.travellers);
+    const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
 
     await tx.platformCommission.updateMany({ where: { bookingId }, data: { status: 'REVERSED' } });
 
     // Access to the private group ends with the booking.
-    if (departure.conversation) {
+    if (conversation) {
       await tx.conversationMember.deleteMany({
-        where: { conversationId: departure.conversation.id, userId: booking.userId },
+        where: { conversationId: conversation.id, userId: booking.userId },
       });
     }
     return true;

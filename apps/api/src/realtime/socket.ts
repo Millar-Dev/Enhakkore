@@ -23,7 +23,7 @@ export const MAX_SOCKETS_PER_USER = 20;
 /** Per-socket session re-check, keyed by socket id. Kept off socket.data so the token never leaves this process. */
 const sessionChecks = new Map<string, () => Promise<void>>();
 /** Per-socket live viewer (permissions as of now), keyed by socket id, for the access checks on conversation:join. */
-const viewers = new Map<string, () => Promise<AuthUser | null>>();
+const liveViewers = new Map<string, () => Promise<AuthUser | null>>();
 
 /**
  * Realtime layer for trip group chat.
@@ -124,12 +124,12 @@ function armSessionCheck(socket: Socket, token: string) {
     timer.unref();
   };
   sessionChecks.set(socket.id, check);
-  viewers.set(socket.id, () => resolveUser(token));
+  liveViewers.set(socket.id, () => resolveUser(token));
   schedule();
   socket.on('disconnect', () => {
     if (timer) clearTimeout(timer);
     sessionChecks.delete(socket.id);
-    viewers.delete(socket.id);
+    liveViewers.delete(socket.id);
   });
 }
 
@@ -170,6 +170,12 @@ function onConnection(socket: Socket) {
       const otherId = conversation.members.find((m) => m.userId !== userId)?.userId;
       if (otherId) directPeer.set(room(conversationId), otherId);
     }
+    // A Match Finder chat is a private 1:1 chat too: its typing signal re-checks the age rule (and blocks) live.
+    if (conversation.subjectType === 'GAME_MATCH' && conversation.subjectId) {
+      const match = await prisma.gameMatch.findUnique({ where: { id: conversation.subjectId }, select: { kind: true, homeUserId: true, awayUserId: true } });
+      const otherId = match?.kind === 'PLAYER' ? (match.homeUserId === userId ? match.awayUserId : match.homeUserId) : null;
+      if (otherId) directPeer.set(room(conversationId), otherId);
+    }
     if (socket.disconnected) return;
     socket.join(room(conversationId));
     socket.emit('conversation:joined', { conversationId });
@@ -202,19 +208,56 @@ function onConnection(socket: Socket) {
       return;
     }
     const peer = directPeer.get(name);
+    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, tripDateId: true, subjectType: true, subjectId: true } });
+    // Match Finder, guild match and gaming invitation chats: the typist's own place is re-checked live
+    // (age rule, roster, match still open, staff permission), and only people who still have access hear it.
+    const checked = !!conversation && isLiveChecked(conversation.subjectType);
+    if (checked && !peer && !(await stillHasPlace(socket, conversationId, conversation!))) {
+      socket.leave(name);
+      ack?.({ ok: false, error: 'not_member' });
+      return;
+    }
+    const relay = async (except: string[]) => {
+      const payload = { conversationId, userId };
+      if (conversation?.tripDateId) {
+        // Trip groups: the typist's id goes only to viewers who may see them by name (age rule, hidden
+        // profiles: routes/conversations tripShows); everyone else hears that "a member" is typing.
+        const others = (await io!.in(name).fetchSockets()).filter((other) => other.id !== socket.id && !except.includes(userRoom(other.data.userId as string)));
+        const resolved = await Promise.all(others.map(async (other) => (await liveViewers.get(other.id)?.().catch(() => null)) ?? null));
+        const { tripNamedViewers } = await import('../routes/conversations');
+        const named = await tripNamedViewers(conversationId, userId, resolved.filter((v): v is AuthUser => !!v));
+        others.forEach((other, index) => {
+          const viewer = resolved[index];
+          other.emit('conversation:typing', viewer && named.has(viewer.id) ? payload : { conversationId, userId: '', anonymous: true });
+        });
+        return;
+      }
+      if (!checked) {
+        (except.length ? socket.to(name).except(except) : socket.to(name)).emit('conversation:typing', payload);
+        return;
+      }
+      for (const other of await roomSocketsWithAccess(conversationId)) {
+        if (other.id !== socket.id && !except.includes(userRoom(other.data.userId as string))) other.emit('conversation:typing', payload);
+      }
+    };
     if (peer) {
       // A corrected date of birth or a new block takes effect at once.
       if (!(await mayPrivatelyInteract(userId, peer))) {
         ack?.({ ok: false, error: 'not_allowed' });
         return;
       }
+      // The match may have been closed, or the seat lost, since this socket joined.
+      if (checked && !(await stillHasPlace(socket, conversationId, conversation!))) {
+        socket.leave(name);
+        ack?.({ ok: false, error: 'not_member' });
+        return;
+      }
       // A block is not revealed to the typist: the signal is simply not relayed.
-      if (!(await blockedEither(userId, peer))) socket.to(name).emit('conversation:typing', { conversationId, userId });
+      if (!(await blockedEither(userId, peer))) await relay([]);
       ack?.({ ok: true });
       return;
     }
     // Community chats: a member the community's admins muted cannot post, so sends no typing signal either.
-    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { subjectType: true, subjectId: true } });
     if (conversation?.subjectType === 'COMMUNITY' && conversation.subjectId) {
       const member = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: conversation.subjectId, userId } }, select: { mutedUntil: true } });
       if (member?.mutedUntil && member.mutedUntil.getTime() > Date.now()) {
@@ -224,8 +267,7 @@ function onConnection(socket: Socket) {
     }
     // Group chats: people who blocked the typist (or whom the typist blocked) do not see it.
     const blocked = [...(await blockedSet(userId))].map(userRoom);
-    const target = blocked.length ? socket.to(name).except(blocked) : socket.to(name);
-    target.emit('conversation:typing', { conversationId, userId });
+    await relay(blocked);
     ack?.({ ok: true });
   });
 }
@@ -237,10 +279,10 @@ function onConnection(socket: Socket) {
  * chats have nothing behind them: the participant row is the place. Chats with no subject at all
  * (older or system chats) are decided by the chat row, already checked by the caller.
  */
-async function stillHasPlace(socket: Socket, conversationId: string, conversation: { kind: string; tripDateId: string | null; subjectType: string | null; subjectId: string | null }): Promise<boolean> {
+async function stillHasPlace(socket: { id: string }, conversationId: string, conversation: { kind: string; tripDateId: string | null; subjectType: string | null; subjectId: string | null }): Promise<boolean> {
   if (conversation.kind === 'DIRECT') return true;
   if (!conversation.tripDateId && !(conversation.subjectType && conversation.subjectId)) return true;
-  const viewer = await viewers.get(socket.id)?.();
+  const viewer = await liveViewers.get(socket.id)?.();
   if (!viewer || viewer.status !== 'ACTIVE') return false;
   if (conversation.tripDateId) {
     // Loaded when first needed: the route modules import this one.
@@ -312,6 +354,33 @@ export interface AuthorRedaction {
   author: { id: string; dateOfBirth?: Date | null };
   seesAllIds: string[];
   anonymous: Record<string, unknown>;
+  /**
+   * The author of the message being replied to, when there is one: its name in `replyTo.author` is checked
+   * per viewer on its own (a viewer may see the author but not whom they reply to). Without it, the reply
+   * preview is redacted together with the author.
+   */
+  replyAuthor?: { id: string; dateOfBirth?: Date | null } | null;
+  /**
+   * When set, the author is named only to themselves, `seesAllIds` and viewers (as of now, with their
+   * current permissions) for whom this returns true: the age rule alone is not enough. Used for hidden
+   * profiles and safety notices in trip groups.
+   */
+  restrictedTo?: (viewer: AuthUser) => boolean;
+}
+
+/** What redaction needs to know about a viewer. */
+export type RedactionViewer = { id: string; role: string; dateOfBirth: Date | null; ageCategoryChangedAt: Date | null };
+
+/**
+ * Whether `viewer` may see `subject` by name in a mixed-age chat: themselves, the team (STAFF / ADMIN
+ * accounts), `seesAllIds` (the organiser of an approved mixed-age space), or the same category by
+ * appearsTo(); a viewer inside the pause after a change of category sees nobody else. Used for live copies
+ * and for the per-recipient text of chat notifications, so both follow one rule.
+ */
+export function namedToViewer(viewer: RedactionViewer | undefined, viewerId: string, subject: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): boolean {
+  if (viewerId === subject.id || seesAllIds.includes(viewerId) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN') return true;
+  const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
+  return appearsTo(group, subject.dateOfBirth ?? null);
 }
 
 export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
@@ -321,19 +390,34 @@ export function broadcastMessage(conversationId: string, message: MessageDto, re
   void notifyInboxes(conversationId, message.author?.id ?? (message as { authorId?: string }).authorId ?? null);
 }
 
+/** Whether the live viewer behind a socket (resolved now, with current permissions) passes `check`. Fails closed. */
+async function liveViewerPasses(socketId: string, check: (viewer: AuthUser) => boolean) {
+  try {
+    const live = await liveViewers.get(socketId)?.();
+    return !!live && live.status === 'ACTIVE' && check(live);
+  } catch {
+    return false;
+  }
+}
+
 async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction) {
   if (!io) return;
-  const sockets = await io.in(room(conversationId)).fetchSockets();
+  const sockets = await roomSocketsWithAccess(conversationId);
   const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
   const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
   const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;
-  const anonymous = { ...message, author: redact.anonymous, ...(reply ? { replyTo: { ...reply, author: (redact.anonymous as { name?: string }).name ?? 'Member' } } : {}) } as unknown as MessageDto;
+  const anonymousName = (redact.anonymous as { name?: string }).name ?? 'Member';
   for (const socket of sockets) {
     const uid = socket.data.userId as string;
     const viewer = viewers.get(uid);
-    const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
-    const full = uid === redact.author.id || redact.seesAllIds.includes(uid) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN' || appearsTo(group, redact.author.dateOfBirth ?? null);
-    socket.emit('message:new', { conversationId, message: full ? message : anonymous });
+    const fullAuthor = redact.restrictedTo
+      ? uid === redact.author.id || redact.seesAllIds.includes(uid) || (await liveViewerPasses(socket.id, redact.restrictedTo))
+      : namedToViewer(viewer, uid, redact.author, redact.seesAllIds);
+    const fullReply = !reply ? true : redact.replyAuthor !== undefined ? !redact.replyAuthor || namedToViewer(viewer, uid, redact.replyAuthor, redact.seesAllIds) : fullAuthor;
+    const copy = fullAuthor && fullReply
+      ? message
+      : ({ ...message, ...(fullAuthor ? {} : { author: redact.anonymous }), ...(reply && !fullReply ? { replyTo: { ...reply, author: anonymousName } } : {}) } as unknown as MessageDto);
+    socket.emit('message:new', { conversationId, message: copy });
   }
 }
 
@@ -354,6 +438,47 @@ export async function notifyInboxes(conversationId: string, authorId: string | n
 
 function userRoom(userId: string): string {
   return `user:${userId}`;
+}
+
+/**
+ * Small private chats whose access can end with nothing to react to: a Match Finder chat when a player's
+ * 16th birthday arrives, a guild match chat when someone stops running the guild's competitions, a
+ * gaming invitation chat when a guest crosses categories, any of them when the match is closed or a staff
+ * member's permission is taken away. Their recipients are re-checked on every live copy.
+ */
+const LIVE_CHECKED_SUBJECTS = new Set(['GAME_MATCH', 'GAME_INVITE']);
+function isLiveChecked(subjectType: string | null | undefined) {
+  return !!subjectType && LIVE_CHECKED_SUBJECTS.has(subjectType);
+}
+
+/**
+ * The sockets in a chat's room that may receive its live copies now. For the chats above each one is
+ * re-checked with the conversation:join rules (a live seat, not left or removed, and stillHasPlace with the
+ * viewer's current permissions); a socket that fails is taken off the channel at once, so it receives
+ * nothing more, players and staff alike. Other chats keep their room as it is (their access changes go
+ * through removeFromConversation / recheckSubjectChatLive).
+ */
+async function roomSocketsWithAccess(conversationId: string) {
+  if (!io) return [];
+  const sockets = await io.in(room(conversationId)).fetchSockets();
+  if (sockets.length === 0) return sockets;
+  const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, select: { kind: true, tripDateId: true, subjectType: true, subjectId: true } });
+  if (!conversation || !isLiveChecked(conversation.subjectType)) return sockets;
+  const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
+  const seats = new Map((await prisma.conversationMember.findMany({ where: { conversationId, userId: { in: ids } }, select: { userId: true, leftAt: true, bannedAt: true } })).map((m) => [m.userId, m]));
+  const verdicts = await Promise.all(
+    sockets.map(async (socket) => {
+      const seat = seats.get(socket.data.userId as string);
+      if (!seat || seat.leftAt || seat.bannedAt) return false;
+      return stillHasPlace(socket, conversationId, conversation).catch(() => false);
+    }),
+  );
+  const kept: typeof sockets = [];
+  sockets.forEach((socket, index) => {
+    if (verdicts[index]) kept.push(socket);
+    else socket.leave(room(conversationId));
+  });
+  return kept;
 }
 
 /** Takes someone off a chat's live channel at once (they left or were removed). */
