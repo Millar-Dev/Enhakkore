@@ -11,6 +11,7 @@ import { HELD_POST_STATUSES, HELD_POST_SURFACES, heldPostReasonLabel, heldPostSt
 import { prisma } from '../lib/prisma';
 import { parse, heldPostLink, type HeldMatch } from './contentScreening';
 import { categoryLabel } from './moderationTerms';
+import { ACCOUNT_DELETED_REASON, heldContentRemoved } from './heldPostRetention';
 
 const SURFACE_LABEL = Object.fromEntries(HELD_POST_SURFACES.map((s) => [s.key, s.label])) as Record<string, string>;
 const STATUS_LABEL = Object.fromEntries(HELD_POST_STATUSES.map((s) => [s.key, s.label])) as Record<string, string>;
@@ -67,7 +68,8 @@ function contentOf(hold: ModerationHold) {
   if (Array.isArray(payload.photos) && payload.photos.length) details.photos = payload.photos;
   if (typeof payload.kind === 'string' && hold.surface === 'GROUP_RESOURCE') details.kind = payload.kind;
   if (typeof payload.url === 'string' && payload.url) details.url = payload.url;
-  return { fields, details };
+  // After the retention period for a deleted account, the content is gone; say so instead of showing nothing.
+  return { fields, details, ...(heldContentRemoved(hold.payload) ? { removed: true } : {}) };
 }
 
 function categoriesOf(matches: HeldMatch[]) {
@@ -103,7 +105,7 @@ async function presentForModerators(holds: ModerationHold[]) {
         decision:
           h.status === 'PENDING'
             ? null
-            : { status: h.status, by: decider ? { id: decider.id, name: h.status === 'WITHDRAWN' ? `${decider.name} (author)` : decider.name } : null, at: h.decidedAt, reason: h.reason, reasonLabel: heldPostReasonLabel(h.reason), note: h.note },
+            : { status: h.status, by: decider ? { id: decider.id, name: h.status === 'WITHDRAWN' ? `${decider.name} (author)` : decider.name } : null, at: h.decidedAt, reason: h.reason, reasonLabel: h.reason === ACCOUNT_DELETED_REASON ? 'The author deleted their account' : heldPostReasonLabel(h.reason), note: h.note },
         publishedId: h.publishedId,
         publishedLink: h.status === 'APPROVED' ? await heldPostLink(h) : null,
       };

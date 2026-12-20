@@ -560,8 +560,9 @@ describe('personal chats, group chats and community chat messages are never scre
       .filter((f) => !f.endsWith('contentScreening.ts') && /contentScreening/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(root.length + 1))
       .sort();
-    // The five posting routes, plus (from M6) the moderators' queue and the author's own list, which only read and decide holds.
-    assert.deepEqual(users, ['routes/cc/contentModeration.ts', 'routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts', 'services/heldPostQueue.ts']);
+    // The five posting routes, plus (from M6) the moderators' queue and the author's own list, which only read and decide holds,
+    // plus (from M13) the deleted-account retention job, which only withdraws and clears holds and never screens.
+    assert.deepEqual(users, ['routes/cc/contentModeration.ts', 'routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts', 'services/heldPostQueue.ts', 'services/heldPostRetention.ts']);
     const screeners = files
       .filter((f) => !f.endsWith('contentScreening.ts') && /screenPost\(/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(root.length + 1))

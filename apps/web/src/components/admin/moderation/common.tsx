@@ -42,7 +42,7 @@ export interface HeldItem {
   createdAt: string;
   author: { id: string; name: string; username: string | null; avatarUrl: string | null; active: boolean };
   context: { label: string; kind: string; link: string | null };
-  content: { fields: { key: string; label: string; text: string }[]; details: Record<string, unknown> };
+  content: { fields: { key: string; label: string; text: string }[]; details: Record<string, unknown>; removed?: boolean };
   matches: HeldMatch[];
   categories: { key: string; label: string }[];
   decision: null | { status: string; by: { id: string; name: string } | null; at: string | null; reason: string | null; reasonLabel: string | null; note: string | null };

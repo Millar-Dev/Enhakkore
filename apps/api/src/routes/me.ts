@@ -17,6 +17,7 @@ import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { refreshRatings } from '../services/stats';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld, withdrawHold } from '../services/contentScreening';
+import { withdrawHeldPostsOfDeletedAccount } from '../services/heldPostRetention';
 import { myHeldPosts, presentForAuthor } from '../services/heldPostQueue';
 import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
@@ -721,6 +722,9 @@ meRouter.post(
     });
     await disconnectUser(id);
     await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account' });
+    // Held posts still waiting for review are withdrawn, never published. If this fails, the
+    // retention job withdraws them later; their content is removed 90 days after the deletion.
+    await withdrawHeldPostsOfDeletedAccount(id).catch((error) => console.error('[delete-account] withdrawing held posts failed', error instanceof Error ? error.message : error));
     res.json({ ok: true });
   }),
 );

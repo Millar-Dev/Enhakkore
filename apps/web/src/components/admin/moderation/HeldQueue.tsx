@@ -136,6 +136,7 @@ export function HeldQueue({ toast, onDecided }: { toast: (text: string, tone?: '
                   <Initial name={it.author.name} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[0.86rem] font-bold text-[#0b0e16]">{it.author.name}{it.author.username && <span className="font-medium text-[#8d93a1]"> @{it.author.username}</span>}{!it.author.active && <span className="ml-2 rounded-full bg-[#fde8e4] px-2 py-0.5 text-[0.68rem] font-bold text-[#9f1d10]">account not active</span>}</p>
+                    {it.content.removed && <p className="mt-1 text-[0.85rem] italic text-[#5d6474]" data-testid="held-content-removed">Content removed: the author deleted their account more than 90 days ago.</p>}
                     {it.content.fields.slice(0, 2).map((f) => (
                       <p key={f.key} className={`mt-1 line-clamp-3 text-[0.9rem] ${f.key === 'title' ? 'font-bold text-[#0b0e16]' : 'text-[#232838]'}`}>
                         <Marked text={f.text} ranges={rangesFor(it, f.key)} />
@@ -246,7 +247,8 @@ function HeldSheet({ item, canDecide, reasons, onClose, onDecided, onConflict, t
             <p className="text-[0.75rem] text-[#8d93a1]">Sent {when(item.createdAt)}</p>
           </div>
         </div>
-        {!item.author.active && <p className="rounded-2xl bg-[#fde8e4] p-3 text-[0.82rem] font-semibold text-[#9f1d10]">This account is not active. Approving will be refused; reject it or leave it waiting.</p>}
+        {!item.author.active && item.status === 'PENDING' && <p className="rounded-2xl bg-[#fde8e4] p-3 text-[0.82rem] font-semibold text-[#9f1d10]">This account is not active. Approving will be refused; reject it or leave it waiting.</p>}
+        {item.content.removed && <p className="rounded-2xl bg-[#faf8f4] p-3 text-[0.84rem] text-[#5d6474]" data-testid="held-detail-content-removed">Content removed: the author deleted their account more than 90 days ago. The decision, the categories and the listed words that matched are kept.</p>}
 
         {item.content.fields.map((f) => (
           <div key={f.key}>
