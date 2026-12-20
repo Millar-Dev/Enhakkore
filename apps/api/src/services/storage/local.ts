@@ -4,7 +4,7 @@ import path from 'node:path';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
 import { deleteStoredFiles, getStoredFile, hasStoredFile, processImage, putStoredFile } from './db';
-import { UPLOAD_RULES, type FileStorage, type UploadClaim, type UploadKind, type UploadTicket } from './index';
+import { UPLOAD_RULES, type FileStorage, type RemoveResult, type UploadClaim, type UploadKind, type UploadTicket } from './index';
 
 /**
  * Files on the local disk, for development and tests.
@@ -174,11 +174,27 @@ export function localStorage(): FileStorage {
       return `${baseUrl}/api/uploads/file/${value}`;
     },
 
-    async remove(kind: UploadKind, assetId: string) {
-      for (const format of ['jpg', 'png', 'webp', 'avif', 'pdf', 'bin']) {
-        fs.rmSync(diskPath(kind, assetId, format), { force: true });
+    async remove(kind: UploadKind, assetId: string): Promise<RemoveResult> {
+      // Every copy of this file on disk, whatever its format: pictures
+      // (webp, jpg…), videos and voice notes (mp4, webm, mov, m4a…), documents.
+      const probe = diskPath(kind, assetId, 'x');
+      const dir = path.dirname(probe);
+      const base = `${path.basename(probe, '.x')}.`;
+      let names: string[] = [];
+      try {
+        names = fs.readdirSync(dir);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       }
-      await deleteStoredFiles(storedKey(kind, assetId, 'x').replace(/\.x$/, '.'));
+      let removed = 0;
+      for (const name of names) {
+        if (!name.startsWith(base) || name.slice(base.length).includes('.')) continue;
+        fs.rmSync(path.join(dir, name), { force: true });
+        removed += 1;
+      }
+      // And its database copy, which outlives the disk on hosting.
+      removed += await deleteStoredFiles(storedKey(kind, assetId, 'x').replace(/\.x$/, '.'));
+      return removed > 0 ? 'deleted' : 'missing';
     },
   };
 }
