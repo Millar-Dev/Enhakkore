@@ -209,7 +209,8 @@ describe('approve and reject over HTTP', () => {
     assert.equal(told[0]!.body, heldPostStatusMessage({ surface: 'ANNOUNCEMENT', status: 'APPROVED' }).message);
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'content_moderation_hold', entityId: held.body.holdId, action: 'approve' } });
     assert.equal(audit.actorId, moderator.id);
-    assert.match(audit.summary, /Note: Banter, fine$/);
+    assert.match(audit.summary, /A moderator note was added$/);
+    assert.ok(!audit.summary.includes('Banter') && !(audit.after ?? '').includes('Banter'), 'no note text in the audit line (M18)');
 
     const again = await approve(held.body.holdId, moderator2.token);
     assert.equal(again.status, 409);
@@ -258,7 +259,8 @@ describe('approve and reject over HTTP', () => {
     assert.ok(!told.body.includes(WORD2), 'never the word');
     assert.ok(!told.body.includes('Second offence'), 'never the internal note');
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'content_moderation_hold', entityId: held.body.holdId, action: 'reject' } });
-    assert.match(audit.summary, /Reason: Threats or intimidation\. Note: Second offence this week$/);
+    assert.match(audit.summary, /Reason: Threats or intimidation\. A moderator note was added$/);
+    assert.ok(!audit.summary.includes('Second offence') && !(audit.after ?? '').includes('Second offence'), 'no note text in the audit line (M18)');
   });
 
   test('approval is refused when the author may no longer post there, or their account is no longer active; the post stays waiting', async () => {

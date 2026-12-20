@@ -47,7 +47,7 @@ export default function DeleteAccountPage() {
         ) : (
           <>
             <div className="mt-4 space-y-3 rounded-2xl bg-white p-4 text-sm text-[#333] shadow-[0_8px_24px_-16px_rgba(212,176,122,0.45)]">
-              <p className="font-bold">This cannot be undone. Straight away we erase:</p>
+              <p className="font-bold">This cannot be undone. Straight away we remove from your account:</p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>your name, username, email, photo, cover, phone, bio and birthday</li>
                 <li>your location, Nearby settings, friends, blocks and saved items</li>
@@ -55,8 +55,17 @@ export default function DeleteAccountPage() {
               </ul>
               <p className="font-bold">What stays, without your name on it:</p>
               <ul className="list-disc space-y-1 pl-5">
-                <li>messages you already sent in chats show as “Deleted member”</li>
+                <li>messages, recaps, comments, reviews and other posts you already published, shown as “Deleted member”, with the photos and videos in them</li>
                 <li>bookings and payments are kept for the accounts, as the law requires</li>
+              </ul>
+              <p className="font-bold">Posts held for review:</p>
+              <ul className="list-disc space-y-1 pl-5" data-testid="delete-account-held">
+                <li>posts still waiting for a moderator’s review are withdrawn and never published</li>
+                <li>posts that were held for review are kept for up to 90 days for safety checks; then their text is removed, and their photos and videos are deleted when they are your own uploads and nothing else uses them</li>
+              </ul>
+              <p className="font-bold">Security records:</p>
+              <ul className="list-disc space-y-1 pl-5" data-testid="delete-account-records">
+                <li>records of sign-ins and account changes, which can include your email and IP address, are kept to protect accounts and investigate abuse</li>
               </ul>
               <p>You can join again later with the same email as a new member.</p>
             </div>

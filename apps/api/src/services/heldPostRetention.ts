@@ -2,6 +2,7 @@ import { prisma } from '../lib/prisma';
 import { auditRow } from './audit';
 import { HOLD_AUDIT_ENTITY, parse, type HeldMatch } from './contentScreening';
 import { REMOVED_PREFIX, filesOfHeldPost, processFiles, validPendingFile, type FileCleanupResult, type HeldPostFile } from './heldPostFiles';
+import { cleanModeratorNote } from './moderatorNotes';
 import { scheduler } from './quietScheduler';
 
 /**
@@ -22,8 +23,12 @@ import { scheduler } from './quietScheduler';
  *    stays listed on the row (identifiers only) and is tried again on later
  *    runs; the text is removed on time whatever storage does.
  *
+ * At the same time, the moderator's note (if any) is cleaned: passages copied
+ * from the post, email addresses, phone numbers and links are replaced by
+ * markers; the moderator's own words stay (moderatorNotes).
+ *
  * What stays on the held row: what kind of post it was, where it was posted,
- * its status, dates, the moderator's decision, reason and note, which listed
+ * its status, dates, the moderator's decision, reason and cleaned note, which listed
  * words (library terms) and categories matched, and the link to the published
  * post if it was approved. The published post itself follows the existing
  * rule for deleted members (it stays, shown as "Deleted member"). Rows are
@@ -88,16 +93,19 @@ async function deletedAt(userId: string, updatedAt: Date): Promise<Date> {
 
 /** Removes one held post's content. Returns false when it was already removed. */
 async function removeContent(holdId: string): Promise<boolean> {
-  const hold = await prisma.moderationHold.findUnique({ where: { id: holdId }, select: { payload: true, matches: true, authorId: true } });
+  const hold = await prisma.moderationHold.findUnique({ where: { id: holdId }, select: { payload: true, matches: true, authorId: true, note: true } });
   if (!hold || heldContentRemoved(hold.payload)) return false;
+  // The moderator's note keeps their own words, without text copied from the post or contact details (needs the content, so before it goes).
+  const note = cleanModeratorNote(hold.note, hold.payload);
+  const noteCleaned = note !== hold.note;
   // Keep which listed words and categories matched (moderation records); drop the author's own text and positions.
   const matches = parse<HeldMatch[]>(hold.matches, []).map((m) => ({ field: m.field, termId: m.termId, term: m.term, category: m.category }));
   // The files to delete are noted before the content (and with it their addresses) goes.
   const files = filesOfHeldPost(hold.payload, hold.authorId);
   return prisma.$transaction(async (tx) => {
     const changed = await tx.moderationHold.updateMany({
-      where: { id: holdId, NOT: { payload: { startsWith: REMOVED_PREFIX } } },
-      data: { payload: removedPayload(files), matches: JSON.stringify(matches), clientKey: null },
+      where: { id: holdId, note: hold.note, NOT: { payload: { startsWith: REMOVED_PREFIX } } },
+      data: { payload: removedPayload(files), matches: JSON.stringify(matches), clientKey: null, ...(noteCleaned ? { note } : {}) },
     });
     if (changed.count !== 1) return false;
     await tx.auditLog.create({
@@ -107,7 +115,7 @@ async function removeContent(holdId: string): Promise<boolean> {
         entityId: holdId,
         summary: `Held post content removed: the author deleted their account more than ${DELETED_ACCOUNT_RETENTION_DAYS} days ago.`,
         before: { content: 'kept' },
-        after: { content: 'removed', ...(files.length ? { filesToDelete: files.length } : {}) },
+        after: { content: 'removed', ...(files.length ? { filesToDelete: files.length } : {}), ...(noteCleaned ? { moderatorNote: 'cleaned' } : {}) },
       }),
     });
     return true;

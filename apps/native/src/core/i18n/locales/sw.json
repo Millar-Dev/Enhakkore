@@ -500,8 +500,10 @@
   },
   "deleteAccount": {
     "title": "Futa akaunti yangu",
-    "what": "Hili haliwezi kutenduliwa. Mara moja tunafuta jina lako, jina la mtumiaji, barua pepe, picha, simu, wasifu na tarehe ya kuzaliwa; mahali ulipo, mipangilio ya Karibu, marafiki na vitu ulivyohifadhi; na arifa zako, vifaa na kila kipindi cha kuingia.",
-    "kept": "Kinachobaki, bila jina lako: ujumbe uliokwisha tuma unaonyeshwa kama “Mwanachama aliyefutwa”, na uhifadhi na malipo hutunzwa kwa ajili ya hesabu, kama sheria inavyotaka. Unaweza kujiunga tena baadaye kwa barua pepe ileile kama mwanachama mpya.",
+    "what": "Hili haliwezi kutenduliwa. Mara moja tunaondoa kwenye akaunti yako jina lako, jina la mtumiaji, barua pepe, picha, picha ya jalada, simu, wasifu na tarehe ya kuzaliwa; mahali ulipo, mipangilio ya Karibu, marafiki, uliowazuia na vitu ulivyohifadhi; na arifa zako, historia ya Nia, vifaa na kila kipindi cha kuingia.",
+    "kept": "Kinachobaki, bila jina lako: ujumbe, recaps, maoni, tathmini na machapisho mengine uliyokwisha chapisha yanabaki, yakionyeshwa kama “Mwanachama aliyefutwa”, pamoja na picha na video zilizomo. Uhifadhi na malipo hutunzwa kwa ajili ya hesabu, kama sheria inavyotaka. Unaweza kujiunga tena baadaye kwa barua pepe ileile kama mwanachama mpya.",
+    "held": "Machapisho yanayosubiri ukaguzi wa msimamizi yanaondolewa na hayatachapishwa kamwe. Machapisho yaliyozuiliwa kwa ajili ya ukaguzi yanahifadhiwa kwa hadi siku 90 kwa ukaguzi wa usalama; kisha maandishi yake yanaondolewa, na picha na video zake zinafutwa zikiwa ni zako mwenyewe na hazitumiki mahali pengine.",
+    "records": "Kumbukumbu za usalama za kuingia na mabadiliko ya akaunti, ambazo zinaweza kuwa na barua pepe yako na anwani ya IP, zinahifadhiwa ili kulinda akaunti na kuchunguza matumizi mabaya.",
     "typeWord": "Andika {{word}} kuthibitisha",
     "confirm": "Futa akaunti yangu kabisa",
     "done": "Akaunti yako imefutwa. Asante kwa kuwa sehemu ya Enhakkore."

@@ -21,6 +21,7 @@ import {
 import { TERM_AUDIT_ENTITY, createTerm, listTerms, removeTerm, testSentence, updateTerm } from '../../services/moderationTerms';
 import { HELD_SURFACES, HOLD_AUDIT_ENTITY, REJECT_REASON_KEYS, approveHold, rejectHold } from '../../services/contentScreening';
 import { heldPostForModerators, listHeldPosts } from '../../services/heldPostQueue';
+import { removedHolds, snapshotWithoutNote, withoutCopiedNote } from '../../services/auditPrivacy';
 import { HELD_POST_REJECT_REASONS } from '@enhakkore/shared';
 import { ApiError } from '../../lib/http';
 
@@ -126,6 +127,9 @@ contentModerationRouter.get(
     const actorIds = [...new Set(page.map((r) => r.actorId).filter((id): id is string => !!id))];
     const users = actorIds.length ? await prisma.user.findMany({ where: { id: { in: actorIds } }, select: { id: true, name: true } }) : [];
     const nameOf = new Map(users.map((u) => [u.id, u.name]));
+    // Notes copied into older held-post lines are hidden once that post's content has been removed.
+    const removed = await removedHolds(page.filter((r) => r.entityType === HOLD_AUDIT_ENTITY).map((r) => r.entityId));
+    const hideNote = (r: (typeof page)[number]) => r.entityType === HOLD_AUDIT_ENTITY && !!r.entityId && removed.has(r.entityId);
     const parse = (v: string | null) => {
       if (!v) return null;
       try {
@@ -141,9 +145,9 @@ contentModerationRouter.get(
         by: r.actorId ? { id: r.actorId, name: nameOf.get(r.actorId) ?? 'Former team member' } : { id: null, name: 'System' },
         what: r.entityType === TERM_AUDIT_ENTITY ? 'word' : r.entityType === HOLD_AUDIT_ENTITY ? 'held_post' : r.entityId,
         entityId: r.entityId,
-        summary: r.summary,
-        before: parse(r.before),
-        after: parse(r.after),
+        summary: hideNote(r) ? withoutCopiedNote(r.summary) : r.summary,
+        before: hideNote(r) ? snapshotWithoutNote(parse(r.before)) : parse(r.before),
+        after: hideNote(r) ? snapshotWithoutNote(parse(r.after)) : parse(r.after),
       })),
       nextBefore: rows.length > q.limit ? page[page.length - 1].createdAt : null,
     });

@@ -49,6 +49,8 @@ export interface AuditEntry {
   before?: unknown;
   after?: unknown;
   sensitive?: boolean;
+  /** Stored as the actor's name instead of theirs, e.g. on the line recording an account's own deletion. */
+  actorLabel?: string;
 }
 
 /**
@@ -73,7 +75,7 @@ export async function audit(req: Request | null, entry: AuditEntry): Promise<voi
 export function auditRow(req: Request | null, entry: AuditEntry) {
   return {
     actorId: req?.auth?.id ?? null,
-    actorName: req?.auth ? `${req.auth.name} (${req.auth.email})` : 'System',
+    actorName: entry.actorLabel ?? actorNameOf(req),
     action: entry.action,
     entityType: entry.entityType,
     entityId: entry.entityId ?? null,
@@ -81,6 +83,21 @@ export function auditRow(req: Request | null, entry: AuditEntry) {
     before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
     after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
     sensitive: entry.sensitive ?? false,
-    ip: req?.ip ?? null,
+    ip: memberAction(req) ? null : (req?.ip ?? null),
   };
+}
+
+/**
+ * A member acting on their own things (no control-centre permissions). Their
+ * lines keep the member's id, but no email address and no IP address: the id
+ * already says who it was. Team members' lines keep both, for accountability,
+ * and so do lines with no signed-in actor (sign-in and recovery security events).
+ */
+function memberAction(req: Request | null): boolean {
+  return !!req?.auth && req.auth.permissions.length === 0;
+}
+
+function actorNameOf(req: Request | null): string {
+  if (!req?.auth) return 'System';
+  return memberAction(req) ? req.auth.name : `${req.auth.name} (${req.auth.email})`;
 }

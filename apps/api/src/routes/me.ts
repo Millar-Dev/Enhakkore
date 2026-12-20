@@ -721,7 +721,7 @@ meRouter.post(
       },
     });
     await disconnectUser(id);
-    await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account' });
+    await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account', actorLabel: 'Deleted member' });
     // Held posts still waiting for review are withdrawn, never published. If this fails, the
     // retention job withdraws them later; their content is removed 90 days after the deletion.
     await withdrawHeldPostsOfDeletedAccount(id).catch((error) => console.error('[delete-account] withdrawing held posts failed', error instanceof Error ? error.message : error));

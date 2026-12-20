@@ -293,7 +293,8 @@ function HeldSheet({ item, canDecide, reasons, onClose, onDecided, onConflict, t
           <div className="grid gap-2 rounded-2xl bg-[#e6f4ec] p-3" data-testid="approve-step">
             <p className="text-[0.86rem] font-bold text-[#14532d]">Publish this {item.surfaceLabel.toLowerCase()} now?</p>
             <p className="text-[0.8rem] text-[#1f5137]">It appears under {item.author.name} as if it had just been posted, with the usual notifications. The author is told it was approved.</p>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Team note (optional, never shown to the author)" className={textarea} aria-label="Team note" />
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Team note (optional, never shown to the author)" className={textarea} aria-label="Team note" aria-describedby="note-guidance-approve" />
+            <NoteGuidance id="note-guidance-approve" />
           </div>
         )}
         {mode === 'reject' && (
@@ -305,10 +306,20 @@ function HeldSheet({ item, canDecide, reasons, onClose, onDecided, onConflict, t
                 <button key={r.key} type="button" role="radio" aria-checked={reason === r.key} onClick={() => setReason(r.key)} className={`rounded-full px-3 py-1.5 text-[0.8rem] font-semibold ring-1 transition ${reason === r.key ? 'bg-[#b42318] text-white ring-[#b42318]' : 'bg-white text-[#232838] ring-[#f1cfc8] hover:ring-[#b42318]'}`} data-testid={`reason-${r.key}`}>{r.label}</button>
               ))}
             </div>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Team note (optional, internal)" className={textarea} aria-label="Team note" />
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Team note (optional, internal)" className={textarea} aria-label="Team note" aria-describedby="note-guidance-reject" />
+            <NoteGuidance id="note-guidance-reject" />
           </div>
         )}
       </div>
     </Sheet>
+  );
+}
+
+/** Shown under every team-note box: notes outlive the post, so they must not carry its content. */
+function NoteGuidance({ id }: { id: string }) {
+  return (
+    <p id={id} className="text-[0.76rem] text-[#5b6170]" data-testid="note-guidance">
+      Describe the issue in your own words. Don’t paste the post or personal details such as names, phone numbers, email addresses or links.
+    </p>
   );
 }

@@ -12,6 +12,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertPermission, can } from '../../middleware/auth';
+import { maskDeletedActors } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { getSettings, saveSettingsGroup } from '../../services/settings';
 
@@ -206,9 +207,11 @@ coreRouter.get(
       donations = grouped.map((row) => ({ currency: row.currency, amount: row._sum.amount ?? 0 }));
     }
 
-    const recent = can(req, 'security.view')
-      ? await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 })
-      : await prisma.auditLog.findMany({ where: { actorId: req.auth!.id }, orderBy: { createdAt: 'desc' }, take: 8 });
+    const recent = await maskDeletedActors(
+      can(req, 'security.view')
+        ? await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 })
+        : await prisma.auditLog.findMany({ where: { actorId: req.auth!.id }, orderBy: { createdAt: 'desc' }, take: 8 }),
+    );
 
     const failedLogins = can(req, 'security.view')
       ? await prisma.loginEvent.count({ where: { success: false, createdAt: { gte: new Date(Date.now() - 86400000) } } })

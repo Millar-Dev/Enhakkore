@@ -1103,7 +1103,7 @@ groupChatsRouter.delete(
     if (!message) throw ApiError.notFound('That message does not exist.');
     if (!canModerate && message.userId !== req.auth!.id) throw ApiError.forbidden('Only moderators can remove other people’s messages.');
     await prisma.message.delete({ where: { id: message.id } });
-    await audit(req, { action: 'delete', entityType: 'messages', entityId: message.id, summary: `Removed a message in ${info.title}`, before: { body: message.body, userId: message.userId } });
+    await audit(req, { action: 'delete', entityType: 'messages', entityId: message.id, summary: `Removed a message in ${info.title}`, before: { userId: message.userId, text: 'not kept' } });
     res.json({ removed: true });
   }),
 );

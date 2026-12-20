@@ -168,7 +168,9 @@ describe('community announcements', () => {
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'content_moderation_hold', entityId: hold.id } });
     assert.equal(audit.action, 'approve');
     assert.equal(audit.actorId, ownerUser.id);
-    assert.match(audit.summary, /approved and published\. Note: Friendly banter, fine$/);
+    // M18: the audit line records that a note was added, never what it said.
+    assert.match(audit.summary, /approved and published\. A moderator note was added$/);
+    assert.ok(!audit.summary.includes('Friendly banter') && !(audit.after ?? '').includes('Friendly banter'), 'no note text in the audit line');
 
     // A second decision is refused and names who decided.
     await expectApiError(approveHold(moderatorReq(), hold.id), 409, 'already_decided');
@@ -203,7 +205,8 @@ describe('community announcements', () => {
     assert.ok(!told[0]!.body.includes(WORD2), 'the exact word is never sent to the author');
     const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'content_moderation_hold', entityId: hold.id } });
     assert.equal(audit.action, 'reject');
-    assert.match(audit.summary, /Reason: Threats or intimidation\. Note: Second warning$/);
+    assert.match(audit.summary, /Reason: Threats or intimidation\. A moderator note was added$/);
+    assert.ok(!audit.summary.includes('Second warning') && !(audit.after ?? '').includes('Second warning'), 'no note text in the audit line');
     assert.ok(await prisma.moderationHold.findUnique({ where: { id: hold.id } }), 'the held entry is kept');
   });
 

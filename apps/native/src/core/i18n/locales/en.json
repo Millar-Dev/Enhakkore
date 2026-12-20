@@ -500,8 +500,10 @@
   },
   "deleteAccount": {
     "title": "Delete my account",
-    "what": "This cannot be undone. Straight away we erase your name, username, email, photo, phone, bio and birthday; your location, Nearby settings, friends and saved items; and your notifications, devices and every signed-in session.",
-    "kept": "What stays, without your name on it: messages you already sent show as “Deleted member”, and bookings and payments are kept for the accounts, as the law requires. You can join again later with the same email as a new member.",
+    "what": "This cannot be undone. Straight away we remove from your account your name, username, email, photo, cover, phone, bio and birthday; your location, Nearby settings, friends, blocks and saved items; and your notifications, Nia history, devices and every signed-in session.",
+    "kept": "What stays, without your name on it: messages, recaps, comments, reviews and other posts you already published stay, shown as “Deleted member”, with the photos and videos in them. Bookings and payments are kept for the accounts, as the law requires. You can join again later with the same email as a new member.",
+    "held": "Posts still waiting for a moderator’s review are withdrawn and never published. Posts that were held for review are kept for up to 90 days for safety checks; then their text is removed, and their photos and videos are deleted when they are your own uploads and nothing else uses them.",
+    "records": "Security records of sign-ins and account changes, which can include your email and IP address, are kept to protect accounts and investigate abuse.",
     "typeWord": "Type {{word}} to confirm",
     "confirm": "Delete my account for good",
     "done": "Your account has been deleted. Thank you for being part of Enhakkore."

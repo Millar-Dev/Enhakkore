@@ -235,9 +235,9 @@ export async function approveHold(req: Request, holdId: string, note?: string | 
           action: 'approve',
           entityType: HOLD_AUDIT_ENTITY,
           entityId: hold.id,
-          summary: `Held ${SURFACE_LABEL[hold.surface as HeldSurface] ?? 'post'} approved and published${note ? `. Note: ${note}` : ''}`,
+          summary: `Held ${SURFACE_LABEL[hold.surface as HeldSurface] ?? 'post'} approved and published${note ? '. A moderator note was added' : ''}`,
           before: { status: 'PENDING' },
-          after: { status: 'APPROVED', publishedId: created.id, ...(note ? { note } : {}) },
+          after: { status: 'APPROVED', publishedId: created.id, ...(note ? { noteAdded: true } : {}) },
         }),
       });
       return { publishedId: created.id, after: created.after };
@@ -286,9 +286,9 @@ export async function rejectHold(req: Request, holdId: string, reason: string, n
           action: 'reject',
           entityType: HOLD_AUDIT_ENTITY,
           entityId: hold.id,
-          summary: `Held ${SURFACE_LABEL[hold.surface as HeldSurface] ?? 'post'} rejected. Reason: ${heldPostReasonLabel(reason)}${note ? `. Note: ${note}` : ''}`,
+          summary: `Held ${SURFACE_LABEL[hold.surface as HeldSurface] ?? 'post'} rejected. Reason: ${heldPostReasonLabel(reason)}${note ? '. A moderator note was added' : ''}`,
           before: { status: 'PENDING' },
-          after: { status: 'REJECTED', reason, ...(note ? { note } : {}) },
+          after: { status: 'REJECTED', reason, ...(note ? { noteAdded: true } : {}) },
         }),
       });
     })
