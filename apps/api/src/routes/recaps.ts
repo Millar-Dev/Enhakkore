@@ -1,10 +1,10 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { ACTIVITY_PUBLIC_STATUSES } from '@enhakkore/shared';
+import { ACTIVITY_PUBLIC_STATUSES, hasPermission } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { can, requireAuth } from '../middleware/auth';
+import { can, permissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
@@ -34,8 +34,16 @@ const isStaffModerator = (req: Request) => can(req, 'activities.edit') || can(re
  * count as not under 16).
  */
 async function visibleAuthors(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
-  if (isStaffModerator(req)) return {};
-  const me = req.auth?.id;
+  return recapsVisibleTo({ id: req.auth?.id ?? null, moderator: isStaffModerator(req) });
+}
+
+/** Who is looking: an account (or a signed-out visitor) and whether they moderate recaps. */
+type RecapViewer = { id: string | null; moderator: boolean };
+
+/** The visibility rule above for any viewer, so a held comment can be checked for its author (not the moderator). */
+async function recapsVisibleTo(viewer: RecapViewer): Promise<Prisma.ActivityRecapWhereInput> {
+  if (viewer.moderator) return {};
+  const me = viewer.id;
   const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
   const age = appearsToWhere(await viewerGroup(me));
   return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
@@ -339,8 +347,17 @@ registerHeldPublisher('RECAP_COMMENT', {
   async check(hold) {
     const recap = await prisma.activityRecap.findFirst({ where: { id: hold.contextId, status: 'PUBLISHED', activity: publicActivity }, select: { id: true } });
     if (!recap) throw cannotPublish('The recap this comment was for is no longer available.');
-    const author = await prisma.user.findUnique({ where: { id: hold.authorId }, select: { status: true } });
+    const author = await prisma.user.findUnique({
+      where: { id: hold.authorId },
+      select: { id: true, status: true, role: true, adminRole: { select: { permissions: true } }, extraRoles: { select: { role: { select: { permissions: true } } } } },
+    });
     if (author?.status !== 'ACTIVE') throw cannotPublish('The author’s account is no longer active.');
+    // The same rule as commenting live, for the commenter as they are now (their current
+    // permissions, profile rules and age group), never for the moderator approving it.
+    const perms = permissionsOf(author);
+    const viewer = { id: author.id, moderator: hasPermission(perms, 'activities.edit') || hasPermission(perms, 'communities.edit') };
+    const visible = await prisma.activityRecap.findFirst({ where: { id: recap.id, AND: [await recapsVisibleTo(viewer)] }, select: { id: true } });
+    if (!visible) throw cannotPublish('The author can no longer see this recap.');
   },
   async create(tx, hold, payload) {
     const c = await tx.recapComment.create({ data: { recapId: hold.contextId, userId: hold.authorId, body: String(payload.body) } });
