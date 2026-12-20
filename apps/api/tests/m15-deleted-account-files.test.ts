@@ -365,10 +365,18 @@ describe('storage failures', () => {
       throw new Error('storage unavailable');
     }, () => applyDeletedAccountRetention(LATER()));
     assert.equal(pendingOf((await holdRow(id)).payload).length, 1);
-    // Meanwhile a published record starts using the same file.
+    // Meanwhile another record mentions the same file. Since M17 the app refuses
+    // such a new use (fileReferenceGuard); a record written outside it (for
+    // example before that protection existed) must still keep the file.
     const conv = await prisma.conversation.create({ data: { title: `M15 later ${stamp}`, kind: 'GROUP' } });
     const poster = await person('m15poster');
-    await prisma.message.create({ data: { conversationId: conv.id, userId: poster.id, body: 'reposted', attachments: JSON.stringify([photo.url]) } });
+    await assert.rejects(
+      prisma.message.create({ data: { conversationId: conv.id, userId: poster.id, body: 'reposted', attachments: JSON.stringify([photo.url]) } }),
+      (e: { status?: number; code?: string }) => e.status === 422 && e.code === 'file_unavailable',
+    );
+    const messageId = `m15msg${stamp}`;
+    const attachments = JSON.stringify([photo.url]);
+    await prisma.$executeRaw`INSERT INTO "Message" ("id", "conversationId", "userId", "body", "attachments") VALUES (${messageId}, ${conv.id}, ${poster.id}, ${'reposted'}, ${attachments})`;
     await applyDeletedAccountRetention(LATER());
     assert.equal(await exists(photo), true, 'in use: kept');
     assert.equal((await holdRow(id)).payload, REMOVED_PAYLOAD, 'no longer waiting');

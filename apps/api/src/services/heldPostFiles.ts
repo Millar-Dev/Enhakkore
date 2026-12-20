@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { env } from '../env';
+import { tryDecryptText } from '../lib/crypto';
 import { prisma } from '../lib/prisma';
 import { UPLOAD_RULES, fileStorage, type UploadKind } from './storage';
 
@@ -29,7 +30,7 @@ import { UPLOAD_RULES, fileStorage, type UploadKind } from './storage';
  */
 
 /** Folders where members upload the media of their own posts. */
-const MEMBER_UPLOAD_KINDS: UploadKind[] = ['RECAP_MEDIA', 'CHAT_MEDIA', 'CHAT_FILE', 'EXPERIENCE_PHOTO'];
+export const MEMBER_UPLOAD_KINDS: UploadKind[] = ['RECAP_MEDIA', 'CHAT_MEDIA', 'CHAT_FILE', 'EXPERIENCE_PHOTO'];
 
 /** One file waiting to be deleted. Identifiers only: no address, no content. */
 export interface HeldPostFile {
@@ -133,6 +134,47 @@ export function validPendingFile(value: unknown, authorId: string): boolean {
 }
 
 /**
+ * The files this cleanup will delete (or is waiting to delete) for a held post
+ * of this author: those its content still carries, or, once the content is
+ * removed, those still listed as waiting. Asset ids only.
+ */
+export function cleanupFilesOf(payload: string, authorId: string): string[] {
+  if (!payload.startsWith(REMOVED_PREFIX)) return filesOfHeldPost(payload, authorId).map((f) => f.assetId);
+  let listed: unknown;
+  try {
+    listed = (JSON.parse(payload) as { pendingFiles?: unknown }).pendingFiles;
+  } catch {
+    return [];
+  }
+  return Array.isArray(listed) ? listed.filter((f) => validPendingFile(f, authorId)).map((f) => (f as HeldPostFile).assetId) : [];
+}
+
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+let mentionRe: RegExp | null = null;
+function mentionsIn(text: string, into: Map<string, string>) {
+  if (!text.includes('enhakkore/')) return;
+  mentionRe ??= new RegExp(`(?:${MEMBER_UPLOAD_KINDS.map((k) => escapeRe(UPLOAD_RULES[k].folder)).join('|')})/(${ID})/${UNIQUE}`, 'g');
+  for (const match of text.matchAll(mentionRe)) into.set(match[0], match[1]!);
+}
+
+/**
+ * Every member upload a text mentions, as asset id → owner (the uploader's
+ * account id): <member folder>/<owner>/<24 hex> anywhere in it, in a link of
+ * any form. Encrypted private-message text is also read decrypted (in memory
+ * only); `unreadable` when it is in the encrypted form but cannot be
+ * decrypted, so what it mentions is unknown.
+ */
+export function uploadsMentioned(text: string): { found: Map<string, string>; unreadable: boolean } {
+  const found = new Map<string, string>();
+  mentionsIn(text, found);
+  if (!text.startsWith('v1:')) return { found, unreadable: false };
+  const plain = tryDecryptText(text);
+  if (plain === null) return { found, unreadable: true };
+  mentionsIn(plain, found);
+  return { found, unreadable: false };
+}
+
+/**
  * Tables that never count as "using" a file: the audit trail, sign-in
  * history, and the stored file's own database copy (its key is the file's
  * name). Held posts whose content was already removed are excluded row by
@@ -160,11 +202,43 @@ function columns() {
 type CountDelegate = { count(args: { where: unknown }): Promise<number> };
 
 /**
+ * The member uploads mentioned in private messages. Their text and
+ * attachments are encrypted at rest, so a database search cannot see them;
+ * each is read decrypted, in memory only, and nothing of it is kept but the
+ * file ids. Throws when a message cannot be decrypted: what it mentions is
+ * unknown, so no file may be treated as unused.
+ */
+export async function uploadsInPrivateMessages(): Promise<Set<string>> {
+  const found = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const page = await prisma.message.findMany({
+      where: { encrypted: true },
+      select: { id: true, body: true, attachments: true },
+      orderBy: { id: 'asc' },
+      take: 500,
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+    });
+    for (const row of page) {
+      for (const text of [row.body, row.attachments]) {
+        const { found: mentioned, unreadable } = uploadsMentioned(text);
+        if (unreadable) throw new Error('A private message could not be read to check file use.');
+        for (const assetId of mentioned.keys()) found.add(assetId);
+      }
+    }
+    if (page.length < 500) return found;
+    cursor = page[page.length - 1]!.id;
+  }
+}
+
+/**
  * True when any record other than the excluded ones mentions this file. Every
  * text column of every table is searched for the file's unique name, so a new
- * table that stores links is covered without a change here.
+ * table that stores links is covered without a change here; private messages
+ * (encrypted) are read decrypted (`inPrivateMessages`, worked out once per run
+ * when given).
  */
-export async function fileInUse(assetId: string): Promise<boolean> {
+export async function fileInUse(assetId: string, inPrivateMessages?: Set<string>): Promise<boolean> {
   for (const { delegate, model, fields } of columns()) {
     const any = fields.map((field) => ({ [field]: { contains: assetId } }));
     const where =
@@ -175,7 +249,7 @@ export async function fileInUse(assetId: string): Promise<boolean> {
     if (!table) throw new Error('A table could not be checked for file use.');
     if ((await table.count({ where })) > 0) return true;
   }
-  return false;
+  return (inPrivateMessages ?? (await uploadsInPrivateMessages())).has(assetId);
 }
 
 export interface FileCleanupResult {
@@ -198,9 +272,17 @@ export async function processFiles(files: HeldPostFile[]): Promise<FileCleanupRe
   const left: HeldPostFile[] = [];
   let removed = 0;
   let keptInUse = 0;
+  let inPrivateMessages: Set<string>;
+  try {
+    inPrivateMessages = files.length ? await uploadsInPrivateMessages() : new Set();
+  } catch {
+    // Unknown whether a private message uses them: nothing is deleted; tried again on the next run.
+    console.warn('[held-post-retention] Private messages could not be checked for file use; files will be tried again.');
+    return { removed: 0, keptInUse: 0, waiting: files.length, left: [...files] };
+  }
   for (const file of files) {
     try {
-      if (await fileInUse(file.assetId)) {
+      if (await fileInUse(file.assetId, inPrivateMessages)) {
         keptInUse += 1;
         continue;
       }
