@@ -18,7 +18,8 @@ import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi 
  *  - highlights follow the master switch, the category switches and each
  *    word's own on/off;
  *  - nothing is held, no status moves, no new queue appears;
- *  - permissions are unchanged; chats and DMs are not touched.
+ *  - permissions are unchanged (since M11, story highlights also need
+ *    stories.publish + reviews.view); chats and DMs are not touched.
  *
  * Only made-up test words are used (never the starter list).
  */
@@ -327,11 +328,16 @@ describe('permissions are unchanged', () => {
     assert.equal((await api.request('GET', '/cc/r/stories', { token: member.token })).status, 403);
   });
 
-  test('stories.view can read highlights but not publish; stories.publish can', async () => {
+  test('stories.view can read the story but not its highlights or publish; stories.publish can publish', async () => {
     const title = `Perm story ${stamp}`;
     const { row } = await submitStory(title, `The ${WORD} at the border took ages, but we made it to Zanzibar in the end.`);
     const reader = await staffWith('m8sview', ['stories.view']);
-    assert.ok((await storyDetail(row.id, reader.token)).wordCheck?.matches.length);
+    const seen = await storyDetail(row.id, reader.token);
+    assert.equal(seen.id, row.id, 'stories.view still opens the story');
+    assert.equal(seen.status, 'PENDING_REVIEW');
+    assert.equal(seen.wordCheck, undefined, 'matched words need stories.publish and reviews.view (M11)');
+    const reviewer = await staffWith('m8srev', ['stories.view', 'stories.publish', 'reviews.view']);
+    assert.ok((await storyDetail(row.id, reviewer.token)).wordCheck?.matches.length);
     assert.equal((await api.request('POST', `/cc/r/stories/${row.id}/status`, { token: reader.token, body: { status: 'PUBLISHED' } })).status, 403);
     const publisher = await staffWith('m8spub', ['stories.view', 'stories.edit', 'stories.publish']);
     assert.equal((await api.request('POST', `/cc/r/stories/${row.id}/status`, { token: publisher.token, body: { status: 'PUBLISHED' } })).status, 200);
