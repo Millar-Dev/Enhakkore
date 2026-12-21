@@ -29,6 +29,10 @@
  * Words entered by administrators are never turned into regular expressions:
  * they are folded the same way and compared as plain strings, so no entry can
  * slow the server down or match more than it says.
+ *
+ * The work grows in step with the length of the post, never with its square:
+ * a 20,000-character post of stretched or spelled-out letters is read in tens
+ * of milliseconds (tests/m1-word-filter.test.ts keeps it that way).
  */
 import type { ModerationCategory, ModerationMatchType } from '@enhakkore/shared';
 import { MODERATION_CATEGORIES } from '@enhakkore/shared';
@@ -242,35 +246,45 @@ export function foldWord(raw: string): FoldedWord {
   return { forms, masked: main.includes('*') };
 }
 
-/** fuuuck -> {fuck, fuuck}; only runs of 3+ identical letters are treated as stretched. */
+/**
+ * fuuuck -> {fuck, fuuck}; only runs of 3+ identical letters are treated as stretched.
+ *
+ * Runs after the first MAX_STRETCH_RUNS are always shortened to one letter.
+ * Built in one pass over the word plus one short join per spelling, so a very
+ * long word with thousands of runs costs time in proportion to its length.
+ */
 function stretchVariants(word: string): string[] {
+  // The word as: plain[0] run[0] plain[1] run[1] … plain[last].
+  const plain: string[] = [];
+  const runs: string[] = [];
+  let piece = '';
   const chars = Array.from(word);
-  const runs: { at: number; length: number }[] = [];
   for (let i = 0; i < chars.length; ) {
-    let j = i;
+    let j = i + 1;
     while (j < chars.length && chars[j] === chars[i]) j++;
-    if (j - i >= 3) runs.push({ at: i, length: j - i });
+    if (j - i >= 3) {
+      plain.push(piece);
+      runs.push(chars[i]);
+      piece = '';
+    } else {
+      piece += chars[i].repeat(j - i);
+    }
     i = j;
   }
+  plain.push(piece);
   if (!runs.length) return [word];
-  const explored = runs.slice(0, MAX_STRETCH_RUNS);
+  const explored = Math.min(runs.length, MAX_STRETCH_RUNS);
+  // Everything after the last explored run is the same in every spelling.
+  let tail = plain[explored];
+  for (let r = explored; r < runs.length; r++) tail += runs[r] + plain[r + 1];
   const variants: string[] = [];
-  for (let mask = 0; mask < 1 << explored.length; mask++) {
-    let out = '';
-    let i = 0;
-    let r = 0;
-    while (i < chars.length) {
-      const run = runs.find((x) => x.at === i);
-      if (run) {
-        const keep = r < explored.length ? ((mask >> r) & 1 ? 2 : 1) : 1;
-        out += chars[i].repeat(keep);
-        i += run.length;
-        r++;
-      } else {
-        out += chars[i++];
-      }
+  for (let mask = 0; mask < 1 << explored; mask++) {
+    let out = plain[0];
+    for (let r = 0; r < explored; r++) {
+      out += (mask >> r) & 1 ? runs[r] + runs[r] : runs[r];
+      if (r + 1 < explored) out += plain[r + 1];
     }
-    variants.push(out);
+    variants.push(out + tail);
   }
   return variants;
 }
@@ -285,14 +299,38 @@ function spellings(forms: string[]): Set<string> {
   return out;
 }
 
+/**
+ * Every run of the same letter shortened to one: "fuuuck" and "fuck" both give
+ * "fuck". Stretched spellings only shorten runs, so a word and all its
+ * spellings give the same result. Used as a quick first check before trying
+ * every spelling of a joined-up word.
+ */
+function collapseRuns(word: string): string {
+  let out = '';
+  let last = '';
+  for (const ch of word) {
+    if (ch !== last) out += ch;
+    last = ch;
+  }
+  return out;
+}
+
+const SURROGATE = /[\uD800-\uDFFF]/;
+
+/** A word and its stretched spellings, for joined-up pieces (duplicates are harmless). */
+function joinedSpellings(joined: string): string[] {
+  return [joined, ...stretchVariants(joined)];
+}
+
 function length(word: string): number {
   return Array.from(word).length;
 }
 
-/** f**k vs fuck: same length, every visible letter equal, enough letters visible. */
-function maskFits(pattern: string, word: string): boolean {
-  const p = Array.from(pattern);
-  const w = Array.from(word);
+/**
+ * f**k vs fuck: same length, every visible letter equal, enough letters visible.
+ * Both are given as letters (code points), split once by the caller.
+ */
+function maskFits(p: readonly string[], w: readonly string[]): boolean {
   if (p.length !== w.length || p[0] === '*') return false;
   let visible = 0;
   for (let i = 0; i < p.length; i++) {
@@ -341,15 +379,27 @@ interface CompiledTerm {
   category: ModerationCategory;
   matchType: ModerationMatchType;
   tokens: string[];
+  /** Each token as letters (code points), for starred-word comparison. */
+  letters: string[][];
 }
 
 interface ScanWord {
   start: number;
   end: number;
   base: string;
+  /** Length of base in letters (code points). */
+  len: number;
+  /** base as letters; only filled in for starred words. */
+  letters: string[];
   masked: boolean;
   spellings: Set<string>;
 }
+
+/**
+ * Starred words are compared only with entries of the same length that start
+ * with the same letter (a starred word must show its first letter to match).
+ */
+const maskKey = (len: number, first: string | undefined) => `${len}:${first ?? ''}`;
 
 const CATEGORY_ORDER = new Map<string, number>(MODERATION_CATEGORIES.map((c, i) => [c.key, i]));
 
@@ -363,17 +413,28 @@ export function compileWordFilter(
   options: { categories?: Partial<Record<ModerationCategory, boolean>> } = {},
 ): CompiledWordFilter {
   const words = new Map<string, CompiledTerm[]>();
-  const wordsByLength = new Map<number, CompiledTerm[]>();
   const phrases = new Map<string, CompiledTerm[]>();
   const allPhrases: CompiledTerm[] = [];
   const contains: CompiledTerm[] = [];
+  // Contains entries are found through their first three characters, so a word
+  // is checked against only the entries that could start at each position
+  // instead of against every entry. Characters are UTF-16 units, as in
+  // String.includes, and every Contains entry has at least three.
+  const containsByStart = new Map<number, Map<number, CompiledTerm[]>>();
+  const wordsByMask = new Map<string, CompiledTerm[]>();
+  const containsByMask = new Map<string, CompiledTerm[]>();
+  const phrasesByMask = new Map<string, CompiledTerm[]>();
+  // For the quick check on joined-up words: entries with their letter runs shortened.
+  const collapsedWords = new Set<string>();
+  const containsByCollapsedStart = new Map<string, string[]>();
+  const containsByCollapsedEnd = new Map<string, string[]>();
   const skipped: { id: string; reason: string }[] = [];
   let size = 0;
 
-  const push = <K>(map: Map<K, CompiledTerm[]>, key: K, term: CompiledTerm) => {
+  const push = <K, V>(map: Map<K, V[]>, key: K, value: V) => {
     const list = map.get(key);
-    if (list) list.push(term);
-    else map.set(key, [term]);
+    if (list) list.push(value);
+    else map.set(key, [value]);
   };
 
   for (const t of terms) {
@@ -384,14 +445,28 @@ export function compileWordFilter(
       skipped.push({ id: t.id, reason: check.reason });
       continue;
     }
-    const compiled: CompiledTerm = { id: t.id, term: t.term, category: t.category, matchType: t.matchType, tokens: check.tokens };
+    const letters = check.tokens.map((token) => Array.from(token));
+    const compiled: CompiledTerm = { id: t.id, term: t.term, category: t.category, matchType: t.matchType, tokens: check.tokens, letters };
+    const firstKey = maskKey(letters[0].length, letters[0][0]);
     size++;
-    if (t.matchType === 'CONTAINS') contains.push(compiled);
-    else if (check.tokens.length === 1) {
+    if (t.matchType === 'CONTAINS') {
+      contains.push(compiled);
+      const token = check.tokens[0];
+      const outer = token.charCodeAt(0) * 0x10000 + token.charCodeAt(1);
+      let inner = containsByStart.get(outer);
+      if (!inner) containsByStart.set(outer, (inner = new Map()));
+      push(inner, token.charCodeAt(2), compiled);
+      push(containsByMask, firstKey, compiled);
+      const collapsed = collapseRuns(token);
+      push(containsByCollapsedStart, collapsed[0], collapsed);
+      push(containsByCollapsedEnd, collapsed[collapsed.length - 1], collapsed);
+    } else if (check.tokens.length === 1) {
       push(words, check.tokens[0], compiled);
-      push(wordsByLength, length(check.tokens[0]), compiled);
+      push(wordsByMask, firstKey, compiled);
+      collapsedWords.add(collapseRuns(check.tokens[0]));
     } else {
       push(phrases, check.tokens[0], compiled);
+      push(phrasesByMask, firstKey, compiled);
       allPhrases.push(compiled);
     }
   }
@@ -409,23 +484,64 @@ export function compileWordFilter(
     for (const token of splitWords(text)) {
       const { forms, masked } = foldWord(token.raw);
       if (!forms[0]) continue;
-      scanWords.push({ start: token.start, end: token.end, base: forms[0], masked, spellings: masked ? new Set() : spellings(forms) });
+      const letters = masked ? Array.from(forms[0]) : [];
+      scanWords.push({
+        start: token.start,
+        end: token.end,
+        base: forms[0],
+        len: masked ? letters.length : length(forms[0]),
+        letters,
+        masked,
+        spellings: masked ? new Set() : spellings(forms),
+      });
     }
 
     const checkSpellings = (candidates: Iterable<string>, start: number, end: number) => {
       for (const s of candidates) {
         for (const term of words.get(s) ?? []) record(term, start, end);
-        for (const term of contains) if (s.includes(term.tokens[0])) record(term, start, end);
+        if (!contains.length) continue;
+        // The same as s.includes(entry) for every Contains entry, found by position.
+        for (let at = 0; at + 3 <= s.length; at++) {
+          const list = containsByStart.get(s.charCodeAt(at) * 0x10000 + s.charCodeAt(at + 1))?.get(s.charCodeAt(at + 2));
+          if (list) for (const term of list) if (s.startsWith(term.tokens[0], at)) record(term, start, end);
+        }
       }
     };
-    const fits = (word: ScanWord, token: string) => word.spellings.has(token) || (word.masked && maskFits(word.base, token));
+    /**
+     * Letters or pieces joined up (f u c k, fu.ck). Every spelling of the
+     * joined word has the same letters once runs are shortened, so when that
+     * shortened form can neither be a listed word nor contain a Contains
+     * entry's shortened form, no spelling can match and the full check is
+     * skipped. This changes nothing that is found: it only saves work on long
+     * runs of single letters. Text with characters outside the Basic
+     * Multilingual Plane always gets the full check.
+     */
+    const checkJoined = (joined: string, start: number, end: number) => {
+      if (!SURROGATE.test(joined)) {
+        const c = collapseRuns(joined);
+        let possible = collapsedWords.has(c);
+        for (let at = 0; at < c.length && !possible; at++) {
+          for (const entry of containsByCollapsedStart.get(c[at]) ?? []) {
+            if (c.startsWith(entry, at)) {
+              possible = true;
+              break;
+            }
+          }
+        }
+        if (!possible) return;
+      }
+      checkSpellings(joinedSpellings(joined), start, end);
+    };
+    const fits = (word: ScanWord, term: CompiledTerm, k: number) =>
+      word.spellings.has(term.tokens[k]) || (word.masked && maskFits(word.letters, term.letters[k]));
 
     // Each word on its own.
     for (const w of scanWords) {
       if (w.masked) {
-        for (const term of wordsByLength.get(length(w.base)) ?? []) if (maskFits(w.base, term.tokens[0])) record(term, w.start, w.end);
+        const key = maskKey(w.len, w.letters[0]);
+        for (const term of wordsByMask.get(key) ?? []) if (maskFits(w.letters, term.letters[0])) record(term, w.start, w.end);
         // A starred word the same length as a Contains entry: "f*ck" for "fuck".
-        for (const term of contains) if (length(term.tokens[0]) === length(w.base) && maskFits(w.base, term.tokens[0])) record(term, w.start, w.end);
+        for (const term of containsByMask.get(key) ?? []) if (maskFits(w.letters, term.letters[0])) record(term, w.start, w.end);
       } else {
         checkSpellings(w.spellings, w.start, w.end);
       }
@@ -433,13 +549,25 @@ export function compileWordFilter(
 
     // Letters spelled out one by one: f u c k, f.u.c.k, "you are a f u c k".
     for (let i = 0; i < scanWords.length; i++) {
-      if (scanWords[i].masked || length(scanWords[i].base) !== 1) continue;
+      if (scanWords[i].masked || scanWords[i].len !== 1) continue;
+      // The quick check of checkJoined, kept up to date one letter at a time:
+      // the shortened form only ever grows at its end, so a Contains entry
+      // that fits once keeps fitting, and a new fit must end at the new letter.
       let joined = '';
+      let shortened = '';
+      let containsFits = false;
+      let fullCheckOnly = false;
       for (let j = i; j < scanWords.length && j - i < MAX_SPELLED_RUN; j++) {
         const w = scanWords[j];
-        if (w.masked || length(w.base) !== 1) break;
+        if (w.masked || w.len !== 1) break;
         joined += w.base;
-        if (j - i >= 2) checkSpellings(spellings([joined]), scanWords[i].start, w.end);
+        if (SURROGATE.test(w.base)) fullCheckOnly = true;
+        if (!fullCheckOnly && !shortened.endsWith(w.base)) {
+          shortened += w.base;
+          if (!containsFits) for (const entry of containsByCollapsedEnd.get(w.base) ?? []) if (shortened.endsWith(entry)) containsFits = true;
+        }
+        if (j - i < 2) continue;
+        if (fullCheckOnly || containsFits || collapsedWords.has(shortened)) checkSpellings(joinedSpellings(joined), scanWords[i].start, w.end);
       }
     }
 
@@ -451,7 +579,7 @@ export function compileWordFilter(
         const gap = text.slice(scanWords[j - 1].end, scanWords[j].start);
         if (/[\s\p{Z}]/u.test(gap) || scanWords[j].masked) break;
         joined += scanWords[j].base;
-        checkSpellings(spellings([joined]), scanWords[i].start, scanWords[j].end);
+        checkJoined(joined, scanWords[i].start, scanWords[j].end);
       }
     }
 
@@ -460,12 +588,13 @@ export function compileWordFilter(
       for (let i = 0; i < scanWords.length; i++) {
         const w = scanWords[i];
         const candidates = new Set<CompiledTerm>();
-        if (w.masked) for (const p of allPhrases) candidates.add(p);
+        // A starred first word can only fit phrases whose first word has the same length and first letter.
+        if (w.masked) for (const p of phrasesByMask.get(maskKey(w.len, w.letters[0])) ?? []) candidates.add(p);
         else for (const s of w.spellings) for (const p of phrases.get(s) ?? []) candidates.add(p);
         for (const phrase of candidates) {
           if (i + phrase.tokens.length > scanWords.length) continue;
           let ok = true;
-          for (let k = 0; k < phrase.tokens.length && ok; k++) ok = fits(scanWords[i + k], phrase.tokens[k]);
+          for (let k = 0; k < phrase.tokens.length && ok; k++) ok = fits(scanWords[i + k], phrase, k);
           if (ok) record(phrase, w.start, scanWords[i + phrase.tokens.length - 1].end);
         }
       }
