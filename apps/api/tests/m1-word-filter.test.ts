@@ -245,3 +245,80 @@ describe('starred spellings and Contains entries (added in M4)', () => {
     for (const text of ['a f*ckwit', 'b**k', 'f*', 'd*ck']) assert.equal(contains.scan(text).flagged, false, text);
   });
 });
+
+/**
+ * The matcher's speed on hostile posts (pre-switch-on review item H1).
+ * Before the fix, the work grew with the square of a word's length, so one
+ * long post of stretched or spelled-out letters could hold the server for
+ * seconds. Every case below is at the largest size any checked field allows
+ * (20,000 characters, a group resource note), against a large library.
+ */
+describe('word filter — hostile posts stay fast (H1)', () => {
+  const MAX_FIELD = 20_000;
+  let seed = 7;
+  const random = () => {
+    seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+    return seed / 0x80000000;
+  };
+  const letters = 'abcdefghijklmnopqrstuvwxyz';
+  const letter = () => letters[Math.floor(random() * 26)];
+  const word = (n: number) => Array.from({ length: n }, letter).join('');
+  const big = compileWordFilter([
+    ...LIBRARY,
+    ...Array.from({ length: 3000 }, (_, i) => term(word(4 + (i % 8)), 'OTHER', 'WORD')),
+    ...Array.from({ length: 1000 }, () => term(`${word(4)} ${word(5)} ${word(3)}`, 'OTHER', 'PHRASE')),
+    ...Array.from({ length: 1000 }, (_, i) => term(word(3 + (i % 5)), 'OTHER', 'CONTAINS')),
+  ]);
+  const fill = (make: () => string, glue = '') => {
+    let text = '';
+    while (text.length < MAX_FIELD) text += make() + glue;
+    return text.slice(0, MAX_FIELD);
+  };
+  const hostile: [string, string][] = [
+    ['one long word of stretched letters', fill(() => 'aaab')],
+    ['stretched letters broken by dots into four pieces', Array.from({ length: 4 }, () => 'aaab'.repeat(MAX_FIELD / 16)).join('.')],
+    ['spelled-out letters, each stretched', fill(() => { const c = letter(); return `${c} ${c} ${c}`; }, ' ')],
+    ['spelled-out random letters', fill(letter, ' ')],
+    ['starred words', fill(() => `${letter()}**${letter()}`, ' ')],
+    ['random short pieces joined by dots', fill(() => word(3), '.')],
+    ['one long random word', word(MAX_FIELD)],
+  ];
+  for (const [label, text] of hostile) {
+    test(label, () => {
+      const started = process.hrtime.bigint();
+      big.scan(text);
+      const ms = Number(process.hrtime.bigint() - started) / 1e6;
+      // Under the fix these take tens of milliseconds; before it, up to 20 seconds.
+      assert.ok(ms < 1500, `took ${ms.toFixed(0)} ms for ${text.length} characters`);
+    });
+  }
+  test('a listed word inside a hostile post is still found', () => {
+    const text = `${'aaab'.repeat(2000)} you f u u u c k ${'k k k '.repeat(1000)} sh*t`;
+    const found = big.scan(text).matches.map((m) => m.term);
+    assert.ok(found.includes('fuck') && found.includes('shit'), found.join(', '));
+  });
+});
+
+describe('word filter — matching rules kept by the H1 speed-up', () => {
+  test('only the first four stretched runs may keep two letters; later runs shorten to one', () => {
+    const f = compileWordFilter([term('zzaabbccd'), term('zabcdd')]);
+    assert.deepEqual(f.scan('zzzaaabbbcccddd').matches.map((m) => m.term), ['zzaabbccd']);
+  });
+  test('spelled-out letters may also be stretched', () => {
+    assert.deepEqual(hits('f u u u c k'), ['fuck']);
+    assert.deepEqual(hits('f.u.u.u.c.k'), ['fuck']);
+  });
+  test('a Contains entry spelled out is found from the first letter of the run', () => {
+    const f = compileWordFilter([term('fuck', 'PROFANITY', 'CONTAINS')]);
+    const [m] = f.scan('x f u c k y').matches;
+    assert.equal(m.found, 'x f u c k');
+  });
+  test('a starred word can start a phrase', () => {
+    assert.deepEqual(hits('you s*n of a bitch'), ['son of a bitch']);
+  });
+  test('letters outside the Basic Multilingual Plane are still joined and compared', () => {
+    const f = compileWordFilter([term('𐐨𐐩𐐪'), term('𐐫𐐬𐐭', 'OTHER', 'CONTAINS')]);
+    assert.deepEqual(f.scan('𐐨 𐐩 𐐪').matches.map((m) => m.term), ['𐐨𐐩𐐪']);
+    assert.deepEqual(f.scan('x 𐐫 𐐬 𐐭 y').matches.map((m) => m.term), ['𐐫𐐬𐐭']);
+  });
+});
