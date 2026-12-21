@@ -19,6 +19,7 @@ import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { assertReferenceUnused, claimReference, paymentRefKey, withReferenceGuard } from '../../services/paymentRefs';
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
+import { wordChecker } from '../../services/wordHighlights';
 
 /**
  * Day-to-day operations: enquiries, trip applications and their payments,
@@ -969,7 +970,9 @@ operationsRouter.get(
       orderBy: { createdAt: 'desc' },
       take: 200,
     });
-    res.json(rows);
+    // Matched-word highlights (read only: nothing is held, hidden or rejected by the filter).
+    const check = await wordChecker();
+    res.json(rows.map((row) => ({ ...row, wordCheck: check({ body: row.body }) })));
   }),
 );
 

@@ -14,6 +14,7 @@ import { audit } from '../services/audit';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { recordEngagement } from '../services/popularity';
 import { addToChat } from './groups';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { locationShown } from '../services/social';
 import { TEAM_SPORTS, paidSportsDbKey, runWorldClubsOnce, setWorldClubSports, worldClubsState } from '../services/worldClubs';
 import { ownerAccount } from '../services/owner';
@@ -646,17 +647,54 @@ xpMember.post(
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
-    if (!(await staffIn(req.auth, c)) && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden('Only the community admins post announcements.');
-    const a = await prisma.communityAnnouncement.create({ data: { communityId: c.id, authorId: req.auth!.id, title: input.title, body: input.body } });
-    // Into the community's conversation, so it appears in every member's Chats.
-    const subject = { subjectType: 'COMMUNITY', subjectId: c.id };
-    const conv = (await prisma.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ?? (await prisma.conversation.create({ data: { ...subject, title: c.name, kind: 'GROUP' } }));
-    await prisma.message.create({ data: { conversationId: conv.id, userId: req.auth!.id, kind: 'ANNOUNCEMENT', body: `📣 ${input.title}\n${input.body}` } });
-    await prisma.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } });
-    const members = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', userId: { not: req.auth!.id } }, select: { userId: true } });
-    for (const m of members) await prisma.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conv.id, userId: m.userId } }, create: { conversationId: conv.id, userId: m.userId }, update: {} });
+    const staff = await staffIn(req.auth, c);
+    if (!staff && !(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw ApiError.forbidden('Only the community admins post announcements.');
+    // Abusive-word moderation: staff announcements are exempt; community admins who are members are checked.
+    if (!staff) {
+      const matches = await screenPost({ title: input.title, body: input.body });
+      if (matches) return sendHeld(res, await holdPost({ surface: 'ANNOUNCEMENT', contextId: c.id, authorId: req.auth!.id, payload: { variant: 'COMMUNITY', title: input.title, body: input.body }, matches }));
+    }
+    const a = await createCommunityAnnouncement(prisma, c, req.auth!.id, input);
     res.status(201).json({ id: a.id });
   }),
+);
+
+/**
+ * Creates an announcement and copies it into the community's conversation, so
+ * it appears in every member's Chats. Used for new announcements and for held
+ * ones when a moderator approves them.
+ */
+async function createCommunityAnnouncement(db: Prisma.TransactionClient, c: { id: string; name: string }, authorId: string, input: { title: string; body: string }) {
+  const a = await db.communityAnnouncement.create({ data: { communityId: c.id, authorId, title: input.title, body: input.body } });
+  const subject = { subjectType: 'COMMUNITY', subjectId: c.id };
+  const conv = (await db.conversation.findUnique({ where: { subjectType_subjectId: subject } })) ?? (await db.conversation.create({ data: { ...subject, title: c.name, kind: 'GROUP' } }));
+  await db.message.create({ data: { conversationId: conv.id, userId: authorId, kind: 'ANNOUNCEMENT', body: `📣 ${input.title}\n${input.body}` } });
+  await db.conversation.update({ where: { id: conv.id }, data: { lastMessageAt: new Date() } });
+  const members = await db.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', userId: { not: authorId } }, select: { userId: true } });
+  for (const m of members) await db.conversationMember.upsert({ where: { conversationId_userId: { conversationId: conv.id, userId: m.userId } }, create: { conversationId: conv.id, userId: m.userId }, update: {} });
+  return a;
+}
+
+registerHeldPublisher(
+  'ANNOUNCEMENT',
+  {
+    async check(hold) {
+      const c = await prisma.community.findUnique({ where: { id: hold.contextId } });
+      if (!c) throw cannotPublish('This community no longer exists.');
+      const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: hold.authorId } } });
+      if (!(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role))) throw cannotPublish('The author is no longer an admin of this community.');
+    },
+    async create(tx, hold, payload) {
+      const c = await tx.community.findUniqueOrThrow({ where: { id: hold.contextId } });
+      const a = await createCommunityAnnouncement(tx, c, hold.authorId, { title: String(payload.title), body: String(payload.body) });
+      return { id: a.id };
+    },
+    async link(hold) {
+      const c = await prisma.community.findUnique({ where: { id: hold.contextId }, select: { slug: true } });
+      return c ? `/experiences/communities/${c.slug}` : null;
+    },
+  },
+  'COMMUNITY',
 );
 
 /** Chat on or off (community owners/admins and staff). Announcements still reach members when it is off. */

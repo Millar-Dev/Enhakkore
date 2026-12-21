@@ -40,5 +40,18 @@ export function decryptText(stored: string): string {
   }
 }
 
+/** Like decryptText, but null (not a placeholder text) when the value cannot be decrypted. */
+export function tryDecryptText(stored: string): string | null {
+  if (!stored.startsWith('v1:')) return stored;
+  try {
+    const [, iv, tag, body] = stored.split(':');
+    const decipher = createDecipheriv('aes-256-gcm', key(), Buffer.from(iv!, 'base64url'));
+    decipher.setAuthTag(Buffer.from(tag!, 'base64url'));
+    return Buffer.concat([decipher.update(Buffer.from(body!, 'base64url')), decipher.final()]).toString('utf8');
+  } catch {
+    return null;
+  }
+}
+
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 export const randomToken = (bytes = 24) => randomBytes(bytes).toString('base64url');

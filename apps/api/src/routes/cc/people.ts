@@ -8,6 +8,7 @@ import { parseList } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
+import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -512,7 +513,7 @@ peopleRouter.get(
       prisma.loginEvent.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.loginEvent.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    res.json(paginated(await maskDeletedSignIns(items), total, page));
   }),
 );
 
@@ -533,7 +534,7 @@ peopleRouter.get(
       prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.auditLog.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    res.json(paginated(await maskDeletedActors(items), total, page));
   }),
 );
 
@@ -541,7 +542,7 @@ peopleRouter.get(
   '/export/audit.csv',
   route(async (req, res) => {
     assertPermission(req, 'security.export');
-    const rows = await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 });
+    const rows = await maskDeletedActors(await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 }));
     await audit(req, { action: 'export', entityType: 'audit', summary: `Exported ${rows.length} audit entries to CSV`, sensitive: true });
     sendCsv(
       res,

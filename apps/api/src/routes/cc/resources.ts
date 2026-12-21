@@ -8,6 +8,7 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
 import { HAS_PUBLISHED_AT, hooksFor } from '../../services/resources/hooks';
+import { storyFields, storyIsChecked, wordChecker } from '../../services/wordHighlights';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -107,8 +108,10 @@ resourcesRouter.get(
     const statusCounts: Record<string, number> = {};
     for (const row of counts as Row[]) statusCounts[row[resource.statusField!]] = row._count._all;
 
+    const items = await Promise.all(rows.map((row: Row) => adminRow(resource, row)));
+    if (resource.key === 'stories') await addStoryWordChecks(req, rows, items);
     res.json({
-      ...paginated(await Promise.all(rows.map((row: Row) => adminRow(resource, row))), total, page),
+      ...paginated(items, total, page),
       statusCounts,
     });
   }),
@@ -133,9 +136,41 @@ resourcesRouter.get(
     const row = await findScoped(req, resource, String(req.params.id));
     const values = toForm(resource, row);
     if (hooks.loadVirtual) Object.assign(values, await hooks.loadVirtual(row));
-    res.json({ values, row: await adminRow(resource, row) });
+    const shown = await adminRow(resource, row);
+    if (resource.key === 'stories') await addStoryWordChecks(req, [row], [shown]);
+    res.json({ values, row: shown });
   }),
 );
+
+/**
+ * Community stories already wait for a person to approve them. The word filter
+ * only marks listed words for that person (read only); it never changes a
+ * story's status. Stories the team writes are not checked.
+ */
+/** The admin row after a save, with the story word check kept (so highlights do not vanish on save). */
+async function shownRow(req: Request, resource: ResourceDef, record: Row): Promise<Row> {
+  const shown = await adminRow(resource, record);
+  if (resource.key === 'stories') await addStoryWordChecks(req, [record], [shown]);
+  return shown;
+}
+
+/**
+ * Matched-word details are moderation information, not part of the story:
+ * only staff who may decide on stories (stories.publish) and may see the word
+ * library (reviews.view) get them. Everyone else who can open a story still
+ * sees it exactly as before, just without the `wordCheck` field.
+ */
+function canSeeStoryWordCheck(req: Request): boolean {
+  return can(req, 'stories.publish') && can(req, 'reviews.view');
+}
+
+async function addStoryWordChecks(req: Request, stored: Row[], shown: Row[]): Promise<void> {
+  if (!canSeeStoryWordCheck(req)) return;
+  const check = await wordChecker();
+  stored.forEach((row, i) => {
+    if (storyIsChecked(row) && shown[i]) shown[i].wordCheck = check(storyFields(row));
+  });
+}
 
 const statusOnlyPermission = (resource: ResourceDef, req: Request, from: string | null, to: string | null) => {
   if (!resource.statusField || from === to) return;
@@ -263,7 +298,7 @@ resourcesRouter.patch(
     requireConfirmation(req, resource);
     const existing = await findScoped(req, resource, String(req.params.id));
     const record = await save(req, resource, existing);
-    res.json({ id: record.id, row: await adminRow(resource, record) });
+    res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );
 
@@ -295,7 +330,7 @@ resourcesRouter.post(
       after: { status, ...(note ? { note } : {}) },
       sensitive: !!resource.sensitive,
     });
-    res.json({ id: record.id, row: await adminRow(resource, record) });
+    res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );
 

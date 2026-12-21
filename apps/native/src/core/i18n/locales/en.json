@@ -188,6 +188,10 @@
       "nia": {
         "label": "Ask Nia",
         "body": "Enhakkore's assistant: find activities, events and groups, or where things are in your account"
+      },
+      "heldPosts": {
+        "label": "Posts in review",
+        "body": "Posts a moderator is checking, and what was decided."
       }
     }
   },
@@ -496,8 +500,10 @@
   },
   "deleteAccount": {
     "title": "Delete my account",
-    "what": "This cannot be undone. Straight away we erase your name, username, email, photo, phone, bio and birthday; your location, Nearby settings, friends and saved items; and your notifications, devices and every signed-in session.",
-    "kept": "What stays, without your name on it: messages you already sent show as “Deleted member”, and bookings and payments are kept for the accounts, as the law requires. You can join again later with the same email as a new member.",
+    "what": "This cannot be undone. Straight away we remove from your account your name, username, email, photo, cover, phone, bio and birthday; your location, Nearby settings, friends, blocks and saved items; and your notifications, Nia history, devices and every signed-in session.",
+    "kept": "What stays, without your name on it: messages, recaps, comments, reviews and other posts you already published stay, shown as “Deleted member”, with the photos and videos in them. Bookings and payments are kept for the accounts, as the law requires. You can join again later with the same email as a new member.",
+    "held": "Posts still waiting for a moderator’s review are withdrawn and never published. Posts that were held for review are kept for 90 days for safety checks. After that their text is removed, normally within a day when Enhakkore’s services are available. Their photos and videos are deleted at the same time when they are your own uploads and nothing else uses them; if file storage is temporarily unavailable, this happens as soon as it can.",
+    "records": "Security records of sign-ins and account changes, which can include your email and IP address, are kept to protect accounts and investigate abuse.",
     "typeWord": "Type {{word}} to confirm",
     "confirm": "Delete my account for good",
     "done": "Your account has been deleted. Thank you for being part of Enhakkore."
@@ -2142,5 +2148,26 @@
       "title": "You're offline",
       "body": "Nothing here is saved on this phone yet. Connect to the internet and try again."
     }
+  },
+  "heldPosts": {
+    "sheetTitle": "Thanks — we’ll take a quick look first",
+    "willNotify": "You will get a notification when a moderator has decided.",
+    "see": "My posts in review",
+    "gotIt": "Got it",
+    "note": "Some posts are checked by a moderator before they appear. Only you can see this list.",
+    "tab": {
+      "all": "All",
+      "PENDING": "Waiting",
+      "APPROVED": "Published",
+      "REJECTED": "Not published"
+    },
+    "none": "Nothing in review. Posts a moderator needs to check will appear here.",
+    "noneHere": "No posts here.",
+    "about": "About: {{list}}",
+    "view": "View post",
+    "withdraw": "Withdraw",
+    "withdrawTitle": "Withdraw this post?",
+    "withdrawBody": "It will not be published, and a moderator will no longer review it.",
+    "withdrawn": "Withdrawn. It will not be published."
   }
 }

@@ -192,7 +192,19 @@ export interface FileStorage {
   verify(kind: UploadKind, claim: UploadClaim, baseUrl: string): Promise<StoredAsset>;
   /** A link to a private file that stops working shortly afterwards. */
   privateUrl(assetId: string, format: string, baseUrl: string): Promise<string>;
-  remove(kind: UploadKind, assetId: string): Promise<void>;
+  /**
+   * Deletes a stored file. Resolves 'deleted' when a copy was removed and
+   * 'missing' when there was nothing left to remove (both mean the file is
+   * gone); any other storage failure throws, so the caller can try again.
+   * `resourceType` says whether the file is a picture or a video/audio file
+   * when that is known (from its address); otherwise both are tried.
+   */
+  remove(kind: UploadKind, assetId: string, hint?: RemoveHint): Promise<RemoveResult>;
+}
+
+export type RemoveResult = 'deleted' | 'missing';
+export interface RemoveHint {
+  resourceType?: 'image' | 'video';
 }
 
 /**

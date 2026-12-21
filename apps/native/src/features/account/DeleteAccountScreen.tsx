@@ -48,6 +48,12 @@ export function DeleteAccountScreen() {
         <Text variant="caption" tone="muted">
           {t('deleteAccount.kept')}
         </Text>
+        <Text variant="caption" tone="muted">
+          {t('deleteAccount.held')}
+        </Text>
+        <Text variant="caption" tone="muted">
+          {t('deleteAccount.records')}
+        </Text>
       </Card>
       <TextField label={t('auth.password')} value={password} onChangeText={setPassword} secret showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} autoComplete="current-password" />
       <TextField label={t('deleteAccount.typeWord', { word: CONFIRM_WORD })} value={typed} onChangeText={setTyped} autoCapitalize="characters" autoCorrect={false} />

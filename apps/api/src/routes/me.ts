@@ -16,6 +16,10 @@ import { disconnectUser, revalidateUserSockets } from '../realtime/socket';
 import { travellerStats } from '../services/stats';
 import { usernameProblem } from '../services/usernames';
 import { refreshRatings } from '../services/stats';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld, withdrawHold } from '../services/contentScreening';
+import { withdrawHeldPostsOfDeletedAccount } from '../services/heldPostRetention';
+import { myHeldPosts, presentForAuthor } from '../services/heldPostQueue';
+import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 
@@ -495,31 +499,78 @@ meRouter.post(
     if (new Date(booking.departure.endDate).getTime() > Date.now()) {
       throw ApiError.unprocessable('You can review this trip once it has finished.', 'trip_not_finished');
     }
+    // One review per booking, also while one is waiting for a moderator.
+    if (await prisma.moderationHold.findFirst({ where: { surface: 'TRIP_REVIEW', contextId: booking.id, authorId: req.auth!.id, status: 'PENDING' }, select: { id: true } })) {
+      throw ApiError.conflict('Your review of this trip is waiting for a moderator.', 'review_pending');
+    }
+    // Abusive-word moderation: a review with a listed word waits for a moderator.
+    const matches = await screenPost({ title: input.title, body: input.body });
+    if (matches) {
+      const payload = { rating: input.rating, title: input.title ?? null, body: input.body, photos: input.photos };
+      return sendHeld(res, await holdPost({ surface: 'TRIP_REVIEW', contextId: booking.id, authorId: req.auth!.id, payload, matches }));
+    }
 
-    const review = await prisma.review.create({
-      data: {
-        tripId: booking.tripId,
-        organizerId: booking.trip.organizerId,
-        userId: req.auth!.id,
-        bookingId: booking.id,
-        rating: input.rating,
-        title: input.title ?? null,
-        body: input.body,
-        photos: stringify(input.photos),
-      },
-      include: { user: true, trip: { select: { title: true } } },
-    });
-
-    await prisma.booking.update({
-      where: { id: booking.id },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    });
-
+    const review = await createReview(prisma, booking, req.auth!.id, { ...input, title: input.title ?? null });
     await refreshRatings(booking.tripId, booking.trip.organizerId);
 
     res.status(201).json(toReview(review));
   }),
 );
+
+/** Saves a review and marks its booking completed. Used for new reviews and for held ones on approval. */
+function createReview(
+  db: Prisma.TransactionClient,
+  booking: { id: string; tripId: string; trip: { organizerId: string } },
+  userId: string,
+  input: { rating: number; title: string | null; body: string; photos: string[] },
+) {
+  return db.review
+    .create({
+      data: {
+        tripId: booking.tripId,
+        organizerId: booking.trip.organizerId,
+        userId,
+        bookingId: booking.id,
+        rating: input.rating,
+        title: input.title,
+        body: input.body,
+        photos: stringify(input.photos),
+      },
+      include: { user: true, trip: { select: { title: true } } },
+    })
+    .then(async (review) => {
+      await db.booking.update({ where: { id: booking.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
+      return review;
+    });
+}
+
+registerHeldPublisher('TRIP_REVIEW', {
+  async check(hold) {
+    const booking = await prisma.booking.findUnique({ where: { id: hold.contextId }, include: { review: true } });
+    if (!booking || booking.userId !== hold.authorId) throw cannotPublish('The booking for this review no longer exists.');
+    if (booking.review) throw cannotPublish('The author has already reviewed this trip.');
+    if (booking.status === 'CANCELLED' || booking.status === 'REFUNDED') throw cannotPublish('This booking was cancelled.');
+  },
+  async create(tx, hold, payload) {
+    const booking = await tx.booking.findUniqueOrThrow({ where: { id: hold.contextId }, include: { trip: { select: { organizerId: true } } } });
+    const review = await createReview(tx, booking, hold.authorId, {
+      rating: Number(payload.rating),
+      title: typeof payload.title === 'string' ? payload.title : null,
+      body: String(payload.body),
+      photos: Array.isArray(payload.photos) ? (payload.photos as string[]) : [],
+    });
+    return {
+      id: review.id,
+      after: async () => {
+        await refreshRatings(booking.tripId, booking.trip.organizerId);
+      },
+    };
+  },
+  async link(hold) {
+    const booking = await prisma.booking.findUnique({ where: { id: hold.contextId }, select: { trip: { select: { slug: true } } } });
+    return booking ? `/travel/${booking.trip.slug}` : null;
+  },
+});
 
 meRouter.get(
   '/reviews',
@@ -530,6 +581,30 @@ meRouter.get(
       orderBy: { createdAt: 'desc' },
     });
     res.json({ items: reviews.map(toReview) });
+  }),
+);
+
+/* -------------------------- Posts waiting for review -------------------------- */
+
+/**
+ * The member's own posts held by abusive-word moderation: waiting, published,
+ * not published or withdrawn, with the same messages the app shows. Their own
+ * text only — never the matched word or a moderator's internal note.
+ */
+meRouter.get(
+  '/held-posts',
+  route(async (req, res) => {
+    const q = z.object({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN']).optional() }).parse(req.query);
+    res.json(await myHeldPosts(req.auth!.id, q.status));
+  }),
+);
+
+/** The author takes back a post that is still waiting. Nothing is published. */
+meRouter.post(
+  '/held-posts/:id/withdraw',
+  route(async (req, res) => {
+    const hold = await withdrawHold(req, String(req.params.id));
+    res.json((await presentForAuthor([hold]))[0]);
   }),
 );
 
@@ -646,7 +721,10 @@ meRouter.post(
       },
     });
     await disconnectUser(id);
-    await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account' });
+    await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account', actorLabel: 'Deleted member' });
+    // Held posts still waiting for review are withdrawn, never published. If this fails, the
+    // retention job withdraws them later; their content is removed 90 days after the deletion.
+    await withdrawHeldPostsOfDeletedAccount(id).catch((error) => console.error('[delete-account] withdrawing held posts failed', error instanceof Error ? error.message : error));
     res.json({ ok: true });
   }),
 );

@@ -79,7 +79,9 @@ export async function hasStoredFile(key: string) {
   return !!(await prisma.storedFile.findUnique({ where: { key }, select: { id: true } }));
 }
 
-export async function deleteStoredFiles(prefix: string) {
-  await prisma.storedFile.deleteMany({ where: { key: { startsWith: prefix } } });
+/** Deletes the database copies whose key starts with `prefix`. Returns how many were deleted. */
+export async function deleteStoredFiles(prefix: string): Promise<number> {
+  const { count } = await prisma.storedFile.deleteMany({ where: { key: { startsWith: prefix } } });
   forgetStored(prefix);
+  return count;
 }

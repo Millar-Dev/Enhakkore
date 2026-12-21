@@ -16,6 +16,7 @@ import { NavTrail } from '@/components/site/NavTrail';
 import { Suspense } from 'react';
 import { API_URL } from '@/lib/api';
 import { AskSheetHost } from '@/components/ui/AskSheet';
+import { HeldPostSheetHost } from '@/components/moderation/HeldPostSheet';
 import './fonts.css';
 import './globals.css';
 
@@ -89,6 +90,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ReauthSheetHost />
         </SessionProvider>
         <AskSheetHost />
+        <HeldPostSheetHost />
       </body>
     </html>
   );

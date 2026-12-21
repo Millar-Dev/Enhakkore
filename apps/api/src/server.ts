@@ -8,6 +8,7 @@ import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
 import { startJobs } from './services/jobs';
 import { startNearbyCleanup } from './services/nearby';
+import { startHeldPostRetention } from './services/heldPostRetention';
 import { startAutoImport } from './services/placesAutoImport';
 import { logSportsStatus } from './services/liveSports';
 import { logDatabaseRoundTrip } from './services/timing';
@@ -27,6 +28,8 @@ if (env.nodeEnv !== 'test') {
   // Enhakkore Nearby: positions expire within minutes; this deletes them.
   startNearbyCleanup();
   startMatchReminders();
+  // Held posts of deleted accounts: content removed 90 days after the deletion.
+  startHeldPostRetention();
   startLiveFeed();
   startPredictionChecks();
   // The world's big clubs: one worldwide community each, badges fetched in the background.
