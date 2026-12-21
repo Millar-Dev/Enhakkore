@@ -155,6 +155,73 @@ export async function cleanUpHeldPostFiles(holdId: string): Promise<FileCleanupR
   return counts;
 }
 
+interface RetentionPass {
+  withdrawn: number;
+  removed: number;
+  /** Accounts or held posts that failed this time; the next run tries them again. */
+  failed: number;
+}
+
+/**
+ * One pass over every deleted account that still has held content. Each
+ * account, and each held post, is handled on its own: a failure is logged
+ * (no names, no content) and counted, and the pass goes on with the rest.
+ */
+/** Deleted accounts that still have held content (with their last update, for older deletions without an audit line). */
+async function deletedAuthorsWithContent(): Promise<Array<{ id: string; updatedAt: Date }>> {
+  const authors = await prisma.moderationHold.groupBy({ by: ['authorId'], where: { NOT: { payload: { startsWith: REMOVED_PREFIX } } } });
+  if (!authors.length) return [];
+  return prisma.user.findMany({ where: { id: { in: authors.map((a) => a.authorId) }, status: 'DELETED' }, select: { id: true, updatedAt: true } });
+}
+
+/** The steps of a pass, as one object so tests can simulate a failure in one of them (as storage.remove is swapped in tests). */
+export const retentionSteps = {
+  deletedAuthors: deletedAuthorsWithContent,
+  withdraw: withdrawHeldPostsOfDeletedAccount,
+  removeContent,
+};
+
+async function retentionPass(now: Date, { retryWaitingFiles }: { retryWaitingFiles: boolean }): Promise<RetentionPass> {
+  const deleted = await retentionSteps.deletedAuthors();
+  let withdrawn = 0;
+  let removed = 0;
+  let failed = 0;
+  const removedNow: string[] = [];
+  for (const user of deleted) {
+    try {
+      withdrawn += await retentionSteps.withdraw(user.id, now);
+      if (now.getTime() - (await deletedAt(user.id, user.updatedAt)).getTime() < RETENTION_MS) continue;
+      const holds = await prisma.moderationHold.findMany({ where: { authorId: user.id, NOT: { payload: { startsWith: REMOVED_PREFIX } } }, select: { id: true } });
+      for (const { id } of holds) {
+        try {
+          if (await retentionSteps.removeContent(id)) {
+            removed += 1;
+            removedNow.push(id);
+          }
+        } catch {
+          failed += 1;
+          console.warn('[held-post-retention] The content of a held post could not be removed this time; it will be tried again.');
+        }
+      }
+    } catch {
+      failed += 1;
+      console.warn('[held-post-retention] A deleted account could not be processed this time; it will be tried again.');
+    }
+  }
+  // Files: those just listed by this pass, and (when asked) those an earlier run could not delete.
+  const waiting = retryWaitingFiles
+    ? (await prisma.moderationHold.findMany({ where: { payload: { startsWith: PENDING_PREFIX } }, select: { id: true } })).map((h) => h.id)
+    : removedNow;
+  for (const id of waiting) {
+    try {
+      await cleanUpHeldPostFiles(id);
+    } catch {
+      console.warn('[held-post-retention] Files of a held post could not be processed this time; they will be tried again.');
+    }
+  }
+  return { withdrawn, removed, failed };
+}
+
 /**
  * The retention step for every deleted account that still has held content:
  * withdraws anything still waiting (also catching deletions made before this
@@ -162,39 +229,117 @@ export async function cleanUpHeldPostFiles(holdId: string): Promise<FileCleanupR
  * of held posts whose author was deleted 90 or more days ago.
  */
 export async function applyDeletedAccountRetention(now = new Date()): Promise<{ withdrawn: number; removed: number }> {
-  const authors = await prisma.moderationHold.groupBy({ by: ['authorId'], where: { NOT: { payload: { startsWith: REMOVED_PREFIX } } } });
-  const deleted = authors.length
-    ? await prisma.user.findMany({ where: { id: { in: authors.map((a) => a.authorId) }, status: 'DELETED' }, select: { id: true, updatedAt: true } })
-    : [];
-  let withdrawn = 0;
-  let removed = 0;
-  for (const user of deleted) {
-    withdrawn += await withdrawHeldPostsOfDeletedAccount(user.id, now);
-    if (now.getTime() - (await deletedAt(user.id, user.updatedAt)).getTime() < RETENTION_MS) continue;
-    const holds = await prisma.moderationHold.findMany({ where: { authorId: user.id, NOT: { payload: { startsWith: REMOVED_PREFIX } } }, select: { id: true } });
-    for (const { id } of holds) if (await removeContent(id)) removed += 1;
-  }
-  // Files: those just listed, and those an earlier run could not delete.
-  const waiting = await prisma.moderationHold.findMany({ where: { payload: { startsWith: PENDING_PREFIX } }, select: { id: true } });
-  for (const { id } of waiting) {
-    try {
-      await cleanUpHeldPostFiles(id);
-    } catch {
-      console.warn('[held-post-retention] Files of a held post could not be processed this time; they will be tried again.');
-    }
-  }
+  const { withdrawn, removed } = await retentionPass(now, { retryWaitingFiles: true });
   return { withdrawn, removed };
+}
+
+/* ------------------------------------------------------------------ */
+/* When it runs                                                        */
+/* ------------------------------------------------------------------ */
+
+/** The scheduled run never repeats sooner than this after the previous one. */
+export const RETENTION_MIN_GAP_MS = 60 * 60_000;
+/** After a run in which something failed, the next try is at least this far away (no busy retries). */
+export const RETENTION_FAILURE_GAP_MS = 6 * 3600_000;
+/** Files storage could not delete are tried again at most this often. */
+export const RETENTION_FILE_RETRY_MS = 6 * 3600_000;
+/** The run after the API starts: soon, but not in the middle of starting up. */
+export const RETENTION_STARTUP_DELAY_MS = 60_000;
+
+const schedule = { lastRunAt: null as number | null, lastFailureAt: null as number | null, lastFileRetryAt: null as number | null };
+let inFlight: Promise<RetentionPass | null> | null = null;
+
+/**
+ * The scheduled run (startup, the scheduler's intervals and its quiet-time
+ * wakes). Only one runs at a time in this process; a call while one is
+ * running shares it. It does nothing when the previous run was less than an
+ * hour ago, so however often the scheduler calls it, the database is not
+ * kept busy. Every step only acts on what has not been done yet, so a run in
+ * a second process at the same moment (for example during a deploy) changes
+ * nothing twice. Returns null when it was skipped.
+ */
+export function runScheduledRetention(now = new Date()): Promise<RetentionPass | null> {
+  if (inFlight) return inFlight;
+  const at = now.getTime();
+  if (schedule.lastRunAt !== null && at - schedule.lastRunAt < RETENTION_MIN_GAP_MS) return Promise.resolve(null);
+  inFlight = (async () => {
+    const retryWaitingFiles = schedule.lastFileRetryAt === null || at - schedule.lastFileRetryAt >= RETENTION_FILE_RETRY_MS;
+    try {
+      const result = await retentionPass(now, { retryWaitingFiles });
+      if (retryWaitingFiles) schedule.lastFileRetryAt = at;
+      if (result.failed) schedule.lastFailureAt = at;
+      return result;
+    } catch (error) {
+      schedule.lastFailureAt = at;
+      throw error;
+    } finally {
+      schedule.lastRunAt = at;
+      inFlight = null;
+    }
+  })();
+  return inFlight;
+}
+
+/**
+ * When the next run is due, for the scheduler's quiet time: the moment the
+ * earliest deleted account reaches 90 days, at once when a deleted account
+ * still has waiting posts, and the next file retry when files are waiting.
+ * Never sooner than an hour after the last run (six hours after a run in
+ * which something failed), so nothing can wake the database in a loop.
+ * Null when nothing is waiting: the database can sleep.
+ */
+export async function nextRetentionDue(now = new Date()): Promise<Date | null> {
+  const times: number[] = [];
+  const deleted = await deletedAuthorsWithContent();
+  if (deleted.length) {
+    const ids = deleted.map((u) => u.id);
+    const [waiting, lines] = await Promise.all([
+      prisma.moderationHold.findFirst({ where: { authorId: { in: ids }, status: 'PENDING' }, select: { id: true } }),
+      prisma.auditLog.findMany({ where: { entityType: 'User', entityId: { in: ids }, action: 'ACCOUNT_DELETED' }, select: { entityId: true, createdAt: true } }),
+    ]);
+    if (waiting) times.push(now.getTime());
+    // The same deletion moment as the pass uses: the earliest deletion line, else the account's last update.
+    const first = new Map<string, number>();
+    for (const l of lines) if (l.entityId) first.set(l.entityId, Math.min(first.get(l.entityId) ?? Infinity, l.createdAt.getTime()));
+    for (const u of deleted) times.push((first.get(u.id) ?? u.updatedAt.getTime()) + RETENTION_MS);
+  }
+  if (await prisma.moderationHold.findFirst({ where: { payload: { startsWith: PENDING_PREFIX } }, select: { id: true } })) {
+    times.push((schedule.lastFileRetryAt ?? 0) + RETENTION_FILE_RETRY_MS);
+  }
+  if (!times.length) return null;
+  let due = Math.min(...times);
+  if (schedule.lastRunAt !== null) due = Math.max(due, schedule.lastRunAt + RETENTION_MIN_GAP_MS);
+  if (schedule.lastFailureAt !== null) due = Math.max(due, schedule.lastFailureAt + RETENTION_FAILURE_GAP_MS);
+  return new Date(due);
+}
+
+/** Tests: forget when the scheduled run last ran. */
+export function resetRetentionScheduleForTests() {
+  schedule.lastRunAt = null;
+  schedule.lastFailureAt = null;
+  schedule.lastFileRetryAt = null;
+}
+
+/** The run shortly after the API starts (a restart or a wake-up must not wait for the next interval). */
+export function scheduleStartupRetention(delayMs = RETENTION_STARTUP_DELAY_MS): NodeJS.Timeout {
+  const timer = setTimeout(() => {
+    runScheduledRetention().catch(() => console.warn('[held-post-retention] The start-up run could not finish; it will be tried again.'));
+  }, delayMs);
+  timer.unref();
+  return timer;
 }
 
 let started = false;
 /**
- * A background job: it runs while people are using Enhakkore and at the
- * scheduler's existing quiet-time safety run, never on a timer of its own, so
- * it does not keep the database awake. Being a few hours late on a 90-day
- * limit does not matter.
+ * Runs once shortly after the API starts, then as a timed job of the
+ * scheduler: on its interval while people use Enhakkore, when they come back
+ * after a quiet spell, and in quiet time only when a deleted account reaches
+ * its 90 days (or waiting files are due another try). There is no timer of
+ * its own that polls the database.
  */
 export function startHeldPostRetention(intervalMs = 6 * 3600_000) {
   if (started) return;
   started = true;
-  scheduler.register({ name: 'held-post-retention', everyMs: intervalMs, run: () => applyDeletedAccountRetention() });
+  scheduler.register({ name: 'held-post-retention', everyMs: intervalMs, run: () => runScheduledRetention(), nextDue: () => nextRetentionDue() });
+  scheduleStartupRetention();
 }
