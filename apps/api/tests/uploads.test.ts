@@ -3,6 +3,7 @@ import { after, before, describe, test } from 'node:test';
 import { env } from '../src/env';
 import { resetFileStorage } from '../src/services/storage';
 import { ACCOUNTS, type Api, prisma, startApi } from './helpers';
+import { localUploadHeaders, sampleFile } from './uploadSample';
 
 /**
  * Uploads.
@@ -22,7 +23,8 @@ describe('uploads', () => {
   });
 
   /** Uploads a file the way the website does, returning what it would store. */
-  async function upload(token: string, kind: string, contentType = 'image/jpeg', body = 'pretend-image') {
+  async function upload(token: string, kind: string, contentType = 'image/jpeg') {
+    const body = await sampleFile(contentType);
     const ticket = await api.request('POST', '/uploads/ticket', {
       token,
       body: { kind, contentType, bytes: body.length },
@@ -33,9 +35,9 @@ describe('uploads', () => {
     for (const [name, value] of Object.entries(ticket.body.fields as Record<string, string>)) {
       form.append(name, value);
     }
-    form.append('file', new Blob([body], { type: contentType }), 'papers.jpg');
+    form.append('file', new Blob([new Uint8Array(body)], { type: contentType }), 'papers.jpg');
 
-    const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form });
+    const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(token, ticket.body) });
     const stored = (await sent.json()) as Record<string, string>;
     assert.equal(sent.status, 201, JSON.stringify(stored));
     return { ticket: ticket.body, stored };
@@ -158,7 +160,7 @@ describe('verification documents', () => {
       form.append(name, value);
     }
     form.append('file', new Blob(['%PDF-1.4 xx'], { type: 'application/pdf' }), 'licence.pdf');
-    const stored = (await (await fetch(ticket.body.uploadUrl, { method: 'POST', body: form })).json()) as Record<
+    const stored = (await (await fetch(ticket.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(token, ticket.body) })).json()) as Record<
       string,
       string
     >;
@@ -298,8 +300,8 @@ describe('verification documents', () => {
     });
     const form = new FormData();
     for (const [name, value] of Object.entries(slot.body.fields as Record<string, string>)) form.append(name, value);
-    form.append('file', new Blob(['pretend-image'], { type: 'image/jpeg' }), 'me.jpg');
-    const stored = (await (await fetch(slot.body.uploadUrl, { method: 'POST', body: form })).json()) as Record<string, string>;
+    form.append('file', new Blob([new Uint8Array(await sampleFile('image/jpeg'))], { type: 'image/jpeg' }), 'me.jpg');
+    const stored = (await (await fetch(slot.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(traveller.token, slot.body) })).json()) as Record<string, string>;
     const photo = await api.request('POST', '/uploads/confirm', {
       token: traveller.token,
       body: { kind: 'AVATAR', assetId: stored.public_id, version: stored.version, signature: stored.signature, format: stored.format },

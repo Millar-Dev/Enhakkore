@@ -1,5 +1,6 @@
 import { ApiError, type StoredUpload, type UploadTicket } from '@enhakkore/api-client';
 import { api } from './api';
+import { tokenStore } from './session/tokenStore';
 
 /**
  * Uploading one file from the phone, the same three steps as the website:
@@ -27,7 +28,16 @@ export interface Uploaded {
 }
 
 /** Sends the file with the ticket's fields, reporting progress from 0 to 1. */
-function send(ticket: UploadTicket, file: LocalFile, onProgress?: (fraction: number) => void) {
+async function send(ticket: UploadTicket, file: LocalFile, onProgress?: (fraction: number) => void) {
+  // Only when the file goes to our own API (no Cloudinary account): it checks the
+  // sign-in and the ticket before taking any of the file. The sign-in is never
+  // sent to an outside provider.
+  const headers: Record<string, string> = {};
+  if (ticket.provider === 'local') {
+    Object.assign(headers, ticket.headers ?? {});
+    const token = await tokenStore.get();
+    if (token) headers.Authorization = `Bearer ${token}`;
+  }
   return new Promise<Record<string, unknown>>((resolve, reject) => {
     const form = new FormData();
     for (const [name, value] of Object.entries(ticket.fields)) form.append(name, value);
@@ -37,6 +47,7 @@ function send(ticket: UploadTicket, file: LocalFile, onProgress?: (fraction: num
     // XMLHttpRequest rather than fetch: it reports upload progress, which matters on mobile data.
     const request = new XMLHttpRequest();
     request.open('POST', ticket.uploadUrl);
+    for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
     request.timeout = 10 * 60 * 1000;
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) onProgress?.(event.loaded / event.total);

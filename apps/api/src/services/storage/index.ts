@@ -160,6 +160,12 @@ export interface UploadTicket {
   uploadUrl: string;
   /** Sent alongside the file, exactly as given. */
   fields: Record<string, string>;
+  /**
+   * Request headers to send with the file, exactly as given (local adapter
+   * only). The local adapter also needs the account's own sign-in header,
+   * which must never be sent to an outside provider.
+   */
+  headers?: Record<string, string>;
   assetId: string;
   maxBytes: number;
   accept: string[];

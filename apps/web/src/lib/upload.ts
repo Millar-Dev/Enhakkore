@@ -1,4 +1,4 @@
-import { API_URL, ApiError, api } from './api';
+import { API_URL, ApiError, api, getToken } from './api';
 
 /**
  * Uploading a file, in three steps.
@@ -29,6 +29,8 @@ interface Ticket {
   provider: 'cloudinary' | 'local';
   uploadUrl: string;
   fields: Record<string, string>;
+  /** Headers for our own API (local storage only): the upload ticket. */
+  headers?: Record<string, string>;
   assetId: string;
   maxBytes: number;
   accept: string[];
@@ -52,6 +54,14 @@ function send(ticket: Ticket, file: File, onProgress?: (fraction: number) => voi
     // progress, which matters when someone is sending a photo over mobile data.
     const request = new XMLHttpRequest();
     request.open('POST', ticket.uploadUrl);
+    // Only when the file goes to our own API (no Cloudinary account): it checks
+    // the sign-in and the ticket before taking any of the file. The sign-in is
+    // never sent to an outside provider.
+    if (ticket.provider === 'local') {
+      for (const [name, value] of Object.entries(ticket.headers ?? {})) request.setRequestHeader(name, value);
+      const token = getToken();
+      if (token) request.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
     request.upload.addEventListener('progress', (event) => {
       if (event.lengthComputable) onProgress?.(event.loaded / event.total);
     });
