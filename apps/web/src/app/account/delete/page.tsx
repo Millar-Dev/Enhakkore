@@ -60,8 +60,8 @@ export default function DeleteAccountPage() {
               </ul>
               <p className="font-bold">Posts held for review:</p>
               <ul className="list-disc space-y-1 pl-5" data-testid="delete-account-held">
-                <li>posts still waiting for a moderator’s review are withdrawn and never published</li>
-                <li>posts that were held for review are kept for up to 90 days for safety checks; then their text is removed, and their photos and videos are deleted when they are your own uploads and nothing else uses them</li>
+                <li>Posts still waiting for a moderator’s review are withdrawn and never published.</li>
+                <li>Posts that were held for review are kept for 90 days for safety checks. After that their text is removed, normally within a day. Their photos and videos are deleted at the same time when they are your own uploads and nothing else uses them; if file storage is temporarily unavailable, this happens as soon as it can.</li>
               </ul>
               <p className="font-bold">Security records:</p>
               <ul className="list-disc space-y-1 pl-5" data-testid="delete-account-records">
