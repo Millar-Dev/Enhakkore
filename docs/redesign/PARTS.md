@@ -41,7 +41,7 @@ app have the same parts, names, words and rules; each has its own layout.
 
 ## Opening the private test pages
 
-- Website: `npm run dev` in `apps/web`, then `/design-lab`. On a production build it is "not found" unless `DESIGN_LAB=1`; branch previews show it. It is not linked and asks search engines not to list it.
+- Website: `npm run dev` in `apps/web`, then `/design-lab`. On a production build it is "not found" unless it was built with `DESIGN_LAB=1`; branch previews show it. It is not linked and asks search engines not to list it.
 - App: from `apps/native`,
   `npx expo export:embed --platform web --dev false --entry-file design-lab/index.tsx --bundle-output <folder>/app.js --assets-dest <folder>`,
   then serve that folder with a page that has `<div id="root">` and loads `/app.js`. The real app starts from expo-router and has no route to it.

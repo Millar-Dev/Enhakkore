@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: 'Shared parts', robots: { index: fals
 /**
  * The redesign's private test page. Not linked from anywhere, and "not found" on
  * the live site: it opens only while developing, on a preview build, or when
- * DESIGN_LAB=1 is set for a local production build.
+ * a production build is made with DESIGN_LAB=1.
  */
 const allowed = process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV === 'preview' || process.env.DESIGN_LAB === '1';
 
