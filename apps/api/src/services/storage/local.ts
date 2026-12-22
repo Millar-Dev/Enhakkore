@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
-import { deleteStoredFiles, getStoredFile, hasStoredFile, processImage, putStoredFile } from './db';
+import { deleteStoredFiles, getStoredFile, hasStoredFile, hasStoredFilePrefixed, processImage, putStoredFile } from './db';
 import { UPLOAD_RULES, type FileStorage, type RemoveResult, type UploadClaim, type UploadKind, type UploadTicket } from './index';
 
 /**
@@ -18,6 +18,9 @@ import { UPLOAD_RULES, type FileStorage, type RemoveResult, type UploadClaim, ty
  */
 
 const PUBLIC_MOUNT = '/uploads';
+
+/** The request header a local upload carries its ticket in. */
+export const UPLOAD_TICKET_HEADER = 'X-Upload-Ticket';
 
 /** Signs short-lived permissions: an upload slot, or a link to a private file. */
 function token(payload: Record<string, string | number>, ttlSeconds: number): string {
@@ -70,18 +73,65 @@ function signContents(assetId: string, version: string): string {
   return crypto.createHmac('sha256', env.jwtSecret).update(`${assetId}:${version}`).digest('hex');
 }
 
-/** Accepts a file that a signed ticket allows. Called by the upload route. */
+/** Marks a ticket as an upload permission, so no other signed link (a private-file link) can be used as one. */
+const UPLOAD_PURPOSE = 'upload';
+
+/** An upload ticket that has been checked: genuine, unexpired, for a known kind. */
+export interface OpenUploadTicket {
+  kind: UploadKind;
+  assetId: string;
+  /** When the ticket stops working, in ms. */
+  expiresAt: number;
+}
+
+/**
+ * Checks an upload ticket's signature, expiry, purpose and kind. Runs before a
+ * single byte of the file is read, so a forged, expired or borrowed ticket
+ * costs the server nothing.
+ */
+export function openUploadTicket(value: string): OpenUploadTicket {
+  if (!value || value.length > 1024) throw ApiError.unprocessable('That upload link is not valid.', 'upload_token');
+  const payload = openToken(value);
+  const kind = payload.kind as UploadKind;
+  if (payload.p !== UPLOAD_PURPOSE || typeof payload.assetId !== 'string' || !UPLOAD_RULES[kind]) {
+    throw ApiError.unprocessable('That upload link is not valid.', 'upload_token');
+  }
+  return { kind, assetId: payload.assetId, expiresAt: Number(payload.exp) };
+}
+
+/**
+ * True when a file has already been stored under this ticket's id (on disk or
+ * in the database), which means the ticket has been used. Survives a restart,
+ * unlike the in-memory record the upload route also keeps.
+ */
+export async function uploadAlreadyStored(kind: UploadKind, assetId: string): Promise<boolean> {
+  const probe = diskPath(kind, assetId, 'x');
+  const base = `${path.basename(probe, '.x')}.`;
+  try {
+    if (fs.readdirSync(path.dirname(probe)).some((name) => name.startsWith(base) && !name.slice(base.length).includes('.'))) return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  return hasStoredFilePrefixed(storedKey(kind, assetId, 'x').replace(/\.x$/, '.'));
+}
+
+/**
+ * Stores a file under a ticket the upload route has already checked, with the
+ * content type worked out from the file's own bytes (never the browser's label).
+ */
 export async function acceptLocalUpload(
-  ticketToken: string,
+  ticket: OpenUploadTicket,
   file: { bytes: Buffer; contentType: string },
 ): Promise<{ assetId: string; version: string; signature: string; format: string; bytes: number }> {
-  const payload = openToken(ticketToken);
-  const kind = payload.kind as UploadKind;
-  const assetId = String(payload.assetId);
-  if (!UPLOAD_RULES[kind]) throw ApiError.unprocessable('That upload link is not valid.', 'upload_token');
+  const { kind, assetId } = ticket;
 
   // Photos are sized and converted (HEIC, TIFF… → WebP) so every image shows in every browser.
   const processed = await processImage(file.bytes, file.contentType);
+  // A picture that could not be read is refused rather than kept as unknown bytes
+  // (a GIF the converter cannot animate is kept as the GIF its first bytes show it is).
+  if (file.contentType.startsWith('image/') && processed.contentType !== 'image/webp' && !(file.contentType === 'image/gif' && processed.contentType === 'image/gif')) {
+    throw ApiError.unprocessable('That picture could not be read. Try a JPEG or PNG.', 'file_unreadable');
+  }
   const format = processed.format;
   const target = diskPath(kind, assetId, format);
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -137,7 +187,10 @@ export function localStorage(): FileStorage {
         provider: 'local',
         kind,
         uploadUrl: `${baseUrl}/api/uploads/local`,
-        fields: { ticket: token({ kind, assetId }, 15 * 60) },
+        // The ticket travels in a header, not in the form, so it is checked
+        // before the server reads any of the file (see routes/uploads.ts).
+        fields: {},
+        headers: { [UPLOAD_TICKET_HEADER]: token({ p: UPLOAD_PURPOSE, kind, assetId }, 15 * 60) },
         assetId,
         maxBytes: rule.maxBytes,
         accept: rule.accept,

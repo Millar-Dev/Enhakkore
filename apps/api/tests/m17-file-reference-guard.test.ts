@@ -12,6 +12,7 @@ import { FILE_UNAVAILABLE_CODE, FILE_UNAVAILABLE_MESSAGE } from '../src/services
 import { DELETED_ACCOUNT_RETENTION_DAYS, REMOVED_PAYLOAD, applyDeletedAccountRetention } from '../src/services/heldPostRetention';
 import { fileStorage, type FileStorage } from '../src/services/storage';
 import { ACCOUNTS, DEMO_PASSWORD, type Api, prisma, startApi } from './helpers';
+import { localUploadHeaders, sampleFile } from './uploadSample';
 
 /**
  * M17 — no new uses of files waiting to be deleted.
@@ -52,13 +53,14 @@ type Person = { id: string; token: string };
 const person = (prefix: string): Promise<Person> => api.register(`${prefix}${++n}`);
 type Uploaded = { assetId: string; format: string; url: string };
 
-async function upload(token: string, kind: string, contentType = 'image/png', body = `pretend-file-${stamp}-${++n}`): Promise<Uploaded> {
+async function upload(token: string, kind: string, contentType = 'image/png'): Promise<Uploaded> {
+  const body = await sampleFile(contentType, `sample-${stamp}-${++n}`);
   const ticket = await api.request('POST', '/uploads/ticket', { token, body: { kind, contentType, bytes: body.length } });
   assert.equal(ticket.status, 200, JSON.stringify(ticket.body));
   const form = new FormData();
   for (const [name, value] of Object.entries(ticket.body.fields as Record<string, string>)) form.append(name, value);
-  form.append('file', new Blob([body], { type: contentType }), 'file.bin');
-  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form });
+  form.append('file', new Blob([new Uint8Array(body)], { type: contentType }), 'file.bin');
+  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(token, ticket.body) });
   const stored = (await sent.json()) as Record<string, string | number>;
   assert.equal(sent.status, 201, JSON.stringify(stored));
   const claim = { kind, assetId: String(stored.public_id), version: String(stored.version), signature: String(stored.signature), format: String(stored.format), bytes: Number(stored.bytes) };

@@ -967,6 +967,8 @@ export interface UploadTicket {
   provider: 'cloudinary' | 'local';
   uploadUrl: string;
   fields: Record<string, string>;
+  /** Headers for our own API (local storage only): the upload ticket. Never sent to an outside provider. */
+  headers?: Record<string, string>;
   assetId: string;
   maxBytes: number;
   accept: string[];

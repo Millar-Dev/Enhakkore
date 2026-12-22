@@ -5,6 +5,7 @@ import { accumulatorOutcome, betLine, pickChoices } from '@enhakkore/shared';
 import { evaluate } from '../src/services/predictions';
 import { setSportsDbFetch } from '../src/services/sportsDb';
 import { ACCOUNTS, prisma, startApi, type Api, invitationLinkFor } from './helpers';
+import { localUploadHeaders } from './uploadSample';
 
 /**
  * Sports Predictions: bet slips with booking codes, predictions from real
@@ -59,7 +60,7 @@ async function uploadSlip(token: string) {
   const form = new FormData();
   for (const [k, v] of Object.entries(ticket.body.fields as Record<string, string>)) form.append(k, v);
   form.append('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'slip.png');
-  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form });
+  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(token, ticket.body) });
   const stored = (await sent.json()) as Record<string, string | number>;
   const confirm = await req('POST', '/uploads/confirm', token, { kind: 'PREDICTION_IMAGE', assetId: stored.public_id, version: String(stored.version), signature: stored.signature, format: stored.format, bytes: stored.bytes });
   assert.equal(confirm.status, 200, JSON.stringify(confirm.body));
