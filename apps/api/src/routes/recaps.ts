@@ -9,6 +9,8 @@ import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
+import { ownerHiddenFrom } from '../services/ownerPresence';
+import { namedActivityWhere } from '../services/participantPrivacy';
 
 /**
  * Activity Recaps: photos, short videos and a caption from people who took
@@ -144,7 +146,11 @@ recapsRouter.get(
       const user = await prisma.user.findFirst({ where: { username: q.user.toLowerCase() }, select: { id: true, dateOfBirth: true } });
       // A member who may not appear to the viewer by age answers like one that does not exist.
       if (!user || (user.id !== req.auth?.id && !isStaffModerator(req) && !appearsTo(await viewerGroup(req.auth?.id), user.dateOfBirth))) throw ApiError.notFound('That profile is not available.');
+      // Nor can an invisible website owner be looked up (their recaps keep their author where they are shown).
+      if (!isStaffModerator(req) && (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
       where.userId = user.id;
+      // This list stands on the member's profile: a private activity is named there only to the people in it.
+      if (user.id !== req.auth?.id && !isStaffModerator(req)) where.activity = { ...publicActivity, AND: [namedActivityWhere(req.auth)] };
     }
     if (q.community) {
       const community = await prisma.community.findFirst({ where: { OR: [{ id: q.community }, { slug: q.community }] }, select: { id: true, accessType: true } });
@@ -154,7 +160,7 @@ recapsRouter.get(
         if (!member) throw ApiError.forbidden('Only members of this community can see its recaps.');
       }
       where.shareToCommunity = true;
-      where.activity = { ...publicActivity, communityId: community.id };
+      where.activity = { ...(where.activity as Prisma.ActivityWhereInput), communityId: community.id };
     }
     if (q.before) where.createdAt = { lt: new Date(q.before) };
     const rows = await prisma.activityRecap.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: q.limit + 1 });

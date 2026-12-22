@@ -7,6 +7,7 @@ import { textContains } from '../lib/search';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
+import { OWNER_ALIAS, hiddenOwnerIds } from '../services/ownerPresence';
 
 /**
  * Explore: one directory for Activities (activities and Social & Nightlife
@@ -121,6 +122,8 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
   const catIds = gatherings.map((g) => g.categoryId).filter((x): x is string => !!x);
   const cats = new Map((catIds.length ? await prisma.category.findMany({ where: { id: { in: catIds } }, select: { id: true, name: true } }) : []).map((c) => [c.id, c.name]));
   const photo = (raw: string, i: number) => { try { const list = JSON.parse(raw) as string[]; return list[i] ?? list[0] ?? null; } catch { return null; } };
+  // An invisible website owner hosts as "Enhakkore" (one list for every viewer).
+  const hiddenOwners = await hiddenOwnerIds();
   const cards: ExploreCard[] = [
     ...activities.map((a) => {
       const full = a.status === 'FULL' || (a.capacity != null && a._count.participants >= a.capacity);
@@ -140,7 +143,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         category: cat ?? 'Social & Nightlife', chip: activityChip('NIGHTLIFE', `${cat ?? ''} ${g.title}`, true),
         city: g.city?.name ?? null, country: g.country?.name ?? null, countryCode: g.country?.code ?? null, where: placeOf(g),
         startsAt: g.startsAt.toISOString(), recurring: false, count: g._count.rsvps, countLabel: 'going', capacity: g.capacity,
-        host: g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
+        host: hiddenOwners.has(g.hostId) ? OWNER_ALIAS.name : g.host.username ? `@${g.host.username}` : g.host.name.split(' ')[0] ?? null, registration: g.capacity != null && g._count.rsvps >= g.capacity ? ('FULL' as const) : ('OPEN' as const), official: false, global: false,
       };
     }),
   ];

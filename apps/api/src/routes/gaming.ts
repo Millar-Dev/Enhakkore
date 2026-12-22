@@ -26,6 +26,7 @@ import { assetBelongsTo } from '../services/storage';
 import { generateFixtures, recordResult, standings } from '../services/brackets';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
+import { OWNER_ALIAS, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { INVITE_REFUSED, type AgeGroup, type ViewerGroup, ageGroup, appearsTo, assertSpaceAdmits, spaceAdmits, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
 
 /**
@@ -534,6 +535,9 @@ const sessionCard = (row: Awaited<ReturnType<typeof prisma.gamingSession.findMan
   joinedByMe: viewerId ? row.players.some((p) => p.userId === viewerId) : false,
 });
 
+/** An invisible website owner, as the organiser of a session. */
+const UNNAMED_OWNER = { name: OWNER_ALIAS.name, username: null };
+
 /** A session is shown to its organiser and players, and otherwise only to viewers of the organiser's age category. */
 function sessionVisibleTo(row: { organiserId: string; players: { userId: string }[] }, organiserDob: Date | null | undefined, viewer: ViewerGroup, viewerId?: string) {
   if (viewerId && (row.organiserId === viewerId || row.players.some((p) => p.userId === viewerId))) return true;
@@ -574,7 +578,8 @@ gamingPublic.get(
     // that category (signed-out visitors count as not under 16), plus its own organiser and players.
     const viewer = await viewerGroup(req.auth?.id);
     const listed = rows.filter((row) => sessionVisibleTo(row, organisers.get(row.organiserId)?.dateOfBirth, viewer, req.auth?.id));
-    res.json({ items: listed.map((row) => sessionCard(row, organisers.get(row.organiserId), req.auth?.id)) });
+    const hiddenOwners = await ownersHiddenFrom(req.auth);
+    res.json({ items: listed.map((row) => sessionCard(row, hiddenOwners.includes(row.organiserId) ? UNNAMED_OWNER : organisers.get(row.organiserId), req.auth?.id)) });
   }),
 );
 
@@ -587,14 +592,15 @@ gamingPublic.get(
     const viewer = await viewerGroup(req.auth?.id);
     const players = await prisma.user.findMany({ where: { id: { in: row.players.map((p) => p.userId) } }, select: { id: true, name: true, username: true, dateOfBirth: true } });
     // Players are named only to signed-in viewers, and only those who may appear to them by age.
-    const named = req.auth ? players.filter((p) => p.id === req.auth!.id || appearsTo(viewer, p.dateOfBirth)).map(playerName) : [];
+    const hiddenOwners = await ownersHiddenFrom(req.auth);
+    const named = req.auth ? players.filter((p) => p.id === req.auth!.id || (appearsTo(viewer, p.dateOfBirth) && !hiddenOwners.includes(p.id))).map(playerName) : [];
     if (!sessionVisibleTo(row, organiser?.dateOfBirth, viewer, req.auth?.id)) {
       // A session of the other age category: nothing that identifies the organiser, the players or
       // where it happens, and it cannot be joined (POST /join refuses it).
       const card = sessionCard(row, null, req.auth?.id);
       return res.json({ session: { ...card, location: null, onlinePlatform: null, description: null, restricted: true }, players: named });
     }
-    res.json({ session: sessionCard(row, organiser, req.auth?.id), players: named });
+    res.json({ session: sessionCard(row, hiddenOwners.includes(row.organiserId) ? UNNAMED_OWNER : organiser, req.auth?.id), players: named });
   }),
 );
 
@@ -777,6 +783,8 @@ gamingPublic.get(
     // Nobody — the people who run it included — is shown a member, request, invitation or history
     // entry of the other category (rows from before a change of category, for example).
     const shown = (userId: string | null | undefined) => !!userId && (userId === req.auth?.id || appearsTo(viewer, users.get(userId)?.dateOfBirth));
+    // An invisible website owner is on the roster only for the people who run the group.
+    const hiddenOwners = canManage ? [] : await ownersHiddenFrom(req.auth);
     const invited = canInvite ? group.members.filter((m) => m.status === 'INVITED' && shown(m.userId)) : [];
     const historyRows = isLeader || canMembers ? await prisma.gamingMembershipEvent.findMany({ where: { groupId: group.id }, orderBy: { createdAt: 'desc' }, take: 30 }) : [];
     const historyAges = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(historyRows.flatMap((h) => [h.userId, h.byId].filter((x): x is string => !!x)))] } }, select: { id: true, dateOfBirth: true } })).map((u) => [u.id, u.dateOfBirth]));
@@ -791,7 +799,7 @@ gamingPublic.get(
       },
       // Age safety: other members see only those who may appear to them by age; the people who run
       // the group (leader, member managers) see the whole roster to moderate it.
-      members: req.auth ? active.filter((m) => shown(m.userId)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
+      members: req.auth ? active.filter((m) => shown(m.userId) && !hiddenOwners.includes(m.userId)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null, role: m.role, roleLabel: ROLE_LABEL(group, m.role), permissions: isLeader && m.role === 'CAPTAIN' ? parseList(m.permissions) : undefined })) : [],
       invited: invited.map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }), avatarUrl: users.get(m.userId)?.avatarUrl ?? null })),
       inviteCode: canInvite ? group.inviteCode : null,
       requests: canRequests ? group.members.filter((m) => m.status === 'PENDING' && shown(m.userId)).map((m) => ({ userId: m.userId, name: playerName(users.get(m.userId) ?? { name: 'Member', username: null }) })) : [],
@@ -897,7 +905,7 @@ gamingMember.post(
     if (!user) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     if (user.id === req.auth!.id) throw ApiError.badRequest('You are already here.');
     const [mine, theirs] = await Promise.all([blockedSet(req.auth!.id), blockedSet(user.id)]);
-    if (mine.has(user.id) || theirs.has(req.auth!.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
+    if (mine.has(user.id) || theirs.has(req.auth!.id) || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     // Age safety: a named invitation (and a small team chat) only within the same age category.
     if (!(await mayPrivatelyInteract(req.auth!.id, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     // The 14-day pause after a change of age category covers named invitations too: the inviter is
@@ -925,7 +933,7 @@ gamingMember.get(
     if (q.length < 2) return res.json({ items: [] });
     const group = await groupFor(req.params.slug);
     await requireAuthority(group, req.auth!.id, 'INVITE');
-    const blocked = await blockedSet(req.auth!.id);
+    const blocked = [...(await blockedSet(req.auth!.id)), ...(await ownersHiddenFrom(req.auth))];
     // Age safety: own category only; a valid date of birth is needed to search.
     const seen = discoverableWhere(await discoveryGroupOf(req.auth!.id));
     const users = await prisma.user.findMany({

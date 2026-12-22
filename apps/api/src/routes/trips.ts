@@ -8,6 +8,7 @@ import { textContains } from '../lib/search';
 import { toReview, toTripDetail, toTripSummary } from '../serializers';
 import { viewerGroup } from '../services/ageSafety';
 import { participantWhere } from '../services/participantPrivacy';
+import { ownersHiddenFrom } from '../services/ownerPresence';
 import { TRAVELLER_SELECT, reviewerBadgeFor, travellerBadgeFor } from '../services/travellerPrivacy';
 
 export const tripsRouter = Router();
@@ -168,11 +169,11 @@ tripsRouter.get(
     // their name, avatar and country — and only those who may appear to this viewer by age
     // (never an under-16 to a signed-out visitor or a 16+ member), hidden profiles anonymised, and
     // the country only when the traveller's location setting allows it (services/travellerPrivacy.ts).
-    // Suspended accounts, and anyone blocked either way, are left out. The trip's organizer and admins see all.
+    // Suspended accounts, anyone blocked either way and an invisible website owner are left out. The trip's organizer and admins see all.
     const seesAll = isOwner || isAdmin;
     const travellerRows = viewer
       ? await prisma.booking.findMany({
-          where: { tripId: trip.id, status: { in: ['CONFIRMED', 'COMPLETED'] }, ...(seesAll ? {} : { user: await participantWhere(viewer.id) }) },
+          where: { tripId: trip.id, status: { in: ['CONFIRMED', 'COMPLETED'] }, ...(seesAll ? {} : { userId: { notIn: await ownersHiddenFrom(viewer) }, user: await participantWhere(viewer.id) }) },
           select: { user: { select: TRAVELLER_SELECT } },
           distinct: ['userId'],
           orderBy: { createdAt: 'desc' },

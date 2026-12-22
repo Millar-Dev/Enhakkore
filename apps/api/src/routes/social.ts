@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
@@ -17,6 +17,7 @@ import {
   locationShown,
   toGrid,
 } from '../services/social';
+import { ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { checkMove, recordMove } from '../services/locationPrivacy';
 import { inAgeCategoryCooldown, ageGroup, assertCanConnect, assertNoAgeCooldown, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, memberUnavailable, userInAgeCooldown } from '../services/ageSafety';
 
@@ -78,6 +79,21 @@ async function findTarget(input: { userId?: string; username?: string }) {
   return user;
 }
 
+/**
+ * An invisible website owner cannot be befriended or followed by someone who only has their username or
+ * account id: the same answer as for a member that does not exist. Someone they already asked, follow
+ * or are friends with can still answer.
+ */
+async function assertFindable(req: Request, targetId: string) {
+  if (!(await ownerHiddenFrom(req.auth, targetId))) return;
+  const me = req.auth!.id;
+  const [connection, follow] = await Promise.all([
+    prisma.connection.findFirst({ where: { OR: [{ requesterId: me, addresseeId: targetId }, { requesterId: targetId, addresseeId: me }] }, select: { id: true } }),
+    prisma.follow.findFirst({ where: { OR: [{ followerId: me, followingId: targetId }, { followerId: targetId, followingId: me }] }, select: { id: true } }),
+  ]);
+  if (!connection && !follow) throw ApiError.notFound('That member is not available.');
+}
+
 /* ---------------------------------- Friends --------------------------------- */
 
 socialRouter.get(
@@ -128,6 +144,7 @@ socialRouter.post(
     const input = z.object({ userId: z.string().min(5).optional(), username: z.string().min(2).max(30).optional(), context: z.string().max(80).optional() }).parse(req.body);
     const target = await findTarget(input);
     if (target.id === req.auth!.id) throw ApiError.badRequest('That is you.');
+    await assertFindable(req, target.id);
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     const reverse = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: target.id, addresseeId: req.auth!.id } } });
     if (reverse?.status === 'ACCEPTED') return res.json({ id: reverse.id, status: 'ACCEPTED' });
@@ -237,6 +254,7 @@ socialRouter.post(
   route(async (req, res) => {
     const target = await findTarget({ userId: req.params.userId });
     if (target.id === req.auth!.id) throw ApiError.badRequest('That is you.');
+    await assertFindable(req, target.id);
     if (await blockedEither(req.auth!.id, target.id)) throw ApiError.notFound('That member is not available.');
     // Age safety: following sends a personal notification and can lead to a message request,
     // so it stays within one age category (existing follows are kept).
@@ -283,7 +301,9 @@ socialRouter.get(
     ]);
     // A member that does not exist (or is not active) answers exactly like one across the age
     // boundary: no username, cannot connect, cannot message. So the answer is no age oracle.
-    const exists = !!person && person.status === 'ACTIVE';
+    // So does an invisible website owner, to anyone who has no link with them already.
+    const linked = !!iFollow || !!followsMe || !!friendship || !!conversation;
+    const exists = !!person && person.status === 'ACTIVE' && (linked || !(await ownerHiddenFrom(req.auth, other)));
     const privateAllowed = exists && canPrivatelyInteract(ageGroup(mine?.dateOfBirth), ageGroup(theirs?.dateOfBirth));
     // An under-16's username is never given to a 16+ or unknown-age viewer who only has their id.
     const theirGroup = ageGroup(person?.dateOfBirth);
@@ -316,7 +336,7 @@ socialRouter.get(
       where: {
         AND: [discoverableWhere(group)],
         status: 'ACTIVE',
-        id: { notIn: [req.auth!.id, ...blocked] },
+        id: { notIn: [req.auth!.id, ...blocked, ...(await ownersHiddenFrom(req.auth))] },
         profileVisibility: { not: 'HIDDEN' },
         role: { in: ['TRAVELER', 'ORGANIZER', 'STAFF', 'ADMIN'] },
         ...(q ? { OR: [{ username: textContains(q.replace(/^@/, '').toLowerCase()) }, { name: textContains(q) }] } : {}),

@@ -1,10 +1,12 @@
 import type { PrismaClient } from '@prisma/client';
+import { hasPermission } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 
 /**
  * The website owner is an owner of every community, and can choose to be
  * invisible there: hidden from member and admin lists, with chat messages
  * shown as "Enhakkore". Their powers do not change. Invisible by default.
+ * While invisible they cannot be found elsewhere either (ownersHiddenFrom below).
  */
 
 const KEY = 'owner.visibleInCommunities';
@@ -33,6 +35,27 @@ export async function setOwnerVisible(visible: boolean) {
 export async function hiddenOwnerIds(): Promise<Set<string>> {
   const state = await load();
   return state.visible ? new Set() : state.owners;
+}
+
+type Viewer = { id: string; permissions?: readonly string[] } | null | undefined;
+
+/**
+ * The invisible owner accounts this viewer may not find: in a search for people, by opening a profile,
+ * by username or account id, or among the people of a page. Such an account answers exactly like one
+ * that does not exist. The owner always finds themselves, and so does a member of Enhakkore's team who
+ * may look up accounts (members.view), as in the Control Centre.
+ *
+ * What the owner writes keeps an author (chats, recaps, comments), and friendships, follows and private
+ * chats they already have go on as before.
+ */
+export async function ownersHiddenFrom(viewer: Viewer): Promise<string[]> {
+  if (hasPermission(viewer?.permissions, 'members.view')) return [];
+  return [...(await hiddenOwnerIds())].filter((id) => id !== viewer?.id);
+}
+
+/** The same rule for one account. */
+export async function ownerHiddenFrom(viewer: Viewer, userId: string): Promise<boolean> {
+  return (await ownersHiddenFrom(viewer)).includes(userId);
 }
 
 export const OWNER_ALIAS = { name: 'Enhakkore', avatarUrl: '/brand/refined/enhakkore-icon-192.png' };

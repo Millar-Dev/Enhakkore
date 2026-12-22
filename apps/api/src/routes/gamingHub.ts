@@ -12,6 +12,7 @@ import { recordActivity } from '../services/activity';
 import { authority, currentGuild, guildKeyOf, normaliseGuildId, parseList, ROLE_LABEL } from '../services/guilds';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { BAND_ORDER, approxBand, blockedSet, locationShown } from '../services/social';
+import { ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { addToSubjectChat } from '../services/subjectChat';
 import { recheckSubjectChatLive, removeFromConversation } from '../realtime/socket';
@@ -385,7 +386,7 @@ hubMember.get(
       const viewer = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { dateOfBirth: true } });
       if (ageGroup(viewer?.dateOfBirth) !== 'UNDER16') throw ApiError.notFound('That card is not available.');
     }
-    if ((await blockedSet(req.auth!.id)).has(row.userId)) throw ApiError.notFound('That card is not available.');
+    if ((await blockedSet(req.auth!.id)).has(row.userId) || (await ownerHiddenFrom(req.auth, row.userId))) throw ApiError.notFound('That card is not available.');
     res.json({ card: await cardOut(row, { viewerId: req.auth!.id }) });
   }),
 );
@@ -404,7 +405,7 @@ hubMember.get(
     const rows = await prisma.gamingProfile.findMany({
       where: {
         gameId: game.id,
-        userId: { not: req.auth!.id, notIn: [...blocked] },
+        userId: { not: req.auth!.id, notIn: [...blocked, ...(await ownersHiddenFrom(req.auth))] },
         user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' }, ...(str('country') ? { country: textContains(str('country')) } : {}), ...(str('city') ? { city: textContains(str('city')) } : {}) },
         ...(str('q') ? { OR: [{ gameUsername: textContains(str('q')) }, { playerId: textContains(str('q')) }, { user: { username: textContains(str('q').replace(/^@/, '')) } }] } : {}),
       },
@@ -616,7 +617,7 @@ hubMember.post(
       ]);
       if (!mine) throw new ApiError(409, `Create your ${game.name} gaming card first.`, 'card_needed');
       if (!theirs || theirs.userId === req.auth!.id || theirs.user.status !== 'ACTIVE' || theirs.user.profileVisibility === 'HIDDEN') throw ApiError.notFound('That player is not available.');
-      if ((await blockedSet(req.auth!.id)).has(theirs.userId)) throw ApiError.notFound('That player is not available.');
+      if ((await blockedSet(req.auth!.id)).has(theirs.userId) || (await ownerHiddenFrom(req.auth, theirs.userId))) throw ApiError.notFound('That player is not available.');
       if (ageGroup(theirs.user.dateOfBirth) !== knownGroup(me.dateOfBirth)) throw ApiError.notFound('That player is not available.');
       const open = await prisma.gameMatch.findFirst({ where: { kind: 'PLAYER', gameId: game.id, status: { in: ['PENDING', 'ACCEPTED'] }, OR: [{ homeUserId: req.auth!.id, awayUserId: theirs.userId }, { homeUserId: theirs.userId, awayUserId: req.auth!.id }] } });
       if (open) throw new ApiError(409, 'You already have an open challenge with this player.', 'match_open', { id: open.id });
@@ -961,7 +962,7 @@ hubMember.get(
       const box = (radius + 1) / 111 + 0.02;
       const blocked = await blockedSet(me.id);
       const rows = await prisma.user.findMany({
-        where: { ...dobWhere(myGroup), id: { not: me.id }, status: 'ACTIVE', nearbyGaming: true, profileVisibility: { not: 'HIDDEN' }, approxLocatedAt: { gt: new Date(Date.now() - 2 * 3600_000) }, approxLat: { gte: me.approxLat! - box, lte: me.approxLat! + box }, approxLng: { gte: me.approxLng! - box * 1.5, lte: me.approxLng! + box * 1.5 }, ...(game ? { gamingProfiles: { some: { gameId: game.id } } } : {}) },
+        where: { ...dobWhere(myGroup), id: { not: me.id, notIn: await ownersHiddenFrom(req.auth) }, status: 'ACTIVE', nearbyGaming: true, profileVisibility: { not: 'HIDDEN' }, approxLocatedAt: { gt: new Date(Date.now() - 2 * 3600_000) }, approxLat: { gte: me.approxLat! - box, lte: me.approxLat! + box }, approxLng: { gte: me.approxLng! - box * 1.5, lte: me.approxLng! + box * 1.5 }, ...(game ? { gamingProfiles: { some: { gameId: game.id } } } : {}) },
         select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true, dateOfBirth: true, approxLat: true, approxLng: true, gamingProfiles: { select: { gameUsername: true, game: { select: { name: true, slug: true } } }, take: 4 } },
         take: 300,
       });

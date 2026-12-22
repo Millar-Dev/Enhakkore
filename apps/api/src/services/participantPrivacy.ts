@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { hasPermission } from '@enhakkore/shared';
 import { blockedSet } from './social';
 
 /**
@@ -27,4 +28,15 @@ export async function participantWhere(viewerId: string | null | undefined): Pro
 export async function participantFilter(viewerId: string | null | undefined): Promise<(user: { id: string; status: string }) => boolean> {
   const blocked = viewerId ? await blockedSet(viewerId) : new Set<string>();
   return (user) => user.id === viewerId || (user.status === 'ACTIVE' && !blocked.has(user.id));
+}
+
+/**
+ * The activities that may be named to a viewer on another member's profile. A private activity (open to
+ * people with its link) is named only to those who are in it: its organiser, people with a confirmed
+ * place, and the team members who manage activities.
+ */
+export function namedActivityWhere(viewer: { id: string; permissions?: readonly string[] } | null | undefined): Prisma.ActivityWhereInput {
+  if (hasPermission(viewer?.permissions, 'activities.view')) return {};
+  if (!viewer) return { visibility: 'PUBLIC' };
+  return { OR: [{ visibility: 'PUBLIC' }, { organiserUserId: viewer.id }, { participants: { some: { userId: viewer.id, status: 'APPROVED' } } }] };
 }

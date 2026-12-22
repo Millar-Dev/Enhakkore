@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
+import { warmOwnerPresence } from '../services/ownerPresence';
 import {
   NEARBY_CONSENT_VERSION,
   SUSPENDED_REASON,
@@ -27,6 +28,8 @@ import {
  */
 export const nearbyRouter = Router();
 nearbyRouter.use(requireAuth);
+// Whether the website owner is invisible: Nearby's eligibility check reads it.
+nearbyRouter.use(warmOwnerPresence);
 
 // At most one position every few seconds per person (the service also ignores updates sent too often).
 const locationLimiter = rateLimit({

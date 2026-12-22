@@ -3,6 +3,7 @@ import { AGE_COOLDOWN, dobWhere, inAgeCategoryCooldown } from './ageSafety';
 import { CELL_M, MOVEMENT, checkMove, clampAccuracy, fuzzyDistanceM, recordMove, snapFor } from './locationPrivacy';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { isHiddenOwner } from './ownerPresence';
 import { emitToUser } from '../realtime/socket';
 import { notify } from './notifications';
 import { scheduler } from './quietScheduler';
@@ -125,6 +126,8 @@ export function eligibility(user: EligibilityUser, config: NearbyConfig): { ok: 
   if ((ageFrom(user.dateOfBirth) ?? 0) < MINIMUM_AGE) return { ok: false, code: 'too_young', reason: `Enhakkore is for members aged ${MINIMUM_AGE} and over.` };
   // Paused for 14 days after an approved change of age category (services/ageSafety.ts).
   if (inAgeCategoryCooldown(user.ageCategoryChangedAt)) return { ok: false, code: 'age_cooldown', reason: AGE_COOLDOWN };
+  // An invisible website owner is not shown to anyone here either (routes/nearby.ts loads the setting).
+  if (isHiddenOwner(user.id)) return { ok: false, code: 'hidden', reason: 'You are invisible to members at the moment. Turn on “Visible in communities” in the Control Centre to use Nearby.' };
   // A 16+ member who hid their profile is not shown to anyone, Nearby included.
   // Under-16s start hidden by policy and Nearby only ever shows them to other under-16s, so they stay eligible.
   if (group === 'SIXTEEN_PLUS' && user.profileVisibility === 'HIDDEN') return { ok: false, code: 'hidden', reason: 'Your profile is hidden. Make it visible to members in Privacy settings to use Nearby.' };

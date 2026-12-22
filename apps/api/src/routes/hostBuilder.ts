@@ -18,7 +18,8 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
-import { can, requireAuth } from '../middleware/auth';
+import { can, requireAuth, type AuthUser } from '../middleware/auth';
+import { ownersHiddenFrom } from '../services/ownerPresence';
 import { recordActivity } from '../services/activity';
 import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
@@ -323,15 +324,16 @@ const STATUS_MESSAGE = {
 } as const;
 
 /** Resolve co-hosts by username (active members only, never the host). */
-async function coHosts(usernames: string[], hostId: string): Promise<string[]> {
+async function coHosts(usernames: string[], host: AuthUser): Promise<string[]> {
+  const hostId = host.id;
   if (!usernames.length) return [];
   const clean = [...new Set(usernames.map((u) => u.replace(/^@/, '').toLowerCase()))];
-  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId } }, select: { id: true, username: true, dateOfBirth: true } });
+  const rows = await prisma.user.findMany({ where: { username: { in: clean }, status: 'ACTIVE', id: { not: hostId, notIn: await ownersHiddenFrom(host) } }, select: { id: true, username: true, dateOfBirth: true } });
   const missing = clean.filter((u) => !rows.some((r) => r.username?.toLowerCase() === u));
   if (missing.length) throw ApiError.unprocessable(`We could not find ${missing.map((m) => `@${m}`).join(', ')}. Check the usernames of your co-hosts.`);
   // Age safety: co-hosting is a private working relationship, so only within the same age category.
-  const host = await prisma.user.findUnique({ where: { id: hostId }, select: { dateOfBirth: true } });
-  const refused = rows.filter((r) => !canPrivatelyInteract(ageGroup(host?.dateOfBirth ?? null), ageGroup(r.dateOfBirth)));
+  const me = await prisma.user.findUnique({ where: { id: hostId }, select: { dateOfBirth: true } });
+  const refused = rows.filter((r) => !canPrivatelyInteract(ageGroup(me?.dateOfBirth ?? null), ageGroup(r.dateOfBirth)));
   if (refused.length) throw ApiError.unprocessable(`We could not add ${refused.map((r) => `@${r.username}`).join(', ')} as a co-host.`);
   return rows.map((r) => r.id);
 }
@@ -383,7 +385,7 @@ hostBuilderRouter.post(
       const owns = await prisma.community.findFirst({ where: { id: input.host.communityId, createdById: userId } });
       if (!role && !owns) throw ApiError.forbidden('You can only host for a community or group you manage.');
     }
-    const coHostIds = await coHosts(input.host.coHostUsernames, userId);
+    const coHostIds = await coHosts(input.host.coHostUsernames, req.auth!);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, phone: true } });
     if (!input.host.organiserPhone) input.host.organiserPhone = user.phone ?? '';
 

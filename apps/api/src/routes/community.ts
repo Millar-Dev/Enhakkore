@@ -21,7 +21,8 @@ import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { locationShown } from '../services/social';
-import { hiddenOwnerIds } from '../services/ownerPresence';
+import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
+import { namedActivityWhere } from '../services/participantPrivacy';
 import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
@@ -723,7 +724,7 @@ communityRouter.get(
     const and: Record<string, unknown>[] = [
       { status: 'ACTIVE', isDemo: false, role: { in: ['TRAVELER', 'ORGANIZER', 'STAFF', 'ADMIN'] } },
       { profileVisibility: { not: 'HIDDEN' } },
-      { id: { notIn: [req.auth!.id, ...hidden] } },
+      { id: { notIn: [req.auth!.id, ...hidden, ...(await ownersHiddenFrom(req.auth))] } },
       // Age safety: only the viewer's own category, never members without a valid date of birth.
       discoverableWhere(group),
     ];
@@ -765,17 +766,17 @@ communityRouter.get(
       where: { id: req.params.id, status: 'ACTIVE', isDemo: false, OR: [{ profileVisibility: { not: 'HIDDEN' } }, { id: req.auth!.id }] },
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
-    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That member is not available.');
+    if (!user || !(await mayViewProfile(req.auth, user)) || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That member is not available.');
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
     const isSelf = user.id === req.auth!.id;
     // An activity whose organiser turned "Show who is going" off is not named on its participants' profiles,
-    // and an invisible website owner's communities are not listed: each would say what its own page does not.
+    // a private activity is named only to the people in it (services/participantPrivacy.ts), and an invisible website owner's communities are not listed: each would say what its own page does not.
     const ownerHidden = !isSelf && (await hiddenOwnerIds()).has(user.id);
     const [going, communities, published] = await Promise.all([
       prisma.activityParticipant.findMany({
-        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] }, ...(isSelf ? {} : { attendeesVisible: true }) } },
+        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] }, ...(isSelf ? {} : { attendeesVisible: true, AND: [namedActivityWhere(req.auth)] }) } },
         select: { activity: { select: { title: true, slug: true } } },
         take: 6,
       }),
@@ -827,6 +828,8 @@ communityRouter.post(
     const target = await prisma.user.findFirst({ where: { id: userId, status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } });
     if (!target) throw ApiError.notFound('That member is not available.');
     const reverse = await prisma.connection.findUnique({ where: { requesterId_addresseeId: { requesterId: userId, addresseeId: req.auth!.id } } });
+    // An invisible website owner cannot be asked to connect; a request they sent can still be answered.
+    if (!reverse && (await ownerHiddenFrom(req.auth, userId))) throw ApiError.notFound('That member is not available.');
     if (reverse && reverse.status === 'ACCEPTED') return res.json({ id: reverse.id, status: reverse.status });
     await assertCanConnect(req.auth!.id, userId);
     if (reverse && reverse.status === 'PENDING') {
@@ -877,7 +880,9 @@ communityRouter.get(
   requireAuth,
   route(async (req, res) => {
     const rows = await prisma.block.findMany({ where: { blockerId: req.auth!.id }, include: { blocked: { select: { id: true, name: true } } } });
-    res.json(rows.map((row) => ({ userId: row.blockedId, name: row.blocked.name, createdAt: row.createdAt })));
+    // Blocked from a chat, an invisible website owner keeps the name they had there.
+    const hiddenOwners = await ownersHiddenFrom(req.auth);
+    res.json(rows.map((row) => ({ userId: row.blockedId, name: hiddenOwners.includes(row.blockedId) ? OWNER_ALIAS.name : row.blocked.name, createdAt: row.createdAt })));
   }),
 );
 
@@ -1152,11 +1157,12 @@ communityRouter.post(
     // Age safety: a personal invitation names the sender, so it only reaches the same age category
     // (skipped silently, like members who switched invitations off).
     const mine = ageGroup(me.dateOfBirth);
-    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && canPrivatelyInteract(mine, ageGroup(u.dateOfBirth)));
+    const hiddenOwners = await ownersHiddenFrom(req.auth);
+    const recipients = users.filter((u) => u.id !== req.auth!.id && !avoid.has(u.id) && !hiddenOwners.includes(u.id) && canPrivatelyInteract(mine, ageGroup(u.dateOfBirth)));
     for (const user of recipients) {
       await notify({ userId: user.id, type: 'INVITATION', title: `${from} invited you`, body: `${target.title} — open it to see the details and register if you would like to go.`, link: target.href });
     }
-    // A username the sender may not reach (other age category, or a block) is reported exactly like
+    // A username the sender may not reach (other age category, a block, or the invisible website owner) is reported exactly like
     // one that does not exist, so the reply never reveals someone's age category.
     const found = new Set(recipients.map((u) => u.username));
     if (users.some((u) => u.id === req.auth!.id) && me.username) found.add(me.username);
@@ -1196,7 +1202,7 @@ communityRouter.get(
     const group = await discoveryGroupOf(req.auth!.id);
     const hidden = await blockedIds(req.auth!.id);
     const rows = await prisma.user.findMany({
-      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden] } },
+      where: { AND: [discoverableWhere(group)], username: { startsWith: q }, status: 'ACTIVE', isDemo: false, profileVisibility: { not: 'HIDDEN' }, id: { notIn: [req.auth!.id, ...hidden, ...(await ownersHiddenFrom(req.auth))] } },
       select: { username: true, name: true, avatarUrl: true },
       take: 8,
       orderBy: { username: 'asc' },
@@ -1226,7 +1232,7 @@ profilePublic.get(
       select: { ...MEMBER_FIELDS, dateOfBirth: true },
     });
     // Age safety: under-16 profiles are never shown to signed-out visitors or 16+ members (same 404).
-    if (!user || !(await mayViewProfile(req.auth, user))) throw ApiError.notFound('That profile is not available.');
+    if (!user || !(await mayViewProfile(req.auth, user)) || (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
     const card = memberCard(user, 'PUBLIC');
     // Signed-in members get the id so they can follow, add or message; visitors do not.
     res.json({ ...card, id: req.auth ? user.id : undefined });

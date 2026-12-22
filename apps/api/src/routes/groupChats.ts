@@ -97,6 +97,15 @@ async function chatVisibility(subjectType: string, subjectId: string, info: Acce
   return { seesAll, shows, runs: info.isOrganiser || info.isStaff };
 }
 
+/**
+ * The same rule for a community's chat posts shown outside the chat (its Media): whether `viewer` sees
+ * a post's author by name.
+ */
+export async function communityAuthorShown(communityId: string, viewer: AuthUser): Promise<(user: { id: string; dateOfBirth?: Date | null }) => boolean> {
+  const info = await access('COMMUNITY', communityId, viewer);
+  return info ? (await chatVisibility('COMMUNITY', communityId, info, viewer.id)).shows : (user) => user.id === viewer.id;
+}
+
 /** Chats of people taking part in, or belonging to, a listing: their member list follows the listing's own (services/participantPrivacy.ts). */
 const PARTICIPANT_CHATS: readonly string[] = ['ACTIVITY', 'EVENT', 'COMMUNITY', 'GATHERING'];
 
