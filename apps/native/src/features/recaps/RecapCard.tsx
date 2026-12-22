@@ -14,7 +14,7 @@ import { Avatar } from '@/features/chats/Avatar';
 import { Text, useTheme } from '@/ui';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
-import { agoParts, toggleReaction, videoPoster } from './data';
+import { agoParts, recapPath, toggleReaction, videoPoster } from './data';
 
 /** How long ago, in the member's language. */
 export function useAgo() {
@@ -40,14 +40,14 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
   const [note, setNote] = useState<string | null>(null);
-  const webUrl = `${WEBSITE_URL}/recaps/${recap.id}`;
+  const webUrl = `${WEBSITE_URL}${recap.href ?? `/recaps/${recap.id}`}`;
   const who = recap.author.username ? `@${recap.author.username}` : recap.author.name;
 
   const react = async (emoji: RecapReaction) => {
     const before = state;
     setState(toggleReaction(state.reactions, state.mine, emoji));
     try {
-      setState(await api.recaps.react(recap.id, emoji));
+      setState(await api.recaps.react(recap.id, emoji, recap.activity.slug));
     } catch {
       setState(before);
       setNote(tr('recaps.reactError'));
@@ -153,7 +153,7 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             );
           })}
           <View style={{ flex: 1 }} />
-          <Pressable onPress={onOpen ?? (() => router.push(`/recaps/${recap.id}`))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }} testID="recap-comments">
+          <Pressable onPress={onOpen ?? (() => router.push(recapPath(recap) as never))} accessibilityRole="button" accessibilityLabel={tr('recaps.commentsCount', { count: recap.comments })} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }} testID="recap-comments">
             <Text weight="semibold">{`💬 ${recap.comments}`}</Text>
           </Pressable>
           <Pressable onPress={share} accessibilityRole="button" accessibilityLabel={tr('common.share')} hitSlop={6} style={{ minHeight: 36, justifyContent: 'center', paddingHorizontal: 6 }}>

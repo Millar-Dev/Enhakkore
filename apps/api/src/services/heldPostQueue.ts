@@ -7,6 +7,7 @@
  */
 import type { ModerationHold, Prisma } from '@prisma/client';
 import { textContains } from '../lib/search';
+import { recapHref } from './participantPrivacy';
 import { HELD_POST_STATUSES, HELD_POST_SURFACES, heldPostReasonLabel, heldPostStatusMessage } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 import { parse, heldPostLink, type HeldMatch } from './contentScreening';
@@ -41,13 +42,13 @@ async function contextsFor(holds: ModerationHold[]): Promise<Map<string, Context
   const [communities, activities, recaps, bookings] = await Promise.all([
     communityIds.length ? prisma.community.findMany({ where: { id: { in: communityIds } }, select: { id: true, name: true, slug: true, kind: true } }) : [],
     ids('RECAP').length ? prisma.activity.findMany({ where: { id: { in: ids('RECAP') } }, select: { id: true, title: true, slug: true } }) : [],
-    ids('RECAP_COMMENT').length ? prisma.activityRecap.findMany({ where: { id: { in: ids('RECAP_COMMENT') } }, select: { id: true, activity: { select: { title: true } } } }) : [],
+    ids('RECAP_COMMENT').length ? prisma.activityRecap.findMany({ where: { id: { in: ids('RECAP_COMMENT') } }, select: { id: true, activity: { select: { title: true, slug: true, visibility: true } } } }) : [],
     ids('TRIP_REVIEW').length ? prisma.booking.findMany({ where: { id: { in: ids('TRIP_REVIEW') } }, select: { id: true, trip: { select: { title: true, slug: true } } } }) : [],
   ]);
   const kindLabel = (kind: string) => (kind === 'STUDY_GROUP' ? 'Study group' : kind === 'GROUP' ? 'Group' : 'Community');
   for (const c of communities) out.set(`c:${c.id}`, { label: c.name, kind: kindLabel(c.kind), link: `/experiences/communities/${c.slug}` });
   for (const a of activities) out.set(`a:${a.id}`, { label: a.title, kind: 'Activity', link: `/activities/${a.slug}` });
-  for (const r of recaps) out.set(`r:${r.id}`, { label: `Recap of ${r.activity.title}`, kind: 'Recap', link: `/recaps/${r.id}` });
+  for (const r of recaps) out.set(`r:${r.id}`, { label: `Recap of ${r.activity.title}`, kind: 'Recap', link: recapHref(r.id, r.activity) });
   for (const b of bookings) out.set(`b:${b.id}`, { label: b.trip.title, kind: 'Trip', link: `/travel/${b.trip.slug}` });
   const keyFor = (h: ModerationHold) =>
     h.surface === 'RECAP' ? `a:${h.contextId}` : h.surface === 'RECAP_COMMENT' ? `r:${h.contextId}` : h.surface === 'TRIP_REVIEW' ? `b:${h.contextId}` : `c:${h.contextId}`;

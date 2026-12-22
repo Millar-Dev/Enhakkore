@@ -2,7 +2,7 @@ import type { Recap, RecapPage } from '@enhakkore/api-client';
 import en from '../src/core/i18n/locales/en.json';
 import sw from '../src/core/i18n/locales/sw.json';
 import { resolveIncoming } from '../src/core/links';
-import { agoParts, flattenRecaps, nextCursor, toggleReaction, videoPoster } from '../src/features/recaps/data';
+import { agoParts, flattenRecaps, nextCursor, recapPath, toggleReaction, videoPoster } from '../src/features/recaps/data';
 
 const recap = (id: string): Recap => ({
   id,
@@ -26,6 +26,10 @@ describe('recaps', () => {
     expect(on).toEqual({ reactions: { '❤️': 3 }, mine: ['❤️'] });
     expect(toggleReaction(on.reactions, on.mine, '❤️')).toEqual({ reactions: { '❤️': 2 }, mine: [] });
     expect(toggleReaction({}, ['🔥'], '🔥').reactions['🔥']).toBe(0);
+  });
+
+  test('a recap’s screen is opened with its activity’s address, so a private link reaches the comments', () => {
+    expect(recapPath(recap('r1'))).toBe('/recaps/r1?activity=run');
   });
 
   test('pages: next cursor only while the server has more; each recap once', () => {

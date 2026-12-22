@@ -46,6 +46,18 @@ describe('incoming links (A7)', () => {
   });
 });
 
+describe('a recap’s link', () => {
+  test('keeps the private activity’s address it came with, and nothing else', async () => {
+    const want = '/recaps/r1?activity=secret-run';
+    for (const raw of ['https://theenhakkore.com/recaps/r1?activity=secret-run', 'enhakkore://recaps/r1?activity=secret-run', '/recaps/r1?activity=secret-run', 'https://www.theenhakkore.com/recaps/r1?x=1&activity=secret-run#top']) expect(resolveIncoming(raw)).toBe(want);
+    for (const raw of ['https://theenhakkore.com/recaps/r1', 'https://theenhakkore.com/recaps/r1?activity=', 'https://theenhakkore.com/recaps/r1?activity=..%2Fme', 'https://theenhakkore.com/recaps/r1?token=abc']) expect(resolveIncoming(raw)).toBe('/recaps/r1');
+    expect(resolveIncoming('https://theenhakkore.com/voting/v1?activity=secret-run')).toBe('/voting/v1');
+    const push = jest.fn();
+    await openLink('https://theenhakkore.com/recaps/r1?activity=secret-run', { push });
+    expect(push).toHaveBeenCalledWith(want);
+  });
+});
+
 describe('tapped links (A7)', () => {
   beforeEach(() => {
     mockOpenBrowser.mockClear();

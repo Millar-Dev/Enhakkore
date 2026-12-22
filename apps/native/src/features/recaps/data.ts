@@ -25,6 +25,14 @@ export function nextCursor(page: RecapPage | null | undefined): string | undefin
   return page?.hasMore && page.next ? page.next : undefined;
 }
 
+/**
+ * The recap's own screen. The activity's address goes with it: someone who opened a private activity
+ * with its link can then open its recaps and comments too.
+ */
+export function recapPath(recap: Pick<Recap, 'id' | 'activity'>): string {
+  return `/recaps/${encodeURIComponent(recap.id)}?activity=${encodeURIComponent(recap.activity.slug)}`;
+}
+
 /** Each recap once, even when pages overlap after a new post. */
 export function flattenRecaps(pages: RecapPage[] | undefined): Recap[] {
   const seen = new Set<string>();

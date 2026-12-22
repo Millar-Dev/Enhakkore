@@ -20,6 +20,8 @@ export interface Recap {
   caption: string;
   media: { url: string; kind: 'IMAGE' | 'VIDEO' }[];
   createdAt: string;
+  /** Its page, with the activity's address when that is private. */
+  href?: string;
   attended: boolean;
   author: { name: string; username: string | null; avatarUrl: string | null };
   activity: { id: string; slug: string; title: string; startsAt: string | null; coverImage: string | null; href: string };
@@ -31,6 +33,9 @@ export interface Recap {
 }
 interface Page { items: Recap[]; hasMore: boolean; next: string | null }
 interface Comment { id: string; body: string; createdAt: string; author: { name: string; username: string | null; avatarUrl: string | null }; canDelete: boolean }
+
+/** The activity's address goes with every request about a recap: it opens a private activity's recap for someone who has that link. */
+const via = (recap: Recap) => `?activity=${encodeURIComponent(recap.activity.slug)}`;
 
 const REACTIONS = ['❤️', '🔥', '👏', '😂', '😮'];
 const ago = (iso: string) => {
@@ -100,12 +105,12 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
     setMine((m) => (had ? m.filter((e) => e !== emoji) : [...m, emoji]));
     setReactions((r) => ({ ...r, [emoji]: Math.max(0, (r[emoji] ?? 0) + (had ? -1 : 1)) }));
     try {
-      const res = await api.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${recap.id}/reactions`, { emoji });
+      const res = await api.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${recap.id}/reactions${via(recap)}`, { emoji });
       setReactions(res.reactions); setMine(res.mine);
     } catch { setReactions(recap.reactions); setMine(recap.mine); setNote('Could not react. Try again.'); }
   };
   const share = async () => {
-    const url = `${window.location.origin}/recaps/${recap.id}`;
+    const url = `${window.location.origin}${recap.href ?? `/recaps/${recap.id}`}`;
     const text = `${recap.author.name}’s recap of ${recap.activity.title}`;
     try {
       if (navigator.share) await navigator.share({ title: text, url });
@@ -167,25 +172,25 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
           <button type="button" onClick={() => void share()} className="inline-flex h-8 items-center rounded-full px-2 text-[0.8rem] font-semibold text-[#111521]">Share</button>
         </div>
         {note && <p className="mt-1 text-[0.74rem] text-[#5d6474]" role="status">{note}</p>}
-        {openComments && <Comments recapId={recap.id} onCount={setCommentCount} />}
+        {openComments && <Comments recapId={recap.id} via={via(recap)} onCount={setCommentCount} />}
       </div>
     </article>
   );
 }
 
-function Comments({ recapId, onCount }: { recapId: string; onCount: (n: number) => void }) {
+function Comments({ recapId, via, onCount }: { recapId: string; via: string; onCount: (n: number) => void }) {
   const { status } = useSession();
   const [list, setList] = useState<Comment[] | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { void api.get<Comment[]>(`/recaps/${recapId}/comments`).then(setList).catch(() => setList([])); }, [recapId]);
+  useEffect(() => { void api.get<Comment[]>(`/recaps/${recapId}/comments${via}`).then(setList).catch(() => setList([])); }, [recapId, via]);
   const send = async () => {
     const body = text.trim();
     if (!body) return;
     setBusy(true); setError(null);
     try {
-      const c = await api.post<Comment | HeldPostReply>(`/recaps/${recapId}/comments`, { body });
+      const c = await api.post<Comment | HeldPostReply>(`/recaps/${recapId}/comments${via}`, { body });
       setText('');
       // Held for a moderator: not shown in the list until it is approved.
       if (heldForReview(c)) return;

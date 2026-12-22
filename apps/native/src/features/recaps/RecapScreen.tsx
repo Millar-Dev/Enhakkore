@@ -17,14 +17,14 @@ import { memberPath } from '../members/data';
 import { RecapCard, useAgo } from './RecapCard';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
-/** One recap with its comments (read, write, remove your own). */
-export function RecapScreen({ id }: { id: string }) {
+/** One recap with its comments (read, write, remove your own). `activity` comes from the link that opened it. */
+export function RecapScreen({ id, activity }: { id: string; activity?: string }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
   const qc = useQueryClient();
   const ago = useAgo();
-  const recap = useQuery({ queryKey: ['recap', id], queryFn: () => api.recaps.get(id) });
-  const comments = useQuery({ queryKey: ['recap', id, 'comments'], queryFn: () => api.recaps.comments(id) });
+  const recap = useQuery({ queryKey: ['recap', id], queryFn: () => api.recaps.get(id, activity) });
+  const comments = useQuery({ queryKey: ['recap', id, 'comments'], queryFn: () => api.recaps.comments(id, activity) });
   const pull = usePullRefresh(async () => {
     await Promise.all([recap.refetch(), comments.refetch()]);
   });
@@ -43,7 +43,7 @@ export function RecapScreen({ id }: { id: string }) {
     setBusy(true);
     setError(null);
     try {
-      const c = await api.recaps.comment(id, body);
+      const c = await api.recaps.comment(id, body, activity);
       setText('');
       // Held for a moderator: not shown in the list until it is approved.
       if (heldForReview(c)) return;

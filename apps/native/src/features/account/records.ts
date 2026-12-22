@@ -1,7 +1,7 @@
 import { appRouteFor, isEnhakkoreUrl, PROFILE_FIELDS, type PublicUser } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
-import { isReady } from '@/core/links';
+import { isReady, keepActivity } from '@/core/links';
 
 /**
  * My Account records that used to open the website: trip payments, the
@@ -78,7 +78,7 @@ export function appPathFor(link: string | null | undefined): string | null {
   }
   path = path.split(/[?#]/)[0]!.replace(/\/+$/, '') || '/';
   const route = appRouteFor(`https://theenhakkore.com${path}`);
-  if (route && isReady(route)) return route;
+  if (route && isReady(route)) return keepActivity(route, link);
   return accountLink(path);
 }
 

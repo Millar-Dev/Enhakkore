@@ -180,6 +180,59 @@ describe('a recap of a private activity', () => {
     }
   });
 
+  test('someone with the activity’s link opens its recap, comments and reactions; the link is the only key', async () => {
+    const via = [`?activity=${priv.slug}`, `?activity=${priv.id}`];
+    await prisma.recapComment.create({ data: { recapId: hiddenRecap, userId: going.id, body: `Insidewords${stamp}` } });
+    for (const token of [null, outsider.token]) for (const q of via) {
+      const one = await get(`/recaps/${hiddenRecap}${q}`, token);
+      assert.equal(one.status, 200); assert.equal(one.body.activity.title, secret);
+      assert.equal(one.body.href, `/recaps/${hiddenRecap}?activity=${priv.slug}`, 'the address to share works like the activity’s own link');
+      assert.ok(JSON.stringify((await get(`/recaps/${hiddenRecap}/comments${q}`, token)).body).includes(`Insidewords${stamp}`));
+    }
+    const said = await post(`/recaps/${hiddenRecap}/comments${via[0]}`, outsider.token, { body: 'Looks great' });
+    assert.equal(said.status, 201);
+    assert.equal((await post(`/recaps/${hiddenRecap}/reactions${via[0]}`, outsider.token, { emoji: '🔥' })).body.mine[0], '🔥');
+
+    // Without the link, with a wrong one, or with another activity's: nothing, and nothing is written.
+    const count = await prisma.recapComment.count({ where: { recapId: hiddenRecap } });
+    for (const [who, token] of [['signed out', null], ['outsider', outsider.token], ['waiting', waiting.token]] as const) {
+      for (const q of ['', '?activity=', `?activity=${pub.slug}`, `?activity=${pub.id}`, '?activity=wrong', `?activity=${priv.slug}x`, `?activity[]=${priv.slug}`, `?activity=${priv.slug}&activity=${pub.slug}`]) {
+        const gone = (await get(`/recaps/does-not-exist${q}`, token)).body;
+        for (const path of [`/recaps/${hiddenRecap}${q}`, `/recaps/${hiddenRecap}/comments${q}`]) {
+          const r = await get(path, token);
+          assert.equal(r.status, 404, `${who} ${path}`); assert.deepEqual(r.body, gone, `${who} ${path}`);
+        }
+        if (!token) continue;
+        assert.equal((await post(`/recaps/${hiddenRecap}/comments${q}`, token, { body: 'Hello' })).status, 404, `${who} comment ${q}`);
+        assert.equal((await post(`/recaps/${hiddenRecap}/reactions${q}`, token, { emoji: '👏' })).status, 404, `${who} react ${q}`);
+      }
+    }
+    assert.equal(await prisma.recapComment.count({ where: { recapId: hiddenRecap } }), count);
+    // The link opens the recap; it does not put it on any list.
+    for (const path of lists()) absent((await get(path, outsider.token)).body, [secret, priv.slug, hiddenRecap], path);
+  });
+
+  test('the link does not get round the author’s own privacy or age rules', async () => {
+    const teen = await member('younger', yearsAgo(14));
+    const theirs = await prisma.activityRecap.create({ data: { activityId: priv.id, userId: teen.id, caption: 'x', media: '[]', status: 'PUBLISHED', shareToCommunity: true } });
+    for (const token of [null, outsider.token]) {
+      const r = await get(`/recaps/${theirs.id}?activity=${priv.slug}`, token);
+      assert.equal(r.status, 404); absent(r.body, namesOf(teen), 'a younger author');
+    }
+  });
+
+  test('recaps of public activities, and people in the private one, need no link', async () => {
+    for (const token of [null, outsider.token]) {
+      const one = await get(`/recaps/${openRecap}`, token);
+      assert.equal(one.status, 200); assert.equal(one.body.href, `/recaps/${openRecap}`);
+      assert.equal((await get(`/recaps/${openRecap}/comments`, token)).status, 200);
+    }
+    for (const p of [host, cohost, creator, going, session, author, team]) {
+      assert.equal((await get(`/recaps/${hiddenRecap}/comments`, p.token)).status, 200);
+      assert.equal((await post(`/recaps/${hiddenRecap}/reactions`, p.token, { emoji: '👏' })).status, 200);
+    }
+  });
+
   test('an outsider cannot join another list to the activity’s own to get round the rule', async () => {
     const r = await get(`/recaps?activity=${pub.slug}&community=${community.slug}`, outsider.token);
     absent(r.body, [secret, priv.slug, hiddenRecap], 'two filters');

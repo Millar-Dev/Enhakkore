@@ -237,6 +237,8 @@ export interface Recap {
   caption: string;
   media: { url: string; kind: 'IMAGE' | 'VIDEO' }[];
   createdAt: string;
+  /** Its page on the website, with the activity's address when that is private. Missing from older servers. */
+  href?: string;
   status: string;
   /** Verified by a checked-in pass or the organiser; never just signing up. */
   attended: boolean;
@@ -1484,12 +1486,13 @@ export function endpoints(client: ApiClient) {
       /** A held recap (abusive-word moderation) returns a HeldPostReply instead. */
       create: (input: NewRecap) => client.post<(Recap & { replayed?: boolean }) | HeldPostReply>('/recaps', input, { timeoutMs: 60_000 }),
       list: (filter: RecapFilter & { before?: string; limit?: number } = {}) => client.get<RecapPage>(`/recaps${query({ ...filter })}`),
-      get: (id: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}`),
+      /** `activity` is the activity's slug or id: it opens a private activity's recap for someone who has that link. */
+      get: (id: string, activity?: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}${query({ activity })}`),
       eligibility: (activityId: string) => client.get<{ canPost: boolean; attended: boolean; reason: string | null }>(`/recaps/eligibility/${encodeURIComponent(activityId)}`),
-      react: (id: string, emoji: RecapReaction) => client.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${encodeURIComponent(id)}/reactions`, { emoji }),
+      react: (id: string, emoji: RecapReaction, activity?: string) => client.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${encodeURIComponent(id)}/reactions${query({ activity })}`, { emoji }),
       remove: (id: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}`),
-      comments: (id: string) => client.get<RecapComment[]>(`/recaps/${encodeURIComponent(id)}/comments`),
-      comment: (id: string, body: string) => client.post<RecapComment | HeldPostReply>(`/recaps/${encodeURIComponent(id)}/comments`, { body }),
+      comments: (id: string, activity?: string) => client.get<RecapComment[]>(`/recaps/${encodeURIComponent(id)}/comments${query({ activity })}`),
+      comment: (id: string, body: string, activity?: string) => client.post<RecapComment | HeldPostReply>(`/recaps/${encodeURIComponent(id)}/comments${query({ activity })}`, { body }),
       removeComment: (id: string, commentId: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`),
     },
     members: {

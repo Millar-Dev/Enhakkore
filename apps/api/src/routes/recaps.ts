@@ -10,7 +10,7 @@ import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 import { ownerHiddenFrom } from '../services/ownerPresence';
-import { namedActivityWhere } from '../services/participantPrivacy';
+import { namedActivityWhere, recapHref } from '../services/participantPrivacy';
 
 /**
  * Activity Recaps: photos, short videos and a caption from people who took
@@ -61,6 +61,16 @@ function namedActivity(req: Request): Prisma.ActivityRecapWhereInput {
   return { OR: [{ activity: namedActivityWhere(req.auth) }, ...(me ? [{ userId: me }] : [])] };
 }
 
+/**
+ * One recap, its comments and its reactions. Someone with a private activity's link may open them too:
+ * they send that activity's address (`?activity=`), as for its own list, and it must be this recap's.
+ * Without it the answer is the same as for a recap that does not exist.
+ */
+async function openable(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
+  const link = typeof req.query.activity === 'string' ? req.query.activity : '';
+  return { AND: [await visibleAuthors(req), link ? { OR: [namedActivity(req), { activity: { OR: [{ slug: link }, { id: link }] } }] } : namedActivity(req)] };
+}
+
 /** Comment authors a viewer may see: the same age rule (moderators see every comment). */
 async function visibleCommenters(req: Request): Promise<Prisma.RecapCommentWhereInput> {
   if (isStaffModerator(req)) return {};
@@ -72,7 +82,7 @@ const publicActivity: Prisma.ActivityWhereInput = { status: { in: ACTIVITY_PUBLI
 
 const INCLUDE = {
   author: { select: { id: true, name: true, username: true, avatarUrl: true } },
-  activity: { select: { id: true, slug: true, title: true, startsAt: true, coverImage: true, organiserUserId: true, community: { select: { id: true, slug: true, name: true, accessType: true } } } },
+  activity: { select: { id: true, slug: true, title: true, startsAt: true, coverImage: true, visibility: true, organiserUserId: true, community: { select: { id: true, slug: true, name: true, accessType: true } } } },
   reactions: { select: { emoji: true, userId: true } },
   _count: { select: { comments: { where: { deletedAt: null } } } },
 } satisfies Prisma.ActivityRecapInclude;
@@ -105,6 +115,8 @@ async function serialize(req: Request, rows: Row[]) {
       caption: r.caption,
       media: parseMedia(r.media),
       createdAt: r.createdAt.toISOString(),
+      /** Its page. For a private activity it carries the activity's address, so the link works like the activity's own. */
+      href: recapHref(r.id, r.activity),
       status: r.status,
       attended: attended.has(`${r.activityId}|${r.userId}`),
       author: { name: r.author.name.split(' ')[0], username: r.author.username, avatarUrl: r.author.avatarUrl },
@@ -191,7 +203,7 @@ recapsRouter.get(
 recapsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req), namedActivity(req)] }, include: INCLUDE });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, include: INCLUDE });
     if (!row) throw ApiError.notFound('That recap is not available.');
     res.json((await serialize(req, [row]))[0]);
   }),
@@ -262,7 +274,7 @@ recapsRouter.post(
   requireAuth,
   route(async (req, res) => {
     const { emoji } = z.object({ emoji: z.enum(RECAP_REACTIONS) }).parse(req.body);
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     const key = { recapId_userId_emoji: { recapId: row.id, userId: req.auth!.id, emoji } };
     const existing = await prisma.recapReaction.findUnique({ where: key });
@@ -277,7 +289,7 @@ recapsRouter.post(
 recapsRouter.get(
   '/:id/comments',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     const comments = await prisma.recapComment.findMany({
       where: { recapId: row.id, deletedAt: null, AND: [await visibleCommenters(req)] },
@@ -295,7 +307,7 @@ recapsRouter.post(
   requireAuth,
   route(async (req, res) => {
     const { body } = z.object({ body: z.string().trim().min(1, 'Write something first.').max(1000) }).parse(req.body);
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, select: { id: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     if (sexualText(body)) throw new ApiError(422, 'This comment is not allowed.', 'validation_error', { body: 'This comment is not allowed.' });
     // Abusive-word moderation: a comment with a listed word waits for a moderator.
@@ -380,6 +392,7 @@ registerHeldPublisher('RECAP_COMMENT', {
     return { id: c.id };
   },
   async link(hold) {
-    return `/recaps/${hold.contextId}`;
+    const recap = await prisma.activityRecap.findUnique({ where: { id: hold.contextId }, select: { activity: { select: { slug: true, visibility: true } } } });
+    return recapHref(hold.contextId, recap?.activity);
   },
 });

@@ -30,6 +30,11 @@ export async function participantFilter(viewerId: string | null | undefined): Pr
   return (user) => user.id === viewerId || (user.status === 'ACTIVE' && !blocked.has(user.id));
 }
 
+/** A recap's page. A private activity's recap opens with that activity's address, like its own page. */
+export function recapHref(id: string, activity?: { slug: string; visibility: string } | null): string {
+  return `/recaps/${id}${activity && activity.visibility !== 'PUBLIC' ? `?activity=${encodeURIComponent(activity.slug)}` : ''}`;
+}
+
 /**
  * The activities that may be named to a viewer on another member's profile and in recaps. A private activity (open to
  * people with its link) is named only to those who are in it: the people who run it, people with a
