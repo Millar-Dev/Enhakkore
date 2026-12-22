@@ -18,13 +18,14 @@ adb logcat -c || true
 (cd "$OUT" && maestro test "$FLOW")
 status=$?
 # The colour themes: chosen in the app, then switched off by an administrator.
+# Run even if the photo check stopped, so one failure never hides the other.
 HERE="$PWD/apps/native/e2e/emulator"
-if [ "$status" -eq 0 ]; then
-  (cd "$OUT" && maestro test "$HERE/theme-check.yaml") \
-    && bash "$HERE/switch-theme.sh" raspberry false \
-    && (cd "$OUT" && maestro test "$HERE/theme-off-check.yaml")
-  status=$?
-fi
+(cd "$OUT" && maestro test "$HERE/theme-check.yaml") \
+  && bash "$HERE/switch-theme.sh" raspberry false \
+  && (cd "$OUT" && maestro test "$HERE/theme-off-check.yaml")
+theme=$?
+echo "photo check: $status, theme check: $theme" | tee "$OUT/results.txt"
+[ "$status" -ne 0 ] || status=$theme
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true

@@ -21,6 +21,7 @@ export { usePullRefresh } from './usePullRefresh';
 // Screens and headers.
 export { Screen, useRefreshControl, type ScreenProps, type ScreenVariant, type ScreenRefresh } from './Screen';
 export { StatusShade } from './StatusShade';
+export { SystemBars } from './SystemBars';
 export { ScreenHeader, type ScreenHeaderProps, type ScreenHeaderVariant } from './ScreenHeader';
 export { SectionHeader, type SectionHeaderProps, type SectionHeaderAction } from './SectionHeader';
 export { AccountButton, BackButton } from './AccountButton';

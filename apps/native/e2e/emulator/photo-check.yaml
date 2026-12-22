@@ -58,9 +58,14 @@ appId: com.enhakkore.app
     id: "tab-index"
     optional: true
 - openLink: "enhakkore://travel"
+# Trips are in date order and the Arusha trip is second, below the first screen.
 - extendedWaitUntil:
-    visible: "Arusha Escape"
+    visible: "Napuru Gateway"
     timeout: 90000
+- scrollUntilVisible:
+    element: "Arusha Escape"
+    direction: DOWN
+    timeout: 60000
 # Time for the photo to download and fade in.
 - evalScript: "${(function () { var end = Date.now() + 8000; while (Date.now() < end) {} })()}"
 - runFlow:

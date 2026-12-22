@@ -2,7 +2,6 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
@@ -19,7 +18,7 @@ import { openStore } from '@/core/storage/store';
 import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
-import { Banner, ThemeProvider, useTheme } from '@/ui';
+import { Banner, SystemBars, ThemeProvider, useTheme } from '@/ui';
 import { BrandIntro } from '@/ui/BrandIntro';
 import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
@@ -90,7 +89,7 @@ export default function RootLayout() {
 /** The phone's clock and signs: light on dark pages (and over the opening), dark on light ones. */
 function Bars({ intro }: { intro: boolean }) {
   const dark = useTheme().name === 'dark';
-  return <StatusBar style={intro || dark ? 'light' : 'dark'} />;
+  return <SystemBars style={intro || dark ? 'light' : 'dark'} />;
 }
 
 function RootNavigator() {

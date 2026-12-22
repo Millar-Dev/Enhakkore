@@ -10,6 +10,11 @@ appId: com.enhakkore.app
     timeout: 20000
     optional: true
 - takeScreenshot: 24-theme-switched-off
+- scrollUntilVisible:
+    element:
+      id: "colour-theme-monochrome"
+    direction: UP
+    timeout: 30000
 - extendedWaitUntil:
     visible:
       id: "colour-theme-monochrome"
