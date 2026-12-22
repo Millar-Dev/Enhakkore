@@ -1,11 +1,10 @@
-# Every part once, by hand: tap, type, hold, drag, and Android's back button.
+# The parts from the top to the sheets. Fingers held and dragged are in touch.py.
 appId: com.enhakkore.designtest
 ---
 - takeScreenshot: "parts-${NAME}-1-top"
 - scrollUntilVisible: { element: { id: "hold" }, centerElement: true }
 - tapOn: { id: "like" }
 - takeScreenshot: "parts-${NAME}-2-buttons"
-- longPressOn: { id: "hold" }
 - scrollUntilVisible: { element: "In a rail", centerElement: true }
 - takeScreenshot: "parts-${NAME}-3-cards"
 - scrollUntilVisible: { element: "Join, but fail", centerElement: true }
@@ -19,15 +18,3 @@ appId: com.enhakkore.designtest
 - takeScreenshot: "parts-${NAME}-5-sheet"
 - pressKey: back
 - extendedWaitUntil: { notVisible: "Copy link", timeout: 10000 }
-- tapOn: "Short sheet"
-- extendedWaitUntil: { visible: "Copy link", timeout: 10000 }
-- swipe: { from: { text: "Share this activity" }, direction: DOWN, duration: 200 }
-- extendedWaitUntil: { notVisible: "Copy link", timeout: 10000 }
-- scrollUntilVisible: { element: "Search places", centerElement: true }
-- tapOn: { id: "search" }
-- inputText: "mo"
-- extendedWaitUntil: { visible: "Moshi.*", timeout: 10000 }
-- takeScreenshot: "parts-${NAME}-6-search"
-- hideKeyboard
-- scrollUntilVisible: { element: "You are offline", centerElement: true }
-- takeScreenshot: "parts-${NAME}-7-states"

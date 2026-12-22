@@ -1,0 +1,10 @@
+appId: com.enhakkore.designtest
+---
+- scrollUntilVisible: { element: "Search places", centerElement: true }
+- tapOn: { id: "search" }
+- inputText: "mo"
+- extendedWaitUntil: { visible: "Moshi.*", timeout: 10000 }
+- takeScreenshot: "parts-${NAME}-6-search"
+- hideKeyboard
+- scrollUntilVisible: { element: "You are offline", centerElement: true }
+- takeScreenshot: "parts-${NAME}-7-states"

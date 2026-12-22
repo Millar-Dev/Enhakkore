@@ -112,6 +112,12 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: bash apps/native/design-lab/check/run.sh enhakkore-test-${{ github.run_number }}.apk
 
+      - name: Results and pictures in the log
+        if: always()
+        run: python3 apps/native/e2e/emulator/report.py test-app-check
+        env:
+          SHOT_WIDTH: '540'
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

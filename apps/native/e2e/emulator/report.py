@@ -55,7 +55,7 @@ if shots:
     Image = pillow()
     for key in sorted(shots):
         im = Image.open(shots[key]).convert("RGB")
-        width = 360
+        width = int(os.environ.get("SHOT_WIDTH", "360"))
         small = im.resize((width, round(im.height * width / im.width)))
         buf = io.BytesIO()
         small.save(buf, "JPEG", quality=72)

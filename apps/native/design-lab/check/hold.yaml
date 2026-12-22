@@ -1,0 +1,4 @@
+appId: com.enhakkore.designtest
+---
+- scrollUntilVisible: { element: { id: "hold" }, direction: UP, speed: 80, timeout: 60000, centerElement: true }
+- waitForAnimationToEnd
