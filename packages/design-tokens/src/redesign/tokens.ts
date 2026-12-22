@@ -14,6 +14,9 @@ import { contrastRatio } from '../index';
  */
 export const raspberry = { base: '#E0186B', pressed: '#C2125B', tintLight: '#FCE7F0', tintDark: '#3B1D2A', on: '#FFFFFF' } as const;
 
+/** Words and icons on a photo, over a shade dark enough to read them. The same in both themes. */
+export const onPhoto = { text: '#FFFFFF', shade: '#0C0C0E' } as const;
+
 export type RedesignTheme = 'light' | 'dark';
 
 export interface Palette {

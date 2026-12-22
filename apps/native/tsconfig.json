@@ -14,6 +14,9 @@
       ],
       "@enhakkore/design-tokens": [
         "./../../packages/design-tokens/src/index.ts"
+      ],
+      "@enhakkore/design-tokens/redesign": [
+        "./../../packages/design-tokens/src/redesign/index.ts"
       ]
     }
   },

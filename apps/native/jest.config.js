@@ -7,13 +7,14 @@ module.exports = {
   // Reanimated 4 and react-native-worklets ship this resolver for Jest: it picks their
   // plain JavaScript (web) code instead of the native-only modules, so real animations run in tests.
   resolver: 'react-native-reanimated/jest/resolver',
-  setupFiles: ['<rootDir>/test/setup.ts'],
+  setupFiles: ['react-native-gesture-handler/jestSetup', '<rootDir>/test/setup.ts'],
   testMatch: ['<rootDir>/test/**/*.test.ts?(x)'],
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@enhakkore/shared$': pkg('shared'),
     '^@enhakkore/api-client$': pkg('api-client'),
     '^@enhakkore/design-tokens$': pkg('design-tokens'),
+    '^@enhakkore/design-tokens/redesign$': path.resolve(__dirname, '../../packages/design-tokens/src/redesign/index.ts'),
     // Lucide's package exports send Jest to ES modules (.mjs) that jest-expo does not compile;
     // each icon also ships a CommonJS build, which renders the same SVG.
     '^lucide-react-native/icons/(.*)$': '<rootDir>/node_modules/lucide-react-native/dist/cjs/icons/$1.js',

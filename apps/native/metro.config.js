@@ -11,6 +11,8 @@ const local = {
   '@enhakkore/shared': path.join(root, 'packages/shared/src'),
   '@enhakkore/api-client': path.join(root, 'packages/api-client/src'),
   '@enhakkore/design-tokens': path.join(root, 'packages/design-tokens/src'),
+  // Only src/redesign and its private test screen use this; no screen in the app does yet.
+  '@enhakkore/design-tokens/redesign': path.join(root, 'packages/design-tokens/src/redesign'),
 };
 
 config.watchFolders = Object.values(local);
