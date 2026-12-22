@@ -3,7 +3,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
 import { isStoredHere, kindOfAsset, localStorage } from './local';
-import { UPLOAD_RULES, resourceTypeOf, type FileStorage, type UploadClaim, type UploadKind, type UploadTicket } from './index';
+import { UPLOAD_RULES, resourceTypeOf, type FileStorage, type RemoveHint, type RemoveResult, type UploadClaim, type UploadKind, type UploadTicket } from './index';
 
 /**
  * Cloudinary, used through signed direct uploads.
@@ -135,15 +135,31 @@ export function cloudinaryStorage(): FileStorage {
       });
     },
 
-    async remove(kind: UploadKind, assetId: string) {
+    async remove(kind: UploadKind, assetId: string, hint?: RemoveHint): Promise<RemoveResult> {
       // A file stored by this API before Cloudinary was connected is removed
-      // from here, exactly as it was before; nothing else is touched.
-      await localStorage().remove(kind, assetId);
-      await cloudinary.uploader.destroy(assetId, {
-        resource_type: kind === 'MEDIA_VIDEO' ? 'video' : 'image',
-        type: UPLOAD_RULES[kind].visibility === 'private' ? 'authenticated' : 'upload',
-        invalidate: true,
-      });
+      // from here, exactly as it was before.
+      const local = await localStorage().remove(kind, assetId);
+      // Cloudinary keeps pictures and videos (audio included) apart, and a
+      // delete only looks in the type it is given. The type the file's address
+      // names is tried first; when it is not known, every type the kind allows.
+      const known = resourceTypeOf(kind);
+      const candidates: Array<'image' | 'video' | 'raw'> =
+        known === 'image' ? ['image'] : known === 'video' ? ['video'] : ['image', 'video', 'raw'];
+      const order = hint?.resourceType ? [hint.resourceType, ...candidates.filter((t) => t !== hint.resourceType)] : candidates;
+      for (const resource_type of order) {
+        const response = (await cloudinary.uploader.destroy(assetId, {
+          resource_type,
+          type: UPLOAD_RULES[kind].visibility === 'private' ? 'authenticated' : 'upload',
+          invalidate: true,
+        })) as { result?: string } | undefined;
+        const result = response?.result;
+        if (result === 'ok') return 'deleted';
+        if (result === 'not found') continue;
+        // Anything else (an error answer, a refusal) is a failure: say so, so
+        // the file is tried again later rather than assumed gone.
+        throw new Error(`Cloudinary did not delete the file (${typeof result === 'string' ? result.slice(0, 40) : 'no answer'}).`);
+      }
+      return local;
     },
   };
 }

@@ -30,6 +30,13 @@ export interface UploadRule {
   maxBytes: number;
   /** Media types accepted, as the browser reports them. */
   accept: string[];
+  /**
+   * Further picture formats this kind takes on purpose, because they are
+   * converted to WebP on arrival: an iPhone's HEIC, a scanned TIFF, an icon, a
+   * drawing. Only kinds whose uploaders offer these formats list them. The
+   * file's own bytes are checked against `accept` plus this list.
+   */
+  convert?: string[];
   /** Path files of this kind are stored under. */
   folder: string;
   /**
@@ -63,6 +70,8 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
   MEDIA_IMAGE: {
     maxBytes: 15 * 1024 * 1024,
     accept: ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif'],
+    // The listing form (Explore Editor) takes every picture format a phone or computer may hold.
+    convert: ['image/heic', 'image/heif', 'image/tiff', 'image/bmp', 'image/x-icon', 'image/svg+xml'],
     folder: 'enhakkore/media',
     visibility: 'public',
   },
@@ -126,6 +135,8 @@ export const UPLOAD_RULES: Record<UploadKind, UploadRule> = {
   PREDICTION_IMAGE: {
     maxBytes: 10 * 1024 * 1024,
     accept: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+    // The predictions image picker offers iPhone photos as they are.
+    convert: ['image/heic', 'image/heif'],
     folder: 'enhakkore/predictions',
     visibility: 'public',
   },
@@ -160,6 +171,12 @@ export interface UploadTicket {
   uploadUrl: string;
   /** Sent alongside the file, exactly as given. */
   fields: Record<string, string>;
+  /**
+   * Request headers to send with the file, exactly as given (local adapter
+   * only). The local adapter also needs the account's own sign-in header,
+   * which must never be sent to an outside provider.
+   */
+  headers?: Record<string, string>;
   assetId: string;
   maxBytes: number;
   accept: string[];
@@ -192,7 +209,19 @@ export interface FileStorage {
   verify(kind: UploadKind, claim: UploadClaim, baseUrl: string): Promise<StoredAsset>;
   /** A link to a private file that stops working shortly afterwards. */
   privateUrl(assetId: string, format: string, baseUrl: string): Promise<string>;
-  remove(kind: UploadKind, assetId: string): Promise<void>;
+  /**
+   * Deletes a stored file. Resolves 'deleted' when a copy was removed and
+   * 'missing' when there was nothing left to remove (both mean the file is
+   * gone); any other storage failure throws, so the caller can try again.
+   * `resourceType` says whether the file is a picture or a video/audio file
+   * when that is known (from its address); otherwise both are tried.
+   */
+  remove(kind: UploadKind, assetId: string, hint?: RemoveHint): Promise<RemoveResult>;
+}
+
+export type RemoveResult = 'deleted' | 'missing';
+export interface RemoveHint {
+  resourceType?: 'image' | 'video';
 }
 
 /**

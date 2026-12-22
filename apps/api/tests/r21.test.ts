@@ -10,6 +10,7 @@ import { writeJsonSetting } from '../src/lib/json';
 import { runWorldClubsOnce, setClubsFetch, setWorldClubSports, worldClubsState } from '../src/services/worldClubs';
 import { env } from '../src/env';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
+import { localUploadHeaders } from './uploadSample';
 
 /**
  * R21: uploads kept in the database, the one listing form (rooms, details,
@@ -41,7 +42,7 @@ async function uploadImage(token: string, bytes: Buffer, type: string, kind = 'M
   const form = new FormData();
   for (const [k, v] of Object.entries(ticket.body.fields as Record<string, string>)) form.append(k, v);
   form.append('file', new Blob([new Uint8Array(bytes)], { type }), 'photo');
-  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form });
+  const sent = await fetch(ticket.body.uploadUrl, { method: 'POST', body: form, headers: localUploadHeaders(token, ticket.body) });
   const stored = (await sent.json()) as Record<string, string | number>;
   assert.equal(sent.status, 201, JSON.stringify(stored));
   const confirm = await req('POST', '/uploads/confirm', token, { kind, assetId: stored.public_id, version: String(stored.version), signature: stored.signature, format: stored.format, bytes: stored.bytes });

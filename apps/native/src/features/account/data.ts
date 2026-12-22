@@ -203,7 +203,10 @@ export function menuFor(user: PublicUser | null): { key: string; items: MenuItem
     },
     {
       key: 'notifications',
-      items: [{ key: 'notifications', icon: 'notifications-outline', app: '/account/notifications' }],
+      items: [
+        { key: 'notifications', icon: 'notifications-outline', app: '/account/notifications' },
+        { key: 'heldPosts', icon: 'hourglass-outline', app: '/account/held-posts', web: '/account/held-posts' },
+      ],
     },
     {
       key: 'nearby',

@@ -49,6 +49,8 @@ export interface AuditEntry {
   before?: unknown;
   after?: unknown;
   sensitive?: boolean;
+  /** Stored as the actor's name instead of theirs, e.g. on the line recording an account's own deletion. */
+  actorLabel?: string;
 }
 
 /**
@@ -58,21 +60,44 @@ export interface AuditEntry {
  */
 export async function audit(req: Request | null, entry: AuditEntry): Promise<void> {
   try {
-    await prisma.auditLog.create({
-      data: {
-        actorId: req?.auth?.id ?? null,
-        actorName: req?.auth ? `${req.auth.name} (${req.auth.email})` : 'System',
-        action: entry.action,
-        entityType: entry.entityType,
-        entityId: entry.entityId ?? null,
-        summary: entry.summary.slice(0, 500),
-        before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
-        after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
-        sensitive: entry.sensitive ?? false,
-        ip: req?.ip ?? null,
-      },
-    });
+    await prisma.auditLog.create({ data: auditRow(req, entry) });
   } catch (error) {
     console.error('[audit] FAILED to write audit entry:', entry.summary, error instanceof Error ? error.message : error);
   }
+}
+
+/**
+ * The audit row for an entry, without writing it. For changes that must never
+ * happen without their record: the caller writes this row in the same
+ * database transaction as the change, so either both are saved or neither is
+ * (audit() above, by design, lets the change stand if its log line fails).
+ */
+export function auditRow(req: Request | null, entry: AuditEntry) {
+  return {
+    actorId: req?.auth?.id ?? null,
+    actorName: entry.actorLabel ?? actorNameOf(req),
+    action: entry.action,
+    entityType: entry.entityType,
+    entityId: entry.entityId ?? null,
+    summary: entry.summary.slice(0, 500),
+    before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
+    after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
+    sensitive: entry.sensitive ?? false,
+    ip: memberAction(req) ? null : (req?.ip ?? null),
+  };
+}
+
+/**
+ * A member acting on their own things (no control-centre permissions). Their
+ * lines keep the member's id, but no email address and no IP address: the id
+ * already says who it was. Team members' lines keep both, for accountability,
+ * and so do lines with no signed-in actor (sign-in and recovery security events).
+ */
+function memberAction(req: Request | null): boolean {
+  return !!req?.auth && req.auth.permissions.length === 0;
+}
+
+function actorNameOf(req: Request | null): string {
+  if (!req?.auth) return 'System';
+  return memberAction(req) ? req.auth.name : `${req.auth.name} (${req.auth.email})`;
 }

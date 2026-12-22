@@ -247,7 +247,8 @@ describe('Enhakkore trips: price, applications, payment and profit', () => {
 
     const income = await prisma.financeTransaction.findMany({ where: { bookingId: booking.id } });
     assert.equal(income.length, 2);
-    assert.ok(income.every((line) => line.type === 'INCOME' && line.status === 'VERIFIED' && line.division === 'TRAVEL'));
+    // P-2 maker-checker: recorded booking money waits for a second person's check.
+    assert.ok(income.every((line) => line.type === 'INCOME' && line.status === 'PENDING' && line.verifiedById === null && line.division === 'TRAVEL'));
 
     // A cost for the same departure, and the profit that follows from it.
     const cost = await api.request('POST', '/cc/finance/transactions', {
@@ -263,6 +264,9 @@ describe('Enhakkore trips: price, applications, payment and profit', () => {
     assert.equal((await api.request('POST', '/cc/people/staff', { token: owner, body: { email: checkerEmail, name: 'Finance Checker', roleId: checkerRole.id } })).status, 201);
     const checker = await api.login(checkerEmail, await api.acceptInvite(invitationLinkFor(checkerEmail)));
     assert.equal((await api.request('PATCH', `/cc/finance/transactions/${cost.body.id}`, { token: checker, body: { status: 'VERIFIED' } })).status, 200);
+    for (const line of income) {
+      assert.equal((await api.request('PATCH', `/cc/finance/transactions/${line.id}`, { token: checker, body: { status: 'VERIFIED' } })).status, 200);
+    }
     const summary = await api.request('GET', `/cc/departures/${departure.id}`, { token: owner });
     assert.equal(summary.body.finance.actualProfit.TZS, 10_000 - 200_000, "profit counts only money actually verified");
     assert.equal(summary.body.summary.confirmedParticipants, 2);
@@ -316,7 +320,9 @@ describe('events and tickets', () => {
     assert.equal(again.status, 422, 'cannot let in more people than tickets');
 
     const summary = await api.request('GET', `/cc/events/${created.body.id}/summary`, { token: owner });
-    assert.equal(summary.body.finance.income.TZS, 40_000);
+    // P-2: ticket money recorded by one person is shown as awaiting its second check, not as verified income.
+    assert.equal(summary.body.finance.income.TZS, undefined);
+    assert.equal(summary.body.finance.incomeAwaitingCheck.TZS, 40_000);
   });
 
   test('a bot filling the hidden field is refused', async () => {

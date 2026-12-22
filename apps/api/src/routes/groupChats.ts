@@ -8,12 +8,12 @@ import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
-import { broadcastMessage, emitToUser, removeFromConversation } from '../realtime/socket';
+import { broadcastMessage, emitToUser, namedToViewer, removeFromConversation } from '../realtime/socket';
 import { toMessage } from '../serializers';
 import { looksLikeExactLocation } from './gaming';
 import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/ownerPresence';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
-import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
+import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -96,7 +96,20 @@ async function chatVisibility(subjectType: string, subjectId: string, info: Acce
 }
 
 /** A message author the viewer may not see by name: a label that links to nobody. */
-const ANONYMOUS_AUTHOR = { id: '', name: 'Member', avatarUrl: null, role: 'TRAVELER', anonymous: true } as const;
+export const ANONYMOUS_AUTHOR = { id: '', name: 'Member', avatarUrl: null, role: 'TRAVELER', anonymous: true } as const;
+
+/** Who sees authors by name in live copies and notifications whatever their category: the organiser of an approved mixed-age space. */
+async function seesAllIdsOf(subjectType: string, subjectId: string, organiserUserId: string | null) {
+  return organiserUserId && (await subjectMixedAge(subjectType, subjectId)) ? [organiserUserId] : [];
+}
+
+/** The recipients (of `ids`) who may see `author` by name: the same rule as the live copies (realtime/socket.ts namedToViewer). */
+async function namedTo(ids: string[], author: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): Promise<Set<string>> {
+  if (isHiddenOwner(author.id)) return new Set(ids);
+  const viewers = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const byId = new Map(viewers.map((v) => [v.id, v]));
+  return new Set(ids.filter((id) => namedToViewer(byId.get(id), id, author, seesAllIds)));
+}
 
 async function access(subjectType: Subject, subjectId: string, viewer: AuthUser): Promise<Access | null> {
   const info = await accessOf(subjectType, subjectId, viewer);
@@ -154,7 +167,11 @@ async function accessOf(subjectType: Subject, subjectId: string, viewer: AuthUse
     const accepted = await prisma.gameInviteResponse.findUnique({ where: { inviteId_userId: { inviteId: subjectId, userId: viewer.id } } });
     const conversation = invite.conversationId ? await prisma.conversation.findUnique({ where: { id: invite.conversationId }, select: { expiresAt: true } }) : null;
     const open = !conversation?.expiresAt || conversation.expiresAt.getTime() > Date.now();
-    return { title: `${invite.game} · temporary chat`, href: `/gaming/invites/${invite.id}`, enabled: open && invite.status !== 'CANCELLED', isMember: accepted?.status === 'ACCEPTED', isOrganiser: invite.requesterId === viewer.id, isStaff, organiserUserId: invite.requesterId, category: 'GAMING_TEMP', gaming: true, game: invite.game };
+    // A small private chat: host and guests take part only while the age rule holds between them now
+    // (inviteParticipantAllowed), so a seat left after a change of category is never re-opened by reading it.
+    const participant = accepted?.status === 'ACCEPTED' || invite.requesterId === viewer.id;
+    const allowed = participant && (await inviteParticipantAllowed(invite, viewer.id));
+    return { title: `${invite.game} · temporary chat`, href: `/gaming/invites/${invite.id}`, enabled: open && invite.status !== 'CANCELLED', isMember: allowed && accepted?.status === 'ACCEPTED', isOrganiser: allowed && invite.requesterId === viewer.id, isStaff, organiserUserId: invite.requesterId, category: 'GAMING_TEMP', gaming: true, game: invite.game };
   }
   if (subjectType === 'GAME_MATCH') {
     return matchAccess(subjectId, viewer, isStaff);
@@ -216,6 +233,12 @@ async function communityAccess(community: CommunityRow, member: CommunityMemberR
  * A Match Finder match: the two players, once accepted. A guild match: the
  * players each guild put forward, plus each guild's Leader and the Elders
  * allowed to run competitions.
+ *
+ * Age safety: a Match Finder chat is a private 1:1 chat, so it follows the private-interaction rule live,
+ * on every access (REST and the live channel): both players must still be allowed to interact privately
+ * (mayPrivatelyInteract, from their current dates of birth and today's date). After an approved correction
+ * or a 16th birthday it becomes read-only history for both, from that moment. Guild matches have
+ * organisers and are not private 1:1 chats; they are unchanged.
  */
 async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean): Promise<Access | null> {
   const match = await prisma.gameMatch.findUnique({ where: { id: matchId }, include: { game: { select: { name: true } }, roster: { where: { userId: viewer.id } } } });
@@ -224,14 +247,38 @@ async function matchAccess(matchId: string, viewer: AuthUser, isStaff: boolean):
   if (match.kind === 'PLAYER') {
     const users = await prisma.user.findMany({ where: { id: { in: [match.homeUserId!, match.awayUserId!] } }, select: { id: true, name: true, username: true } });
     const label = (id: string | null) => { const u = users.find((x) => x.id === id); return u?.username ? `@${u.username}` : u?.name.split(' ')[0] ?? 'Player'; };
-    const isMember = viewer.id === match.homeUserId || viewer.id === match.awayUserId;
-    return { title: `${match.game.name}: ${label(match.homeUserId)} vs ${label(match.awayUserId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: isMember && open, isOrganiser: false, isStaff, organiserUserId: null, category: 'MATCH', gaming: true, game: match.game.name };
+    const isPlayer = viewer.id === match.homeUserId || viewer.id === match.awayUserId;
+    const allowed = isPlayer && open && !!match.homeUserId && !!match.awayUserId && (await mayPrivatelyInteract(match.homeUserId, match.awayUserId));
+    return { title: `${match.game.name}: ${label(match.homeUserId)} vs ${label(match.awayUserId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: allowed, isOrganiser: false, isStaff, organiserUserId: null, category: 'MATCH', gaming: true, game: match.game.name };
   }
   const guilds = await prisma.gamingGroup.findMany({ where: { id: { in: [match.homeGuildId!, match.awayGuildId!] } }, select: { id: true, name: true, verification: true } });
   const leads = await prisma.gamingGroupMember.findMany({ where: { userId: viewer.id, status: 'ACTIVE', groupId: { in: guilds.map((g) => g.id) }, role: { in: ['OWNER', 'CAPTAIN'] } } });
   const canRun = leads.some((m) => m.role === 'OWNER' || m.permissions.includes('COMPETITIONS'));
   const name = (id: string | null) => guilds.find((g) => g.id === id)?.name ?? 'Guild';
   return { title: `${name(match.homeGuildId)} vs ${name(match.awayGuildId)}`, href: `/experiences/gaming/matches/${match.id}`, enabled: open, isMember: open && (match.roster.length > 0 || canRun), isOrganiser: canRun, isStaff, organiserUserId: null, category: 'COMPETITION', gaming: true, game: match.game.name };
+}
+
+/**
+ * A gaming invitation chat (GAME_INVITE) is a small private chat between its host and the guests who
+ * accepted, all in the host's age category when they joined (accepting checks it). Like a Match Finder
+ * chat it follows the age rule live, on every access (REST and the live channel):
+ *  - nobody whose own category changed since the invitation was made takes part any more, whether by an
+ *    approved correction (ageCategoryChangedAt after it) or a 16th birthday (their category then and now
+ *    differ), host included: the chat stays read-only history for them;
+ *  - and the viewer must still be allowed to interact privately with the host now (for a guest this is
+ *    also the single-category check in access()).
+ * Without this the host, counted as organiser, was re-admitted by the next read after
+ * leaveCrossCategoryChats marked their seat left, and a host's 16th birthday kept them in a chat with
+ * under-16 guests. A guest who crosses never shuts the host or the other guests out.
+ */
+async function inviteParticipantAllowed(invite: { requesterId: string; createdAt: Date }, viewerId: string) {
+  const users = await prisma.user.findMany({ where: { id: { in: [viewerId, invite.requesterId] } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const me = users.find((u) => u.id === viewerId);
+  const host = users.find((u) => u.id === invite.requesterId);
+  if (!me || !host) return false;
+  const changedSince = !!me.ageCategoryChangedAt && me.ageCategoryChangedAt.getTime() > invite.createdAt.getTime();
+  if (changedSince || ageGroup(me.dateOfBirth, invite.createdAt) !== ageGroup(me.dateOfBirth)) return false;
+  return canPrivatelyInteract(ageGroup(me.dateOfBirth), ageGroup(host.dateOfBirth));
 }
 
 /** Subjects whose chat has the organiser roles of this file (activities and events): appointed moderators, removal and timed mutes. */
@@ -271,6 +318,8 @@ async function loadConversation(id: string, viewer: AuthUser) {
   const canPost = (info.enabled || (subjectType === 'COMMUNITY' && (info.isOrganiser || info.isStaff))) && !conversation.archivedAt && !info.muted && !info.readOnly;
   // Everyone allowed in is also on the live channel, so the connection never waits on a first visit.
   // Someone who left and has a place again (re-joined, re-registered) is back in from now.
+  // `allowed` is worked out live above (for a Match Finder or gaming invitation chat that includes the age
+  // rule between the participants), so a cleared leftAt always means access was genuinely regained, never a stale seat re-opened.
   await prisma.conversationMember
     .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: membership?.leftAt ? { leftAt: null } : {} })
     .catch(() => undefined);
@@ -367,6 +416,8 @@ groupChatsRouter.get(
 
     const visible = subjects.filter((subject) => {
       const info = infos.get(key(subject));
+      // A Match Finder chat the player no longer has a place in (age rule) is not live: at most read-only history below.
+      if (info && (subject.subjectType === 'GAME_MATCH' || subject.subjectType === 'GAME_INVITE') && !info.isMember && !info.isStaff && !info.isOrganiser) { seen.delete(key(subject)); return false; }
       return !!info && !(only && info.category !== only && !(only === 'GAMING' && info.gaming));
     });
     const bySubject = new Map<string, { id: string }>();
@@ -642,7 +693,17 @@ groupChatsRouter.get(
     }
     const { info, historyUntil } = await loadConversation(conversation.id, req.auth!);
     const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
-    res.json({ items: rows.map((m) => ({ ...toMessage(m, info.organiserUserId), author: { ...author(m.author), isOrganizer: m.author.id === info.organiserUserId } })) });
+    // Age safety: the same rule as the chat's message list. An organiser the viewer may not see by name
+    // (another age category, or the viewer inside the pause after a change) is the anonymous label, with no
+    // id, picture or organiser flag. The team, the organiser of a mixed-age event and same-category
+    // attendees see the name.
+    const vis = await chatVisibility(subject.subjectType, subject.subjectId, info, req.auth!.id);
+    res.json({
+      items: rows.map((m) => ({
+        ...toMessage(m, info.organiserUserId),
+        author: vis.shows(m.author) ? { ...author(m.author), isOrganizer: m.author.id === info.organiserUserId } : { ...ANONYMOUS_AUTHOR, isOrganizer: false },
+      })),
+    });
   }),
 );
 
@@ -683,9 +744,13 @@ async function moderatorMayLift(conversationId: string, bannedById: string | nul
   return bannerRow?.role === 'MODERATOR';
 }
 
-async function systemNotice(conversationId: string, actorId: string, body: string, organiserUserId: string | null) {
+/**
+ * A notice in the chat. It never names a member (who and why stay in the audit log and moderation records),
+ * and its live copies carry the acting member only to viewers allowed to see them by name.
+ */
+async function systemNotice(conversationId: string, actorId: string, body: string, organiserUserId: string | null, seesAllIds: string[]) {
   const notice = await prisma.message.create({ data: { conversationId, userId: actorId, kind: 'SYSTEM', body }, include: { author: true } });
-  broadcastMessage(conversationId, { ...toMessage(notice, organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1]);
+  broadcastMessage(conversationId, { ...toMessage(notice, organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1], { author: notice.author, seesAllIds, anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
 }
 
 /** Remove a member from the chat at once (history up to now stays readable for them), or let them back. */
@@ -715,7 +780,7 @@ groupChatsRouter.post(
     // Off the live channel straight away: no new messages, no typing, nothing to post with.
     await removeFromConversation(t.conversation.id, t.user.id);
     emitToUser(t.user.id, 'inbox:changed', { conversationId: t.conversation.id, mine: false });
-    await systemNotice(t.conversation.id, req.auth!.id, `${t.label} was removed from the group chat.`, t.info.organiserUserId);
+    await systemNotice(t.conversation.id, req.auth!.id, 'A member was removed from the group chat.', t.info.organiserUserId, await seesAllIdsOf(t.subjectType, t.conversation.subjectId!, t.info.organiserUserId));
     await audit(req, { action: 'update', entityType: 'conversations', entityId: t.conversation.id, summary: `Removed ${t.label} from the group chat for ${t.info.title}`, after: { userId: t.user.id } });
     await notify({ userId: t.user.id, type: 'TRIP_UPDATE', title: t.info.title, body: 'The organiser removed you from the group chat. Your registration is not affected.', link: t.info.href });
     res.json({ removed: true });
@@ -928,17 +993,17 @@ groupChatsRouter.post(
     if (conversation.subjectType === 'COMMUNITY' && !info.isStaff && ['TEXT', 'ANNOUNCEMENT'].includes(input.kind) && outsideLink(input.body)) {
       throw new ApiError(422, 'Links to other websites are not allowed in communities and groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
     }
-    const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { id: true, name: true, username: true } } } }) : null;
+    const replyRow = input.replyToId ? await prisma.message.findFirst({ where: { id: input.replyToId, conversationId: conversation.id }, include: { author: { select: { id: true, name: true, username: true, dateOfBirth: true } } } }) : null;
     if (input.replyToId && !replyRow) throw ApiError.badRequest('That message is not in this chat.');
     // Sexual content is never delivered: the chat gets a ⚠️ notice instead and the sender a warning.
     const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments, req.get('host'))) === true ? 'SEXUAL_IMAGE' : null) : null);
     if (caught) {
-      const sender = await prisma.user.findUnique({ where: { id: req.auth!.id }, select: { name: true, username: true } });
+      // The notice names nobody; the sender stays on its record (and the strike) for moderation.
       const notice = await prisma.message.create({
-        data: { conversationId: conversation.id, userId: req.auth!.id, kind: 'SYSTEM', body: `⚠️ A message from ${sender?.username ? `@${sender.username}` : sender?.name.split(' ')[0] ?? 'a member'} was removed automatically: sexual content is not allowed in Enhakkore communities and groups.`, moderatedAt: new Date(), moderationReason: caught },
+        data: { conversationId: conversation.id, userId: req.auth!.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed in Enhakkore communities and groups.', moderatedAt: new Date(), moderationReason: caught },
         include: { author: true },
       });
-      broadcastMessage(conversation.id, { ...toMessage(notice, info.organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1]);
+      broadcastMessage(conversation.id, { ...toMessage(notice, info.organiserUserId), author: { ...author(notice.author), isOrganizer: false } } as Parameters<typeof broadcastMessage>[1], { author: notice.author, seesAllIds: await seesAllIdsOf(conversation.subjectType!, conversation.subjectId!, info.organiserUserId), anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
       const count = await strike({ userId: req.auth!.id, conversationId: conversation.id, reason: caught, title: info.title, link: `/account/chats/${conversation.id}` });
       throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this chat.' : '.'}`, 'sexual_content');
     }
@@ -957,16 +1022,22 @@ groupChatsRouter.post(
       replyTo: replyRow ? { id: replyRow.id, body: replyRow.body.slice(0, 140), author: replyRow.author.username ? `@${replyRow.author.username}` : replyRow.author.name.split(' ')[0] } : null,
       reactions: [],
     };
-    // Live copies: a viewer who may not see the author by name gets the label that links to nobody.
-    broadcastMessage(conversation.id, dto as Parameters<typeof broadcastMessage>[1], { author: message.author, seesAllIds: (await subjectMixedAge(conversation.subjectType!, conversation.subjectId!)) && info.organiserUserId ? [info.organiserUserId] : [], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false } });
-    res.status(201).json(dto);
+    // Live copies: a viewer who may not see the author by name gets the label that links to nobody, and a
+    // viewer who may not see whom it replies to gets "Member" in the reply preview.
+    const seesAllIds = await seesAllIdsOf(conversation.subjectType!, conversation.subjectId!, info.organiserUserId);
+    broadcastMessage(conversation.id, dto as Parameters<typeof broadcastMessage>[1], { author: message.author, seesAllIds, anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, replyAuthor: replyRow?.author ?? null });
+    // The sender's own copy: the reply preview follows the same rule as their message list.
+    const senderSeesReply = !replyRow || (await chatVisibility(conversation.subjectType!, conversation.subjectId!, info, req.auth!.id)).shows(replyRow.author);
+    res.status(201).json(senderSeesReply ? dto : { ...dto, replyTo: { ...dto.replyTo!, author: ANONYMOUS_AUTHOR.name } });
     // After the reply: telling every member (a community can have thousands) never holds up the sender.
     void (async () => {
-    const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, muted: false, leftAt: null }, select: { userId: true, user: { select: { username: true } } } });
+    const members = await prisma.conversationMember.findMany({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, muted: false, leftAt: null, bannedAt: null }, select: { userId: true, user: { select: { username: true } } } });
     // Someone who blocked the sender hears nothing from them.
     const blockers = new Set((await prisma.block.findMany({ where: { blockedId: req.auth!.id, blockerId: { in: members.map((m) => m.userId) } }, select: { blockerId: true } })).map((b) => b.blockerId));
     const link = `/account/chats/${conversation.id}`;
     const recipients = members.map((m) => m.userId).filter((id) => !blockers.has(id));
+    // Age safety: the author's name and picture go only to recipients allowed to see them by name.
+    const nameShownTo = await namedTo(recipients, message.author, seesAllIds);
     // Replies and @mentions reach that person even while the chat already has unread messages for them.
     if (input.kind !== 'ANNOUNCEMENT') {
       const named = new Set([...input.body.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1]!.toLowerCase()));
@@ -979,6 +1050,8 @@ groupChatsRouter.post(
         const ages = await prisma.user.findMany({ where: { id: { in: [req.auth!.id, ...direct.keys()] } }, select: { id: true, dateOfBirth: true } });
         const senderGroup = ageGroup(ages.find((a) => a.id === req.auth!.id)?.dateOfBirth ?? null);
         for (const a of ages) if (a.id !== req.auth!.id && !canPrivatelyInteract(senderGroup, ageGroup(a.dateOfBirth))) direct.delete(a.id);
+        // Nor does it name the sender to someone who may not see them (inside their pause, for example).
+        for (const userId of [...direct.keys()]) if (!nameShownTo.has(userId)) direct.delete(userId);
       }
       for (const [userId, title] of direct) {
         if (!recipients.includes(userId)) continue;
@@ -990,7 +1063,9 @@ groupChatsRouter.post(
       await notifyMany(recipients, { type: 'ANNOUNCEMENT', title: `Announcement · ${info.title}`, body: input.body.slice(0, 160), link });
     } else {
       const already = new Set((await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((r) => r.userId));
-      await notifyMany(recipients.filter((id) => !already.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
+      const due = recipients.filter((id) => !already.has(id));
+      await notifyMany(due.filter((id) => nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
+      await notifyMany(due.filter((id) => !nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${ANONYMOUS_AUTHOR.name}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: null } });
     }
     })().catch((error) => console.error('[group chat] notify failed', error));
   }),
@@ -1028,7 +1103,7 @@ groupChatsRouter.delete(
     if (!message) throw ApiError.notFound('That message does not exist.');
     if (!canModerate && message.userId !== req.auth!.id) throw ApiError.forbidden('Only moderators can remove other people’s messages.');
     await prisma.message.delete({ where: { id: message.id } });
-    await audit(req, { action: 'delete', entityType: 'messages', entityId: message.id, summary: `Removed a message in ${info.title}`, before: { body: message.body, userId: message.userId } });
+    await audit(req, { action: 'delete', entityType: 'messages', entityId: message.id, summary: `Removed a message in ${info.title}`, before: { userId: message.userId, text: 'not kept' } });
     res.json({ removed: true });
   }),
 );
@@ -1063,7 +1138,9 @@ groupChatsRouter.get(
     const { conversation, info, historyUntil } = await loadConversation(req.params.id, req.auth!);
     if (historyUntil) throw ApiError.forbidden('You are no longer in this group.');
     const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: { in: ['DOCUMENT', 'IMAGE', 'VIDEO', 'VOICE'] } }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 200 });
-    res.json({ items: rows.map((message) => ({ ...toMessage(message, info.organiserUserId), author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } })) });
+    // Age safety: the same rule as the message list (an author the viewer may not see is "Member", linking to nobody).
+    const vis = await chatVisibility(conversation.subjectType!, conversation.subjectId!, info, req.auth!.id);
+    res.json({ items: rows.map((message) => ({ ...toMessage(message, info.organiserUserId), author: vis.shows(message.author) ? { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } : { ...ANONYMOUS_AUTHOR, isOrganizer: false } })) });
   }),
 );
 

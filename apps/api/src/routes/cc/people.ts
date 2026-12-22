@@ -2,12 +2,13 @@ import crypto from 'node:crypto';
 import { hashPassword } from '../../lib/passwords';
 import { Router } from 'express';
 import { z } from 'zod';
-import { PERMISSION_ACTIONS, PERMISSION_MODULES } from '@enhakkore/shared';
+import { PERMISSION_ACTIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
+import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -180,6 +181,7 @@ peopleRouter.get(
 const VALID_PERMISSIONS = new Set<string>([
   '*',
   ...PERMISSION_MODULES.flatMap((module) => [`${module.key}.*`, ...PERMISSION_ACTIONS.map((action) => `${module.key}.${action.key}`)]),
+  ...SPECIAL_PERMISSIONS.map((item) => item.key),
 ]);
 
 peopleRouter.get(
@@ -191,6 +193,7 @@ peopleRouter.get(
       roles: roles.map((role) => ({ ...role, permissions: parseList(role.permissions) })),
       modules: PERMISSION_MODULES,
       actions: PERMISSION_ACTIONS,
+      special: SPECIAL_PERMISSIONS,
     });
   }),
 );
@@ -510,7 +513,7 @@ peopleRouter.get(
       prisma.loginEvent.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.loginEvent.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    res.json(paginated(await maskDeletedSignIns(items), total, page));
   }),
 );
 
@@ -531,7 +534,7 @@ peopleRouter.get(
       prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.auditLog.count({ where }),
     ]);
-    res.json(paginated(items, total, page));
+    res.json(paginated(await maskDeletedActors(items), total, page));
   }),
 );
 
@@ -539,7 +542,7 @@ peopleRouter.get(
   '/export/audit.csv',
   route(async (req, res) => {
     assertPermission(req, 'security.export');
-    const rows = await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 });
+    const rows = await maskDeletedActors(await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 }));
     await audit(req, { action: 'export', entityType: 'audit', summary: `Exported ${rows.length} audit entries to CSV`, sensitive: true });
     sendCsv(
       res,

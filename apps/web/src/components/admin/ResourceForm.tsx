@@ -4,11 +4,12 @@ import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { STATUS_LABELS, type FieldDef, type ResourceDef } from '@enhakkore/shared';
+import { STATUS_LABELS, type FieldDef, type ResourceDef, type WordCheck } from '@enhakkore/shared';
 import { SmartImage } from '@/components/public/SmartImage';
 import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
+import { DetectedWords, HighlightsPaused, MarkedField } from './moderation/WordCheckView';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Field, LookupProvider } from './Fields';
 import { ActivityParticipants, EventSales, TripDepartures } from './ResourceExtras';
@@ -159,6 +160,7 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
     <LookupProvider>
       <div className="grid gap-5 pb-28 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-5">
+          {resource.key === 'stories' && row?.wordCheck && <StoryWordCheck row={row} />}
           {sections.map((section) => {
             const fields = resource.fields.filter((field) => (field.section ?? 'Details') === section && field.name !== statusFieldName && (!only || only.includes(field.name)) && visible(field, values));
             if (fields.length === 0) return null;
@@ -281,6 +283,32 @@ function Preview({ resource, values }: { resource: ResourceDef; values: Record<s
         </div>
       </div>
       <p className="mt-2 text-xs text-ink-muted">The full page appears on the website once published.</p>
+    </Panel>
+  );
+}
+
+/**
+ * Matched-word highlights for a member's story under review (read only).
+ * The story's own fields and status buttons are unchanged.
+ */
+function StoryWordCheck({ row }: { row: Record<string, any> }) {
+  const check = row.wordCheck as WordCheck;
+  if (!check.on) return <HighlightsPaused />;
+  if (!check.matches.length) return null;
+  const parts = (['title', 'excerpt', 'body'] as const).filter((f) => check.matches.some((m) => m.field === f) && row[f]);
+  return (
+    <Panel title="Word check">
+      <div className="grid gap-3" data-testid="story-word-check">
+        <DetectedWords check={check} />
+        {parts.map((f) => (
+          <div key={f}>
+            <p className="text-[0.7rem] font-bold uppercase tracking-[0.12em] text-[#5d6474]">{f === 'excerpt' ? 'Short summary' : f === 'body' ? 'Story' : 'Title'}</p>
+            <p className={`mt-1 text-[0.92rem] leading-relaxed text-[#0b0e16] ${f === 'title' ? 'font-bold' : ''}`}>
+              <MarkedField text={String(row[f])} check={check} field={f} testId={`story-${f}`} />
+            </p>
+          </div>
+        ))}
+      </div>
     </Panel>
   );
 }

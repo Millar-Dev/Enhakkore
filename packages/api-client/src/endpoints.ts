@@ -3,7 +3,7 @@
  * adds its own group here as it is built, always matching an endpoint that
  * already exists on the server (the server stays the source of truth).
  */
-import type { AuthResponse, NotificationDto, PublicUser } from '@enhakkore/shared';
+import type { AuthResponse, HeldPostReply, MyHeldPost, MyHeldPostsPage, NotificationDto, PublicUser } from '@enhakkore/shared';
 import { query, type ApiClient } from './client';
 
 export interface SessionResponse {
@@ -967,6 +967,8 @@ export interface UploadTicket {
   provider: 'cloudinary' | 'local';
   uploadUrl: string;
   fields: Record<string, string>;
+  /** Headers for our own API (local storage only): the upload ticket. Never sent to an outside provider. */
+  headers?: Record<string, string>;
   assetId: string;
   maxBytes: number;
   accept: string[];
@@ -1300,6 +1302,13 @@ export function endpoints(client: ApiClient) {
       /** `totpCode`: the authenticator code, required when the account has two-factor sign-in on (API answers two_factor_required). */
       resetWithCode: (email: string, code: string, password: string, totpCode?: string) =>
         client.post<AuthResponse>('/auth/reset-password/code', { email, code, password, ...(totpCode ? { totpCode } : {}) }, { token: null }),
+      /**
+       * Step-up (POST /auth/reauth): the password, plus the authenticator code when the API answers
+       * `two_factor_required`. Returns a 10-minute token for the `X-Reauth` header. The session token
+       * is passed explicitly so a wrong code (answered 401) is not mistaken for a signed-out session.
+       */
+      reauth: (input: { password: string; code?: string }, sessionToken: string | null) =>
+        client.post<{ reauthToken: string; expiresAt: string }>('/auth/reauth', input, { token: sessionToken }),
       usernameAvailable: (username: string) =>
         client.get<{ username: string; available: boolean; reason: string | null }>(`/public/username-available${query({ u: username })}`, { token: null }),
     },
@@ -1327,8 +1336,11 @@ export function endpoints(client: ApiClient) {
       blocked: () => client.get<BlockedMember[]>('/community/blocks'),
       unblock: (userId: string) => client.delete<unknown>(`/community/blocks/${encodeURIComponent(userId)}`),
       devices: () => client.get<{ items: SignedInDevice[] }>('/me/sessions'),
-      /** Signs out one other device, or every other device with "others". */
-      signOutDevice: (id: string) => client.post<unknown>(`/me/sessions/${encodeURIComponent(id)}/revoke`, {}),
+      /**
+       * Signs out one other device, or every other device with "others". Needs step-up (the API answers
+       * `reauth_required` unless this is a recent sign-in): pass the `X-Reauth` header from auth.reauth.
+       */
+      signOutDevice: (id: string, headers?: Record<string, string>) => client.post<unknown>(`/me/sessions/${encodeURIComponent(id)}/revoke`, {}, headers ? { headers } : undefined),
     },
 
     predictions: {
@@ -1374,7 +1386,8 @@ export function endpoints(client: ApiClient) {
       setRole: (slug: string, userId: string, role: RoleChange) => client.post<{ ok: true }>(`/community/xp/communities/${encodeURIComponent(slug)}/roles`, { userId, role }),
       /** Adds a member by username, like "Add participant". */
       addMember: (slug: string, username: string) => client.post<{ userId: string; name: string }>(`/community/xp/communities/${encodeURIComponent(slug)}/add`, { username }),
-      announce: (slug: string, input: { title: string; body: string }) => client.post<{ id: string }>(`/community/xp/communities/${encodeURIComponent(slug)}/announcements`, input),
+      /** A held announcement (abusive-word moderation) returns a HeldPostReply instead. */
+      announce: (slug: string, input: { title: string; body: string }) => client.post<{ id: string } | HeldPostReply>(`/community/xp/communities/${encodeURIComponent(slug)}/announcements`, input),
       setChat: (slug: string, enabled: boolean) => client.post<{ chatEnabled: boolean }>(`/community/xp/communities/${encodeURIComponent(slug)}/chat`, { enabled }),
       requests: (slug: string) => client.get<{ items: JoinRequest[] }>(`/community/groups/${encodeURIComponent(slug)}/requests`),
       answerRequest: (slug: string, userId: string, accept: boolean) =>
@@ -1421,7 +1434,7 @@ export function endpoints(client: ApiClient) {
       resources: (slug: string) => client.get<{ items: StudyResource[] }>(`/community/groups/${encodeURIComponent(slug)}/resources`),
       /** A note or a link (files are shared from the website). */
       addResource: (slug: string, input: { kind: 'NOTE' | 'LINK'; title: string; body?: string; url?: string }) =>
-        client.post<{ id: string }>(`/community/groups/${encodeURIComponent(slug)}/resources`, input),
+        client.post<{ id: string } | HeldPostReply>(`/community/groups/${encodeURIComponent(slug)}/resources`, input),
       removeResource: (slug: string, id: string) => client.delete<{ ok: true }>(`/community/groups/${encodeURIComponent(slug)}/resources/${encodeURIComponent(id)}`),
     },
 
@@ -1468,14 +1481,15 @@ export function endpoints(client: ApiClient) {
       confirm: (claim: UploadClaim) => client.post<StoredUpload>('/uploads/confirm', claim),
     },
     recaps: {
-      create: (input: NewRecap) => client.post<Recap & { replayed?: boolean }>('/recaps', input, { timeoutMs: 60_000 }),
+      /** A held recap (abusive-word moderation) returns a HeldPostReply instead. */
+      create: (input: NewRecap) => client.post<(Recap & { replayed?: boolean }) | HeldPostReply>('/recaps', input, { timeoutMs: 60_000 }),
       list: (filter: RecapFilter & { before?: string; limit?: number } = {}) => client.get<RecapPage>(`/recaps${query({ ...filter })}`),
       get: (id: string) => client.get<Recap>(`/recaps/${encodeURIComponent(id)}`),
       eligibility: (activityId: string) => client.get<{ canPost: boolean; attended: boolean; reason: string | null }>(`/recaps/eligibility/${encodeURIComponent(activityId)}`),
       react: (id: string, emoji: RecapReaction) => client.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${encodeURIComponent(id)}/reactions`, { emoji }),
       remove: (id: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}`),
       comments: (id: string) => client.get<RecapComment[]>(`/recaps/${encodeURIComponent(id)}/comments`),
-      comment: (id: string, body: string) => client.post<RecapComment>(`/recaps/${encodeURIComponent(id)}/comments`, { body }),
+      comment: (id: string, body: string) => client.post<RecapComment | HeldPostReply>(`/recaps/${encodeURIComponent(id)}/comments`, { body }),
       removeComment: (id: string, commentId: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`),
     },
     members: {
@@ -1561,6 +1575,9 @@ export function endpoints(client: ApiClient) {
         client.post<{ ok: true }>('/me/devices', { token, platform, ...extra }),
       removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),
       deleteAccount: (password: string) => client.post<{ ok: true }>('/me/delete-account', { password, confirm: 'DELETE' }),
+      /** The member's own posts held for a moderator, with their status. */
+      heldPosts: (status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN') => client.get<MyHeldPostsPage>(`/me/held-posts${query({ status })}`),
+      withdrawHeldPost: (id: string) => client.post<MyHeldPost>(`/me/held-posts/${encodeURIComponent(id)}/withdraw`, {}),
     },
   };
 }

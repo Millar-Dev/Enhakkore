@@ -15,7 +15,9 @@ import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { canJoin, ensureParentAccess, saveJoin } from '../services/communityMembership';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { expandQuery, scoreText } from '../services/semantic';
+import { permissionsFor } from '../services/sessions';
 
 /**
  * Communities and study groups that members create (Phases 1E and 1F).
@@ -401,10 +403,44 @@ groupsMember.post(
     if (member?.mutedUntil && member.mutedUntil > new Date()) throw ApiError.forbidden('A moderator has muted you in this group for now.');
     if (input.kind === 'NOTE' && !input.body) throw ApiError.badRequest('Write the note.');
     if (input.kind !== 'NOTE' && !input.url) throw ApiError.badRequest(input.kind === 'FILE' ? 'Upload the file first.' : 'Paste the link.');
+    // Abusive-word moderation: a resource with a listed word in its title or note waits for a moderator.
+    const matches = await screenPost({ title: input.title, body: input.body || null });
+    if (matches) {
+      const payload = { kind: input.kind, title: input.title, body: input.body || null, url: input.url || null };
+      return sendHeld(res, await holdPost({ surface: 'GROUP_RESOURCE', contextId: group.id, authorId: req.auth!.id, payload, matches }));
+    }
     const resource = await prisma.groupResource.create({ data: { communityId: group.id, kind: input.kind, title: input.title, body: input.body || null, url: input.url || null, createdById: req.auth!.id } });
     res.status(201).json({ id: resource.id });
   }),
 );
+
+registerHeldPublisher('GROUP_RESOURCE', {
+  async check(hold) {
+    const group = await prisma.community.findUnique({ where: { id: hold.contextId } });
+    if (!group || group.status === 'ARCHIVED') throw cannotPublish('This group no longer exists.');
+    // The same rule as posting (insider() above): an active member who is not muted,
+    // or Enhakkore staff with community rights who is not an active member here.
+    const member = await membershipOf(group.id, hold.authorId);
+    if (member?.status === 'ACTIVE') {
+      if (member.mutedUntil && member.mutedUntil > new Date()) throw cannotPublish('The author is muted in this group for now.');
+      return;
+    }
+    const author = await prisma.user.findUnique({ where: { id: hold.authorId }, include: { adminRole: true, extraRoles: { include: { role: true } } } });
+    const staffNow = !!author && author.status === 'ACTIVE' && isStaffFor({ permissions: permissionsFor(author) } as AuthUser);
+    if (!staffNow) throw cannotPublish('The author is no longer a member of this group.');
+  },
+  async create(tx, hold, payload) {
+    const str = (v: unknown) => (typeof v === 'string' && v ? v : null);
+    const resource = await tx.groupResource.create({
+      data: { communityId: hold.contextId, kind: String(payload.kind), title: String(payload.title), body: str(payload.body), url: str(payload.url), createdById: hold.authorId },
+    });
+    return { id: resource.id };
+  },
+  async link(hold) {
+    const group = await prisma.community.findUnique({ where: { id: hold.contextId }, select: { slug: true } });
+    return group ? `/experiences/communities/${group.slug}` : null;
+  },
+});
 
 groupsMember.delete(
   '/:slug/resources/:id',

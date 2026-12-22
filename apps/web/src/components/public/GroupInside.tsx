@@ -6,6 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 import { Select } from '@/components/ui/Select';
+import { heldForReview } from '@/components/moderation/HeldPostSheet';
 
 interface Session { id: string; title: string; description: string | null; mode: string; startsAt: string; endsAt: string | null; location: string | null; link: string | null; going: number; maybe: number; myRsvp: string | null }
 interface Resource { id: string; kind: string; title: string; body: string | null; url: string | null; createdAt: string; mine: boolean; author: string }
@@ -111,9 +112,11 @@ function Resources({ slug, manager }: { slug: string; manager: boolean }) {
     event.preventDefault();
     setError(null);
     try {
-      await api.post(`/community/groups/${slug}/resources`, { kind, ...form });
+      const reply = await api.post<unknown>(`/community/groups/${slug}/resources`, { kind, ...form });
       setForm({ title: '', body: '', url: '' });
       setOpen(false);
+      // Held for a moderator: the list stays as it is until it is approved.
+      if (heldForReview(reply)) return;
       void load();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Could not add it.');

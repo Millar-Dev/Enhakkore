@@ -13,6 +13,7 @@ import { uploadFile } from '@/core/upload';
 import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { MAX_ITEMS, MAX_VIDEOS, type Planned, type Problem, newClientKey, planSelection, resizeFor } from './compose';
+import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
 type Item = { local: string; kind: 'IMAGE' | 'VIDEO'; url: string | null; progress: number; error: string | null; plan: Planned };
 
@@ -92,6 +93,11 @@ export function NewRecapScreen({ activityId, title }: { activityId: string; titl
         shareToCommunity: share,
         clientKey: key.current,
       });
+      // Held for a moderator: nothing is added to the feed until it is approved.
+      if (heldForReview(recap)) {
+        router.back();
+        return;
+      }
       await qc.invalidateQueries({ queryKey: ['recaps'] });
       router.replace(`/recaps/${encodeURIComponent(recap.id)}` as never);
     } catch (error) {

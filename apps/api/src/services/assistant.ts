@@ -339,7 +339,7 @@ const TOOLS: ToolDef[] = [
       const message = await prisma.message.findUnique({ where: { id: report.targetId } });
       if (message) await prisma.message.delete({ where: { id: message.id } });
       await prisma.report.update({ where: { id: report.id }, data: { status: 'RESOLVED' } });
-      await audit(actor.req, { action: 'delete', entityType: 'messages', entityId: report.targetId, summary: 'Assistant removed a reported message', before: message ? { body: message.body, userId: message.userId } : undefined });
+      await audit(actor.req, { action: 'delete', entityType: 'messages', entityId: report.targetId, summary: 'Assistant removed a reported message', before: message ? { userId: message.userId, text: 'not kept' } : undefined });
       return { removed: !!message };
     },
   },

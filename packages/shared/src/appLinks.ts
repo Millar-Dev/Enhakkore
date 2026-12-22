@@ -69,6 +69,7 @@ export const APP_LINK_RULES: readonly AppLinkRule[] = [
   // My Account screens in the app.
   { web: '/account/payments', app: '/account/payments' },
   { web: '/account/saved', app: '/account/saved' },
+  { web: '/account/held-posts', app: '/account/held-posts' },
   { web: '/account/experiences', app: '/account/experiences' },
   { web: '/account/hosting', app: '/account/hosting' },
   { web: '/account/host', app: '/account/hosting' },

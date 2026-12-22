@@ -9,6 +9,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { GroupLookEditor } from './XpForms';
 import { CommunityTile, PRIMARY, SECONDARY, SUB_ICON, XpEmpty, when, type CommunityTileData } from './XpUI';
+import { heldForReview } from '@/components/moderation/HeldPostSheet';
 
 export interface CommunityData {
   community: CommunityTileData & { description: string | null; rules: string | null; kind: string; chatEnabled: boolean; scope: string; accessType?: string; noGroups?: boolean };
@@ -460,7 +461,7 @@ function PostAnnouncement({ slug, onPosted }: { slug: string; onPosted: () => Pr
   const [error, setError] = useState('');
   if (!open) return <button type="button" onClick={() => setOpen(true)} className={SECONDARY}>📣 Post an announcement</button>;
   return (
-    <form className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-black/10" onSubmit={async (e) => { e.preventDefault(); setError(''); try { await api.post(`/community/xp/communities/${slug}/announcements`, { title, body }); setTitle(''); setBody(''); setOpen(false); await onPosted(); } catch (err) { setError(err instanceof ApiError ? err.message : 'Could not post.'); } }}>
+    <form className="space-y-2 rounded-2xl bg-white p-4 ring-1 ring-black/10" onSubmit={async (e) => { e.preventDefault(); setError(''); try { const reply = await api.post<unknown>(`/community/xp/communities/${slug}/announcements`, { title, body }); setTitle(''); setBody(''); setOpen(false); if (heldForReview(reply)) return; await onPosted(); } catch (err) { setError(err instanceof ApiError ? err.message : 'Could not post.'); } }}>
       <input required minLength={3} maxLength={140} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" aria-label="Announcement title" className="h-11 w-full rounded-xl border border-[#ddd] px-3" />
       <textarea required minLength={3} maxLength={4000} rows={4} value={body} onChange={(e) => setBody(e.target.value)} placeholder="What should members know?" aria-label="Announcement" className="w-full rounded-xl border border-[#ddd] p-3" />
       {error && <p className="text-sm text-[#b42318]">{error}</p>}

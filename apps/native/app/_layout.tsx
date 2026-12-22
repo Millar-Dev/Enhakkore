@@ -25,6 +25,7 @@ import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
 import { useReducedMotion } from '@/ui/motion';
 import { ToastProvider } from '@/ui/Toast';
+import { HeldPostSheetHost } from '@/features/moderation/HeldPostSheet';
 import { ConfirmProvider } from '@/ui/useConfirm';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -65,6 +66,8 @@ export default function RootLayout() {
             <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
               <SessionProvider>
                 <RootNavigator />
+                {/* "Waiting for review" when a post is held for a moderator. */}
+                <HeldPostSheetHost />
               </SessionProvider>
             </PersistQueryClientProvider>
           </ConfirmProvider>

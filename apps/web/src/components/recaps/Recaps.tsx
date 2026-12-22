@@ -6,6 +6,8 @@ import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
 import { askConfirm } from '@/components/ui/AskSheet';
+import { heldForReview } from '@/components/moderation/HeldPostSheet';
+import type { HeldPostReply } from '@enhakkore/shared';
 
 /**
  * Activity Recaps: photos, short videos and a caption from people who took
@@ -183,9 +185,11 @@ function Comments({ recapId, onCount }: { recapId: string; onCount: (n: number) 
     if (!body) return;
     setBusy(true); setError(null);
     try {
-      const c = await api.post<Comment>(`/recaps/${recapId}/comments`, { body });
-      setList((cur) => { const n = [...(cur ?? []), c]; onCount(n.length); return n; });
+      const c = await api.post<Comment | HeldPostReply>(`/recaps/${recapId}/comments`, { body });
       setText('');
+      // Held for a moderator: not shown in the list until it is approved.
+      if (heldForReview(c)) return;
+      setList((cur) => { const n = [...(cur ?? []), c]; onCount(n.length); return n; });
     } catch (e) { setError(e instanceof ApiError ? e.message : 'Not sent. Try again.'); } finally { setBusy(false); }
   };
   const remove = async (id: string) => {
@@ -253,9 +257,11 @@ export function RecapComposer({ activityId, onPosted }: { activityId: string; on
     setBusy(true); setError(null);
     try {
       // The same key on a retry: the server keeps one recap, however many times this is sent.
-      const r = await api.post<Recap>('/recaps', { activityId, caption, media, shareToCommunity: share, clientKey: key.current });
-      onPosted?.(r);
+      const r = await api.post<Recap | HeldPostReply>('/recaps', { activityId, caption, media, shareToCommunity: share, clientKey: key.current });
       key.current = newKey(); setCaption(''); setMedia([]); setOpen(false);
+      // Held for a moderator: nothing is added to the feed until it is approved.
+      if (heldForReview(r)) return;
+      onPosted?.(r);
       window.dispatchEvent(new CustomEvent('recap:posted', { detail: r }));
     } catch (e) { setError(e instanceof ApiError ? e.message : 'Not posted — check your connection and try again. Your recap is kept here.'); }
     finally { setBusy(false); }

@@ -542,6 +542,11 @@ model Payment {
   /// For payments recorded by hand: who checked it, and the transfer's own reference.
   recordedById String?
   note         String?
+  /// Hand-checked payments only: "<METHOD>:<transaction reference>", upper-cased
+  /// with spaces and dashes removed. Unique, so one bank or M-Pesa transaction
+  /// can never be counted as two payments (P-1). NULL for gateway payments,
+  /// payments recorded without a reference, and every row from before the key.
+  refKey       String? @unique
 
   createdAt  DateTime  @default(now())
   settledAt  DateTime?
@@ -1428,6 +1433,12 @@ model EventRegistration {
   notes            String?
   checkedInAt      DateTime?
   checkedInCount   Int       @default(0)
+  /// Set only when staff confirm it with less paid than is due (bookings.confirm_unpaid):
+  /// the written reason, who confirmed it and when. Staff-only; never shown to the member.
+  /// Written by POST /cc/registrations/:id/status in the confirming transaction, nowhere else.
+  unpaidConfirmReason String?
+  unpaidConfirmedById String?
+  unpaidConfirmedAt   DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -1908,6 +1919,10 @@ model FinanceTransaction {
   bookingId      String?
   registrationId String?
   paymentId      String?
+  /// Same key as Payment.refKey, on income lines written for hand-checked trip
+  /// and ticket payments. Ticket payments have no Payment row, so this is what
+  /// keeps one transaction from being counted twice across trips and tickets.
+  refKey         String?   @unique
   createdById    String?
   verifiedById   String?
   verifiedAt     DateTime?
@@ -2356,6 +2371,10 @@ model PaymentReceipt {
   payerPhone     String?
   /// The transaction ID from the member's M-Pesa / bank message.
   transactionRef String?
+  /// transactionRef upper-cased with spaces and dashes removed, for spotting
+  /// the same transaction on another receipt or payment. Not unique: a second
+  /// open receipt with the same reference is accepted but flagged.
+  refNorm        String?
   /// Private upload (PAYMENT_RECEIPT); opened only through a checked link.
   fileAssetId    String?
   fileFormat     String?
@@ -2371,6 +2390,7 @@ model PaymentReceipt {
 
   @@index([status])
   @@index([bookingId])
+  @@index([refNorm])
 }
 
 /// The admin assistant's history: every request, and every action it proposed
@@ -3864,4 +3884,65 @@ model VotingAudit {
   campaign VotingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
 
   @@index([campaignId, createdAt])
+}
+
+/// Content Moderation Control Centre — the flagged-word library, managed by
+/// administrators from the dashboard. Words are never hard-coded: the matcher
+/// (services/wordFilter.ts) folds `term` the same way it folds posts, and
+/// `normalized` is that folded form, used to stop the same word being entered
+/// twice in one category ("Idiot", "IDIOT" and "1d1ot" are one entry).
+model ModerationTerm {
+  id          String   @id @default(cuid())
+  /// As the administrator typed it.
+  term        String
+  normalized  String
+  /// PROFANITY | INSULTS | HATE | THREATS | SEXUAL_HARASSMENT | OTHER
+  category    String
+  /// EN | SW | BOTH
+  language    String   @default("BOTH")
+  /// WORD | PHRASE | CONTAINS
+  matchType   String   @default("WORD")
+  enabled     Boolean  @default(true)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([normalized, category])
+  @@index([enabled, category])
+}
+
+/// A community or general post held because it contained a listed word. The
+/// post is NOT created in its own table until a moderator approves it, so a
+/// held or rejected post cannot appear anywhere public. Rows are never deleted
+/// by the system. No foreign keys on purpose: the record must outlive whatever
+/// it points at (a deleted community, a closed account) for the audit trail.
+model ModerationHold {
+  id          String    @id @default(cuid())
+  /// ANNOUNCEMENT | RECAP | RECAP_COMMENT | TRIP_REVIEW | GROUP_RESOURCE
+  surface     String
+  /// The community, activity, recap or trip the post belongs to.
+  contextId   String
+  authorId    String
+  /// JSON: exactly what the author submitted.
+  payload     String
+  /// JSON: [{ termId, term, category }] — one entry per matched word.
+  matches     String
+  /// PENDING | APPROVED | REJECTED | WITHDRAWN
+  status      String    @default("PENDING")
+  /// Stops a double tap creating two holds.
+  clientKey   String?
+  /// Id of the real post once approved.
+  publishedId String?
+  decidedById String?
+  decidedAt   DateTime?
+  reason      String?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([authorId, clientKey])
+  @@index([status, createdAt])
+  @@index([authorId, status])
+  @@index([surface, status])
 }

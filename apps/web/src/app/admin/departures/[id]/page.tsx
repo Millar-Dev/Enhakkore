@@ -72,6 +72,7 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
               <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div><dt className="text-xs text-ink-muted">Expected revenue (live applications)</dt><dd className="font-bold">{sums(data.finance.expectedRevenue)}</dd></div>
                 <div><dt className="text-xs text-ink-muted">Revenue received (verified)</dt><dd className="font-bold">{sums(data.finance.income)}</dd></div>
+                {data.finance.incomeAwaitingCheck && Object.keys(data.finance.incomeAwaitingCheck).length > 0 && <div><dt className="text-xs text-ink-muted">Recorded, awaiting second check</dt><dd className="font-bold text-warning">{sums(data.finance.incomeAwaitingCheck)}</dd></div>}
                 <div><dt className="text-xs text-ink-muted">Refunds</dt><dd className="font-bold">{sums(data.finance.refunds)}</dd></div>
                 <div><dt className="text-xs text-ink-muted">Actual expenses (verified)</dt><dd className="font-bold">{sums(data.finance.expenses)}</dd></div>
                 <div><dt className="text-xs text-ink-muted">Planned expenses (not yet verified)</dt><dd className="font-bold">{sums(data.finance.pendingExpenses)}</dd></div>

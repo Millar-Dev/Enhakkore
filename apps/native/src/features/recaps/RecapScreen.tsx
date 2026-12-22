@@ -15,6 +15,7 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { RecapCard, useAgo } from './RecapCard';
+import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
 /** One recap with its comments (read, write, remove your own). */
 export function RecapScreen({ id }: { id: string }) {
@@ -43,8 +44,10 @@ export function RecapScreen({ id }: { id: string }) {
     setError(null);
     try {
       const c = await api.recaps.comment(id, body);
-      setList((list) => [...list, c]);
       setText('');
+      // Held for a moderator: not shown in the list until it is approved.
+      if (heldForReview(c)) return;
+      setList((list) => [...list, c]);
     } catch (e) {
       setError(errorMessage(e));
     } finally {

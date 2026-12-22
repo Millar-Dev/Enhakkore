@@ -10,6 +10,7 @@ import { requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notify, notifyMany } from '../services/notifications';
 import { removeMember } from '../services/communityMembership';
+import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { communityIsMixedAge, communitySpaceHost, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
@@ -243,11 +244,49 @@ studyGroupsRouter.patch(
 studyGroupsRouter.post(
   '/:slug/announcements',
   route(async (req, res) => {
-    const { group } = await managed(req.params.slug, req.auth!);
+    const { group, staff } = await managed(req.params.slug, req.auth!);
     const input = z.object({ title: z.string().trim().min(3).max(160), body: z.string().trim().min(3).max(4000) }).parse(req.body);
+    // Abusive-word moderation: staff announcements are exempt; group admins who are members are checked.
+    if (!staff) {
+      const matches = await screenPost({ title: input.title, body: input.body });
+      if (matches) return sendHeld(res, await holdPost({ surface: 'ANNOUNCEMENT', contextId: group.id, authorId: req.auth!.id, payload: { variant: 'STUDY_GROUP', title: input.title, body: input.body }, matches }));
+    }
     const item = await prisma.communityAnnouncement.create({ data: { communityId: group.id, authorId: req.auth!.id, title: input.title, body: input.body } });
-    const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: req.auth!.id } }, select: { userId: true } });
-    await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${group.name}: ${input.title}`, body: input.body.slice(0, 160), link: `/experiences/communities/${group.slug}` });
+    await notifyAnnouncement(group, req.auth!.id, input);
     res.status(201).json(item);
   }),
+);
+
+/** Every other active member is notified of an announcement (new, or approved after being held). */
+async function notifyAnnouncement(group: { id: string; name: string; slug: string }, authorId: string, input: { title: string; body: string }) {
+  const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: authorId } }, select: { userId: true } });
+  await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${group.name}: ${input.title}`, body: input.body.slice(0, 160), link: `/experiences/communities/${group.slug}` });
+}
+
+registerHeldPublisher(
+  'ANNOUNCEMENT',
+  {
+    async check(hold) {
+      const group = await prisma.community.findUnique({ where: { id: hold.contextId } });
+      if (!group) throw cannotPublish('This study group no longer exists.');
+      const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: group.id, userId: hold.authorId } } });
+      if (!(me?.status === 'ACTIVE' && ['OWNER', 'ADMIN', 'MODERATOR'].includes(me.role))) throw cannotPublish('The author no longer manages this study group.');
+    },
+    async create(tx, hold, payload) {
+      const input = { title: String(payload.title), body: String(payload.body) };
+      const item = await tx.communityAnnouncement.create({ data: { communityId: hold.contextId, authorId: hold.authorId, ...input } });
+      return {
+        id: item.id,
+        after: async () => {
+          const group = await prisma.community.findUniqueOrThrow({ where: { id: hold.contextId } });
+          await notifyAnnouncement(group, hold.authorId, input);
+        },
+      };
+    },
+    async link(hold) {
+      const group = await prisma.community.findUnique({ where: { id: hold.contextId }, select: { slug: true } });
+      return group ? `/experiences/communities/${group.slug}` : null;
+    },
+  },
+  'STUDY_GROUP',
 );

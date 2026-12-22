@@ -7,6 +7,8 @@ import { ago, fail, useCached, useToast } from '@/components/admin/kit';
 import { INK } from '@/components/ui/canvas';
 import { askConfirm, askText } from '@/components/ui/AskSheet';
 import { api } from '@/lib/api';
+import type { WordCheck } from '@enhakkore/shared';
+import { DetectedWords, HighlightsPaused, MarkedField } from '@/components/admin/moderation/WordCheckView';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -16,7 +18,9 @@ interface Report { id: string; reason: string; details: string | null; status: s
 interface Queue {
   listings: Listing[];
   reports: Report[];
-  placeReviews: { id: string; rating: number; body: string; createdAt: string; place: { name: string; slug: string }; user: { name: string } }[];
+  placeReviews: { id: string; rating: number; body: string; createdAt: string; place: { name: string; slug: string }; user: { name: string }; wordCheck?: WordCheck }[];
+  /** Matched-word highlights: off while Abusive-Word Moderation is off. */
+  wordFilter?: { on: boolean };
   applications: { id: string; legalName: string; city: string | null; country: string | null; categories: string[]; status: string; createdAt: string }[];
   campaigns: { id: string; title: string; image: string | null; status: string; step: string; waitingSince: string; adminUrl: string }[];
   counts: Record<'listings' | 'reports' | 'placeReviews' | 'applications' | 'campaigns', number>;
@@ -162,12 +166,14 @@ export default function ReviewQueuePage() {
           </Link>
         ))}
 
+        {d && tab === 'placeReviews' && d.wordFilter?.on === false && placeReviews.length > 0 && <HighlightsPaused />}
         {d && show('placeReviews') && placeReviews.map((r) => (
           <article key={r.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" data-testid="queue-place-review">
             <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#5d6474]">⭐ Place review · {ago(r.createdAt)}</p>
             <h3 className={`mt-0.5 text-[0.98rem] font-bold ${INK}`}>{'★'.repeat(r.rating)}<span className="text-[#d8d0c2]">{'★'.repeat(5 - r.rating)}</span> · {r.place.name}</h3>
-            <p className="mt-1 text-[0.85rem] text-[#5d6474]">{r.body}</p>
+            <p className="mt-1 text-[0.85rem] text-[#5d6474]"><MarkedField text={r.body} check={r.wordCheck} field="body" testId="place-review-body" /></p>
             <p className="mt-1 text-[0.78rem] text-[#5d6474]">by {r.user.name}</p>
+            {r.wordCheck?.matches.length ? <div className="mt-2"><DetectedWords check={r.wordCheck} /></div> : null}
             <div className="mt-3 flex gap-2">
               <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'PUBLISHED' }), 'Review published.')} className="h-10 rounded-full bg-[#111521] px-4 text-[0.85rem] font-semibold text-white">Publish</button>
               <button type="button" onClick={() => act(r.id, () => api.post(`/cc/reviews/${r.id}`, { status: 'HIDDEN' }), 'Review hidden.')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#5d6474] ring-1 ring-[#e9e4da]">Hide</button>
