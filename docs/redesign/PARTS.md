@@ -54,7 +54,7 @@ Both use made-up samples and never call the server.
 |---|---|---|
 | Signed-in members see visible profiles of people who have joined | `GET /subject/people` gives names only to people who joined, the organiser and staff; other members get a count | Change who the route answers, keeping hidden profiles, blocks and age safety as they are |
 | Faces on cards in lists | Lists send a count | A short preview list per item, under the same privacy rules |
-| "Who's going" on trips | No participant list for trips | A new route |
+| "Who's going" on trips | The trip page answer already lists confirmed travellers, to signed-out visitors too | No new route: signed-out visitors must get the count only |
 | Theme saved to the account | Nothing stored | One database field and a setting; until then the choice stays on the device |
 
 Until then `AvatarStack` shows the count alone wherever the server sends only a count.
