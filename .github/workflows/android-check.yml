@@ -36,6 +36,9 @@ jobs:
     env:
       # Inside the emulator, 10.0.2.2 is this machine (where the test API runs).
       EXPO_PUBLIC_API_URL: http://10.0.2.2:4000/api
+      # The administrator of the throwaway API. It exists only inside this job.
+      OWNER_EMAIL: check.owner@example.com
+      OWNER_PASSWORD: throwaway-check-only
     steps:
       - uses: actions/checkout@v5
 
@@ -72,6 +75,11 @@ jobs:
           npx prisma db push --skip-generate --accept-data-loss
           npx tsx prisma/seed.ts
           npx tsx prisma/bootstrap.ts
+          # The starter trip has a fixed date (December 2026). Move it ahead, so Travel always has a trip to show.
+          npx prisma db execute --stdin --schema prisma/schema.prisma <<'SQL'
+          WITH move AS (SELECT CAST(strftime('%s', 'now', '+30 days') AS INTEGER) * 1000 - MIN(startDate) AS ms FROM TripDate)
+          UPDATE TripDate SET startDate = startDate + (SELECT ms FROM move), endDate = endDate + (SELECT ms FROM move);
+          SQL
           setsid nohup npx tsx src/server.ts > /tmp/android-check-api.log 2>&1 < /dev/null &
           for i in $(seq 1 90); do curl -sf http://localhost:4000/api/health > /dev/null && break; sleep 1; done
           curl -sf -o /dev/null -w 'API health %{http_code}\n' http://localhost:4000/api/health

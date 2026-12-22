@@ -17,6 +17,14 @@ adb logcat -c || true
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
 (cd "$OUT" && maestro test "$FLOW")
 status=$?
+# The colour themes: chosen in the app, then switched off by an administrator.
+HERE="$PWD/apps/native/e2e/emulator"
+if [ "$status" -eq 0 ]; then
+  (cd "$OUT" && maestro test "$HERE/theme-check.yaml") \
+    && bash "$HERE/switch-theme.sh" raspberry false \
+    && (cd "$OUT" && maestro test "$HERE/theme-off-check.yaml")
+  status=$?
+fi
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true

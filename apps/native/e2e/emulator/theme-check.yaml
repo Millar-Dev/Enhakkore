@@ -1,0 +1,65 @@
+# Runs after photo-check.yaml, with the member still signed in: Monochrome is the
+# default, another theme applies at once, and it is still there after a restart.
+appId: com.enhakkore.app
+---
+- openLink: "enhakkore://account/settings"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-monochrome"
+    timeout: 60000
+- assertVisible:
+    id: "colour-theme-monochrome"
+    selected: true
+- assertVisible:
+    id: "colour-theme-raspberry"
+- assertVisible:
+    id: "colour-theme-midnight-horizon"
+- assertVisible:
+    id: "colour-theme-champagne-night"
+- takeScreenshot: 20-theme-default
+- tapOn:
+    id: "colour-theme-raspberry"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-raspberry"
+      selected: true
+    timeout: 10000
+- takeScreenshot: 21-theme-raspberry-light
+- scrollUntilVisible:
+    element:
+      id: "theme-dark"
+    direction: DOWN
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: true
+    timeout: 10000
+- takeScreenshot: 22-theme-raspberry-dark
+# Closed and opened again: the same theme, from what the phone saved.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 90000
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 23-theme-after-restart
+- openLink: "enhakkore://account/settings"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-raspberry"
+      selected: true
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: "theme-light"
+    direction: DOWN
+- tapOn:
+    id: "theme-light"
+- extendedWaitUntil:
+    visible:
+      id: "theme-light"
+      selected: true
+    timeout: 10000
