@@ -1,0 +1,125 @@
+# Opens the phone app on an iPhone simulator and takes screenshots: the twin of
+# android-check.yml. It checks the colour themes, Light/Dark/System, an
+# administrator switching a theme off, and that the phone's clock can be read.
+#
+# The app is a release build for the simulator and talks to a throwaway API
+# started in this job (SQLite, starter content, one test-only member). No live
+# data is read or changed. Nothing is signed for or sent to Apple.
+#
+# Runs by hand (Actions → iOS check → Run workflow), and by itself when the
+# check's own files change. Evidence: the "ios-check" artifact; the screenshots
+# are also printed as text in the log of the "Report" step.
+
+name: iOS check
+
+on:
+  push:
+    paths:
+      - '.github/workflows/ios-check.yml'
+      - 'apps/native/e2e/ios/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: App on an iPhone simulator
+    runs-on: macos-26
+    timeout-minutes: 110
+    env:
+      # The simulator shares the Mac's network, where the test API runs.
+      EXPO_PUBLIC_API_URL: http://localhost:4000/api
+      # The administrator of the throwaway API. It exists only inside this job.
+      OWNER_EMAIL: check.owner@example.com
+      OWNER_PASSWORD: throwaway-check-only
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Start a throwaway API with a test account
+        run: bash apps/native/e2e/start-api.sh
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      # Settings shows this label, so the screenshots say which build they are.
+      - name: Name the build
+        run: echo "APP_BUILD=iOS check ${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
+      - name: Generate the iPhone project
+        working-directory: apps/native
+        run: npx expo prebuild --platform ios --no-install
+        env:
+          CI: '1'
+
+      - name: Install the iPhone libraries
+        working-directory: apps/native/ios
+        run: pod install
+
+      - name: Start an iPhone simulator
+        run: |
+          xcodebuild -version
+          phone=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          found = [(r, d) for r, ds in json.load(sys.stdin)["devices"].items() if "iOS" in r for d in ds if d["name"] == "iPhone 17"]
+          r, d = max(found, key=lambda x: [int(n) for n in x[0].split("iOS-")[1].split("-")])
+          print(d["udid"]); print("iPhone 17 on", r, file=sys.stderr)')
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+          xcrun simctl boot "$phone"
+
+      # The same release build as a phone gets, for the simulator's processor.
+      - name: Build for the simulator
+        working-directory: apps/native/ios
+        run: |
+          set -o pipefail
+          xcodebuild -workspace Enhakkore.xcworkspace -scheme Enhakkore -configuration Release \
+            -sdk iphonesimulator -destination "id=$PHONE" -derivedDataPath build \
+            ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO > build.log 2>&1 \
+            || { grep -nE "error:|fatal|BUILD FAILED" build.log | head -40; tail -60 build.log; exit 1; }
+          ls -d build/Build/Products/Release-iphonesimulator/*.app
+
+      # Maestro taps and types in the app the way a person does.
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the app on the iPhone simulator
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b
+          bash apps/native/e2e/ios/run.sh "$PHONE" "$PWD/apps/native/ios/build/Build/Products/Release-iphonesimulator/Enhakkore.app"
+
+      - name: Report
+        if: always()
+        run: python3 apps/native/e2e/emulator/report.py ios-check
+        env:
+          SHOT_WIDTH: '480'
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-check
+          path: ios-check
+          retention-days: 14

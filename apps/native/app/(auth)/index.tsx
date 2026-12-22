@@ -160,6 +160,7 @@ export default function SignInScreen() {
               ]}
             >
               <TextField
+                testID="sign-in-email"
                 label={t('auth.email')}
                 value={email}
                 onChangeText={setEmail}
@@ -172,6 +173,7 @@ export default function SignInScreen() {
               />
               <TextField
                 ref={passwordRef}
+                testID="sign-in-password"
                 label={t('auth.password')}
                 value={password}
                 onChangeText={setPassword}
