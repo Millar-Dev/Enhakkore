@@ -3,9 +3,11 @@
 appId: com.enhakkore.app
 ---
 - openLink: "enhakkore://account/settings"
-- extendedWaitUntil:
-    visible:
+# Settings may still be open from the photo check, at the bottom of the page.
+- scrollUntilVisible:
+    element:
       id: "colour-theme-monochrome"
+    direction: UP
     timeout: 60000
 - assertVisible:
     id: "colour-theme-monochrome"

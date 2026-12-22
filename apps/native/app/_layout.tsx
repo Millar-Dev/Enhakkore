@@ -2,6 +2,7 @@ import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
@@ -18,7 +19,7 @@ import { openStore } from '@/core/storage/store';
 import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
-import { Banner, SystemBars, ThemeProvider, useTheme } from '@/ui';
+import { Banner, ThemeProvider, useTheme } from '@/ui';
 import { BrandIntro } from '@/ui/BrandIntro';
 import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
@@ -67,7 +68,7 @@ export default function RootLayout() {
               <SessionProvider>
                 <Bars intro={intro} />
                 <ThemeSync />
-                <RootNavigator />
+                <RootNavigator intro={intro} />
                 {/* "Waiting for review" when a post is held for a moderator. */}
                 <HeldPostSheetHost />
               </SessionProvider>
@@ -89,10 +90,10 @@ export default function RootLayout() {
 /** The phone's clock and signs: light on dark pages (and over the opening), dark on light ones. */
 function Bars({ intro }: { intro: boolean }) {
   const dark = useTheme().name === 'dark';
-  return <SystemBars style={intro || dark ? 'light' : 'dark'} />;
+  return <StatusBar style={intro || dark ? 'light' : 'dark'} />;
 }
 
-function RootNavigator() {
+function RootNavigator({ intro }: { intro: boolean }) {
   const { status, user } = useSession();
   const { updateRequired, maintenance } = useAppConfig();
   const theme = useTheme();
@@ -118,6 +119,9 @@ function RootNavigator() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.colors.background },
+          // On Android the pages carry the colour of the phone's clock and signs, and it is white unless
+          // said here: white on a white page. (iPhones follow <StatusBar> above and refuse this option.)
+          ...(Platform.OS === 'android' ? { statusBarStyle: intro || theme.name === 'dark' ? ('light' as const) : ('dark' as const) } : {}),
           animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
         }}
       >

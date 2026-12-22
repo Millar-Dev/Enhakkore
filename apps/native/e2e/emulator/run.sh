@@ -14,6 +14,18 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null
 sleep 20
 adb install -r apps/native/android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c || true
+# What Android says about the app's clock and signs, each time it changes:
+# LIGHT_STATUS_BARS means dark signs, for a light page.
+(
+  last=""
+  while true; do
+    now=$(adb shell dumpsys window windows 2>/dev/null | tr -d '\r' | awk '/Window #/{app=/com.enhakkore.app\/.*MainActivity/ && !/Splash/} app' \
+      | grep -oE "LIGHT_STATUS_BARS|LIGHT_NAVIGATION_BARS|LIGHT_STATUS_BAR|LIGHT_NAVIGATION_BAR" | sort -u | tr '\n' ' ')
+    [ "$now" = "$last" ] || { echo "$(date +%T) ${now:-none}"; last=$now; }
+    sleep 1
+  done
+) > "$OUT/clock.txt" 2>&1 &
+WATCH=$!
 # takeScreenshot writes where Maestro runs, so run it from the evidence folder.
 (cd "$OUT" && maestro test "$FLOW")
 status=$?
@@ -26,6 +38,11 @@ HERE="$PWD/apps/native/e2e/emulator"
 theme=$?
 echo "photo check: $status, theme check: $theme" | tee "$OUT/results.txt"
 [ "$status" -ne 0 ] || status=$theme
+kill "$WATCH" 2>/dev/null || true
+adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1 || true
+echo "===== clock and signs ====="; cat "$OUT/clock.txt"
+grep -A6 "Window #.*com.enhakkore.app" "$OUT/windows.txt" | cut -c1-600 | head -20
+echo "===== end clock and signs ====="
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true
