@@ -15,6 +15,9 @@ sleep 20
 adb install -r apps/native/android/app/build/outputs/apk/release/app-release.apk
 adb logcat -G 16M || true
 adb logcat -c || true
+# Kept as it happens: the phone's own log holds only the last few seconds while Maestro works.
+adb logcat -v time -s CLOCK:I > "$OUT/clock-log.txt" 2>&1 &
+CLOCK_LOG=$!
 # What Android says about the app's clock and signs, each time it changes:
 # LIGHT_STATUS_BARS means dark signs, for a light page.
 (
@@ -39,7 +42,7 @@ HERE="$PWD/apps/native/e2e/emulator"
 theme=$?
 echo "photo check: $status, theme check: $theme" | tee "$OUT/results.txt"
 [ "$status" -ne 0 ] || status=$theme
-kill "$WATCH" 2>/dev/null || true
+kill "$WATCH" "$CLOCK_LOG" 2>/dev/null || true
 adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1 || true
 echo "===== clock and signs ====="; cat "$OUT/clock.txt"
 grep -A6 "Window #.*com.enhakkore.app" "$OUT/windows.txt" | cut -c1-600 | head -20
@@ -47,5 +50,5 @@ echo "===== end clock and signs ====="
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true
-grep " CLOCK " "$OUT/logcat.txt" | head -300 || true
+head -300 "$OUT/clock-log.txt" || true
 exit "$status"

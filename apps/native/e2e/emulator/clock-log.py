@@ -38,6 +38,14 @@ swap(compat, '  fun setStyle(style: String) {\n', '''  private var watching = fa
   fun setStyle(style: String) {
     watch()
     android.util.Log.i("CLOCK", "app asks style=$style keyboardView=${isEnabled()}")
+    val dark = if (style == "dark-content") 8 else 0
+    fun now() = mReactContext.currentActivity?.window?.insetsController?.systemBarsAppearance
+    fun kind() = mReactContext.currentActivity?.window?.insetsController?.javaClass?.simpleName
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+      android.util.Log.i("CLOCK", "through the helper: after=${now()} on ${kind()}")
+      mReactContext.currentActivity?.window?.insetsController?.setSystemBarsAppearance(dark, 8)
+      android.util.Log.i("CLOCK", "straight to Android: after=${now()}")
+    }, 300)
 ''')
 screens = root / 'react-native-screens/android/src/main/java/com/swmansion/rnscreens/ScreenWindowTraits.kt'
 swap(screens, '            controller.isAppearanceLightStatusBars = style == "dark"\n', '''            controller.isAppearanceLightStatusBars = style == "dark"
