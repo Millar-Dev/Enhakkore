@@ -19,6 +19,7 @@ import { openStore } from '@/core/storage/store';
 import { PushBridge } from '@/core/push/PushBridge';
 import { UpdateRequired } from '@/features/account/UpdateRequired';
 import { needsOnboarding } from '@/features/onboarding/state';
+import { setDarkSigns } from '../modules/system-bars';
 import { Banner, ThemeProvider, useTheme } from '@/ui';
 import { BrandIntro } from '@/ui/BrandIntro';
 import { CrashScreen } from '@/ui/CrashScreen';
@@ -68,7 +69,7 @@ export default function RootLayout() {
               <SessionProvider>
                 <Bars intro={intro} />
                 <ThemeSync />
-                <RootNavigator intro={intro} />
+                <RootNavigator />
                 {/* "Waiting for review" when a post is held for a moderator. */}
                 <HeldPostSheetHost />
               </SessionProvider>
@@ -90,10 +91,13 @@ export default function RootLayout() {
 /** The phone's clock and signs: light on dark pages (and over the opening), dark on light ones. */
 function Bars({ intro }: { intro: boolean }) {
   const dark = useTheme().name === 'dark';
-  return <StatusBar style={intro || dark ? 'light' : 'dark'} />;
+  const light = intro || dark;
+  // <StatusBar> alone leaves the clock white on white on recent Android: see modules/system-bars.
+  useEffect(() => setDarkSigns(!light), [light]);
+  return <StatusBar style={light ? 'light' : 'dark'} />;
 }
 
-function RootNavigator({ intro }: { intro: boolean }) {
+function RootNavigator() {
   const { status, user } = useSession();
   const { updateRequired, maintenance } = useAppConfig();
   const theme = useTheme();
@@ -119,9 +123,6 @@ function RootNavigator({ intro }: { intro: boolean }) {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: theme.colors.background },
-          // On Android the pages carry the colour of the phone's clock and signs, and it is white unless
-          // said here: white on a white page. (iPhones follow <StatusBar> above and refuse this option.)
-          ...(Platform.OS === 'android' ? { statusBarStyle: intro || theme.name === 'dark' ? ('light' as const) : ('dark' as const) } : {}),
           animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
         }}
       >

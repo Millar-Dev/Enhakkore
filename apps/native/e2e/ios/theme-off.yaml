@@ -1,0 +1,28 @@
+# iPhone check: after run.sh, as an administrator, switched Raspberry Pink off, the app
+# comes back to the front, moves to Monochrome and no longer offers the theme.
+appId: com.enhakkore.app
+---
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: ".*no longer available.*"
+    timeout: 20000
+    optional: true
+- takeScreenshot: 27-switched-off
+- scrollUntilVisible:
+    element:
+      id: "colour-theme-monochrome"
+    direction: UP
+    timeout: 30000
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-monochrome"
+      selected: true
+    timeout: 60000
+- assertNotVisible:
+    id: "colour-theme-raspberry"
+- assertVisible:
+    id: "colour-theme-champagne-night"
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 28-theme-gone

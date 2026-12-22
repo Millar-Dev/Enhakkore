@@ -1,0 +1,10 @@
+# iPhone check: the app is on System and run.sh has just set the phone itself to dark.
+appId: com.enhakkore.app
+---
+- extendedWaitUntil:
+    visible:
+      id: "theme-system"
+      selected: true
+    timeout: 60000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 26-system-dark

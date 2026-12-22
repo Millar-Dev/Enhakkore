@@ -1,0 +1,45 @@
+# iPhone check: signs in to the throwaway API started by .github/workflows/ios-check.yml.
+appId: com.enhakkore.app
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible:
+      id: "sign-in-email"
+    timeout: 120000
+- takeScreenshot: 00-sign-in
+- tapOn:
+    id: "sign-in-email"
+- inputText: "photo.check@example.com"
+- tapOn:
+    id: "sign-in-password"
+- inputText: "photo-check-123"
+- pressKey: Enter
+# iPhone may offer to save the password.
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- extendedWaitUntil:
+    notVisible:
+      id: "sign-in-email"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - tapOn: "Not Now"
+- runFlow:
+    when:
+      visible: "What are you into?"
+    commands:
+      - tapOn: "Skip for now"
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 60000
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 01-explore

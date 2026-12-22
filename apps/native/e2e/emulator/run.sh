@@ -13,11 +13,7 @@ adb shell settings put global hide_error_dialogs 1 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 sleep 20
 adb install -r apps/native/android/app/build/outputs/apk/release/app-release.apk
-adb logcat -G 16M || true
 adb logcat -c || true
-# Kept as it happens: the phone's own log holds only the last few seconds while Maestro works.
-adb logcat -v time -s CLOCK:I > "$OUT/clock-log.txt" 2>&1 &
-CLOCK_LOG=$!
 # What Android says about the app's clock and signs, each time it changes:
 # LIGHT_STATUS_BARS means dark signs, for a light page.
 (
@@ -36,13 +32,30 @@ status=$?
 # The colour themes: chosen in the app, then switched off by an administrator.
 # Run even if the photo check stopped, so one failure never hides the other.
 HERE="$PWD/apps/native/e2e/emulator"
-(cd "$OUT" && maestro test "$HERE/theme-check.yaml") \
-  && bash "$HERE/switch-theme.sh" raspberry false \
-  && (cd "$OUT" && maestro test "$HERE/theme-off-check.yaml")
+flow() { (cd "$OUT" && maestro test "$@"); }
+night() { adb shell cmd uimode night "$1"; sleep 3; }
+themes() {
+  night no
+  flow "$HERE/theme-check.yaml" || return 1
+  # On System, the app follows the phone's own light and dark setting.
+  flow -e SHOT=26-system-light "$HERE/system-check.yaml" || return 1
+  night yes
+  flow -e SHOT=27-system-dark "$HERE/system-check.yaml" || return 1
+  night no
+  bash "$HERE/switch-theme.sh" raspberry false && flow "$HERE/theme-off-check.yaml" || return 1
+}
+themes
 theme=$?
-echo "photo check: $status, theme check: $theme" | tee "$OUT/results.txt"
+# This Maestro keeps its pictures in its own folder; older ones wrote them here.
+find "$HOME/.maestro/tests" -path "*takeScreenshot*" -name "*.png" -exec cp {} "$OUT/" \; 2>/dev/null
+echo "===== clock ====="
+(cd "$OUT" && python3 "$HERE/../clock-readable.py" 20-theme-default.png light 21-theme-raspberry-light.png light \
+  22-theme-raspberry-dark.png dark 26-system-light.png light 27-system-dark.png dark 25-theme-gone.png light)
+clock=$?
+echo "photo check: $status, theme check: $theme, clock can be read: $clock" | tee "$OUT/results.txt"
 [ "$status" -ne 0 ] || status=$theme
-kill "$WATCH" "$CLOCK_LOG" 2>/dev/null || true
+[ "$status" -ne 0 ] || status=$clock
+kill "$WATCH" 2>/dev/null || true
 adb shell dumpsys window windows > "$OUT/windows.txt" 2>&1 || true
 echo "===== clock and signs ====="; cat "$OUT/clock.txt"
 grep -A6 "Window #.*com.enhakkore.app" "$OUT/windows.txt" | cut -c1-600 | head -20
@@ -50,5 +63,4 @@ echo "===== end clock and signs ====="
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true
-head -300 "$OUT/clock-log.txt" || true
 exit "$status"

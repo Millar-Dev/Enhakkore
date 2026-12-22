@@ -1,0 +1,18 @@
+# The app is set to System and run.sh has just set the phone itself to light or dark.
+# Runs twice, after theme-check.yaml; clock-readable.py then checks the page and the clock.
+appId: com.enhakkore.app
+---
+- scrollUntilVisible:
+    element:
+      id: "theme-system"
+    direction: DOWN
+    timeout: 30000
+- tapOn:
+    id: "theme-system"
+- extendedWaitUntil:
+    visible:
+      id: "theme-system"
+      selected: true
+    timeout: 10000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: ${SHOT}

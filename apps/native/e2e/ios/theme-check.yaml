@@ -1,0 +1,108 @@
+# iPhone check: Monochrome is the default, another theme applies at once, light and dark
+# are followed, and the choice is still there after the app is closed and opened again.
+appId: com.enhakkore.app
+---
+- openLink: "enhakkore://account/settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-monochrome"
+      selected: true
+    timeout: 60000
+- assertVisible:
+    id: "colour-theme-raspberry"
+- assertVisible:
+    id: "colour-theme-midnight-horizon"
+- assertVisible:
+    id: "colour-theme-champagne-night"
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 20-theme-default
+- scrollUntilVisible:
+    element:
+      id: "theme-dark"
+    direction: DOWN
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: true
+    timeout: 10000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 21-monochrome-dark
+- scrollUntilVisible:
+    element:
+      id: "theme-light"
+    direction: DOWN
+- tapOn:
+    id: "theme-light"
+- extendedWaitUntil:
+    visible:
+      id: "theme-light"
+      selected: true
+    timeout: 10000
+- scrollUntilVisible:
+    element:
+      id: "colour-theme-raspberry"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: "colour-theme-raspberry"
+    direction: DOWN
+- tapOn:
+    id: "colour-theme-raspberry"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-raspberry"
+      selected: true
+    timeout: 10000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 22-raspberry-light
+- scrollUntilVisible:
+    element:
+      id: "theme-dark"
+    direction: DOWN
+- tapOn:
+    id: "theme-dark"
+- extendedWaitUntil:
+    visible:
+      id: "theme-dark"
+      selected: true
+    timeout: 10000
+- evalScript: "${(function () { var end = Date.now() + 1500; while (Date.now() < end) {} })()}"
+- takeScreenshot: 23-raspberry-dark
+# Closed and opened again: the same theme, from what the phone saved.
+- launchApp:
+    stopApp: true
+- extendedWaitUntil:
+    visible:
+      id: "tab-index"
+    timeout: 90000
+- evalScript: "${(function () { var end = Date.now() + 5000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 24-after-restart
+- openLink: "enhakkore://account/settings"
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible:
+      id: "colour-theme-raspberry"
+      selected: true
+    timeout: 60000
+- scrollUntilVisible:
+    element:
+      id: "theme-system"
+    direction: DOWN
+- tapOn:
+    id: "theme-system"
+- extendedWaitUntil:
+    visible:
+      id: "theme-system"
+      selected: true
+    timeout: 10000

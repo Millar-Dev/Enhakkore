@@ -1,0 +1,23 @@
+# iPhone check: a picture of each main tab, by its own button. Runs signed in.
+appId: com.enhakkore.app
+---
+- tapOn:
+    id: "tab-experiences"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 02-experiences
+- tapOn:
+    id: "tab-chats"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 03-chats
+- tapOn:
+    id: "tab-travel"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 04-travel
+- tapOn:
+    id: "tab-impact"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 05-impact
+- tapOn:
+    id: "tab-predictions"
+- evalScript: "${(function () { var end = Date.now() + 6000; while (Date.now() < end) {} })()}"
+- takeScreenshot: 06-predictions

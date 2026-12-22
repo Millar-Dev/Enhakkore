@@ -43,6 +43,8 @@ for pattern in (str(out / "**" / "*.png"), "apps/native/e2e/emulator/*.png", str
         if p.is_relative_to(out):
             shots[str(p.relative_to(out))] = p
             continue
+        if p.name in shots:  # already copied by run.sh
+            continue
         key = f"maestro-{p.parent.name}-{p.name}" if maestro_home in p.parents else p.name
         shutil.copy(p, out / key)
         shots[key] = out / key
