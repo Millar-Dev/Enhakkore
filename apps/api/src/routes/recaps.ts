@@ -51,6 +51,16 @@ async function recapsVisibleTo(viewer: RecapViewer): Promise<Prisma.ActivityReca
   return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
 }
 
+/**
+ * A recap names its activity, so a recap of a private activity is listed and opened only for the people
+ * in that activity (services/participantPrivacy.ts), its author and moderators.
+ */
+function namedActivity(req: Request): Prisma.ActivityRecapWhereInput {
+  if (isStaffModerator(req)) return {};
+  const me = req.auth?.id;
+  return { OR: [{ activity: namedActivityWhere(req.auth) }, ...(me ? [{ userId: me }] : [])] };
+}
+
 /** Comment authors a viewer may see: the same age rule (moderators see every comment). */
 async function visibleCommenters(req: Request): Promise<Prisma.RecapCommentWhereInput> {
   if (isStaffModerator(req)) return {};
@@ -136,7 +146,9 @@ recapsRouter.get(
   '/',
   route(async (req, res) => {
     const q = listQuery.parse(req.query);
-    const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] };
+    // One activity's own list is asked for by someone already on its page (a private one opens by its
+    // link), so it tells them nothing new. Every other list leaves private activities out.
+    const where: Prisma.ActivityRecapWhereInput = { status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req), q.activity ? {} : namedActivity(req)] };
     if (q.activity) {
       const activity = await prisma.activity.findFirst({ where: { OR: [{ id: q.activity }, { slug: q.activity }] }, select: { id: true } });
       if (!activity) throw ApiError.notFound('That activity is not listed.');
@@ -149,8 +161,6 @@ recapsRouter.get(
       // Nor can an invisible website owner be looked up (their recaps keep their author where they are shown).
       if (!isStaffModerator(req) && (await ownerHiddenFrom(req.auth, user.id))) throw ApiError.notFound('That profile is not available.');
       where.userId = user.id;
-      // This list stands on the member's profile: a private activity is named there only to the people in it.
-      if (user.id !== req.auth?.id && !isStaffModerator(req)) where.activity = { ...publicActivity, AND: [namedActivityWhere(req.auth)] };
     }
     if (q.community) {
       const community = await prisma.community.findFirst({ where: { OR: [{ id: q.community }, { slug: q.community }] }, select: { id: true, accessType: true } });
@@ -160,7 +170,7 @@ recapsRouter.get(
         if (!member) throw ApiError.forbidden('Only members of this community can see its recaps.');
       }
       where.shareToCommunity = true;
-      where.activity = { ...(where.activity as Prisma.ActivityWhereInput), communityId: community.id };
+      where.activity = { ...publicActivity, communityId: community.id };
     }
     if (q.before) where.createdAt = { lt: new Date(q.before) };
     const rows = await prisma.activityRecap.findMany({ where, include: INCLUDE, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: q.limit + 1 });
@@ -181,7 +191,7 @@ recapsRouter.get(
 recapsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req)] }, include: INCLUDE });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await visibleAuthors(req), namedActivity(req)] }, include: INCLUDE });
     if (!row) throw ApiError.notFound('That recap is not available.');
     res.json((await serialize(req, [row]))[0]);
   }),

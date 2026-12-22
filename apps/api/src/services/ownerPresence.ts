@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { hasPermission } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 
@@ -10,15 +10,17 @@ import { prisma } from '../lib/prisma';
  */
 
 const KEY = 'owner.visibleInCommunities';
-let cache: { visible: boolean; owners: Set<string>; at: number } | null = null;
+let cache: { visible: boolean; owners: Set<string>; names: Map<string, string>; at: number } | null = null;
+
+const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 async function load() {
   if (cache && Date.now() - cache.at < 15_000) return cache;
   const [row, owners] = await Promise.all([
     prisma.platformSetting.findUnique({ where: { key: KEY } }),
-    prisma.user.findMany({ where: { role: 'ADMIN', isDemo: false }, select: { id: true } }),
+    prisma.user.findMany({ where: { role: 'ADMIN', isDemo: false }, select: { id: true, name: true } }),
   ]);
-  cache = { visible: row?.value === 'true', owners: new Set(owners.map((o) => o.id)), at: Date.now() };
+  cache = { visible: row?.value === 'true', owners: new Set(owners.map((o) => o.id)), names: new Map(owners.map((o) => [o.id, sameName(o.name)])), at: Date.now() };
   return cache;
 }
 
@@ -83,6 +85,31 @@ export async function ensureOwnerEverywhere(db: PrismaClient = prisma) {
 /** Synchronous check against the last loaded state (warm it with hiddenOwnerIds() first). */
 export function isHiddenOwner(userId: string): boolean {
   return !!cache && !cache.visible && cache.owners.has(userId);
+}
+
+/**
+ * The organiser named on a new listing whose host gave no name of their own: the account's name, or
+ * "Enhakkore" for an invisible website owner.
+ */
+export async function defaultHostName(userId: string, accountName: string): Promise<string> {
+  return (await hiddenOwnerIds()).has(userId) ? OWNER_ALIAS.name : accountName;
+}
+
+/**
+ * The organiser's name as a public page or list shows it. Listings published before defaultHostName may
+ * hold an invisible owner's account name: it reads "Enhakkore". Any other name they chose is kept.
+ * Synchronous: warm the state first, as for isHiddenOwner().
+ */
+export function listedHostName<T extends string | null | undefined>(hostId: string | null | undefined, name: T): T | string {
+  return hostId && name && isHiddenOwner(hostId) && cache?.names.get(hostId) === sameName(name) ? OWNER_ALIAS.name : name;
+}
+
+/** Activities whose stored organiser name is the one listedHostName() shows, for a search by organiser. */
+export async function listedHostNameWhere(): Promise<Prisma.ActivityWhereInput> {
+  const ids = [...(await hiddenOwnerIds())];
+  if (!ids.length) return {};
+  const accounts = await prisma.user.findMany({ where: { id: { in: ids } }, select: { name: true } });
+  return { OR: [{ organiserUserId: null }, { organiserUserId: { notIn: ids } }, { organiserName: { notIn: accounts.map((a) => a.name) } }] };
 }
 
 /** Express middleware that loads the owner's visibility before a route runs. */

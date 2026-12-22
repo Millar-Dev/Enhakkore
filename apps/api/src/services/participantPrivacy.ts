@@ -31,12 +31,22 @@ export async function participantFilter(viewerId: string | null | undefined): Pr
 }
 
 /**
- * The activities that may be named to a viewer on another member's profile. A private activity (open to
- * people with its link) is named only to those who are in it: its organiser, people with a confirmed
- * place, and the team members who manage activities.
+ * The activities that may be named to a viewer on another member's profile and in recaps. A private activity (open to
+ * people with its link) is named only to those who are in it: the people who run it, people with a
+ * confirmed place (in the activity or one of its sessions), and the team members who manage activities.
  */
 export function namedActivityWhere(viewer: { id: string; permissions?: readonly string[] } | null | undefined): Prisma.ActivityWhereInput {
   if (hasPermission(viewer?.permissions, 'activities.view')) return {};
   if (!viewer) return { visibility: 'PUBLIC' };
-  return { OR: [{ visibility: 'PUBLIC' }, { organiserUserId: viewer.id }, { participants: { some: { userId: viewer.id, status: 'APPROVED' } } }] };
+  const me = viewer.id;
+  return {
+    OR: [
+      { visibility: 'PUBLIC' },
+      { organiserUserId: me },
+      { createdById: me },
+      { coHostIds: { contains: `"${me}"` } },
+      { participants: { some: { userId: me, status: 'APPROVED' } } },
+      { sessions: { some: { registrations: { some: { userId: me, status: 'REGISTERED' } } } } },
+    ],
+  };
 }

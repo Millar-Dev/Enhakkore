@@ -4,6 +4,7 @@ import { route } from '../lib/http';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { hiddenOwnerIds, listedHostName } from '../services/ownerPresence';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { expandQuery, scoreText, type ExpandedQuery } from '../services/semantic';
 
@@ -157,6 +158,8 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
       : [],
   ]);
 
+  // An invisible website owner's listings say "Enhakkore".
+  await hiddenOwnerIds();
   const cards: DiscoverCard[] = [];
   const base = { members: null, spotsLeft: null, capacity: null, price: null, free: null, online: false, scope: null, isPrivate: false, rating: null, category: null, organiser: null, summary: null, endsAt: null } as const;
 
@@ -167,7 +170,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
       ...base,
       type: 'activity', typeLabel: 'Activity', id: a.id, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, summary: a.summary,
       startsAt: iso(next?.startsAt ?? a.startsAt), endsAt: iso(a.endsAt), where: a.mode === 'ONLINE' ? 'Online' : [a.meetingPoint, a.city?.name].filter(Boolean).join(', ') || placeName(a), cityId: a.cityId,
-      organiser: a.organiserName, capacity: a.capacity, spotsLeft, price: a.price ? { amount: a.price, currency: a.currency } : null, free: !a.price, online: a.mode === 'ONLINE',
+      organiser: listedHostName(a.organiserUserId, a.organiserName), capacity: a.capacity, spotsLeft, price: a.price ? { amount: a.price, currency: a.currency } : null, free: !a.price, online: a.mode === 'ONLINE',
       category: a.category?.name ?? null, action: 'Register', open: a.status === 'PUBLISHED' && (spotsLeft === null || spotsLeft > 0), isDemo: a.isDemo,
     });
   }
@@ -179,7 +182,7 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
       ...base,
       type: 'event', typeLabel: 'Event', id: e.id, title: e.title, href: `/events/${e.slug}`, image: e.poster, summary: e.summary,
       startsAt: iso(e.startsAt), endsAt: iso(e.endsAt), where: [e.venue, e.city?.name].filter(Boolean).join(', ') || placeName(e), cityId: e.cityId,
-      organiser: e.hostName ?? (e.host === 'ENHAKKORE' ? 'Enhakkore' : null), capacity, spotsLeft: capacity ? Math.max(0, capacity - e._count.registrations) : null,
+      organiser: listedHostName(e.createdById, e.hostName) ?? (e.host === 'ENHAKKORE' ? 'Enhakkore' : null), capacity, spotsLeft: capacity ? Math.max(0, capacity - e._count.registrations) : null,
       price: min > 0 ? { amount: min, currency: e.tickets[0]!.currency } : null, free: e.tickets.length ? min === 0 : null, category: e.category?.name ?? null,
       action: e.registrationMode === 'INFO_ONLY' ? 'View' : 'Register', open: e.status === 'PUBLISHED' && e.registrationMode !== 'INFO_ONLY', isDemo: e.isDemo,
     });

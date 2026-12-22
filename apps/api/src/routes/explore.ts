@@ -7,7 +7,7 @@ import { textContains } from '../lib/search';
 import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
-import { OWNER_ALIAS, hiddenOwnerIds } from '../services/ownerPresence';
+import { OWNER_ALIAS, hiddenOwnerIds, listedHostName } from '../services/ownerPresence';
 
 /**
  * Explore: one directory for Activities (activities and Social & Nightlife
@@ -133,7 +133,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
         category: a.category?.name ?? null, chip: activityChip(a.category?.experienceSection, `${a.category?.name ?? ''} ${a.title}`, false),
         city: a.city?.name ?? null, country: a.country?.name ?? null, countryCode: a.country?.code ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a),
         startsAt: a.startsAt?.toISOString() ?? null, recurring: a.scheduleType !== 'ONE_TIME', count: a._count.participants, countLabel: 'joined', capacity: a.capacity,
-        host: a.community?.name ?? a.organiserName, registration: full ? ('FULL' as const) : closed ? ('CLOSED' as const) : ('OPEN' as const), official: a.source === 'ADMIN', global: false,
+        host: a.community?.name ?? listedHostName(a.organiserUserId, a.organiserName), registration: full ? ('FULL' as const) : closed ? ('CLOSED' as const) : ('OPEN' as const), official: a.source === 'ADMIN', global: false,
       };
     }),
     ...gatherings.map((g) => {
@@ -165,11 +165,12 @@ async function eventCards(o: { country?: string; city?: string; q?: string; from
     orderBy: { startsAt: 'asc' },
     take: 300,
   });
+  await hiddenOwnerIds();
   const cards: ExploreCard[] = rows.map((e) => ({
     type: 'EVENT', id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, summary: e.summary,
     category: e.category?.name ?? null, chip: e.category?.slug ?? 'other', city: e.city?.name ?? null, country: e.country?.name ?? null, countryCode: e.country?.code ?? null,
     where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), startsAt: e.startsAt.toISOString(), recurring: false,
-    count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, host: e.hostName,
+    count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, host: listedHostName(e.createdById, e.hostName),
     registration: e.status === 'SOLD_OUT' || (e.capacity != null && e._count.registrations >= e.capacity) ? 'FULL' : e.startsAt < now ? 'CLOSED' : 'OPEN', official: false, global: false,
   }));
   // Upcoming first (soonest), then past ones (most recent first).

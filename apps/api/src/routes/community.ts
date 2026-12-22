@@ -12,7 +12,7 @@ import { prisma } from '../lib/prisma';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { textContains } from '../lib/search';
-import { requireAuth } from '../middleware/auth';
+import { can, requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
 import { paymentSummary } from './tripPayments';
 import { recordEngagement } from '../services/popularity';
@@ -23,7 +23,7 @@ import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/s
 import { locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
-import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
+import { activityIsMixedAge, activitySpaceHost, ageGroup, appearsTo, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits, viewerGroup } from '../services/ageSafety';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -879,10 +879,16 @@ communityRouter.get(
   '/blocks',
   requireAuth,
   route(async (req, res) => {
-    const rows = await prisma.block.findMany({ where: { blockerId: req.auth!.id }, include: { blocked: { select: { id: true, name: true } } } });
+    const rows = await prisma.block.findMany({ where: { blockerId: req.auth!.id }, include: { blocked: { select: { id: true, name: true, dateOfBirth: true } } } });
     // Blocked from a chat, an invisible website owner keeps the name they had there.
     const hiddenOwners = await ownersHiddenFrom(req.auth);
-    res.json(rows.map((row) => ({ userId: row.blockedId, name: hiddenOwners.includes(row.blockedId) ? OWNER_ALIAS.name : row.blocked.name, createdAt: row.createdAt })));
+    // Any account id can be blocked (a photo's address holds its uploader's), so the list must not turn
+    // an id into a name: a member of the other age category is "Member", as in chats.
+    const viewer = await viewerGroup(req.auth!.id);
+    const staff = can(req, 'members.view');
+    const nameOf = ({ blocked: b }: (typeof rows)[number]) =>
+      staff ? b.name : hiddenOwners.includes(b.id) ? OWNER_ALIAS.name : appearsTo(viewer, b.dateOfBirth) ? b.name : 'Member';
+    res.json(rows.map((row) => ({ userId: row.blockedId, name: nameOf(row), createdAt: row.createdAt })));
   }),
 );
 

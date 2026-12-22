@@ -23,7 +23,7 @@ import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../servi
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
 import { participantFilter, participantWhere } from '../services/participantPrivacy';
-import { OWNER_ALIAS, ensureOwnerEverywhere, hiddenOwnerIds, ownerHiddenFrom, ownerVisible, ownersHiddenFrom, setOwnerVisible } from '../services/ownerPresence';
+import { OWNER_ALIAS, ensureOwnerEverywhere, hiddenOwnerIds, listedHostName, ownerHiddenFrom, ownerVisible, ownersHiddenFrom, setOwnerVisible } from '../services/ownerPresence';
 import { ANONYMOUS_AUTHOR, communityAuthorShown } from './groupChats';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
@@ -133,12 +133,13 @@ async function upcomingRecords(o: DiscoverOptions) {
   const viewer = await viewerGroup(o.viewer?.id);
   const hostVisible = (g: { hostId: string; host: { dateOfBirth: Date | null } }) => g.hostId === o.viewer?.id || appearsTo(viewer, g.host.dateOfBirth);
   // An invisible website owner hosts as "Enhakkore".
+  await hiddenOwnerIds();
   const hiddenOwners = await ownersHiddenFrom(o.viewer);
   const listedGatherings = gatherings.filter((g) => hostVisible(g) || ageGroup(g.host.dateOfBirth) !== 'UNDER16');
   const cats = new Map((await prisma.category.findMany({ where: { id: { in: listedGatherings.map((g) => g.categoryId).filter((x): x is string => !!x) } }, select: { id: true, name: true, slug: true, experienceSection: true } })).map((c) => [c.id, c]));
   const cards: Card[] = [
-    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? a.organiserName, city: a.city?.name ?? null, country: a.country?.name ?? null })),
-    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: e.hostName, city: e.city?.name ?? null, country: e.country?.name ?? null })),
+    ...activities.map((a) => ({ type: 'ACTIVITY' as const, id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt?.toISOString() ?? null, where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: (a.category as Cat)?.name ?? null, categorySlug: (a.category as Cat)?.slug ?? null, section: (a.category as Cat)?.experienceSection ?? null, count: a._count.participants, countLabel: 'joined', capacity: a.capacity, featured: a.featured, host: a.community?.name ?? listedHostName(a.organiserUserId, a.organiserName), city: a.city?.name ?? null, country: a.country?.name ?? null })),
+    ...events.map((e) => ({ type: 'EVENT' as const, id: e.id, slug: e.slug, title: e.title, href: `/events/${e.slug}`, image: e.poster, startsAt: e.startsAt.toISOString(), where: e.venue ? `${e.venue}${e.city ? `, ${e.city.name}` : ''}` : placeOf(e), category: (e.category as Cat)?.name ?? null, categorySlug: (e.category as Cat)?.slug ?? null, section: (e.category as Cat)?.experienceSection ?? 'EVENTS', count: e._count.registrations, countLabel: 'registered', capacity: e.capacity, featured: e.featured, host: listedHostName(e.createdById, e.hostName), city: e.city?.name ?? null, country: e.country?.name ?? null })),
     ...listedGatherings.map((g) => {
       const c = g.categoryId ? cats.get(g.categoryId) : null;
       const list = photos(g.photos);
@@ -1558,13 +1559,14 @@ xpPublic.get(
       take: pageSize + 1,
     });
     const hasMore = rows.length > pageSize;
+    await hiddenOwnerIds();
     res.json({
       hasMore,
       items: rows.slice(0, pageSize).map((a) => ({
         id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, endsAt: a.endsAt,
         where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: a.category?.name ?? null,
         summary: (a.summary ?? a.description).replace(/\s+/g, ' ').slice(0, 120), joined: a._count.participants, capacity: a.capacity,
-        host: a.community?.name ?? a.organiserName, status: a.status, featured: a.featured,
+        host: a.community?.name ?? listedHostName(a.organiserUserId, a.organiserName), status: a.status, featured: a.featured,
       })),
     });
   }),

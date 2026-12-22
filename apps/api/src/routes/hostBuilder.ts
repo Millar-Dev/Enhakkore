@@ -19,7 +19,7 @@ import { ApiError, route } from '../lib/http';
 import { shortCode, uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { can, requireAuth, type AuthUser } from '../middleware/auth';
-import { ownersHiddenFrom } from '../services/ownerPresence';
+import { defaultHostName, ownersHiddenFrom } from '../services/ownerPresence';
 import { recordActivity } from '../services/activity';
 import { ageGroup, canPrivatelyInteract } from '../services/ageSafety';
 import { allBuilderOptions } from '../services/builderSettings';
@@ -441,6 +441,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
   const endsAt = s.type === 'ONE_TIME' ? (s.endsAt ? new Date(s.endsAt) : new Date(startsAt.getTime() + s.durationMinutes * 60_000)) : s.endsAt ? new Date(s.endsAt) : null;
   const status = c.review ? 'PENDING_REVIEW' : 'PUBLISHED';
   const meetingPoint = loc.meetingPoint || loc.venue || null;
+  const organiserName = input.host.displayName || (await defaultHostName(c.userId, c.userName));
   const activity = await prisma.$transaction(async (tx) => {
     const created = await tx.activity.create({
       data: {
@@ -477,7 +478,7 @@ async function createActivity(input: ListingInput, c: CreateCommon & { categoryI
         cancellationTerms: p.cancellationTerms || null,
         price: p.price > 0 ? p.price : null,
         currency: p.currency,
-        organiserName: input.host.displayName || c.userName,
+        organiserName,
         organiserPhone: input.host.organiserPhone || null,
         organiserUserId: c.userId,
         source: 'COMMUNITY',
@@ -534,7 +535,7 @@ async function createEvent(input: ListingInput, c: CreateCommon & { category: Ca
       subcategoryId,
       tags: JSON.stringify(input.tags.map((t) => slugify(t)).filter(Boolean)),
       host: 'THIRD_PARTY',
-      hostName: input.host.displayName || c.userName,
+      hostName: input.host.displayName || (await defaultHostName(c.userId, c.userName)),
       countryId: loc.countryId,
       cityId: loc.cityId || null,
       region: loc.region || null,

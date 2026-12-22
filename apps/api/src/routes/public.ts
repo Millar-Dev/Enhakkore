@@ -31,7 +31,7 @@ import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
 import { googlePhotoUri } from '../services/googlePlaces';
 import { appearsTo, viewerGroup } from '../services/ageSafety';
-import { ownerHiddenFrom } from '../services/ownerPresence';
+import { listedHostName, listedHostNameWhere, ownerHiddenFrom, warmOwnerPresence } from '../services/ownerPresence';
 import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
@@ -61,6 +61,8 @@ function withPlaceImages(out: Row, row: { slug: string; coverImage: string | nul
  * pad a city with invented listings.
  */
 export const publicRouter = Router();
+// Organisers' names below depend on whether the website owner is invisible (listedHostName).
+publicRouter.use(warmOwnerPresence);
 
 const TOURNAMENT_SEARCH_STATUSES = ['REGISTRATION_OPEN', 'REGISTRATION_CLOSED', 'IN_PROGRESS', 'COMPLETED'];
 const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
@@ -289,6 +291,8 @@ export function toActivity(row: Row): Row {
   // INSTANT: "Join" lets people in at once. APPROVAL: "Request to join".
   out.joinMode = row.joinMode ?? 'INSTANT';
   out.chatEnabled = !!row.chatEnabled;
+  // An invisible website owner's account name is never the organiser's (services/ownerPresence.ts).
+  out.organiserName = listedHostName(row.organiserUserId, row.organiserName);
   delete out.organiserUserId;
   builderPublic(out, row);
   return out;
@@ -308,7 +312,9 @@ publicRouter.get(
     if (req.query.available === 'true') and.push({ status: 'PUBLISHED' });
     const range = dateRange(req, 'startsAt');
     if (range) and.push(range);
-    const search = searchWhere(req, ['title', 'summary', 'organiserName']);
+    const search = searchWhere(req, ['title', 'summary']);
+    // A search by organiser does not answer to an invisible website owner's account name.
+    if (search) search.OR.push({ AND: [{ organiserName: textContains(str(req.query.q)!) }, await listedHostNameWhere()] });
     if (search) and.push(search);
     const where = { AND: and };
     const [rows, total] = await Promise.all([
@@ -525,6 +531,7 @@ publicRouter.get(
 
 export function toEvent(row: Row): Row {
   const out = toPublic(EVENT_RESOURCE, row);
+  out.hostName = listedHostName(row.createdById, row.hostName) ?? null;
   delete out.managerId;
   builderPublic(out, row);
   if (row.subcategory !== undefined) out.subcategory = row.subcategory ? { name: row.subcategory.name, slug: row.subcategory.slug } : null;

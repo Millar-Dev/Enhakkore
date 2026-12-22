@@ -13,6 +13,7 @@ import { notifyMany, notifyStaff } from '../services/notifications';
 import { syncPassesForListing } from '../services/passes';
 import { organiserSections } from './hosting';
 import { activityIsMixedAge, rosterFilter } from '../services/ageSafety';
+import { defaultHostName } from '../services/ownerPresence';
 
 /**
  * Host & Organise (Phase 2A): one dashboard for everything a member hosts,
@@ -215,6 +216,7 @@ hostRouter.post(
     const dates = input.scheduleType === 'RECURRING' ? sessionDates(input) : [];
     if (input.scheduleType === 'RECURRING' && dates.length === 0) throw ApiError.unprocessable('No dates match that schedule. Check the days and the end date.');
     const startsAt = dates[0] ?? new Date(input.startsAt);
+    const organiserName = await defaultHostName(user.id, user.name);
     const activity = await prisma.$transaction(async (tx) => {
       const created = await tx.activity.create({
         data: {
@@ -243,7 +245,7 @@ hostRouter.post(
           rules: input.rules || null,
           eligibility: input.ageRestriction ? `Age: ${input.ageRestriction}` : null,
           cancellationTerms: input.cancellationTerms || null,
-          organiserName: user.name,
+          organiserName,
           organiserPhone: input.organiserPhone,
           organiserUserId: user.id,
           source: 'COMMUNITY',

@@ -33,7 +33,7 @@ import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { locationShown } from '../services/social';
-import { hiddenOwnerIds } from '../services/ownerPresence';
+import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
 import { participantWhere } from '../services/participantPrivacy';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -868,7 +868,7 @@ experiencesMember.post(
         verification: input.verification,
         chatEnabled: input.chatEnabled,
         cancellationTerms: input.cancellationTerms ?? null,
-        organiserName: user.name,
+        organiserName: await defaultHostName(user.id, user.name),
         organiserPhone: input.organiserPhone,
         organiserUserId: user.id,
         source: 'COMMUNITY',
