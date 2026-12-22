@@ -21,6 +21,7 @@ import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { decideParticipant } from './cc/operations';
 import { addToSubjectChat, chatOpenedFor, leaveSubjectChat } from '../services/subjectChat';
 import { locationShown } from '../services/social';
+import { hiddenOwnerIds } from '../services/ownerPresence';
 import { activityIsMixedAge, activitySpaceHost, ageGroup, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits } from '../services/ageSafety';
 
 /**
@@ -768,9 +769,13 @@ communityRouter.get(
     const link = await prisma.connection.findFirst({
       where: { OR: [{ requesterId: req.auth!.id, addresseeId: user.id }, { requesterId: user.id, addresseeId: req.auth!.id }] },
     });
+    const isSelf = user.id === req.auth!.id;
+    // An activity whose organiser turned "Show who is going" off is not named on its participants' profiles,
+    // and an invisible website owner's communities are not listed: each would say what its own page does not.
+    const ownerHidden = !isSelf && (await hiddenOwnerIds()).has(user.id);
     const [going, communities, published] = await Promise.all([
       prisma.activityParticipant.findMany({
-        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] } } },
+        where: { userId: user.id, status: 'APPROVED', activity: { status: { in: ['PUBLISHED', 'FULL'] }, ...(isSelf ? {} : { attendeesVisible: true }) } },
         select: { activity: { select: { title: true, slug: true } } },
         take: 6,
       }),
@@ -782,7 +787,7 @@ communityRouter.get(
       ...card,
       connection: link ? { id: link.id, status: link.status, incoming: link.addresseeId === req.auth!.id } : null,
       activities: card.visibility.activities ? going.map((row) => row.activity) : [],
-      communities: card.visibility.communities ? communities.map((row) => row.community) : [],
+      communities: card.visibility.communities && !ownerHidden ? communities.map((row) => row.community) : [],
       published: published,
       // Approved by the team as an organiser (per category), or has had an activity published.
       approvedOrganiser: published.length > 0 || (await prisma.organiserApplication.count({ where: { userId: user.id, status: 'APPROVED' } })) > 0,

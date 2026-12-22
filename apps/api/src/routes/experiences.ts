@@ -33,6 +33,8 @@ import { recheckSubjectChatLive } from '../realtime/socket';
 import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../services/communityMembership';
 import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { locationShown } from '../services/social';
+import { hiddenOwnerIds } from '../services/ownerPresence';
+import { participantWhere } from '../services/participantPrivacy';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -384,6 +386,11 @@ experiencesPublic.get(
       });
     }
     const now = new Date();
+    // The website owner belongs to every community and may be invisible there (services/ownerPresence.ts):
+    // then they are in neither list below, whoever is looking, except to themselves.
+    const hiddenOwners = [...(await hiddenOwnerIds())].filter((id) => id !== req.auth?.id);
+    // Nobody the viewer blocked, or who blocked them, and no suspended account.
+    const named = staffViewer ? {} : await participantWhere(req.auth?.id);
     const [announcements, activities, membership] = await Promise.all([
       prisma.communityAnnouncement.findMany({ where: { communityId: row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
       prisma.activity.findMany({
@@ -401,7 +408,7 @@ experiencesPublic.get(
         orderBy: { startsAt: 'asc' },
         take: 12,
       }),
-      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, include: { user: { select: { name: true, username: true, dateOfBirth: true } } }, take: 10 }),
+      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] }, userId: { notIn: hiddenOwners }, user: named }, include: { user: { select: { name: true, username: true, dateOfBirth: true } } }, take: 10 }),
     ]);
     // Age safety: the viewer's category decides who is named. Organisers only if they may appear to
     // the viewer (signed-out visitors count as not under 16).
@@ -411,7 +418,7 @@ experiencesPublic.get(
     // category only and a valid date of birth only; a viewer without one sees no members.
     const members = req.auth
       ? await prisma.communityMember.findMany({
-          where: { communityId: row.id, status: 'ACTIVE', user: { AND: [discoverableWhere(viewer)], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
+          where: { communityId: row.id, status: 'ACTIVE', userId: { notIn: hiddenOwners }, user: { AND: [discoverableWhere(viewer), named], profileVisibility: { not: 'HIDDEN' }, status: 'ACTIVE' } },
           include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } },
           orderBy: { joinedAt: 'asc' },
           take: 100,

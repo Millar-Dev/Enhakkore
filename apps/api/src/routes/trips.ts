@@ -7,7 +7,8 @@ import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { toReview, toTripDetail, toTripSummary } from '../serializers';
 import { viewerGroup } from '../services/ageSafety';
-import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, travellerBadgeFor } from '../services/travellerPrivacy';
+import { participantWhere } from '../services/participantPrivacy';
+import { TRAVELLER_SELECT, reviewerBadgeFor, travellerBadgeFor } from '../services/travellerPrivacy';
 
 export const tripsRouter = Router();
 
@@ -162,21 +163,26 @@ tripsRouter.get(
       throw ApiError.notFound('We could not find that trip.');
     }
 
-    // "Who's coming" shows only travellers with a confirmed booking, and only
+    // "Who's coming" is for signed-in members: a signed-out visitor gets an empty list (each departure
+    // already says how many places are left). It shows only travellers with a confirmed booking, and only
     // their name, avatar and country — and only those who may appear to this viewer by age
     // (never an under-16 to a signed-out visitor or a 16+ member), hidden profiles anonymised, and
     // the country only when the traveller's location setting allows it (services/travellerPrivacy.ts).
-    const travellerRows = await prisma.booking.findMany({
-      where: { tripId: trip.id, status: { in: ['CONFIRMED', 'COMPLETED'] } },
-      select: { user: { select: TRAVELLER_SELECT } },
-      distinct: ['userId'],
-      orderBy: { createdAt: 'desc' },
-      take: 24,
-    });
-    const who = { id: viewer?.id ?? null, group: await viewerGroup(viewer?.id), seesAll: isOwner || isAdmin };
+    // Suspended accounts, and anyone blocked either way, are left out. The trip's organizer and admins see all.
+    const seesAll = isOwner || isAdmin;
+    const travellerRows = viewer
+      ? await prisma.booking.findMany({
+          where: { tripId: trip.id, status: { in: ['CONFIRMED', 'COMPLETED'] }, ...(seesAll ? {} : { user: await participantWhere(viewer.id) }) },
+          select: { user: { select: TRAVELLER_SELECT } },
+          distinct: ['userId'],
+          orderBy: { createdAt: 'desc' },
+          take: 24,
+        })
+      : [];
+    const who = { id: viewer?.id ?? null, group: await viewerGroup(viewer?.id), seesAll };
     const travellers = travellerRows.map((row) => travellerBadgeFor(row.user, who)).filter((t): t is NonNullable<typeof t> => !!t);
     const detail = toTripDetail({ ...trip, reviews: [] }, []);
-    res.json({ ...detail, travellers, reviews: trip.reviews.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: travellerBadgeFor(review.user, who) ?? ANONYMOUS_TRAVELLER })) });
+    res.json({ ...detail, travellers, reviews: trip.reviews.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: reviewerBadgeFor(review.user, who) })) });
   }),
 );
 
@@ -201,7 +207,7 @@ tripsRouter.get(
     ]);
 
     const who = { id: req.auth?.id ?? null, group: await viewerGroup(req.auth?.id), seesAll: req.auth?.role === 'ADMIN' };
-    res.json(paginated(rows.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: travellerBadgeFor(review.user, who) ?? ANONYMOUS_TRAVELLER })), total, page));
+    res.json(paginated(rows.map((review) => ({ ...toReview({ ...review, user: { id: '', name: '' } }), author: reviewerBadgeFor(review.user, who) })), total, page));
   }),
 );
 

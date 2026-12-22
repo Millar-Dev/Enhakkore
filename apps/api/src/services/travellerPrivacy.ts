@@ -22,4 +22,14 @@ export function travellerBadgeFor(user: TravellerUser, viewer: { id: string | nu
   return { id: user.id, name: user.name, avatarUrl: user.avatarUrl, country: locationShown(user, viewer.id ? 'MEMBERS' : 'PUBLIC') ? user.country : null };
 }
 
+/**
+ * The author of a trip review. Reviews are public, so they always have an author, but whoever wrote one
+ * has travelled: a signed-out visitor gets a first name and picture only (as on place pages), never the
+ * full name or an id that leads to the account.
+ */
+export function reviewerBadgeFor(user: TravellerUser, viewer: { id: string | null; group: ViewerGroup; seesAll?: boolean }): TravellerBadge {
+  const badge = travellerBadgeFor(user, viewer) ?? ANONYMOUS_TRAVELLER;
+  return viewer.id || !badge.id ? badge : { ...badge, id: '', name: badge.name.split(' ')[0]! };
+}
+
 export const TRAVELLER_SELECT = { id: true, name: true, avatarUrl: true, country: true, dateOfBirth: true, profileVisibility: true, profileFields: true } as const;

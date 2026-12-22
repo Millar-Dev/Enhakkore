@@ -83,7 +83,7 @@ export function PeoplePanel({ kind, subjectId, access }: { kind: ListingKind; su
     <View style={{ gap: t.space[3] }} testID="people-panel">
       <Text variant="heading" weight="bold">{tr(`listing.people.${noun}`, { count: data.count })}</Text>
       {!data.visible ? (
-        <Note>{kind === 'EVENT' && access?.canOpen ? tr('listing.people.private') : tr(`listing.people.joinToSee.${noun}`)}</Note>
+        <Note>{access?.canOpen ? tr('listing.people.private') : tr(`listing.people.joinToSee.${noun}`)}</Note>
       ) : data.items.length === 0 ? (
         <Note>{tr(`listing.people.none.${noun}`)}</Note>
       ) : (

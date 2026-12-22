@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { type Api, prisma, startApi } from './helpers';
+import { ACCOUNTS, type Api, prisma, startApi } from './helpers';
 
 /**
  * The public marketplace: what a visitor sees before signing in.
@@ -78,8 +78,10 @@ describe('marketplace', () => {
     assert.equal(typeof trip.fromPrice.amount, 'number');
   });
 
-  test('fellow travellers are shown by first name and country only', async () => {
-    const result = await api.request('GET', '/trips/mikumi-adventure');
+  test('fellow travellers are for signed-in members, by name, picture and country only', async () => {
+    const signedOut = await api.request('GET', '/trips/mikumi-adventure');
+    assert.deepEqual(signedOut.body.travellers, [], 'a signed-out visitor is told nothing about who is going');
+    const result = await api.request('GET', '/trips/mikumi-adventure', { token: await api.login(ACCOUNTS.grace) });
     assert.ok(result.body.travellers.length > 0, 'fixture assumption: someone has booked');
     for (const traveller of result.body.travellers) {
       assert.deepEqual(

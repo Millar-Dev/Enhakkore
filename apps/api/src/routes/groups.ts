@@ -15,6 +15,7 @@ import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { canJoin, ensureParentAccess, saveJoin } from '../services/communityMembership';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
+import { OWNER_ALIAS, hiddenOwnerIds } from '../services/ownerPresence';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { expandQuery, scoreText } from '../services/semantic';
 import { permissionsFor } from '../services/sessions';
@@ -472,6 +473,8 @@ groupsMember.get(
       where: { userId: req.auth!.id, status: 'ACTIVE', community: { status: { in: ['PUBLISHED', 'RESTRICTED'] }, ...(kind ? { kind } : {}) } },
       include: { community: { select: { id: true, slug: true, name: true, kind: true, subject: true, coverImage: true, accessType: true, chatEnabled: true, _count: { select: { members: { where: { status: 'ACTIVE' } } } } } } },
     });
+    // The invisible website owner's messages are from "Enhakkore", as in the chat itself.
+    const hiddenOwners = await hiddenOwnerIds();
     const items = [];
     for (const membership of memberships) {
       const group = membership.community;
@@ -491,8 +494,8 @@ groupsMember.get(
           create: { conversationId: conversation.id, userId: req.auth!.id, lastReadAt: membership.joinedAt },
           update: {},
         });
-        const last = await prisma.message.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' }, include: { author: { select: { name: true, username: true } } } });
-        if (last) lastMessage = { preview: last.deletedAt ? 'Message removed' : last.kind === 'TEXT' || last.kind === 'ANNOUNCEMENT' ? last.body.slice(0, 100) : `[${last.kind.toLowerCase()}]`, author: last.author.username ? `@${last.author.username}` : last.author.name.split(' ')[0], createdAt: last.createdAt };
+        const last = await prisma.message.findFirst({ where: { conversationId: conversation.id }, orderBy: { createdAt: 'desc' }, include: { author: { select: { id: true, name: true, username: true } } } });
+        if (last) lastMessage = { preview: last.deletedAt ? 'Message removed' : last.kind === 'TEXT' || last.kind === 'ANNOUNCEMENT' ? last.body.slice(0, 100) : `[${last.kind.toLowerCase()}]`, author: hiddenOwners.has(last.author.id) ? OWNER_ALIAS.name : last.author.username ? `@${last.author.username}` : last.author.name.split(' ')[0], createdAt: last.createdAt };
         unread = await prisma.message.count({ where: { conversationId: conversation.id, userId: { not: req.auth!.id }, createdAt: { gt: seat.lastReadAt ?? membership.joinedAt } } });
       }
       items.push({

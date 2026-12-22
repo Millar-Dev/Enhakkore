@@ -106,7 +106,7 @@ function PeoplePanel({ kind, subjectId, signedIn, access }: { kind: Kind; subjec
     <section data-testid="people-panel">
       <h2 className="text-lg font-extrabold">{people.count} {people.count === 1 ? label.slice(0, -1) : label}</h2>
       {!people.visible ? (
-        <p className="mt-2 rounded-2xl bg-[#f7f4ee] p-4 text-sm text-[#5d6474]">{kind === 'EVENT' && access?.canOpen ? 'The organiser keeps the attendee list private.' : `Join to see the other ${label}.`}</p>
+        <p className="mt-2 rounded-2xl bg-[#f7f4ee] p-4 text-sm text-[#5d6474]">{access?.canOpen ? `The organiser keeps the ${kind === 'EVENT' ? 'attendee' : 'participant'} list private.` : `Join to see the other ${label}.`}</p>
       ) : (
         <ul className="mt-2 divide-y divide-[#f4efe6]">
           {people.items.map((p) => (

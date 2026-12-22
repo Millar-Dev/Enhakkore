@@ -22,7 +22,8 @@ import { imageCheckAvailable } from '../services/safety';
 import { defaultsState, runDefaultCommunitiesOnce, DEFAULTS_KEY } from '../services/defaultCommunities';
 import { runGlobalCommunitiesOnce } from '../services/globalCommunities';
 import { writeJsonSetting } from '../lib/json';
-import { ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
+import { participantFilter, participantWhere } from '../services/participantPrivacy';
+import { OWNER_ALIAS, ensureOwnerEverywhere, hiddenOwnerIds, ownerVisible, setOwnerVisible } from '../services/ownerPresence';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 import { ageGroup, appearsTo, appearsToWhere, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
@@ -369,7 +370,7 @@ xpPublic.get(
     const groups = row.kind === 'COMMUNITY' ? await prisma.community.findMany({ where: { parentId: row.id, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, select: COMMUNITY_SELECT, orderBy: [{ featured: 'desc' }, { name: 'asc' }], take: 400 }) : [];
     const [announcements, admins, me, activities, club] = await Promise.all([
       prisma.communityAnnouncement.findMany({ where: { communityId: row.parentId && row.kind === 'GROUP' ? { in: [row.id] } : row.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
-      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } }, take: 30 }),
+      prisma.communityMember.findMany({ where: { communityId: row.id, status: 'ACTIVE', role: { in: ['OWNER', 'ADMIN', 'MODERATOR'] } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true, status: true } } }, take: 30 }),
       req.auth ? prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: row.id, userId: req.auth.id } } }) : null,
       prisma.activity.findMany({ where: { visibility: 'PUBLIC', communityId: row.kind === 'COMMUNITY' ? { in: [row.id, ...groups.map((g) => g.id)] } : row.id, status: { in: ACTIVE_ACTIVITY }, isDemo: false, OR: [{ startsAt: { gte: new Date() } }, { scheduleType: { in: ['RECURRING', 'ONGOING'] } }] }, include: { city: true, country: true, community: { select: { name: true } }, _count: { select: { participants: { where: { status: 'APPROVED' } } } } }, orderBy: { startsAt: 'asc' }, take: 20 }),
       row.clubId ? prisma.club.findUnique({ where: { id: row.clubId }, select: { name: true, slug: true, logoUrl: true, verified: true } }) : null,
@@ -379,14 +380,16 @@ xpPublic.get(
     const staff = (await staffIn(req.auth, row));
     const hiddenOwners = await hiddenOwnerIds();
     const teamViewer = await viewerGroup(req.auth?.id);
+    const named = await participantFilter(req.auth?.id);
     res.json({
       community: { ...communityCard(row, parent?.coverImage), description: row.description, rules: row.rules, noGroups: isEntertainmentKey(row.defaultKey) },
       parent: parent ? communityCard(parent) : null,
       club,
       groups: groups.map((g) => ({ ...communityCard(g, row.coverImage), mine: myGroups.has(g.id) })),
       announcements: announcements.map((a) => ({ id: a.id, title: a.title, body: a.body, createdAt: a.createdAt })),
-      // Age safety: the team is named only where its members may appear to the viewer by age.
-      team: admins.filter((m) => !hiddenOwners.has(m.user.id) && (m.user.id === req.auth?.id || staff || appearsTo(teamViewer, m.user.dateOfBirth))).map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
+      // Age safety: the team is named only where its members may appear to the viewer by age. Nobody the
+      // viewer blocked, or who blocked them, and no suspended account (Enhakkore's team sees everyone).
+      team: admins.filter((m) => !hiddenOwners.has(m.user.id) && (m.user.id === req.auth?.id || staff || (appearsTo(teamViewer, m.user.dateOfBirth) && named(m.user)))).map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, avatarUrl: m.user.avatarUrl, role: m.role })),
       activities: activities.map((a) => ({ id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, where: a.meetingPoint ?? placeOf(a), host: a.community?.name ?? null, joined: a._count.participants, capacity: a.capacity })),
       viewer: req.auth
         ? {
@@ -1009,14 +1012,19 @@ xpPublic.get(
   '/xp/gatherings/:slug',
   route(async (req, res) => {
     const { g, staff, isHost, rsvp, group, hostShown } = await loadGathering(req.params.slug, str(req.query.code), req.auth);
+    const viewerId = req.auth?.id;
     // Guests are filtered by the viewer's age category; a gathering is a single-category space, so
-    // the host too sees only their own category (the team sees everyone).
-    const guestAge = staff ? {} : appearsToWhere(group);
+    // the host too sees only their own category (the team sees everyone). Suspended accounts, and
+    // anyone blocked either way, are left out too.
+    const guestWhere: Prisma.UserWhereInput = staff ? {} : { AND: [appearsToWhere(group), await participantWhere(viewerId)] };
     const [counts, updates, category, guests] = await Promise.all([
       prisma.gatheringRsvp.groupBy({ by: ['status'], where: { gatheringId: g.id }, _count: true }),
       prisma.gatheringUpdate.findMany({ where: { gatheringId: g.id }, orderBy: { createdAt: 'desc' }, take: 20 }),
       g.categoryId ? prisma.category.findUnique({ where: { id: g.categoryId }, select: { name: true, slug: true } }) : null,
-      prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'GOING', OR: [{ user: { AND: [guestAge], profileVisibility: { not: 'HIDDEN' } } }, ...(req.auth ? [{ userId: req.auth.id }] : [])] }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 60, orderBy: { createdAt: 'asc' } }),
+      // Guests are named to signed-in members only; a signed-out visitor gets the counts and no names or pictures.
+      viewerId
+        ? prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'GOING', OR: [{ user: { AND: [guestWhere], profileVisibility: { not: 'HIDDEN' } } }, { userId: viewerId }] }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true } } }, take: 60, orderBy: { createdAt: 'asc' } })
+        : [],
     ]);
     const by = Object.fromEntries(counts.map((c) => [c.status, c._count]));
     const approved = rsvp?.status === 'GOING';
@@ -1574,7 +1582,8 @@ xpMember.get(
     // Age safety: the member list is a people directory — own category only, valid date of birth only.
     // A viewer without one is asked to add it (403 dob_required). Managers use /members for moderation.
     const group = await discoveryGroupOf(req.auth!.id);
-    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { AND: [discoverableWhere(group)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
+    // Blocks hide two people from each other here, like everywhere people are listed.
+    const rows = await prisma.communityMember.findMany({ where: { communityId: c.id, status: 'ACTIVE', user: { AND: [discoverableWhere(group), await participantWhere(req.auth!.id)], status: 'ACTIVE', profileVisibility: { not: 'HIDDEN' } } }, include: { user: { select: { id: true, name: true, username: true, avatarUrl: true, city: true, profileFields: true } } }, orderBy: { joinedAt: 'asc' }, take: 200 });
     const hiddenOwners = await hiddenOwnerIds();
     // "Location: private" is respected (M-9).
     res.json({ items: rows.filter((r) => !hiddenOwners.has(r.user.id) || r.user.id === req.auth!.id).map((r) => ({ id: r.user.id, name: r.user.name, username: r.user.username, avatarUrl: r.user.avatarUrl, city: r.user.id === req.auth!.id || locationShown(r.user) ? r.user.city : null, role: r.role })) });
@@ -1604,10 +1613,12 @@ xpMember.get(
           take: 60,
         })
       : [];
+    // The invisible website owner is "Enhakkore" here, as in the chat the photo was posted in.
+    const hiddenOwners = await hiddenOwnerIds();
     const items = rows.flatMap((m) => {
       let urls: string[] = [];
       try { const parsed: unknown = JSON.parse(m.attachments); if (Array.isArray(parsed)) urls = parsed.filter((u): u is string => typeof u === 'string'); } catch { /* skip */ }
-      return urls.map((url, i) => ({ id: `${m.id}:${i}`, messageId: m.id, kind: m.kind, url, caption: m.body, createdAt: m.createdAt, author: m.author }));
+      return urls.map((url, i) => ({ id: `${m.id}:${i}`, messageId: m.id, kind: m.kind, url, caption: m.body, createdAt: m.createdAt, author: hiddenOwners.has(m.author.id) && m.author.id !== req.auth!.id ? { id: '', username: null, ...OWNER_ALIAS } : m.author }));
     });
     res.json({ chatId, canPost: me?.status === 'ACTIVE' && c.status !== 'SUSPENDED', items, next: rows.length === 60 ? rows[rows.length - 1].createdAt : null });
   }),
