@@ -13,6 +13,7 @@ adb shell settings put global hide_error_dialogs 1 || true
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 sleep 20
 adb install -r apps/native/android/app/build/outputs/apk/release/app-release.apk
+adb logcat -G 16M || true
 adb logcat -c || true
 # What Android says about the app's clock and signs, each time it changes:
 # LIGHT_STATUS_BARS means dark signs, for a light page.
@@ -46,4 +47,5 @@ echo "===== end clock and signs ====="
 echo "$status" > "$OUT/maestro-exit.txt"
 adb exec-out screencap -p > "$OUT/99-last-screen.png" || true
 adb logcat -d > "$OUT/logcat.txt" || true
+grep " CLOCK " "$OUT/logcat.txt" | head -300 || true
 exit "$status"

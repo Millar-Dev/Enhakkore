@@ -20,6 +20,11 @@ on:
       - '.github/workflows/android-check.yml'
       - 'apps/native/e2e/emulator/**'
   workflow_dispatch:
+    inputs:
+      clock:
+        description: Also log who sets the colour of the phone's clock and signs
+        type: boolean
+        default: false
 
 concurrency:
   group: android-check-${{ github.ref }}
@@ -118,6 +123,10 @@ jobs:
       # test API over plain HTTP. Phone builds (android-preview.yml) are unchanged.
       - name: Let the emulator build reach the test API
         run: python3 apps/native/e2e/emulator/allow-local-api.py apps/native/android/app/src/main/AndroidManifest.xml
+
+      - name: Log who sets the clock's colour
+        if: inputs.clock
+        run: python3 apps/native/e2e/emulator/clock-log.py apps/native
 
       # The same release build as a phone gets, for the emulator's processor.
       - name: Build for the emulator
