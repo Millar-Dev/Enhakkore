@@ -148,4 +148,38 @@ const config: ExpoConfig = {
   extra: { apiUrl: API_URL, ...(process.env.APP_BUILD ? { build: process.env.APP_BUILD } : {}) },
 };
 
-export default config;
+/**
+ * "Enhakkore Test": the redesign's parts on a real phone, for the team only (docs/redesign/TEST-APP.md).
+ * Built only with ENHAKKORE_TEST_APP=1, from design-lab/index.tsx. It is another app to Android: its own
+ * name, icon and package, so it sits beside the real one. It opens no website links and has no internet,
+ * camera, location or notification permission, so it cannot reach the server or anyone's account.
+ */
+const testApp: ExpoConfig = {
+  name: 'Enhakkore Test',
+  slug: 'enhakkore-test',
+  version: config.version,
+  scheme: 'enhakkoretest',
+  orientation: 'portrait',
+  // Follows the phone, unless the person chose Light or Dark. The real app stays 'dark' until its screens support both.
+  userInterfaceStyle: 'automatic',
+  icon: './design-lab/icon.png',
+  android: {
+    package: 'com.enhakkore.designtest',
+    adaptiveIcon: { foregroundImage: './design-lab/icon-front.png', backgroundColor: '#E0186B' },
+    permissions: ['VIBRATE'],
+    blockedPermissions: [
+      'INTERNET', 'CAMERA', 'RECORD_AUDIO', 'ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'ACCESS_BACKGROUND_LOCATION', 'POST_NOTIFICATIONS', 'SYSTEM_ALERT_WINDOW', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE',
+      'READ_MEDIA_IMAGES', 'READ_MEDIA_VIDEO', 'READ_MEDIA_VISUAL_USER_SELECTED', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_LOCATION', 'RECEIVE_BOOT_COMPLETED', 'WAKE_LOCK', 'USE_BIOMETRIC', 'USE_FINGERPRINT',
+    ].map((name) => `android.permission.${name}`),
+  },
+  plugins: [
+    'expo-secure-store',
+    'expo-font',
+    'expo-image',
+    'expo-status-bar',
+    ['expo-splash-screen', { image: './design-lab/icon.png', imageWidth: 96, backgroundColor: '#FFFFFF', dark: { image: './design-lab/icon.png', backgroundColor: '#17181B' } }],
+  ],
+  extra: { ...(process.env.APP_BUILD ? { build: process.env.APP_BUILD } : {}) },
+};
+
+export default process.env.ENHAKKORE_TEST_APP === '1' ? testApp : config;

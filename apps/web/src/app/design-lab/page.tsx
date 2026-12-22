@@ -1,3 +1,4 @@
+import { themeBootScript } from '@enhakkore/design-tokens/redesign';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Lab } from '@/components/redesign/lab';
@@ -14,5 +15,5 @@ const allowed = process.env.NODE_ENV !== 'production' || process.env.VERCEL_ENV 
 
 export default function DesignLabPage() {
   if (!allowed) notFound();
-  return <Lab photos={{ feature: '/packages/arusha/napuru-waterfalls.webp', one: '/packages/arusha/cultural-heritage-centre.webp', two: '/packages/arusha/mount-meru.webp' }} />;
+  return <><script dangerouslySetInnerHTML={{ __html: themeBootScript }} /><Lab photos={{ feature: '/packages/arusha/napuru-waterfalls.webp', one: '/packages/arusha/cultural-heritage-centre.webp', two: '/packages/arusha/mount-meru.webp' }} /></>;
 }

@@ -5,6 +5,7 @@
 .lab p { margin: 0; }
 .lab-bar { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
 .lab-bar > * { flex: 1 1 260px; max-width: 400px; }
+.lab-theme { max-width: 420px; margin-top: 22px; padding: 6px; }
 .lab-part { padding-top: 56px; scroll-margin-top: 12px; }
 .lab-part > h2 { margin: 0 0 6px; font-size: 1.5625rem; line-height: 1.2; font-weight: 700; font-stretch: 108%; letter-spacing: -0.02em; }
 .lab-note { display: flex; gap: 6px; align-items: center; color: var(--en-text-secondary); font-size: 0.9375rem; max-width: 70ch; }

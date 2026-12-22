@@ -1,22 +1,30 @@
 import '@expo/metro-runtime';
 import { useFonts } from 'expo-font';
 import { registerRootComponent } from 'expo';
-import { useRef, useState, type ReactNode } from 'react';
+import Constants from 'expo-constants';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { onPhoto, type Destination, type Person, type Viewer } from '@enhakkore/design-tokens/redesign';
 import '@/core/i18n';
+import { openStore } from '@/core/storage/store';
 import {
   Avatar, AvatarStack, Button, ButtonRow, Card, Chip, ChipRow, EmptyState, ErrorState, HoldButton, IconButton, Loading, MainTabBar, Notice, PickField, Refreshing, RedesignThemeProvider,
-  Row, RowList, SearchField, Segments, Sheet, Stepper, Surface, Switch, Tabs, Tag, Text, TextField, ToggleButton, useColors,
+  Row, RowList, SearchField, Segments, Sheet, Stepper, Surface, Switch, Tabs, Tag, Text, TextField, ThemePicker, ToggleButton, applySavedTheme, useColors, useIsDark,
 } from '@/redesign';
 import { REDESIGN_FONT_FILES } from '@/redesign/fonts';
+import { photo } from './photos';
+
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /*
  * The private test screen for the app's redesigned parts, on made-up sample
- * content. It never calls the server and saves nothing. It is its own entry
- * file: the real app starts from expo-router and has no route or link to it.
- * How to open it: docs/redesign/PARTS.md.
+ * content. It never calls the server, and saves only the theme choice. It is its
+ * own entry file and its own Android app, "Enhakkore Test": the real app starts
+ * from expo-router and has no route or link to it. How to build and open it:
+ * docs/redesign/TEST-APP.md.
  */
 
 const PEOPLE: Person[] = ['Ash Sample', 'Bex Sample', 'Cai Sample', 'Dee Sample', 'Eli Sample'].map((name, i) => ({ id: `p${i}`, name }));
@@ -24,8 +32,6 @@ const ME: Person = { id: 'me', name: 'You There', me: true };
 const PLACES = ['Arusha', 'Dar es Salaam', 'Dodoma', 'Moshi', 'Mwanza', 'Zanzibar'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const none = () => undefined;
-/** Photos come from whoever opens the screen (a local server); without one the calm fallback shows. */
-const photo = (name: string) => (typeof location === 'undefined' ? null : `${location.origin}/photos/${name}.webp`);
 
 function Part({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return <View style={{ paddingTop: 44, gap: 16 }}><View style={{ gap: 4 }}><Text role="screenTitle" accessibilityRole="header">{title}</Text>{note && <Text role="supporting" ink="textSecondary">{note}</Text>}</View>{children}</View>;
@@ -190,7 +196,7 @@ function States() {
   );
 }
 
-function Screen({ theme, setTheme }: { theme: Mode; setTheme: (m: Mode) => void }) {
+function Screen() {
   const c = useColors();
   const { width } = useWindowDimensions();
   const inner = Math.min(width, 560) - 32;
@@ -200,9 +206,9 @@ function Screen({ theme, setTheme }: { theme: Mode; setTheme: (m: Mode) => void 
     <View style={{ flex: 1, backgroundColor: c.background }}>
       <ScrollView testID="lab" keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingTop: 56, paddingBottom: 48, width: '100%', maxWidth: 560, alignSelf: 'center' }}>
         <Text role="pageTitle" accessibilityRole="header">Shared parts</Text>
-        <Text ink="textSecondary" style={{ marginVertical: 8 }}>Private test screen for the app. Everything here is a sample: nothing is saved or sent.</Text>
-        <View style={{ gap: 10 }}>
-          <Segments label="Theme" chosen={theme} onChoose={setTheme} items={[{ key: 'system', label: 'System' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} />
+        <Text ink="textSecondary" style={{ marginVertical: 8 }}>{`A private test app. Everything here is a sample and nothing is sent. Only the theme you choose is remembered, on this phone.${BUILD ? ` Build ${BUILD}.` : ''}`}</Text>
+        <View style={{ gap: 20 }}>
+          <ThemePicker label="Theme" words={{ light: 'Light', dark: 'Dark', system: 'System' }} />
           <Segments testID="viewer" label="Viewing as" chosen={viewer} onChoose={setViewer} items={[{ key: 'member', label: 'Signed in' }, { key: 'visitor', label: 'Signed out' }]} />
         </View>
         <Buttons /><Cards viewer={viewer} width={inner} /><People viewer={viewer} /><TabsPart /><Sheets /><Fields /><States />
@@ -212,12 +218,18 @@ function Screen({ theme, setTheme }: { theme: Mode; setTheme: (m: Mode) => void 
   );
 }
 
-type Mode = 'system' | 'light' | 'dark';
+const BUILD = Constants.expoConfig?.extra?.build as string | undefined;
+function Bar() { return <StatusBar style={useIsDark() ? 'light' : 'dark'} />; }
+
 export function DesignLab() {
   const [ready, failed] = useFonts(REDESIGN_FONT_FILES);
-  const [theme, setTheme] = useState<Mode>('system');
-  if (!ready && !failed) return null;
-  return <SafeAreaProvider><RedesignThemeProvider theme={theme}><Screen theme={theme} setTheme={setTheme} /></RedesignThemeProvider></SafeAreaProvider>;
+  const [open, setOpen] = useState(false);
+  // The saved theme is read before anything is drawn, so the first screen is already the right one.
+  useEffect(() => { void openStore().then(applySavedTheme).catch(() => undefined).finally(() => setOpen(true)); }, []);
+  const show = open && (ready || !!failed);
+  useEffect(() => { if (show) void SplashScreen.hideAsync().catch(() => undefined); }, [show]);
+  if (!show) return null;
+  return <SafeAreaProvider><RedesignThemeProvider><Bar /><Screen /></RedesignThemeProvider></SafeAreaProvider>;
 }
 
 registerRootComponent(DesignLab);

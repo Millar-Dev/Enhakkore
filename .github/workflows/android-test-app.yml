@@ -1,0 +1,120 @@
+# Builds "Enhakkore Test", the private app that shows the redesign's parts on a
+# real phone (docs/redesign/TEST-APP.md), and tries it on an Android emulator.
+#
+# It is not the Enhakkore app: another name, icon and package, no internet
+# permission, no accounts. No secrets are used, nothing is sent to a store and
+# nothing is deployed. The file to install is attached to the run as
+# "enhakkore-test-app"; the pictures and results as "enhakkore-test-check".
+#
+# Runs on a branch when the test app's own files change. Never on main.
+
+name: Android test app
+
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'apps/native/design-lab/**'
+      - 'apps/native/src/redesign/**'
+      - 'packages/design-tokens/src/redesign/**'
+      - '.github/workflows/android-test-app.yml'
+
+concurrency:
+  group: android-test-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  ENHAKKORE_TEST_APP: '1'
+
+jobs:
+  test-app:
+    name: Build and try the test app
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the repository and build the shared package
+        run: |
+          npm ci
+          npm run build:shared
+
+      - name: Install the app
+        working-directory: apps/native
+        run: npm ci
+
+      - name: Name the build
+        run: echo "APP_BUILD=${{ github.run_number }} (${GITHUB_SHA::7})" >> "$GITHUB_ENV"
+
+      - name: Generate the Android project
+        working-directory: apps/native
+        run: npx expo prebuild --platform android --no-install
+        env:
+          CI: '1'
+
+      # One file for phones (arm64) and for the emulator below (x86_64), so what is tried here is
+      # exactly what gets installed. ENTRY_FILE starts it from the test screen, not the real app.
+      - name: Build
+        working-directory: apps/native/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+        env:
+          GRADLE_OPTS: -Xmx4g -Dorg.gradle.jvmargs=-Xmx4g
+          ENTRY_FILE: design-lab/index.tsx
+
+      - name: Check that it is kept apart
+        run: bash apps/native/design-lab/check/apart.sh apps/native/android/app/build/outputs/apk/release/app-release.apk
+
+      - name: Name the file
+        run: cp apps/native/android/app/build/outputs/apk/release/app-release.apk enhakkore-test-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: enhakkore-test-app
+          path: enhakkore-test-${{ github.run_number }}.apk
+          retention-days: 30
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Enable hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Try it on an Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          script: bash apps/native/design-lab/check/run.sh enhakkore-test-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: enhakkore-test-check
+          path: test-app-check
+          retention-days: 30

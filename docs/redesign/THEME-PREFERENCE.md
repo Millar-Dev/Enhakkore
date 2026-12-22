@@ -7,19 +7,38 @@
   match. This needs one new database column and **separate approval** before any
   migration is written or run.
 
-## Now: saved on the device (Stage 3)
+## Now: saved on the device (built in Stage 3A)
 
 | | Website | App |
 |---|---|---|
-| Values | `light`, `dark`, or nothing for System | `light`, `dark` or `system` |
+| Values | `light`, `dark`, or nothing for System | The same |
 | Stored in | `localStorage`, key `enhakkore.theme` | The encrypted settings store (`src/core/storage/store.ts`), key `settings.theme` |
-| Applied | `data-theme` on `<html>`, set before the first paint so there is no flash | The theme provider, before the first screen |
-| System | No attribute; the stylesheet follows the device | Follows the device. `userInterfaceStyle` changes from `dark` to `automatic`, which needs a new app build |
+| Applied | `data-theme` on `<html>`, set by a small script before the first paint so there is no flash | The saved value is read before the first screen is drawn |
+| System | No attribute; the stylesheet follows the device | Follows the phone, also when it changes while the app is open |
+| Code | `components/redesign/theme.tsx` | `src/redesign/themeChoice.ts`, `themePicker.tsx` |
+
+The rules both share are in `packages/design-tokens/src/redesign/themeChoice.ts`.
 
 - The first-time value is **System**.
 - The choice survives signing out, because it belongs to the device.
-- If storage is blocked, the page follows the device and still works.
-- The control sits in Profile, Settings: Light, Dark, System.
+- An open tab on the website follows a change made in another tab.
+- If storage is blocked, the choice works until the page or app is closed.
+
+### It is hidden for now
+
+The control is only on the private test page and in the private test app. No live
+screen shows it, reads it or changes colour because of it. Today's screens
+support one theme each, so a control there would do nothing or break them.
+
+To turn it on, once the actual screens support both themes:
+
+1. Website: put `themeBootScript` in the root layout, call `useChosenTheme()` in
+   the shell, and add `ThemePicker` to Profile, Settings.
+2. App: call `applySavedTheme()` after `openStore()`, wrap the app in
+   `RedesignThemeProvider`, add `ThemePicker` to Profile, Settings, and change
+   `userInterfaceStyle` from `dark` to `automatic`, which needs a new app build.
+3. Words: English "Light", "Dark", "System". The Swahili words are to be agreed
+   with the owner before they are added.
 
 ## Later: saved on the account (not approved, not started)
 

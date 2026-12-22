@@ -11,3 +11,4 @@ export * from './rows';
 export * from './sheet';
 export * from './states';
 export * from './tabs';
+export * from './theme';

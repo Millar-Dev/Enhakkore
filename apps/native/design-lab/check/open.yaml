@@ -1,0 +1,8 @@
+appId: com.enhakkore.designtest
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: "Shared parts"
+    timeout: 60000
+- waitForAnimationToEnd

@@ -1,16 +1,16 @@
 'use client';
 
 import { compactCount, type Person, type Viewer } from '@enhakkore/design-tokens/redesign';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import {
   Avatar, AvatarStack, Button, ButtonLink, Card, Chip, ChipRow, EmptyState, ErrorState, HoldButton, Icon, IconButton, Loading, MainNav, Notice, Photo, PickField, Refreshing,
-  Row, RowList, SearchField, Segments, Sheet, Stepper, Surface, Switch, Tabs, Tag, TextArea, TextField, ToggleButton, tabPanel,
+  Row, RowList, SearchField, Segments, Sheet, Stepper, Surface, Switch, Tabs, Tag, TextArea, TextField, ThemePicker, ToggleButton, tabPanel, useChosenTheme,
 } from './index';
 import './lab.css';
 
 /*
  * The private test page: every part in every state, on made-up sample content.
- * It never calls the server and saves nothing.
+ * It never calls the server. Only the theme choice is saved, in the browser.
  */
 
 const PEOPLE: Person[] = ['Ash Sample', 'Bex Sample', 'Cai Sample', 'Dee Sample', 'Eli Sample'].map((name, i) => ({ id: `p${i}`, name }));
@@ -24,21 +24,15 @@ function Part({ id, title, note, children }: { id: string; title: string; note?:
 const Set = ({ name, children, wide }: { name: string; children: ReactNode; wide?: boolean }) => <div className={wide ? 'lab-set lab-wide' : 'lab-set'}><h3>{name}</h3>{children}</div>;
 
 export function Lab({ photos }: { photos: { feature: string; one: string; two: string } }) {
-  const [theme, setTheme] = useState<'system' | 'light' | 'dark'>('system');
-  useEffect(() => {
-    const html = document.documentElement;
-    if (theme === 'system') delete html.dataset.theme; else html.dataset.theme = theme;
-    return () => { delete html.dataset.theme; };
-  }, [theme]);
-
+  useChosenTheme();
   const [viewer, setViewer] = useState<Viewer>('member');
   return (
     <main id="main" className="lab">
       <header className="lab-head">
         <h1>Shared parts</h1>
-        <p>Private test page. Everything here is a sample: nothing is saved or sent.</p>
+        <p>Private test page. Everything here is a sample. Only the theme you choose is remembered, in this browser.</p>
+        <div className="lab-theme"><ThemePicker label="Theme" words={{ light: 'Light', dark: 'Dark', system: 'System' }} /></div>
         <div className="lab-bar">
-          <Segments label="Theme" chosen={theme} onChoose={setTheme} items={[{ key: 'system', label: 'System' }, { key: 'light', label: 'Light' }, { key: 'dark', label: 'Dark' }]} />
           <Segments label="Viewing as" chosen={viewer} onChoose={setViewer} items={[{ key: 'member', label: 'Signed in' }, { key: 'visitor', label: 'Signed out' }]} />
         </div>
       </header>

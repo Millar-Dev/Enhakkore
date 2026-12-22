@@ -3,7 +3,7 @@
 The reusable pieces every redesigned screen is built from. The website and the
 app have the same parts, names, words and rules; each has its own layout.
 
-**No existing page or screen uses them yet.** That starts in Stage 3, once approved.
+**No existing page or screen uses them yet.** That starts in Stage 4, once approved.
 
 | | Website | App |
 |---|---|---|
@@ -22,6 +22,7 @@ app have the same parts, names, words and rules; each has its own layout.
 - **Fields**: `TextField`, `SearchField`, `Switch`, `Stepper`, `PickField` (and `TextArea` on the website; in the app, `TextField multiline`).
 - **Rows**: `Row`, `RowList`.
 - **Loading**: `Loading` (first visit only; the shape of what is coming), `Refreshing` (saved content stays up while it updates).
+- **Theme**: `ThemePicker`, three small screens to choose from: Light, Dark, System. Hidden from people for now; see [THEME-PREFERENCE.md](THEME-PREFERENCE.md).
 - **States**: `EmptyState`, `ErrorState` (`offline`, `failed`, `missing`, `locked`), `Notice`.
 
 ## Where the two differ on purpose
@@ -42,9 +43,10 @@ app have the same parts, names, words and rules; each has its own layout.
 ## Opening the private test pages
 
 - Website: `npm run dev` in `apps/web`, then `/design-lab`. On a production build it is "not found" unless it was built with `DESIGN_LAB=1`; branch previews show it. It is not linked and asks search engines not to list it.
-- App: from `apps/native`,
+- App on a real phone: the separate test app, [TEST-APP.md](TEST-APP.md).
+- App in a browser: from `apps/native`,
   `npx expo export:embed --platform web --dev false --entry-file design-lab/index.tsx --bundle-output <folder>/app.js --assets-dest <folder>`,
-  then serve that folder with a page that has `<div id="root">` and loads `/app.js`. The real app starts from expo-router and has no route to it.
+  then serve that folder with a page that has `<div id="root">` and loads `/app.js`. In a browser the hold button always behaves as with a screen reader, because the browser stand-in reports one; try the hold on a phone. The real app starts from expo-router and has no route to it.
 
 Both use made-up samples and never call the server.
 
