@@ -364,6 +364,10 @@ describe('B5 — the file’s own bytes decide what it is', () => {
     }
   });
 
+  test('the sniffer recognises every picture format by its bytes alone', async () => {
+    for (const type of PICTURE_FORMATS) assert.equal(sniffContentType(await sampleFile(type)), type, type);
+  });
+
   test('the sniffer recognises each format by its bytes alone', async () => {
     assert.equal(sniffContentType(await sampleFile('image/jpeg')), 'image/jpeg');
     assert.equal(sniffContentType(await sampleFile('image/png')), 'image/png');
@@ -384,5 +388,131 @@ describe('B5 — the file’s own bytes decide what it is', () => {
     assert.equal(contentTypeFor('AVATAR', await sampleFile('application/pdf'), 'image/png'), null);
     assert.equal(contentTypeFor('CHAT_MEDIA', await sampleFile('video/mp4'), 'audio/mp4'), 'audio/mp4', 'same container, the label is kept');
     assert.equal(contentTypeFor('CHAT_MEDIA', await sampleFile('application/pdf'), 'audio/mp4'), 'application/pdf', 'different container, the bytes win');
+  });
+});
+
+/** Every picture format the sniffer recognises. */
+const PICTURE_FORMATS = ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/tiff', 'image/bmp', 'image/x-icon', 'image/svg+xml', 'image/heic'] as const;
+
+/**
+ * The picture formats each kind takes, written out by hand rather than read
+ * from the rules, so a change to the rules that widens a kind fails here.
+ * Only the listing form's media library and the predictions picker take the
+ * converted formats (HEIC, TIFF…), because only their uploaders offer them.
+ */
+const BASIC = ['image/jpeg', 'image/png', 'image/webp'];
+const PICTURES_BY_KIND: Record<keyof typeof UPLOAD_RULES, readonly string[]> = {
+  TRIP_IMAGE: [...BASIC, 'image/avif'],
+  AVATAR: [...BASIC, 'image/avif'],
+  PREDICTION_IMAGE: [...BASIC, 'image/avif', 'image/heic'],
+  MEDIA_IMAGE: [...BASIC, 'image/avif', 'image/gif', 'image/tiff', 'image/bmp', 'image/x-icon', 'image/svg+xml', 'image/heic'],
+  MEDIA_VIDEO: [],
+  VERIFICATION_DOCUMENT: BASIC,
+  RECEIPT: BASIC,
+  CHAT_FILE: BASIC,
+  PAYMENT_RECEIPT: BASIC,
+  CHAT_MEDIA: BASIC,
+  ESPORTS_DOCUMENT: BASIC,
+  GAMING_CARD: BASIC,
+  GAMING_EVIDENCE: BASIC,
+  EXPERIENCE_PHOTO: BASIC,
+  RECAP_MEDIA: BASIC,
+};
+
+describe('B5 — each kind takes only its own picture formats', () => {
+  async function send(kind: string, ticketLabel: string, bytes: Buffer, token: string) {
+    const t = await ticketFor(token, kind, ticketLabel, bytes.length);
+    return fullUpload(t, localUploadHeaders(token, t), bytes, ticketLabel);
+  }
+
+  test('for every kind, a picture is accepted only in that kind’s own formats', async () => {
+    const samples = await Promise.all(PICTURE_FORMATS.map(async (type) => [type, await sampleFile(type)] as const));
+    for (const kind of Object.keys(UPLOAD_RULES) as (keyof typeof UPLOAD_RULES)[]) {
+      for (const [type, bytes] of samples) {
+        const expected = PICTURES_BY_KIND[kind].includes(type) ? type : null;
+        // Whatever the browser calls it — the kind's own first type, or its true name.
+        assert.equal(contentTypeFor(kind, bytes, UPLOAD_RULES[kind].accept[0]!), expected, `${kind} ← ${type}`);
+        assert.equal(contentTypeFor(kind, bytes, type), expected, `${kind} ← ${type} (labelled truthfully)`);
+      }
+    }
+  });
+
+  test('HEIF counts as HEIC: a kind listing either takes the other', () => {
+    assert.ok(UPLOAD_RULES.MEDIA_IMAGE.convert?.includes('image/heif'));
+    const heif = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypmif1'), Buffer.from([0, 0, 0, 0]), Buffer.from('mif1heic'), Buffer.alloc(32)]);
+    assert.equal(sniffContentType(heif), 'image/heic');
+    assert.equal(contentTypeFor('MEDIA_IMAGE', heif, 'image/heif'), 'image/heic');
+    assert.equal(contentTypeFor('AVATAR', heif, 'image/heif'), null);
+  });
+
+  test('a legitimately issued ticket does not widen its kind: other picture formats are refused', async () => {
+    const member = await api.register('b5narrow');
+    const admin = await api.login(ACCOUNTS.admin);
+    const operator = await api.login(ACCOUNTS.pendingOrganizer);
+    const cases: [string, string, string, string][] = [
+      // kind, the type the ticket was issued for, the file's real format, who uploads
+      ['AVATAR', 'image/png', 'image/tiff', member.token],
+      ['AVATAR', 'image/tiff', 'image/tiff', member.token], // the ticket even names TIFF: still refused
+      ['AVATAR', 'image/jpeg', 'image/gif', member.token],
+      ['AVATAR', 'image/jpeg', 'image/heic', member.token],
+      ['AVATAR', 'image/png', 'image/svg+xml', member.token],
+      ['TRIP_IMAGE', 'image/jpeg', 'image/gif', member.token],
+      ['TRIP_IMAGE', 'image/jpeg', 'image/bmp', member.token],
+      ['TRIP_IMAGE', 'image/png', 'image/x-icon', member.token],
+      ['TRIP_IMAGE', 'image/png', 'image/svg+xml', member.token],
+      ['CHAT_MEDIA', 'image/jpeg', 'image/gif', member.token],
+      ['CHAT_MEDIA', 'image/jpeg', 'image/avif', member.token],
+      ['CHAT_MEDIA', 'image/png', 'image/tiff', member.token],
+      ['PREDICTION_IMAGE', 'image/png', 'image/tiff', admin],
+      ['PREDICTION_IMAGE', 'image/png', 'image/svg+xml', admin],
+      ['PREDICTION_IMAGE', 'image/png', 'image/gif', admin],
+      ['VERIFICATION_DOCUMENT', 'image/png', 'image/avif', operator],
+      ['VERIFICATION_DOCUMENT', 'image/png', 'image/tiff', operator],
+    ];
+    for (const [kind, ticketLabel, real, token] of cases) {
+      const r = await send(kind, ticketLabel, await sampleFile(real), token);
+      assert.equal(r.status, 422, `${kind} (ticket for ${ticketLabel}) ← ${real}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body.error.code, 'file_type', `${kind} ← ${real}`);
+    }
+  });
+
+  test('the formats a kind does take still upload, are converted and confirm', async () => {
+    const member = await api.register('b5wide');
+    const admin = await api.login(ACCOUNTS.admin);
+    const cases: [string, string, string, string][] = [
+      // kind, the file's format, the stored format, who uploads
+      ...['image/jpeg', 'image/png', 'image/webp', 'image/avif'].flatMap((t) => [['AVATAR', t, 'webp', member.token], ['TRIP_IMAGE', t, 'webp', member.token]] as [string, string, string, string][]),
+      ...['image/jpeg', 'image/png', 'image/webp'].map((t) => ['CHAT_MEDIA', t, 'webp', member.token] as [string, string, string, string]),
+      ...['image/jpeg', 'image/png', 'image/webp', 'image/avif'].map((t) => ['PREDICTION_IMAGE', t, 'webp', admin] as [string, string, string, string]),
+      // The listing form's every-format promise: HEIC aside (below), each one becomes WebP (a GIF, animated WebP).
+      ...['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/tiff', 'image/bmp', 'image/x-icon', 'image/svg+xml'].map((t) => ['MEDIA_IMAGE', t, 'webp', admin] as [string, string, string, string]),
+    ];
+    for (const [kind, type, format, token] of cases) {
+      const r = await send(kind, type, await sampleFile(type, `${kind}-${type}`), token);
+      assert.equal(r.status, 201, `${kind} ← ${type}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body.format, format, `${kind} ← ${type}`);
+      const confirmed = await api.request('POST', '/uploads/confirm', {
+        token,
+        body: { kind, assetId: r.body.public_id, version: String(r.body.version), signature: r.body.signature, format: r.body.format, bytes: r.body.bytes },
+      });
+      assert.equal(confirmed.status, 200, `${kind} ← ${type} confirm: ${JSON.stringify(confirmed.body)}`);
+    }
+  });
+
+  test('HEIC passes the format check where it is taken, and is refused by format elsewhere', async () => {
+    // The sample is only the start of an iPhone photo (this image library cannot write HEIC):
+    // where HEIC is taken it gets past the format check and then fails to decode
+    // (file_unreadable); where it is not taken it never gets that far (file_type).
+    const admin = await api.login(ACCOUNTS.admin);
+    const member = await api.register('b5heic');
+    const heic = await sampleFile('image/heic');
+    for (const kind of ['MEDIA_IMAGE', 'PREDICTION_IMAGE']) {
+      const r = await send(kind, 'image/heic', heic, admin);
+      assert.equal(r.status, 422, `${kind}: ${JSON.stringify(r.body)}`);
+      assert.equal(r.body.error.code, 'file_unreadable', `${kind} takes HEIC, so the format check let it through`);
+    }
+    const refused = await send('AVATAR', 'image/heic', heic, member.token);
+    assert.equal(refused.status, 422);
+    assert.equal(refused.body.error.code, 'file_type', 'an avatar does not take HEIC');
   });
 });

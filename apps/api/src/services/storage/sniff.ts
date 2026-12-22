@@ -5,8 +5,8 @@ import { UPLOAD_RULES, type UploadKind } from './index';
  *
  * The browser's word (the multipart type, the file name) is never enough to
  * decide what an upload is: a PDF can be sent as "image/png" and a script as
- * "audio/mpeg". Only the formats the upload rules allow are recognised here;
- * anything else comes back as null and is refused.
+ * "audio/mpeg". Anything not recognised here comes back as null and is
+ * refused; what is recognised is then checked against the kind's own list.
  */
 
 const ascii = (bytes: Buffer, start: number, end: number) => bytes.subarray(start, end).toString('latin1');
@@ -78,13 +78,23 @@ function sameContainer(a: string, b: string): boolean {
   return a === b || SAME_CONTAINER.some((group) => group.includes(a) && group.includes(b));
 }
 
+/** Picture formats a kind takes: its listed types plus those it converts on purpose. */
+function pictureAllowed(kind: UploadKind, sniffed: string): boolean {
+  const rule = UPLOAD_RULES[kind];
+  const allowed = [...rule.accept, ...(rule.convert ?? [])];
+  // HEIC and HEIF are one container (the sniffer names both "image/heic").
+  if (sniffed === 'image/heic') return allowed.includes('image/heic') || allowed.includes('image/heif');
+  return allowed.includes(sniffed);
+}
+
 /**
  * Decides what an uploaded file is stored as, from its bytes and the rules for
- * its kind, or throws when the bytes are not something this kind accepts.
+ * its kind, or returns null when the bytes are not something this kind accepts.
  *
  * - The bytes must be a recognised format.
- * - Pictures are accepted wherever pictures are (any format is converted to
- *   WebP on arrival, exactly as `assertAllowed` already allows at ticket time).
+ * - A picture must be one of the kind's own picture formats: its `accept` list
+ *   or the formats it converts on purpose (`convert`). A ticket issued for a
+ *   kind never widens that: an avatar ticket does not take a TIFF or a GIF.
  * - Anything else must be one of the kind's listed types. The browser's own
  *   label is kept only when it names the same container the bytes show (a
  *   voice note labelled audio/mp4 in an MP4 container); otherwise the bytes win.
@@ -93,9 +103,7 @@ export function contentTypeFor(kind: UploadKind, bytes: Buffer, declared: string
   const rule = UPLOAD_RULES[kind];
   const sniffed = sniffContentType(bytes);
   if (!sniffed) return null;
-  if (sniffed.startsWith('image/')) {
-    return rule.accept.some((type) => type.startsWith('image/')) ? sniffed : null;
-  }
+  if (sniffed.startsWith('image/')) return pictureAllowed(kind, sniffed) ? sniffed : null;
   const label = declared.toLowerCase().split(';')[0]!.trim();
   if (rule.accept.includes(label) && sameContainer(label, sniffed)) return label;
   if (rule.accept.includes(sniffed)) return sniffed;
