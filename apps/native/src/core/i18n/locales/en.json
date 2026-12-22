@@ -77,7 +77,6 @@
   "me": {
     "title": "My Account",
     "language": "Language",
-    "appearance": "Appearance follows your phone's light or dark setting.",
     "signOut": "Sign out",
     "signOutConfirm": "Sign out of Enhakkore on this phone?",
     "version": "Version {{version}}",
@@ -965,6 +964,31 @@
   },
   "settings": {
     "title": "Settings",
+    "theme": {
+      "title": "Appearance",
+      "body": "Your colour theme follows your account, in the app and on the website.",
+      "colours": "Colour theme",
+      "mode": "Light or dark",
+      "onlyDark": "{{theme}} is always dark.",
+      "switchedOff": "That theme is no longer available, so you're now using Monochrome.",
+      "modes": {
+        "light": "Light",
+        "dark": "Dark",
+        "system": "System"
+      },
+      "names": {
+        "monochrome": "Monochrome",
+        "raspberry": "Raspberry Pink",
+        "midnight-horizon": "Midnight Horizon",
+        "champagne-night": "Champagne Night"
+      },
+      "about": {
+        "monochrome": "Black and white",
+        "raspberry": "Raspberry on white or charcoal",
+        "midnight-horizon": "Navy and gold",
+        "champagne-night": "Ivory, ink and gold"
+      }
+    },
     "privacy": "Privacy",
     "readReceipts": {
       "label": "Read receipts in private messages",

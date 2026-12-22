@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import { preload } from 'react-dom';
+import { DEFAULT_THEME } from '@enhakkore/shared';
+import { colourBootScript } from '@enhakkore/design-tokens/web-theme';
 import { getSite } from '@/lib/site';
+import { ThemeSync } from '@/components/site/ThemeSync';
 import { SessionProvider } from '@/lib/session';
 import { ReauthSheetHost } from '@/components/auth/ReauthSheet';
 import { OnboardingGate } from '@/components/auth/OnboardingGate';
@@ -19,6 +22,7 @@ import { AskSheetHost } from '@/components/ui/AskSheet';
 import { HeldPostSheetHost } from '@/components/moderation/HeldPostSheet';
 import './fonts.css';
 import './globals.css';
+import './themes.css';
 
 /**
  * Champagne Night type: Manrope for the interface, Instrument Serif for titles.
@@ -51,7 +55,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#111521',
+  // The default theme's pages. ThemeSync changes it with the person's theme.
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
+  ],
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -59,10 +67,15 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   for (const href of PRELOADED_FONTS) preload(href, { as: 'font', type: 'font/woff2', crossOrigin: '' });
+  const { themes } = await getSite();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" data-palette={DEFAULT_THEME} suppressHydrationWarning>
+      <head>
+        {/* The person's own theme, before anything is painted. */}
+        <script dangerouslySetInnerHTML={{ __html: colourBootScript(themes) }} />
+      </head>
       <body>
         {/* First, so it covers the page from the very first paint. */}
         <BrandIntro />
@@ -81,6 +94,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}><NavTrail /></Suspense>
         <Suspense fallback={null}><PageTransition /></Suspense>
         <SessionProvider>
+          <ThemeSync />
           <OnboardingGate />
           <MessageBuzz />
           <NearbyAgent />

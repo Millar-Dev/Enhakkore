@@ -367,7 +367,7 @@ export function Bubble({
         </Text>
       ) : null}
       {m.replyTo ? (
-        <View style={{ borderLeftWidth: 3, borderLeftColor: t.colors.highlight, paddingLeft: 8, marginBottom: 4 }}>
+        <View style={{ borderLeftWidth: 3, borderLeftColor: m.mine ? t.colors.onPrimary : t.colors.highlight, paddingLeft: 8, marginBottom: 4 }}>
           <Text variant="caption" numberOfLines={2} style={{ color: m.mine ? t.colors.onPrimary : t.colors.textMuted }}>
             {m.replyTo.author ? `${m.replyTo.author}: ` : ''}
             {m.replyTo.body}

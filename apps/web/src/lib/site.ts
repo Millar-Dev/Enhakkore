@@ -4,6 +4,7 @@ import {
   fillMessage,
   whatsappLink,
   type SiteSettings,
+  type ThemeState,
   type WhatsAppContext,
 } from '@enhakkore/shared';
 import { apiGet } from './api';
@@ -39,6 +40,8 @@ export interface Site {
   paymentMethods: PublicPaymentMethod[];
   /** Nia, the member assistant: switched on or off by the team. */
   nia?: { enabled: boolean; voice: boolean };
+  /** The colour themes people can choose now. Missing when the API could not be reached. */
+  themes?: ThemeState;
   /** False when the API could not be reached and defaults are being shown. */
   live: boolean;
 }

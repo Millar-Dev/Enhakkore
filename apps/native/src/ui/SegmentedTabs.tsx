@@ -147,7 +147,7 @@ export function SegmentedTabs<K extends string>({ label, items, selected, onSele
       style={[
         pill
           ? { position: 'absolute', left: 0, top: current.y, height: current.height, borderRadius: t.radius.pill, backgroundColor: t.colors.primary, overflow: 'hidden', pointerEvents: 'none' }
-          : { position: 'absolute', left: 0, top: current.y + current.height - BAR, height: BAR, borderRadius: BAR / 2, backgroundColor: t.colors.gold, pointerEvents: 'none' },
+          : { position: 'absolute', left: 0, top: current.y + current.height - BAR, height: BAR, borderRadius: BAR / 2, backgroundColor: t.colors.focus, pointerEvents: 'none' },
         slide,
       ]}
     >

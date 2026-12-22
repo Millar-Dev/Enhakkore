@@ -34,7 +34,7 @@ export function Hero({ image, title, shareUrl, save }: { image: string | null; t
         {circle('chevron-back', tr('common.back'), () => (router.canGoBack() ? router.back() : router.replace('/')))}
         <View style={{ flex: 1 }} />
         {save && status === 'signedIn'
-          ? circle(isSaved ? 'heart' : 'heart-outline', tr(isSaved ? 'happening.unsave' : 'happening.save'), () => toggle.mutate({ type: save.type, id: save.id }), isSaved ? '#e31c5f' : '#17212b')
+          ? circle(isSaved ? 'heart' : 'heart-outline', tr(isSaved ? 'happening.unsave' : 'happening.save'), () => toggle.mutate({ type: save.type, id: save.id }), isSaved ? t.onWhite : '#17212b')
           : null}
         {circle('share-outline', tr('xp.share'), () => void Share.share({ message: `${title}\n${shareUrl}`, url: shareUrl, title }))}
       </SafeAreaView>

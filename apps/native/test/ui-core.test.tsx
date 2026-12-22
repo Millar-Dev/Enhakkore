@@ -1,6 +1,6 @@
-/* The design system's core: icons, the pressable that gives under the finger, the one dark theme, the type scale. */
+/* The design system's core: icons, the pressable that gives under the finger, Midnight Horizon, the type scale. */
 import { brand, fonts, horizon, layout, motion as motionTokens, themes, type } from '@enhakkore/design-tokens';
-import { act, fireEvent, isHiddenFromAccessibility, render, renderHook, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import type { ReactNode } from 'react';
 import { AccessibilityInfo, Appearance, Platform, Text as RNText, useColorScheme } from 'react-native';
@@ -14,7 +14,8 @@ import * as motionModule from '../src/ui/motion';
 import { spring, timing } from '../src/ui/motion';
 import { PressableScale } from '../src/ui/PressableScale';
 import { Text } from '../src/ui/Text';
-import { buildTheme, ThemeProvider, useTheme } from '../src/ui/theme';
+import { buildTheme, useTheme } from '../src/ui/theme';
+import { render, renderHook } from './midnight';
 
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),
@@ -196,8 +197,8 @@ describe('PressableScale', () => {
   });
 });
 
-describe('one dark theme', () => {
-  test('dark even when the phone is set to light, with or without the old override', async () => {
+describe('Midnight Horizon, the theme with one mode', () => {
+  test('Midnight Horizon stays dark when the phone is set to light', async () => {
     jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     const seen: Array<{ scheme: string | null | undefined; name: string; background: string }> = [];
     function Probe() {
@@ -205,24 +206,13 @@ describe('one dark theme', () => {
       seen.push({ scheme: useColorScheme(), name: t.name, background: t.colors.background });
       return null;
     }
-    await render(
-      <ThemeProvider>
-        <Probe />
-      </ThemeProvider>,
-    );
-    await render(
-      <ThemeProvider override="light">
-        <Probe />
-      </ThemeProvider>,
-    );
     await render(<Probe />);
-    expect(seen.length).toBeGreaterThanOrEqual(3);
-    for (const s of seen) expect(s).toEqual({ scheme: 'light', name: 'dark', background: horizon.obsidian });
+    expect(seen).toEqual([{ scheme: 'light', name: 'dark', background: horizon.obsidian }]);
   });
 
-  test('buildTheme gives the same dark theme for any name', () => {
-    expect(buildTheme('light')).toEqual(buildTheme('dark'));
-    expect(buildTheme('light').colors).toBe(themes.dark);
+  test('buildTheme gives the same Midnight Horizon in light and dark, in the colours agreed for it', () => {
+    expect(buildTheme('midnight-horizon', 'light')).toBe(buildTheme('midnight-horizon', 'dark'));
+    expect(buildTheme('midnight-horizon').colors).toEqual(themes.dark);
     expect(themes.light).toBe(themes.dark);
   });
 });

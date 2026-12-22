@@ -23,6 +23,7 @@ import { builderAdminRouter } from './builderAdmin';
 import { moderationRouter } from './moderation';
 import { ageReviewRouter } from './ageReview';
 import { contentModerationRouter } from './contentModeration';
+import { themesAdminRouter } from './themes';
 export const controlCentreRouter = Router();
 
 controlCentreRouter.use(requireAuth, requireStaff);
@@ -41,6 +42,7 @@ controlCentreRouter.use(nearbyAdminRouter);
 controlCentreRouter.use(builderAdminRouter);
 controlCentreRouter.use(moderationRouter);
 controlCentreRouter.use(contentModerationRouter);
+controlCentreRouter.use(themesAdminRouter);
 controlCentreRouter.use(ageReviewRouter);
 controlCentreRouter.use(operationsRouter);
 controlCentreRouter.use(coreRouter);

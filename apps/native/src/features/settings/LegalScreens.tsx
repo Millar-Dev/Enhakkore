@@ -77,7 +77,7 @@ export function LegalDocScreen({ doc }: { doc: string }) {
         <>
           <Text variant="caption" tone="muted">{tr('legal.version', { version: LEGAL_VERSION, group: page.group })}</Text>
           {legal && legal.reviewed !== true ? (
-            <View style={{ borderRadius: 12, padding: t.space[3], gap: 4, backgroundColor: 'rgba(217,180,106,0.16)' }}>
+            <View style={{ borderRadius: 12, padding: t.space[3], gap: 4, backgroundColor: t.colors.goldSoft }}>
               <Text weight="bold">{tr('legal.draftTitle')}</Text>
               <Text variant="caption">{tr('legal.draftBody')}</Text>
               {wa ? <Button label={tr('legal.ask')} variant="ghost" onPress={() => void openLink(wa, router)} /> : null}

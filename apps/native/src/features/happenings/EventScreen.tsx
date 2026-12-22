@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -155,7 +155,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
               <Button label={tr('happening.manage')} full={false} onPress={() => router.push(`/account/hosting/event/${e.id}` as never)} testID="event-manage" />
             </View>
           ) : bar === 'registered' || bar === 'paymentPending' || bar === 'awaiting' ? (
-            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityHint={tr('listing.bar.detailsHint')} testID="event-bar-state" style={{ flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: bar === 'registered' ? (t.name === 'dark' ? t.colors.surfaceRaised : '#e6f4ec') : t.colors.accent }}>
+            <Pressable onPress={() => setSheet(true)} accessibilityRole="button" accessibilityHint={tr('listing.bar.detailsHint')} testID="event-bar-state" style={{ flex: 1, minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 999, backgroundColor: bar === 'registered' ? t.colors.successSurface : t.colors.accent }}>
               <Text weight="bold" style={{ color: bar === 'registered' ? t.colors.success : t.colors.highlightText }}>{tr(`listing.bar.${bar}`)}</Text>
             </Pressable>
           ) : bar === 'register' || bar === 'external' ? (
@@ -175,6 +175,7 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
         </View>
       </SafeAreaView>
       <EventRegisterSheet visible={sheet} slug={slug} title={e.title} tickets={tickets} existing={e.viewer?.registration ?? null} whatsapp={wa} onClose={() => setSheet(false)} onRegistered={(r) => void registered(r)} />
+      <StatusShade />
     </View>
   );
 }

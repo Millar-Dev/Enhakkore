@@ -7,7 +7,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sha
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { Badge } from './ExperiencesScreen';
 import { hoursOf, mediaOf, offersOf, socialsOf, usePlace, whereOf, youTubeThumb } from './data';
 import { usePullRefresh } from '@/ui/usePullRefresh';
@@ -146,7 +146,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>
             {visitedAt ? <Badge label={`★ ${tr('xp.visitedBy')}`} /> : null}
             {place.sponsored ? <Badge label={tr('xp.paid')} gold /> : null}
-            {place.infoSource === 'VERIFIED' ? <Badge label={`✓ ${tr('xp.verified')}`} /> : null}
+            {place.infoSource === 'VERIFIED' ? <Badge label={`✓ ${tr('xp.verified')}`} verified /> : null}
             {data.rating ? <Text variant="label" weight="bold">{`★ ${data.rating.average} · ${tr('xp.reviews', { count: data.rating.count })}`}</Text> : null}
           </View>
           {place.sponsored ? <Text variant="caption" tone="muted">{tr('xp.sponsoredNote')}</Text> : null}
@@ -155,7 +155,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
         {/* Tabs (sticky) */}
         <View style={{ flexDirection: 'row', backgroundColor: t.colors.background, borderBottomWidth: 1, borderBottomColor: t.colors.border, paddingHorizontal: t.space[2], marginTop: t.space[3] }} accessibilityRole="tablist">
           {TABS.map((key) => (
-            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} testID={`place-tab-${key}`} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: tab === key ? '#b8862b' : 'transparent' }}>
+            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} testID={`place-tab-${key}`} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: tab === key ? t.colors.focus : 'transparent' }}>
               <Text variant="label" weight="semibold" tone={tab === key ? 'default' : 'muted'} numberOfLines={1} adjustsFontSizeToFit>
                 {tr(`xp.tab.${key}`)}{key === 'media' && photos.length + videos.length ? ` ${photos.length + videos.length}` : ''}
               </Text>
@@ -299,6 +299,7 @@ export function PlaceScreen({ slug, initialTab }: { slug: string; initialTab?: s
         </View>
       </ScrollView>
       <ReviewSheet visible={reviewing} slug={slug} name={name} onClose={() => setReviewing(false)} />
+      <StatusShade />
     </View>
   );
 }

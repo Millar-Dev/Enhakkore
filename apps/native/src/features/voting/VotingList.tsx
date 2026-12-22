@@ -5,20 +5,15 @@ import { router } from 'expo-router';
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from 'react-native';
-import { Button, Card, Text, useTheme } from '@/ui';
+import { Button, Card, Text, useTheme, statusColours, type StatusTone } from '@/ui';
 import { Chips } from '../explore/Chips';
 import { FILTERS, sectionsFor, shortDate, useVotingList, type CampaignCard, type FilterKey, type Phase } from './data';
 
+const PHASE_TONE: Partial<Record<Phase, StatusTone>> = { OPEN: 'success', PAUSED: 'warning', UPCOMING: 'info' };
+
 export function usePhaseColors() {
   const t = useTheme();
-  return (phase: Phase) =>
-    phase === 'OPEN'
-      ? { bg: '#e8f8ee', fg: '#0b6b3a' }
-      : phase === 'PAUSED'
-        ? { bg: '#fff4dc', fg: '#8a5a00' }
-        : phase === 'UPCOMING'
-          ? { bg: '#eaf1ff', fg: '#1d4ed8' }
-          : { bg: t.colors.surfaceRaised, fg: t.colors.textMuted };
+  return (phase: Phase) => statusColours(t, PHASE_TONE[phase] ?? 'muted');
 }
 
 /**
@@ -78,7 +73,7 @@ function CampaignRow({ c }: { c: CampaignCard }) {
   const when = c.phase === 'UPCOMING' ? tr('voting.opens', { when: shortDate(c.opensAt) }) : c.phase === 'CLOSED' ? tr('voting.closed', { when: shortDate(c.closesAt) }) : tr('voting.closes', { when: shortDate(c.closesAt) });
   return (
     <Pressable onPress={() => router.push(`/voting/${c.slug}` as never)} accessibilityRole="link" accessibilityLabel={c.title} testID={`voting-card-${c.slug}`} style={({ pressed }) => ({ borderRadius: 20, overflow: 'hidden', backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.9 : 1 })}>
-      <View style={{ aspectRatio: 2.2, backgroundColor: '#1a2030', alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ aspectRatio: 2.2, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
         {c.coverImage ? <Image source={{ uri: sized(c.coverImage, 430) }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={150} recyclingKey={c.id} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 40 }}>🗳️</Text>}
         <View style={{ position: 'absolute', left: 10, top: 10, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.bg }}>
           <Text variant="caption" weight="bold" style={{ color: colors.fg }}>{tr(`voting.phase.${c.phase}`)}</Text>

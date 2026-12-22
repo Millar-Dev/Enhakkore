@@ -58,7 +58,7 @@ export function Text({ variant = 'body', tone = 'default', weight, center, tabul
     success: t.colors.success,
     warning: t.colors.warning,
     info: t.colors.info,
-    gold: t.colors.gold,
+    gold: t.colors.highlightText,
     inverse: t.colors.textInverse,
     onPrimary: t.colors.onPrimary,
     onHeader: t.colors.onHeader,

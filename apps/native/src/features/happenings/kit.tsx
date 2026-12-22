@@ -63,9 +63,9 @@ export function PillTabs<K extends string>({ items, selected, onSelect, label }:
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
             testID={`tab-${key}`}
-            style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: t.space[4], borderRadius: 999, backgroundColor: on ? t.colors.header : t.colors.surfaceRaised, borderWidth: 1, borderColor: on ? t.colors.header : t.colors.border }}
+            style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: t.space[4], borderRadius: 999, backgroundColor: on ? t.picked.fill : t.colors.surfaceRaised, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}
           >
-            <Text weight="bold" variant="label" style={{ color: on ? t.colors.gradientStart : t.colors.text }}>{text}</Text>
+            <Text weight="bold" variant="label" style={{ color: on ? t.picked.ink : t.colors.text }}>{text}</Text>
           </Pressable>
         );
       })}
@@ -137,9 +137,9 @@ export function Stepper({ value, min = 1, max, onChange, label }: { value: numbe
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={a11y}
-      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: disabled ? t.colors.surfaceRaised : t.colors.header, opacity: disabled ? 0.5 : 1 }}
+      style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: disabled ? t.colors.surfaceRaised : t.picked.fill, opacity: disabled ? 0.5 : 1 }}
     >
-      <Ionicons name={icon} size={20} color={disabled ? t.colors.textFaint : t.colors.gradientStart} />
+      <Ionicons name={icon} size={20} color={disabled ? t.colors.textFaint : t.picked.ink} />
     </Pressable>
   );
   return (
@@ -155,7 +155,7 @@ export function Stepper({ value, min = 1, max, onChange, label }: { value: numbe
 /** A soft note box (beige), for status lines and empty states. */
 export function Note({ children, tone = 'muted' }: { children: ReactNode; tone?: 'muted' | 'success' | 'danger' }) {
   const t = useTheme();
-  const bg = tone === 'success' ? (t.name === 'dark' ? t.colors.surfaceRaised : '#e6f4ec') : tone === 'danger' ? t.colors.dangerSurface : t.colors.surfaceRaised;
+  const bg = tone === 'success' ? t.colors.successSurface : tone === 'danger' ? t.colors.dangerSurface : t.colors.surfaceRaised;
   return (
     <View style={{ borderRadius: 16, padding: t.space[4], backgroundColor: bg }}>
       {typeof children === 'string' ? <Text tone={tone === 'muted' ? 'muted' : tone} accessibilityLiveRegion="polite">{children}</Text> : children}

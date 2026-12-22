@@ -3,7 +3,7 @@
  * adds its own group here as it is built, always matching an endpoint that
  * already exists on the server (the server stays the source of truth).
  */
-import type { AuthResponse, HeldPostReply, MyHeldPost, MyHeldPostsPage, NotificationDto, PublicUser } from '@enhakkore/shared';
+import type { AuthResponse, HeldPostReply, MyHeldPost, MyHeldPostsPage, NotificationDto, PublicUser, ThemeId, ThemeState } from '@enhakkore/shared';
 import { query, type ApiClient } from './client';
 
 export interface SessionResponse {
@@ -1290,6 +1290,14 @@ export function endpoints(client: ApiClient) {
   return {
     health: () => client.get<{ status: string; version: string }>('/health', { token: null }),
     appConfig: () => client.get<AppConfig>('/app/config', { token: null }),
+
+    /** Colour themes. Which ones can be chosen is set in the control centre, for the website and the app together. */
+    themes: {
+      available: () => client.get<ThemeState>('/public/themes', { token: null }),
+      /** The same, with this member's own choice (`mine`). */
+      mine: () => client.get<ThemeState>('/me/theme'),
+      choose: (theme: ThemeId) => client.put<ThemeState>('/me/theme', { theme }),
+    },
 
     auth: {
       /** `code` is the 6-digit authenticator code when the API answers `two_factor_required`. */

@@ -58,7 +58,7 @@ describe('the choice', () => {
     const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const f = path.join(dir, e.name); return e.isDirectory() ? files(f) : /\.tsx?$/.test(f) ? [f] : []; });
     const src = path.resolve(__dirname, '../src');
     const text = files(src).filter((f) => !f.endsWith('themeChoice.ts') && !f.endsWith(path.join('storage', 'store.ts'))).map((f) => fs.readFileSync(f, 'utf8')).join('\n');
-    expect(text).not.toMatch(/settings\.theme|themeKeys/);
+    expect(text).not.toMatch(/['"]settings\.theme['"]|themeKeys/);
     expect(text).not.toMatch(/getStore\(\)\.keys\(\)|clearAll\(\)/);
   });
 });
@@ -80,11 +80,11 @@ describe('the test app', () => {
     expect(app.android.blockedPermissions).toEqual(expect.arrayContaining(['android.permission.INTERNET', 'android.permission.CAMERA', 'android.permission.ACCESS_FINE_LOCATION']));
     expect(JSON.stringify(app)).not.toMatch(/onrender|theenhakkore|PlayUploadSigning/);
   });
-  it('the real app is unchanged: still dark, same package, and only "1" turns the test app on', () => {
+  it('the real app is unchanged: light or dark as chosen, same package, and only "1" turns the test app on', () => {
     for (const value of [undefined, '', '0']) {
       const env: Record<string, string> = value === undefined ? {} : { ENHAKKORE_TEST_APP: value };
       const c = load(env);
-      expect([c.name, c.android.package, c.scheme, c.userInterfaceStyle]).toEqual(['Enhakkore', 'com.enhakkore.app', 'enhakkore', 'dark']);
+      expect([c.name, c.android.package, c.scheme, c.userInterfaceStyle]).toEqual(['Enhakkore', 'com.enhakkore.app', 'enhakkore', 'automatic']);
       expect(c.android.intentFilters[0].autoVerify).toBe(true);
     }
   });

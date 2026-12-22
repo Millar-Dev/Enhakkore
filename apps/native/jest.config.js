@@ -14,6 +14,7 @@ module.exports = {
     '^@enhakkore/shared$': pkg('shared'),
     '^@enhakkore/api-client$': pkg('api-client'),
     '^@enhakkore/design-tokens$': pkg('design-tokens'),
+    '^@enhakkore/design-tokens/themes$': path.resolve(__dirname, '../../packages/design-tokens/src/themes.ts'),
     '^@enhakkore/design-tokens/redesign$': path.resolve(__dirname, '../../packages/design-tokens/src/redesign/index.ts'),
     // Lucide's package exports send Jest to ES modules (.mjs) that jest-expo does not compile;
     // each icon also ships a CommonJS build, which renders the same SVG.

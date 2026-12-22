@@ -50,7 +50,7 @@ export default async function TravelPage({ searchParams }: { searchParams: Promi
           ))}
         </nav>
       </AppHero>
-      <section className="band band-dark-b">
+      <section className="th-bar band band-dark-b">
         <div className="shell py-6 md:py-12">
           {list.length ? (
             <div className="grid gap-4 md:grid-cols-2 md:gap-6 xl:grid-cols-3">{list.map((trip) => <TripPackageCard key={trip.slug} trip={trip} />)}</div>

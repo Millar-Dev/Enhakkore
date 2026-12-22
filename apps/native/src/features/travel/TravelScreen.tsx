@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, HeaderPanel } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Segmented } from '../explore/Chips';
@@ -44,13 +44,13 @@ export function TravelScreen() {
   );
 
   const footer = (
-    <View style={{ marginTop: t.space[4], borderRadius: 22, padding: t.space[5], gap: t.space[3], backgroundColor: t.colors.header }}>
-      <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
+    <HeaderPanel style={{ marginTop: t.space[4], borderRadius: 22, padding: t.space[5], gap: t.space[3] }}>
+      <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
       <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('travel.privateTitle')}</Text>
       <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('travel.privateBody')}</Text>
       {privateWa ? <Button label={tr('travel.planOnWhatsApp')} onPress={() => void openLink(privateWa, router)} /> : null}
       <Button label={tr('travel.sendRequest')} variant="secondary" onPress={() => router.push('/private-trips' as never)} testID="private-trip-start" />
-    </View>
+    </HeaderPanel>
   );
 
   const list = trips.data?.items ?? [];

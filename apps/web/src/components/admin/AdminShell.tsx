@@ -140,7 +140,7 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
                 <p className="font-semibold text-[#0b0e16]">{user.name}</p>
                 <p className="text-[#5d6474]">{user.adminRoleName ?? 'Owner'}</p>
               </div>
-              <button onClick={() => { signOut(); router.replace('/signin'); }} className="ml-1 inline-flex min-h-10 items-center px-1 text-xs font-semibold text-[#5d6474] hover:text-[#8a6630]">Sign out</button>
+              <button onClick={() => { signOut(); router.replace('/signin'); }} className="ml-1 inline-flex min-h-10 items-center px-1 text-xs font-semibold text-danger hover:underline">Sign out</button>
             </div>
           </div>
         </header>

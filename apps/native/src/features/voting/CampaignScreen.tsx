@@ -89,7 +89,7 @@ export function CampaignScreen({ slug }: { slug: string }) {
         contentContainerStyle={{ paddingBottom: t.space[10] }}
         refreshControl={<RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} tintColor={t.colors.primary} />}
       >
-        <View style={{ aspectRatio: 16 / 9, backgroundColor: '#1a2030', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {c.coverImage ? <Image source={{ uri: c.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 64 }}>🗳️</Text>}
           <View style={{ position: 'absolute', top: t.space[2], left: t.space[3], right: t.space[3], flexDirection: 'row', justifyContent: 'space-between' }}>
             <View style={{ borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.9)' }}><BackButton /></View>
@@ -117,8 +117,8 @@ export function CampaignScreen({ slug }: { slug: string }) {
           </View>
 
           {viewer && c.phase === 'OPEN' ? (
-            <View testID="voting-viewer" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: viewer.eligible ? '#e8f8ee' : t.colors.dangerSurface }}>
-              <Text weight="semibold" style={{ color: viewer.eligible ? '#0b6b3a' : t.colors.danger }}>{say(viewerLine(c, viewer))}</Text>
+            <View testID="voting-viewer" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: viewer.eligible ? t.colors.successSurface : t.colors.dangerSurface }}>
+              <Text weight="semibold" style={{ color: viewer.eligible ? t.colors.success : t.colors.danger }}>{say(viewerLine(c, viewer))}</Text>
             </View>
           ) : null}
           {!signedIn && c.phase === 'OPEN' ? <Text tone="muted" weight="semibold">{tr('voting.signInToVote')}</Text> : null}
@@ -139,8 +139,8 @@ export function CampaignScreen({ slug }: { slug: string }) {
           </View>
 
           {label ? (
-            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: '#1a2030' }}>
-              <Text variant="caption" style={{ color: '#fff' }}>{say(label)}</Text>
+            <View testID="voting-results-label" style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.surfaceInverse }}>
+              <Text variant="caption" style={{ color: t.colors.background }}>{say(label)}</Text>
             </View>
           ) : null}
 
@@ -248,8 +248,8 @@ export function CampaignScreen({ slug }: { slug: string }) {
       <Sheet visible={!!done} title={tr('voting.doneShort')} onClose={() => setDone(null)} testID="voting-done" footer={<View style={{ flexDirection: 'row', gap: t.space[2] }}><View style={{ flex: 1 }}><Button label={tr('voting.shareCampaign')} variant="secondary" onPress={shareCampaign} /></View><View style={{ flex: 1 }}><Button label={tr('host.done')} onPress={() => setDone(null)} /></View></View>}>
         {done ? (
           <View style={{ alignItems: 'center', gap: t.space[2], paddingVertical: t.space[4] }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: '#e8f8ee' }}>
-              <Ionicons name="checkmark" size={34} color="#0b6b3a" />
+            <View style={{ width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.successSurface }}>
+              <Ionicons name="checkmark" size={34} color={t.colors.success} />
             </View>
             <Text variant="heading" style={{ textAlign: 'center' }}>{tr('voting.doneTitle')}</Text>
             <Text tone="muted" style={{ textAlign: 'center' }}>{`${done.name} · ${tr('voting.number', { number: done.number })} · ${shortDate(done.at)}`}</Text>

@@ -9,7 +9,7 @@ import { Linking, Pressable, View } from 'react-native';
 import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Text, TextField, useTheme } from '@/ui';
+import { Button, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
 import { lightTap } from '@/ui/motion';
 import { priceLabel } from './data';
 import { Note, Sheet, Stepper } from './kit';
@@ -47,6 +47,7 @@ export function EventRegisterSheet({
   onRegistered: (result: RegisterResult) => void;
 }) {
   const t = useTheme();
+  const dark = useDarkSide();
   const { t: tr } = useTranslation();
   const { user } = useSession();
   const available = useMemo(() => availableTickets(tickets), [tickets]);
@@ -112,14 +113,14 @@ export function EventRegisterSheet({
     const confirmed = !owes;
     return (
       <Sheet visible={visible} title={tr(confirmed ? 'listing.register.youAreIn' : result ? 'listing.register.held' : existing!.amountDue > 0 ? 'listing.register.paymentPending' : 'listing.register.awaiting')} subtitle={title} onClose={close} testID="event-register-done" footer={<Button label={tr('common.close')} variant="secondary" onPress={close} />}>
-        <View style={{ borderRadius: 22, padding: t.space[5], gap: t.space[2], backgroundColor: t.colors.header, alignItems: 'center' }}>
-          <Ionicons name={confirmed ? 'checkmark-circle' : 'time-outline'} size={44} color={t.colors.gradientStart} />
-          <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('listing.register.reference').toUpperCase()}</Text>
+        <HeaderPanel style={{ borderRadius: 22, padding: t.space[5], gap: t.space[2], alignItems: 'center' }}>
+          <Ionicons name={confirmed ? 'checkmark-circle' : 'time-outline'} size={44} color={confirmed ? dark.colors.success : t.colors.headerAccent} />
+          <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('listing.register.reference').toUpperCase()}</Text>
           <Pressable onPress={() => reference && void Clipboard.setStringAsync(reference).then(lightTap)} accessibilityRole="button" accessibilityHint={tr('listing.register.copy')}>
             <Text variant="title" weight="bold" selectable style={{ color: 'white', letterSpacing: 2 }}>{reference}</Text>
           </Pressable>
           <Text center style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('listing.register.showAtDoor')}</Text>
-        </View>
+        </HeaderPanel>
         {owes && amount && amount.amount > 0 ? (
           <>
             <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>

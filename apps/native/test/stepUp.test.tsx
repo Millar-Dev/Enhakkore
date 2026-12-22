@@ -34,6 +34,7 @@ jest.mock('@/core/api', () => ({
     auth: { reauth: (...a: unknown[]) => mockReauth(...a) },
   },
 }));
+jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ status: 'signedOut', user: null }) }));
 jest.mock('@/core/session/tokenStore', () => ({ tokenStore: { get: async () => 'session-token', set: jest.fn() } }));
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), back: jest.fn(), canGoBack: () => true, replace: jest.fn() } }));
 

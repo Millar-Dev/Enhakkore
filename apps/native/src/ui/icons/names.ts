@@ -87,6 +87,7 @@ export const ICON_NAMES = [
   'triangle-alert',
   'wifi-off',
   'sparkles',
+  'moon',
   'layout-grid',
   'dumbbell',
   'gamepad-2',

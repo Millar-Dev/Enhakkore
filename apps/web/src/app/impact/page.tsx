@@ -28,7 +28,7 @@ export default async function ImpactPage() {
         <SmartImage src={featured?.heroImage ?? '/impact/mkuranga/cover.webp'} alt="" fill priority sizes="100vw" className="object-cover object-[center_35%]" />
         <div className="absolute inset-0 bg-gradient-to-t from-[#07090f] via-[#07090f]/70 to-[#07090f]/25 md:bg-gradient-to-r md:from-[#07090f]/95 md:via-[#07090f]/60 md:to-transparent" />
         <div className="shell relative flex min-h-[min(32rem,76svh)] flex-col items-center justify-end py-7 text-center md:min-h-[30rem] md:items-start md:justify-center md:py-16 md:text-left">
-          <span className="rounded-2xl bg-white p-2 shadow-lg"><WscLogo src="/brand/refined/wsc-logo.png" height={52} /></span>
+          <span className="rounded-2xl th-paper bg-white p-2 shadow-lg"><WscLogo src="/brand/refined/wsc-logo.png" height={52} /></span>
           <p className="mt-2 text-sm font-semibold text-white/85">WSC · We Save Children — an Enhakkore Impact initiative</p>
           <h1 className="mt-3 max-w-xl font-display text-[clamp(1.7rem,6.5vw,3.4rem)] leading-[1.08]">Supporting children and communities to create brighter futures.</h1>
           <p className="mt-2 max-w-md text-[0.875rem] text-white/80 md:text-base">Recorded as it happened — real photographs, no invented figures.</p>

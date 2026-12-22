@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import { openLink } from '@/core/links';
 import { client } from '@/core/api';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, Card, Text, useTheme } from '@/ui';
+import { Button, Card, Text, useTheme, HeaderPanel } from '@/ui';
 import { Field, Input, Pill, Pills, Sheet } from '../host/parts';
 import { go, longWhen, matchKey, shortWhen, useCompetitions, useHubGames, useMatch, usePlayers, type GamingCard, type Mode } from './data';
 import { counted, localIso, matchStateKey, paths, scoreInput } from './logic';
@@ -65,7 +65,7 @@ export function MatchScreen({ id }: { id: string }) {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], marginTop: t.space[2] }}>
                   <Side s={m.home} guild={m.kind === 'GUILD'} />
                   <View style={{ borderRadius: 12, paddingHorizontal: 12, paddingVertical: 6, backgroundColor: 'rgba(0,0,0,0.3)' }}>
-                    <Text variant="title" style={{ color: t.colors.gradientStart }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
+                    <Text variant="title" style={{ color: t.colors.headerAccent }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
                   </View>
                   <Side s={m.away} guild={m.kind === 'GUILD'} />
                 </View>
@@ -329,7 +329,7 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
   const t = useTheme();
   const { t: tr } = useTranslation();
   return (
-    <View style={{ backgroundColor: t.colors.header, borderRadius: 24, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} accessibilityLabel={tr('gaming.card.a11y', { game: card.game.name, name: card.owner?.name ?? '' })}>
+    <HeaderPanel style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3], borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' }} accessibilityLabel={tr('gaming.card.a11y', { game: card.game.name, name: card.owner?.name ?? '' })}>
       <Kicker>{card.game.name}</Kicker>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>
         <Avatar uri={card.photoUrl} name={card.gameUsername} size={72} />
@@ -345,7 +345,7 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
             <>
               <Avatar uri={card.guild.logoUrl} name={card.guild.name} size={32} />
               <View style={{ flex: 1 }}>
-                <Text weight="bold" style={{ color: t.colors.gradientStart }} onPress={() => go(paths.group(card.guild!.slug))}>{card.guild.name}</Text>
+                <Text weight="bold" style={{ color: t.colors.headerAccent }} onPress={() => go(paths.group(card.guild!.slug))}>{card.guild.name}</Text>
                 <HeroText variant="caption" muted>{card.guild.roleLabel}</HeroText>
               </View>
               {card.guild.role === 'OWNER' ? <Text>👑</Text> : null}
@@ -369,7 +369,7 @@ export function GamingCardView({ card, footer }: { card: GamingCard; footer?: Re
       <HeroText variant="caption" muted>{tr('gaming.card.record', { w: card.record.wins, d: card.record.draws, l: card.record.losses })}</HeroText>
       {card.screenshotUrl ? <Badge label={tr('gaming.card.hasShot')} /> : null}
       {footer}
-    </View>
+    </HeaderPanel>
   );
 }
 

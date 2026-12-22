@@ -7,8 +7,8 @@ import { Icon } from './base';
 import { lessMotion } from './spring';
 
 /*
- * The theme choice on this device. Only redesigned pages may use it: a page that
- * is still drawn for one theme must never get data-theme.
+ * Light, dark or system on this device, for the private test pages. The live
+ * pages use lib/theme.ts, which keeps the same choice under the same key.
  */
 
 const listeners = new Set<() => void>();
@@ -39,7 +39,7 @@ export function chooseTheme(choice: ThemeChoice) {
 /** The choice, or null until the browser has said (the server cannot know it). */
 export const useThemeChoice = () => useSyncExternalStore<ThemeChoice | null>((tell) => { listeners.add(tell); return () => listeners.delete(tell); }, saved, () => null);
 
-/** Put on every redesigned page: keeps it in the chosen theme, also when another tab changes it. */
+/** Keeps the test page in the chosen theme, also when another tab changes it. */
 export function useChosenTheme() {
   useEffect(() => {
     const again = () => show(saved());
@@ -50,7 +50,6 @@ export function useChosenTheme() {
     return () => {
       removeEventListener('storage', other);
       removeEventListener('pageshow', again);
-      delete document.documentElement.dataset.theme;
     };
   }, []);
 }
@@ -66,8 +65,8 @@ function Mini({ theme }: { theme: RedesignTheme }) {
 }
 
 /**
- * Light, Dark and System as three small screens. NOT SHOWN TO MEMBERS YET: it
- * goes into Profile, Settings when the real pages support both themes.
+ * Light, Dark and System as three small screens. Members choose in Account →
+ * Settings → Appearance (components/account/Appearance.tsx).
  */
 export function ThemePicker({ label, words }: { label: string; words: Record<ThemeChoice, string> }) {
   const name = useId();

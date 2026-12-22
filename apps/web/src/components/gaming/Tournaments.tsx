@@ -91,7 +91,7 @@ export function TournamentDiscover() {
                   <span className="mt-1 text-lg font-bold leading-snug text-ink">{t.title}</span>
                   <span className="mt-1 text-sm text-ink-muted">
                     by {t.organiserName}
-                    {t.verifiedOrganiser ? <span className="ml-1 rounded bg-acacia-50 px-1.5 text-[0.6875rem] font-bold text-acacia-700">✓ Verified organiser</span> : null}
+                    {t.verifiedOrganiser ? <span className="ml-1 rounded bg-safari-50 px-1.5 text-[0.6875rem] font-bold text-safari-700">✓ Verified organiser</span> : null}
                   </span>
                   <span className="mt-auto pt-3 text-sm text-ink-soft">
                     {t.startsAt ? new Date(t.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' }) : 'Date to be announced'}

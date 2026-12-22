@@ -5,7 +5,7 @@ import { PressableScale } from './PressableScale';
 import { Text } from './Text';
 import { useTheme, type Theme } from './theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'dangerOutline';
 export type ButtonSize = 'lg' | 'md' | 'sm';
 export type ButtonShape = 'rounded' | 'pill';
 
@@ -13,7 +13,8 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   label: string;
   /**
    * 'primary' (default): gold, the screen's main action. 'secondary': slate with an outline.
-   * 'outline': a gold outline with gold words ("Get involved"). 'ghost': words only. 'danger': red, for removing things.
+   * 'outline': a gold outline with gold words ("Get involved"). 'ghost': words only. 'danger': red, for
+   * deleting and signing out. 'dangerOutline': the same, quieter, where it repeats in a list.
    */
   variant?: ButtonVariant;
   /** Height: lg 52, md 48 (default), sm 40. A small button's touch area still reaches 48. */
@@ -57,11 +58,13 @@ export function buttonLook(t: Theme, variant: ButtonVariant, state: { pressed?: 
     case 'secondary':
       return { fill: c.surfaceRaised, ink: c.text, border: c.borderControl, borderWidth: 1 };
     case 'outline':
-      return { fill: pressed ? c.goldSoft : 'transparent', ink: c.gold, border: c.gold, borderWidth: OUTLINE_WIDTH };
+      return { fill: pressed ? c.goldSoft : 'transparent', ink: c.highlightText, border: c.highlightText, borderWidth: OUTLINE_WIDTH };
     case 'ghost':
       return { fill: 'transparent', ink: c.text, border: 'transparent', borderWidth: 1 };
     case 'danger':
       return { fill: c.danger, ink: c.onStatus, border: c.danger, borderWidth: 1 };
+    case 'dangerOutline':
+      return { fill: pressed ? c.dangerSurface : 'transparent', ink: c.danger, border: c.danger, borderWidth: 1 };
   }
 }
 
@@ -117,7 +120,7 @@ export function Button({
       accessibilityLabel={label}
       accessibilityState={{ ...accessibilityState, disabled: inactive, busy: !!loading }}
       disabled={inactive}
-      haptic={variant === 'primary' || variant === 'danger' ? 'light' : false}
+      haptic={variant === 'primary' || variant === 'danger' || variant === 'dangerOutline' ? 'light' : false}
       hitSlop={box.height < t.touchTarget ? (t.touchTarget - box.height) / 2 : undefined}
       onPressIn={(e: GestureResponderEvent) => {
         setPressed(true);

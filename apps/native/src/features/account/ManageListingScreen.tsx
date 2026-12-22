@@ -60,8 +60,8 @@ function Hero({ image, title, status, line, icon }: { image: string | null | und
   const label = useStatus();
   const uri = absolute(image ?? null);
   return (
-    <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.surfaceInverse, minHeight: 150, justifyContent: 'flex-end' }}>
-      {uri ? <Image source={{ uri: sized(uri, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : <Ionicons name={icon} size={64} color={t.colors.highlight} style={{ position: 'absolute', right: 20, top: 20, opacity: 0.35 }} />}
+    <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.header, minHeight: 150, justifyContent: 'flex-end' }}>
+      {uri ? <Image source={{ uri: sized(uri, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : <Ionicons name={icon} size={64} color={t.colors.headerAccent} style={{ position: 'absolute', right: 20, top: 20, opacity: 0.35 }} />}
       <View style={{ padding: t.space[4], gap: 6, backgroundColor: 'rgba(7,9,15,0.6)' }}>
         <StatusPill label={label(status)} tone={statusTone(status)} />
         <Text variant="heading" style={{ color: '#fff' }} numberOfLines={2}>

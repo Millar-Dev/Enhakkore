@@ -1031,6 +1031,27 @@ Your powers are the same either way. Only the owner account sees or changes this
 
 **Category pages.** In Sports, Entertainment, Arts, Learning and Events, every category (for example Anime & Manga) now opens its own page with its communities, groups and activities.
 
+## 72. Theme Management: which looks people can choose
+
+Control centre → **People & settings → Theme Management**.
+
+- Every theme that is built into Enhakkore is listed with a small picture of it:
+  **Monochrome**, **Raspberry Pink**, **Midnight Horizon** (navy blue) and
+  **Champagne Night**. A theme added later by a developer appears here by itself.
+- **ON**: people can choose it, on the website and in the app.
+- **OFF**: it disappears from both. Everyone who was using it moves to Monochrome.
+  Nothing else on their account changes. Turning it on again does not move them back.
+- **Monochrome** is the default. It is always on, so there is always a theme to use.
+- One switch covers the website and the app. An open website page or app
+  notices the change when the person comes back to it.
+- A message confirms each change. If something goes wrong, the switch goes back
+  and the message says why.
+- Who can change it: roles with permission to edit settings. Roles that may only
+  view settings see the page with the switches locked. Each change is in the audit log.
+
+Members choose their theme, and Light, Dark or System, under **My account → Settings → Appearance**.
+Red (delete, sign out) and green (verified) stay the same meaning in every theme.
+
 ## 33. Troubleshooting
 
 | Problem | What to do |

@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { resolveImage } from '@/core/images';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { extraDescription, tripLength, leadPrice, money, stageLabel, tripDates, tripWhatsApp, upcomingDepartures, useSite, useTrip } from './data';
@@ -80,7 +80,7 @@ export function TripScreen({ slug }: { slug: string }) {
 
   const heading = (text: string) => <Text variant="heading" weight="bold">{text}</Text>;
   const box = (children: ReactNode, tone: 'plain' | 'cream' | 'warn' = 'plain') => (
-    <View style={{ borderRadius: 14, padding: t.space[4], gap: t.space[2], borderWidth: tone === 'plain' ? 1 : 0, borderColor: t.colors.border, backgroundColor: tone === 'cream' ? t.colors.surfaceRaised : tone === 'warn' ? 'rgba(217,180,106,0.16)' : 'transparent' }}>{children}</View>
+    <View style={{ borderRadius: 14, padding: t.space[4], gap: t.space[2], borderWidth: tone === 'plain' ? 1 : 0, borderColor: t.colors.border, backgroundColor: tone === 'cream' ? t.colors.surfaceRaised : tone === 'warn' ? t.colors.goldSoft : 'transparent' }}>{children}</View>
   );
 
   return (
@@ -137,7 +137,7 @@ export function TripScreen({ slug }: { slug: string }) {
         {/* Tabs (sticky) */}
         <View style={{ flexDirection: 'row', backgroundColor: t.colors.background, borderBottomWidth: 1, borderBottomColor: t.colors.border, paddingHorizontal: t.space[2], marginTop: t.space[3] }} accessibilityRole="tablist">
           {TABS.map((key) => (
-            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} testID={`trip-tab-${key}`} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: tab === key ? '#b8862b' : 'transparent' }}>
+            <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} testID={`trip-tab-${key}`} style={{ flex: 1, alignItems: 'center', paddingVertical: t.space[3], borderBottomWidth: 2, borderBottomColor: tab === key ? t.colors.focus : 'transparent' }}>
               <Text variant="label" weight="semibold" tone={tab === key ? 'default' : 'muted'} numberOfLines={1} adjustsFontSizeToFit>{tr(`travel.tab.${key}`)}</Text>
             </Pressable>
           ))}
@@ -200,7 +200,7 @@ export function TripScreen({ slug }: { slug: string }) {
 
           {tab === 'package' ? (
             <>
-              {trip.includes.length ? box(<>{heading(tr('travel.included'))}{trip.includes.map((line) => <Text key={line}><Text style={{ color: '#2e9d5b' }}>✓ </Text>{line}</Text>)}</>, 'cream') : null}
+              {trip.includes.length ? box(<>{heading(tr('travel.included'))}{trip.includes.map((line) => <Text key={line}><Text style={{ color: t.colors.success }}>✓ </Text>{line}</Text>)}</>, 'cream') : null}
               {box(
                 <>
                   {heading(tr('travel.notIncluded'))}
@@ -269,6 +269,7 @@ export function TripScreen({ slug }: { slug: string }) {
           </View>
         ) : null}
       </SafeAreaView>
+      <StatusShade />
     </View>
   );
 }

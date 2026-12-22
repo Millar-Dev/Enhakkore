@@ -1,6 +1,6 @@
 /* The content components: avatars, badges, status pills, photos that never leave a blank hole, the heart and the media card. */
 import { category as categoryTokens, layout, motion as motionTokens, soft, themes, type } from '@enhakkore/design-tokens';
-import { act, fireEvent, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { getAnimatedStyle } from 'react-native-reanimated';
 import { sized } from '@/core/images';
@@ -14,7 +14,7 @@ import { ImageWithFallback } from '../src/ui/ImageWithFallback';
 import { CATEGORY_ICON, MediaCard, MediaMeta } from '../src/ui/MediaCard';
 import * as motionModule from '../src/ui/motion';
 import { STATUS_TONE, StatusPill, type PillStatus } from '../src/ui/StatusPill';
-import { buildTheme } from '../src/ui/theme';
+import { midnight, render } from './midnight';
 
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),
@@ -25,7 +25,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 const c = themes.dark;
-const theme = buildTheme();
+const theme = midnight;
 const hidden = { includeHiddenElements: true } as const;
 
 beforeEach(() => jest.clearAllMocks());

@@ -80,7 +80,7 @@ export function Picker({ value, options, onChange, placeholder = 'Choose', empty
         <div ref={panel} data-keyboard-managed style={pinned ?? undefined} className="absolute left-0 right-0 top-full z-40 mt-1.5 flex max-h-80 min-w-[14rem] flex-col rounded-2xl bg-white p-1.5 text-ink shadow-[0_12px_32px_rgba(17,21,33,0.18)] ring-1 ring-black/5">
           {searchable && (
             <label className="mb-1 flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#f7f4ee] px-3">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5d6474" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--t-muted, #5d6474)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input autoFocus={!touchScreen()} type="search" enterKeyHint="search" value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} placeholder="Search…" aria-label="Search the list" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
             </label>
           )}

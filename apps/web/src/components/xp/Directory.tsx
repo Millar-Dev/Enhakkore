@@ -48,7 +48,7 @@ export function FilterDropdown({ label, value, options, onChange, placeholder, w
       {open && (
         <div ref={panel} data-keyboard-managed style={pinned ?? undefined} role="dialog" aria-label={label} className={`fixed left-3 right-3 z-50 mt-2 flex max-h-[min(26rem,70vh)] flex-col rounded-2xl bg-white p-2 text-[#0b0e16] shadow-[0_12px_36px_rgba(0,0,0,0.22)] ring-1 ring-black/5 sm:absolute sm:left-0 sm:right-auto ${wide ? 'sm:w-80' : 'sm:w-72'}`}>
           <label className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#f7f4ee] px-3">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5d6474" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--t-muted, #5d6474)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input autoFocus={!touchScreen()} type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
           </label>
           <ul role="listbox" className="mt-1 min-h-0 flex-1 overflow-y-auto overscroll-contain py-1">
@@ -131,7 +131,7 @@ function SearchBox({ value, onSubmit, placeholder }: { value: string; onSubmit: 
   useEffect(() => setText(value), [value]);
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); onSubmit(text.trim()); }} className="flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
       <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       {text && <button type="button" aria-label="Clear search" onClick={() => { setText(''); onSubmit(''); }} className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]">✕</button>}
     </form>
@@ -158,7 +158,7 @@ function CommunityGridItem({ c }: { c: CommunityItem }) {
           <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2.5 py-1 text-[0.72rem] font-bold text-white backdrop-blur">👥 {c.members.toLocaleString()}</span>
           <span className="absolute right-1 top-1"><WishHeart itemType="COMMUNITY" itemId={c.id} image={c.image} size={24} /></span>
         </div>
-        <p className="mt-2 flex items-center gap-1 text-[0.95rem] font-bold leading-tight text-[#0b0e16]"><span className="truncate">{c.name}</span>{c.official && <span aria-label="Verified by Enhakkore" title="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.6rem] text-[#0b0d14]">✓</span>}</p>
+        <p className="mt-2 flex items-center gap-1 text-[0.95rem] font-bold leading-tight text-[#0b0e16]"><span className="truncate">{c.name}</span>{c.official && <span aria-label="Verified by Enhakkore" title="Run by Enhakkore" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#217a4d] text-[0.6rem] text-white">✓</span>}</p>
         {(c.parent || c.region || c.country) && <p className="mt-0.5 truncate text-[0.75rem] font-semibold text-[#8a6630]">{[c.parent, c.region ?? c.country].filter(Boolean).join(' · ')}</p>}
         {c.summary && <p className="mt-0.5 line-clamp-2 text-[0.8125rem] leading-snug text-[#5d6474]">{c.summary}</p>}
       </Link>

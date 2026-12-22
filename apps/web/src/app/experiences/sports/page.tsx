@@ -33,7 +33,7 @@ export default async function SportsPage({ searchParams }: { searchParams: Promi
         <p className="text-[0.95rem] text-[#232838]">Stay active, join communities, find teams and take part in exciting activities.</p>
         <form action="/experiences/sports" role="search" className="mt-3 flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
           {params.sport && <input type="hidden" name="sport" value={params.sport} />}
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input name="q" type="search" defaultValue={params.q ?? ''} placeholder="Search sports, activities and communities" aria-label="Search sports, activities and communities" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
         </form>
 

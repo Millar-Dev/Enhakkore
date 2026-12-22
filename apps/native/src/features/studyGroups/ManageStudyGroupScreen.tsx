@@ -292,9 +292,9 @@ function PlanSessionSheet({ visible, slug, onClose, onPlanned }: { visible: bool
         {days.map((d, i) => {
           const on = i === day;
           return (
-            <Pressable key={d.toISOString()} onPress={() => setDay(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 60, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.colors.header : t.colors.surface, borderWidth: 1, borderColor: on ? t.colors.header : t.colors.border }}>
-              <Text variant="caption" weight="bold" style={{ color: on ? t.colors.gradientStart : t.colors.textMuted }}>{i === 0 ? tr('listing.plan.today') : d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
-              <Text variant="heading" weight="bold" style={{ color: on ? 'white' : t.colors.text }}>{d.getDate()}</Text>
+            <Pressable key={d.toISOString()} onPress={() => setDay(i)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 60, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
+              <Text variant="caption" weight="bold" style={{ color: on ? t.picked.ink : t.colors.textMuted }}>{i === 0 ? tr('listing.plan.today') : d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
+              <Text variant="heading" weight="bold" style={{ color: on ? t.picked.strong : t.colors.text }}>{d.getDate()}</Text>
             </Pressable>
           );
         })}

@@ -38,7 +38,7 @@ export function DonateScreen({ projectSlug }: { projectSlug?: string }) {
       {project ? <Text weight="semibold">{tr('donate.givingTo', { title: project.title })}</Text> : null}
 
       {settings && !settings.impact?.donationAccountConfirmed ? (
-        <View style={{ borderRadius: 14, padding: t.space[4], gap: 4, backgroundColor: 'rgba(217,180,106,0.16)' }}>
+        <View style={{ borderRadius: 14, padding: t.space[4], gap: 4, backgroundColor: t.colors.goldSoft }}>
           <Text weight="bold">{tr('donate.beforeTitle')}</Text>
           <Text>{tr('donate.beforeBody')}</Text>
           {askWa ? <Button label={tr('donate.askFirst')} variant="secondary" onPress={() => void openLink(askWa, router)} /> : null}

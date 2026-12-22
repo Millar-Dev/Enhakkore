@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Button } from './Button';
 import { PressableScale } from './PressableScale';
 import { Sheet } from './Sheet';
+import { Switch } from './Switch';
 import { Text } from './Text';
 import { useTheme } from './theme';
 
@@ -112,7 +113,7 @@ export function ReportSheet({
                   paddingVertical: t.space[2],
                   borderRadius: t.radius.field,
                   borderWidth: 1,
-                  borderColor: on ? t.colors.gold : t.colors.border,
+                  borderColor: on ? t.colors.focus : t.colors.border,
                   backgroundColor: on ? t.colors.goldSoft : t.colors.surface,
                 }}
               >
@@ -122,12 +123,12 @@ export function ReportSheet({
                     height: RADIO,
                     borderRadius: RADIO / 2,
                     borderWidth: 2,
-                    borderColor: on ? t.colors.gold : t.colors.borderControl,
+                    borderColor: on ? t.colors.focus : t.colors.borderControl,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  {on ? <View style={{ width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: t.colors.gold }} /> : null}
+                  {on ? <View style={{ width: RADIO_DOT, height: RADIO_DOT, borderRadius: RADIO_DOT / 2, backgroundColor: t.colors.focus }} /> : null}
                 </View>
                 <Text style={{ flex: 1 }}>{r.label}</Text>
               </PressableScale>
@@ -142,9 +143,6 @@ export function ReportSheet({
               onValueChange={setAlsoBlock}
               accessibilityLabel={tr('report.alsoBlock', { name: blockName })}
               testID="report-also-block"
-              trackColor={{ false: t.colors.borderControl, true: t.colors.gold }}
-              thumbColor={t.colors.text}
-              ios_backgroundColor={t.colors.borderControl}
             />
           </View>
         ) : null}

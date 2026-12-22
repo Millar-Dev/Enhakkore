@@ -12,7 +12,7 @@ import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -209,7 +209,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
           ) : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: t.space[2] }}>
             <Text variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>{c.name}</Text>
-            {c.official ? <Badge label={`✓ ${tr('community.verified')}`} /> : null}
+            {c.official ? <Badge label={`✓ ${tr('community.verified')}`} verified /> : null}
           </View>
           {c.summary ? <Text tone="muted">{c.summary}</Text> : null}
           <Text tone="muted">{meta.join('   ')}</Text>
@@ -314,6 +314,7 @@ export function CommunityScreen({ slug, invite }: { slug: string; invite?: strin
         </View>
       </ScrollView>
       <PrivateJoinSheet visible={privateJoin && !v?.isMember} slug={c.slug} name={c.name} initialInvite={invite} onClose={() => setPrivateJoin(false)} onJoined={(r) => void privateJoined(r)} />
+      <StatusShade />
     </View>
   );
 }
@@ -357,7 +358,7 @@ function GroupRow({ g, joining, onJoin, onOpen }: { g: Group; joining: boolean; 
           {logo ? <Image source={{ uri: sized(logo, 52) }} style={{ width: 52, height: 52 }} contentFit="cover" /> : <Ionicons name="people-outline" size={24} color={t.colors.textMuted} />}
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text weight="bold" numberOfLines={1}>{g.official ? `${g.name} ✓` : g.name}</Text>
+          <Text weight="bold" numberOfLines={1}>{g.name}{g.official ? <Text style={{ color: t.colors.success }}> ✓</Text> : null}</Text>
           {g.summary ? <Text variant="caption" tone="muted" numberOfLines={1}>{g.summary}</Text> : null}
           {g.institution ? <Text variant="caption" numberOfLines={1}>{`🎓 ${g.institution}`}</Text> : null}
           <Text variant="caption">{`👥 ${tr('community.members', { count: g.members })} · ${tr(`community.access.${accessKey(g.accessType)}`)}`}</Text>

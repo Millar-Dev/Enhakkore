@@ -78,7 +78,7 @@ export default function AssistantPage() {
             {(['BETHANY', 'ARIEL'] as const).map((value) => (
               <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={`rounded-xl border p-3 text-left ${mode === value ? 'border-clay-400 bg-clay-400 text-acacia-700' : 'border-line bg-white text-ink'}`}>
                 <span className="block font-bold">{value === 'BETHANY' ? 'Bethany' : 'Ariel'}</span>
-                <span className="text-xs opacity-80">{value === 'BETHANY' ? 'Working mode' : 'Reporting mode'}</span>
+                <span className="text-xs">{value === 'BETHANY' ? 'Working mode' : 'Reporting mode'}</span>
               </button>
             ))}
           </div>

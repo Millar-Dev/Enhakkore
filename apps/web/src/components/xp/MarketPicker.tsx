@@ -50,7 +50,7 @@ export function MarketPicker({ home, away, value, onChange, testid }: { home: st
   const lined = needsLine(value.market, value.pick);
   const lines = spec.lines ?? [];
   const typedLine = lines.map(String).includes(value.line) ? '' : value.line;
-  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-2 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-white text-[#0b0e16] ring-[#e9e4da]'}`;
+  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-2 text-[0.8rem] font-bold ring-1 transition ${on ? 'bg-pitch-deep text-white ring-pitch-deep' : 'bg-white text-[#0b0e16] ring-[#e9e4da]'}`;
   return (
     <div data-testid={testid}>
       <p className="mb-1 text-[0.68rem] font-bold uppercase tracking-wide text-[#5d6474]">Market</p>
@@ -69,7 +69,7 @@ export function MarketPicker({ home, away, value, onChange, testid }: { home: st
             {choices.map((c) => {
               const on = value.pick === c.pick;
               return (
-                <button key={c.pick} type="button" aria-pressed={on} data-testid={`op-${c.pick}`} onClick={() => set({ pick: c.pick })} className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl px-1 ring-1 transition ${on ? 'bg-[#1a6340] text-white ring-[#1a6340]' : 'bg-[#f7f4ee] text-[#111] ring-transparent'}`}>
+                <button key={c.pick} type="button" aria-pressed={on} data-testid={`op-${c.pick}`} onClick={() => set({ pick: c.pick })} className={`flex min-h-[3.25rem] flex-col items-center justify-center rounded-xl px-1 ring-1 transition ${on ? 'bg-pitch-deep text-white ring-pitch-deep' : 'bg-[#f7f4ee] text-[#111] ring-transparent'}`}>
                   <span className="text-[0.95rem] font-extrabold leading-none">{c.code}{value.market === 'HANDICAP' && value.line ? ` (${signed(Number(value.line))})` : ''}{lined && value.market !== 'HANDICAP' && value.line ? ` ${value.line}` : ''}</span>
                   <span className={`mt-1 max-w-full truncate text-[0.66rem] ${on ? 'text-white/80' : 'text-[#5d6474]'}`}>{c.hint}</span>
                 </button>

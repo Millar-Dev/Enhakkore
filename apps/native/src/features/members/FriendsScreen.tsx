@@ -83,7 +83,7 @@ export function FriendsScreen() {
               <Text weight={on ? 'bold' : 'regular'} tone={on ? 'default' : 'muted'}>{tr(`friends.tab.${key}`)}</Text>
               {key === 'requests' && requests > 0 ? (
                 <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text variant="caption" weight="bold" style={{ color: '#fff' }}>{requests}</Text>
+                  <Text variant="caption" weight="bold" style={{ color: t.colors.onPrimary }}>{requests}</Text>
                 </View>
               ) : n !== null && key !== 'requests' ? (
                 <Text variant="caption" tone="faint">{n}</Text>

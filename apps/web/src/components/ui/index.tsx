@@ -397,7 +397,7 @@ export function RatingLine({
 export function VerifiedBadge({ isDemo, className }: { isDemo?: boolean; className?: string }) {
   return (
     <span
-      className={cx('inline-flex items-center gap-1.5 text-[0.75rem] font-semibold text-acacia-700', className)}
+      className={cx('inline-flex items-center gap-1.5 text-[0.75rem] font-semibold', isDemo ? 'text-acacia-700' : 'text-safari-700', className)}
       title={
         isDemo
           ? 'Demonstration operator. No real verification was performed on this account.'

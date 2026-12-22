@@ -108,7 +108,7 @@ export default function AccountHome() {
         <>
         {/* Phones: navy profile card, then the menu in rounded white cards. */}
         <div className="-mx-5 -mt-5 bg-cream pb-6 md:hidden" data-testid="account-phone">
-          <div className="relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(17,21,33,0.9)]">
+          <div className="th-bar relative overflow-hidden rounded-b-[2rem] bg-gradient-to-br from-acacia-600 via-acacia-700 to-acacia-900 px-5 pb-7 pt-4 text-white shadow-[0_18px_40px_-22px_rgba(17,21,33,0.9)]">
             <span className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-clay-400/20 blur-2xl" aria-hidden />
             <span className="absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-acacia-500/50 blur-2xl" aria-hidden />
             <div className="relative flex items-center gap-4">

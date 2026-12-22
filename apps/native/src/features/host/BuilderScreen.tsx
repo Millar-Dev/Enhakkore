@@ -358,7 +358,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 120 }}>
           {/* Cover */}
-          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.surfaceInverse, alignItems: 'center', justifyContent: 'center' }}>
+          <Pressable onPress={() => void pickCover()} accessibilityRole="button" accessibilityLabel={f.coverImage ? tr('host.changeCover') : tr('host.addCover')} testID="host-cover" style={{ marginHorizontal: t.space[4], aspectRatio: 16 / 9, borderRadius: 24, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
             {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" transition={200} accessibilityIgnoresInvertColors /> : null}
             {upload?.target === 'cover' ? (
               <View style={{ alignItems: 'center', gap: 6 }}>
@@ -472,7 +472,7 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
 
       {toast ? (
         <View pointerEvents="none" style={{ position: 'absolute', left: t.space[4], right: t.space[4], bottom: 104, padding: t.space[3], borderRadius: 16, backgroundColor: toast.bad ? t.colors.danger : t.colors.surfaceInverse }} testID="host-toast">
-          <Text weight="semibold" style={{ color: '#fff' }} accessibilityLiveRegion="polite">{toast.text}</Text>
+          <Text weight="semibold" style={{ color: toast.bad ? t.colors.onStatus : t.colors.background }} accessibilityLiveRegion="polite">{toast.text}</Text>
         </View>
       ) : null}
 
@@ -555,7 +555,7 @@ function PreviewSheet({ visible, f, option, where, whenIso, zone, sessions, host
       footer={<Button label={busy ? tr('host.preview.publishing') : review ? tr('host.preview.submit') : tr('host.preview.publish')} loading={busy} onPress={onPublish} testID="host-publish" />}
     >
       <View style={{ borderRadius: 22, overflow: 'hidden', borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface }}>
-        <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.surfaceInverse, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ aspectRatio: 16 / 9, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {f.coverImage ? <Image source={{ uri: f.coverImage }} style={{ position: 'absolute', inset: 0 }} contentFit="cover" accessibilityIgnoresInvertColors /> : <Text style={{ fontSize: 44 }}>{option.icon}</Text>}
         </View>
         <View style={{ padding: t.space[4], gap: t.space[2] }}>
@@ -606,7 +606,7 @@ function DoneView({ result, title }: { result: Published; title: string }) {
     <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="host-done">
       <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: t.space[6], gap: t.space[4] }}>
         <View style={{ alignSelf: 'center', width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: live ? t.colors.success : t.colors.surfaceRaised }}>
-          <Ionicons name={live ? 'checkmark' : 'hourglass-outline'} size={40} color={live ? '#fff' : t.colors.text} />
+          <Ionicons name={live ? 'checkmark' : 'hourglass-outline'} size={40} color={live ? t.colors.onStatus : t.colors.text} />
         </View>
         <Text variant="title" center>{live ? (result.visibility === 'PRIVATE' ? tr('host.finish.private') : tr('host.finish.live')) : tr('host.finish.review')}</Text>
         <Text center weight="semibold">{title}</Text>

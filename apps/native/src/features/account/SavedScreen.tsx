@@ -114,8 +114,8 @@ export function SavedScreen() {
                     testID={`wishlist-${tile.id || 'all'}`}
                     style={{ width: 112 }}
                   >
-                    <View style={{ width: 112, height: 112, borderRadius: 18, overflow: 'hidden', backgroundColor: t.colors.surfaceInverse, borderWidth: on ? 3 : 1, borderColor: on ? t.colors.highlight : t.colors.border, alignItems: 'center', justifyContent: 'center' }}>
-                      {uri ? <Image source={{ uri: sized(uri, 112) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : <Ionicons name="heart" size={28} color={t.colors.highlight} />}
+                    <View style={{ width: 112, height: 112, borderRadius: 18, overflow: 'hidden', backgroundColor: t.colors.header, borderWidth: on ? 3 : 1, borderColor: on ? t.colors.highlight : t.colors.border, alignItems: 'center', justifyContent: 'center' }}>
+                      {uri ? <Image source={{ uri: sized(uri, 112) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : <Ionicons name="heart" size={28} color={t.colors.headerAccent} />}
                     </View>
                     <Text variant="label" weight="bold" numberOfLines={1} style={{ marginTop: 6 }}>{name}</Text>
                     <Text variant="caption" tone="muted">{tr('acct.saved.count', { count: tile.count })}</Text>
@@ -170,7 +170,7 @@ function SavedCard({ item, onUnsave }: { item: SavedItem; onUnsave: () => void }
   const uri = absolute(item.image);
   const kind = tr(`acct.saved.kind.${item.itemType}`, { defaultValue: item.itemType });
   return (
-    <View style={{ width: '47.5%', flexGrow: 1, aspectRatio: 4 / 3.6, borderRadius: 18, overflow: 'hidden', backgroundColor: t.colors.surfaceInverse }}>
+    <View style={{ width: '47.5%', flexGrow: 1, aspectRatio: 4 / 3.6, borderRadius: 18, overflow: 'hidden', backgroundColor: t.colors.header }}>
       <Pressable
         disabled={!route}
         onPress={() => route && router.push(route as never)}
@@ -192,7 +192,7 @@ function SavedCard({ item, onUnsave }: { item: SavedItem; onUnsave: () => void }
         </View>
       </Pressable>
       <Pressable onPress={onUnsave} accessibilityRole="button" accessibilityLabel={tr('acct.saved.remove', { title: item.title })} testID={`unsave-${item.itemId}`} hitSlop={6} style={{ position: 'absolute', top: 8, right: 8, width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.92)' }}>
-        <Ionicons name="heart" size={20} color="#b42318" />
+        <Ionicons name="heart" size={20} color={t.onWhite} />
       </Pressable>
     </View>
   );

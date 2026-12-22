@@ -18,7 +18,6 @@ import { Select } from '@/components/ui/Select';
  * community cups, challenges) are managed by the Enhakkore team.
  */
 
-const GREEN = '#217a4d';
 export const BASE = '/experiences/sports/clubs';
 const LEVEL_LABEL: Record<string, string> = { INTERNATIONAL: 'International', CONTINENTAL: 'Continental', DOMESTIC: 'National', CUP: 'Cup' };
 
@@ -39,7 +38,7 @@ export function countryLabel(l: { country: string | null; level?: string; slug?:
 /** Dark stadium hero with the back and bell buttons, like a sports app. */
 export function Hero({ title, blurb, art = false, children }: { title: string; blurb?: string; art?: boolean; children?: ReactNode }) {
   return (
-    <section className="relative overflow-hidden bg-[#1a6340] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+    <section className="th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
       <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_15%_0%,rgba(255,255,255,0.35),transparent_25%),radial-gradient(circle_at_85%_5%,rgba(255,255,255,0.3),transparent_22%),radial-gradient(ellipse_at_50%_115%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12_0%,#0c3a1b_100%)]" />
       {art && <div aria-hidden className="pointer-events-none absolute -right-2 top-14 select-none text-[6.5rem] leading-none drop-shadow-[0_8px_24px_rgba(255,200,60,0.45)] sm:right-10 sm:text-[8rem]">🏆<span className="absolute -bottom-2 -right-1 text-[3.2rem] sm:text-[4rem]">⚽</span></div>}
       <div className="relative mx-auto max-w-3xl">
@@ -55,7 +54,7 @@ export function SearchPill({ value, onChange, placeholder, onFilter }: { value: 
   return (
     <div className="flex gap-2">
       <label className="flex h-12 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-[#0b0e16] shadow-lg">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} aria-label={placeholder} className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       </label>
       {onFilter && (
@@ -71,7 +70,7 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
   return (
     <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
       {options.map(([k, label]) => (
-        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold shadow-sm ${value === k ? 'text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`} style={value === k ? { background: GREEN } : undefined}>{label}</button>
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-sm font-semibold shadow-sm ${value === k ? 'bg-pitch text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`}>{label}</button>
       ))}
     </div>
   );
@@ -80,8 +79,8 @@ export function Chips<T extends string>({ options, value, onChange }: { options:
 function SectionHead({ icon, title, href }: { icon: string; title: string; href?: string }) {
   return (
     <div className="mb-2.5 mt-6 flex items-center justify-between">
-      <h2 className="flex items-center gap-2 text-[1.15rem] font-extrabold tracking-tight text-[#111]"><span aria-hidden style={{ color: GREEN }}>{icon}</span>{title}</h2>
-      {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold" style={{ color: GREEN }}>See all →</Link>}
+      <h2 className="flex items-center gap-2 text-[1.15rem] font-extrabold tracking-tight text-[#111]"><span aria-hidden className="text-pitch">{icon}</span>{title}</h2>
+      {href && <Link href={href} className="inline-flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap text-sm font-bold text-pitch">See all →</Link>}
     </div>
   );
 }
@@ -131,7 +130,7 @@ export function FixtureCard({ f, reminders, big = false }: { f: Fixture; reminde
       </Link>
       <span className="shrink-0 text-right text-[0.8rem] text-[#232838]" suppressHydrationWarning>{f.live ? <span className="font-bold text-[#8a6630]"><span className="flex items-center justify-end gap-1"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4b07a]" />LIVE {f.minute ? `${f.minute}′` : ''}</span><span className="block text-[1.1rem] tabular-nums text-[#111]">{f.score.home ?? 0} - {f.score.away ?? 0}</span></span> : <>{t.day}<span className="block text-[0.95rem] font-bold text-[#111]">{t.time}</span></>}</span>
       {!f.live && !f.finished && (
-        <button type="button" onClick={() => void reminders.toggle(f)} aria-pressed={on} aria-label={on ? 'Reminder on — tap to cancel' : 'Remind me'} className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-[0.62rem] font-bold ${on ? 'text-white' : 'bg-[#eaf5ef]'}`} style={on ? { background: GREEN } : { color: GREEN }}>
+        <button type="button" onClick={() => void reminders.toggle(f)} aria-pressed={on} aria-label={on ? 'Reminder on — tap to cancel' : 'Remind me'} className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl text-[0.62rem] font-bold ${on ? 'bg-pitch text-white' : 'bg-pitch-soft text-pitch'}`}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
           {big ? (on ? 'Set' : 'Remind') : ''}
         </button>
@@ -151,7 +150,7 @@ function TeamCol({ name, logo }: { name: string; logo: string | null | undefined
 }
 export function Initials({ name, size = 30 }: { name: string; size?: number }) {
   const text = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
-  return <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full bg-[#eaf5ef] text-[0.7rem] font-extrabold text-[#217a4d] ring-1 ring-[#217a4d]/20" style={{ width: size, height: size }}>{text}</span>;
+  return <span aria-hidden className="inline-flex shrink-0 items-center justify-center rounded-full bg-pitch-soft text-[0.7rem] font-extrabold text-pitch ring-1 ring-pitch/20" style={{ width: size, height: size }}>{text}</span>;
 }
 
 export function ResultCard({ f }: { f: Fixture }) {
@@ -172,7 +171,7 @@ export function ResultCard({ f }: { f: Fixture }) {
 function LeagueTile({ l }: { l: League }) {
   return (
     <Link href={`${BASE}/${l.slug}`} className="relative flex h-28 w-[8.75rem] shrink-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-br from-[#111521] to-[#07090f] p-3 text-center text-white sm:w-auto">
-      {l.logo ? <span className="rounded-xl bg-white p-1.5"><Crest src={l.logo} size={40} /></span> : <span aria-hidden className="text-3xl">🏆</span>}
+      {l.logo ? <span className="rounded-xl th-paper bg-white p-1.5"><Crest src={l.logo} size={40} /></span> : <span aria-hidden className="text-3xl">🏆</span>}
       <span className="line-clamp-2 text-[0.85rem] font-extrabold leading-tight">{l.name}</span>
     </Link>
   );
@@ -183,7 +182,7 @@ interface Comp { source: 'PROVIDER' | 'LOCAL'; slug: string; name: string; kindL
 function CompCard({ c }: { c: Comp }) {
   return (
     <Link href={c.href} className="flex w-[8.5rem] shrink-0 flex-col overflow-hidden rounded-2xl bg-white shadow-[0_2px_12px_rgba(0,0,0,0.08)] ring-1 ring-black/5 sm:w-auto">
-      <span className="flex h-20 items-center justify-center bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-xl bg-white p-1.5"><Crest src={c.logo} size={40} /></span> : <span aria-hidden className="text-4xl drop-shadow">🏆</span>}</span>
+      <span className="flex h-20 items-center justify-center bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-xl th-paper bg-white p-1.5"><Crest src={c.logo} size={40} /></span> : <span aria-hidden className="text-4xl drop-shadow">🏆</span>}</span>
       <span className="truncate px-2 py-2 text-center text-[0.85rem] font-bold">{c.name}</span>
     </Link>
   );
@@ -212,7 +211,7 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
   const foundLeagues = term ? leagues.filter((l) => `${l.name} ${l.shortName ?? ''}`.toLowerCase().includes(term)) : [];
   const foundComps = term && comps ? comps.filter((c) => c.name.toLowerCase().includes(term)) : [];
   const tiles = [
-    { href: `${BASE}/leagues`, label: 'All Leagues', icon: '🏆', bg: 'bg-[#eaf5ef]', fg: 'text-[#217a4d]' },
+    { href: `${BASE}/leagues`, label: 'All Leagues', icon: '🏆', bg: 'bg-pitch-soft', fg: 'text-pitch' },
     { href: `${BASE}/competitions`, label: 'Competitions', icon: '👥', bg: 'bg-[#fbf6ec]', fg: 'text-[#8a6630]' },
     { href: `${BASE}/fixtures`, label: 'Fixtures & Results', icon: '📅', bg: 'bg-[#fdf0ee]', fg: 'text-[#b42318]' },
     { href: `${BASE}/standings`, label: 'Standings', icon: '📊', bg: 'bg-[#fbf6ec]', fg: 'text-[#8a6630]' },
@@ -252,7 +251,7 @@ export function LeaguesHome({ leagues, connected }: { leagues: League[]; connect
 
             <SectionHead icon="🧭" title="Discover More" />
             <div className="grid grid-cols-2 gap-2.5">
-              <Link href={`${BASE}/leagues`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#eaf5ef] px-3 font-bold text-[#1a6340]"><span aria-hidden className="text-2xl">🏆</span>Browse All Leagues</Link>
+              <Link href={`${BASE}/leagues`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-pitch-soft px-3 font-bold text-pitch-deep"><span aria-hidden className="text-2xl">🏆</span>Browse All Leagues</Link>
               <Link href={`${BASE}/standings`} className="flex min-h-16 items-center gap-3 rounded-2xl bg-[#fbf6ec] px-3 font-bold text-[#8a6630]"><span aria-hidden className="text-2xl">📊</span>All Standings</Link>
             </div>
             {!connected && <div className="mt-5"><NotConnected reason="Live scores, fixtures and tables for professional leagues are not connected yet." /></div>}
@@ -283,7 +282,7 @@ export function AllLeagues({ leagues }: { leagues: League[]; connected?: boolean
         <ul className="mt-3 divide-y divide-[#f4efe6] overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5">
           {list.map((l) => (
             <li key={l.slug}><Link href={`${BASE}/${l.slug}`} className="flex min-h-[4.5rem] items-center gap-3 px-3">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#111521] to-[#07090f]">{l.logo ? <span className="rounded-lg bg-white p-1"><Crest src={l.logo} size={34} /></span> : <span aria-hidden className="text-2xl">🏆</span>}</span>
+              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#111521] to-[#07090f]">{l.logo ? <span className="rounded-lg th-paper bg-white p-1"><Crest src={l.logo} size={34} /></span> : <span aria-hidden className="text-2xl">🏆</span>}</span>
               <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{l.name}</span><span className="block text-[0.85rem] text-[#232838]">{flag(l.country)} {countryLabel(l)} <span className="text-[#999]">·</span> {LEVEL_LABEL[l.level] ?? ''}</span></span>
               <span aria-hidden className="text-xl text-[#0b0e16]">›</span>
             </Link></li>
@@ -316,7 +315,7 @@ export function Competitions() {
           <ul className="mt-3 grid gap-2.5">
             {items.map((c) => (
               <li key={`${c.source}-${c.slug}`}><Link href={c.href} className="flex items-center gap-3 rounded-2xl bg-white p-2.5 shadow-sm ring-1 ring-black/5">
-                <span className="flex h-[4.5rem] w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-lg bg-white p-1"><Crest src={c.logo} size={36} /></span> : <span aria-hidden className="text-4xl">🏆</span>}</span>
+                <span className="flex h-[4.5rem] w-24 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#b42318] to-[#b42318]">{c.logo ? <span className="rounded-lg th-paper bg-white p-1"><Crest src={c.logo} size={36} /></span> : <span aria-hidden className="text-4xl">🏆</span>}</span>
                 <span className="min-w-0 flex-1"><span className="block truncate text-[1.02rem] font-extrabold">{c.name}</span><span className="block text-[0.85rem] text-[#232838]">{c.source === 'PROVIDER' ? `${flag(c.country)} ${countryLabel({ country: c.country ?? null, slug: c.slug })}` : c.countryCode ? `${flag(c.countryCode)} ${COUNTRIES.find((x) => x.code === c.countryCode)?.name ?? c.countryCode}${c.region ? ` · ${c.region}` : ''}` : `🌍 ${c.region || 'Regional'}`}</span><span className="mt-1 inline-block rounded-full bg-[#f4efe6] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#232838]">{c.kindLabel}</span></span>
                 <span aria-hidden className="text-xl">›</span>
               </Link></li>
@@ -347,7 +346,7 @@ export function FixturesResults({ leagues }: { leagues: League[]; connected?: bo
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
       <Hero title="Fixtures & Results">
         <div className="grid grid-cols-2 rounded-full bg-white p-1 shadow-lg" role="tablist">
-          {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'text-white' : 'text-[#0b0e16]'}`} style={mode === m ? { background: GREEN } : undefined}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
+          {(['fixtures', 'results'] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`h-11 rounded-full text-[0.95rem] font-bold ${mode === m ? 'bg-pitch text-white' : 'text-[#0b0e16]'}`}>{m === 'fixtures' ? 'Fixtures' : 'Results'}</button>)}
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2">
           <label className="relative"><span className="sr-only">League</span><Select value={league} onChange={(e) => setLeague(e.target.value)} className={select}><option value="">All Leagues</option>{leagues.map((l) => <option key={l.slug} value={l.slug}>{l.name}</option>)}{locals.length > 0 && <optgroup label="Local competitions">{locals.map((c) => <option key={c.slug} value={`local:${c.slug}`}>{c.name}</option>)}</optgroup>}</Select><span aria-hidden className="pointer-events-none absolute right-3 top-3.5 text-[#0b0e16]">⌄</span></label>

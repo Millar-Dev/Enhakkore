@@ -283,9 +283,9 @@ describe('theme', () => {
 describe('kept apart from the app', () => {
   const root = path.resolve(__dirname, '..');
   const files = (dir: string): string[] => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => { const f = path.join(dir, e.name); return e.isDirectory() ? files(f) : /\.tsx?$/.test(f) ? [f] : []; });
-  it('no screen or existing part imports the redesign or the test screen', () => {
+  it('no screen or existing part imports the redesign or the test screen; only the light/dark choice is shared', () => {
     const own = path.join(root, 'src', 'redesign') + path.sep;
-    const users = [...files(path.join(root, 'app')), ...files(path.join(root, 'src'))].filter((f) => !f.startsWith(own) && /(from|import|require)\W[^;\n]*(\/redesign|design-lab)/.test(fs.readFileSync(f, 'utf8')));
+    const users = [...files(path.join(root, 'app')), ...files(path.join(root, 'src'))].filter((f) => !f.startsWith(own) && /(from|import|require)\W[^;\n]*(\/redesign|design-lab)/.test(fs.readFileSync(f, 'utf8').replace(/'(@\/redesign\/themeChoice|@enhakkore\/design-tokens\/redesign)'/g, '')));
     expect(users.map((f) => path.relative(root, f))).toEqual([]);
     expect(files(path.join(root, 'app')).some((f) => f.includes('design-lab'))).toBe(false);
   });

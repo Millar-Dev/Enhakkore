@@ -2,10 +2,10 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Modal, Pressable, ScrollView, Switch, TextInput, View, type TextInputProps } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View, type TextInputProps } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Text, useTheme } from '@/ui';
+import { Switch, Text, useTheme } from '@/ui';
 import { nextDays } from './form';
 
 /** Small building blocks for the hosting builder: sheets, rows, pills and steppers. */
@@ -159,7 +159,7 @@ export function ToggleRow({ label, hint, value, onChange, testID }: { label: str
           </Text>
         ) : null}
       </View>
-      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} testID={testID} trackColor={{ true: t.colors.primary, false: t.colors.borderStrong }} />
+      <Switch value={value} onValueChange={onChange} accessibilityLabel={label} testID={testID} />
     </View>
   );
 }

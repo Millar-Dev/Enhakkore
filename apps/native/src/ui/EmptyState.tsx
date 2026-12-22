@@ -48,7 +48,7 @@ const BUTTON_WIDTH = 320;
 export function EmptyState({ icon, title, body, action, secondaryAction, compact = false, tone = 'gold', alert = false, testID, style }: EmptyStateProps) {
   const t = useTheme();
   const look = {
-    gold: { fill: t.colors.goldSoft, ink: t.colors.gold },
+    gold: { fill: t.colors.goldSoft, ink: t.colors.highlightText },
     danger: { fill: t.colors.dangerSurface, ink: t.colors.danger },
     warning: { fill: t.colors.warningSurface, ink: t.colors.warning },
   }[tone];

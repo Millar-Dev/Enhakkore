@@ -210,7 +210,7 @@ export function GuildPage({ slug }: { slug: string }) {
           <GuildLogo name={g.name} logoUrl={g.logoUrl} size={84} />
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-zone-pink">{isGuild ? 'Guild' : g.kind === 'SQUAD' ? 'Squad' : 'Team'}{g.game ? ` · ${g.game}` : ''}{g.guild ? <> · in <Link href={`/experiences/gaming/groups/${g.guild.slug}`} className="underline">{g.guild.name}</Link></> : null}</p>
-            <h1 className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-bold text-white [overflow-wrap:anywhere] md:text-3xl">{g.name}{g.verified && <span title="Verified by the Enhakkore gaming team" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#d4b07a] px-2 py-0.5 text-[0.6875rem] font-bold">✓ Verified</span>}</h1>
+            <h1 className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-bold text-white [overflow-wrap:anywhere] md:text-3xl">{g.name}{g.verified && <span title="Verified by the Enhakkore gaming team" className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#217a4d] px-2 py-0.5 text-[0.6875rem] font-bold text-white">✓ Verified</span>}</h1>
             <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-white/65">
               {g.verified && g.gameGuildId && <span>{g.guildIdLabel}: <span className="font-mono text-white/85">{g.gameGuildId}</span></span>}
               <span>👥 {g.memberCount} member{g.memberCount === 1 ? '' : 's'}</span>

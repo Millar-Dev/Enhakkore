@@ -89,7 +89,7 @@ export function Avatar({ uri, name, size = 40, ring = 'none', status, backdrop, 
         testID={testID ? `${testID}-ring` : undefined}
         style={[
           { width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' },
-          ring === 'gold' ? { borderWidth: ringWidth, borderColor: t.colors.gold } : null,
+          ring === 'gold' ? { borderWidth: ringWidth, borderColor: t.colors.focus } : null,
         ]}
       >
         <View style={{ width: inner, height: inner, borderRadius: inner / 2, overflow: 'hidden', backgroundColor: t.colors.surfaceRaised, alignItems: 'center', justifyContent: 'center' }}>

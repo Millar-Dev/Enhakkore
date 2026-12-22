@@ -2,20 +2,15 @@ import type { PredictionMatch, PredictionStatus } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
-import { Text, useTheme } from '@/ui';
+import { Text, useTheme, statusColours } from '@/ui';
 import { matchPhase, scoreLine, statusKey, statusTone } from './data';
 
-const TONES = {
-  won: { bg: 'rgba(22,163,74,0.14)', fg: '#15803d' },
-  lost: { bg: 'rgba(190,18,60,0.12)', fg: '#be123c' },
-  neutral: { bg: 'rgba(120,120,120,0.15)', fg: '#6b7280' },
-  pending: { bg: 'rgba(217,180,106,0.2)', fg: '#8a6417' },
-} as const;
+const TONES = { won: 'success', lost: 'danger', neutral: 'muted', pending: 'warning' } as const;
 
 /** A pick's result: Pending, Won, Lost, Void… */
 export function StatusPill({ status }: { status: PredictionStatus }) {
   const { t: tr } = useTranslation();
-  const tone = TONES[statusTone(status)];
+  const tone = statusColours(useTheme(), TONES[statusTone(status)]);
   return (
     <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2, backgroundColor: tone.bg }}>
       <Text variant="caption" weight="bold" style={{ color: tone.fg }}>{tr(statusKey(status))}</Text>
@@ -51,8 +46,8 @@ export function Teams({ match, large }: { match: PredictionMatch; large?: boolea
       {team(match.away.name, match.away.logo, 'away')}
       {phase === 'live' ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#dc2626' }} />
-          <Text variant="caption" weight="bold" style={{ color: '#dc2626' }}>{tr('predictions.liveNow')}</Text>
+          <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.colors.danger }} />
+          <Text variant="caption" weight="bold" style={{ color: t.colors.danger }}>{tr('predictions.liveNow')}</Text>
         </View>
       ) : phase === 'finished' ? (
         <Text variant="caption" tone="muted">{tr('predictions.fullTime')}</Text>

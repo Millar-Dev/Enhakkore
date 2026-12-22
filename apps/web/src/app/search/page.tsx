@@ -37,7 +37,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <PublicShell>
-      <section className="band-dark-a text-white">
+      <section className="th-bar band-dark-a text-white">
         <div className="shell max-w-3xl py-5 md:py-8">
           <form action="/search" className="flex items-center gap-1 rounded-full bg-white p-1 pl-4 text-ink">
             {params.type && <input type="hidden" name="type" value={params.type} />}

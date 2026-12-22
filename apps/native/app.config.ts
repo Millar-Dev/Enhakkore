@@ -43,7 +43,8 @@ const config: ExpoConfig = {
   version: '0.1.0',
   scheme: 'enhakkore',
   orientation: 'portrait',
-  userInterfaceStyle: 'dark',
+  // Light or dark follows the member's choice in Settings, or the phone (src/ui/theme.tsx).
+  userInterfaceStyle: 'automatic',
   icon: './assets/brand/icon.png',
   backgroundColor: NIGHT,
   ios: {
@@ -160,7 +161,7 @@ const testApp: ExpoConfig = {
   version: config.version,
   scheme: 'enhakkoretest',
   orientation: 'portrait',
-  // Follows the phone, unless the person chose Light or Dark. The real app stays 'dark' until its screens support both.
+  // Follows the phone, unless the person chose Light or Dark.
   userInterfaceStyle: 'automatic',
   icon: './design-lab/icon.png',
   android: {

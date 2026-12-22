@@ -20,6 +20,10 @@
    ========================================================================== */
 
 @theme {
+  /* The sports pages' own green (tabs, buttons). It follows the colour theme; won, live and verified do not. */
+  --color-pitch: #217a4d;
+  --color-pitch-deep: #1a6340;
+  --color-pitch-soft: #eaf5ef;
   /* --- Colour -----------------------------------------------------------
      Deep ocean navy for the brand, golden sand for actions, safari green for
      nature and impact, white and soft cream for the interface.

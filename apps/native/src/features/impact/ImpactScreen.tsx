@@ -8,7 +8,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, HeaderPanel } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
@@ -91,11 +91,11 @@ export function ImpactScreen() {
         </View>
 
         {/* WSC */}
-        <View style={{ borderRadius: 22, padding: t.space[5], gap: t.space[3], backgroundColor: t.colors.header }}>
+        <HeaderPanel style={{ borderRadius: 22, padding: t.space[5], gap: t.space[3] }}>
           <View style={{ alignSelf: 'flex-start', borderRadius: 14, padding: 8, backgroundColor: 'white' }}>
             <Image source={{ uri: logo }} style={{ width: 120, height: 48 }} contentFit="contain" accessibilityLabel="WSC — We Save Children" />
           </View>
-          <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('impact.kicker').toUpperCase()}</Text>
+          <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('impact.kicker').toUpperCase()}</Text>
           <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr('impact.headline')}</Text>
           {intro ? <Text style={{ color: 'rgba(255,255,255,0.82)' }}>{intro}</Text> : null}
           <Text variant="caption" style={{ color: 'rgba(255,255,255,0.7)' }}>{tr('impact.honest')}</Text>
@@ -104,9 +104,9 @@ export function ImpactScreen() {
             <View style={{ flex: 1 }}><Button label={tr('impact.getInvolved')} variant="secondary" onPress={volunteer} /></View>
           </View>
           <Pressable onPress={() => void openLink(WSC_INSTAGRAM, router)} accessibilityRole="link" hitSlop={6}>
-            <Text weight="semibold" style={{ color: t.colors.gradientStart }}>{tr('impact.instagram')}</Text>
+            <Text weight="semibold" style={{ color: t.colors.headerAccent }}>{tr('impact.instagram')}</Text>
           </Pressable>
-        </View>
+        </HeaderPanel>
 
         {body}
 

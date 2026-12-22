@@ -8,7 +8,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "tsx --test test/*.test.ts",
-    "redesign:css": "tsx scripts/redesign-css.ts"
+    "redesign:css": "tsx scripts/redesign-css.ts",
+    "themes:css": "tsx scripts/themes-css.ts"
   },
   "devDependencies": {
     "@types/node": "22.10.7",

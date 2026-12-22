@@ -94,7 +94,7 @@ export function StepUpSheet({ pending, onDone }: { pending: StepUpPrompt | null;
     >
       <View style={{ gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'center', padding: t.space[3], borderRadius: 20, backgroundColor: t.colors.surfaceInverse }}>
-          <Ionicons name="shield-checkmark" size={24} color={t.colors.highlight} />
+          <Ionicons name="shield-checkmark" size={24} color={t.colors.textInverse} />
           <Text variant="caption" style={{ flex: 1, color: t.colors.textInverse }}>{tr(needsCode ? 'settings.stepUp.bodyCode' : 'settings.stepUp.body')}</Text>
         </View>
         {pending?.problem ? <Banner tone="danger" message={pending.problem} /> : null}

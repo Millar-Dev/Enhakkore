@@ -85,7 +85,7 @@ export function LiveRow({ f, flash, sport = 'football' }: { f: Fixture; flash: b
   const minute = f.live ? (sport !== 'football' ? (f.status === 'LIVE' ? 'Live' : f.status) : f.status === 'HT' ? 'HT' : f.minute ? `${f.minute}′` : f.status) : f.finished ? 'FT' : /^(PST|POSTPONED|CANC|CANCELLED|ABD|ABANDONED|SUSP|SUSPENDED|AWD|WO)$/i.test(f.status) ? (/^P/i.test(f.status) ? 'Postp.' : /^C/i.test(f.status) ? 'Canc.' : f.status.slice(0, 5)) : new Date(f.date).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' });
   return (
     <li>
-      <Link href={href} className={`flex items-center gap-3 px-3 py-2.5 transition-colors duration-700 ${flash ? 'bg-[#eaf5ef]' : 'bg-white'}`} suppressHydrationWarning>
+      <Link href={href} className={`flex items-center gap-3 px-3 py-2.5 transition-colors duration-700 ${flash ? 'bg-pitch-soft' : 'bg-white'}`} suppressHydrationWarning>
         <span className={`w-12 shrink-0 text-center text-[0.8rem] font-bold ${f.live ? 'text-[#8a6630]' : 'text-[#5d6474]'}`}>{f.live && <span className="mr-0.5 inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-[#d4b07a] align-middle" />}{minute}</span>
         <span className="min-w-0 flex-1 space-y-1 text-[0.9rem]">
           <span className="flex items-center gap-2">{f.home.logo ? <Crest src={f.home.logo} size={20} /> : <Initials name={f.home.name} size={20} />}<span className="truncate">{f.home.name}</span></span>
@@ -162,7 +162,7 @@ export function SportPage({ sport, label }: { sport: string; label: string }) {
         <h2 className="mt-5 text-[1.15rem] font-extrabold">Live now</h2>
         <div className="mt-2"><LiveBoard sport={sport} /></div>
         <h2 className="mt-6 text-[1.15rem] font-extrabold">Games</h2>
-        <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-[#217a4d] text-white' : 'bg-white ring-1 ring-black/5'}`}>{d.label}</button>)}</div>
+        <div className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-pitch text-white' : 'bg-white ring-1 ring-black/5'}`}>{d.label}</button>)}</div>
         <div className="mt-3">{!games ? <Loading /> : !games.available ? <NotConnected reason={games.reason} /> : games.items?.length ? <ul className="divide-y divide-[#f4efe6] overflow-hidden rounded-2xl ring-1 ring-black/5">{games.items.map((f) => <LiveRow key={String(f.id)} f={f} flash={false} sport={sport} />)}</ul> : <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">No games on this day.</p>}</div>
         {leagues.length > 0 && (
           <>
@@ -294,17 +294,17 @@ export function MatchCentre({ id }: { id: string }) {
   );
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-8">
-      <section className="relative overflow-hidden bg-[#1a6340] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+      <section className="th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#1a6340,#1a6340)]" />
         <div className="relative mx-auto max-w-3xl text-center">
           <Link href={f.league.slug && football ? `${BASE}/${f.league.slug}` : `${BASE}/fixtures`} className="text-xs font-semibold text-white/80">{f.league.name}{f.league.round ? ` · ${f.league.round}` : ''}</Link>
           <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-start gap-2">
-            <Link href={`${BASE}/team/${f.home.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.home.logo} size={48} /></span><span className="text-sm font-bold">{f.home.name}</span></Link>
+            <Link href={`${BASE}/team/${f.home.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl th-paper bg-white p-2"><Crest src={f.home.logo} size={48} /></span><span className="text-sm font-bold">{f.home.name}</span></Link>
             <div className="pt-2">
-              {started || f.score.home != null ? <p className={`whitespace-nowrap text-[2.2rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-[#217a4d]' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
+              {started || f.score.home != null ? <p className={`whitespace-nowrap text-[2.2rem] font-extrabold tabular-nums transition-colors duration-700 ${flash ? 'text-pitch' : ''}`}>{f.score.home ?? 0} – {f.score.away ?? 0}</p> : <p className="text-[2rem] font-extrabold tracking-wider text-white/90">VS</p>}
               <p className={`text-sm font-bold ${f.live ? 'text-[#b42318]' : 'text-white/80'}`} suppressHydrationWarning>{f.live ? `● ${liveLabel}` : f.finished ? (football ? 'Full-time' : 'Final') : new Date(f.date).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Dar_es_Salaam' })}</p>
             </div>
-            <Link href={`${BASE}/team/${f.away.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={f.away.logo} size={48} /></span><span className="text-sm font-bold">{f.away.name}</span></Link>
+            <Link href={`${BASE}/team/${f.away.id}`} className="flex flex-col items-center gap-2"><span className="rounded-2xl th-paper bg-white p-2"><Crest src={f.away.logo} size={48} /></span><span className="text-sm font-bold">{f.away.name}</span></Link>
           </div>
           {goals.length > 0 && (
             <div className="mt-2 grid grid-cols-2 gap-4 text-[0.72rem] text-white/80">
@@ -360,7 +360,7 @@ export function MatchCentre({ id }: { id: string }) {
             {d.statistics[0]!.items.map((it, i) => {
               const a = it.value ?? 0; const b = d.statistics[1]!.items[i]?.value ?? 0;
               const na = parseFloat(String(a)) || 0; const nb = parseFloat(String(b)) || 0; const tot = na + nb || 1;
-              return <li key={it.type}><div className="flex justify-between text-sm font-bold"><span className={na > nb ? 'text-[#217a4d]' : ''}>{String(a)}</span><span className="text-xs font-semibold text-[#5d6474]">{it.type}</span><span className={nb > na ? 'text-[#217a4d]' : ''}>{String(b)}</span></div><div className="mt-1 flex h-1.5 gap-1"><span className="flex flex-1 justify-end rounded-full bg-[#f4efe6]"><span className="rounded-full bg-[#217a4d]" style={{ width: `${(na / tot) * 100}%` }} /></span><span className="flex flex-1 rounded-full bg-[#f4efe6]"><span className="rounded-full bg-[#232838]" style={{ width: `${(nb / tot) * 100}%` }} /></span></div></li>;
+              return <li key={it.type}><div className="flex justify-between text-sm font-bold"><span className={na > nb ? 'text-pitch' : ''}>{String(a)}</span><span className="text-xs font-semibold text-[#5d6474]">{it.type}</span><span className={nb > na ? 'text-pitch' : ''}>{String(b)}</span></div><div className="mt-1 flex h-1.5 gap-1"><span className="flex flex-1 justify-end rounded-full bg-[#f4efe6]"><span className="rounded-full bg-pitch" style={{ width: `${(na / tot) * 100}%` }} /></span><span className="flex flex-1 rounded-full bg-[#f4efe6]"><span className="rounded-full bg-[#232838]" style={{ width: `${(nb / tot) * 100}%` }} /></span></div></li>;
             })}
           </ul>
         ) : <Empty>{started ? 'Our data provider has no statistics for this match yet. They appear here when it sends them.' : 'Statistics (possession, shots, corners, fouls, cards…) appear here once the match is under way.'}</Empty>)}
@@ -372,13 +372,13 @@ export function MatchCentre({ id }: { id: string }) {
               {l.startXI.length > 0 && <><p className="mt-3 text-xs font-bold uppercase text-[#5d6474]">Starting line-up</p><ul className="mt-1 text-sm">{l.startXI.map((p, i) => <PlayerLine key={i} p={p} />)}</ul></>}
               {l.substitutes.length > 0 && <><p className="mt-3 text-xs font-bold uppercase text-[#5d6474]">Substitutes</p><ul className="mt-1 text-sm">{l.substitutes.map((p, i) => <PlayerLine key={i} p={p} sub />)}</ul></>}
               {l.coach && <p className="mt-2 text-xs text-[#5d6474]">Coach: {l.coach}</p>}
-              <Link href={`${BASE}/team/${l.teamId}`} className="mt-3 inline-block text-xs font-bold text-[#217a4d]">Full squad ›</Link>
+              <Link href={`${BASE}/team/${l.teamId}`} className="mt-3 inline-block text-xs font-bold text-pitch">Full squad ›</Link>
             </section>
           ))}</div>
         ) : (
           <>
             <Empty>Official line-ups are usually published about an hour before kick-off.</Empty>
-            <div className="mt-3 grid grid-cols-2 gap-3">{[f.home, f.away].map((t) => <Link key={t.id} href={`${BASE}/team/${t.id}`} className={`flex items-center gap-2 p-3 text-sm font-bold ${card}`}><Crest src={t.logo} size={22} /><span className="min-w-0 flex-1 truncate">{t.name}</span><span className="text-xs text-[#217a4d]">Squad ›</span></Link>)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-3">{[f.home, f.away].map((t) => <Link key={t.id} href={`${BASE}/team/${t.id}`} className={`flex items-center gap-2 p-3 text-sm font-bold ${card}`}><Crest src={t.logo} size={22} /><span className="min-w-0 flex-1 truncate">{t.name}</span><span className="text-xs text-pitch">Squad ›</span></Link>)}</div>
           </>
         ))}
 
@@ -408,7 +408,7 @@ export function MatchCentre({ id }: { id: string }) {
               <ol>{g.rows.map((r) => {
                 const mine = r.team.id === f.home.id || r.team.id === f.away.id;
                 return (
-                  <li key={r.team.id}><Link href={`${BASE}/team/${r.team.id}`} className={`grid grid-cols-[1.75rem_1fr_2rem_3.25rem_2.25rem] items-center gap-1 border-t border-[#f4efe6] px-3 py-2 text-sm ${mine ? 'bg-[#eaf5ef] font-bold' : ''}`}>
+                  <li key={r.team.id}><Link href={`${BASE}/team/${r.team.id}`} className={`grid grid-cols-[1.75rem_1fr_2rem_3.25rem_2.25rem] items-center gap-1 border-t border-[#f4efe6] px-3 py-2 text-sm ${mine ? 'bg-pitch-soft font-bold' : ''}`}>
                     <span className="text-xs font-bold text-[#5d6474]">{r.rank}.</span>
                     <span className="flex min-w-0 items-center gap-2"><Crest src={r.team.logo} size={18} /><span className="truncate">{r.team.name}</span></span>
                     <span className="text-center tabular-nums">{r.played}</span>
@@ -454,9 +454,9 @@ function SportPicker({ picked, available, onSave, onClose }: { picked: string[];
             const on = sel.includes(x.key);
             return (
               <li key={x.key}>
-                <button type="button" aria-pressed={on} onClick={() => toggle(x.key)} className={`flex h-14 w-full items-center gap-2 rounded-2xl px-3 text-left text-sm font-bold ring-1 transition ${on ? 'bg-[#eaf5ef] text-[#1a6340] ring-[#217a4d]' : 'bg-white text-[#0b0e16] ring-black/10'}`}>
+                <button type="button" aria-pressed={on} onClick={() => toggle(x.key)} className={`flex h-14 w-full items-center gap-2 rounded-2xl px-3 text-left text-sm font-bold ring-1 transition ${on ? 'bg-pitch-soft text-pitch-deep ring-pitch' : 'bg-white text-[#0b0e16] ring-black/10'}`}>
                   <span aria-hidden className="text-xl">{x.emoji}</span><span className="min-w-0 flex-1 leading-tight">{x.label}</span>
-                  <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-[0.7rem] ${on ? 'bg-[#217a4d] text-white' : 'ring-1 ring-black/20'}`}>{on ? '✓' : ''}</span>
+                  <span aria-hidden className={`grid h-5 w-5 place-items-center rounded-full text-[0.7rem] ${on ? 'bg-pitch text-white' : 'ring-1 ring-black/20'}`}>{on ? '✓' : ''}</span>
                 </button>
               </li>
             );
@@ -464,7 +464,7 @@ function SportPicker({ picked, available, onSave, onClose }: { picked: string[];
         </ul>
         <div className="mt-4 flex gap-2">
           <button type="button" onClick={onClose} className="h-12 flex-1 rounded-full bg-[#f4efe6] text-sm font-bold">Cancel</button>
-          <button type="button" onClick={() => onSave(SCORE_SPORTS.map((x) => x.key).filter((k) => sel.includes(k)))} className="h-12 flex-1 rounded-full bg-[#217a4d] text-sm font-bold text-white">Save</button>
+          <button type="button" onClick={() => onSave(SCORE_SPORTS.map((x) => x.key).filter((k) => sel.includes(k)))} className="h-12 flex-1 rounded-full bg-pitch text-sm font-bold text-white">Save</button>
         </div>
       </div>
     </div>
@@ -532,9 +532,9 @@ export function ScoresBoard() {
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1" role="tablist" aria-label="Sports">
         {picked.map((k) => {
           const x = SCORE_SPORTS.find((s) => s.key === k)!;
-          return <button key={k} type="button" role="tab" aria-selected={sport === k} onClick={() => { setSport(k); setFilter('all'); }} className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.82rem] font-semibold shadow-sm ${sport === k ? 'bg-[#217a4d] text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`}><span aria-hidden>{x.emoji}</span>{x.label}</button>;
+          return <button key={k} type="button" role="tab" aria-selected={sport === k} onClick={() => { setSport(k); setFilter('all'); }} className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.82rem] font-semibold shadow-sm ${sport === k ? 'bg-pitch text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`}><span aria-hidden>{x.emoji}</span>{x.label}</button>;
         })}
-        <button type="button" onClick={() => setPicking(true)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[0.82rem] font-bold text-[#217a4d] shadow-sm ring-1 ring-[#217a4d]/40">＋ Sports</button>
+        <button type="button" onClick={() => setPicking(true)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[0.82rem] font-bold text-pitch shadow-sm ring-1 ring-pitch/40">＋ Sports</button>
       </div>
       <div ref={stripRef} className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 py-1">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-[#0b0e16] text-white' : 'bg-white ring-1 ring-black/5'}`} suppressHydrationWarning>{d.label}</button>)}</div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">

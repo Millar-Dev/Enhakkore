@@ -3,12 +3,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { api } from '@/core/api';
 import { APP_BUILD, APP_VERSION } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, Screen, Text, useTheme, useToast } from '@/ui';
+import { Button, Card, Screen, Switch, Text, useTheme, useToast } from '@/ui';
 import { StepUpCancelled } from '@enhakkore/shared';
+import { AppearanceCard } from './AppearanceCard';
 import { deviceKind, versionLabel } from './data';
 import { useStepUp } from './StepUpSheet';
 
@@ -82,6 +83,8 @@ export function SettingsScreen() {
         <Text variant="title" accessibilityRole="header" style={{ flex: 1 }}>{tr('settings.title')}</Text>
       </View>
 
+      <AppearanceCard />
+
       <Card>
         <Text variant="heading" weight="bold">{tr('settings.privacy')}</Text>
         {privacy.isPending ? <ActivityIndicator color={t.colors.primary} /> : privacy.isError ? <Text tone="muted">{errorMessage(privacy.error)}</Text> : (['readReceipts', 'friendLocation'] as const).map(switchRow)}
@@ -117,11 +120,11 @@ export function SettingsScreen() {
                 <Text weight="semibold">{`${tr(`settings.device.${deviceKind(d.userAgent)}`)}${d.current ? ` · ${tr('settings.thisDevice')}` : ''}`}</Text>
                 <Text variant="caption" tone="muted">{tr('settings.lastActive', { when: new Date(d.lastSeenAt).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })}</Text>
               </View>
-              {!d.current ? <Button label={tr('settings.signOutDevice')} variant="ghost" full={false} onPress={() => void signOut(d.id)} /> : null}
+              {!d.current ? <Button label={tr('settings.signOutDevice')} variant="dangerOutline" full={false} onPress={() => void signOut(d.id)} /> : null}
             </View>
           ))
         )}
-        {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="secondary" onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
+        {others.length > 1 ? <Button label={tr('settings.signOutOthers')} variant="danger" onPress={() => void signOut('others')} testID="settings-sign-out-others" /> : null}
       </Card>
 
       <Card>

@@ -7,7 +7,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, statusColours } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absoluteLink } from '../account/data';
@@ -86,17 +86,10 @@ export function TabbedList<T extends string>({
   );
 }
 
-const TONE_COLOURS: Record<Tone, { bg: string; fg: string }> = {
-  success: { bg: '#e7f6ee', fg: '#047857' },
-  danger: { bg: '#fdecef', fg: '#be123c' },
-  muted: { bg: '#eef0f4', fg: '#4b5563' },
-  default: { bg: '#fff4e0', fg: '#92400e' },
-};
-
 /** One booking: picture, title, a few lines of detail, and its state as a coloured label. */
 export function BookingCard({ image, title, lines, state, tone, note, onPress, testID, children }: { image: string | null; title: string; lines: (string | null | undefined)[]; state: string; tone: Tone; note?: string | null; onPress?: () => void; testID?: string; children?: ReactNode }) {
   const t = useTheme();
-  const colours = TONE_COLOURS[tone];
+  const colours = statusColours(t, tone === 'default' ? 'warning' : tone);
   const uri = absolute(image);
   const body = (
     <Card style={{ padding: 0, overflow: 'hidden' }}>

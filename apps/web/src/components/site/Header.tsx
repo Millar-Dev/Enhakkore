@@ -149,7 +149,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
     <>
       <header
         className={cx(
-          'sticky top-0 z-50 border-b border-white/10 bg-[#07090f]/95 pt-[env(safe-area-inset-top)] text-white shadow-[0_8px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300',
+          'th-bar sticky top-0 z-50 border-b border-white/10 bg-[#07090f]/95 pt-[env(safe-area-inset-top)] text-white shadow-[0_8px_30px_-20px_rgba(0,0,0,0.8)] backdrop-blur-xl transition-transform duration-300',
           hidden && !open && !searching && !dropdown && '-translate-y-full',
         )}
       >
@@ -282,7 +282,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
       {open && (
         <div className="fixed inset-0 z-[60] lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" className="absolute inset-0 bg-black/55" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <div className="enh-drawer absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col overflow-y-auto bg-[#07090f] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white shadow-2xl">
+          <div className="th-bar enh-drawer absolute inset-y-0 left-0 flex w-[min(20rem,86vw)] flex-col overflow-y-auto bg-[#07090f] pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={emblem} alt={brandName} width={57} height={40} className="h-10 w-auto" />
@@ -307,7 +307,7 @@ export function Header({ logoUrl, logoOnDarkUrl, brandName, nav, whatsapp }: Hea
               {status === 'authenticated' && user ? (
                 <>
                   <Link href={accountHref} className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">{staff ? 'Control centre' : 'My account'}</Link>
-                  <button type="button" onClick={signOut} className="h-11 text-sm font-semibold text-white/70">Sign out</button>
+                  <button type="button" onClick={signOut} className="h-11 text-sm font-semibold text-[#f97066]">Sign out</button>
                 </>
               ) : (
                 <Link href="/join" className="inline-flex h-12 items-center justify-center rounded-full bg-clay-400 text-sm font-bold text-acacia-700">Join / Sign in</Link>

@@ -82,8 +82,8 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>{who}</Text>
               {recap.attended ? (
-                <View style={{ borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: '#e7f6ee' }} accessibilityLabel={tr('recaps.attendedHint')}>
-                  <Text variant="caption" weight="bold" style={{ color: '#047857' }} testID="recap-attended">{`✓ ${tr('recaps.attended')}`}</Text>
+                <View style={{ borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1, backgroundColor: t.colors.successSurface }} accessibilityLabel={tr('recaps.attendedHint')}>
+                  <Text variant="caption" weight="bold" style={{ color: t.colors.success }} testID="recap-attended">{`✓ ${tr('recaps.attended')}`}</Text>
                 </View>
               ) : null}
             </View>

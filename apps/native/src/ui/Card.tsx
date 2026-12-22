@@ -34,7 +34,7 @@ export function cardLook(t: Theme, variant: CardVariant): ViewStyle {
     case 'ghost':
       return { backgroundColor: 'transparent', borderColor: 'transparent' };
     case 'gold':
-      return { backgroundColor: c.goldSoft, borderColor: c.gold };
+      return { backgroundColor: c.goldSoft, borderColor: c.highlightText };
     default:
       return { backgroundColor: c.surface, borderColor: c.border };
   }

@@ -237,7 +237,7 @@ export function ExploreApp({ heroImage }: { heroImage?: string | null }) {
 function Chip({ on, onClick, label, count, testId }: { on: boolean; onClick: () => void; label: string; count?: number; testId: string }) {
   return (
     <button type="button" role="tab" aria-selected={on} onClick={onClick} data-testid={testId} className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.78rem] font-semibold transition ${on ? 'bg-[#a87d45] text-white' : 'border border-[#e9e4da] bg-white text-[#232838]'}`}>
-      {label}{count != null && <span className={`text-[0.68rem] ${on ? 'text-white/85' : 'text-[#8d93a1]'}`}>{count}</span>}
+      {label}{count != null && <span className={`text-[0.68rem] ${on ? 'text-white' : 'text-[#8d93a1]'}`}>{count}</span>}
     </button>
   );
 }

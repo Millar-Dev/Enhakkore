@@ -9,7 +9,7 @@ import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, ReportSheet, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, ReportSheet, Text, useTheme, StatusShade } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { CHAT_REPORT_REASONS } from '../chats/safety';
@@ -284,6 +284,7 @@ export function MemberScreen({ username }: { username: string }) {
         }}
         onClose={() => setReporting(false)}
       />
+      <StatusShade />
     </View>
   );
 }

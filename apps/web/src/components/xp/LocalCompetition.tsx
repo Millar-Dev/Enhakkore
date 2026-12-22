@@ -71,7 +71,7 @@ export function LocalCompetition({ slug }: { slug: string }) {
 
 const Empty = ({ text }: { text: string }) => <p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474] ring-1 ring-black/5">{text}</p>;
 const field = 'h-11 w-full rounded-xl border border-[#ddd] bg-white px-3 text-sm';
-const btn = 'inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] px-5 text-sm font-bold text-white disabled:opacity-50';
+const btn = 'inline-flex h-11 items-center justify-center rounded-full bg-pitch px-5 text-sm font-bold text-white disabled:opacity-50';
 
 function Organiser({ data, onChange }: { data: Data; onChange: () => Promise<void> }) {
   const slug = data.competition.slug;
@@ -115,7 +115,7 @@ function ResultEntry({ f, onSave, onLive, onGoal }: { f: Fixture; onSave: (h: nu
       <input inputMode="numeric" value={h} onChange={(e) => setH(e.target.value.replace(/\D/g, ''))} aria-label={`${f.home.name} score`} className="h-10 w-12 rounded-lg border border-[#ddd] text-center" />
       <span>-</span>
       <input inputMode="numeric" value={a} onChange={(e) => setA(e.target.value.replace(/\D/g, ''))} aria-label={`${f.away.name} score`} className="h-10 w-12 rounded-lg border border-[#ddd] text-center" />
-      <button type="button" disabled={h === '' || a === ''} onClick={() => void onSave(Number(h), Number(a))} className="h-10 rounded-full bg-[#217a4d] px-3 text-xs font-bold text-white disabled:opacity-40">Save result</button>
+      <button type="button" disabled={h === '' || a === ''} onClick={() => void onSave(Number(h), Number(a))} className="h-10 rounded-full bg-pitch px-3 text-xs font-bold text-white disabled:opacity-40">Save result</button>
       {!f.live && <button type="button" onClick={() => void onLive()} className="h-10 rounded-full border px-3 text-xs font-semibold">Live</button>}
       <span className="flex w-full flex-wrap items-center gap-1.5 text-xs">
         <span className="font-bold text-[#8a6630]">{f.live ? `LIVE ${f.score.home ?? 0}-${f.score.away ?? 0}` : 'Live score:'}</span>
@@ -159,7 +159,7 @@ export function CreateCompetition() {
       <form className="mx-auto max-w-xl space-y-4 px-4 pt-4" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
         <label className="grid gap-1 text-sm font-semibold">Name<input value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} placeholder="e.g. Arusha Community Cup 2027" className={field} /></label>
         <fieldset><legend className="text-sm font-semibold">Type</legend>
-          <div className="mt-1 grid gap-2 sm:grid-cols-2">{KINDS.map(([k, label, note]) => <label key={k} className={`cursor-pointer rounded-2xl border bg-white p-3 ${v.kind === k ? 'border-[#217a4d] ring-2 ring-[#217a4d]/30' : 'border-[#ddd]'}`}><input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} className="sr-only" /><span className="block font-bold">{label}</span><span className="block text-xs text-[#5d6474]">{note}</span></label>)}</div>
+          <div className="mt-1 grid gap-2 sm:grid-cols-2">{KINDS.map(([k, label, note]) => <label key={k} className={`cursor-pointer rounded-2xl border bg-white p-3 ${v.kind === k ? 'border-pitch ring-2 ring-pitch/30' : 'border-[#ddd]'}`}><input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => setV({ ...v, kind: k })} className="sr-only" /><span className="block font-bold">{label}</span><span className="block text-xs text-[#5d6474]">{note}</span></label>)}</div>
         </fieldset>
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-semibold">Sport<Select value={v.sport} onChange={(e) => setV({ ...v, sport: e.target.value })} className={field}>{['Football', 'Basketball', 'Volleyball', 'Netball', 'Futsal', 'Rugby', 'Cricket', 'Handball', 'Other'].map((s) => <option key={s}>{s}</option>)}</Select></label>

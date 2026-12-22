@@ -5,12 +5,12 @@ import * as Crypto from 'expo-crypto';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, OfflineBanner, Text, TextField, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Switch, Text, TextField, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { passWhen } from '../bookings/data';
@@ -312,21 +312,21 @@ function ScanView({ listing }: { listing: ScannableListing }) {
 
         {shown ? (
           <View style={{ borderRadius: t.radius.card, padding: t.space[4], gap: t.space[1], backgroundColor: fill }} accessibilityLiveRegion="assertive" testID="scan-result">
-            <Text variant="heading" style={{ color: '#fff' }}>
+            <Text variant="heading" style={{ color: t.colors.onStatus }}>
               {tr(`scanner.result.${shown.result}`, { defaultValue: shown.result })}
               {shown.provisional ? ` ${tr('scanner.provisional')}` : ''}
             </Text>
             {shown.pass ? (
-              <Text style={{ color: '#fff' }}>
+              <Text style={{ color: t.colors.onStatus }}>
                 {[shown.pass.holderName, shown.pass.username ? `@${shown.pass.username}` : null, shown.pass.reference].filter(Boolean).join(' · ')}
               </Text>
             ) : null}
             {shown.result === 'ALREADY_CHECKED_IN' && shown.pass?.checkedInAt ? (
-              <Text variant="caption" style={{ color: '#fff' }}>{tr('scanner.firstIn', { when: passWhen(shown.pass.checkedInAt, i18n.language) })}</Text>
+              <Text variant="caption" style={{ color: t.colors.onStatus }}>{tr('scanner.firstIn', { when: passWhen(shown.pass.checkedInAt, i18n.language) })}</Text>
             ) : null}
             {shown.result === 'REVIEW' && !shown.provisional && shown.pass ? (
               <View style={{ gap: t.space[2], marginTop: t.space[2] }}>
-                <Text variant="caption" style={{ color: '#fff' }}>{tr('scanner.review')}</Text>
+                <Text variant="caption" style={{ color: t.colors.onStatus }}>{tr('scanner.review')}</Text>
                 <Button label={tr('scanner.confirmIdentity')} variant="secondary" onPress={() => shown.pass && void manual(shown.pass)} />
               </View>
             ) : null}

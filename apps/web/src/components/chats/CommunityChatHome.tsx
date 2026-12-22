@@ -270,7 +270,7 @@ function TabButton({ on, onClick, label, icon, short }: { on: boolean; onClick: 
 function Bullet({ d }: { d: string }) {
   return <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-[#8a6630]"><Icon d={d} /></span>;
 }
-const ChevronRight = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="m9 6 6 6-6 6" /></svg>;
+const ChevronRight = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #333)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="m9 6 6 6-6 6" /></svg>;
 function Row({ href, icon, title, meta }: { href: string; icon: string; title: string; meta: string }) {
   return (
     <li className="border-b border-[#f4efe6]">

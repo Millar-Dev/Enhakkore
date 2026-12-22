@@ -38,7 +38,7 @@ export function UnlockGate({ title, testID, children }: { title: string; testID:
         <HeroText variant="heading" weight="bold" center>{tr('gaming.unlock.soon', { title })}</HeroText>
         <HeroText center muted>{tr('gaming.unlock.note', { title, threshold: u!.threshold.toLocaleString() })}</HeroText>
         <View style={{ width: '80%', height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden', marginTop: t.space[2] }}>
-          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: t.colors.gradientStart }} />
+          <View style={{ width: `${pct}%`, height: '100%', backgroundColor: t.colors.headerAccent }} />
         </View>
         <HeroText variant="caption" muted center>{tr('gaming.unlock.count', { members: u!.members.toLocaleString(), threshold: u!.threshold.toLocaleString() })}</HeroText>
       </Hero>
@@ -91,7 +91,7 @@ function TournamentList() {
                       <View style={{ padding: t.space[3], gap: 4 }}>
                         <Text variant="caption" weight="semibold" style={{ color: t.colors.highlightText }}>{[x.game?.name ?? tr('gaming.game'), x.platform, bracketLabel(tr, x.bracketFormat)].filter(Boolean).join(' · ')}</Text>
                         <Text variant="heading" numberOfLines={2}>{x.title}</Text>
-                        <Text variant="caption" tone="muted">{`${tr('gaming.tlist.by', { name: x.organiserName })}${x.verifiedOrganiser ? ` · ✓ ${tr('gaming.tlist.verifiedOrganiser')}` : ''}`}</Text>
+                        <Text variant="caption" tone="muted">{tr('gaming.tlist.by', { name: x.organiserName })}{x.verifiedOrganiser ? <Text variant="caption" style={{ color: t.colors.success }}>{` · ✓ ${tr('gaming.tlist.verifiedOrganiser')}`}</Text> : null}</Text>
                         <Text variant="caption">{`${shortWhen(x.startsAt, i18n.language) ?? tr('gaming.tournament.tba')} · ${tr('gaming.tournament.entries', { entries: x.entries, slots: x.slots ? `/${x.slots}` : '' })}${x.prizeStated ? ` · ${tr('gaming.tlist.prizeStated')}` : ''}`}</Text>
                         <Badge label={x.registrationOpen ? tr('gaming.tlist.freeOpen') : statusLabel(tr, x.status)} tone={x.registrationOpen ? 'live' : 'plain'} />
                       </View>

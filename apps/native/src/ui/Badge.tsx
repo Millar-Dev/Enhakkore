@@ -51,8 +51,8 @@ export function badgeColors(t: Theme, tone: BadgeTone, variant: BadgeVariant): B
   }
   if (tone === 'gold') {
     if (variant === 'solid') return { background: c.gold, text: c.onGold };
-    if (variant === 'outline') return { text: c.gold, border: c.gold };
-    return { background: c.goldSoft, text: c.gold };
+    if (variant === 'outline') return { text: c.highlightText, border: c.highlightText };
+    return { background: c.goldSoft, text: c.highlightText };
   }
   if (tone in STATUS) {
     const [ink, tint] = STATUS[tone as keyof typeof STATUS];

@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, View } from 'react-native';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Text, useTheme } from '@/ui';
+import { Button, Text, useTheme, HeaderPanel } from '@/ui';
 import { absolute } from '../impact/data';
 import { ChoiceChips, Note } from './kit';
 import {
@@ -156,10 +156,10 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
 
   return (
     <View style={{ gap: t.space[4] }} testID="chat-panel">
-      <View style={{ borderRadius: 24, padding: t.space[5], gap: t.space[3], backgroundColor: t.colors.header }}>
+      <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space[3] }}>
           <View style={{ flex: 1, gap: 4 }}>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr(kind === 'EVENT' ? 'listing.chat.eventChat' : 'listing.chat.activityChat').toUpperCase()}</Text>
+            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr(kind === 'EVENT' ? 'listing.chat.eventChat' : 'listing.chat.activityChat').toUpperCase()}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)' }}>
               {chatStatusKey(access, kind) === 'readOnly' ? `${tr('listing.chat.readOnly')}${lifecycle ? ` · ${lifecycle}` : ''}` : tr(`listing.chat.${chatStatusKey(access, kind)}`)}
             </Text>
@@ -173,7 +173,7 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
         {messages.map((m) => (
           <View key={m.id} style={{ borderRadius: 16, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: 'rgba(255,255,255,0.07)' }}>
             <Text numberOfLines={2} style={{ color: 'white' }}>
-              <Text weight="bold" style={{ color: t.colors.gradientStart }}>{m.author.name} </Text>
+              <Text weight="bold" style={{ color: t.colors.headerAccent }}>{m.author.name} </Text>
               {m.kind === 'ANNOUNCEMENT' ? '📣 ' : ''}
               {m.body}
             </Text>
@@ -182,7 +182,7 @@ export function ChatPanel({ kind, subjectId, access }: { kind: ListingKind; subj
         {access.canOpen ? (
           <Button label={busy ? tr('listing.chat.opening') : access.history ? tr('listing.chat.readHistory') : tr('listing.chat.open')} onPress={() => void open()} loading={busy} testID="open-chat" />
         ) : null}
-      </View>
+      </HeaderPanel>
 
       {runs ? (
         <View style={{ borderRadius: 24, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: t.space[4] }} testID="chat-settings">

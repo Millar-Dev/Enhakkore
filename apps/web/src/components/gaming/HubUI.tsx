@@ -96,7 +96,7 @@ export function GuildCard({ guild }: { guild: GuildCardData }) {
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 font-bold text-white">
           <span className="truncate">{guild.name}</span>
-          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.625rem] text-[#0b0d14]">✓</span>}
+          {guild.verified && <span title="Verified by Enhakkore" aria-label="Verified" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#217a4d] text-[0.625rem] text-white">✓</span>}
         </p>
         <p className="mt-0.5 text-xs text-white/65">{[guild.game?.name, guild.modes.length ? guild.modes.join(' · ') : null].filter(Boolean).join(' · ')}</p>
         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.6875rem] text-white/55">
@@ -219,7 +219,7 @@ export function GameCommunityCard({ c }: { c: GameCommunityData }) {
       <span className="min-w-0">
         <span className="flex items-center gap-1 text-[1rem] font-bold leading-tight">
           <span className="truncate">{c.name}</span>
-          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#d4b07a] text-[0.6rem] text-[#0b0d14]">✓</span>}
+          {c.official && <span title="Verified community" aria-label="Verified community" className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#217a4d] text-[0.6rem] text-white">✓</span>}
         </span>
         <span className="block truncate text-[0.8125rem] text-[#5d6474]">{[c.game?.group, 'Worldwide'].filter(Boolean).join(' · ')}</span>
         <span className="block text-[0.8125rem] font-semibold text-[#232838]">👥 {c.members.toLocaleString()} member{c.members === 1 ? '' : 's'}{c.groups ? ` · ${c.groups} groups` : ''}</span>

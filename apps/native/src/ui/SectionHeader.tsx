@@ -53,7 +53,7 @@ export function SectionHeader({ title, action, meta, testID, style }: SectionHea
           <Text variant="label" tone="gold">
             {action.label}
           </Text>
-          <Icon name="chevron-right" size={t.layout.icon.sm} color={t.colors.gold} />
+          <Icon name="chevron-right" size={t.layout.icon.sm} color={t.colors.highlightText} />
         </PressableScale>
       ) : null}
     </View>

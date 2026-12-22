@@ -95,7 +95,7 @@ export function FavouriteButton({ saved, onToggle, label, size = 'md', variant =
           <Icon name="heart" size={glyph} color={idle} />
         </Animated.View>
         <Animated.View testID={testID ? `${testID}-filled` : undefined} style={[StyleSheet.absoluteFill, solid]}>
-          <Icon name="heart" size={glyph} color={t.colors.gold} filled />
+          <Icon name="heart" size={glyph} color={variant === 'overlay' ? t.colors.headerAccent : t.colors.highlightText} filled />
         </Animated.View>
       </Animated.View>
     </PressableScale>

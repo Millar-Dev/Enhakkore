@@ -1,6 +1,6 @@
 /* States and overlays: skeletons, empty and error states, the sheet, dialogs, toasts, confirm and the success confirmation. */
 import { themes } from '@enhakkore/design-tokens';
-import { act, fireEvent, isHiddenFromAccessibility, render, renderHook, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen, within } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -18,6 +18,7 @@ import { Sheet } from '../src/ui/Sheet';
 import { Skeleton } from '../src/ui/Skeleton';
 import { TOAST_DURATION, ToastProvider, useToast, useToastInset, type ToastApi } from '../src/ui/Toast';
 import { ConfirmProvider, useConfirm } from '../src/ui/useConfirm';
+import { render, renderHook } from './midnight';
 
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),

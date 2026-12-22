@@ -19,6 +19,7 @@ import { refreshRatings } from '../services/stats';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld, withdrawHold } from '../services/contentScreening';
 import { withdrawHeldPostsOfDeletedAccount } from '../services/heldPostRetention';
 import { myHeldPosts, presentForAuthor } from '../services/heldPostQueue';
+import { chooseMemberTheme, forgetMemberTheme, memberThemeState } from '../services/themes';
 import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
@@ -64,6 +65,23 @@ meRouter.put(
     const { mode } = z.object({ mode: z.enum(['OFF', 'M4', 'M10']) }).parse(req.body);
     await prisma.user.update({ where: { id: req.auth!.id }, data: { nearbyMode: mode } });
     res.json({ mode, active: false, reason: 'Nearby discovery needs the Enhakkore mobile app. Web browsers cannot detect nearby phones.' });
+  }),
+);
+
+/** The colour theme on this account, and the themes that can be chosen now. */
+meRouter.get(
+  '/theme',
+  route(async (req, res) => {
+    res.set('Cache-Control', 'private, no-store').json(await memberThemeState(req.auth!.id));
+  }),
+);
+
+/** Choose a colour theme. One that an administrator has switched off is refused (409 theme_unavailable). */
+meRouter.put(
+  '/theme',
+  route(async (req, res) => {
+    const { theme } = z.object({ theme: z.string().max(60) }).strict().parse(req.body);
+    res.set('Cache-Control', 'private, no-store').json(await chooseMemberTheme(req.auth!.id, theme));
   }),
 );
 
@@ -683,6 +701,7 @@ meRouter.post(
       prisma.block.deleteMany({ where: { OR: [{ blockerId: id }, { blockedId: id }] } }),
       prisma.passwordResetToken.deleteMany({ where: { userId: id } }),
       prisma.deviceToken.deleteMany({ where: { userId: id } }),
+      forgetMemberTheme(id),
     ];
     const results = await Promise.allSettled(removals);
     results.forEach((r) => { if (r.status === 'rejected') console.error('[delete-account] cleanup step failed', r.reason); });

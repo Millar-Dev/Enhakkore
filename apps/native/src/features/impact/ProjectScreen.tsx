@@ -7,7 +7,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Sha
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { WEBSITE_URL } from '@/core/config/env';
 import { openLink } from '@/core/links';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { useSite } from '../travel/data';
@@ -167,6 +167,7 @@ export function ProjectScreen({ slug }: { slug: string }) {
           <Button label={tr('impact.donate')} onPress={donate} testID="project-donate" />
         </View>
       </SafeAreaView>
+      <StatusShade />
     </View>
   );
 }

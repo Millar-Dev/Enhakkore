@@ -49,7 +49,7 @@ export function Sessions({ slug, locale }: { slug: string; locale: string }) {
         return (
           <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], padding: t.space[4], borderRadius: 18, borderWidth: 1, borderColor: button === 'registered' ? t.colors.highlight : t.colors.border, backgroundColor: button === 'registered' ? t.colors.accent : t.colors.surface }}>
             <View style={{ width: 52, alignItems: 'center', paddingVertical: 6, borderRadius: 14, backgroundColor: t.colors.header }}>
-              <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart }}>{inZone(s.startsAt, data.timezone, { month: 'short' }, locale).toUpperCase()}</Text>
+              <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent }}>{inZone(s.startsAt, data.timezone, { month: 'short' }, locale).toUpperCase()}</Text>
               <Text variant="heading" weight="bold" style={{ color: 'white' }}>{inZone(s.startsAt, data.timezone, { day: 'numeric' }, locale)}</Text>
             </View>
             <View style={{ flex: 1, gap: 2 }}>

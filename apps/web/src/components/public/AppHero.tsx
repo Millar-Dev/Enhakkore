@@ -27,7 +27,7 @@ export function AppHero({
   children?: ReactNode;
 }) {
   return (
-    <section className="band band-dark-a relative isolate overflow-hidden text-white">
+    <section className={`${image ? '' : 'th-bar '}band band-dark-a relative isolate overflow-hidden text-white`}>
       {image && (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}

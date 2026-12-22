@@ -7,7 +7,7 @@
 import * as haptics from './haptics';
 
 // Theme, type, icons and motion.
-export { ThemeProvider, useTheme, buildTheme, type Theme } from './theme';
+export { ThemeProvider, useTheme, buildTheme, followScheme, useDarkSide, useOtherSide, type Theme } from './theme';
 export { Text, type AppTextProps } from './Text';
 export { Icon, ICON_NAMES, type IconName, type IconProps } from './Icon';
 export { WhatsAppIcon, type WhatsAppIconProps } from './icons/WhatsAppIcon';
@@ -20,6 +20,7 @@ export { usePullRefresh } from './usePullRefresh';
 
 // Screens and headers.
 export { Screen, useRefreshControl, type ScreenProps, type ScreenVariant, type ScreenRefresh } from './Screen';
+export { StatusShade } from './StatusShade';
 export { ScreenHeader, type ScreenHeaderProps, type ScreenHeaderVariant } from './ScreenHeader';
 export { SectionHeader, type SectionHeaderProps, type SectionHeaderAction } from './SectionHeader';
 export { AccountButton, BackButton } from './AccountButton';
@@ -29,6 +30,7 @@ export { TabBar, tabIcon, TAB_LABEL_MAX_SCALE } from './TabBar';
 export { Button, buttonLook, type ButtonProps, type ButtonVariant, type ButtonSize, type ButtonShape, type ButtonLook } from './Button';
 export { IconButton, iconButtonLook, CountBadge, badgeText, type IconButtonProps, type IconButtonVariant, type IconButtonSize, type IconButtonLook, type CountBadgeProps } from './IconButton';
 export { FavouriteButton, type FavouriteButtonProps } from './FavouriteButton';
+export { Switch } from './Switch';
 export { TextField, type TextFieldProps, type TextFieldHandle } from './TextField';
 export { SearchField, type SearchFieldProps, type SearchFieldHandle } from './SearchField';
 export { Chip, chipLook, type ChipProps, type ChipTone, type ChipSize, type ChipLook } from './Chip';
@@ -37,6 +39,8 @@ export { SegmentedTabs, type SegmentedTabsProps, type SegmentedTabItem, type Seg
 export { HRail, useItemLayouts, type HRailProps, type HRailHandle, type RailSpan } from './HRail';
 
 // Cards, photos, people and status.
+export { statusColours, type StatusTone } from './statusColours';
+export { HeaderPanel, InversePanel } from './HeaderPanel';
 export { Card, cardLook, type CardProps, type CardVariant, type CardPadding } from './Card';
 export { MediaCard, MediaMeta, CATEGORY_ICON, useOnImage, type MediaCardProps, type MediaMetaProps, type MediaCardFavourite, type MediaCardLayout } from './MediaCard';
 export { ImageWithFallback, type ImageWithFallbackProps } from './ImageWithFallback';

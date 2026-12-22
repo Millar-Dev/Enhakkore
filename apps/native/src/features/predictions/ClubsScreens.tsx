@@ -238,8 +238,8 @@ function Scoreboard({ m, followed }: { m: SportsMatchPage; followed: Set<string>
       <View style={{ flexDirection: 'row', alignItems: 'center', padding: t.space[4], gap: t.space[2] }} accessible accessibilityLabel={`${f.home.name} ${f.score.home ?? ''} – ${f.score.away ?? ''} ${f.away.name}, ${state.text}`}>
         {team(f.home)}
         <View style={{ alignItems: 'center', minWidth: 90, gap: 4 }}>
-          <Text variant="title" weight="bold" style={{ color: f.live ? '#dc2626' : t.colors.text }}>{scored ? `${f.score.home} – ${f.score.away}` : 'vs'}</Text>
-          <Text variant="caption" weight="bold" style={{ color: f.live ? '#dc2626' : t.colors.textFaint }}>{state.kind === 'time' ? when : state.text}</Text>
+          <Text variant="title" weight="bold" style={{ color: f.live ? t.colors.danger : t.colors.text }}>{scored ? `${f.score.home} – ${f.score.away}` : 'vs'}</Text>
+          <Text variant="caption" weight="bold" style={{ color: f.live ? t.colors.danger : t.colors.textFaint }}>{state.kind === 'time' ? when : state.text}</Text>
           {f.live ? <Text variant="caption" tone="muted">{tr('clubs.updatesLive')}</Text> : null}
         </View>
         {team(f.away)}

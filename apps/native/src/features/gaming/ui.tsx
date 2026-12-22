@@ -9,7 +9,7 @@ import { router } from 'expo-router';
 import { errorMessage, fieldErrors } from '@/core/errors';
 import { sized } from '@/core/images';
 import { storeFile } from '@/core/upload';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, HeaderPanel, OfflineBanner, Text, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { DayStrip, Input, Pill, Sheet, tap } from '../host/parts';
@@ -71,7 +71,7 @@ export function GamingPage({ title, testID, refresh, children, right, footer }: 
 /** The dark "game zone" panel used for page heroes. */
 export function Hero({ children, style }: { children: ReactNode; style?: object }) {
   const t = useTheme();
-  return <View style={[{ backgroundColor: t.colors.header, borderRadius: t.radius.card, padding: t.space[4], gap: t.space[2], overflow: 'hidden' }, style]}>{children}</View>;
+  return <HeaderPanel style={[{ borderRadius: t.radius.card, padding: t.space[4], gap: t.space[2], overflow: 'hidden' }, style]}>{children}</HeaderPanel>;
 }
 export function HeroText({ children, variant = 'body', weight, muted, center }: { children: ReactNode; variant?: 'title' | 'heading' | 'body' | 'label' | 'caption'; weight?: 'bold' | 'semibold'; muted?: boolean; center?: boolean }) {
   return (
@@ -83,7 +83,7 @@ export function HeroText({ children, variant = 'body', weight, muted, center }: 
 export function Kicker({ children }: { children: ReactNode }) {
   const t = useTheme();
   return (
-    <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+    <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2, textTransform: 'uppercase' }}>
       {children}
     </Text>
   );
@@ -96,8 +96,8 @@ export function Avatar({ uri, name, size = 44 }: { uri?: string | null; name: st
   if (src) return <Image source={{ uri: sized(src, size) }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" accessibilityIgnoresInvertColors />;
   const letters = name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase() || '?';
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.gradientStart }}>
-      <Text weight="bold" style={{ color: t.colors.gradientStart, fontSize: size * 0.36 }}>{letters}</Text>
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: t.colors.headerAccent }}>
+      <Text weight="bold" style={{ color: t.colors.headerAccent, fontSize: size * 0.36 }}>{letters}</Text>
     </View>
   );
 }
@@ -209,10 +209,10 @@ export function Notice({ text, tone = 'info' }: { text: string | null; tone?: 'i
   );
 }
 
-export function Badge({ label, tone = 'plain' }: { label: string; tone?: 'plain' | 'gold' | 'live' }) {
+export function Badge({ label, tone = 'plain' }: { label: string; tone?: 'plain' | 'gold' | 'live' | 'verified' }) {
   const t = useTheme();
-  const bg = tone === 'gold' ? t.colors.highlight : tone === 'live' ? t.colors.success : t.colors.surfaceRaised;
-  const fg = tone === 'gold' ? t.colors.onHighlight : tone === 'live' ? '#fff' : t.colors.text;
+  const bg = tone === 'gold' ? t.colors.highlight : tone === 'live' ? t.colors.success : tone === 'verified' ? t.colors.successSurface : t.colors.surfaceRaised;
+  const fg = tone === 'gold' ? t.colors.onHighlight : tone === 'live' ? t.colors.onStatus : tone === 'verified' ? t.colors.success : t.colors.text;
   return (
     <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: bg }}>
       <Text variant="caption" weight="bold" style={{ color: fg }}>{label}</Text>
@@ -221,13 +221,13 @@ export function Badge({ label, tone = 'plain' }: { label: string; tone?: 'plain'
 }
 
 /** A list row with an optional chevron. */
-export function ListRow({ title, sub, left, right, onPress, testID }: { title: string; sub?: string | null; left?: ReactNode; right?: ReactNode; onPress?: () => void; testID?: string }) {
+export function ListRow({ title, verified, sub, left, right, onPress, testID }: { title: string; verified?: boolean; sub?: string | null; left?: ReactNode; right?: ReactNode; onPress?: () => void; testID?: string }) {
   const t = useTheme();
   const body = (
     <Card style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3], paddingVertical: t.space[3] }}>
       {left}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text weight="semibold" numberOfLines={2}>{title}</Text>
+        <Text weight="semibold" numberOfLines={2}>{title}{verified ? <Text style={{ color: t.colors.success }}> ✓</Text> : null}</Text>
         {sub ? <Text variant="caption" tone="muted" numberOfLines={2}>{sub}</Text> : null}
       </View>
       {right}

@@ -1,6 +1,6 @@
 /* The bottom tab bar and the tabs layout that uses it, plus the rest of the navigation chrome: the opening animation, the sign-in sky and the sign-in headline. */
 import { themes, type as typeScale } from '@enhakkore/design-tokens';
-import { act, fireEvent, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { renderRouter } from 'expo-router/testing-library';
 import { BottomTabBarHeightCallbackContext, type BottomTabBarProps, type BottomTabNavigationOptions } from 'expo-router/tabs';
@@ -19,8 +19,9 @@ import { REGISTRY } from '../src/ui/icons/registry';
 import * as motionModule from '../src/ui/motion';
 import * as tabBarModule from '../src/ui/TabBar';
 import { TAB_LABEL_MAX_SCALE, TabBar, tabIcon } from '../src/ui/TabBar';
-import { buildTheme } from '../src/ui/theme';
 import { ToastProvider } from '../src/ui/Toast';
+import { buildTheme } from '../src/ui/theme';
+import { midnight, render } from './midnight';
 
 // expo-router's testing library swaps Reanimated and worklets for stand-ins in which every
 // animation ends at once. Point those stand-ins at the real modules (the ones the other UI tests
@@ -42,7 +43,7 @@ jest.mock('@/features/warmup', () => ({ useWarmTabs: () => undefined }));
 jest.mock('@/core/session/SessionProvider', () => ({ useSession: () => ({ signIn: jest.fn() }) }));
 
 const c = themes.dark;
-const theme = buildTheme();
+const theme = midnight;
 const phoneWindow = Dimensions.get('window');
 const phoneScreen = Dimensions.get('screen');
 
@@ -521,9 +522,10 @@ describe('sign-in headline', () => {
     expect(headline()).toHaveTextContent('Create impact.');
   });
 
-  test('the kicker is gold and the screen sits on the obsidian ground', async () => {
+  test('the kicker and headline take the default theme\'s colours', async () => {
+    const c = buildTheme().colors;
     await renderRouter(AUTH_ROUTES, { initialUrl: '/' });
-    expect(screen.getByText('WELCOME TO ENHAKKORE')).toHaveStyle({ color: c.gold, fontSize: typeScale.micro.size, letterSpacing: 2.4 });
+    expect(screen.getByText('WELCOME TO ENHAKKORE')).toHaveStyle({ color: c.highlightText, fontSize: typeScale.micro.size, letterSpacing: 2.4 });
     expect(headline()).toHaveStyle({ fontFamily: theme.fonts.display, color: c.text });
   });
 });

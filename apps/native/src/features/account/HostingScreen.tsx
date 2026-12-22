@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, View } from 'react-native';
 import { client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
-import { Button, Text, useTheme } from '@/ui';
+import { Button, Text, useTheme, InversePanel } from '@/ui';
 import { Avatar } from '../chats/Avatar';
 import { decisionsFor, hostingKeys, hostingTabs, manageRoute, pendingRequests, statusTone, useHostOverview, useHostedRequests, type Decision, type HostingTab } from './hosting';
 import { appPathFor, plainStatus } from './records';
@@ -49,11 +49,11 @@ export function HostingScreen() {
       refresh={refresh}
       top={<ChipTabs testID="hosting-tab" value={tab} onChange={setTab} items={hostingTabs(data, pending.length).map((x) => ({ key: x.key, label: tr(`acct.hosting.tab.${x.key}`), count: x.count }))} />}
     >
-      <View style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3], backgroundColor: t.colors.surfaceInverse }}>
+      <InversePanel style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3] }}>
         <Text variant="heading" style={{ color: t.colors.textInverse }}>{tr('acct.hosting.hero')}</Text>
         <Text variant="caption" style={{ color: t.colors.textInverse, opacity: 0.8 }}>{tr('acct.hosting.heroBody')}</Text>
         <Button label={tr('acct.hosting.create')} onPress={() => router.push('/host')} />
-      </View>
+      </InversePanel>
 
       {data ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>

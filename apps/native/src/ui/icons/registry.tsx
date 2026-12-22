@@ -31,6 +31,7 @@ const STAND_IN: Record<IconName, readonly [outline: Ionicon, filled: Ionicon]> =
   house: ['home-outline', 'home'],
   map: ['map-outline', 'map'],
   navigation: ['navigate-outline', 'navigate'],
+  moon: ['moon-outline', 'moon'],
   globe: ['globe-outline', 'globe'],
   search: ['search-outline', 'search'],
   'sliders-horizontal': ['options-outline', 'options'],

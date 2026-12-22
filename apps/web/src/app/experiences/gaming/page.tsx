@@ -229,7 +229,7 @@ export default async function GamingPage({ searchParams }: { searchParams: Promi
             <SectionHead kicker="Play together" title="Gaming sessions" href="/experiences/gaming/sessions" />
             <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
               {hub.sessions.map((s) => (
-                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-[#217a4d]/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-zone-lime">{s.players}/{s.capacity} players</span></Link></li>
+                <li key={s.slug}><Link href={`/experiences/gaming/sessions/${s.slug}`} className="block rounded-2xl border border-white/10 bg-zone-panel/80 p-3 hover:border-pitch/60"><span className="block font-bold">{s.title}</span><span className="block text-xs text-white/60">{s.game} · {s.platform} · {new Date(s.startsAt).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span><span className="mt-1 block text-xs text-zone-lime">{s.players}/{s.capacity} players</span></Link></li>
               ))}
             </ul>
           </section>

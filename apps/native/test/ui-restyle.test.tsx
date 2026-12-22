@@ -4,7 +4,7 @@
  * and back buttons, the logo, the crash screen and the report sheet.
  */
 import { fonts, horizon, layout, motion as motionTokens, radius } from '@enhakkore/design-tokens';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render as plainRender, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -19,13 +19,15 @@ import { AccountButton, BackButton } from '../src/ui/AccountButton';
 import { Banner, bannerColors, OfflineBanner } from '../src/ui/Banner';
 import { Button, buttonLook } from '../src/ui/Button';
 import { Card, cardLook } from '../src/ui/Card';
-import { CrashScreen } from '../src/ui/CrashScreen';
+import * as colourThemeModule from '../src/core/settings/colourTheme';
+import { CrashScreen, FALLBACK } from '../src/ui/CrashScreen';
 import { REGISTRY } from '../src/ui/icons/registry';
 import { Logo } from '../src/ui/Logo';
 import * as motionModule from '../src/ui/motion';
 import { ReportSheet } from '../src/ui/ReportSheet';
 import { TextField, type TextFieldHandle } from '../src/ui/TextField';
 import { buildTheme } from '../src/ui/theme';
+import { midnight, render } from './midnight';
 
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),
@@ -42,7 +44,7 @@ jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 // The crash screen's "Sign out and start again" clears this phone; here it only records the call.
 jest.mock('@/core/session/SessionProvider', () => ({ signOutOnThisPhone: jest.fn(async () => undefined) }));
 
-const t = buildTheme();
+const t = midnight;
 const c = t.colors;
 const hidden = { includeHiddenElements: true } as const;
 
@@ -598,49 +600,49 @@ describe('Logo', () => {
 
 describe('CrashScreen', () => {
   const source = readFileSync(join(__dirname, '../src/ui/CrashScreen.tsx'), 'utf8');
-  /** One of the screen's own colour constants, read from its source. */
-  const local = (name: string) => source.match(new RegExp(`\\b${name}: '(#[0-9A-Fa-f]{6})'`))?.[1]?.toUpperCase();
+  const light = buildTheme('monochrome', 'light').colors;
 
-  test("its own colour constants are still Midnight Horizon's", () => {
-    expect(local('page')).toBe(horizon.obsidian.toUpperCase());
-    expect(local('text')).toBe(horizon.ivory.toUpperCase());
-    expect(local('muted')).toBe(horizon.mist.toUpperCase());
-    expect(local('panel')).toBe(horizon.midnight.toUpperCase());
-    expect(local('raised')).toBe(horizon.slate.toUpperCase());
-    expect(local('hairline')).toBe(horizon.border.toUpperCase());
-    expect(local('line')).toBe(horizon.borderControl.toUpperCase());
-    expect(local('gold')).toBe(horizon.gold.toUpperCase());
-    expect(local('goldPressed')).toBe(horizon.goldPressed.toUpperCase());
-    expect(local('onGold')).toBe(horizon.obsidian.toUpperCase());
+  test('its own copy of the colours is still Monochrome in light', () => {
+    for (const [role, colour] of Object.entries(FALLBACK)) expect([role, colour]).toEqual([role, light[role as keyof typeof FALLBACK]]);
   });
 
-  test('depends on nothing that might be what broke: no theme, tokens, app fonts, icons or translation hook', () => {
+  test('no provider, app font, icon or translation hook: they may be what broke', () => {
     const imports = [...source.matchAll(/^import .* from '([^']+)';$/gm)].map((m) => m[1]);
-    expect(imports).toEqual(['expo-router', 'i18next', 'react', 'react-native', '@/core/session/SessionProvider']);
+    // The last three only ask which colours were chosen, inside a try.
+    expect(imports).toEqual(['expo-router', 'i18next', 'react', 'react-native', '@/core/session/SessionProvider', '@/core/settings/colourTheme', '@/redesign/themeChoice', './theme']);
     expect(source).not.toMatch(/useTheme\(|useTranslation\(/);
   });
 
-  test('a gold "Try again" with obsidian words on the obsidian page; the texts are unchanged', async () => {
+  test('when even the colours cannot be read it still draws, in its own copy', async () => {
+    jest.spyOn(colourThemeModule, 'colourTheme').mockImplementation(() => {
+      throw new Error('storage');
+    });
+    await plainRender(<CrashScreen error={new Error('x')} retry={jest.fn()} />);
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveStyle({ backgroundColor: FALLBACK.gold });
+    jest.restoreAllMocks();
+  });
+
+  test('"Try again" in the main colour of the chosen theme; the texts are unchanged', async () => {
     const retry = jest.fn(async () => undefined);
     await render(<CrashScreen error={new Error('A screen failed to draw')} retry={retry} />);
     expect(screen.getByRole('header', { name: 'Something went wrong' })).toBeOnTheScreen();
     expect(screen.getByText('Error: A screen failed to draw')).toBeOnTheScreen();
-    expect(hostsOf('RCTScrollView')[0]).toHaveStyle({ backgroundColor: horizon.obsidian });
+    expect(hostsOf('RCTScrollView')[0]).toHaveStyle({ backgroundColor: light.background });
 
     const tryAgain = screen.getByRole('button', { name: 'Try again' });
-    expect(tryAgain).toHaveStyle({ backgroundColor: horizon.gold, borderRadius: 16, minHeight: 52 });
-    expect(screen.getByText('Try again')).toHaveStyle({ color: horizon.obsidian });
+    expect(tryAgain).toHaveStyle({ backgroundColor: light.gold, borderRadius: 16, minHeight: 52 });
+    expect(screen.getByText('Try again')).toHaveStyle({ color: light.onGold });
     await fireEvent.press(tryAgain);
     expect(retry).toHaveBeenCalledTimes(1);
     expect(signOutOnThisPhone).not.toHaveBeenCalled();
   });
 
-  test('"Sign out and start again" (slate with a control outline) clears this phone, then tries again', async () => {
+  test('"Sign out and start again" (red words and outline) clears this phone, then tries again', async () => {
     const retry = jest.fn(async () => undefined);
     await render(<CrashScreen error={new Error('x')} retry={retry} />);
     const reset = screen.getByRole('button', { name: 'Sign out and start again' });
-    expect(reset).toHaveStyle({ backgroundColor: horizon.slate, borderColor: horizon.borderControl, borderRadius: 16 });
-    expect(screen.getByText('Sign out and start again')).toHaveStyle({ color: horizon.ivory });
+    expect(reset).toHaveStyle({ borderColor: light.danger, borderRadius: 16 });
+    expect(screen.getByText('Sign out and start again')).toHaveStyle({ color: light.danger });
     await fireEvent.press(reset);
     expect(signOutOnThisPhone).toHaveBeenCalledTimes(1);
     expect(retry).toHaveBeenCalledTimes(1);

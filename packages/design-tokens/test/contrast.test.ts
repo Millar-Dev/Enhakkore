@@ -18,6 +18,7 @@ const textPairs: [keyof ThemeColors, keyof ThemeColors][] = [
   ['textFaint', 'surfaceRaised'],
   ['onPrimary', 'primary'],
   ['onHeader', 'header'],
+  ['headerAccent', 'header'],
   ['onAccent', 'accent'],
   ['tabActive', 'tabBar'],
   ['tabInactive', 'tabBar'],
@@ -104,7 +105,7 @@ test('the app is dark only: light is the same object as dark', () => {
 });
 
 test('every role is a colour, and none is missing', () => {
-  assert.equal(Object.keys(colors).length, 45);
+  assert.equal(Object.keys(colors).length, 46);
   for (const [role, value] of Object.entries(colors)) {
     assert.match(value, /^(#[0-9A-Fa-f]{6}|rgba\(\d+,\d+,\d+,(0|1|0?\.\d+)\))$/, role);
   }

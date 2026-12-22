@@ -42,7 +42,7 @@ export interface MediaMetaProps {
 export function MediaMeta({ icon, children, tone = 'muted', numberOfLines = 1, testID }: MediaMetaProps) {
   const t = useTheme();
   const onImage = useContext(OnImageContext);
-  const color = tone === 'gold' ? t.colors.gold : onImage ? t.colors.onImage : tone === 'default' ? t.colors.text : t.colors.textMuted;
+  const color = tone === 'gold' ? (onImage ? t.colors.headerAccent : t.colors.highlightText) : onImage ? t.colors.onImage : tone === 'default' ? t.colors.text : t.colors.textMuted;
   const oneLine = numberOfLines === 1;
   return (
     <View testID={testID} style={{ flexDirection: 'row', alignItems: oneLine ? 'center' : 'flex-start', gap: t.space[2] }}>
@@ -258,7 +258,7 @@ function Copy({ eyebrow, title, subtitle, meta, subtitleLines }: { eyebrow?: str
   return (
     <>
       {eyebrow ? (
-        <Text variant="micro" weight="bold" tone="gold" numberOfLines={1} style={{ textTransform: 'uppercase', letterSpacing: 0.6 }}>
+        <Text variant="micro" weight="bold" tone="gold" numberOfLines={1} style={{ textTransform: 'uppercase', letterSpacing: 0.6, ...(onImage ? { color: t.colors.headerAccent } : null) }}>
           {eyebrow}
         </Text>
       ) : null}

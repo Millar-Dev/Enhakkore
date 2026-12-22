@@ -44,7 +44,7 @@ function Thumb({ uri, size = 56, round }: { uri: string | null | undefined; size
     <Image source={{ uri: sized(src, size) }} style={{ width: size, height: size, borderRadius: round ? size / 2 : 12 }} contentFit="cover" accessibilityIgnoresInvertColors />
   ) : (
     <View style={{ width: size, height: size, borderRadius: round ? size / 2 : 12, backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name="game-controller-outline" size={size * 0.45} color="#f3d48a" />
+      <Ionicons name="game-controller-outline" size={size * 0.45} color={t.colors.headerAccent} />
     </View>
   );
 }
@@ -70,7 +70,7 @@ export function CommunityRow({ c }: { c: GamingCommunityCard }) {
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{c.name}</Text>
-          {c.official ? <Badge label={tr('gaming.official')} gold /> : null}
+          {c.official ? <Badge label={tr('gaming.official')} verified /> : null}
         </View>
         <Text variant="caption" tone="muted" numberOfLines={1}>{lines}</Text>
         {c.joinMode === 'APPROVAL' ? <Text variant="caption" tone="muted">{tr('gaming.approval')}</Text> : null}
@@ -88,7 +88,7 @@ export function GameTile({ game, width }: { game: GamingGameTile; width: number 
     <Pressable onPress={() => openGame(game.slug)} accessibilityRole="button" accessibilityLabel={game.name} testID={`gaming-game-${game.slug}`} style={{ width }}>
       <View style={{ width, height: width * 1.25, borderRadius: t.radius.card, overflow: 'hidden', backgroundColor: t.colors.header, justifyContent: 'flex-end' }}>
         {src ? <Image source={{ uri: src }} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} contentFit="cover" accessibilityIgnoresInvertColors /> : null}
-        <View style={{ padding: t.space[2], backgroundColor: 'rgba(10,26,46,0.72)' }}>
+        <View style={{ padding: t.space[2], backgroundColor: 'rgba(7,9,15,0.72)' }}>
           <Text weight="bold" numberOfLines={2} style={{ color: '#fff' }}>{game.name}</Text>
           {game.players ? <Text variant="caption" style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('gaming.players', { count: game.players })}</Text> : null}
         </View>
@@ -106,7 +106,7 @@ export function GuildRow({ g }: { g: GamingGuildCard }) {
       <View style={{ flex: 1, gap: 2 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text weight="semibold" numberOfLines={1} style={{ flexShrink: 1 }}>{g.name}</Text>
-          {g.verified ? <Badge label={tr('gaming.verified')} gold /> : null}
+          {g.verified ? <Badge label={tr('gaming.verified')} verified /> : null}
           {g.recruiting ? <Badge label={tr('gaming.recruiting')} /> : null}
         </View>
         <Text variant="caption" tone="muted" numberOfLines={1}>{lines}</Text>
@@ -187,11 +187,11 @@ export function MatchCard({ m }: { m: GamingMatchCard }) {
   return (
     <Pressable onPress={() => go(paths.match(m.id))} accessibilityRole="button" accessibilityLabel={matchTitle(m, tr('gaming.tbc'))} testID={`gaming-matchcard-${m.id}`}>
       <View style={{ backgroundColor: t.colors.header, borderRadius: t.radius.card, padding: t.space[3], gap: t.space[2] }}>
-        <Text variant="caption" weight="bold" center style={{ color: t.colors.gradientStart, textTransform: 'uppercase', letterSpacing: 1 }}>{[m.game?.name, m.modeLabel].filter(Boolean).join(' · ') || ' '}</Text>
+        <Text variant="caption" weight="bold" center style={{ color: t.colors.headerAccent, textTransform: 'uppercase', letterSpacing: 1 }}>{[m.game?.name, m.modeLabel].filter(Boolean).join(' · ') || ' '}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2] }}>
           {side(m.home)}
           <View style={{ borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.3)' }}>
-            <Text variant="heading" weight="bold" style={{ color: t.colors.gradientStart }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
+            <Text variant="heading" weight="bold" style={{ color: t.colors.headerAccent }}>{done ? `${m.homeScore}–${m.awayScore}` : 'VS'}</Text>
           </View>
           {side(m.away)}
         </View>

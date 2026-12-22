@@ -51,7 +51,7 @@ export function StudyGroupsScreen() {
           return (
             <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={{ paddingVertical: t.space[3], paddingHorizontal: t.space[3], borderBottomWidth: 2, borderBottomColor: on ? t.colors.primary : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 6 }}>
               <Text weight={on ? 'semibold' : undefined} tone={on ? 'default' : 'muted'}>{tr(`studyGroups.tab.${key}`)}</Text>
-              {unread > 0 ? <View style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: '#e6007e', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text variant="caption" style={{ color: '#fff' }}>{unread}</Text></View> : null}
+              {unread > 0 ? <View style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: t.colors.highlight, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text variant="caption" style={{ color: t.colors.onHighlight }}>{unread}</Text></View> : null}
             </Pressable>
           );
         })}
@@ -116,8 +116,8 @@ function MineRow({ g, onPress }: { g: StudyGroupInboxItem; onPress: () => void }
           </Text>
         </View>
         {g.unread > 0 ? (
-          <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: '#e6007e', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }} accessibilityLabel={tr('studyGroups.unread', { count: g.unread })}>
-            <Text variant="caption" style={{ color: '#fff' }}>{g.unread > 99 ? '99+' : g.unread}</Text>
+          <View style={{ minWidth: 22, height: 22, borderRadius: 11, backgroundColor: t.colors.highlight, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 }} accessibilityLabel={tr('studyGroups.unread', { count: g.unread })}>
+            <Text variant="caption" style={{ color: t.colors.onHighlight }}>{g.unread > 99 ? '99+' : g.unread}</Text>
           </View>
         ) : null}
       </Pressable>

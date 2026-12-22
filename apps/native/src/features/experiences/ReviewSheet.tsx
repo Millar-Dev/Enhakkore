@@ -79,7 +79,7 @@ export function ReviewSheet({ visible, slug, name, onClose }: { visible: boolean
                 accessibilityLabel={tr('xp.stars', { count: n })}
                 hitSlop={4}
               >
-                <Text style={{ fontSize: 40, lineHeight: 48, color: n <= rating ? t.colors.highlight : t.colors.border }}>★</Text>
+                <Text style={{ fontSize: 40, lineHeight: 48, color: n <= rating ? t.colors.highlightText : t.colors.border }}>★</Text>
               </Pressable>
             ))}
           </View>

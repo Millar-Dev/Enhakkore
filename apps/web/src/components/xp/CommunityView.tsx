@@ -168,7 +168,7 @@ export function CommunityView({ initial }: { initial: CommunityData }) {
         {data.parent && <Link href={data.parent.href} className="text-sm font-semibold text-[#5d6474]">Part of {data.parent.name} ›</Link>}
         <h1 className="mt-1 flex flex-wrap items-center gap-2 text-[1.6rem] font-extrabold leading-tight">
           {c.name}
-          {c.official && <span title="Run by Enhakkore" className="inline-flex h-6 items-center gap-1 rounded-full bg-[#d4b07a] px-2 text-xs font-bold text-[#0b0d14]">✓ Verified</span>}
+          {c.official && <span title="Run by Enhakkore" className="inline-flex h-6 items-center gap-1 rounded-full bg-[#217a4d] px-2 text-xs font-bold text-white">✓ Verified</span>}
         </h1>
         {c.summary && <p className="mt-1.5 text-[0.95rem] leading-relaxed text-[#232838]">{c.summary}</p>}
         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-[#232838]">

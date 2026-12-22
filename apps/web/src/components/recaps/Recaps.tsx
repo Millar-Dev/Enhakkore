@@ -205,7 +205,7 @@ function Comments({ recapId, via, onCount }: { recapId: string; via: string; onC
       {list === null ? <p className="text-[0.78rem] text-[#5d6474]">Loading…</p> : list.map((c) => (
         <p key={c.id} className="py-1 text-[0.84rem] text-[#232838]">
           <strong className="text-[#111521]">{c.author.username ? `@${c.author.username}` : c.author.name}</strong> {c.body}
-          {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-[#8d93a1] underline">remove</button>}
+          {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-danger underline">remove</button>}
         </p>
       ))}
       {status === 'authenticated' ? (

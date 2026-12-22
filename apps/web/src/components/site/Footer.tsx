@@ -134,7 +134,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
 
         <div className="mt-10 flex flex-col gap-4 border-t border-white/10 pt-6 text-[0.8125rem] text-white/55 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center gap-3">
-            <span className="shrink-0 rounded-lg bg-white p-1"><WscLogo src={settings.brand.wscLogoUrl} height={26} /></span>
+            <span className="shrink-0 rounded-lg th-paper bg-white p-1"><WscLogo src={settings.brand.wscLogoUrl} height={26} /></span>
             <p>WSC — We Save Children is part of Enhakkore Impact.</p>
           </div>
           <p>© {new Date().getFullYear()} {settings.brand.name}. Enquiries are confirmed by our team — they are not instant bookings.</p>

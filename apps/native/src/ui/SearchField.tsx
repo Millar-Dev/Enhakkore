@@ -94,8 +94,8 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={t.colors.textFaint}
-        selectionColor={t.colors.gold}
-        cursorColor={t.colors.gold}
+        selectionColor={t.colors.focus}
+        cursorColor={t.colors.focus}
         returnKeyType="search"
         autoCorrect={false}
         autoCapitalize="none"
@@ -159,7 +159,7 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
         aria-hidden
         testID={testID ? `${testID}-focus` : undefined}
         style={[
-          { position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius, borderWidth: FOCUS_RING, borderColor: t.colors.gold, pointerEvents: 'none' },
+          { position: 'absolute', top: -1, left: -1, right: -1, bottom: -1, borderRadius: radius, borderWidth: FOCUS_RING, borderColor: t.colors.focus, pointerEvents: 'none' },
           ringStyle,
         ]}
       />

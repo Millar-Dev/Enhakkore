@@ -1,6 +1,6 @@
 /* The design system's controls: icon buttons, chips, the edge-to-edge rail, filter chips, the search field and segmented tabs. */
 import { layout, motion as motionTokens, themes, type as typeScale } from '@enhakkore/design-tokens';
-import { act, fireEvent, isHiddenFromAccessibility, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, isHiddenFromAccessibility, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -16,7 +16,7 @@ import { GutterContext } from '../src/ui/layout';
 import * as motionModule from '../src/ui/motion';
 import { SearchField, type SearchFieldHandle } from '../src/ui/SearchField';
 import { SegmentedTabs, type SegmentedTabsProps } from '../src/ui/SegmentedTabs';
-import { buildTheme } from '../src/ui/theme';
+import { midnight, render } from './midnight';
 
 jest.mock('expo-haptics', () => ({
   selectionAsync: jest.fn(async () => undefined),
@@ -27,7 +27,7 @@ jest.mock('expo-haptics', () => ({
 }));
 
 const c = themes.dark;
-const theme = buildTheme();
+const theme = midnight;
 
 beforeAll(() => initI18n('en'));
 beforeEach(() => jest.clearAllMocks());

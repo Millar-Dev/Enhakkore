@@ -6,7 +6,7 @@ export function AuthTitle({ title, subtitle, night }: { title: string; subtitle?
   return (
     <div className="mb-6">
       <h1 className={`text-[1.75rem] font-bold leading-tight tracking-tight sm:text-[2rem] [overflow-wrap:anywhere] ${night ? 'text-[#f7f4ee]' : 'text-[#111]'}`}>{title}</h1>
-      {subtitle && <p className={`mt-2 text-[0.9375rem] leading-relaxed ${night ? 'text-[#97a0b3]' : 'text-[#5d6474]'}`}>{subtitle}</p>}
+      {subtitle && <p className={`mt-2 text-[0.9375rem] leading-relaxed ${night ? 'text-[color:var(--t-muted,#97a0b3)]' : 'text-[#5d6474]'}`}>{subtitle}</p>}
     </div>
   );
 }

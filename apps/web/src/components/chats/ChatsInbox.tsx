@@ -251,10 +251,10 @@ export function ChatsInbox() {
   const groupUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'COMMUNITY').reduce((n, r) => n + r.unread, 0);
   const activityUnread = (rows ?? []).filter((r) => r.kind === 'GROUP' && r.bucket === 'ACTIVITY').reduce((n, r) => n + r.unread, 0);
 
-  if (status === 'loading') return <div className={`min-h-[60svh] ${PURPLE}`} />;
+  if (status === 'loading') return <div className={`th-bar min-h-[60svh] ${PURPLE}`} />;
   if (status !== 'authenticated') {
     return (
-      <div className={`min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
+      <div className={`th-bar min-h-[100svh] ${PURPLE} px-6 py-16 text-center text-white`}>
         <h1 className="text-3xl font-extrabold tracking-tight">Messages</h1>
         <p className="mx-auto mt-2 max-w-sm text-white/75">Sign in to see your personal chats, communities and groups in one place.</p>
         <Link href="/signin?next=/chats" className="mt-6 inline-flex min-h-12 items-center rounded-full bg-[#d4b07a] px-6 font-semibold text-[#0b0d14]">Sign in</Link>
@@ -263,7 +263,7 @@ export function ChatsInbox() {
   }
 
   return (
-    <div className={`min-h-[100svh] ${PURPLE} text-[#0b0e16]`}>
+    <div className={`th-bar min-h-[100svh] ${PURPLE}`}>
       <div className="mx-auto max-w-3xl">
         <header className="px-4 pb-4 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6">
           <div className="flex items-center justify-between gap-2">
@@ -285,13 +285,13 @@ export function ChatsInbox() {
             </nav>
           </div>
           <label className="mt-4 flex h-12 items-center gap-3 rounded-2xl bg-white px-4 shadow-sm">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#555" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t-muted, #555)" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats or find people…" aria-label="Search chats or find people by name or username" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#777]" />
           </label>
         </header>
 
         <MemberSheet member={person} onClose={() => setPerson(null)} meId={user?.id} />
-        <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24">
+        <div className="min-h-[calc(100svh-9.5rem)] rounded-t-[1.75rem] bg-white pb-24 text-[#0b0e16]">
           {/* Scrolls sideways on small phones so no label is cut. */}
           <div role="tablist" aria-label="Chats" className="flex gap-2 overflow-x-auto rounded-t-[1.75rem] bg-[#f7f4ee] px-3 py-3 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden">
             {TABS.map((t) => {
@@ -517,7 +517,7 @@ function RequestRow({ r, busy, onAct }: { r: Row; busy: boolean; onAct: (action:
       </Link>
       <div className="mt-2.5 flex gap-2 pl-[4.25rem]">
         <button type="button" disabled={busy} onClick={() => onAct('accept')} className={`${btn} bg-gradient-to-r from-[#e3c891] to-[#b38a52] text-white`}>Accept</button>
-        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Delete</button>
+        <button type="button" disabled={busy} onClick={() => onAct('delete')} className={`${btn} bg-[#f4efe6] text-danger`}>Delete</button>
         <button type="button" disabled={busy} onClick={() => onAct('block')} className={`${btn} bg-[#f4efe6] text-[#b42318]`}>Block</button>
         <button type="button" disabled={busy} onClick={() => onAct('report')} className={`${btn} bg-[#f4efe6] text-[#0b0e16]`}>Report</button>
       </div>
@@ -535,4 +535,4 @@ function Empty({ title, body, href, cta }: { title: string; body: string; href?:
   );
 }
 
-const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="m9 6 6 6-6 6" /></svg>;
+const Chevron = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #333)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0"><path d="m9 6 6 6-6 6" /></svg>;

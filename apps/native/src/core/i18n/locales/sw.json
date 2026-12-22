@@ -77,7 +77,6 @@
   "me": {
     "title": "Akaunti Yangu",
     "language": "Lugha",
-    "appearance": "Mwonekano unafuata mpangilio wa mwanga au giza wa simu yako.",
     "signOut": "Toka",
     "signOutConfirm": "Utoke Enhakkore kwenye simu hii?",
     "version": "Toleo {{version}}",
@@ -965,6 +964,31 @@
   },
   "settings": {
     "title": "Mipangilio",
+    "theme": {
+      "title": "Mwonekano",
+      "body": "Mandhari ya rangi inafuata akaunti yako, kwenye programu na kwenye tovuti.",
+      "colours": "Mandhari ya rangi",
+      "mode": "Mwanga au giza",
+      "onlyDark": "{{theme}} huwa na giza wakati wote.",
+      "switchedOff": "Mandhari hiyo haipatikani tena, kwa hiyo sasa unatumia Monochrome.",
+      "modes": {
+        "light": "Mwanga",
+        "dark": "Giza",
+        "system": "Kama simu"
+      },
+      "names": {
+        "monochrome": "Monochrome",
+        "raspberry": "Raspberry Pink",
+        "midnight-horizon": "Midnight Horizon",
+        "champagne-night": "Champagne Night"
+      },
+      "about": {
+        "monochrome": "Nyeusi na nyeupe",
+        "raspberry": "Waridi kwenye nyeupe au kijivu cheusi",
+        "midnight-horizon": "Bluu ya usiku na dhahabu",
+        "champagne-night": "Krimu, wino na dhahabu"
+      }
+    },
     "privacy": "Faragha",
     "readReceipts": {
       "label": "Alama ya kusomwa kwenye ujumbe binafsi",

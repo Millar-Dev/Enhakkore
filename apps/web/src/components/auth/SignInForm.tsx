@@ -86,7 +86,7 @@ export function SignInForm() {
           </label>
           <Link href={email ? `/forgot-password?email=${encodeURIComponent(email)}` : '/forgot-password'} className={`${NIGHT_LINK} text-[0.875rem]`}>Forgot password?</Link>
         </div>
-        {isAdmin && <p className="-mt-2 text-right text-xs text-[#97a0b3]">Owner without email access? <Link href="/admin/recover" className="font-semibold underline">Recover Super Admin access</Link></p>}
+        {isAdmin && <p className="-mt-2 text-right text-xs text-[color:var(--t-muted,#97a0b3)]">Owner without email access? <Link href="/admin/recover" className="font-semibold underline">Recover Super Admin access</Link></p>}
         <button type="submit" disabled={busy} className={NIGHT_PRIMARY}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
       {!isAdmin && (
@@ -99,7 +99,7 @@ export function SignInForm() {
       {process.env.NODE_ENV !== 'production' && (
         <div className="mt-6 rounded-2xl bg-white/[0.04] p-4 text-[0.8125rem]">
           <p className="font-bold text-[#d8d0c2]">Development demo accounts</p>
-          <p className="mt-1 text-[#97a0b3]">Password <code className="rounded bg-white/10 px-1 font-mono">{DEMO_PASSWORD}</code></p>
+          <p className="mt-1 text-[color:var(--t-muted,#97a0b3)]">Password <code className="rounded bg-white/10 px-1 font-mono">{DEMO_PASSWORD}</code></p>
           <div className="mt-2 flex flex-wrap gap-2">
             {DEMO_ACCOUNTS.map((a) => <button key={a.email} type="button" onClick={() => { setEmail(a.email); setPassword(DEMO_PASSWORD); }} className="min-h-10 rounded-full bg-white/10 px-3 font-semibold text-[#f4efe6]">{a.label}</button>)}
           </div>

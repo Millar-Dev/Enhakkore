@@ -254,16 +254,16 @@ function FeaturedCard({ place }: { place: PlaceCard }) {
 function CategoryIcon({ kind }: { kind: string }) {
   const size = { width: 38, height: 38, viewBox: '0 0 40 40', 'aria-hidden': true } as const;
   if (kind === 'FOOD') return (
-    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
+    <svg {...size} fill="none" stroke="var(--t-acc, #b38a52)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 5v9a4 4 0 0 0 4 4v0a4 4 0 0 0 4-4V5M13 5v30" /><path d="M24 35 33 8c-6 1-9 6-9 12v4l-3 2" /><path d="m19 23 12 12" /></svg>
   );
   if (kind === 'STAYS') return (
-    <svg {...size} fill="#b38a52"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
+    <svg {...size} fill="var(--t-acc, #b38a52)"><rect x="3" y="11" width="4" height="22" rx="1.5" /><rect x="6" y="24" width="31" height="6" rx="2" /><rect x="33" y="22" width="4" height="11" rx="1.5" /><circle cx="12.5" cy="18" r="3.6" /><path d="M18 14.5h13a6 6 0 0 1 6 6V23H18z" /></svg>
   );
   if (kind === 'VENUES') return (
-    <svg {...size} fill="none" stroke="#b38a52" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="#b38a52" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
+    <svg {...size} fill="none" stroke="var(--t-acc, #b38a52)" strokeWidth="3" strokeLinecap="round"><rect x="5" y="8" width="30" height="27" rx="4" /><path d="M5 15h30M13 4v7M27 4v7" /><g fill="var(--t-acc, #b38a52)" stroke="none"><circle cx="13" cy="21.5" r="1.9" /><circle cx="20" cy="21.5" r="1.9" /><circle cx="27" cy="21.5" r="1.9" /><circle cx="13" cy="28" r="1.9" /><circle cx="20" cy="28" r="1.9" /><circle cx="27" cy="28" r="1.9" /></g></svg>
   );
   return (
-    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="#217a4d" /><path d="M18 34 28 15l10 19Z" fill="#217a4d" /></svg>
+    <svg {...size}><path d="M2 34 15 9l13 25Z" fill="var(--t-acc, #217a4d)" /><path d="M18 34 28 15l10 19Z" fill="var(--t-acc, #217a4d)" /></svg>
   );
 }
 

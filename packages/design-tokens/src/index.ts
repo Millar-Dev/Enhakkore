@@ -134,6 +134,8 @@ export interface ThemeColors {
   onAccent: string;
   header: string;
   onHeader: string;
+  /** Accent words and icons on the dark header panels. Not for the page itself: there use highlightText. */
+  headerAccent: string;
   tabBar: string;
   tabActive: string;
   tabInactive: string;
@@ -197,6 +199,7 @@ const midnightHorizon: ThemeColors = {
   onAccent: horizon.ivory,
   header: horizon.midnight,
   onHeader: horizon.ivory,
+  headerAccent: horizon.gold,
   tabBar: horizon.midnight,
   tabActive: horizon.gold,
   tabInactive: horizon.mist,

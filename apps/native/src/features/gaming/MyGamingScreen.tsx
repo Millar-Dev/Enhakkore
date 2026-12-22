@@ -238,7 +238,8 @@ function Guilds() {
                 key={g.slug}
                 onPress={() => go(paths.group(g.slug))}
                 left={<Avatar uri={g.logoUrl} name={g.name} size={40} />}
-                title={`${g.name}${g.verified ? ' ✓' : ''}`}
+                title={g.name}
+                verified={g.verified}
                 sub={g.game}
                 right={<Badge label={g.status === 'ACTIVE' ? g.roleLabel : g.status === 'PENDING' ? tr('gaming.me.requestSent') : tr('gaming.me.invited')} />}
               />

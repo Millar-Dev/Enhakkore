@@ -8,7 +8,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, View, useWindowDimension
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
 import { errorMessage } from '@/core/errors';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, statusColours } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
@@ -91,8 +91,8 @@ export function PassScreen({ reference }: { reference: string }) {
               )}
               <Text weight="bold" style={{ letterSpacing: 2, fontSize: 20 }} selectable>{p.reference}</Text>
               <Text>{p.holderName}</Text>
-              <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: toneFor(p.status) === 'success' ? '#e7f6ee' : '#eef0f4' }}>
-                <Text variant="caption" weight="bold" style={{ color: toneFor(p.status) === 'success' ? '#047857' : '#4b5563' }}>
+              <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: statusColours(t, toneFor(p.status) === 'success' ? 'success' : 'muted').bg }}>
+                <Text variant="caption" weight="bold" style={{ color: statusColours(t, toneFor(p.status) === 'success' ? 'success' : 'muted').fg }}>
                   {p.status === 'CHECKED_IN' && p.checkedInAt ? tr('bookings.passes.checkedInAt', { time: new Date(p.checkedInAt).toLocaleString(i18n.language, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) : tr(`bookings.state.${p.status}`, { defaultValue: p.status })}
                 </Text>
               </View>

@@ -271,7 +271,7 @@ export function PendingBubbles({ items, onRetry, onDiscard }: { items: { clientI
             <p className="-mt-1 mb-2 flex items-center justify-end gap-3 pr-1 text-xs">
               <span className="text-[#b42318]">{item.error ?? 'Not sent.'}</span>
               <button type="button" onClick={() => onRetry(item.clientId)} className="min-h-9 rounded-full bg-[#d4b07a] px-3 font-bold text-[#0b0d14]">Retry</button>
-              <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-[#555] underline">Delete</button>
+              <button type="button" onClick={() => onDiscard(item.clientId)} className="min-h-9 px-1 font-semibold text-danger underline">Delete</button>
             </p>
           )}
         </div>

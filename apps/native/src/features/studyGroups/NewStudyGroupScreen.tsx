@@ -10,7 +10,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, OfflineBanner, Text, TextField, useTheme } from '@/ui';
+import { Button, OfflineBanner, Text, TextField, useTheme, HeaderPanel } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { pickPhoto } from '../communities/GroupLook';
 import { ChoiceChips, Note, OptionCard } from '../happenings/kit';
@@ -113,11 +113,11 @@ export function NewStudyGroupScreen() {
       </View>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
-          <View style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2], backgroundColor: t.colors.header }}>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr(`listing.newGroup.kicker.${step}`).toUpperCase()}</Text>
+          <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2] }}>
+            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr(`listing.newGroup.kicker.${step}`).toUpperCase()}</Text>
             <Text variant="heading" weight="bold" style={{ color: 'white' }}>{tr(`listing.newGroup.title.${step}`)}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr(`listing.newGroup.body.${step}`)}</Text>
-          </View>
+          </HeaderPanel>
 
           {step === 'what' ? (
             <>

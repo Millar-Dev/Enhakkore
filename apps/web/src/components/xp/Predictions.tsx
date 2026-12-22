@@ -23,7 +23,6 @@ import { Chips, Hero, SearchPill } from './LeaguesHub';
  */
 
 export const PRED_BASE = '/experiences/predictions';
-const GREEN = '#217a4d';
 
 /* ------------------------------- Types ------------------------------- */
 
@@ -106,7 +105,7 @@ async function copyText(text: string) {
 }
 
 const BOOKIE_TONE: Record<string, { name: string; tone: string }> = {
-  betpawa: { name: 'BetPawa', tone: 'from-[#eaf5ef] to-[#eaf5ef] text-[#1a6340]' },
+  betpawa: { name: 'BetPawa', tone: 'from-pitch-soft to-pitch-soft text-pitch-deep' },
   sportybet: { name: 'SportyBet', tone: 'from-[#fdf0ee] to-[#fdf0ee] text-[#6b4f24]' },
 };
 
@@ -163,7 +162,7 @@ function Progress({ p }: { p: PPost['progress'] }) {
   return (
     <div className="mt-2">
       <div className="flex justify-between text-[0.7rem] font-semibold text-[#5d6474]"><span>{p.settled}/{p.total} settled</span><span>{p.won} won · {p.lost} lost{p.void ? ` · ${p.void} void` : ''}</span></div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#eee]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="h-full rounded-full" style={{ width: `${pct}%`, background: p.lost ? '#b42318' : GREEN }} /></div>
+      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#eee]" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className={`h-full rounded-full ${p.lost ? 'bg-[#b42318]' : 'bg-[#217a4d]'}`} style={{ width: `${pct}%` }} /></div>
     </div>
   );
 }
@@ -288,7 +287,7 @@ export function AudienceSheet({ postId, title, onClose }: { postId: string; titl
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
-  const row = (name: string, sub: string, key: string) => <li key={key} className="flex items-center gap-3 px-3 py-2.5"><span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#eaf5ef] text-sm font-extrabold text-[#217a4d]">{name.replace('@', '').slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-[0.9rem] font-bold">{name}</span><span className="block text-[0.72rem] text-[#5d6474]">{sub}</span></span></li>;
+  const row = (name: string, sub: string, key: string) => <li key={key} className="flex items-center gap-3 px-3 py-2.5"><span aria-hidden className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pitch-soft text-sm font-extrabold text-pitch">{name.replace('@', '').slice(0, 1).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="block truncate text-[0.9rem] font-bold">{name}</span><span className="block text-[0.72rem] text-[#5d6474]">{sub}</span></span></li>;
   return (
     <div role="dialog" aria-modal="true" aria-label={`Who viewed ${title}`} data-testid="audience-sheet" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
       <div className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
@@ -358,7 +357,7 @@ function SlipTile({ post, onOpen }: { post: PPost; onOpen: () => void }) {
     <li ref={ref} className="min-w-0" data-testid="slip-card">
       <button type="button" onClick={() => { mark(); onOpen(); }} aria-label={`Open bet slip: ${post.title}`} data-testid="slip-tile" className="flex h-full w-full flex-col overflow-hidden rounded-2xl bg-[#111521] text-left text-white shadow-[0_8px_22px_-12px_rgba(0,0,0,0.6)] ring-1 ring-white/5 transition active:scale-[0.98] hover:-translate-y-0.5">
         <span className="flex items-center gap-1.5 bg-[#07090f] px-2.5 py-2">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white p-0.5"><img src="/partners/enhakkore-mark.webp" alt="" className="h-full w-full object-contain" /></span>
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg th-paper bg-white p-0.5"><img src="/partners/enhakkore-mark.webp" alt="" className="h-full w-full object-contain" /></span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.78rem] font-extrabold leading-tight">{post.title}</span>
             <span className="block text-[0.62rem] text-[#8d93a1]">{legs.length ? `${legs.length} ${legs.length === 1 ? 'selection' : 'selections'}` : 'Bet slip'}</span>
@@ -406,7 +405,7 @@ function SlipPopup({ post, onClose }: { post: PPost; onClose: () => void }) {
     <div role="dialog" aria-modal="true" aria-label={`Bet slip: ${post.title}`} data-testid="slip-popup" className="fixed inset-0 z-[90] flex items-end justify-center bg-black/70 sm:items-center sm:p-4" onClick={onClose}>
       <div className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[#f7f4ee] shadow-2xl sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b border-black/5 bg-white px-4 py-3">
-          <span className="min-w-0 flex-1"><span className="block text-[0.66rem] font-bold uppercase tracking-wide text-[#217a4d]">Bet slip</span><span className="block truncate font-extrabold">{post.title}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[0.66rem] font-bold uppercase tracking-wide text-pitch">Bet slip</span><span className="block truncate font-extrabold">{post.title}</span></span>
           <button type="button" onClick={onClose} aria-label="Close" data-testid="slip-popup-close" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f4efe6] text-lg font-bold">✕</button>
         </div>
         <div className="space-y-3 overflow-y-auto overscroll-contain p-3 pb-[calc(env(safe-area-inset-bottom)+1rem)]">
@@ -420,7 +419,7 @@ function SlipPopup({ post, onClose }: { post: PPost; onClose: () => void }) {
             <AudienceChip post={post} />
           </div>
           {post.description && <p className="whitespace-pre-line rounded-2xl bg-white p-3 text-[0.85rem] text-[#232838] shadow-sm ring-1 ring-black/5">{post.description}</p>}
-          <Link href={`${PRED_BASE}/p/${post.id}`} className="block text-center text-[0.8rem] font-bold text-[#217a4d]" data-testid="slip-popup-page">Open the full slip page ›</Link>
+          <Link href={`${PRED_BASE}/p/${post.id}`} className="block text-center text-[0.8rem] font-bold text-pitch" data-testid="slip-popup-page">Open the full slip page ›</Link>
         </div>
       </div>
     </div>
@@ -445,7 +444,7 @@ export function SlipCard({ post }: { post: PPost }) {
         {post.imageUrl && <SlipImage src={post.imageUrl} alt={`Bet slip: ${post.title}`} onOpen={mark} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-2">
-            <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#217a4d]">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
+            <Link href={`${PRED_BASE}/p/${post.id}`} className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-pitch">{post.kind === 'TIP' ? 'Official tip' : 'Bet slip'}</span><span className="line-clamp-2 text-[0.95rem] font-extrabold leading-tight">{post.title}</span></Link>
             {awaitingResult(post) && !['WON', 'LOST', 'VOID'].includes(post.outcome) ? <span className="shrink-0 rounded-full bg-[#f6ecd6] px-2 py-0.5 text-[0.66rem] font-bold text-[#6b4f24]">Awaiting verification</span> : <StatusChip status={post.outcome} small />}
           </div>
           <p className="mt-1 text-[0.75rem] text-[#5d6474]">
@@ -453,7 +452,7 @@ export function SlipCard({ post }: { post: PPost }) {
             {post.totalOdds != null && <> · Total odds <strong className="text-[#0b0e16]">{post.totalOdds.toFixed(2)}</strong></>}
             {post.stake != null && <> · Stake {post.currency ?? ''} {post.stake.toLocaleString()}</>}
           </p>
-          {(post.validFrom || post.validUntil) ? <p className="text-[0.72rem] font-semibold text-[#217a4d]" data-testid="slip-valid">📅 {validRange(post.validFrom ?? null, post.validUntil)}</p> : <p className="text-[0.7rem] text-[#999]">Posted {when(post.publishedAt)}</p>}
+          {(post.validFrom || post.validUntil) ? <p className="text-[0.72rem] font-semibold text-pitch" data-testid="slip-valid">📅 {validRange(post.validFrom ?? null, post.validUntil)}</p> : <p className="text-[0.7rem] text-[#999]">Posted {when(post.publishedAt)}</p>}
         </div>
       </div>
       <div className="px-3 pb-3"><Codes post={post} /><Progress p={post.progress} /><AudienceChip post={post} /></div>
@@ -530,7 +529,7 @@ export function AdultGate({ children }: { children: ReactNode }) {
         <h2 id="adult-title" className="mt-3 text-xl font-extrabold">For ages {age}+ only</h2>
         <p className="mt-2 text-sm text-[#232838]">Sports predictions and bet slips here are for people aged {age} or older. Predictions are opinions and are never guaranteed. Only bet what you can afford to lose.</p>
         <div className="mt-5 grid gap-2">
-          <button type="button" onClick={() => { try { window.localStorage.setItem(ADULT_KEY, String(age)); } catch { /* private mode */ } setOk(true); }} className="h-12 rounded-full text-[0.95rem] font-bold text-white" style={{ background: GREEN }}>I am {age} or older</button>
+          <button type="button" onClick={() => { try { window.localStorage.setItem(ADULT_KEY, String(age)); } catch { /* private mode */ } setOk(true); }} className="h-12 rounded-full text-[0.95rem] font-bold bg-pitch text-white">I am {age} or older</button>
           <Link href="/" className="flex h-12 items-center justify-center rounded-full bg-[#f4efe6] text-[0.95rem] font-bold text-[#0b0e16]">Take me back</Link>
         </div>
         <p className="mt-4 text-[0.72rem] text-[#5d6474]">Need help with gambling? Talk to someone you trust, set limits, or take a break.</p>
@@ -581,7 +580,7 @@ export function PredictionsHub({ leagues, connected }: { leagues: League[]; conn
       <nav className="sticky top-0 z-20 border-b border-black/5 bg-[#f7f4ee]/95 backdrop-blur" aria-label="Predictions sections">
         <div className="mx-auto grid max-w-3xl grid-cols-3 gap-1.5 px-4 py-2" role="tablist">
           {TABS.map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex min-h-10 items-center justify-center gap-1 rounded-full px-2 py-1 text-[0.78rem] font-bold leading-tight min-[400px]:text-[0.84rem] ${tab === k ? 'text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`} style={tab === k ? { background: GREEN } : undefined}><span aria-hidden>{TAB_ICON[k]}</span>{label}</button>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`flex min-h-10 items-center justify-center gap-1 rounded-full px-2 py-1 text-[0.78rem] font-bold leading-tight min-[400px]:text-[0.84rem] ${tab === k ? 'bg-pitch text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`}><span aria-hidden>{TAB_ICON[k]}</span>{label}</button>
           ))}
         </div>
       </nav>
@@ -620,7 +619,7 @@ function TeamsClubs({ leagues, connected }: { leagues: League[]; connected: bool
   return (
     <div data-testid="teams-clubs">
       <label className="mb-3 flex h-11 items-center gap-2 rounded-full bg-white px-4 shadow-sm ring-1 ring-black/5">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a team or league" aria-label="Search a team or league" className="h-full min-w-0 flex-1 bg-transparent text-[0.92rem] outline-none placeholder:text-[#5d6474]" />
       </label>
       {term.length >= 2 ? (
@@ -815,7 +814,7 @@ function ChatTab() {
   return (
     <div>
       <div className="overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5" data-testid="pred-chat">
-        <div className="flex flex-col items-center bg-gradient-to-b from-[#1a6340] to-[#1a6340] px-4 pb-5 pt-6 text-center text-white">
+        <div className="flex flex-col items-center bg-gradient-to-b from-pitch-deep to-pitch-deep px-4 pb-5 pt-6 text-center text-white">
           <span aria-hidden className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-4xl shadow">🎯</span>
           <h2 className="mt-3 text-[1.2rem] font-extrabold">Predictions Chat</h2>
           <p className="text-[0.8rem] text-white/80">Group · worldwide · 18+</p>
@@ -824,8 +823,8 @@ function ChatTab() {
         <div className="p-4">
           <p className="text-[0.85rem] text-[#232838]">Talk about matches, share your picks and follow the official predictions with members worldwide. Members’ messages are their own opinions.</p>
           {!info.community ? <p className="mt-3 text-sm text-[#5d6474]">The chat is being set up.</p>
-            : info.joined ? <Link href={chatHref} data-testid="open-chat" className="mt-4 flex h-12 items-center justify-center rounded-full text-[0.95rem] font-bold text-white" style={{ background: GREEN }}>💬 Open chat</Link>
-              : <button type="button" disabled={busy} onClick={join} data-testid="join-chat" className="mt-4 flex h-12 w-full items-center justify-center rounded-full text-[0.95rem] font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{busy ? 'Joining…' : user ? 'Join the chat' : 'Sign in to join the chat'}</button>}
+            : info.joined ? <Link href={chatHref} data-testid="open-chat" className="mt-4 flex h-12 items-center justify-center rounded-full text-[0.95rem] font-bold bg-pitch text-white">💬 Open chat</Link>
+              : <button type="button" disabled={busy} onClick={join} data-testid="join-chat" className="mt-4 flex h-12 w-full items-center justify-center rounded-full text-[0.95rem] font-bold bg-pitch text-white disabled:opacity-60">{busy ? 'Joining…' : user ? 'Join the chat' : 'Sign in to join the chat'}</button>}
         </div>
       </div>
       {(info.owner || info.staff) && info.community && (
@@ -850,7 +849,7 @@ function GroupsSwitch({ allowed, onChange }: { allowed: boolean; onChange: (v: b
   return (
     <div className="mt-3 flex items-center gap-3 rounded-xl bg-[#f7f4ee] p-3">
       <span className="min-w-0 flex-1"><span className="block text-[0.85rem] font-bold">Allow groups</span><span className="block text-[0.72rem] text-[#5d6474]">{allowed ? 'Members can create groups inside the predictions chat.' : 'Off: everyone talks in the one chat. Only you see this switch.'}</span></span>
-      <button type="button" role="switch" aria-checked={allowed} aria-label="Allow groups in the predictions chat" data-testid="groups-toggle" disabled={busy} onClick={flip} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${allowed ? 'bg-[#217a4d]' : 'bg-[#d8d0c2]'}`}>
+      <button type="button" role="switch" aria-checked={allowed} aria-label="Allow groups in the predictions chat" data-testid="groups-toggle" disabled={busy} onClick={flip} className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${allowed ? 'bg-pitch' : 'bg-[#d8d0c2]'}`}>
         <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${allowed ? 'left-[1.4rem]' : 'left-0.5'}`} />
       </button>
     </div>
@@ -876,7 +875,7 @@ function TipsTab({ canPublish }: { canPublish: boolean }) {
     <div>
       {canPublish && (
         <div className="mb-3">
-          {showForm ? <TipForm onDone={() => { setShowForm(false); void load(); }} onCancel={() => setShowForm(false)} /> : <button type="button" onClick={() => setShowForm(true)} className="flex h-11 w-full items-center justify-center rounded-2xl text-sm font-bold text-white" style={{ background: GREEN }}>+ Publish an official tip</button>}
+          {showForm ? <TipForm onDone={() => { setShowForm(false); void load(); }} onCancel={() => setShowForm(false)} /> : <button type="button" onClick={() => setShowForm(true)} className="flex h-11 w-full items-center justify-center rounded-2xl text-sm font-bold bg-pitch text-white">+ Publish an official tip</button>}
         </div>
       )}
       {!data ? <Loading /> : (
@@ -913,7 +912,7 @@ function TipCard({ tip, canEdit, onChange }: { tip: PPost; canEdit: boolean; onC
   return (
     <li className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5" data-testid="tip-card">
       <div className="flex items-start gap-2">
-        <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-[#217a4d]">Official tip{tip.expired ? ' · expired' : ''}</span><span className="block text-[0.95rem] font-extrabold leading-tight">{tip.title}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-[0.68rem] font-bold uppercase tracking-wide text-pitch">Official tip{tip.expired ? ' · expired' : ''}</span><span className="block text-[0.95rem] font-extrabold leading-tight">{tip.title}</span></span>
         {s && <StatusChip status={s.status} small />}
       </div>
       {s && (
@@ -935,7 +934,7 @@ function TipCard({ tip, canEdit, onChange }: { tip: PPost; canEdit: boolean; onC
           <div className="mt-2 grid grid-cols-[1fr_1fr_auto] gap-2">
             <input inputMode="decimal" value={odds} onChange={(e) => setOdds(e.target.value)} placeholder="New odds" aria-label="New odds" className="h-10 rounded-xl border border-[#ddd] px-3 text-sm" />
             <input value={bookie} onChange={(e) => setBookie(e.target.value)} placeholder="Bookmaker" aria-label="Bookmaker" className="h-10 rounded-xl border border-[#ddd] px-3 text-sm" />
-            <button type="button" disabled={busy} onClick={save} className="h-10 rounded-xl px-3 text-sm font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>Save</button>
+            <button type="button" disabled={busy} onClick={save} className="h-10 rounded-xl px-3 text-sm font-bold bg-pitch text-white disabled:opacity-60">Save</button>
           </div>
         ) : (
           <div className="mt-2 flex gap-2"><button type="button" onClick={() => setEdit(true)} className="h-9 rounded-full bg-[#f4efe6] px-3 text-xs font-bold">Update odds</button><button type="button" disabled={busy} onClick={hide} className="h-9 rounded-full bg-[#fdf0ee] px-3 text-xs font-bold text-[#b42318]">Hide tip</button></div>
@@ -990,7 +989,7 @@ function TipForm({ onDone, onCancel }: { onDone: () => void; onCancel: () => voi
         <input className={`${input} mt-2`} placeholder="Title (defaults to the match and tip)" value={f.title} onChange={(e) => set('title', e.target.value)} aria-label="Title" />
         <textarea className="mt-2 min-h-20 w-full rounded-xl border border-[#ddd] p-3 text-sm" placeholder="Short analysis" value={f.description} onChange={(e) => set('description', e.target.value)} aria-label="Analysis" />
       </details>
-      <div className="flex gap-2"><button type="button" disabled={busy} onClick={submit} className="h-11 flex-1 rounded-full text-sm font-bold text-white disabled:opacity-60" style={{ background: GREEN }}>{busy ? 'Publishing…' : 'Publish tip'}</button><button type="button" onClick={onCancel} className="h-11 rounded-full bg-[#f4efe6] px-4 text-sm font-bold">Cancel</button></div>
+      <div className="flex gap-2"><button type="button" disabled={busy} onClick={submit} className="h-11 flex-1 rounded-full text-sm font-bold bg-pitch text-white disabled:opacity-60">{busy ? 'Publishing…' : 'Publish tip'}</button><button type="button" onClick={onCancel} className="h-11 rounded-full bg-[#f4efe6] px-4 text-sm font-bold">Cancel</button></div>
     </div>
   );
 }
@@ -1002,7 +1001,7 @@ export function PredictionMatchPage({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => { void api.get<NonNullable<typeof data>>(`/public/predictions/match/${id}`).then(setData).catch((e) => setError(e instanceof ApiError ? e.message : 'Could not load the match.')); }, [id]);
   useView('MATCH', data ? data.match.id : null, data ? 'PREDICTION' : null);
-  if (error) return <div className="mx-auto max-w-3xl px-4 pt-24"><p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{error}</p><Link href={PRED_BASE} className="mt-3 block text-center text-sm font-bold text-[#217a4d]">‹ All predictions</Link></div>;
+  if (error) return <div className="mx-auto max-w-3xl px-4 pt-24"><p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{error}</p><Link href={PRED_BASE} className="mt-3 block text-center text-sm font-bold text-pitch">‹ All predictions</Link></div>;
   if (!data) return <div className="mx-auto max-w-3xl px-4 pt-24"><Loading /></div>;
   const m = data.match;
   const fx = data.live?.fixture;
@@ -1010,14 +1009,14 @@ export function PredictionMatchPage({ id }: { id: string }) {
   const done = data.selections.filter((s) => !['PENDING', 'POSTPONED'].includes(s.status)).length;
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-10">
-      <section className="relative overflow-hidden bg-[#1a6340] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
+      <section className="th-bar relative overflow-hidden bg-[#0b1d12] px-4 pb-5 pt-[calc(4.25rem+env(safe-area-inset-top))] text-white">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_115%,#1f8f3a_0%,transparent_60%),linear-gradient(180deg,#0b1d12_0%,#0c3a1b_100%)]" />
         <div className="relative mx-auto max-w-3xl text-center">
           <p className="text-xs font-semibold text-white/80">{m.league.name ?? 'Football'}{m.league.round ? ` · ${/^\d+$/.test(m.league.round) ? `Round ${m.league.round}` : m.league.round}` : ''}</p>
           <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-            <span className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={m.home.logo} size={48} /></span><span className="text-sm font-bold">{m.home.name}</span></span>
+            <span className="flex flex-col items-center gap-2"><span className="rounded-2xl th-paper bg-white p-2"><Crest src={m.home.logo} size={48} /></span><span className="text-sm font-bold">{m.home.name}</span></span>
             <span className="text-center">{score ? <span className="text-3xl font-extrabold tabular-nums">{score.home} – {score.away}</span> : <span className="text-lg font-extrabold">{new Date(m.kickoffAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>}<span className="mt-1 block text-[0.72rem] text-white/80">{fx?.live ? `● Live${fx.minute ? ` ${fx.minute}'` : ''}` : fx?.statusText ?? when(m.kickoffAt)}</span></span>
-            <span className="flex flex-col items-center gap-2"><span className="rounded-2xl bg-white p-2"><Crest src={m.away.logo} size={48} /></span><span className="text-sm font-bold">{m.away.name}</span></span>
+            <span className="flex flex-col items-center gap-2"><span className="rounded-2xl th-paper bg-white p-2"><Crest src={m.away.logo} size={48} /></span><span className="text-sm font-bold">{m.away.name}</span></span>
           </div>
           <p className="mt-3 text-[0.72rem] text-white/75">Kick-off {when(m.kickoffAt)}{m.venue ? ` · ${m.venue}` : ''}</p>
           {m.source === 'THESPORTSDB' && <Link href={`/experiences/sports/clubs/match/${m.eventId}`} className="mt-3 inline-flex h-9 items-center rounded-full bg-white/15 px-4 text-xs font-bold">Stats, lineups & H2H ›</Link>}
@@ -1044,7 +1043,7 @@ export function PredictionMatchPage({ id }: { id: string }) {
         </div>
         {data.posts.filter((p) => p.description || p.imageUrl).map((p) => (
           <div key={p.id} className="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-black/5">
-            <p className="text-[0.68rem] font-bold uppercase tracking-wide text-[#217a4d]">{p.kind === 'SLIP' ? 'From a bet slip' : 'Analysis'}</p>
+            <p className="text-[0.68rem] font-bold uppercase tracking-wide text-pitch">{p.kind === 'SLIP' ? 'From a bet slip' : 'Analysis'}</p>
             <Link href={`${PRED_BASE}/p/${p.id}`} className="block font-extrabold">{p.title}</Link>
             {p.description && <p className="mt-1 whitespace-pre-line text-[0.85rem] text-[#232838]">{p.description}</p>}
             {p.imageUrl && <img src={p.imageUrl} alt="" className="mt-2 max-h-72 w-full rounded-xl object-cover" loading="lazy" />}
@@ -1070,7 +1069,7 @@ export function PredictionPostPage({ id }: { id: string }) {
     void api.post('/public/predictions/audience', { postId: post.id, action: 'VIEW' }).catch(() => undefined);
     void api.get<CommunityInfo>('/public/predictions/community').then((r) => setStaff(!!r.staff)).catch(() => undefined);
   }, [post]);
-  if (error) return <div className="mx-auto max-w-3xl px-4 pt-24"><p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{error}</p><Link href={PRED_BASE} className="mt-3 block text-center text-sm font-bold text-[#217a4d]">‹ All predictions</Link></div>;
+  if (error) return <div className="mx-auto max-w-3xl px-4 pt-24"><p className="rounded-2xl bg-white p-6 text-center text-sm text-[#5d6474]">{error}</p><Link href={PRED_BASE} className="mt-3 block text-center text-sm font-bold text-pitch">‹ All predictions</Link></div>;
   if (!post) return <div className="mx-auto max-w-3xl px-4 pt-24"><Loading /></div>;
   return (
     <div className="min-h-[100svh] bg-[#f7f4ee] pb-10">

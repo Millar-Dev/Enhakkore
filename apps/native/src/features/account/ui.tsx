@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { errorMessage } from '@/core/errors';
 import { sized } from '@/core/images';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, statusColours } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { tap } from '../host/parts';
@@ -102,15 +102,10 @@ export function ChipTabs<K extends string>({ items, value, onChange, testID }: {
   );
 }
 
-const PILL: Record<'success' | 'default' | 'muted' | 'danger', { bg: string; fg: string }> = {
-  success: { bg: '#e7f6ee', fg: '#047857' },
-  danger: { bg: '#fdecef', fg: '#be123c' },
-  muted: { bg: '#eef0f4', fg: '#4b5563' },
-  default: { bg: '#fff4e0', fg: '#92400e' },
-};
+type PillTone = 'success' | 'default' | 'muted' | 'danger';
 
-export function StatusPill({ label, tone }: { label: string; tone: keyof typeof PILL }) {
-  const c = PILL[tone];
+export function StatusPill({ label, tone }: { label: string; tone: PillTone }) {
+  const c = statusColours(useTheme(), tone === 'default' ? 'warning' : tone);
   return (
     <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: c.bg }}>
       <Text variant="caption" weight="bold" style={{ color: c.fg }}>
@@ -131,7 +126,7 @@ export function RowCard({ image, icon, title, lines, right, onPress, testID, chi
           <Image source={{ uri: sized(uri, 56) }} style={{ width: 56, height: 56, borderRadius: 12, backgroundColor: t.colors.border }} contentFit="cover" accessibilityIgnoresInvertColors />
         ) : icon ? (
           <View style={{ width: 56, height: 56, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceInverse }}>
-            <Ionicons name={icon} size={24} color={t.colors.highlight} />
+            <Ionicons name={icon} size={24} color={t.colors.textInverse} />
           </View>
         ) : null}
         <View style={{ flex: 1, gap: 2 }}>

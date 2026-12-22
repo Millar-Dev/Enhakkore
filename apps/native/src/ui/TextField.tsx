@@ -66,8 +66,8 @@ export const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function Te
           accessibilityLabel={label}
           accessibilityHint={error ?? hint}
           placeholderTextColor={t.colors.textFaint}
-          selectionColor={t.colors.gold}
-          cursorColor={t.colors.gold}
+          selectionColor={t.colors.focus}
+          cursorColor={t.colors.focus}
           underlineColorAndroid="transparent"
           secureTextEntry={secret ? hidden : undefined}
           maxFontSizeMultiplier={1.6}
@@ -128,7 +128,7 @@ export const TextField = forwardRef<TextFieldHandle, TextFieldProps>(function Te
               bottom: -1,
               borderRadius: radius + 1,
               borderWidth: FOCUS_RING,
-              borderColor: error ? t.colors.danger : t.colors.gold,
+              borderColor: error ? t.colors.danger : t.colors.focus,
               pointerEvents: 'none',
             },
             ringStyle,

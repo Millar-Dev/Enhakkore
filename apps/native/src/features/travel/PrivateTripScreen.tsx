@@ -9,7 +9,7 @@ import { ApiError } from '@enhakkore/api-client';
 import { errorMessage } from '@/core/errors';
 import { openLink } from '@/core/links';
 import { useSession } from '@/core/session/SessionProvider';
-import { Button, OfflineBanner, Text, TextField, useTheme } from '@/ui';
+import { Button, OfflineBanner, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { lightTap } from '@/ui/motion';
 import { ChoiceChips, Note, OptionCard, Stepper } from '../happenings/kit';
@@ -24,6 +24,7 @@ import { tripWhatsApp, useSite } from './data';
  */
 export function PrivateTripScreen({ destination }: { destination?: string }) {
   const t = useTheme();
+  const dark = useDarkSide();
   const { t: tr, i18n } = useTranslation();
   const { user } = useSession();
   const site = useSite();
@@ -77,12 +78,12 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
       <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="private-trip-done">
         {header}
         <ScrollView contentContainerStyle={{ padding: t.space[4], gap: t.space[4] }}>
-          <View style={{ borderRadius: 28, padding: t.space[6], gap: t.space[3], alignItems: 'center', backgroundColor: t.colors.header }}>
-            <Ionicons name="checkmark-circle" size={56} color={t.colors.gradientStart} />
+          <HeaderPanel style={{ borderRadius: 28, padding: t.space[6], gap: t.space[3], alignItems: 'center' }}>
+            <Ionicons name="checkmark-circle" size={56} color={dark.colors.success} />
             <Text variant="title" weight="bold" center style={{ color: 'white' }}>{tr('listing.privateTrip.doneTitle')}</Text>
             <Text center style={{ color: 'rgba(255,255,255,0.8)' }}>{done.message ?? tr('listing.privateTrip.doneBody')}</Text>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{`${tr('listing.register.reference').toUpperCase()} · ${done.reference}`}</Text>
-          </View>
+            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{`${tr('listing.register.reference').toUpperCase()} · ${done.reference}`}</Text>
+          </HeaderPanel>
           {(['1', '2', '3', '4'] as const).map((n) => (
             <View key={n} style={{ flexDirection: 'row', gap: t.space[3], alignItems: 'flex-start' }}>
               <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.accent }}><Text variant="caption" weight="bold">{n}</Text></View>
@@ -103,11 +104,11 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
       {header}
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: t.space[4], gap: t.space[4], paddingBottom: t.space[8] }}>
-          <View style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2], backgroundColor: t.colors.header }}>
-            <Text variant="caption" weight="bold" style={{ color: t.colors.gradientStart, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
+          <HeaderPanel style={{ borderRadius: 24, padding: t.space[5], gap: t.space[2] }}>
+            <Text variant="caption" weight="bold" style={{ color: t.colors.headerAccent, letterSpacing: 1.2 }}>{tr('travel.privateKicker').toUpperCase()}</Text>
             <Text variant="title" weight="bold" style={{ color: 'white' }}>{tr('listing.privateTrip.hero')}</Text>
             <Text style={{ color: 'rgba(255,255,255,0.8)' }}>{tr('listing.privateTrip.heroBody')}</Text>
-          </View>
+          </HeaderPanel>
 
           <Block title={tr('listing.privateTrip.where')}>
             <TextField label={tr('listing.privateTrip.destination')} value={f.destination} onChangeText={(v) => set('destination', v)} maxLength={200} placeholder={tr('listing.privateTrip.destinationPlaceholder')} hint={tr('listing.privateTrip.destinationHint')} />
@@ -125,9 +126,9 @@ export function PrivateTripScreen({ destination }: { destination?: string }) {
                 {daysLeftIn(chosenMonth).map((d) => {
                   const on = f.startDate === isoDate(d);
                   return (
-                    <Pressable key={d.toISOString()} onPress={() => { lightTap(); set('startDate', on ? '' : isoDate(d)); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 54, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.colors.header : t.colors.surface, borderWidth: 1, borderColor: on ? t.colors.header : t.colors.border }}>
-                      <Text variant="caption" weight="bold" style={{ color: on ? t.colors.gradientStart : t.colors.textMuted }}>{d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
-                      <Text variant="heading" weight="bold" style={{ color: on ? 'white' : t.colors.text }}>{d.getDate()}</Text>
+                    <Pressable key={d.toISOString()} onPress={() => { lightTap(); set('startDate', on ? '' : isoDate(d)); }} accessibilityRole="radio" accessibilityState={{ selected: on }} style={{ width: 54, paddingVertical: 8, alignItems: 'center', borderRadius: 16, backgroundColor: on ? t.picked.fill : t.colors.surface, borderWidth: 1, borderColor: on ? t.picked.line : t.colors.border }}>
+                      <Text variant="caption" weight="bold" style={{ color: on ? t.picked.ink : t.colors.textMuted }}>{d.toLocaleDateString(locale, { weekday: 'short' })}</Text>
+                      <Text variant="heading" weight="bold" style={{ color: on ? t.picked.strong : t.colors.text }}>{d.getDate()}</Text>
                     </Pressable>
                   );
                 })}
@@ -186,8 +187,8 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
 
 function Chip({ on, label, onPress, dark }: { on: boolean; label: string; onPress: () => void; dark?: boolean }) {
   const t = useTheme();
-  const bg = on ? (dark ? t.colors.header : t.colors.highlight) : t.colors.surface;
-  const fg = on ? (dark ? t.colors.gradientStart : t.colors.onHighlight) : t.colors.text;
+  const bg = on ? (dark ? t.picked.fill : t.colors.highlight) : t.colors.surface;
+  const fg = on ? (dark ? t.picked.ink : t.colors.onHighlight) : t.colors.text;
   return (
     <Pressable onPress={() => { lightTap(); onPress(); }} accessibilityRole={dark ? 'checkbox' : 'radio'} accessibilityState={dark ? { checked: on } : { selected: on }} style={{ minHeight: 40, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 999, backgroundColor: bg, borderWidth: 1, borderColor: on ? bg : t.colors.border }}>
       <Text variant="label" weight="semibold" style={{ color: fg }}>{label}</Text>

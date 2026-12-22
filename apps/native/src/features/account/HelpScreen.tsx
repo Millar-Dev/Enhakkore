@@ -8,7 +8,7 @@ import { Alert, LayoutAnimation, Linking, Pressable, View } from 'react-native';
 import { api, client } from '@/core/api';
 import { errorMessage } from '@/core/errors';
 import { useSession } from '@/core/session/SessionProvider';
-import { Banner, Button, Text, useTheme } from '@/ui';
+import { Banner, Button, Text, useTheme, InversePanel } from '@/ui';
 import { Field, Input, Sheet, tap } from '../host/parts';
 import { FAQ_KEYS, FAQ_LINKS, whatsappChat } from './records';
 import { AccountPage, SectionTitle } from './ui';
@@ -66,14 +66,14 @@ export function HelpScreen() {
 
   return (
     <AccountPage title={tr('me.items.help.label')} testID="help-screen" refresh={site.refetch}>
-      <View style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3], backgroundColor: t.colors.surfaceInverse }}>
+      <InversePanel style={{ borderRadius: 24, padding: t.space[4], gap: t.space[3] }}>
         <Text variant="heading" style={{ color: t.colors.textInverse }}>{tr('acct.help.hero')}</Text>
         <Text variant="caption" style={{ color: t.colors.textInverse, opacity: 0.8 }}>{tr('acct.help.heroBody')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Button label={tr('acct.help.ask')} full={false} onPress={() => router.push('/nia')} />
           <Button label={tr('acct.help.message')} variant="secondary" full={false} onPress={() => setWriting(true)} />
         </View>
-      </View>
+      </InversePanel>
       {sent ? <Banner message={sent} /> : null}
 
       <SectionTitle>{tr('acct.help.faq')}</SectionTitle>

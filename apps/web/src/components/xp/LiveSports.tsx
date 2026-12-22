@@ -127,7 +127,7 @@ export function SportsCenter({ leagues, connected }: { leagues: League[]; connec
   return (
     <div className="mx-auto max-w-3xl px-4 pb-10 pt-3 text-[#0b0e16] sm:px-6">
       <label className="flex h-12 items-center gap-2 rounded-full border border-[#e9e4da] bg-white px-4 shadow-[0_2px_10px_rgba(0,0,0,0.06)]">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="2.4" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search league, team or competition" aria-label="Search league, team or competition" className="h-full min-w-0 flex-1 bg-transparent text-[0.9375rem] outline-none placeholder:text-[#5d6474]" />
       </label>
       {found ? (

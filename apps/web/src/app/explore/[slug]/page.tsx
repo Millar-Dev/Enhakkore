@@ -131,7 +131,7 @@ export default async function PlacePage({ params }: { params: Promise<{ slug: st
                 <h2 className="text-[1.35rem] font-semibold">What this place offers</h2>
                 <ul className="mt-4 grid gap-3 sm:grid-cols-2">
                   {[...new Set([...((place.facilities as string[]) ?? []), ...((place.amenities as string[]) ?? [])])].map((f) => (
-                    <li key={f} className="flex items-center gap-3 text-[1rem]"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0b0e16" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{f}</li>
+                    <li key={f} className="flex items-center gap-3 text-[1rem]"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--t-ink, #0b0e16)" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M20 6 9 17l-5-5" /></svg>{f}</li>
                   ))}
                 </ul>
               </>

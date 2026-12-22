@@ -128,7 +128,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], paddingHorizontal: t.space[3], paddingVertical: t.space[2], borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
         <BackButton />
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="sparkles" size={18} color="#fff" />
+          <Ionicons name="sparkles" size={18} color={t.colors.onPrimary} />
         </View>
         <View style={{ flex: 1 }}>
           <Text variant="heading" accessibilityRole="header">Nia</Text>
@@ -245,7 +245,7 @@ export function NiaScreen({ conversationId: openId }: { conversationId?: string 
                 accessibilityLabel={tr('nia.send')}
                 style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: text.trim() && !sending && left !== 0 ? t.colors.primary : t.colors.border }}
               >
-                <Ionicons name="arrow-up" size={22} color="#fff" />
+                <Ionicons name="arrow-up" size={22} color={text.trim() && !sending && left !== 0 ? t.colors.onPrimary : t.colors.textMuted} />
               </Pressable>
             </View>
             {left != null ? (

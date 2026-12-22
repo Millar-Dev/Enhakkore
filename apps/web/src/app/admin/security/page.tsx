@@ -53,7 +53,7 @@ export default function SecurityPage() {
                 <div><p className="font-semibold">{row.user.name} <span className="text-xs font-normal text-ink-muted">{row.user.email} · {row.user.role.toLowerCase()}</span>{row.current && <span className="ml-2 rounded-full bg-acacia-50 px-2 text-xs text-acacia-700">this device</span>}</p><p className="text-xs text-ink-muted">{row.userAgent?.slice(0, 80) ?? 'Unknown device'} · {row.ip ?? ''} · last active {new Date(row.lastSeenAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
                 {can(user, 'security.edit') && !row.current && (
                   <div className="flex gap-2">
-                    <button className={btn.secondary} onClick={async () => { await api.post(`/cc/people/security/sessions/${row.id}/revoke`); await sessions.reload(); }}>Sign out</button>
+                    <button className={btn.danger} onClick={async () => { await api.post(`/cc/people/security/sessions/${row.id}/revoke`); await sessions.reload(); }}>Sign out</button>
                     <button className={btn.danger} onClick={async () => { if ((await askConfirm(`Sign ${row.user.name} out on every device?`))) { await api.post(`/cc/people/security/users/${row.user.id}/revoke-all`); await sessions.reload(); } }}>Everywhere</button>
                   </div>
                 )}

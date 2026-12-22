@@ -7,7 +7,7 @@ import { useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, type Theme } from '@/ui';
 import { AccountButton } from '@/ui/AccountButton';
 import { flag, rememberCountry, savedCountry, useCountries } from '@/features/explore/data';
 import { CountrySheet } from '@/features/explore/Sheets';
@@ -21,11 +21,11 @@ import { usePullRefresh } from '@/ui/usePullRefresh';
  * Explore (remembered on this phone).
  */
 
-const ICON: Record<PlaceSection, { name: ComponentProps<typeof Ionicons>['name']; color: string }> = {
-  FOOD: { name: 'restaurant', color: '#ff2d78' },
-  STAYS: { name: 'bed', color: '#1f8fff' },
-  VENUES: { name: 'calendar', color: '#7b3ff2' },
-  ATTRACTIONS: { name: 'image', color: '#16a34a' },
+const ICON: Record<PlaceSection, { name: ComponentProps<typeof Ionicons>['name']; key: keyof Theme['category'] }> = {
+  FOOD: { name: 'restaurant', key: 'food' },
+  STAYS: { name: 'bed', key: 'stays' },
+  VENUES: { name: 'calendar', key: 'venues' },
+  ATTRACTIONS: { name: 'image', key: 'attractions' },
 };
 
 export const openPlace = (slug: string, tab?: 'media') => router.push({ pathname: '/experiences/places/[slug]', params: tab ? { slug, tab } : { slug } });
@@ -127,7 +127,7 @@ export function ExperiencesScreen() {
           const on = section === key;
           return (
             <Pressable key={key} onPress={() => setSection(on ? '' : key)} accessibilityRole="tab" accessibilityState={{ selected: on }} testID={`xp-chip-${key}`} style={{ flex: 1, alignItems: 'center', gap: 4, paddingTop: 4 }}>
-              <Ionicons name={ICON[key].name} size={28} color={ICON[key].color} />
+              <Ionicons name={ICON[key].name} size={28} color={t.category[ICON[key].key].color} />
               <Text variant="label" weight="bold" numberOfLines={1} adjustsFontSizeToFit style={narrow ? { fontSize: 11, letterSpacing: -0.2 } : undefined}>{tr(`xp.short.${key}`)}</Text>
               <View style={{ marginTop: 6, height: 3, width: 48, borderRadius: 2, backgroundColor: on ? t.colors.highlight : 'transparent' }} />
             </Pressable>
@@ -214,11 +214,12 @@ export function ExperiencesScreen() {
   );
 }
 
-export function Badge({ label, gold, style }: { label: string; gold?: boolean; style?: object }) {
+/** `gold` marks what is paid for; `verified` is green in every theme. */
+export function Badge({ label, gold, verified, style }: { label: string; gold?: boolean; verified?: boolean; style?: object }) {
   const t = useTheme();
   return (
-    <View style={[{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: gold ? t.colors.highlight : t.colors.header }, style]}>
-      <Text variant="caption" weight="bold" style={{ fontSize: 10.5, color: gold ? t.colors.onHighlight : t.colors.gradientStart }}>{label}</Text>
+    <View style={[{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: gold ? t.colors.highlight : verified ? t.colors.successSurface : t.colors.header }, style]}>
+      <Text variant="caption" weight="bold" style={{ fontSize: 10.5, color: gold ? t.colors.onHighlight : verified ? t.colors.success : t.colors.headerAccent }}>{label}</Text>
     </View>
   );
 }
@@ -234,15 +235,15 @@ function FeaturedCard({ place, width }: { place: PlaceCard; width: number }) {
       {place.sponsored ? <Badge label={tr('xp.paid')} gold style={{ position: 'absolute', left: 12, top: 12 }} /> : null}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: t.space[4], gap: 4 }}>
         {place.category ? (
-          <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: '#ff2d78' }}>
-            <Text variant="caption" weight="bold" style={{ color: 'white' }}>{place.category}</Text>
+          <View style={{ alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: t.category.food.color }}>
+            <Text variant="caption" weight="bold" style={{ color: t.category.food.on }}>{place.category}</Text>
           </View>
         ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text variant="heading" weight="bold" numberOfLines={1} style={{ color: 'white', flexShrink: 1 }}>{place.name}</Text>
           {place.visitedAt ? (
-            <View accessibilityLabel={tr('xp.visitedBy')} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: '#f5b301', alignItems: 'center', justifyContent: 'center' }}>
-              <Ionicons name="checkmark" size={14} color="white" />
+            <View accessibilityLabel={tr('xp.visitedBy')} style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: t.colors.success, alignItems: 'center', justifyContent: 'center' }}>
+              <Ionicons name="checkmark" size={14} color={t.colors.onStatus} />
             </View>
           ) : null}
         </View>

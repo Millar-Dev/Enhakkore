@@ -1,6 +1,7 @@
 // Lets the app use the repository's shared packages straight from source,
 // without adding them to the root npm workspaces (the website and API builds
 // stay exactly as they are).
+const fs = require('fs');
 const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
@@ -11,15 +12,19 @@ const local = {
   '@enhakkore/shared': path.join(root, 'packages/shared/src'),
   '@enhakkore/api-client': path.join(root, 'packages/api-client/src'),
   '@enhakkore/design-tokens': path.join(root, 'packages/design-tokens/src'),
-  // Only src/redesign and its private test screen use this; no screen in the app does yet.
+  '@enhakkore/design-tokens/themes': path.join(root, 'packages/design-tokens/src/themes'),
   '@enhakkore/design-tokens/redesign': path.join(root, 'packages/design-tokens/src/redesign'),
 };
 
-config.watchFolders = Object.values(local);
+config.watchFolders = Object.values(local).filter((dir) => fs.existsSync(dir));
 config.resolver.nodeModulesPaths = [path.join(__dirname, 'node_modules')];
 config.resolver.extraNodeModules = local;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
-  if (local[moduleName]) return context.resolveRequest(context, path.join(local[moduleName], 'index.ts'), platform);
+  if (local[moduleName]) {
+    // A folder's index, or a single file.
+    const file = fs.existsSync(local[moduleName]) ? path.join(local[moduleName], 'index.ts') : `${local[moduleName]}.ts`;
+    return context.resolveRequest(context, file, platform);
+  }
   return context.resolveRequest(context, moduleName, platform);
 };
 

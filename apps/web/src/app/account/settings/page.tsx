@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, api, setToken } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { Appearance } from '@/components/account/Appearance';
 import { AppSettingsCard } from '@/components/native/AppSettingsCard';
 import { APP_LANGUAGES, normaliseLanguage, type PublicUser } from '@enhakkore/shared';
 
@@ -94,7 +95,7 @@ function DevicesSection() {
           </li>
         ))}
       </ul>
-      {rows && rows.length > 1 && <button type="button" onClick={() => void signOut('others')} className="mt-3 h-10 rounded-full border border-line px-4 text-sm font-semibold">Sign out all other devices</button>}
+      {rows && rows.length > 1 && <button type="button" onClick={() => void signOut('others')} className="mt-3 h-10 rounded-full border border-danger/40 px-4 text-sm font-semibold text-danger">Sign out all other devices</button>}
       {note && <p role="status" className={`mt-2 text-sm ${note.tone === 'ok' ? 'text-safari-700' : 'text-danger'}`}>{note.text}</p>}
     </section>
   );
@@ -176,6 +177,8 @@ export default function SettingsPage() {
       <div className="grid max-w-2xl gap-8">
         {message && <p role="status" className="rounded-xl bg-sand p-3 text-sm text-ink-soft">{message}</p>}
         <AppSettingsCard />
+
+        <Appearance />
 
         <LanguageSection />
 

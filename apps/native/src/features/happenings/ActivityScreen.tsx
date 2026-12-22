@@ -9,7 +9,7 @@ import { api } from '@/core/api';
 import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
-import { Button, Card, OfflineBanner, Text, useTheme } from '@/ui';
+import { Button, Card, OfflineBanner, Text, useTheme, StatusShade } from '@/ui';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { Badge } from '../experiences/ExperiencesScreen';
 import { absolute } from '../impact/data';
@@ -252,6 +252,7 @@ export function ActivityScreen({ slug, initialTab }: { slug: string; initialTab?
           )}
         </View>
       </SafeAreaView>
+      <StatusShade />
     </View>
   );
 }

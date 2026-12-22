@@ -63,7 +63,7 @@ export function PredictionsScreen() {
   const header = (
     <View style={{ gap: t.space[3], marginBottom: t.space[2] }}>
       {top}
-      <View style={{ borderRadius: 12, padding: t.space[3], backgroundColor: 'rgba(217,180,106,0.16)' }}>
+      <View style={{ borderRadius: 12, padding: t.space[3], backgroundColor: t.colors.goldSoft }}>
         <Text variant="caption">{tr('predictions.disclaimer')}</Text>
       </View>
       {record && record.won + record.lost > 0 ? (

@@ -3,7 +3,7 @@ import type { ExploreCard } from '@enhakkore/api-client';
 import { Image } from 'expo-image';
 import { sized } from '@/core/images';
 import { useTranslation } from 'react-i18next';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from '@/ui';
 import { useRiseIn } from '@/ui/motion';
 import { formatWhen } from './data';
@@ -54,11 +54,11 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
         })}
         testID="explore-card"
       >
-        <View style={{ width: 84, height: 92, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 84, height: 92, borderRadius: 12, overflow: 'hidden', backgroundColor: t.colors.header, alignItems: 'center', justifyContent: 'center', borderWidth: card.image ? 0 : StyleSheet.hairlineWidth, borderColor: t.colors.border }}>
           {card.image ? (
             <Image source={{ uri: sized(card.image, 84) }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={150} accessibilityIgnoresInvertColors />
           ) : (
-            <Text variant="title" weight="bold" style={{ color: t.colors.highlight }} accessible={false}>
+            <Text variant="title" weight="bold" style={{ color: t.colors.headerAccent }} accessible={false}>
               {(category || card.title).trim().charAt(0).toUpperCase()}
             </Text>
           )}
@@ -69,8 +69,8 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
               {category}
             </Text>
             {card.official && card.type === 'COMMUNITY' ? (
-              <View style={{ backgroundColor: t.colors.primary, borderRadius: t.radius.pill, paddingHorizontal: 6 }}>
-                <Text variant="caption" weight="bold" style={{ color: t.colors.onPrimary, fontSize: 10, lineHeight: 15 }}>
+              <View style={{ backgroundColor: t.colors.successSurface, borderRadius: t.radius.pill, paddingHorizontal: 6 }}>
+                <Text variant="caption" weight="bold" style={{ color: t.colors.success, fontSize: 10, lineHeight: 15 }}>
                   {tr('explore.official')}
                 </Text>
               </View>
@@ -111,7 +111,7 @@ export function ExploreCardView({ card, saved, onPress, onSave }: { card: Explor
           style={{ position: 'absolute', right: 6, top: 6, width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}
           testID="explore-save"
         >
-          <Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? t.colors.highlight : t.colors.textMuted} />
+          <Ionicons name={saved ? 'heart' : 'heart-outline'} size={22} color={saved ? t.colors.highlightText : t.colors.textMuted} />
         </Pressable>
       ) : null}
     </Animated.View>

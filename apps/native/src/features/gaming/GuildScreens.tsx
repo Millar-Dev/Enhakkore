@@ -214,7 +214,7 @@ export function GroupScreen({ slug, invite: inviteParam }: { slug: string; invit
                   <View style={{ flex: 1, gap: 4 }}>
                     <Kicker>{[tr(`gaming.groups.kinds.${g.kind}One`), g.game].filter(Boolean).join(' · ')}</Kicker>
                     <HeroText variant="heading" weight="bold">{g.name}</HeroText>
-                    {g.verified ? <Badge label={`✓ ${tr('gaming.verified')}`} tone="gold" /> : null}
+                    {g.verified ? <Badge label={`✓ ${tr('gaming.verified')}`} tone="verified" /> : null}
                   </View>
                 </View>
                 {g.guild ? (

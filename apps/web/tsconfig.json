@@ -16,6 +16,8 @@
     "plugins": [{ "name": "next" }],
     "paths": {
       "@/*": ["./src/*"],
+      "@enhakkore/design-tokens/web-theme": ["../../packages/design-tokens/src/web-theme.ts"],
+      "@enhakkore/design-tokens/themes": ["../../packages/design-tokens/src/themes.ts"],
       "@enhakkore/design-tokens/redesign": ["../../packages/design-tokens/src/redesign/index.ts"]
     }
   },

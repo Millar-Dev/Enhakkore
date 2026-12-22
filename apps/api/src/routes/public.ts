@@ -26,6 +26,7 @@ import { textContains } from '../lib/search';
 import { toPublic, type Row } from '../services/resources/engine';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { getSettings } from '../services/settings';
+import { themeState } from '../services/themes';
 import { popularityScores, rankByPopularity } from '../services/popularity';
 import { env } from '../env';
 import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../services/googlePlaces';
@@ -95,7 +96,7 @@ publicRouter.get(
   '/site',
   route(async (_req, res) => {
     const now = new Date();
-    const [settings, banners, methods, nia] = await Promise.all([
+    const [settings, banners, methods, nia, themes] = await Promise.all([
       getSettings(),
       prisma.banner.findMany({
         where: {
@@ -106,9 +107,11 @@ publicRouter.get(
       }),
       prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] }),
       niaSettings(),
+      themeState(),
     ]);
     res.json({
       settings,
+      themes,
       banners,
       nia: { enabled: nia.enabled && nia.text, voice: nia.voice },
       paymentMethods: methods.map((method) => ({
@@ -126,6 +129,14 @@ publicRouter.get(
         isDefault: method.isDefault,
       })),
     });
+  }),
+);
+
+/** The colour themes people can choose now. Always checked again, so a switch in the control centre shows at once. */
+publicRouter.get(
+  '/themes',
+  route(async (_req, res) => {
+    res.set('Cache-Control', 'no-cache').json(await themeState());
   }),
 );
 

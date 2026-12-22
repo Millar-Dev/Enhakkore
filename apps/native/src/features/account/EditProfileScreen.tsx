@@ -5,13 +5,13 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
 import { api, client } from '@/core/api';
 import { errorMessage, fieldErrors } from '@/core/errors';
 import { sized } from '@/core/images';
 import { useSession } from '@/core/session/SessionProvider';
 import { uploadFile } from '@/core/upload';
-import { Banner, Button, Card, Screen, Text, TextField, useTheme } from '@/ui';
+import { Banner, Button, Card, Screen, Switch, Text, TextField, useTheme } from '@/ui';
 import { BackButton } from '@/ui/AccountButton';
 import { Avatar } from '../chats/Avatar';
 import { Input, Pill, Sheet, tap } from '../host/parts';
@@ -159,7 +159,7 @@ export function EditProfileScreen() {
 
       {/* Cover with the profile picture over its edge, as on the public card. */}
       <View style={{ marginBottom: 36 }}>
-        <Pressable onPress={() => void pick('coverImage')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.cover')} testID="profile-cover" style={{ height: 120, borderRadius: 20, overflow: 'hidden', backgroundColor: theme.colors.surfaceInverse, alignItems: 'center', justifyContent: 'center' }}>
+        <Pressable onPress={() => void pick('coverImage')} disabled={!!uploading} accessibilityRole="button" accessibilityLabel={t('acct.profile.cover')} testID="profile-cover" style={{ height: 120, borderRadius: 20, overflow: 'hidden', backgroundColor: theme.colors.header, alignItems: 'center', justifyContent: 'center' }}>
           {cover ? <Image source={{ uri: sized(cover, 400) }} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" /> : null}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(7,9,15,0.55)' }}>
             {uploading?.which === 'coverImage' ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="image-outline" size={16} color="#fff" />}

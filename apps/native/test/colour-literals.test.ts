@@ -22,9 +22,11 @@ import path from 'path';
 /**
  * Measured on 2026-12-14 at the start of the Midnight Horizon redesign (Stage 2): 115 hex, 68 rgb/rgba.
  * Lowered at the end of Stage 2, when the sign-in screen moved onto theme colours: 115 hex, 65 rgb/rgba.
+ * Lowered on 2026-12-22, when screens moved onto the roles of the four colour themes: 42 hex, 56 rgb/rgba.
+ * What is left stands on photos and scrims, on dark panels, on QR codes or belongs to WhatsApp.
  */
-const HEX_CEILING = 115;
-const RGB_CEILING = 65;
+const HEX_CEILING = 42;
+const RGB_CEILING = 56;
 
 const ROOT = path.resolve(__dirname, '..');
 const SKIP = path.join(ROOT, 'src', 'ui');

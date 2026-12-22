@@ -120,9 +120,6 @@ export function AccountScreen() {
         <Text variant="caption" tone="faint">
           {t('me.languageNote')}
         </Text>
-        <Text variant="caption" tone="faint">
-          {t('me.appearance')}
-        </Text>
       </Card>
       <Button label={t('me.signOut')} variant="danger" onPress={confirmSignOut} />
       <Text variant="caption" tone="faint" center>

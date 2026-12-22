@@ -125,8 +125,6 @@ export function MatchList({ items, empty, followed, grouped = true, showDate = f
   );
 }
 
-const LIVE = '#dc2626';
-
 export function MatchRow({ f, first, showDate }: { f: SportsFixture; first: boolean; showDate?: boolean }) {
   const t = useTheme();
   const { tr, locale } = useLocale();
@@ -138,7 +136,7 @@ export function MatchRow({ f, first, showDate }: { f: SportsFixture; first: bool
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
       <Crest uri={team.logo} />
       <Text weight={won ? 'bold' : 'regular'} numberOfLines={1} style={{ flex: 1 }}>{team.name}</Text>
-      <Text weight="bold" style={{ minWidth: 20, textAlign: 'right', color: f.live ? LIVE : t.colors.text }}>{score == null ? '' : String(score)}</Text>
+      <Text weight="bold" style={{ minWidth: 20, textAlign: 'right', color: f.live ? t.colors.danger : t.colors.text }}>{score == null ? '' : String(score)}</Text>
     </View>
   );
   return (
@@ -152,7 +150,7 @@ export function MatchRow({ f, first, showDate }: { f: SportsFixture; first: bool
     >
       <View style={{ width: 48, alignItems: 'center' }}>
         {showDate ? <Text variant="caption" tone="muted" style={{ fontSize: 11 }}>{new Date(f.date).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</Text> : null}
-        <Text variant="caption" weight={state.kind === 'live' ? 'bold' : 'regular'} style={{ textAlign: 'center', color: state.kind === 'live' ? LIVE : state.kind === 'done' ? t.colors.textFaint : t.colors.text }}>
+        <Text variant="caption" weight={state.kind === 'live' ? 'bold' : 'regular'} style={{ textAlign: 'center', color: state.kind === 'live' ? t.colors.danger : state.kind === 'done' ? t.colors.textFaint : t.colors.text }}>
           {state.text}
         </Text>
       </View>
@@ -191,7 +189,7 @@ export function StandingsTable({ rows, highlight }: { rows: SportsStandingRow[];
             accessibilityRole="link"
             accessibilityLabel={`${r.rank}. ${r.team.name}, ${r.points} ${tr('clubs.col.points')}`}
             testID="clubs-table-row"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: on ? 'rgba(217,180,106,0.16)' : undefined, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingHorizontal: t.space[2], paddingVertical: 8, borderTopWidth: 1, borderTopColor: t.colors.border, backgroundColor: on ? t.colors.goldSoft : undefined, opacity: pressed ? 0.7 : 1 })}
           >
             <Text variant="caption" tone="muted" style={num}>{r.rank}</Text>
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 }}>

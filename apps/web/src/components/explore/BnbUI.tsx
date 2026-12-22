@@ -44,7 +44,7 @@ export function BnbCard({ place, heart, big = false, width }: { place: BnbPlace;
           // eslint-disable-next-line @next/next/no-img-element
           <img src={place.coverImage} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
         )}
-        {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-[#0b0e16] text-white' : 'bg-white/95 text-[#0b0e16]'}`}>{badge}</span>}
+        {badge && <span className={`absolute left-3 top-3 rounded-full px-3 py-1 text-[0.75rem] font-semibold shadow-sm ${place.isDemo ? 'bg-[#0b0e16] text-white' : place.infoSource === 'VERIFIED' ? 'bg-white/95 text-[#1a6340]' : 'bg-white/95 text-[#0b0e16]'}`}>{badge}</span>}
         {heart && <span className="absolute right-1.5 top-1.5">{heart}</span>}
       </div>
       <div className="mt-2.5 space-y-0.5 text-[0.9375rem] leading-snug">

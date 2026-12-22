@@ -60,9 +60,9 @@ export function iconButtonLook(t: Theme, variant: IconButtonVariant, selected?: 
     return { ink: c.textFaint };
   }
   if (variant === 'gold') return { fill: c.gold, ink: c.onGold };
-  if (variant === 'overlay') return { fill: c.scrim, ink: selected ? c.gold : c.onImage };
-  if (variant === 'filled') return selected ? { fill: c.goldSoft, ring: c.gold, ink: c.gold } : { fill: c.surface, ring: c.border, ink: c.text };
-  return { ink: selected ? c.gold : c.text };
+  if (variant === 'overlay') return { fill: c.scrim, ink: selected ? c.headerAccent : c.onImage };
+  if (variant === 'filled') return selected ? { fill: c.goldSoft, ring: c.highlightText, ink: c.highlightText } : { fill: c.surface, ring: c.border, ink: c.text };
+  return { ink: selected ? c.highlightText : c.text };
 }
 
 /** An icon-only button: back, share, filters, more. Gives under the finger; the touch area is always at least 48. */

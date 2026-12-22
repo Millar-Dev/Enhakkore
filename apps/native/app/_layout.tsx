@@ -25,6 +25,7 @@ import { CrashScreen } from '@/ui/CrashScreen';
 import { FONT_FILES } from '@/ui/fonts';
 import { useReducedMotion } from '@/ui/motion';
 import { ToastProvider } from '@/ui/Toast';
+import { ThemeSync } from '@/features/settings/ThemeSync';
 import { HeldPostSheetHost } from '@/features/moderation/HeldPostSheet';
 import { ConfirmProvider } from '@/ui/useConfirm';
 
@@ -65,6 +66,8 @@ export default function RootLayout() {
           <ConfirmProvider>
             <PersistQueryClientProvider client={queryClient} persistOptions={{ persister, maxAge: CACHE_MAX_AGE, dehydrateOptions: { shouldDehydrateQuery: shouldPersistQuery } }}>
               <SessionProvider>
+                <Bars intro={intro} />
+                <ThemeSync />
                 <RootNavigator />
                 {/* "Waiting for review" when a post is held for a moderator. */}
                 <HeldPostSheetHost />
@@ -73,10 +76,21 @@ export default function RootLayout() {
           </ConfirmProvider>
         </ToastProvider>
       </ThemeProvider>
-      {intro ? <BrandIntro onDone={() => setIntro(false)} /> : null}
+      {/* The opening belongs to the logo and the launch screen, which are the same in every theme. */}
+      {intro ? (
+        <ThemeProvider fixed={{ id: 'midnight-horizon', mode: 'dark' }}>
+          <BrandIntro onDone={() => setIntro(false)} />
+        </ThemeProvider>
+      ) : null}
       </KeyboardProvider>
     </SafeAreaProvider>
   );
+}
+
+/** The phone's clock and signs: light on dark pages (and over the opening), dark on light ones. */
+function Bars({ intro }: { intro: boolean }) {
+  const dark = useTheme().name === 'dark';
+  return <StatusBar style={intro || dark ? 'light' : 'dark'} />;
 }
 
 function RootNavigator() {
@@ -97,7 +111,6 @@ function RootNavigator() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <StatusBar style="light" />
       {/* Edge to edge across the top, as before the restyle (Banner's default is now a rounded inline box). */}
       {maintenance ? <Banner message={maintenance} tone="warning" variant="strip" /> : null}
       {access.members ? <PushBridge /> : null}
