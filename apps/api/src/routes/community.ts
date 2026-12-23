@@ -131,6 +131,12 @@ const ENQUIRY_THANKS: Record<string, string> = {
   VOLUNTEER: 'Thank you for offering your time. The impact team will contact you about upcoming opportunities.',
 };
 
+/** Who manages the place an enquiry is about, when it is one a partner may read (cc/operations partnerEnquiries). */
+async function enquiryManager(enquiry: { type: string; subjectType: string | null; subjectId: string | null }): Promise<string | null> {
+  if (enquiry.type === 'PARTNERSHIP' || enquiry.subjectType !== 'PLACE' || !enquiry.subjectId) return null;
+  return (await prisma.place.findUnique({ where: { id: enquiry.subjectId }, select: { managerId: true } }))?.managerId ?? null;
+}
+
 communityRouter.post(
   '/enquiries',
   formLimiter,
@@ -185,13 +191,14 @@ communityRouter.post(
       },
     });
     const notice = await notifyEnquiry(enquiry);
+    const managerId = await enquiryManager(enquiry);
     // The responsible team members see it in the control centre straight away.
     await notifyStaff(enquiry.type === 'PARTNERSHIP' ? 'partnerships.view' : 'enquiries.view', {
       type: 'ENQUIRY_RECEIVED',
       title: `New ${(ENQUIRY_TYPE_LABELS[enquiry.type] ?? 'enquiry').toLowerCase()} · ${enquiry.reference}`,
       body: [enquiry.subjectTitle, enquiry.startDate?.toISOString().slice(0, 10), enquiry.people ? `${enquiry.people} people` : null].filter(Boolean).join(' · ') || enquiry.message.slice(0, 120),
       link: `/admin/enquiries?ref=${enquiry.reference}`,
-    });
+    }, { managerId });
     if (enquiry.userId) {
       await notify({
         userId: enquiry.userId,
@@ -1285,7 +1292,7 @@ communityRouter.post(
     if (!enquiry) throw ApiError.notFound('Request not found.');
     if (['CANCELLED', 'DECLINED', 'UNSUCCESSFUL', 'CLOSED', 'SPAM'].includes(enquiry.status)) throw ApiError.unprocessable('This request is already closed.');
     await prisma.enquiry.update({ where: { id: enquiry.id }, data: { status: 'CANCELLED' } });
-    await notifyStaff('enquiries.view', { type: 'ENQUIRY_UPDATE', title: `Cancelled by the customer · ${enquiry.reference}`, body: enquiry.subjectTitle ?? enquiry.type, link: `/admin/enquiries?ref=${enquiry.reference}` });
+    await notifyStaff('enquiries.view', { type: 'ENQUIRY_UPDATE', title: `Cancelled by the customer · ${enquiry.reference}`, body: enquiry.subjectTitle ?? enquiry.type, link: `/admin/enquiries?ref=${enquiry.reference}` }, { managerId: await enquiryManager(enquiry) });
     res.json({ status: 'CANCELLED' });
   }),
 );

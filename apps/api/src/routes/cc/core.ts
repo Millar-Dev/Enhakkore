@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import {
   DEFAULT_SETTINGS,
@@ -11,16 +11,19 @@ import {
 } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { liveTickets } from '../../services/eventGuard';
-import { isPartner, registrationsSeenBy } from '../../services/partnerScope';
+import { ownPlaceIds, registrationsSeenBy } from '../../services/partnerScope';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission, can } from '../../middleware/auth';
+import { assertPermission, assertRightTo, can, rightTo } from '../../middleware/auth';
 import { auditForReading } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
 import { getSettings, saveSettingsGroup } from '../../services/settings';
 
 export const coreRouter = Router();
+
+/** Someone whose every working right is limited to their own listings. */
+const limitedOnly = (req: Request) => req.auth!.permissions.length === 0;
 
 /* --------------------------------- Lookups -------------------------------- */
 /* Options for the form pickers. Visible to any staff member — they are lists  */
@@ -91,7 +94,8 @@ coreRouter.get(
   route(async (req, res) => {
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const rows = await prisma.place.findMany({
-      where: q ? { name: textContains(q) } : {},
+      // Partners pick among what the public sees and their own places: not drafts of others.
+      where: { ...(q ? { name: textContains(q) } : {}), ...(limitedOnly(req) ? { OR: [{ status: 'PUBLISHED' }, { managerId: req.auth!.id }] } : {}) },
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
       take: 50,
@@ -104,6 +108,11 @@ coreRouter.get(
 coreRouter.get(
   '/lookup/users',
   route(async (req, res) => {
+    if (limitedOnly(req)) {
+      // The "managed by" picker on a partner's own listing shows themselves; nobody else can be looked up.
+      const { id, name, email, role } = req.auth!;
+      return void res.json([{ id, name, email, role }]);
+    }
     if (!can(req, 'members.view') && !can(req, 'staff.view') && !can(req, 'activities.edit') && !can(req, 'places.edit')) {
       throw ApiError.forbidden();
     }
@@ -120,6 +129,21 @@ coreRouter.get(
 );
 
 /* -------------------------------- Overview -------------------------------- */
+
+/** The overview of someone who works only on their own listings: their own numbers, nobody else's and no money. */
+async function partnerOverview(req: Request, now: Date, recent: unknown) {
+  const [mayPlaces, mayEvents, mayEnquiries] = ['places.view', 'events.view', 'enquiries.view'].map((permission) => rightTo(req.auth, permission) === 'OWN');
+  const placeIds = mayEnquiries ? await ownPlaceIds(req.auth!.id) : [];
+  const enquiries = { subjectType: 'PLACE', subjectId: { in: placeIds }, type: { not: 'PARTNERSHIP' } };
+  const [places, upcomingEvents, unpaidRegistrations, newEnquiries] = await Promise.all([
+    mayPlaces ? prisma.place.count({ where: { status: 'PUBLISHED', managerId: req.auth!.id } }) : 0,
+    mayEvents ? prisma.event.count({ where: { managerId: req.auth!.id, startsAt: { gte: now }, status: { in: ['PUBLISHED', 'SOLD_OUT'] } } }) : 0,
+    mayEvents ? prisma.eventRegistration.count({ where: { status: 'PENDING_PAYMENT', event: { managerId: req.auth!.id } } }) : 0,
+    mayEnquiries ? prisma.enquiry.count({ where: { ...enquiries, status: 'NEW' } }) : 0,
+  ]);
+  return { counts: { places, upcomingEvents, unpaidRegistrations, newEnquiries }, money: { monthStart: null, income: null, expenses: null, donations: null, incomeAwaitingCheck: null, refundsDue: null }, visitors: null, recent, alerts: [], ownOnly: true };
+}
+
 
 coreRouter.get(
   '/overview',
@@ -265,7 +289,7 @@ coreRouter.get(
         href: '/admin/finance?tab=return',
       });
     }
-    if (can(req, 'events.view') && !isPartner(req.auth)) {
+    if (can(req, 'events.view')) {
       // Hidden (for example suspended for safety) or cancelled, with people still holding tickets that let them in.
       const hidden = await prisma.event.findMany({
         where: { isDemo: false, OR: [{ status: 'CANCELLED' }, { cancelledAt: { not: null } }, { status: { notIn: EVENT_PUBLIC_STATUSES }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }], registrations: { some: liveTickets } },
@@ -279,6 +303,8 @@ coreRouter.get(
     if (failedLogins && failedLogins >= 10) {
       alerts.push({ tone: 'warning', message: `${failedLogins} failed sign-in attempts in the last 24 hours.`, href: '/admin/security' });
     }
+
+    if (limitedOnly(req)) return void res.json(await partnerOverview(req, now, recent));
 
     res.json({
       counts: {
@@ -432,9 +458,10 @@ coreRouter.post(
 coreRouter.get(
   '/media',
   route(async (req, res) => {
-    assertPermission(req, 'media.view');
+    // A partner's library is what they added themselves.
+    const mine = assertRightTo(req, 'media.view') === 'OWN' ? { createdById: req.auth!.id } : {};
     const page = pageParams(req.query as Record<string, unknown>, 48, 120);
-    const where: Record<string, unknown> = {};
+    const where: Record<string, unknown> = { ...mine };
     if (typeof req.query.folder === 'string' && req.query.folder) where.folder = req.query.folder;
     if (typeof req.query.kind === 'string' && req.query.kind) where.kind = req.query.kind;
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
@@ -442,7 +469,7 @@ coreRouter.get(
     const [items, total, folders] = await Promise.all([
       prisma.mediaAsset.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.mediaAsset.count({ where }),
-      prisma.mediaAsset.groupBy({ by: ['folder'], _count: { _all: true }, orderBy: { folder: 'asc' } }),
+      prisma.mediaAsset.groupBy({ by: ['folder'], where: mine, _count: { _all: true }, orderBy: { folder: 'asc' } }),
     ]);
     res.json({
       ...paginated(items, total, page),
@@ -468,7 +495,7 @@ const mediaSchema = z.object({
 coreRouter.post(
   '/media',
   route(async (req, res) => {
-    assertPermission(req, 'media.create');
+    assertRightTo(req, 'media.create');
     const input = mediaSchema.parse(req.body);
     const asset = await prisma.mediaAsset.create({ data: { ...input, createdById: req.auth!.id } });
     await audit(req, { action: 'create', entityType: 'media', entityId: asset.id, summary: `Added ${asset.kind.toLowerCase()} “${asset.title ?? asset.url}” to ${asset.folder}` });
@@ -513,7 +540,8 @@ coreRouter.get(
       role: req.auth!.role,
       roleName: req.auth!.adminRoleName,
       scope: req.auth!.scope,
-      permissions: req.auth!.permissions,
+      permissions: [...req.auth!.permissions, ...req.auth!.ownPermissions],
+      ownPermissions: req.auth!.ownPermissions,
       isOwner: hasPermission(req.auth!.permissions, '*'),
     });
   }),

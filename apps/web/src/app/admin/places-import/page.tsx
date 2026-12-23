@@ -22,7 +22,7 @@ interface PlaceRow { id: string; values?: Record<string, unknown>; name?: string
 export default function PlacesImportPage() {
   const [tab, setTab] = useState<'add' | 'import' | 'auto' | 'missing' | 'check' | 'photos'>('auto');
   return (
-    <AdminShell title="Add places to Explore" permission="places.create">
+    <AdminShell title="Add places to Explore" permission="places.create" team>
       <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
         <button type="button" className={`chip shrink-0 ${tab === 'auto' ? 'chip-active' : ''}`} onClick={() => setTab('auto')}>All towns (automatic)</button>
         <button type="button" className={`chip shrink-0 ${tab === 'missing' ? 'chip-active' : ''}`} onClick={() => setTab('missing')}>Missing information</button>

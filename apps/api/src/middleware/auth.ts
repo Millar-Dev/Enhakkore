@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { hasPermission, type Role } from '@enhakkore/shared';
+import { hasPermission, rightsOfRoles, type Role } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
@@ -18,9 +18,11 @@ export interface AuthUser {
   organizerId: string | null;
   /** The session this request belongs to. */
   sessionId: string;
-  /** Control-centre permissions: `*` for the owner, the assigned role's for staff, none for members. */
+  /** Control-centre permissions that cover everything in their sections: `*` for the owner, the assigned roles' for staff, none for members. */
   permissions: string[];
-  /** ALL, or OWN for partner roles limited to their assigned listings. */
+  /** Rights that reach only the person's own listings (from roles limited to them). See rightTo(). */
+  ownPermissions: string[];
+  /** OWN for a partner account: every role it holds is limited to its assigned listings. */
   scope: 'ALL' | 'OWN';
   adminRoleName: string | null;
   /**
@@ -185,10 +187,11 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
   }
 
   const role = user.role as Role;
-  // A staff member may hold several roles: permissions are the union, and the
-  // OWN scope applies only when every role they hold is limited to their own listings.
+  // A staff member may hold several roles. What a limited role (scope OWN) gives stays limited to
+  // their own listings whatever else they hold: it is kept apart in `ownPermissions`, which no
+  // ordinary permission check reads.
   const staffRoles = role === 'STAFF' ? [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter((item): item is NonNullable<typeof item> => !!item) : [];
-  const permissions = role === 'ADMIN' ? ['*'] : [...new Set(staffRoles.flatMap((item) => parseList(item.permissions)))];
+  const rights = role === 'ADMIN' ? { full: ['*'], own: [] } : rightsOfRoles(staffRoles.map((item) => ({ scope: item.scope, permissions: parseList(item.permissions) })));
 
   return {
     id: user.id,
@@ -198,7 +201,8 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     status: user.status,
     organizerId: user.organizer?.id ?? null,
     sessionId: session.id,
-    permissions,
+    permissions: rights.full,
+    ownPermissions: rights.own,
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
     authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
@@ -260,10 +264,13 @@ export function requireOrganizer(req: Request, _res: Response, next: NextFunctio
 /** The owner only. */
 export const requireAdmin = requireRole('ADMIN');
 
+/** Holds any control-centre right, limited to their own listings or not. */
+export const isTeamMember = (auth: Pick<AuthUser, 'permissions'> & { ownPermissions?: string[] }): boolean => auth.permissions.length + (auth.ownPermissions?.length ?? 0) > 0;
+
 /** Anyone who works in the control centre: the owner, or staff with a role. */
 export function requireStaff(req: Request, _res: Response, next: NextFunction) {
   if (!req.auth) return next(ApiError.unauthorized());
-  if (req.auth.role !== 'ADMIN' && !(req.auth.role === 'STAFF' && req.auth.permissions.length > 0)) {
+  if (req.auth.role !== 'ADMIN' && !(req.auth.role === 'STAFF' && isTeamMember(req.auth))) {
     return next(ApiError.forbidden('This area is for the Enhakkore team.'));
   }
   next();
@@ -295,6 +302,28 @@ export function assertPermission(req: Request, permission: string): void {
 
 export function can(req: Request, permission: string): boolean {
   return !!req.auth && hasPermission(req.auth.permissions, permission);
+}
+
+/* ---------------------------- Limited (own) rights ---------------------------- */
+
+/**
+ * `can`, `assertPermission` and `requirePermission` never count a right that
+ * comes from a role limited to the person's own listings. A route that is safe
+ * for partners asks here instead, and must then narrow what it touches to the
+ * viewer's own listings whenever the answer is 'OWN'.
+ */
+export function rightTo(auth: Pick<AuthUser, 'permissions' | 'ownPermissions'> | undefined, permission: string): 'ALL' | 'OWN' | null {
+  if (!auth) return null;
+  if (hasPermission(auth.permissions, permission)) return 'ALL';
+  return auth.ownPermissions.includes(permission) ? 'OWN' : null;
+}
+
+/** The right, or the usual refusal. */
+export function assertRightTo(req: Request, permission: string): 'ALL' | 'OWN' {
+  const right = rightTo(req.auth, permission);
+  if (right) return right;
+  assertPermission(req, permission);
+  throw ApiError.forbidden();
 }
 
 /* --------------------------- Recent re-authentication --------------------------- */
@@ -372,20 +401,24 @@ export function requireRecentAuth(req: Request, _res: Response, next: NextFuncti
 
 /* ------------------------- Acting on another account ------------------------- */
 
-type TargetAccount = {
-  id: string;
-  role: string;
-  adminRole?: { permissions: string } | null;
-  extraRoles?: { role: { permissions: string } }[];
-};
+type RoleHolder = { adminRole?: { permissions: string; scope: string } | null; extraRoles?: { role: { permissions: string; scope: string } }[] };
+type TargetAccount = RoleHolder & { id: string; role: string };
 
-/** The control-centre permissions an account holds (owner: `*`). */
+/** Every role an account holds, ready for rightsOfRoles. */
+export const rolesOf = (user: RoleHolder) =>
+  [user.adminRole, ...(user.extraRoles ?? []).map((item) => item.role)].filter((role): role is NonNullable<typeof role> => !!role).map((role) => ({ scope: role.scope, permissions: parseList(role.permissions) }));
+
+/** The control-centre permissions an account holds (owner: `*`), limited ones included. */
 export function permissionsOf(target: TargetAccount): string[] {
   if (target.role === 'ADMIN') return ['*'];
   if (target.role !== 'STAFF') return [];
-  const lists = [target.adminRole?.permissions, ...(target.extraRoles ?? []).map((item) => item.role.permissions)].filter((item): item is string => !!item);
-  return [...new Set(lists.flatMap((item) => parseList(item)))];
+  const rights = rightsOfRoles(rolesOf(target));
+  return [...rights.full, ...rights.own];
 }
+
+/** Only the rights that cover everything in their sections, for checks on an account that is not the viewer. */
+export const fullPermissionsOf = (target: RoleHolder & { role: string }): string[] =>
+  target.role === 'ADMIN' ? ['*'] : target.role === 'STAFF' ? rightsOfRoles(rolesOf(target)).full : [];
 
 /**
  * Hierarchy rule for team actions on another account (audit item 5):

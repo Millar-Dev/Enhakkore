@@ -221,7 +221,7 @@ export function effectiveStatus(pass: { status: string; startsAt: Date | null })
 /** Who may scan for a listing: staff with the module's edit permission, or the listing's own organiser. */
 export async function canScan(auth: AuthUser, listingType: ListingType, listingId: string): Promise<boolean> {
   const module = { EVENT: 'events', ACTIVITY: 'activities', TRIP: 'trips', PLACE: 'places' }[listingType];
-  if (hasPermission(auth.permissions, `${module}.edit`) && auth.scope !== 'OWN') return true;
+  if (hasPermission(auth.permissions, `${module}.edit`)) return true;
   if (listingType === 'ACTIVITY') {
     const activity = await prisma.activity.findUnique({ where: { id: listingId }, select: { organiserUserId: true } });
     return activity?.organiserUserId === auth.id;

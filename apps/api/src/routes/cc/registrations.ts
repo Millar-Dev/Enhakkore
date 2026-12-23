@@ -20,7 +20,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, assertRightTo } from '../../middleware/auth';
 import { audit, auditRow } from '../../services/audit';
 import { deletedAmong, linesWithoutNames, withoutContacts } from '../../services/deletedAccounts';
 import { releaseExpiredHolds } from '../../services/eventHolds';
@@ -103,7 +103,7 @@ async function views(req: Request, rows: Row[]) {
 registrationsRouter.get(
   '/registrations',
   route(async (req, res) => {
-    assertPermission(req, 'events.view');
+    assertRightTo(req, 'events.view');
     const page = pageParams(req.query as Record<string, unknown>, 50, 200);
     const eventId = str(req.query.eventId);
     // Expired unpaid holds are released before the team sees the list.
@@ -168,7 +168,7 @@ async function options(ticket: LockedTicket, scanned: boolean) {
 registrationsRouter.get(
   '/registrations/:id',
   route(async (req, res) => {
-    assertPermission(req, 'events.view');
+    assertRightTo(req, 'events.view');
     const row = await registrationSeenBy(req, req.params.id);
     const view = await viewOf(req, row.id);
     if (isPartner(req.auth)) {
@@ -199,7 +199,7 @@ registrationsRouter.get(
 registrationsRouter.get(
   '/events/:id/summary',
   route(async (req, res) => {
-    assertPermission(req, 'events.view');
+    assertRightTo(req, 'events.view');
     const event = await prisma.event.findFirst({ where: { AND: [{ id: req.params.id }, eventsSeenBy(req)] }, include: { tickets: { orderBy: { sortOrder: 'asc' } } } });
     if (!event) throw ApiError.notFound();
     if (await releaseExpiredHolds(event.id)) event.tickets = await prisma.eventTicket.findMany({ where: { eventId: event.id }, orderBy: { sortOrder: 'asc' } });
@@ -677,11 +677,12 @@ registrationsRouter.post(
 registrationsRouter.post(
   '/registrations/check-in',
   route(async (req, res) => {
-    assertPermission(req, 'events.edit');
+    // A partner may let people in at the events assigned to them now, and nowhere else.
+    assertRightTo(req, 'events.edit');
     const { reference, count, eventId } = z
       .object({ reference: z.string().trim().min(4).max(40), count: z.number().int().min(1).max(50).default(1), eventId: z.string().optional() })
       .parse(req.body);
-    const row = await prisma.eventRegistration.findFirst({ where: { AND: [{ reference: reference.toUpperCase() }, registrationsSeenBy(req), eventId ? { eventId } : {}] }, select: { id: true, reference: true } });
+    const row = await prisma.eventRegistration.findFirst({ where: { AND: [{ reference: reference.toUpperCase() }, registrationsSeenBy(req, 'events.edit'), eventId ? { eventId } : {}] }, select: { id: true, reference: true } });
     if (!row) throw ApiError.notFound('No registration with that reference for this event.');
     await retryOnConflict(() =>
       prisma.$transaction(async (tx) => {

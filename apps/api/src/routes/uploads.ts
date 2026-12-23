@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { env } from '../env';
 import { canPublishPredictions } from '../services/predictions';
 import { ApiError, route } from '../lib/http';
-import { can, requireAuth } from '../middleware/auth';
+import { can, requireAuth, rightTo } from '../middleware/auth';
 import { actionLimiter } from '../middleware/rateLimits';
 import {
   UPLOAD_KINDS,
@@ -71,7 +71,7 @@ uploadsRouter.post(
     }
     // Library media and receipts are for the team, by permission.
     // Explore editors upload listing photos without full media-library rights.
-    if ((kind === 'MEDIA_IMAGE' || kind === 'MEDIA_VIDEO') && !can(req, 'media.create') && !(kind === 'MEDIA_IMAGE' && (can(req, 'places.create') || can(req, 'places.edit')))) {
+    if ((kind === 'MEDIA_IMAGE' || kind === 'MEDIA_VIDEO') && !rightTo(req.auth, 'media.create') && !(kind === 'MEDIA_IMAGE' && (rightTo(req.auth, 'places.create') || rightTo(req.auth, 'places.edit')))) {
       throw ApiError.forbidden('You do not have permission to add to the media library.');
     }
     if (kind === 'RECEIPT' && !can(req, 'finance.create') && !can(req, 'donations.create') && !can(req, 'bookings.edit')) {

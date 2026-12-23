@@ -4,7 +4,7 @@ import { ACTIVITY_PUBLIC_STATUSES, hasPermission } from '@enhakkore/shared';
 import type { Prisma } from '@prisma/client';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { can, permissionsOf, requireAuth } from '../middleware/auth';
+import { can, fullPermissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
@@ -377,12 +377,12 @@ registerHeldPublisher('RECAP_COMMENT', {
     if (!recap) throw cannotPublish('The recap this comment was for is no longer available.');
     const author = await prisma.user.findUnique({
       where: { id: hold.authorId },
-      select: { id: true, status: true, role: true, adminRole: { select: { permissions: true } }, extraRoles: { select: { role: { select: { permissions: true } } } } },
+      select: { id: true, status: true, role: true, adminRole: { select: { permissions: true, scope: true } }, extraRoles: { select: { role: { select: { permissions: true, scope: true } } } } },
     });
     if (author?.status !== 'ACTIVE') throw cannotPublish('The author’s account is no longer active.');
     // The same rule as commenting live, for the commenter as they are now (their current
     // permissions, profile rules and age group), never for the moderator approving it.
-    const perms = permissionsOf(author);
+    const perms = fullPermissionsOf(author);
     const viewer = { id: author.id, moderator: hasPermission(perms, 'activities.edit') || hasPermission(perms, 'communities.edit') };
     const visible = await prisma.activityRecap.findFirst({ where: { id: recap.id, AND: [await recapsVisibleTo(viewer)] }, select: { id: true } });
     if (!visible) throw cannotPublish('The author can no longer see this recap.');

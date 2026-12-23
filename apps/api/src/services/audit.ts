@@ -1,5 +1,6 @@
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
+import { isTeamMember } from '../middleware/auth';
 
 /** Field names whose values never go into the audit log, whatever the record. */
 const SECRET_KEYS = /password|passwordhash|token|secret|apikey|api_key|signature|pin/i;
@@ -94,7 +95,7 @@ export function auditRow(req: Request | null, entry: AuditEntry) {
  * and so do lines with no signed-in actor (sign-in and recovery security events).
  */
 function memberAction(req: Request | null): boolean {
-  return !!req?.auth && req.auth.permissions.length === 0;
+  return !!req?.auth && !isTeamMember(req.auth);
 }
 
 function actorNameOf(req: Request | null): string {

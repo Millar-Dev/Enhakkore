@@ -573,6 +573,36 @@ export function hasPermission(granted: readonly string[] | null | undefined, wan
   return granted.includes(`${module}.*`);
 }
 
+/**
+ * What a role limited to "only the listings assigned to them" (scope OWN) can
+ * ever do: work on its own places, experiences and events, add photos, and read
+ * enquiries about its own places. Every other permission on such a role gives
+ * nothing, because those sections have no owner to check against.
+ */
+const OWN_LISTING_ACTIONS = ['view', 'create', 'edit', 'publish', 'delete'] as const;
+export const PARTNER_PERMISSIONS: readonly string[] = [
+  ...['places', 'experiences', 'events'].flatMap((module) => OWN_LISTING_ACTIONS.map((action) => `${module}.${action}`)),
+  'media.view',
+  'media.create',
+  'enquiries.view',
+];
+
+/** Where buyers send money, whose name is on it and where tickets are sold: the team decides these, never a partner. */
+export const TEAM_ONLY_FIELDS: Record<string, string[]> = { events: ['paymentInstructions', 'host', 'hostName', 'externalUrl'], experiences: ['provider'] };
+
+/**
+ * The permissions several roles give together. `full` comes only from roles
+ * that cover everything in their sections. `own` is what limited roles add: it
+ * reaches the person's own listings and nothing else, whatever other roles they
+ * hold. A right held both ways is full.
+ */
+export function rightsOfRoles(roles: readonly { scope: string; permissions: readonly string[] }[]): { full: string[]; own: string[] } {
+  const of = (own: boolean) => [...new Set(roles.filter((role) => (role.scope === 'OWN') === own).flatMap((role) => role.permissions))];
+  const full = of(false);
+  const limited = of(true);
+  return { full, own: PARTNER_PERMISSIONS.filter((permission) => hasPermission(limited, permission) && !hasPermission(full, permission)) };
+}
+
 const all = (module: PermissionModule) => `${module}.*`;
 
 /** Starting roles. The owner can edit them, delete them, or create others. */

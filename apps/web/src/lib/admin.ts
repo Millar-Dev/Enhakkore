@@ -5,10 +5,23 @@ export function can(user: PublicUser | null | undefined, permission: string): bo
   return !!user && hasPermission(user.permissions ?? [], permission);
 }
 
+/**
+ * The right covers everything in its section. A partner's rights reach only its own listings, so screens about
+ * everyone's (review queues, applications, imports) are not for it. The server decides; this only hides them.
+ */
+export function canAll(user: PublicUser | null | undefined, permission: string): boolean {
+  return can(user, permission) && !(user!.ownPermissions ?? []).includes(permission);
+}
+
+/** Every right this person has is limited to their own listings: a partner business. */
+export const isPartnerAccount = (user: PublicUser | null | undefined): boolean => !!user?.permissions?.length && user.permissions.every((permission) => (user.ownPermissions ?? []).includes(permission));
+
 export interface MenuItem {
   href: string;
   label: string;
   permission: string;
+  /** For the team only: not shown to someone whose right here is limited to their own listings. */
+  team?: boolean;
   /** Words that find this page from the settings search box. */
   keywords?: string;
 }
@@ -29,14 +42,14 @@ export const MENU: MenuGroup[] = [
     title: 'Today',
     items: [
       { href: '/admin', label: 'Website overview', permission: '', keywords: 'dashboard home alerts' },
-      { href: '/admin/publish', label: 'Publish content (one composer for everything)', permission: '', keywords: 'publish post create compose new experience business showcase visit vlog video activity event announcement community post impact wsc travel update predictions draft' },
+      { href: '/admin/publish', label: 'Publish content (one composer for everything)', permission: '', team: true, keywords: 'publish post create compose new experience business showcase visit vlog video activity event announcement community post impact wsc travel update predictions draft' },
       { href: '/admin/enquiries', label: 'All enquiries', permission: 'enquiries.view', keywords: 'messages support contact requests' },
       { href: '/admin/enquiries?type=ROOM', label: 'Hotel enquiries', permission: 'enquiries.view', keywords: 'rooms stays accommodation booking' },
       { href: '/admin/enquiries?type=TABLE', label: 'Restaurant reservations', permission: 'enquiries.view', keywords: 'table booking dining' },
-      { href: '/admin/enquiries?type=EVENT_PLAN', label: 'Event-planning requests', permission: 'enquiries.view', keywords: 'party wedding planning quote' },
+      { href: '/admin/enquiries?type=EVENT_PLAN', label: 'Event-planning requests', permission: 'enquiries.view', team: true, keywords: 'party wedding planning quote' },
       { href: '/admin/applications', label: 'Trip applications', permission: 'bookings.view', keywords: 'bookings payments confirm participants' },
       { href: '/admin/registrations', label: 'Event registrations', permission: 'events.view', keywords: 'tickets check-in door' },
-      { href: '/admin/moderation', label: 'Review queue (listings, reports, organisers, voting)', permission: '', keywords: 'review queue approve reject pending moderation reports safety block suspend remove organiser applications history place reviews' },
+      { href: '/admin/moderation', label: 'Review queue (listings, reports, organisers, voting)', permission: '', team: true, keywords: 'review queue approve reject pending moderation reports safety block suspend remove organiser applications history place reviews' },
       { href: '/admin/content-moderation', label: 'Content moderation (word filter & held posts)', permission: 'reviews.view', keywords: 'content moderation abusive words word filter kill switch master switch on off categories held posts review queue approve reject flagged profanity insults hate threats harassment library history' },
       { href: '/admin/age-reviews', label: 'Date-of-birth corrections (age safety)', permission: 'ages.view', keywords: 'date of birth dob age birthday correction under 16 minor category review approve reject safety' },
       { href: '/admin/messages', label: 'Reported messages (restricted)', permission: 'messages.view', keywords: 'private messages dm reports safety audited' },
@@ -46,8 +59,8 @@ export const MENU: MenuGroup[] = [
     title: 'Explore',
     items: [
       resource('places', 'Explore listings', 'hotels restaurants venues attractions businesses'),
-      { href: '/admin/places-import', label: 'Add places (link, map or by hand)', permission: 'places.create', keywords: 'import openstreetmap hotels lodges guesthouses restaurants bars lounges photos commons pin google maps' },
-      { href: '/admin/enquiries?type=PARTNERSHIP', label: 'Business partnerships', permission: 'enquiries.view', keywords: 'list business apply promote' },
+      { href: '/admin/places-import', label: 'Add places (link, map or by hand)', permission: 'places.create', team: true, keywords: 'import openstreetmap hotels lodges guesthouses restaurants bars lounges photos commons pin google maps' },
+      { href: '/admin/enquiries?type=PARTNERSHIP', label: 'Business partnerships', permission: 'enquiries.view', team: true, keywords: 'list business apply promote' },
       resource('agreements', 'Partner agreements', 'commission sponsored referral contract'),
       resource('deals', 'Local deals', 'offers'),
     ],
@@ -67,7 +80,7 @@ export const MENU: MenuGroup[] = [
       resource('tournaments', 'Gaming & tournaments', 'free fire pubg efootball console esports'),
       resource('experiences', 'Guided experiences', 'tours cooking'),
       resource('catering', 'Catering & lunchboxes', 'food menu chef'),
-      { href: '/admin/organisers', label: 'Organiser applications', permission: 'experiences.view', keywords: 'host organise organiser approve verify identity' },
+      { href: '/admin/organisers', label: 'Organiser applications', permission: 'experiences.view', team: true, keywords: 'host organise organiser approve verify identity' },
       { href: '/account/scanner', label: 'Check-in scanner & passes', permission: 'events.view', keywords: 'qr pass scan entrance attendance check-in offline' },
     ],
   },
@@ -113,7 +126,7 @@ export const MENU: MenuGroup[] = [
       { href: '/admin/members', label: 'Member management', permission: 'members.view', keywords: 'users accounts suspend customers' },
       { href: '/admin/staff', label: 'Team & permissions', permission: 'staff.view', keywords: 'staff roles invite access' },
       { href: '/admin/announcements', label: 'Announcements', permission: 'homepage.view', keywords: 'broadcast notify members push message audience template' },
-      { href: '/admin/notifications', label: 'Notification delivery', permission: 'enquiries.view', keywords: 'whatsapp email delivery sent failed' },
+      { href: '/admin/notifications', label: 'Notification delivery', permission: 'enquiries.view', team: true, keywords: 'whatsapp email delivery sent failed' },
       { href: '/admin/settings?group=contact', label: 'Contacts & social', permission: 'settings.view', keywords: 'whatsapp phone instagram tiktok email address' },
       { href: '/admin/settings', label: 'Website settings', permission: 'settings.view', keywords: 'brand logo seo legal terms privacy navigation menu' },
       { href: '/admin/themes', label: 'Theme Management', permission: 'settings.view', keywords: 'theme colour color appearance dark light monochrome raspberry pink navy blue champagne design' },
@@ -127,7 +140,7 @@ export const MENU: MenuGroup[] = [
 ];
 
 export function visibleMenu(user: PublicUser | null | undefined): MenuGroup[] {
-  return MENU.map((group) => ({ ...group, items: group.items.filter((item) => !item.permission || can(user, item.permission)) })).filter(
+  return MENU.map((group) => ({ ...group, items: group.items.filter((item) => (item.team ? (item.permission ? canAll(user, item.permission) : !isPartnerAccount(user)) : !item.permission || can(user, item.permission))) })).filter(
     (group) => group.items.length > 0,
   );
 }

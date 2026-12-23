@@ -9,7 +9,7 @@ import { retryOnConflict } from '../../lib/txConflict';
 import { deletedAmong, withoutContacts } from '../../services/deletedAccounts';
 import { assertNotPartner, isPartner } from '../../services/partnerScope';
 import { eventIsCancelled, figuresOf, lockTicket, tellHolder } from '../../services/ticketMoney';
-import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
 import { auditRow } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
 import { notify, notifyStaff, notifyStaffNotPartners } from '../../services/notifications';
@@ -147,6 +147,8 @@ async function detail(id: string) {
 refundsDueRouter.get(
   '/refunds-due/:id',
   route(async (req, res) => {
+    // The same answer as for a record that does not exist, whatever the partner's role was given.
+    if (!can(req, 'finance.view') && isPartner(req.auth)) throw ApiError.notFound('That record does not exist.');
     assertPermission(req, 'finance.view');
     const row = await detail(req.params.id);
     if (row.registration && isPartner(req.auth)) throw ApiError.notFound('That record does not exist.');

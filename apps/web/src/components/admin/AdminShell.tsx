@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Avatar, cx } from '@/components/ui';
-import { MENU, can, visibleMenu } from '@/lib/admin';
+import { MENU, can, canAll, isPartnerAccount, visibleMenu } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 
 /**
@@ -15,7 +15,7 @@ import { useSession } from '@/lib/session';
  * anything. That is for the screen only — every request the pages make is
  * checked again by the API.
  */
-export function AdminShell({ title, actions, children, permission }: { title?: string; actions?: ReactNode; children: ReactNode; permission?: string }) {
+export function AdminShell({ title, actions, children, permission, team = false }: { title?: string; actions?: ReactNode; children: ReactNode; permission?: string; /** Not for partners: about everyone's listings. */ team?: boolean }) {
   const { user, status, signOut } = useSession();
   const pathname = usePathname();
   const router = useRouter();
@@ -45,7 +45,7 @@ export function AdminShell({ title, actions, children, permission }: { title?: s
       </div>
     );
   }
-  const allowed = !permission || can(user, permission);
+  const allowed = team ? (permission ? canAll(user, permission) : !isPartnerAccount(user)) : !permission || can(user, permission);
   const isActive = (href: string) => {
     const path = href.split('?')[0]!;
     return path === '/admin' ? pathname === '/admin' : pathname === path || pathname.startsWith(`${path}/`);

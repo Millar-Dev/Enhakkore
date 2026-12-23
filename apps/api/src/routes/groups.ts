@@ -11,14 +11,13 @@ import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { requireAuth, type AuthUser } from '../middleware/auth';
+import { fullPermissionsOf, requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
 import { canJoin, ensureParentAccess, saveJoin } from '../services/communityMembership';
 import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { OWNER_ALIAS, hiddenOwnerIds } from '../services/ownerPresence';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { expandQuery, scoreText } from '../services/semantic';
-import { permissionsFor } from '../services/sessions';
 
 /**
  * Communities and study groups that members create (Phases 1E and 1F).
@@ -427,7 +426,7 @@ registerHeldPublisher('GROUP_RESOURCE', {
       return;
     }
     const author = await prisma.user.findUnique({ where: { id: hold.authorId }, include: { adminRole: true, extraRoles: { include: { role: true } } } });
-    const staffNow = !!author && author.status === 'ACTIVE' && isStaffFor({ permissions: permissionsFor(author) } as AuthUser);
+    const staffNow = !!author && author.status === 'ACTIVE' && isStaffFor({ permissions: fullPermissionsOf(author) } as AuthUser);
     if (!staffNow) throw cannotPublish('The author is no longer a member of this group.');
   },
   async create(tx, hold, payload) {

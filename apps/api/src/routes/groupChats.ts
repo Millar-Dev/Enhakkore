@@ -15,7 +15,7 @@ import { OWNER_ALIAS, isHiddenOwner, warmOwnerPresence } from '../services/owner
 import { blockedSet } from '../services/social';
 import { participantFilter, participantWhere } from '../services/participantPrivacy';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
-import { ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
+import { TEAM_ROLES, ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, isTeamAccount, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
 
 /**
  * Group chats for events, activities and communities.
@@ -127,7 +127,7 @@ async function seesAllIdsOf(subjectType: string, subjectId: string, organiserUse
 /** The recipients (of `ids`) who may see `author` by name: the same rule as the live copies (realtime/socket.ts namedToViewer). */
 async function namedTo(ids: string[], author: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): Promise<Set<string>> {
   if (isHiddenOwner(author.id)) return new Set(ids);
-  const viewers = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } });
+  const viewers = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, ...TEAM_ROLES, dateOfBirth: true, ageCategoryChangedAt: true } });
   const byId = new Map(viewers.map((v) => [v.id, v]));
   return new Set(ids.filter((id) => namedToViewer(byId.get(id), id, author, seesAllIds)));
 }
@@ -761,10 +761,10 @@ async function moderatorMayLift(conversationId: string, bannedById: string | nul
   if (bannedById === actorId) return true;
   if (bannedById === organiserUserId) return false;
   const [banner, bannerRow] = await Promise.all([
-    prisma.user.findUnique({ where: { id: bannedById }, select: { role: true } }),
+    prisma.user.findUnique({ where: { id: bannedById }, select: { role: true, ...TEAM_ROLES } }),
     prisma.conversationMember.findUnique({ where: { conversationId_userId: { conversationId, userId: bannedById } }, select: { role: true } }),
   ]);
-  if (!banner || banner.role === 'ADMIN' || banner.role === 'STAFF') return false;
+  if (!banner || isTeamAccount(banner)) return false;
   return bannerRow?.role === 'MODERATOR';
 }
 

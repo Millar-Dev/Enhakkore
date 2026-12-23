@@ -5,7 +5,8 @@ import { ApiError, route } from '../../lib/http';
 import { shortCode } from '../../lib/ids';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertPermission } from '../../middleware/auth';
+import { assertPermission, assertRightTo } from '../../middleware/auth';
+import { assertPlaceFor } from '../../services/partnerScope';
 import { audit } from '../../services/audit';
 import { readLink } from '../../services/linkReader';
 import { cityFor, createPlaceFromCandidate, enrichFromWebsite, missingFields } from '../../services/placeImport';
@@ -121,7 +122,7 @@ placesImportRouter.post(
 placesImportRouter.post(
   '/places/:id/photo-search',
   route(async (req, res) => {
-    assertPermission(req, 'places.edit');
+    await assertPlaceFor(req, assertRightTo(req, 'places.edit'), req.params.id);
     const place = await prisma.place.findUniqueOrThrow({ where: { id: req.params.id }, include: { city: true } });
     const q = z.object({ q: z.string().trim().max(120).optional() }).parse(req.body ?? {}).q || `${place.name} ${place.city?.name ?? ''}`.trim();
     const items = await oneAtATime(() => searchCommons(q));
@@ -132,7 +133,7 @@ placesImportRouter.post(
 placesImportRouter.post(
   '/places/:id/photo',
   route(async (req, res) => {
-    assertPermission(req, 'places.edit');
+    await assertPlaceFor(req, assertRightTo(req, 'places.edit'), req.params.id);
     const input = z.object({ file: z.string().regex(/^File:.+/), as: z.enum(['cover', 'gallery']).default('cover') }).parse(req.body);
     const place = await prisma.place.findUniqueOrThrow({ where: { id: req.params.id } });
     const photo = await oneAtATime(() => commonsFile(input.file));
@@ -152,7 +153,7 @@ placesImportRouter.post(
 placesImportRouter.post(
   '/places/:id/pin',
   route(async (req, res) => {
-    assertPermission(req, 'places.edit');
+    await assertPlaceFor(req, assertRightTo(req, 'places.edit'), req.params.id);
     const { link } = z.object({ link: z.string().trim().min(10).max(2000) }).parse(req.body);
     if (/goo\.gl|maps\.app/.test(link)) throw ApiError.unprocessable('That is a short link. Open it in your browser first, then copy the long address from the address bar.');
     const coords = coordsFromMapsLink(link);
@@ -200,7 +201,7 @@ placesImportRouter.post(
 placesImportRouter.post(
   '/places-import/read-link',
   route(async (req, res) => {
-    assertPermission(req, 'places.create');
+    assertRightTo(req, 'places.create');
     const { url } = z.object({ url: z.string().trim().min(8).max(2000) }).parse(req.body);
     let suggestion;
     try {
@@ -392,7 +393,7 @@ placesImportRouter.get(
 placesImportRouter.post(
   '/places/:id/enrich',
   route(async (req, res) => {
-    assertPermission(req, 'places.edit');
+    await assertPlaceFor(req, assertRightTo(req, 'places.edit'), req.params.id);
     const changed = await enrichFromWebsite(req.params.id);
     res.json({ changed });
   }),

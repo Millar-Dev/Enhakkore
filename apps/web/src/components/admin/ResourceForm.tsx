@@ -4,10 +4,10 @@ import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { STATUS_LABELS, type FieldDef, type ResourceDef, type WordCheck } from '@enhakkore/shared';
+import { STATUS_LABELS, TEAM_ONLY_FIELDS, type FieldDef, type ResourceDef, type WordCheck } from '@enhakkore/shared';
 import { SmartImage } from '@/components/public/SmartImage';
 import { ApiError, api } from '@/lib/api';
-import { can } from '@/lib/admin';
+import { can, canAll } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { DetectedWords, HighlightsPaused, MarkedField } from './moderation/WordCheckView';
 import { Panel, StatusPill, btn } from './AdminShell';
@@ -161,6 +161,8 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
 
   const status = row?.[resource.statusField ?? ''] ?? values[resource.statusField ?? ''];
   const canPublish = can(user, `${resource.permission}.publish`);
+  // A partner reads these but the team sets them (the server refuses a change).
+  const locked = canAll(user, `${resource.permission}.${id ? 'edit' : 'create'}`) ? [] : (TEAM_ONLY_FIELDS[resource.key] ?? []);
   const canDelete = can(user, `${resource.permission}.delete`) && !resource.protectDelete;
   const isPublished = status === resource.publishStatus || ['FULL', 'SOLD_OUT', 'COMPLETED'].includes(status);
   const publicHref = resource.publicPath && row ? resource.publicPath.replace('{slug}', row.slug ?? '').replace('{id}', row.id) : null;
@@ -177,7 +179,9 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
             return (
               <Panel key={section} title={section}>
                 <div className="grid gap-4 sm:grid-cols-2">
-                  {fields.map((field) => (
+                  {fields.map((field) => locked.includes(field.name) ? (
+                    <LockedField key={field.name} field={field} value={values[field.name]} isNew={!id} />
+                  ) : (
                     <Field
                       key={field.name}
                       field={field}
@@ -269,6 +273,18 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
         </div>
       </div>
     </LookupProvider>
+  );
+}
+
+/** A detail the Enhakkore team sets: shown as text, not as something to fill in. */
+function LockedField({ field, value, isNew }: { field: FieldDef; value: unknown; isNew: boolean }) {
+  const shown = field.options?.find((option) => option.value === value)?.label ?? (value ? String(value) : 'Not set');
+  return (
+    <div className="grid content-start gap-1 text-sm" data-testid={`locked-${field.name}`}>
+      <span className="text-xs font-semibold text-ink-muted">{field.label}</span>
+      <p className="whitespace-pre-line rounded-xl border border-line bg-[#fbf9f5] p-3 text-ink [overflow-wrap:anywhere]">{isNew ? 'Set by the Enhakkore team' : shown}</p>
+      {!isNew && <span className="text-xs text-ink-muted">Only the Enhakkore team can change this. Send them your request.</span>}
+    </div>
   );
 }
 

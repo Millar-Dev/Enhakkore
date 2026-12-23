@@ -36,7 +36,7 @@ export default function OrganisersPage() {
   const { data, reload } = useApi<{ items: Row[]; total: number }>(`/cc/organiser-applications?pageSize=60${filter ? `&status=${filter}` : ''}`);
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <AdminShell title="Organiser applications" permission="experiences.view">
+    <AdminShell title="Organiser applications" permission="experiences.view" team>
       <div className="mb-4 flex flex-wrap gap-2">
         <button type="button" onClick={() => setFilter('')} className={`chip ${!filter ? 'chip-active' : ''}`}>All</button>
         {ORGANISER_APPLICATION_STATUSES.map((status) => (

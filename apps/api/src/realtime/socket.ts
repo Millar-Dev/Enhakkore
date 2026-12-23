@@ -5,7 +5,7 @@ import type { MessageDto } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { resolveUser, type AuthUser } from '../middleware/auth';
-import { type ViewerGroup, ageGroup, appearsTo, inAgeCategoryCooldown, mayPrivatelyInteract } from '../services/ageSafety';
+import { TEAM_ROLES, type ViewerGroup, type WithTeamRoles, ageGroup, appearsTo, inAgeCategoryCooldown, isTeamAccount, mayPrivatelyInteract } from '../services/ageSafety';
 import { blockedEither, blockedSet } from '../services/social';
 import { idSchema, logRealtimeError, onEvent, sportsRoomSchema, unwatchSchema } from './guard';
 import { scheduler } from '../services/quietScheduler';
@@ -369,16 +369,16 @@ export interface AuthorRedaction {
 }
 
 /** What redaction needs to know about a viewer. */
-export type RedactionViewer = { id: string; role: string; dateOfBirth: Date | null; ageCategoryChangedAt: Date | null };
+export type RedactionViewer = WithTeamRoles & { id: string; dateOfBirth: Date | null; ageCategoryChangedAt: Date | null };
 
 /**
- * Whether `viewer` may see `subject` by name in a mixed-age chat: themselves, the team (STAFF / ADMIN
- * accounts), `seesAllIds` (the organiser of an approved mixed-age space), or the same category by
+ * Whether `viewer` may see `subject` by name in a mixed-age chat: themselves, the team (isTeamAccount:
+ * not partner accounts), `seesAllIds` (the organiser of an approved mixed-age space), or the same category by
  * appearsTo(); a viewer inside the pause after a change of category sees nobody else. Used for live copies
  * and for the per-recipient text of chat notifications, so both follow one rule.
  */
 export function namedToViewer(viewer: RedactionViewer | undefined, viewerId: string, subject: { id: string; dateOfBirth?: Date | null }, seesAllIds: string[]): boolean {
-  if (viewerId === subject.id || seesAllIds.includes(viewerId) || viewer?.role === 'STAFF' || viewer?.role === 'ADMIN') return true;
+  if (viewerId === subject.id || seesAllIds.includes(viewerId) || (viewer && isTeamAccount(viewer))) return true;
   const group: ViewerGroup = !viewer ? 'UNKNOWN' : inAgeCategoryCooldown(viewer.ageCategoryChangedAt) ? 'PAUSED' : ageGroup(viewer.dateOfBirth);
   return appearsTo(group, subject.dateOfBirth ?? null);
 }
@@ -404,7 +404,7 @@ async function redactedBroadcast(conversationId: string, message: MessageDto, re
   if (!io) return;
   const sockets = await roomSocketsWithAccess(conversationId);
   const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
-  const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
+  const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, ...TEAM_ROLES, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
   const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;
   const anonymousName = (redact.anonymous as { name?: string }).name ?? 'Member';
   for (const socket of sockets) {

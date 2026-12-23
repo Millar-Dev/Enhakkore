@@ -179,9 +179,23 @@ export function appearsToWhere(viewer: ViewerGroup, at = new Date()): Prisma.Use
   return { OR: [{ dateOfBirth: null }, { dateOfBirth: { lte: minors.bornAfter } }, { dateOfBirth: { gt: minors.bornOnOrBefore } }] };
 }
 
-/** Staff and the owner (any admin role or permission): may see members of every category in moderation views. */
-export function isStaffViewer(viewer: { role?: string | null; permissions?: string[] } | null | undefined) {
-  return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || viewer.role === 'STAFF');
+/** The roles an account holds, as isTeamAccount() needs them. */
+export const TEAM_ROLES = { adminRole: { select: { scope: true } }, extraRoles: { select: { role: { select: { scope: true } } } } } as const;
+export type WithTeamRoles = { role?: string | null; adminRole: { scope: string } | null; extraRoles: { role: { scope: string } }[] };
+
+/**
+ * Enhakkore's own team, for the age rules: the owner and staff. A partner account (an outside business: every
+ * role it holds is limited to its own listings) is an ordinary member here, bound by its own age category.
+ */
+export function isTeamAccount(user: WithTeamRoles): boolean {
+  if (user.role !== 'STAFF') return user.role === 'ADMIN';
+  const roles = [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter((role) => role !== null);
+  return roles.length === 0 || roles.some((role) => role.scope !== 'OWN');
+}
+
+/** Staff and the owner may see members of every category in moderation views; partner accounts may not (scope OWN). */
+export function isStaffViewer(viewer: { role?: string | null; permissions?: string[]; scope?: string } | null | undefined) {
+  return !!viewer && ((viewer.permissions?.length ?? 0) > 0 || viewer.role === 'ADMIN' || (viewer.role === 'STAFF' && viewer.scope !== 'OWN'));
 }
 
 /**
@@ -189,7 +203,7 @@ export function isStaffViewer(viewer: { role?: string | null; permissions?: stri
  * a member without a valid date of birth (staff excepted), and never anyone but themselves while the
  * viewer is inside the pause after a change of category. Refusals use the not-found response.
  */
-export async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[] } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
+export async function mayViewProfile(viewer: { id: string; role?: string; permissions?: string[]; scope?: string } | null | undefined, target: { id: string; dateOfBirth: Date | null }) {
   if (viewer && viewer.id === target.id) return true;
   const theirs = ageGroup(target.dateOfBirth);
   if (theirs === 'UNKNOWN') return isStaffViewer(viewer);
@@ -211,7 +225,7 @@ export async function assertCanDirectMessage(a: string, b: string) {
  *
  * The policy's "approved mixed-age" spaces keep mixing ages:
  *  - communities, groups and study groups with `official = true`, without a creator (seeded), or
- *    created by a staff or owner account (role STAFF / ADMIN);
+ *    created by a staff or owner account (never a partner account, isTeamAccount);
  *  - activities with `source = 'ADMIN'` (created by the team), without an owner, or owned by a
  *    staff account or by a verified organiser: an OrganiserApplication with status APPROVED and a
  *    recorded identity check (identityCheckedAt), which the team sets after checking identity.
@@ -221,8 +235,8 @@ export async function assertCanDirectMessage(a: string, b: string) {
 
 export async function isStaffAccount(userId: string | null | undefined) {
   if (!userId) return false;
-  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
-  return row?.role === 'STAFF' || row?.role === 'ADMIN';
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, ...TEAM_ROLES } });
+  return !!row && isTeamAccount(row);
 }
 
 /** A member the team approved as an organiser after checking their identity. */

@@ -46,7 +46,7 @@ export default function PublishPage() {
   const allowed = KINDS.filter((k) => can(user, k.permission));
 
   return (
-    <AdminShell title="Publish content">
+    <AdminShell title="Publish content" team>
       <Panel title="What are you publishing?">
         <div className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="publish-types">
           {allowed.map((k) => (

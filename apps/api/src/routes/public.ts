@@ -16,6 +16,7 @@ import {
   weekendWindow,
 } from '@enhakkore/shared';
 import { can } from '../middleware/auth';
+import { isPartner } from '../services/partnerScope';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { holderTickets } from '../services/holderTickets';
@@ -632,6 +633,8 @@ publicRouter.get(
       const allowed =
         row.createdById === req.auth.id ||
         can(req, 'events.view') ||
+        // The partner it is assigned to; every other partner sees what a visitor sees.
+        (row.managerId === req.auth.id && isPartner(req.auth)) ||
         !!(await prisma.eventRegistration.findFirst({ where: { eventId: row.id, userId: req.auth.id, status: 'CONFIRMED' }, select: { id: true } }));
       if (allowed) event.privateLocation = row.privateLocation;
     }

@@ -10,7 +10,7 @@ import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
-import { type ViewerGroup, appearsTo, viewerGroup } from '../services/ageSafety';
+import { TEAM_ROLES, type ViewerGroup, type WithTeamRoles, appearsTo, isTeamAccount, viewerGroup } from '../services/ageSafety';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
@@ -35,7 +35,7 @@ async function authorize(
     where: { id: conversationId },
     include: {
       departure: { include: { trip: { include: { organizer: true, destination: true, itinerary: { orderBy: { dayNumber: 'asc' } } } } } },
-      members: { include: { user: true } },
+      members: { include: { user: PERSON } },
     },
   });
 
@@ -66,7 +66,10 @@ async function authorize(
   return { conversation: { ...conversation, departure, members }, isOrganizer, isMember, isAdmin, canModerate, organizerUserId, readOnly: isReadOnly({ archivedAt: conversation.archivedAt, departure }) };
 }
 
-type ChatUser = { id: string; name: string; avatarUrl?: string | null; role?: string | null; dateOfBirth?: Date | null; profileVisibility?: string | null };
+/** A member with the roles that say whether they are Enhakkore's team (isTeamAccount). */
+const PERSON = { include: TEAM_ROLES } as const;
+
+type ChatUser = WithTeamRoles & { id: string; name: string; avatarUrl?: string | null; dateOfBirth?: Date | null; profileVisibility?: string | null };
 
 /**
  * Who sees everyone in a trip group by name: the trip's organiser (for Enhakkore's own trips, whoever may
@@ -83,7 +86,7 @@ export function tripSeesAll(viewer: { id: string; role: string; permissions?: st
  * username or country.
  *  - Age safety (docs/nearby/AGE_SAFETY_POLICY.md), as in other mixed-age chats (routes/groupChats.ts
  *    chatVisibility): a traveller sees members appearsTo() allows (their own category), the organiser and
- *    Enhakkore's team accounts.
+ *    Enhakkore's team accounts (a partner account follows the member's rule).
  *  - Hidden profiles: a member who hid their profile is never named to other travellers, whatever their
  *    category or role (the owner's rule). Only the organiser, the team (seesAll) and the member themself see
  *    the name. The trip's organiser runs the group and is always named.
@@ -91,7 +94,7 @@ export function tripSeesAll(viewer: { id: string; role: string; permissions?: st
 export function tripShows(viewer: { id: string; group: ViewerGroup | null; seesAll: boolean }, user: ChatUser, organizerUserId: string) {
   if (viewer.seesAll || user.id === viewer.id || user.id === organizerUserId) return true;
   if (user.profileVisibility === 'HIDDEN') return false;
-  return user.role === 'ADMIN' || user.role === 'STAFF' || appearsTo(viewer.group ?? 'UNKNOWN', user.dateOfBirth ?? null);
+  return isTeamAccount(user) || appearsTo(viewer.group ?? 'UNKNOWN', user.dateOfBirth ?? null);
 }
 
 async function tripVisibility(viewerId: string, ctx: { isOrganizer: boolean; isAdmin: boolean; canModerate: boolean; organizerUserId: string }) {
@@ -111,7 +114,7 @@ export async function tripNamedViewers(conversationId: string, subjectId: string
     const organizer = conversation?.departure?.trip.organizer;
     if (!organizer) return new Set();
     const trip = { organizerUserId: organizer.userId, isEnhakkoreTrip: organizer.slug === 'enhakkore' };
-    const subject = await prisma.user.findUnique({ where: { id: subjectId }, select: { id: true, name: true, role: true, dateOfBirth: true, profileVisibility: true } });
+    const subject = await prisma.user.findUnique({ where: { id: subjectId }, select: { id: true, name: true, role: true, ...TEAM_ROLES, dateOfBirth: true, profileVisibility: true } });
     if (!subject) return new Set();
     const named = new Set<string>();
     for (const viewer of viewers) {
@@ -213,7 +216,7 @@ conversationsRouter.get(
             messages: {
               orderBy: { createdAt: 'desc' },
               take: 1,
-              include: { author: true },
+              include: { author: PERSON },
             },
           },
         },
@@ -280,12 +283,12 @@ conversationsRouter.get(
     const [pinned, documents] = await Promise.all([
       prisma.message.findMany({
         where: { conversationId: conversation.id, pinned: true },
-        include: { author: true },
+        include: { author: PERSON },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.message.findMany({
         where: { conversationId: conversation.id, kind: { in: ['DOCUMENT', 'IMAGE'] } },
-        include: { author: true },
+        include: { author: PERSON },
         orderBy: { createdAt: 'desc' },
         take: 100,
       }),
@@ -344,7 +347,7 @@ conversationsRouter.get(
       where: {
         AND: [{ conversationId: conversation.id }, page.where, ...(blocked.length ? [{ userId: { notIn: blocked } }] : [])],
       },
-      include: { author: true },
+      include: { author: PERSON },
       orderBy: page.orderBy,
       take: page.take,
     });
@@ -391,7 +394,7 @@ conversationsRouter.post(
       throw ApiError.forbidden('Only the organizer can post announcements.');
     }
     if (input.clientId) {
-      const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+      const already = await prisma.message.findUnique({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: PERSON } });
       if (already && already.userId === viewer.id) return res.status(200).json({ ...toMessage(already, organizerUserId), clientId: already.clientId, replayed: true });
     }
     // The same safety checks as community and event chats (routes/groupChats.ts).
@@ -409,7 +412,7 @@ conversationsRouter.post(
     if (caught) {
       const notice = await prisma.message.create({
         data: { conversationId: conversation.id, userId: viewer.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed on Enhakkore.', moderatedAt: new Date(), moderationReason: caught },
-        include: { author: true },
+        include: { author: PERSON },
       });
       // Names nobody to other travellers (only the team and the organiser learn who, as on the REST routes).
       broadcastMessage(conversation.id, toMessage(notice, organizerUserId), { author: notice.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, restrictedTo: (v) => tripSeesAll(v, trip) });
@@ -426,10 +429,10 @@ conversationsRouter.post(
         attachments: JSON.stringify(input.attachments),
         clientId: input.clientId ?? null,
       },
-      include: { author: true },
+      include: { author: PERSON },
     }).catch(async (error) => {
       if ((error as { code?: string }).code === 'P2002' && input.clientId) {
-        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: true } });
+        return prisma.message.findUniqueOrThrow({ where: { conversationId_clientId: { conversationId: conversation.id, clientId: input.clientId } }, include: { author: PERSON } });
       }
       throw error;
     });
@@ -439,7 +442,7 @@ conversationsRouter.post(
     // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes. A hidden profile
     // is named only to the team, the organiser and the author (tripShows).
     const hidden = message.userId !== organizerUserId && message.author.profileVisibility === 'HIDDEN';
-    const namedToAll = message.userId === organizerUserId || (!hidden && (message.author.role === 'ADMIN' || message.author.role === 'STAFF'));
+    const namedToAll = message.userId === organizerUserId || (!hidden && isTeamAccount(message.author));
     if (namedToAll) broadcastMessage(conversation.id, dto);
     else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, ...(hidden ? { restrictedTo: (v: { id: string; role: string; permissions?: string[] }) => tripSeesAll(v, trip) } : {}) });
     res.status(201).json(dto);
@@ -493,7 +496,7 @@ conversationsRouter.post(
     const message = await prisma.message.update({
       where: { id: existing.id },
       data: { pinned: !existing.pinned },
-      include: { author: true },
+      include: { author: PERSON },
     });
 
     res.json(toMessage(message, organizerUserId));

@@ -77,7 +77,7 @@ export default function ReviewQueuePage() {
   const empty = d && total === 0 && tab !== 'history';
 
   return (
-    <AdminShell title="Review queue" permission="">
+    <AdminShell title="Review queue" permission="" team>
       <style>{'@keyframes hbIn{from{opacity:0}to{opacity:1}}@keyframes vaRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
       <div className="mx-auto grid max-w-3xl gap-4" data-testid="queue">
         <section className="rounded-[22px] bg-[#111521] p-5 text-white md:p-6">

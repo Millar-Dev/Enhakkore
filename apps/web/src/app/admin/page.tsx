@@ -6,7 +6,7 @@ import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ExploreDesk } from '@/components/admin/ExploreDesk';
 import { sums } from '@/components/admin/ResourceExtras';
 import { api } from '@/lib/api';
-import { can } from '@/lib/admin';
+import { can, canAll, isPartnerAccount } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -19,8 +19,10 @@ export default function AdminOverview() {
     if (user) api.get('/cc/overview').then(setData).catch(() => undefined);
   }, [user]);
 
+  const partner = isPartnerAccount(user);
   const tile = (label: string, value: number | string | undefined, href: string, permission: string, highlight = false) =>
-    can(user, permission) ? (
+    // A partner's overview carries only the numbers of its own listings.
+    can(user, permission) && !(partner && value === undefined) ? (
       <Link key={label} href={href} className={`rounded-2xl border p-4 transition hover:border-acacia-600 ${highlight && Number(value) > 0 ? 'border-clay-400 bg-clay-50' : 'border-line bg-white'}`}>
         <p className="text-xs font-semibold text-ink-muted">{label}</p>
         <p className="mt-1 font-display text-3xl text-acacia-700">{value ?? '…'}</p>
@@ -29,7 +31,7 @@ export default function AdminOverview() {
 
   const c = data?.counts ?? {};
   // Someone whose only job is Explore (the Explore Editor role).
-  const exploreOnly = !!user && can(user, 'places.create') && !['enquiries.view', 'activities.view', 'events.view', 'trips.view', 'members.view', 'settings.view', 'communities.view', 'gaming.view', 'finance.view'].some((p) => can(user, p));
+  const exploreOnly = !!user && canAll(user, 'places.create') && !['enquiries.view', 'activities.view', 'events.view', 'trips.view', 'members.view', 'settings.view', 'communities.view', 'gaming.view', 'finance.view'].some((p) => can(user, p));
   return (
     <AdminShell title={`Welcome${user ? `, ${user.name.split(' ')[0]}` : ''}`}>
       {data?.alerts?.length > 0 && (
@@ -117,7 +119,7 @@ export default function AdminOverview() {
       )}
 
       </>}
-      {can(user, 'places.create') && !exploreOnly && (
+      {canAll(user, 'places.create') && !exploreOnly && (
         <div className="mt-7"><h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-ink-muted">Explore</h2><ExploreDesk /></div>
       )}
 

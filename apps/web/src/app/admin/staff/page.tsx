@@ -18,7 +18,7 @@ export default function StaffPage() {
   const { user } = useSession();
   const owner = user?.role === 'ADMIN';
   const staff = useApi<any[]>('/cc/people/staff');
-  const roles = useApi<{ roles: any[]; modules: { key: string; label: string }[]; actions: { key: string; label: string }[]; special?: { key: string; module: string; label: string; description: string }[] }>('/cc/people/roles');
+  const roles = useApi<{ roles: any[]; modules: { key: string; label: string }[]; actions: { key: string; label: string }[]; partnerPermissions?: string[]; special?: { key: string; module: string; label: string; description: string }[] }>('/cc/people/roles');
   const [editing, setEditing] = useState<any | null>(null);
   const [invite, setInvite] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -43,6 +43,14 @@ export default function StaffPage() {
       setNotice(caught instanceof ApiError ? caught.message : 'Could not save the role.');
     }
   };
+  // A role for partners holds only rights that have an owner to check; the server refuses the others.
+  const partnerSafe = roles.data?.partnerPermissions ?? [];
+  const own = editing?.scope === 'OWN';
+  const setScope = (scope: string) => setEditing((role: any) => {
+    if (scope !== 'OWN') return { ...role, scope };
+    const held = (key: string) => role.permissions.includes('*') || role.permissions.includes(key) || role.permissions.includes(`${key.split('.')[0]}.*`);
+    return { ...role, scope, permissions: partnerSafe.filter(held) };
+  });
   const toggle = (permission: string) => setEditing((role: any) => ({ ...role, permissions: role.permissions.includes(permission) ? role.permissions.filter((item: string) => item !== permission) : [...role.permissions, permission] }));
 
   return (
@@ -86,7 +94,8 @@ export default function StaffPage() {
             <input name="email" type="email" required placeholder="Their email" className="field" value={person.email} onChange={(e) => setPerson((p) => ({ ...p, email: e.target.value }))} />
             <input name="name" placeholder="Their name (for a new account)" className="field" value={person.name} onChange={(e) => setPerson((p) => ({ ...p, name: e.target.value }))} />
             <fieldset className="sm:col-span-3"><legend className="text-sm font-semibold">Roles (one or more — permissions combine)</legend>
-              <div className="mt-2 flex flex-wrap gap-2">{(roles.data?.roles ?? []).map((role) => <label key={role.id} className="flex min-h-10 items-center gap-2 rounded-full border border-line px-3 text-sm"><input type="checkbox" name="roleIds" value={role.id} /> {role.name}</label>)}</div>
+              <p className="mt-1 text-xs text-ink-muted">A role marked “own listings only” stays limited to their own listings, whatever other roles you add.</p>
+              <div className="mt-2 flex flex-wrap gap-2">{(roles.data?.roles ?? []).map((role) => <label key={role.id} className="flex min-h-10 items-center gap-2 rounded-full border border-line px-3 text-sm"><input type="checkbox" name="roleIds" value={role.id} /> {role.name}{role.scope === 'OWN' ? <span className="text-xs text-ink-muted">· own listings only</span> : null}</label>)}</div>
             </fieldset>
             <p className="text-xs text-ink-muted sm:col-span-3">Team accounts are invitation-only. A new person gets a one-time link to choose their own password — no password is ever shown to you.</p>
             <div className="flex gap-2 sm:col-span-3"><button className={btn.primary}>Give access</button><button type="button" className={btn.secondary} onClick={() => setInvite(false)}>Cancel</button></div>
@@ -144,7 +153,7 @@ export default function StaffPage() {
               <p className="text-xs text-ink-muted">{role.description}</p>
               {owner && (
                 <div className="mt-2 flex gap-2">
-                  <button className={btn.small} onClick={() => setEditing({ ...role })}>Edit permissions</button>
+                  <button className={btn.small} onClick={() => { setEditing({ ...role }); if (role.scope === 'OWN') setScope('OWN'); }}>Edit permissions</button>
                   {role._count.users === 0 && <button className={btn.smallDanger} onClick={async () => { if ((await askConfirm(`Delete the role “${role.name}”?`))) { await api.delete(`/cc/people/roles/${role.id}?confirm=yes`); await roles.reload(); } }}>Delete</button>}
                 </div>
               )}
@@ -159,20 +168,22 @@ export default function StaffPage() {
             <p className="text-lg font-bold text-acacia-700">{editing.id ? `Edit “${editing.name}”` : 'New role'}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input className="field" placeholder="Role name" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
-              <Select className="field" value={editing.scope} onChange={(event) => setEditing({ ...editing, scope: event.target.value })}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></Select>
+              <Select className="field" value={editing.scope} onChange={(event) => setScope(event.target.value)}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></Select>
               <input className="field sm:col-span-2" placeholder="What this role is for" value={editing.description ?? ''} onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
             </div>
-            <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={editing.permissions.includes('*')} onChange={() => toggle('*')} /> Everything (super administrator)</label>
+            {own && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-sm text-ink-soft" data-testid="partner-role-note">For partner businesses. They work on the places, experiences and events assigned to them, read enquiries about their own places, and see nothing of anyone else’s. Payment instructions, organiser names and ticket links stay with the team.</p>}
+            {!own && <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={editing.permissions.includes('*')} onChange={() => toggle('*')} /> Everything (super administrator)</label>}
             <div className="mt-3 overflow-x-auto">
               <table className="w-full min-w-[560px] text-xs">
                 <thead><tr><th className="py-2 text-left">Section</th>{roles.data.actions.map((action) => <th key={action.key}>{action.label}</th>)}</tr></thead>
                 <tbody className="divide-y divide-line">
-                  {roles.data.modules.map((module) => (
+                  {roles.data.modules.filter((module) => !own || partnerSafe.some((key) => key.startsWith(`${module.key}.`))).map((module) => (
                     <tr key={module.key}>
                       <td className="py-2 pr-2">{module.label}</td>
                       {roles.data!.actions.map((action) => {
                         const key = `${module.key}.${action.key}`;
                         const all = editing.permissions.includes(`${module.key}.*`) || editing.permissions.includes('*');
+                        if (own && !partnerSafe.includes(key)) return <td key={action.key} className="text-center text-ink-faint" aria-label={`${module.label}: ${action.label} is not available`}>–</td>;
                         return <td key={action.key} className="text-center"><input type="checkbox" disabled={all} checked={all || editing.permissions.includes(key)} onChange={() => toggle(key)} aria-label={`${module.label}: ${action.label}`} /></td>;
                       })}
                     </tr>
@@ -180,7 +191,7 @@ export default function StaffPage() {
                 </tbody>
               </table>
             </div>
-            {(roles.data.special ?? []).length > 0 && (
+            {!own && (roles.data.special ?? []).length > 0 && (
               <div className="mt-4 grid gap-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">Sensitive permissions</p>
                 <p className="text-xs text-ink-muted">Never included by “all” in a section — give them one by one.</p>

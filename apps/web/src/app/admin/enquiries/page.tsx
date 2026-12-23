@@ -7,6 +7,8 @@ import { useQueryParam } from '@/lib/useApi';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { api } from '@/lib/api';
 import { useApi } from '@/lib/useApi';
+import { canAll } from '@/lib/admin';
+import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -15,6 +17,9 @@ import { Select } from '@/components/ui/Select';
 const PENDING = ['NEW', 'CONTACTED', 'AWAITING_BUSINESS', 'ALTERNATIVE_OFFERED', 'NEGOTIATING', 'AWAITING_VERIFICATION', 'AWAITING_AGREEMENT', 'IN_PROGRESS'];
 
 export default function EnquiriesPage() {
+  const { user } = useSession();
+  // A partner reads the enquiries about its own places; the team handles them.
+  const team = canAll(user, 'enquiries.view');
   const [status, setStatus] = useState('');
   const [q, setQ] = useState('');
   const requestedType = useQueryParam('type');
@@ -61,6 +66,7 @@ export default function EnquiriesPage() {
 
   return (
     <AdminShell title={type ? `${ENQUIRY_TYPE_LABELS[type] ?? 'Enquiries'} — inbox` : 'Enquiries inbox'} permission="enquiries.view">
+      {!team && <p className="mb-3 rounded-xl bg-white p-3 text-sm text-ink-soft" data-testid="enquiries-read-only">Enquiries about your own places. You can read them and contact the customer; the Enhakkore team updates and decides them.</p>}
       {noticeMessage && <p className="mb-3 rounded-xl bg-white p-3 text-sm">{noticeMessage}</p>}
       <div className="no-scrollbar -mx-3 mb-3 flex gap-2 overflow-x-auto px-3">
         <button className={`chip ${status === '' ? 'chip-active' : ''}`} onClick={() => setStatus('')}>Open</button>
@@ -71,7 +77,7 @@ export default function EnquiriesPage() {
         <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search name, phone, reference…" className="field" />
         <Select value={type} onChange={(event) => setType(event.target.value)} className="field sm:w-60" aria-label="Type of enquiry">
           <option value="">All types</option>
-          {ENQUIRY_TYPES.map((value) => <option key={value} value={value}>{ENQUIRY_TYPE_LABELS[value]}</option>)}
+          {ENQUIRY_TYPES.filter((value) => team || !['PARTNERSHIP', 'EVENT_PLAN'].includes(value)).map((value) => <option key={value} value={value}>{ENQUIRY_TYPE_LABELS[value]}</option>)}
         </Select>
       </div>
       <Panel className="!p-0">
@@ -101,17 +107,17 @@ export default function EnquiriesPage() {
                       {Object.entries(item.details ?? {}).map(([key, value]) => <div key={key}><dt className="text-ink-muted">{key}</dt><dd className="font-semibold">{String(value)}</dd></div>)}
                     </dl>
                     <div className="flex flex-wrap gap-2">
-                      {item.phone && <a className={btn.green} target="_blank" rel="noreferrer" href={`https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${item.name}, this is Enhakkore replying to your enquiry ${item.reference}.`)}`}>Reply on WhatsApp</a>}
+                      {item.phone && <a className={btn.green} target="_blank" rel="noreferrer" href={`https://wa.me/${item.phone.replace(/\D/g, '')}?text=${encodeURIComponent(`Hello ${item.name}, ${team ? `this is Enhakkore replying to your enquiry ${item.reference}.` : `about your enquiry ${item.reference} on Enhakkore for ${item.subjectTitle}.`}`)}`}>Reply on WhatsApp</a>}
                       {item.phone && <a className={btn.secondary} href={`tel:${item.phone.replace(/\s/g, '')}`}>Call</a>}
                       {item.email && <a className={btn.secondary} href={`mailto:${item.email}?subject=${encodeURIComponent(`Your Enhakkore enquiry ${item.reference}`)}`}>Email</a>}
                     </div>
-                    {(item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
+                    {team && (item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
                       <div className="rounded-lg border border-[#d4b07a] bg-[#fbf6ec] p-3 text-xs text-ink-soft">
                         The team was not notified automatically{item.notifyError ? ` (${item.notifyError})` : ''}. The enquiry is safe here — follow it up from this screen.
                         <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-2" onClick={() => retry(item.id)}>Try the automatic notice again</button>
                       </div>
                     )}
-                    {PENDING.includes(item.status) && (
+                    {team && PENDING.includes(item.status) && (
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white p-3">
                         <span className="text-xs font-semibold text-ink-soft">Decision:</span>
                         <button className={btn.green} onClick={() => decide(item, 'accept')}>{['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) ? 'Accept — confirmed with the business' : 'Accept request'}</button>
@@ -119,7 +125,7 @@ export default function EnquiriesPage() {
                         <span className="w-full text-xs text-ink-muted">The member sees it move from Pending to Processed in My Booking Requests and gets a notification. If a colleague decides first, you will be told.</span>
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center gap-2">
+                    {team && <><div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-ink-muted">Mark as:</span>
                       {enquiryStatusesFor(item.type).map((value) => (
                         <button
@@ -135,7 +141,7 @@ export default function EnquiriesPage() {
                       ))}
                     </div>
                     <p className="text-xs text-ink-muted">Members who sent this while signed in see the new status in their account and get a notification.</p>
-                    <textarea defaultValue={item.internalNotes ?? ''} placeholder="Internal notes (only the team sees these)" className="field" onBlur={(event) => event.target.value !== (item.internalNotes ?? '') && update(item.id, { internalNotes: event.target.value })} />
+                    <textarea defaultValue={item.internalNotes ?? ''} placeholder="Internal notes (only the team sees these)" className="field" onBlur={(event) => event.target.value !== (item.internalNotes ?? '') && update(item.id, { internalNotes: event.target.value })} /></>}
                   </div>
                 )}
               </li>

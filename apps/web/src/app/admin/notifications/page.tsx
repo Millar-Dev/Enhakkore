@@ -13,7 +13,7 @@ export default function DeliveriesPage() {
   const [test, setTest] = useState<string | null>(null);
   const { data } = useApi<{ items: any[]; statusCounts: Record<string, number>; configuration: { whatsapp: boolean; email: boolean } }>(`/cc/deliveries?status=${status}&pageSize=100`);
   return (
-    <AdminShell title="Notification delivery" permission="enquiries.view">
+    <AdminShell title="Notification delivery" permission="enquiries.view" team>
       {data && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2">
           <Panel>

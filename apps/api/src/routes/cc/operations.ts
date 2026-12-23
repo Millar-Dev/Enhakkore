@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
 import { removeFromConversation } from '../../realtime/socket';
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
   enquiryStatusLabel, PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS, formatMoney, fullPaymentRequired, paymentEvidenceProblem, refundEvidenceProblem, toMajor, toMinor } from '@enhakkore/shared';
@@ -13,7 +13,8 @@ import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
+import { ownPlaceIds } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
@@ -41,7 +42,7 @@ import { assertReferenceUnused, claimReference, claimRefundReference, paymentRef
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
-import { bookingsWithoutContacts, linesWithoutNames } from '../../services/deletedAccounts';
+import { bookingsWithoutContacts, deletedAmong, linesWithoutNames } from '../../services/deletedAccounts';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -55,10 +56,59 @@ const str = (value: unknown) => (typeof value === 'string' && value.trim() ? val
 
 /* -------------------------------- Enquiries ------------------------------- */
 
+/**
+ * Enquiries as a partner reads them: only those about a place assigned to them now, never spam, and only
+ * what the customer sent. The team's notes, who handled it and how it was announced stay with the team, and
+ * a customer who deleted their account is no longer named. There is no partner way to change an enquiry.
+ */
+async function partnerEnquiries(req: Request) {
+  const page = pageParams(req.query as Record<string, unknown>, 25, 100);
+  const mine: Prisma.EnquiryWhereInput = { subjectType: 'PLACE', subjectId: { in: await ownPlaceIds(req.auth!.id) }, type: { not: 'PARTNERSHIP' }, status: { not: 'SPAM' } };
+  const filters: Prisma.EnquiryWhereInput[] = [mine];
+  const status = str(req.query.status);
+  if (!status) filters.push({ status: { not: 'CLOSED' } });
+  else if (status !== 'all') filters.push({ status });
+  const type = str(req.query.type);
+  if (type && type !== 'all') filters.push({ type });
+  const q = str(req.query.q);
+  if (q) {
+    const byContact: Prisma.EnquiryWhereInput = { OR: [{ name: textContains(q) }, { phone: textContains(q) }, { email: textContains(q) }] };
+    // The contact details of a deleted account must not be found by searching for them.
+    const matched = await prisma.enquiry.findMany({ where: { AND: [mine, byContact, { userId: { not: null } }] }, distinct: ['userId'], select: { userId: true } });
+    const gone = [...(await deletedAmong(matched.map((row) => row.userId)))];
+    filters.push({ OR: [{ reference: textContains(q) }, { subjectTitle: textContains(q) }, { AND: [byContact, { OR: [{ userId: null }, { userId: { notIn: gone } }] }] }] });
+  }
+  const where = { AND: filters };
+  const [rows, total, counts] = await Promise.all([
+    prisma.enquiry.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: page.skip,
+      take: page.take,
+      select: { id: true, reference: true, type: true, status: true, subjectType: true, subjectId: true, subjectTitle: true, userId: true, name: true, phone: true, email: true, startDate: true, endDate: true, people: true, message: true, details: true, createdAt: true },
+    }),
+    prisma.enquiry.count({ where }),
+    prisma.enquiry.groupBy({ by: ['status'], where: mine, _count: { _all: true } }),
+  ]);
+  const deleted = await deletedAmong(rows.map((row) => row.userId));
+  return {
+    ...paginated(
+      rows.map(({ userId, ...row }) => ({
+        ...row,
+        ...(userId && deleted.has(userId) ? { name: 'Deleted account', phone: null, email: null, message: '', details: {} } : { details: parseRecord(row.details, {}) }),
+      })),
+      total,
+      page,
+    ),
+    statusCounts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
+    readOnly: true,
+  };
+}
+
 operationsRouter.get(
   '/enquiries',
   route(async (req, res) => {
-    assertPermission(req, 'enquiries.view');
+    if (assertRightTo(req, 'enquiries.view') === 'OWN') return void res.json(await partnerEnquiries(req));
     const page = pageParams(req.query as Record<string, unknown>, 25, 100);
     const where: Record<string, unknown> = {};
     const status = str(req.query.status);

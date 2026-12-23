@@ -341,7 +341,7 @@ r8AdminRouter.post(
     }
     if (input.suspendUserId) {
       assertPermission(req, 'members.edit');
-      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true } }, extraRoles: { select: { role: { select: { permissions: true } } } } } });
+      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true, scope: true } }, extraRoles: { select: { role: { select: { permissions: true, scope: true } } } } } });
       if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
       if (target.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
       if (target.role === 'STAFF') {

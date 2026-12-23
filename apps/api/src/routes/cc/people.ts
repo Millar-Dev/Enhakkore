@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { hashPassword } from '../../lib/passwords';
 import { Router } from 'express';
 import { z } from 'zod';
-import { PERMISSION_ACTIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
+import { PERMISSION_ACTIONS, PARTNER_PERMISSIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
 import { registrationsSeenBy } from '../../services/partnerScope';
@@ -70,8 +70,8 @@ const TARGET_SELECT = {
   role: true,
   status: true,
   totpEnabled: true,
-  adminRole: { select: { permissions: true } },
-  extraRoles: { select: { role: { select: { permissions: true } } } },
+  adminRole: { select: { permissions: true, scope: true } },
+  extraRoles: { select: { role: { select: { permissions: true, scope: true } } } },
 } as const;
 
 /* --------------------------------- Members -------------------------------- */
@@ -198,6 +198,7 @@ peopleRouter.get(
       modules: PERMISSION_MODULES,
       actions: PERMISSION_ACTIONS,
       special: SPECIAL_PERMISSIONS,
+      partnerPermissions: PARTNER_PERMISSIONS,
     });
   }),
 );
@@ -209,6 +210,13 @@ const roleSchema = z.object({
   scope: z.enum(['ALL', 'OWN']).default('ALL'),
 });
 
+/** A role limited to its own listings can only hold rights that have an owner to check. Says which ones do not. */
+function assertPartnerSafe(role: { scope: string; permissions: string[] }): void {
+  if (role.scope !== 'OWN') return;
+  const bad = role.permissions.find((permission) => !PARTNER_PERMISSIONS.includes(permission));
+  if (bad) throw ApiError.unprocessable(`A role that only sees its own listings cannot hold “${bad}”: that section has no owner to check. Remove it, or let the role see everything in its sections.`, 'not_partner_safe');
+}
+
 /** Only the owner shapes roles: a role that can grant itself more is no boundary at all. */
 peopleRouter.post(
   '/roles',
@@ -218,6 +226,7 @@ peopleRouter.post(
     const input = roleSchema.parse(req.body);
     const bad = input.permissions.find((permission) => !VALID_PERMISSIONS.has(permission));
     if (bad) throw ApiError.badRequest(`Unknown permission: ${bad}`);
+    assertPartnerSafe(input);
     const role = await prisma.adminRole.create({ data: { ...input, permissions: JSON.stringify(input.permissions) } });
     await audit(req, { action: 'permissions', entityType: 'roles', entityId: role.id, summary: `Created role “${role.name}”${input.permissions.includes('*') ? ' with FULL ACCESS (*)' : ''}`, after: input, sensitive: true });
     res.status(201).json({ ...role, permissions: input.permissions });
@@ -234,6 +243,8 @@ peopleRouter.patch(
     if (bad) throw ApiError.badRequest(`Unknown permission: ${bad}`);
     const before = await prisma.adminRole.findUniqueOrThrow({ where: { id: req.params.id } });
     const { permissions, ...rest } = input;
+    // Renaming an older role is allowed as it is; changing what it may do or whom it covers is checked whole.
+    if (permissions || rest.scope) assertPartnerSafe({ scope: rest.scope ?? before.scope, permissions: permissions ?? parseList(before.permissions) });
     const role = await prisma.adminRole.update({
       where: { id: before.id },
       data: { ...rest, ...(permissions ? { permissions: JSON.stringify(permissions) } : {}) },
