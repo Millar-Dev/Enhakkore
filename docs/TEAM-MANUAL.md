@@ -70,6 +70,10 @@ Give the transaction reference of the money you sent, or for cash a note of who 
 over and how it was acknowledged. Someone else then checks it in **Finance**; until they
 do, tell the traveller that the refund is being checked, not that it is done.
 
+Work from **Finance → Money to return**: every paid trip booking that closed is there until
+its money has gone back and been checked. Lines older than 14 days are marked overdue.
+Keeping any part under the cancellation terms needs a second person's approval.
+
 ## 4. Checking people in (events, activities, trips)
 
 Use **Check-in scanner & passes** (in the menu, or **My account → Check-in scanner**).

@@ -1,4 +1,5 @@
 import type { TripApplication, TripDetail, TripPaymentInfo } from '@enhakkore/api-client';
+import type { MoneyBack } from '@enhakkore/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { i18n, initI18n } from '@/core/i18n';
@@ -191,5 +192,42 @@ describe('a refund that nobody has checked yet', () => {
     mockPayment.mockResolvedValue(payment('TZS', 270_000, null, { status: 'REFUNDED', paymentStatus: 'REFUNDED', paymentStatusLabel: 'Refunded', refundPending: false } as Partial<TripPaymentInfo>));
     await show(<TripBookingScreen reference="ENH-SAMPLE" />);
     expect((await screen.findAllByText('Refunded')).length).toBe(2);
+  });
+});
+
+describe('money coming back to the traveller', () => {
+  const back = (over: Partial<MoneyBack> = {}): MoneyBack => ({ currency: 'TZS', owed: 0, checking: 0, returned: 0, kept: 0, returnedAt: null, ...over });
+  const closed = async (moneyBack: MoneyBack, over: Record<string, unknown>, language = 'en') => {
+    await i18n.changeLanguage(language);
+    const row = { status: 'CANCELLED', amountPaid: 0, outstanding: 0, moneyBack, ...over };
+    mockApplication.mockResolvedValue(booking('TZS', 270_000, row as Partial<TripApplication>));
+    mockPayment.mockResolvedValue(payment('TZS', 270_000, null, { ...row, paymentStatusLabel: 'from the server' } as Partial<TripPaymentInfo>));
+    await show(<TripBookingScreen reference="ENH-SAMPLE" />);
+    await screen.findByTestId('money-back');
+  };
+  afterEach(async () => { await i18n.changeLanguage('en'); });
+
+  it('says what is owed on a cancelled booking, in both languages, and never that it is refunded', async () => {
+    await closed(back({ owed: 270_000 }), { paymentStatus: 'REFUND_DUE' });
+    expect(screen.getByText('TZS 270,000 is owed back to you.')).toBeTruthy();
+    expect(screen.getByText('Refund due')).toBeTruthy();
+    expect(screen.queryByText('Refunded')).toBeNull();
+    await screen.unmount();
+    await closed(back({ owed: 270_000 }), { paymentStatus: 'REFUND_DUE' }, 'sw');
+    expect(screen.getByText('Unastahili kurudishiwa TZS 270,000.')).toBeTruthy();
+    expect(screen.queryByText(i18n.t('bookings.trip.status.REFUNDED'))).toBeNull();
+  });
+
+  it('a part returned and a part waiting: each amount is said, and it is still not refunded', async () => {
+    await closed(back({ returned: 100_000, checking: 70_000, owed: 100_000 }), { paymentStatus: 'REFUND_RECORDED', refundPending: true });
+    for (const text of ['TZS 100,000 returned.', 'A refund of TZS 70,000 has been recorded and is being checked.', 'TZS 100,000 still to come.']) expect(screen.getByText(text)).toBeTruthy();
+    expect(screen.queryByText('Refunded')).toBeNull();
+    expect(screen.queryByText('Refund recorded, being checked')).toBeNull();
+  });
+
+  it('an overpaid booking that goes ahead shows what comes back, and no balance to pay', async () => {
+    await closed(back({ owed: 30_000 }), { status: 'CONFIRMED', paymentStatus: 'APPROVED', amountPaid: 300_000 });
+    expect(screen.getByText('TZS 30,000 is owed back to you.')).toBeTruthy();
+    expect(screen.queryByText(/Remaining balance: /)).toBeNull();
   });
 });

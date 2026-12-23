@@ -343,7 +343,7 @@ describe('R2 M-12/L-9: receipts, manual payments and refunds', () => {
       const r = await api.request('POST', `/cc/applications/${booking.id}/decision`, { token: s.token, body: { action } });
       assert.equal(r.status, 403, `decision ${action} → ${r.status}`);
     }
-    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: s.token, body: { amount: toMajor(booking.totalAmount, booking.currency), method: 'CASH' } });
+    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: s.token, body: { amount: toMajor(booking.totalAmount, booking.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(pay.status, 403);
     assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).status, 'APPLIED');
   });
@@ -372,16 +372,16 @@ describe('R2 M-12/L-9: receipts, manual payments and refunds', () => {
     const total = toMajor(booking.totalAmount, booking.currency);
     const wrongCur = booking.currency === 'USD' ? 'TZS' : 'USD';
     for (const body of [
-      { amount: total, method: 'CASH', currency: wrongCur },
-      { amount: total + 1, method: 'CASH' },
-      { amount: 0.001, method: 'CASH' },
-      { amount: 1e12, method: 'CASH' },
+      { amount: total, method: 'CASH', note: 'Paid by the traveller at the office desk.', currency: wrongCur },
+      { amount: total + 1, method: 'CASH', note: 'Paid by the traveller at the office desk.' },
+      { amount: 0.001, method: 'CASH', note: 'Paid by the traveller at the office desk.' },
+      { amount: 1e12, method: 'CASH', note: 'Paid by the traveller at the office desk.' },
     ]) {
       const r = await asOwner('POST', `/cc/applications/${booking.id}/payments`, body);
       assert.equal(r.status, 422, `${JSON.stringify(body)} → ${r.status}`);
     }
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH' })).status, 200);
-    const second = await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH' });
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH', note: 'Paid by the traveller at the office desk.' })).status, 200);
+    const second = await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH', note: 'Paid by the traveller at the office desk.' });
     const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     assert.ok(after.amountPaid <= after.totalAmount, `second full payment → ${second.status}; amountPaid ${after.amountPaid} of ${after.totalAmount}`);
   });
@@ -391,7 +391,7 @@ describe('R2 M-12/L-9: receipts, manual payments and refunds', () => {
     const m = await api.register('r2-r5');
     const booking = await apply(m.token, dep.id);
     const total = toMajor(booking.totalAmount, booking.currency);
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH', note: 'Paid by the traveller at the office desk.' })).status, 200);
     const form = await refundForm(booking.id, { amount: total });
     const results = await Promise.all([0, 1, 2].map(() => asOwner('POST', `/cc/applications/${booking.id}/refund`, form)));
     const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });

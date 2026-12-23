@@ -87,6 +87,8 @@ export async function ledgerRefund(
     paymentMethod?: string | null;
     bookingId?: string;
     registrationId?: string;
+    /** The money owed back that this pays (services/refundsDue). */
+    refundDueId?: string;
     /** The outgoing transaction's key (see services/paymentRefs). Unique. */
     refKey?: string | null;
     actorId: string;
@@ -113,6 +115,7 @@ export async function ledgerRefund(
       status: 'PENDING',
       bookingId: input.bookingId ?? null,
       registrationId: input.registrationId ?? null,
+      refundDueId: input.refundDueId ?? null,
       refKey: input.refKey ?? null,
       createdById: input.actorId,
       verifiedById: null,

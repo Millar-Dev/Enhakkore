@@ -14,7 +14,7 @@ import { Button, Card, OfflineBanner, Switch, Text, TextField, useTheme } from '
 import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { resizeFor } from '../recaps/compose';
-import { dateRange } from './data';
+import { dateRange, moneyBackText, onlyBeingChecked } from './data';
 import { openPath } from './parts';
 import { APPLICATION_STEPS, canSendReceipt, hasPendingReceipt, parseAmount, receiptProblem, stepReached, suggestedAmount } from './receipt';
 
@@ -64,6 +64,9 @@ export function TripBookingScreen({ reference }: { reference: string }) {
     ]);
 
   const b = booking.data;
+  /** What is still due comes from the server; older answers carry only the two totals. */
+  const due = b ? (b.outstanding ?? Math.max(0, b.totalAmount - b.amountPaid)) : 0;
+  const backLines = moneyBackText(b?.moneyBack, i18n.language);
   return (
     <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: t.colors.background }} testID="trip-booking-screen">
       <OfflineBanner />
@@ -102,15 +105,22 @@ export function TripBookingScreen({ reference }: { reference: string }) {
               </View>
 
               <Card style={{ gap: t.space[2] }}>
-                <Text weight="bold">{b.refundPending ? tr('bookings.refundPending') : tr(`bookings.trip.status.${b.status}`, { defaultValue: b.status })}</Text>
+                <Text weight="bold">{onlyBeingChecked(b) ? tr('bookings.refundPending') : tr(`bookings.trip.status.${b.status}`, { defaultValue: b.status })}</Text>
                 <Text tone="muted">
                   {['DECLINED', 'CANCELLED', 'REFUNDED'].includes(b.status) ? (b.cancelReason ?? tr('bookings.trip.closed')) : tr(`bookings.trip.explain.${b.status}`, { defaultValue: '' })}
                 </Text>
-                {b.status === 'CONFIRMED' && b.amountPaid < b.totalAmount ? (
-                  <Text weight="semibold">{tr('bookings.trip.remaining', { amount: money(b.totalAmount - b.amountPaid, b.currency) })}</Text>
+                {b.status === 'CONFIRMED' && due > 0 ? (
+                  <Text weight="semibold">{tr('bookings.trip.remaining', { amount: money(due, b.currency) })}</Text>
                 ) : null}
                 {b.groupId ? <Button label={tr('bookings.trip.openGroup')} onPress={() => openPath(`/account/groups/${b.groupId}`)} /> : null}
               </Card>
+
+              {backLines.length > 0 ? (
+                <Card style={{ gap: t.space[1] }} testID="money-back">
+                  <Text weight="bold">{tr('bookings.moneyBack')}</Text>
+                  {backLines.map((line) => <Text key={line}>{line}</Text>)}
+                </Card>
+              ) : null}
 
               <Card style={{ gap: t.space[1] }}>
                 <Text weight="bold">{tr('bookings.trip.travellers')}</Text>
@@ -169,7 +179,7 @@ function PaymentCard({ info, reference, onSent }: { info: TripPaymentInfo; refer
     <Card style={{ gap: t.space[3] }} testID="trip-payment">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[2] }}>
         <Text weight="bold">{tr('bookings.pay.title')}</Text>
-        <Text variant="caption" weight="bold">{info.refundPending ? tr('bookings.refundPending') : tr(`bookings.pay.status.${info.paymentStatus}`, { defaultValue: info.paymentStatusLabel })}</Text>
+        <Text variant="caption" weight="bold">{onlyBeingChecked(info) ? tr('bookings.refundPending') : tr(`bookings.pay.status.${info.paymentStatus}`, { defaultValue: info.paymentStatusLabel })}</Text>
       </View>
       <View style={{ gap: 4 }}>
         <Row label={tr('bookings.pay.price')} value={money(summary.total, summary.currency)} />

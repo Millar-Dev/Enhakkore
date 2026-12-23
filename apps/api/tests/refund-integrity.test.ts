@@ -165,6 +165,7 @@ describe('what a refund records', () => {
     assert.deepEqual(JSON.parse(entry.after!), {
       status: 'CONFIRMED', amountPaid: 180_000, amount: 20_000, currency: 'TZS', method: 'MOBILE_MONEY', reference: body.reference, note: 'Sent from the office till number',
       reason: REASON, bookingAction: 'left_open', seatsReleased: 0, ledgerId: line.id, ledgerStatus: 'PENDING',
+      refundDueId: line.refundDueId,
     });
 
     // The recorder cannot be the checker; someone else can.
@@ -236,7 +237,7 @@ describe('the booking and its seats', () => {
 
   test('the traveller is told "Refunded" only once a second person has checked it, also by app versions from before this rule', async () => {
     const { booking, member } = await paidBooking();
-    const saved = await refund(ann.token, booking.id, await refundBody(booking.id, { amount: 150_000, cancel: true }));
+    const saved = await refund(ann.token, booking.id, await refundBody(booking.id, { amount: 200_000, cancel: true }));
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
     const seen = async () => {
       const get = async (path: string) => (await api.request('GET', path, { token: member.token })).body;

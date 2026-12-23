@@ -483,6 +483,43 @@ A refund recorded before proof was required can still be verified or cancelled a
 and the audit trail says that no proof was on file. Changing anything else on it, such as
 its amount or date, needs the proof first.
 
+### Money to return (trip bookings)
+
+When a trip booking that has been paid closes for any reason, the money held on it is
+listed at once in **Finance → Money to return**. So is money that arrives after a booking
+closed, and anything above the price. A line leaves the list only when the whole amount
+has been given back **and** checked, or when two people have agreed to keep the rest.
+
+- **To send** — still to go back. **Waiting for check** — recorded as sent, waiting for
+  the second person. **Finished** — nothing left; the history stays.
+- **Overdue** — 14 days without the money going out. It is a reminder for staff only:
+  nothing is sent, closed or decided by itself, and the traveller does not see it.
+- **Record money sent back** from the line, or **Record a refund** from the booking. A part can be sent now and the
+  rest later. If the second person refuses a refund, or it is taken back, or it never
+  arrived, the amount is owed again.
+- **Keep some under the cancellation terms** — write the reason and the terms that
+  apply. Nothing changes until a **different** person with the finance verification
+  permission approves it. The person who asked can never approve it.
+- **Money is owed back** (on the booking) — for a booking that closed before this list existed. The amount is
+  never more than what is still held on that booking.
+
+A closed booking reads **Refunded** only when nothing is waiting to be sent or checked.
+
+### Payments you record
+
+Bank and mobile-money payments need the transaction reference; cash needs a written note
+of who paid, who received it and where. If more arrived than was due, enter what really
+arrived and switch on **This amount really arrived**: the extra is recorded as owed back.
+
+### Removing a traveller, cancelling a departure
+
+- **Trip applications → the booking → Remove a traveller** asks for a reason, lowers the
+  price by that traveller's share, gives one seat back, and lists any money above the new
+  price as owed. The last traveller cannot be removed: cancel the booking instead.
+- **Departures → the departure → Cancel this departure** closes every open booking on it,
+  tells each traveller, and lists what each one is owed. You see how many bookings and
+  how much money are involved, and must confirm. It cannot be undone. It does not send any money.
+
 ## 36. Official communities and study groups
 
 **Official communities** (marked *Official*) are run by Enhakkore: Jogging & Running,

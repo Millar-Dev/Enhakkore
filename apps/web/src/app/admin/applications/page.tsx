@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, bookingDeposit, formatMoney, fullPaymentRequired } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
-import { PaymentForm } from '@/components/admin/PaymentForm';
 import { RefundLines, RefundSheet } from '@/components/admin/RefundSheet';
+import { OweSheet, RemoveTravellerSheet, TripPaymentSheet } from '@/components/admin/TripBookingSheets';
+import { DueFigures, DueStates } from '@/components/admin/tripMoney';
 import { useToast } from '@/components/admin/kit';
 import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
@@ -31,8 +32,12 @@ export default function ApplicationsAdmin() {
   const [error, setError] = useState<string | null>(null);
   const edit = can(user, 'bookings.edit');
   const confirmUnpaid = can(user, 'bookings.confirm_unpaid');
-  const [refunding, setRefunding] = useState<string | null>(null);
-  const refundItem = data?.items.find((item) => item.id === refunding);
+  /** The sheet that is open, and for which booking (and traveller). */
+  const [sheet, setSheet] = useState<{ kind: 'pay' | 'refund' | 'owe' | 'remove'; id: string; travellerId?: string } | null>(null);
+  const sheetItem = data?.items.find((item) => item.id === sheet?.id);
+  const leaving = sheetItem?.travellerList.find((traveller: any) => traveller.id === sheet?.travellerId);
+  const closeSheet = () => { setSheet(null); void reload(); };
+  const saved = (message: string) => { toast.show(message); closeSheet(); };
   const toast = useToast('applications-toast');
   /** The trip's deposit, which counts only for bookings in the currency it is set in. */
   const terms = (item: any) => ({ depositPerPerson: item.trip?.depositAmount, depositCurrency: item.trip?.currency, currency: item.currency });
@@ -90,7 +95,7 @@ export default function ApplicationsAdmin() {
                     <p className="text-sm text-ink-muted">{item.trip.title} · {item.departure.startDate.slice(0, 10)} · {item.reference}</p>
                     <p className="text-xs text-ink-muted">Paid {formatMoney({ amount: item.amountPaid, currency: item.currency })} of {formatMoney({ amount: item.totalAmount, currency: item.currency })}{item.outstanding ? ` · ${formatMoney({ amount: item.outstanding, currency: item.currency })} outstanding` : ''}</p>
                   </div>
-                  <StatusPill status={item.status} />
+                  <span className="flex shrink-0 flex-col items-end gap-1"><StatusPill status={item.shownStatus ?? item.status} />{item.refundDue && item.refundDue.open > 0 && <DueStates states={item.refundDue.states} />}</span>
                 </button>
                 {open === item.id && (
                   <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-4 text-sm">
@@ -102,7 +107,13 @@ export default function ApplicationsAdmin() {
                     </div>
                     <div>
                       <p className="text-xs font-bold text-ink-muted">Travellers</p>
-                      <ul className="mt-1 list-disc pl-5">{item.travellerList.map((traveller: any) => <li key={traveller.id}>{traveller.fullName}{traveller.notes ? ` — ${traveller.notes}` : ''}</li>)}</ul>
+                      <ul className="mt-1 list-disc pl-5">{item.travellerList.map((traveller: any) => (
+                        <li key={traveller.id}>
+                          <span className={traveller.leftAt ? 'text-ink-muted line-through' : undefined}>{traveller.fullName}{traveller.notes ? ` — ${traveller.notes}` : ''}</span>
+                          {traveller.leftAt && <span className="text-xs text-ink-muted"> removed {new Date(traveller.leftAt).toLocaleDateString('en-GB')}</span>}
+                          {edit && !traveller.leftAt && item.travellers > 1 && ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <button type="button" className="ml-2 min-h-8 text-xs font-semibold text-danger underline" onClick={() => setSheet({ kind: 'remove', id: item.id, travellerId: traveller.id })} data-testid="traveller-remove">Remove</button>}
+                        </li>
+                      ))}</ul>
                     </div>
                     {item.notes && <p className="rounded-lg bg-white p-2">“{item.notes}”</p>}
                     {item.payments.length > 0 && (
@@ -115,6 +126,13 @@ export default function ApplicationsAdmin() {
                       <div>
                         <p className="text-xs font-bold text-ink-muted">Refunds recorded</p>
                         <RefundLines refunds={item.refunds} />
+                      </div>
+                    )}
+                    {item.refundDue && (
+                      <div className="grid gap-2 rounded-xl bg-white p-3" data-testid="booking-owed">
+                        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs font-bold text-ink-muted">Money owed back</p><DueStates states={item.refundDue.states} /></div>
+                        <DueFigures due={item.refundDue} />
+                        {can(user, 'finance.view') && <Link className="text-xs font-semibold text-acacia-600 underline" href={`/admin/finance?tab=return&q=${encodeURIComponent(item.reference)}`}>Open in Money to return →</Link>}
                       </div>
                     )}
                     {fullPaymentRequired(terms(item)) && ['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && (
@@ -133,9 +151,12 @@ export default function ApplicationsAdmin() {
                     {edit && !confirmUnpaid && ['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && unpaid(item) && (
                       <p className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Record what is due ({dueText(item)}) to confirm this booking. Confirming earlier needs the “Confirm without payment” permission.</p>
                     )}
-                    {edit && ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <PaymentForm endpoint={`/cc/applications/${item.id}/payments`} currency={item.currency} onDone={reload} />}
-                    {edit && can(user, 'finance.create') && item.amountPaid > 0 && (
-                      <button className={`${btn.danger} w-fit`} onClick={() => setRefunding(item.id)} data-testid="refund-open">Record a refund</button>
+                    {edit && (
+                      <div className="flex flex-wrap gap-2">
+                        <button className={btn.green} onClick={() => setSheet({ kind: 'pay', id: item.id })} data-testid="payment-open">Record a payment</button>
+                        {can(user, 'finance.create') && item.amountPaid > 0 && <button className={btn.danger} onClick={() => setSheet({ kind: 'refund', id: item.id })} data-testid="refund-open">Record a refund</button>}
+                        {can(user, 'finance.create') && item.amountPaid > (item.refundDue?.toSend ?? 0) && !['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <button className={btn.secondary} onClick={() => setSheet({ kind: 'owe', id: item.id })} data-testid="owe-open">Money is owed back</button>}
+                      </div>
                     )}
                     <Link className="text-xs font-semibold text-acacia-600 underline" href={`/admin/departures/${item.tripDateId}`}>This departure’s roster & budget →</Link>
                   </div>
@@ -145,14 +166,10 @@ export default function ApplicationsAdmin() {
           </ul>
         )}
       </Panel>
-      {refundItem && (
-        <RefundSheet
-          key={refundItem.id}
-          booking={refundItem}
-          onClose={() => { setRefunding(null); void reload(); }}
-          onSaved={() => { setRefunding(null); toast.show('Refund recorded. It now waits for a second person to check it in Finance.'); void reload(); }}
-        />
-      )}
+      {sheetItem && sheet?.kind === 'pay' && <TripPaymentSheet key={sheetItem.id} booking={sheetItem} onClose={closeSheet} onSaved={() => saved('Payment recorded. It now waits for a second person to check it in Finance.')} />}
+      {sheetItem && sheet?.kind === 'refund' && <RefundSheet key={sheetItem.id} booking={sheetItem} onClose={closeSheet} onSaved={() => saved('Refund recorded. It now waits for a second person to check it in Finance.')} />}
+      {sheetItem && sheet?.kind === 'owe' && <OweSheet key={sheetItem.id} booking={sheetItem} onClose={closeSheet} onSaved={() => saved('Added to Money to return.')} />}
+      {sheetItem && leaving && sheet?.kind === 'remove' && <RemoveTravellerSheet key={leaving.id} booking={sheetItem} traveller={leaving} onClose={closeSheet} onSaved={() => saved(`${leaving.fullName} was removed.`)} />}
       {toast.node}
     </AdminShell>
   );

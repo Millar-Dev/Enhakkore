@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { formatMoney } from '@enhakkore/shared';
+import { formatMoney, moneyBackLines, moneyBackOpen, type MoneyBack } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { EmptyNote, FilterTabs, Loading, shortDate } from '@/components/account/RecordCards';
 import Link from 'next/link';
 import { useApi } from '@/lib/useApi';
 
 interface Paid { id: string; bookingReference: string; title: string; image: string | null; kind: string; amount: number; currency: string; date: string; status: string; transactionRef: string | null; href: string }
+interface Return extends MoneyBack { bookingReference: string; title: string; image: string | null; href: string }
 interface Due { bookingReference: string; title: string; image: string | null; kind: string; amount: number; totalOutstanding: number; currency: string; dueDate: string | null; status: string; href: string }
 
 function Row({ image, title, kind, right, sub, href, badge, tone }: { image: string | null; title: string; kind: string; right: string; sub: (string | null)[]; href: string; badge: string; tone: string }) {
@@ -34,12 +35,12 @@ function Row({ image, title, kind, right, sub, href, badge, tone }: { image: str
 
 /** My Trip Payments: verified payments, and what is still to pay. Linked to the booking each belongs to. */
 export default function PaymentsPage() {
-  const { data, error } = useApi<{ paid: Paid[]; due: Due[] }>('/account/payments');
-  const [tab, setTab] = useState<'DUE' | 'PAID'>('DUE');
+  const { data, error } = useApi<{ paid: Paid[]; due: Due[]; returns?: Return[] }>('/account/payments');
+  const [tab, setTab] = useState<'DUE' | 'PAID' | 'BACK'>('DUE');
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title="My trip payments">
       <p className="mb-4 max-w-2xl text-sm text-ink-muted">A payment shows as paid only after Enhakkore has verified the money arrived. Uploading a receipt does not mark it paid by itself.</p>
-      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'DUE', label: 'To complete', count: data?.due.length }, { key: 'PAID', label: 'Paid', count: data?.paid.length }]} />
+      <FilterTabs value={tab} onChange={setTab} tabs={[{ key: 'DUE', label: 'To complete', count: data?.due.length }, { key: 'PAID', label: 'Paid', count: data?.paid.length }, ...(data?.returns?.length ? [{ key: 'BACK' as const, label: 'Money back', count: data.returns.length }] : [])]} />
       {!data ? <Loading error={error} /> : tab === 'DUE' ? (
         data.due.length === 0 ? <EmptyNote text={data.paid.length ? 'Nothing left to pay.' : 'No payment records yet.'} /> : (
           <ul className="mt-4 grid gap-3 lg:grid-cols-2">
@@ -50,6 +51,14 @@ export default function PaymentsPage() {
             ))}
           </ul>
         )
+      ) : tab === 'BACK' ? (
+        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+          {(data.returns ?? []).map((item) => (
+            <Row key={item.bookingReference} image={item.image} title={item.title} kind={moneyBackLines(item).join(' ')} href={item.href}
+              badge={moneyBackOpen(item) ? (item.owed > 0 ? 'Refund due' : 'Being checked') : item.returned > 0 ? 'Returned' : 'Closed'} tone={moneyBackOpen(item) ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-[#217a4d] text-white'}
+              right={formatMoney({ amount: moneyBackOpen(item) ? item.owed + item.checking : item.returned, currency: item.currency })} sub={[`Booking ${item.bookingReference}`]} />
+          ))}
+        </ul>
       ) : data.paid.length === 0 ? <EmptyNote text="No payment records yet." /> : (
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {data.paid.map((item) => (

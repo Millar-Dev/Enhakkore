@@ -55,7 +55,8 @@
     "payments": {
       "tab": {
         "due": "Ya kukamilisha",
-        "paid": "Yaliyolipwa"
+        "paid": "Yaliyolipwa",
+        "returns": "Marejesho"
       },
       "note": "Malipo yanaonekana kuwa yamelipwa tu baada ya Enhakkore kuthibitisha kwamba pesa imefika. Kutuma risiti peke yake hakuyafanyi yalipwe.",
       "none": "Bado hakuna kumbukumbu za malipo.",

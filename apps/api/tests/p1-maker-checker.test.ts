@@ -66,7 +66,7 @@ describe('P-2: money recorded by one person is PENDING; the booking is still con
   test('regression of the audit exploit: bookings.edit-only staff recording a payment no longer creates VERIFIED income (maker recorded, checker empty)', async () => {
     const { booking } = await application('p2man');
     const staff = await staffWith('p2-led', ['bookings.view', 'bookings.edit']);
-    const r = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: staff.token, body: { amount: toMajor(booking.totalAmount, booking.currency), method: 'CASH', reference: `CASH${uniq()}` } });
+    const r = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: staff.token, body: { amount: toMajor(booking.totalAmount, booking.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.', reference: `CASH${uniq()}` } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id } });
     assert.equal(line.status, 'PENDING');
@@ -115,7 +115,7 @@ describe('P-2: verification by a second person', () => {
   test('the maker cannot verify their own line, even holding every finance permission (403 maker_checker)', async () => {
     const { booking } = await application('p2self');
     const maker = await staffWith('p2-mk', ['bookings.view', 'bookings.edit', 'finance.*']);
-    const r = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 1, method: 'CASH' } });
+    const r = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 1, method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id } });
     const self = await verify(maker.token, line.id);
@@ -127,7 +127,7 @@ describe('P-2: verification by a second person', () => {
   test('without finance permissions, or with finance.edit but not finance.publish, verification is refused', async () => {
     const { booking } = await application('p2perm');
     const maker = await staffWith('p2-mk2', ['bookings.view', 'bookings.edit']);
-    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 1, method: 'CASH' } });
+    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 1, method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id } });
     const bookingsOnly = await staffWith('p2-bo', ['bookings.view', 'bookings.edit']);
     assert.equal((await verify(bookingsOnly.token, line.id)).status, 403);
@@ -142,7 +142,7 @@ describe('P-2: verification by a second person', () => {
     const { booking } = await application('p2ok');
     const maker = await staffWith('p2-mk3', ['bookings.view', 'bookings.edit']);
     const checker = await staffWith('p2-ck', ['finance.view', 'finance.edit', 'finance.publish']);
-    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 2, method: 'CASH', confirmWhenPaid: false } });
+    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 2, method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id } });
     const locked = await verify(checker.token, line.id, { amount: 999 });
     assert.equal(locked.status, 422, 'figures on a booking-linked line cannot be changed');
@@ -170,7 +170,7 @@ describe('P-2: verification by a second person', () => {
     const applied = await api.request('POST', '/community/trips/apply', { token: checker.token, body: { departureId: dep.id, travellers: [{ fullName: 'Checker Self' }], contactPhone: '+255 700 333 444' } });
     assert.equal(applied.status, 201, JSON.stringify(applied.body));
     const own = await prisma.booking.findUniqueOrThrow({ where: { reference: applied.body.reference } });
-    await api.request('POST', `/cc/applications/${own.id}/payments`, { token: owner, body: { amount: 1, method: 'CASH', confirmWhenPaid: false } });
+    await api.request('POST', `/cc/applications/${own.id}/payments`, { token: owner, body: { amount: 1, method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: own.id } });
     const r = await verify(checker.token, line.id);
     assert.equal(r.status, 403);
@@ -192,7 +192,7 @@ describe('P-2: honest totals', () => {
     const maker = await staffWith('p2-mk4', ['bookings.view', 'bookings.edit']);
     const year = new Date().getUTCFullYear();
     const reportBefore = (await api.request('GET', `/cc/finance/reports?year=${year}`, { token: owner })).body;
-    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 7, method: 'CASH', confirmWhenPaid: false } });
+    await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: maker.token, body: { amount: 7, method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
     const line = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id } });
     const cur = line.currency;
     const mid = (await api.request('GET', `/cc/finance/reports?year=${year}`, { token: owner })).body;

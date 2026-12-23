@@ -10,6 +10,7 @@ import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
+import { shownStatuses } from '../../services/refundsDue';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../../realtime/socket';
@@ -109,7 +110,7 @@ peopleRouter.get(
     const [bookings, activityRequests, enquiries, sessions, reports] = await Promise.all([
       prisma.booking.findMany({
         where: { userId: user.id },
-        select: { id: true, reference: true, status: true, channel: true, totalAmount: true, amountPaid: true, currency: true, createdAt: true, trip: { select: { title: true } }, departure: { select: { startDate: true } } },
+        select: { id: true, reference: true, status: true, paymentStatus: true, channel: true, totalAmount: true, amountPaid: true, currency: true, createdAt: true, trip: { select: { title: true } }, departure: { select: { startDate: true } } },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.activityParticipant.findMany({ where: { userId: user.id }, select: { id: true, status: true, createdAt: true, activity: { select: { title: true, slug: true } } }, orderBy: { createdAt: 'desc' } }),
@@ -130,7 +131,8 @@ peopleRouter.get(
       orderBy: { createdAt: 'desc' },
     });
     await audit(req, { action: 'view', entityType: 'members', entityId: user.id, summary: `Opened the record of ${user.name}`, sensitive: true });
-    res.json({ user: { ...user, interests: parseList(user.interests) }, bookings, registrations, activityRequests, enquiries, sessions, reports });
+    const shown = await shownStatuses(bookings);
+    res.json({ user: { ...user, interests: parseList(user.interests) }, bookings: bookings.map((row) => ({ ...row, status: shown.get(row.id)! })), registrations, activityRequests, enquiries, sessions, reports });
   }),
 );
 

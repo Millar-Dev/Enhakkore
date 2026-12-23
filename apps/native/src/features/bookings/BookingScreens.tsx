@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { moneyBackOpen } from '@enhakkore/shared';
 import { useTranslation } from 'react-i18next';
 import { api } from '@/core/api';
 import { Button } from '@/ui';
@@ -11,6 +12,7 @@ import {
   type ReservationTab,
   type TripTab,
   dateRange,
+  moneyBackText,
   outstanding,
   requestsFor,
   reservationsFor,
@@ -45,7 +47,7 @@ export function MyTripsScreen() {
             lines={[r.destination, dateRange(r.startDate, r.endDate, i18n.language), tr('bookings.travellers', { count: r.travellers }), tr('bookings.reference', { ref: r.reference })]}
             state={awaiting ? tr('bookings.state.AWAITING_PAYMENT') : label(r.phase === 'UPCOMING' ? 'CONFIRMED' : r.phase, r.statusLabel)}
             tone={awaiting ? 'default' : toneFor(r.phase === 'UPCOMING' ? 'CONFIRMED' : r.phase)}
-            note={due ? tr('bookings.outstanding', { amount: due }) : null}
+            note={due ? tr('bookings.outstanding', { amount: due }) : moneyBackOpen(r.moneyBack) ? moneyBackText(r.moneyBack, i18n.language).join(' ') : null}
             onPress={() => openPath(r.tripHref)}
             testID={`trip-${r.reference}`}
           >

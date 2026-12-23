@@ -6,9 +6,11 @@ import { uniqueSlug } from '../lib/ids';
 import { stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
+import { retryOnConflict } from '../lib/txConflict';
 import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
 import { audit } from '../services/audit';
+import { shownStatuses, tellFinanceOwed } from '../services/refundsDue';
 import { notify } from '../services/notifications';
 import { documentsOf, sendDocument } from './organizers';
 import { platformStats } from '../services/stats';
@@ -426,10 +428,12 @@ adminRouter.get(
       prisma.booking.count({ where }),
     ]);
 
+    const shown = await shownStatuses(rows);
     res.json(
       paginated(
         rows.map((booking) => ({
           ...toBooking(booking),
+          status: shown.get(booking.id)!,
           traveller: { name: booking.user.name, email: booking.user.email },
         })),
         total,
@@ -469,6 +473,12 @@ adminRouter.post(
       );
     }
 
+    // Money the gateway could not return when the booking closed is on finance's list, to be sent by
+    // hand. Sending it through the gateway as well would return it twice.
+    if (await prisma.refundDueEntry.findFirst({ where: { refundDue: { bookingId: booking.id }, kind: 'ADDED', cause: { notIn: ['TRAVELLER_LEFT', 'OVERPAYMENT'] } }, select: { id: true } })) {
+      throw ApiError.unprocessable('This money is already under "Money to return" in Finance. Record how it was sent back there.', 'already_owed');
+    }
+
     // Claim the payment atomically: of two refunds racing, only one proceeds.
     const claimed = await prisma.payment.updateMany({
       where: { id: payment.id, status: 'SUCCEEDED' },
@@ -487,7 +497,8 @@ adminRouter.post(
       throw ApiError.unprocessable('The refund could not be completed.', 'refund_failed');
     }
 
-    await releaseBooking(booking.id, input.reason, 'REFUNDED');
+    const { owed } = await retryOnConflict(() => releaseBooking(booking.id, input.reason, 'REFUNDED', { actorId: req.auth!.id }));
+    await tellFinanceOwed(owed, booking.reference);
     // The same reversal as a traveller's own cancellation: the impact contribution goes back too.
     await reverseBookingContributions(booking.id);
 

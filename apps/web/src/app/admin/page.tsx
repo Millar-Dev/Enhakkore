@@ -78,6 +78,13 @@ export default function AdminOverview() {
         {tile('Open safety reports', c.openReports, '/admin/moderation', 'reviews.view', true)}
       </div>
 
+      {data?.money?.refundsDue?.open > 0 && (
+        <Link href="/admin/finance?tab=return" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-clay-400 bg-clay-50 p-4" data-testid="overview-return">
+          <span><span className="block text-xs font-semibold text-ink-muted">Money to return on trip bookings</span><span className="mt-1 block text-lg font-bold text-ink">{sums(Object.fromEntries(data.money.refundsDue.toSend.map((row: any) => [row.currency, row.amount])))} still to send</span></span>
+          <span className="text-sm font-semibold text-ink">{data.money.refundsDue.open} open{data.money.refundsDue.overdue > 0 ? ` · ${data.money.refundsDue.overdue} overdue` : ''} →</span>
+        </Link>
+      )}
+
       <h2 className="mb-3 mt-7 text-sm font-bold uppercase tracking-wider text-ink-muted">On the website</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {tile('Registered members', c.members, '/admin/members', 'members.view')}

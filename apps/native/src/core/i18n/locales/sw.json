@@ -1607,7 +1607,10 @@
         "APPROVED": "Malipo yamekubaliwa",
         "REJECTED": "Malipo yamekataliwa",
         "REFUNDED": "Imerejeshewa pesa",
-        "CANCELLED": "Imeghairiwa"
+        "CANCELLED": "Imeghairiwa",
+        "REFUND_DUE": "Marejesho yanadaiwa",
+        "REFUND_RECORDED": "Marejesho yanahakikiwa",
+        "REFUND_PART": "Imerejeshwa kwa sehemu"
       },
       "howTo": "Lipa kwa programu yako ya pesa kwa simu au benki ukitumia maelezo haya, kisha utume risiti hapa chini.",
       "accountName": "Jina: {{name}}",
@@ -1645,7 +1648,8 @@
         "APPROVED": "Malipo yamekubaliwa",
         "REJECTED": "Malipo yamekataliwa"
       }
-    }
+    },
+    "moneyBack": "Fedha za kurudishiwa"
   },
   "scanner": {
     "title": "Kichanganuzi cha kuingia",

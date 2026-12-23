@@ -1607,7 +1607,10 @@
         "APPROVED": "Payment approved",
         "REJECTED": "Payment rejected",
         "REFUNDED": "Refunded",
-        "CANCELLED": "Cancelled"
+        "CANCELLED": "Cancelled",
+        "REFUND_DUE": "Refund due",
+        "REFUND_RECORDED": "Refund being checked",
+        "REFUND_PART": "Partly refunded"
       },
       "howTo": "Pay with your mobile-money app or bank using these details, then send the receipt below.",
       "accountName": "Name: {{name}}",
@@ -1645,7 +1648,8 @@
         "APPROVED": "Payment approved",
         "REJECTED": "Payment rejected"
       }
-    }
+    },
+    "moneyBack": "Money back to you"
   },
   "scanner": {
     "title": "Check-in scanner",

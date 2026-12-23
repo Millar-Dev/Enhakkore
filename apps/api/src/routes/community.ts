@@ -11,10 +11,13 @@ import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
+import { retryOnConflict } from '../lib/txConflict';
 import { textContains } from '../lib/search';
 import { can, requireAuth } from '../middleware/auth';
+import { auditRow } from '../services/audit';
 import { notify, notifyStaff } from '../services/notifications';
-import { paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
+import { paymentSummary } from './tripPayments';
+import { forTraveller, moneyBackFor, outstandingOf, oweEverythingHeld, owedSentence, tellFinanceOwed } from '../services/refundsDue';
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
@@ -273,11 +276,13 @@ communityRouter.post(
 
     const booking = await prisma.$transaction(async (tx) => {
       const claimed = await tx.tripDate.updateMany({
-        where: { id: departure.id, seatsBooked: { lte: departure.capacity - count } },
+        where: { id: departure.id, status: { notIn: ['CLOSED', 'DEPARTED'] }, seatsBooked: { lte: departure.capacity - count } },
         data: { seatsBooked: { increment: count } },
       });
       if (claimed.count === 0) {
         const fresh = await tx.tripDate.findUniqueOrThrow({ where: { id: departure.id } });
+        // Closed or cancelled by the team since the page was opened.
+        if (['CLOSED', 'DEPARTED'].includes(fresh.status)) throw ApiError.unprocessable('Applications for this date are closed.', 'departure_closed');
         const left = Math.max(0, fresh.capacity - fresh.seatsBooked);
         throw ApiError.conflict(left === 0 ? 'This date is full.' : `Only ${left} ${left === 1 ? 'place is' : 'places are'} left on this date.`, 'not_enough_seats');
       }
@@ -329,11 +334,11 @@ communityRouter.get(
   route(async (req, res) => {
     const rows = await prisma.booking.findMany({
       where: { userId: req.auth!.id, channel: 'APPLICATION' },
-      include: { trip: { select: { title: true, slug: true, heroImage: true } }, departure: { select: { startDate: true, endDate: true } } },
+      include: { trip: { select: { title: true, slug: true, heroImage: true } }, departure: { select: { startDate: true, endDate: true } }, user: { select: { locale: true } }, refundDue: true },
       orderBy: { createdAt: 'desc' },
     });
-    const checking = await refundsBeingChecked(rows);
-    res.json(rows.map((row) => ({ reference: row.reference, ...statusesForTraveller(row, checking.has(row.id)), refundPending: checking.has(row.id), travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
+    const backs = await moneyBackFor(rows);
+    res.json(rows.map((row) => ({ reference: row.reference, ...forTraveller(row, backs.get(row.id), row.user.locale), outstanding: outstandingOf(row), travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
   }),
 );
 
@@ -346,17 +351,19 @@ communityRouter.get(
       include: {
         trip: { select: { title: true, slug: true, heroImage: true, paymentInstructions: true, paymentOptions: true, cancellationPolicy: true, depositAmount: true, currency: true } },
         departure: { include: { conversation: { select: { id: true } } } },
-        travellerList: { select: { fullName: true, phone: true, email: true } },
+        travellerList: { where: { leftAt: null }, select: { fullName: true, phone: true, email: true } },
+        refundDue: true,
+        user: { select: { locale: true } },
         payments: { where: { status: 'SUCCEEDED' }, select: { amount: true, currency: true, method: true, settledAt: true, providerRef: true } },
       },
     });
     if (!booking) throw ApiError.notFound('We could not find that application.');
     const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
-    const refundPending = (await refundsBeingChecked([booking])).has(booking.id);
+    const back = (await moneyBackFor([booking])).get(booking.id);
     res.json({
       reference: booking.reference,
-      ...statusesForTraveller(booking, refundPending),
-      refundPending,
+      ...forTraveller(booking, back, booking.user.locale),
+      outstanding: outstandingOf(booking),
       paymentSummary: paymentSummary(booking, booking.trip),
       travellers: booking.travellerList,
       priceTier: booking.priceTier,
@@ -382,24 +389,43 @@ communityRouter.post(
   '/applications/:reference/withdraw',
   requireAuth,
   route(async (req, res) => {
-    const booking = await prisma.booking.findFirst({ where: { reference: req.params.reference, userId: req.auth!.id, channel: 'APPLICATION' }, include: { departure: true } });
+    const booking = await prisma.booking.findFirst({ where: { reference: req.params.reference, userId: req.auth!.id, channel: 'APPLICATION' }, include: { departure: true, trip: { select: { title: true } } } });
     if (!booking) throw ApiError.notFound();
     if (!['APPLIED', 'PENDING_PAYMENT'].includes(booking.status)) {
       throw ApiError.unprocessable(booking.status === 'CONFIRMED' ? 'Your booking is confirmed — contact Enhakkore on WhatsApp to cancel, under the cancellation policy.' : 'This application is already closed.');
     }
-    await prisma.$transaction(async (tx) => {
+    const owed = await retryOnConflict(() => prisma.$transaction(async (tx) => {
       // Conditional on the status at the moment of writing: a confirmation
       // (or a second withdrawal) that lands first wins, and the seats are
       // given back once, by an atomic decrement rather than a stale total.
       const moved = await tx.booking.updateMany({
         where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT'] } },
-        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant' },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelReason: 'Withdrawn by the applicant', paymentStatus: 'CANCELLED' },
       });
       if (moved.count === 0) throw new ApiError(409, 'This application changed meanwhile (it may have just been confirmed). Refresh to see it.', 'already_decided');
       // Same guarded decrement as every other release (with a recount if the counter was already too low).
-      await returnSeats(tx, booking.tripDateId, booking.travellers);
-    });
-    res.json({ ok: true });
+      const { travellers } = await tx.booking.findUniqueOrThrow({ where: { id: booking.id }, select: { travellers: true } });
+      await returnSeats(tx, booking.tripDateId, travellers);
+      // Anything already verified on it is owed back from this moment.
+      const due = await oweEverythingHeld(tx, booking.id, { cause: 'WITHDRAWN', reason: 'Withdrawn by the applicant', actorId: req.auth!.id });
+      await tx.auditLog.create({
+        data: auditRow(req, {
+          action: 'status',
+          entityType: 'applications',
+          entityId: booking.id,
+          summary: `Application ${booking.reference} withdrawn by the applicant${due ? ', with money to return' : ''}`,
+          before: { status: booking.status },
+          after: { status: 'CANCELLED', ...(due ? { owedBack: due.amount, currency: due.currency } : {}) },
+          sensitive: due !== null,
+        }),
+      });
+      return due;
+    }));
+    await tellFinanceOwed(owed, booking.reference);
+    if (owed) {
+      await notify({ userId: req.auth!.id, type: 'TRIP_UPDATE', title: `Application withdrawn · ${booking.trip.title}`, body: `Your place has been given up.${owedSentence(owed)}`, link: `/account/applications/${booking.reference}` }).catch(() => undefined);
+    }
+    res.json({ ok: true, owedBack: owed ? { amount: owed.amount, currency: owed.currency } : null });
   }),
 );
 

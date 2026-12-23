@@ -55,7 +55,8 @@
     "payments": {
       "tab": {
         "due": "To complete",
-        "paid": "Paid"
+        "paid": "Paid",
+        "returns": "Money back"
       },
       "note": "A payment shows as paid only after Enhakkore has verified the money arrived. Sending a receipt does not mark it paid by itself.",
       "none": "No payment records yet.",

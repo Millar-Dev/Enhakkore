@@ -131,7 +131,7 @@ describe('P-3: confirming an application with nothing paid', () => {
     // Pay less than the deposit (recorded, not auto-confirmed).
     const deposit = booking.trip.depositAmount ? Math.min(booking.trip.depositAmount * booking.travellers, booking.totalAmount) : booking.totalAmount;
     assert.ok(deposit > 1);
-    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: toMajor(1, booking.currency), method: 'CASH', confirmWhenPaid: false } });
+    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: toMajor(1, booking.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
     assert.equal(pay.status, 200, JSON.stringify(pay.body));
     const staff = await staffWith('p3-part', ['bookings.view', 'bookings.edit']);
     assert.equal((await confirmApp(staff.token, booking.id, REASON)).status, 403);
@@ -142,7 +142,7 @@ describe('P-3: confirming an application with nothing paid', () => {
   test('a booking whose deposit is recorded still confirms with bookings.edit, no reason needed', async () => {
     const booking = await application('p3paid');
     const deposit = booking.trip.depositAmount ? Math.min(booking.trip.depositAmount * booking.travellers, booking.totalAmount) : booking.totalAmount;
-    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: toMajor(deposit, booking.currency), method: 'CASH', confirmWhenPaid: false } });
+    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: toMajor(deposit, booking.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
     assert.equal(pay.status, 200, JSON.stringify(pay.body));
     const staff = await staffWith('p3-paid', ['bookings.view', 'bookings.edit']);
     const r = await confirmApp(staff.token, booking.id);

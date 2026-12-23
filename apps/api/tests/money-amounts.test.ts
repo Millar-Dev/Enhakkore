@@ -160,7 +160,7 @@ describe('receipts: the amount and its currency', () => {
     const t = await trip({ currency: 'USD', basePrice: 25_050, deposit: null });
     const { booking } = await apply('usdcents', t.departureId);
     const url = `/cc/applications/${booking.id}/payments`;
-    const bad = await api.request('POST', url, { token: owner, body: { amount: 250.505, currency: 'USD', method: 'CASH' } });
+    const bad = await api.request('POST', url, { token: owner, body: { amount: 250.505, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(bad.status, 422);
     const ok = await api.request('POST', url, { token: owner, body: { amount: 250.5, currency: 'USD', method: 'BANK_TRANSFER', reference: `BK${uniq()}` } });
     assert.equal(ok.status, 200, JSON.stringify(ok.body));
@@ -216,9 +216,9 @@ describe('the deposit typed by an administrator', () => {
     const summary = await summaryOf(member.token, booking.reference);
     assert.deepEqual([summary.total, summary.deposit, summary.depositOutstanding, summary.currency], [50_000, 10_000, 10_000, 'USD']);
     const url = `/cc/applications/${booking.id}/payments`;
-    const part = await api.request('POST', url, { token: owner, body: { amount: 99.99, currency: 'USD', method: 'CASH' } });
+    const part = await api.request('POST', url, { token: owner, body: { amount: 99.99, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(part.body.status, 'APPLIED', JSON.stringify(part.body).slice(0, 200));
-    const rest = await api.request('POST', url, { token: owner, body: { amount: 0.01, currency: 'USD', method: 'CASH' } });
+    const rest = await api.request('POST', url, { token: owner, body: { amount: 0.01, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(rest.body.status, 'CONFIRMED');
   });
 });
@@ -267,16 +267,16 @@ describe('a booking in another currency than the trip’s deposit', () => {
     const t = await mixed();
     const { booking } = await apply('mixstaff', t.departureId, { tier: 'International visitor' });
     const url = `/cc/applications/${booking.id}/payments`;
-    const part = await api.request('POST', url, { token: owner, body: { amount: 50, currency: 'USD', method: 'CASH' } });
+    const part = await api.request('POST', url, { token: owner, body: { amount: 50, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.deepEqual([part.status, part.body.status], [200, 'APPLIED']);
-    const rest = await api.request('POST', url, { token: owner, body: { amount: 200, currency: 'USD', method: 'CASH' } });
+    const rest = await api.request('POST', url, { token: owner, body: { amount: 200, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.deepEqual([rest.status, rest.body.status], [200, 'CONFIRMED']);
   });
 
   test('confirming before the full price is paid needs the special permission, and is always in the audit trail', async () => {
     const t = await mixed();
     const { booking } = await apply('mixover', t.departureId, { tier: 'International visitor' });
-    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 50, currency: 'USD', method: 'CASH' } });
+    const pay = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 50, currency: 'USD', method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
     assert.equal(pay.status, 200);
     const confirm = (token: string) => api.request('POST', `/cc/applications/${booking.id}/decision`, { token, body: { action: 'confirm', reason: REASON } });
 

@@ -499,6 +499,7 @@ model Booking {
   donations     Donation[]
   commission    PlatformCommission?
   review        Review?
+  refundDue     RefundDue?
 
   @@index([userId, status])
   @@index([tripId])
@@ -517,6 +518,9 @@ model BookingTraveller {
   /// Free-text dietary/medical notes. Treated as sensitive: never returned to
   /// anyone but the traveller who booked, the trip's organizer, and admins.
   notes     String?
+  /// Set when the team takes this person off a booking the others keep. The
+  /// name stays; who did it and why is in the audit log.
+  leftAt    DateTime?
 
   booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 }
@@ -1926,6 +1930,13 @@ model FinanceTransaction {
   createdById    String?
   verifiedById   String?
   verifiedAt     DateTime?
+  /// A line someone refused at the second check, or that its recorder took
+  /// back: it is CANCELLED, and this says who, when and why.
+  rejectedById   String?
+  rejectedAt     DateTime?
+  rejectReason   String?
+  /// The money owed back that this refund pays (REFUND lines on bookings).
+  refundDueId    String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
@@ -1933,6 +1944,74 @@ model FinanceTransaction {
   @@index([type, status])
   @@index([relatedType, relatedId])
   @@index([division])
+  @@index([bookingId])
+  @@index([refundDueId])
+}
+
+/// Money owed back to a traveller on one booking. There is at most one per
+/// booking (the unique bookingId is what stops a second), it is never deleted,
+/// and no change to the booking or its trip alters it. FinanceTransaction
+/// REFUND lines stay the evidence of what was sent; this only says what is
+/// still owed. Always 0 <= amountVerified <= amountRecorded <= amountDue.
+model RefundDue {
+  id             String    @id @default(cuid())
+  /// Short code staff quote, e.g. RD-4K7Q2M.
+  reference      String    @unique
+  bookingId      String    @unique
+  /// The booking's currency. All amounts are its integer minor units.
+  currency       String
+  amountDue      Int       @default(0)
+  /// Refunds recorded against it and not refused, checked or not.
+  amountRecorded Int       @default(0)
+  /// Of those, the ones a second person has verified.
+  amountVerified Int       @default(0)
+  /// Kept under the trip's cancellation terms, approved by a second person.
+  amountRetained Int       @default(0)
+  /// Staff-only reminder date. Nothing happens by itself when it passes.
+  dueBy          DateTime
+  /// Last time a refund was refused, until another one is recorded.
+  rejectedAt     DateTime?
+  /// Set only when everything owed has been returned and verified (or nothing is owed any more).
+  resolvedAt     DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  booking Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  entries RefundDueEntry[]
+
+  @@index([resolvedAt, dueBy])
+}
+
+/// Every change to what is owed on a RefundDue, and who made it. Rows are only
+/// added; a REDUCTION is decided once.
+model RefundDueEntry {
+  id           String    @id @default(cuid())
+  refundDueId  String
+  /// ADDED (more is owed) | REDUCTION (keep some under the terms) | RELEASED (kept money given back
+  /// after all) | CORRECTION (money that never arrived)
+  kind         String
+  /// WITHDRAWN | DECLINED | CANCELLED_BY_TEAM | DEPARTURE_CANCELLED | TRAVELLER_LEFT |
+  /// OVERPAYMENT | LATE_PAYMENT | AFTER_TRIP | OTHER | RETAINED | NOT_RECEIVED
+  cause        String
+  amount       Int
+  reason       String?
+  /// REDUCTION: the cancellation terms it relies on, as written by the proposer.
+  terms        String?
+  /// APPLIED | PROPOSED | APPROVED | REJECTED | WITHDRAWN
+  status       String    @default("APPLIED")
+  /// What created it ("close:<booking>", "receipt:<id>", "reduce:<refund due>" while
+  /// open). Unique, so one event can never be counted twice.
+  sourceKey    String?   @unique
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  decidedById  String?
+  decidedAt    DateTime?
+  decisionNote String?
+
+  refundDue RefundDue @relation(fields: [refundDueId], references: [id], onDelete: Restrict)
+
+  @@index([refundDueId])
+  @@index([status])
 }
 
 // ---------------------------------------------------------------------------

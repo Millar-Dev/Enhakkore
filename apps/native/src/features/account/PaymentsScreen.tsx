@@ -1,9 +1,10 @@
-import { formatMoney } from '@enhakkore/shared';
+import { formatMoney, moneyBackOpen } from '@enhakkore/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Button, Text, useTheme } from '@/ui';
+import { moneyBackText } from '../bookings/data';
 import { PAYMENT_TABS, bookingRoute, paymentStateKey, usePayments, type PaymentTab } from './records';
 import { AccountPage, ChipTabs, Empty, Loading, RowCard, StatusPill } from './ui';
 
@@ -28,7 +29,7 @@ export function PaymentsScreen() {
       title={tr('me.items.payments.label')}
       testID="payments-screen"
       refresh={query.refetch}
-      top={<ChipTabs testID="payments-tab" value={tab} onChange={setTab} items={PAYMENT_TABS.map((key) => ({ key, label: tr(`acct.payments.tab.${key}`), count: data ? data[key].length : null }))} />}
+      top={<ChipTabs testID="payments-tab" value={tab} onChange={setTab} items={PAYMENT_TABS.filter((key) => key !== 'returns' || !!data?.returns?.length).map((key) => ({ key, label: tr(`acct.payments.tab.${key}`), count: data ? (data[key] ?? []).length : null }))} />}
     >
       <View style={{ padding: t.space[3], borderRadius: 14, backgroundColor: t.colors.accent }}>
         <Text variant="caption" style={{ color: t.colors.onAccent }}>{tr('acct.payments.note')}</Text>
@@ -63,6 +64,18 @@ export function PaymentsScreen() {
             </RowCard>
           ))
         )
+      ) : tab === 'returns' ? (
+        (data.returns ?? []).map((row) => (
+          <RowCard
+            key={row.bookingReference}
+            image={row.image}
+            title={row.title}
+            testID={`payment-return-${row.bookingReference}`}
+            onPress={() => open(row.bookingReference)}
+            lines={[moneyBackText(row, i18n.language).join(' '), tr('bookings.reference', { ref: row.bookingReference })]}
+            right={<Text weight="bold">{formatMoney({ amount: moneyBackOpen(row) ? row.owed + row.checking : row.returned, currency: row.currency })}</Text>}
+          />
+        ))
       ) : data.paid.length === 0 ? (
         <Empty icon="card-outline" text={tr('acct.payments.none')} />
       ) : (

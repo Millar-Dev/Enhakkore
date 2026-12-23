@@ -122,9 +122,9 @@ describe('fix 1: nobody on the team acts on money that is their own', () => {
     const other = await api.register('fix-other-applicant');
     const theirs = await apply(other.token, departureId);
     try {
-      const own = await api.request('POST', `/cc/applications/${mine.id}/payments`, { token: s.token, body: { amount: toMajor(mine.totalAmount, mine.currency), method: 'CASH' } });
+      const own = await api.request('POST', `/cc/applications/${mine.id}/payments`, { token: s.token, body: { amount: toMajor(mine.totalAmount, mine.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
       assert.equal(own.status, 403);
-      const fine = await api.request('POST', `/cc/applications/${theirs.id}/payments`, { token: s.token, body: { amount: toMajor(1000, theirs.currency), method: 'CASH', confirmWhenPaid: false } });
+      const fine = await api.request('POST', `/cc/applications/${theirs.id}/payments`, { token: s.token, body: { amount: toMajor(1000, theirs.currency), method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
       assert.equal(fine.status, 200, JSON.stringify(fine.body));
       const ownRefund = await api.request('POST', `/cc/applications/${mine.id}/refund`, { token: s.token, body: { amount: 1, cancel: false } });
       assert.equal(ownRefund.status, 403);
@@ -149,17 +149,17 @@ describe('fix 1: nobody on the team acts on money that is their own', () => {
         [1e12, 'absurd'],
       ];
       for (const [amount, label] of bad) {
-        const r = await api.request('POST', url, { token: owner, body: { amount, method: 'CASH' } });
+        const r = await api.request('POST', url, { token: owner, body: { amount, method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
         assert.ok(r.status === 422 || r.status === 400, `${label} → ${r.status}`);
       }
-      const wrongCurrency = await api.request('POST', url, { token: owner, body: { amount: 1, currency: other, method: 'CASH' } });
+      const wrongCurrency = await api.request('POST', url, { token: owner, body: { amount: 1, currency: other, method: 'CASH', note: 'Paid by the traveller at the office desk.' } });
       assert.equal(wrongCurrency.status, 422);
       assert.equal(wrongCurrency.body.error.code, 'currency_mismatch');
       const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
       assert.equal(after.amountPaid, 0);
       assert.equal(await prisma.payment.count({ where: { bookingId: booking.id } }), 0);
       // The right currency, spelled in lower case, is accepted.
-      const ok = await api.request('POST', url, { token: owner, body: { amount: toMajor(toMinor(1, booking.currency), booking.currency), currency: booking.currency.toLowerCase(), method: 'CASH', confirmWhenPaid: false } });
+      const ok = await api.request('POST', url, { token: owner, body: { amount: toMajor(toMinor(1, booking.currency), booking.currency), currency: booking.currency.toLowerCase(), method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
       assert.equal(ok.status, 200, JSON.stringify(ok.body));
     } finally {
       await prisma.booking.update({ where: { id: booking.id }, data: { status: 'CANCELLED' } });

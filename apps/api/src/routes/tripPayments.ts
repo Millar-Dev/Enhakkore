@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { PAYMENT_RECORD_METHODS, bookingDeposit, formatMoney, fullPaymentRequired } from '@enhakkore/shared';
+import { PAYMENT_RECORD_METHODS, bookingDeposit, formatMoney, fullPaymentRequired, paymentEvidenceProblem } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
@@ -11,7 +11,8 @@ import { assertPermission, requireAuth, requireStaff } from '../middleware/auth'
 import { audit } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
 import { ledgerIncome } from '../services/ledger';
-import { REFERENCE_USED_MESSAGE, claimReference, normalizeTransactionRef, paymentRefKey, referenceAlreadyPaid, withReferenceGuard } from '../services/paymentRefs';
+import { OPEN_STATUSES, excessOf, forTraveller, freeMoney, lockBooking, moneyBackFor, outstandingOf, owedBackNotConfirmed, owedSentence, paymentStatusNow, shownStatuses, takePayment, tellFinanceOwed, type Owed } from '../services/refundsDue';
+import { REFERENCE_USED_MESSAGE, claimFile, claimReference, normalizeTransactionRef, paymentRefKey, referenceAlreadyPaid, withReferenceGuard } from '../services/paymentRefs';
 import { notify, notifyStaff } from '../services/notifications';
 import { paymentGateway } from '../services/payments';
 import { MAX_MANUAL_PAYMENT, assertAmountCurrency } from '../services/payments/policy';
@@ -38,36 +39,11 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
-export const REFUND_BEING_CHECKED = 'Refund recorded, being checked';
-const REFUND_BEING_CHECKED_SW = 'Marejesho ya fedha yamehifadhiwa na yanasubiri uhakiki.';
-
-/**
- * Which of these bookings were closed with a refund that a second person has
- * not checked yet. Recording a refund is not proof the traveller has the money,
- * so these are not shown to them as "Refunded".
- */
-export async function refundsBeingChecked(bookings: { id: string; status: string }[]): Promise<Set<string>> {
-  const refunded = bookings.filter((booking) => booking.status === 'REFUNDED').map((booking) => booking.id);
-  if (refunded.length === 0) return new Set();
-  const lines = await prisma.financeTransaction.findMany({ where: { type: 'REFUND', status: 'PENDING', bookingId: { in: refunded } }, select: { bookingId: true } });
-  return new Set(lines.map((line) => line.bookingId!));
-}
-
-/**
- * The statuses a traveller's app is given. Installed older versions do not know
- * `refundPending` and word REFUNDED themselves as "Refunded", so until the
- * second check they get what is already true: the booking is closed
- * (CANCELLED), and a payment status they have no word for, which makes them
- * show `paymentStatusLabel` as it comes. The stored booking is not changed.
- */
-export const statusesForTraveller = (booking: { status: string; paymentStatus: string }, refundPending: boolean) =>
-  refundPending ? { status: 'CANCELLED', paymentStatus: 'REFUND_RECORDED' } : { status: booking.status, paymentStatus: booking.paymentStatus };
-
-type BookingMoney = { travellers: number; totalAmount: number; amountPaid: number; currency: string };
+type BookingMoney = { travellers: number; totalAmount: number; amountPaid: number; currency: string; status: string; refundDue?: { amountDue: number; amountRecorded: number; amountVerified: number; amountRetained: number } | null };
 type TripDeposit = { depositAmount: number | null; currency: string };
 
 /** The deposit due on a booking, or null when the full price is due before the place is confirmed. */
-export function depositOf(booking: BookingMoney, trip: TripDeposit): number | null {
+export function depositOf(booking: Pick<BookingMoney, 'travellers' | 'totalAmount' | 'currency'>, trip: TripDeposit): number | null {
   return bookingDeposit({ depositPerPerson: trip.depositAmount, depositCurrency: trip.currency, currency: booking.currency, travellers: booking.travellers, total: booking.totalAmount });
 }
 
@@ -82,7 +58,7 @@ export function paymentSummary(booking: BookingMoney, trip: TripDeposit) {
     // The deposit is deducted from the price: what is left after it is paid.
     balanceAfterDeposit: deposit !== null ? booking.totalAmount - deposit : null,
     paid: booking.amountPaid,
-    outstanding: Math.max(0, booking.totalAmount - booking.amountPaid),
+    outstanding: outstandingOf(booking),
     depositOutstanding: deposit !== null ? Math.max(0, deposit - booking.amountPaid) : null,
     currency: booking.currency,
   };
@@ -91,7 +67,7 @@ export function paymentSummary(booking: BookingMoney, trip: TripDeposit) {
 async function memberBooking(reference: string, userId: string) {
   const booking = await prisma.booking.findFirst({
     where: { reference, userId, channel: 'APPLICATION' },
-    include: { trip: { select: { id: true, title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { locale: true } } },
+    include: { trip: { select: { id: true, title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { locale: true } }, refundDue: true },
   });
   if (!booking) throw ApiError.notFound('We could not find that booking.');
   return booking;
@@ -110,15 +86,14 @@ tripPaymentsMember.get(
     );
     const gateway = paymentGateway();
     const receipts = await prisma.paymentReceipt.findMany({ where: { bookingId: booking.id }, orderBy: { createdAt: 'desc' } });
-    const refundPending = (await refundsBeingChecked([booking])).has(booking.id);
+    const { moneyBackLabel, ...shown } = forTraveller(booking, (await moneyBackFor([booking])).get(booking.id), booking.user.locale);
     // Only the trip's own currency can be paid today: no exchange-rate source is
     // connected, so no converted amount is ever invented.
     const accepted = new Set(methods.flatMap((method) => parseList(method.currencies)));
     res.json({
       reference: booking.reference,
-      ...statusesForTraveller(booking, refundPending),
-      paymentStatusLabel: refundPending ? (booking.user.locale === 'sw' ? REFUND_BEING_CHECKED_SW : REFUND_BEING_CHECKED) : (PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus),
-      refundPending,
+      ...shown,
+      paymentStatusLabel: moneyBackLabel ?? PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus,
       summary: paymentSummary(booking, booking.trip),
       currencies: [{ code: booking.currency, available: true, rate: 1, note: 'Pay in the trip currency.' }].concat(
         [...accepted].filter((code) => code !== booking.currency).map((code) => ({ code, available: false, rate: 0, note: 'Not available yet: no live exchange-rate source is connected.' })),
@@ -255,7 +230,7 @@ async function duplicateReferences(rows: { id: string; reference: string; transa
   const out = new Map<string, DuplicateOf>();
   const norms = new Map<string, string>();
   for (const row of rows) {
-    const norm = row.refNorm ?? normalizeTransactionRef(row.transactionRef);
+    const norm = normalizeTransactionRef(row.transactionRef) ?? row.refNorm;
     if (norm) norms.set(row.id, norm);
   }
   const unique = [...new Set(norms.values())];
@@ -294,7 +269,7 @@ tripPaymentsAdmin.get(
     const [rows, total, counts] = await Promise.all([
       prisma.paymentReceipt.findMany({
         where,
-        include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, user: { select: { name: true, username: true, phone: true, email: true } }, departure: { select: { startDate: true } } } } },
+        include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, user: { select: { name: true, username: true, phone: true, email: true } }, departure: { select: { startDate: true } }, refundDue: true } } },
         orderBy: { createdAt: 'desc' },
         skip: params.skip,
         take: params.take,
@@ -302,7 +277,7 @@ tripPaymentsAdmin.get(
       prisma.paymentReceipt.count({ where }),
       prisma.paymentReceipt.groupBy({ by: ['status'], _count: { _all: true } }),
     ]);
-    const duplicates = await duplicateReferences(rows);
+    const [duplicates, shown] = await Promise.all([duplicateReferences(rows), shownStatuses(rows.map((row) => row.booking))]);
     res.json({
       ...paginated(
         rows.map((row) => ({
@@ -325,6 +300,7 @@ tripPaymentsAdmin.get(
             status: row.booking.status,
             paymentStatus: row.booking.paymentStatus,
             travellers: row.booking.travellers,
+            shownStatus: shown.get(row.booking.id),
             trip: row.booking.trip.title,
             startDate: row.booking.departure.startDate,
             customer: row.booking.user,
@@ -365,6 +341,10 @@ const decisionSchema = z.object({
   /** The currency `amount` is in: the booking's. Required with an amount when it has cents. */
   currency: z.string().trim().length(3).optional(),
   method: z.enum(['MOBILE_MONEY', 'BANK_TRANSFER', 'CASH', 'CARD', 'OTHER']).default('MOBILE_MONEY'),
+  /** Read off the receipt by the team, when the traveller did not type it (or typed it wrong). */
+  transactionRef: z.string().trim().max(120).optional(),
+  /** "This is what really arrived": the part that is not due, or all of it on a closed booking, becomes money owed back. */
+  confirmOwedBack: z.boolean().default(false),
 });
 
 /**
@@ -379,7 +359,7 @@ tripPaymentsAdmin.post(
     const input = decisionSchema.parse(req.body);
     const receipt = await prisma.paymentReceipt.findUnique({
       where: { id: req.params.id },
-      include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } } } } },
+      include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } }, refundDue: true } } },
     });
     if (!receipt) throw ApiError.notFound('Receipt not found.');
     if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status)) throw ApiError.unprocessable(`This receipt was already ${receipt.status.toLowerCase()}.`);
@@ -389,6 +369,8 @@ tripPaymentsAdmin.post(
       throw ApiError.forbidden('You cannot verify a payment on your own booking. Ask another member of the team.');
     }
     const booking = receipt.booking;
+    let owed: Owed | null = null;
+    const usedRef = input.transactionRef || receipt.transactionRef;
     const link = `/account/applications/${booking.reference}`;
     const OPEN_RECEIPT = { in: ['SUBMITTED', 'UNDER_VERIFICATION'] };
     const alreadyDecided = () =>
@@ -454,73 +436,80 @@ tripPaymentsAdmin.post(
     // One notice per receipt decision: a retried notice whose first try was in fact saved is not sent twice.
     const noticeKey = `receipt-decision:${receipt.id}`;
 
+    /** The payment status of the booking as it now stands. A closed booking keeps the one it closed with. */
+    const recount = async (tx: Prisma.TransactionClient) => {
+      const now = await lockBooking(tx, booking.id);
+      const paymentStatus = OPEN_STATUSES.includes(now.status) ? await paymentStatusNow(tx, now) : now.paymentStatus;
+      if (paymentStatus !== now.paymentStatus) await tx.booking.update({ where: { id: now.id }, data: { paymentStatus } });
+      return { status: now.status, paymentStatus, amountPaid: now.amountPaid };
+    };
+
     if (input.action === 'verify') {
       await decide(async (tx) => {
         const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'UNDER_VERIFICATION', reviewedById: req.auth!.id } });
         if (moved.count === 0) throw alreadyDecided();
-        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'UNDER_VERIFICATION' } });
+        savedBooking = await recount(tx);
       });
-      savedBooking = { status: booking.status, paymentStatus: 'UNDER_VERIFICATION', amountPaid: booking.amountPaid };
     } else if (input.action === 'reject') {
       await decide(async (tx) => {
         const moved = await tx.paymentReceipt.updateMany({ where: { id: receipt.id, status: OPEN_RECEIPT }, data: { status: 'REJECTED', reviewNote: input.note, reviewedById: req.auth!.id, reviewedAt: new Date() } });
         if (moved.count === 0) throw alreadyDecided();
-        await tx.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'REJECTED' } });
+        // One refused receipt says nothing about money already verified, or about another receipt still waiting (P-20).
+        savedBooking = await recount(tx);
       });
-      savedBooking = { status: booking.status, paymentStatus: 'REJECTED', amountPaid: booking.amountPaid };
       const told = await afterSaved('telling the traveller', () => notify({ userId: booking.userId, type: 'PAYMENT_FAILED', title: `Payment not verified · ${booking.trip.title}`, body: input.note!, link, dedupeKey: noticeKey }));
       if (!told.ok) unfinished.push('notify_traveller');
     } else {
-      if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed.');
       if (input.amount !== undefined) assertAmountCurrency(input.currency, booking.currency);
       const amount = input.amount ?? receipt.amount;
-      // The same bounds as a payment recorded by hand: a positive whole number
-      // of minor units, at most MAX_MANUAL_PAYMENT and at most what is still
-      // outstanding. Checked before any write (so no value can overflow a
-      // database column), and the balance again atomically below.
-      const outstanding = booking.totalAmount - booking.amountPaid;
-      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_MANUAL_PAYMENT || amount > Math.max(0, outstanding)) {
-        throw ApiError.unprocessable(
-          outstanding <= 0 ? 'This booking is already paid in full.' : `That is more than is still due on this booking (${formatMoney({ amount: Math.max(0, outstanding), currency: booking.currency })}). Check the amount.`,
-          outstanding <= 0 ? 'already_paid' : 'invalid_amount',
-        );
+      // The same bounds as a payment recorded by hand: a positive whole number of
+      // minor units, at most MAX_MANUAL_PAYMENT, and at most what is still due
+      // unless staff confirm that more (or money for a closed booking) really
+      // arrived. Checked before any write, and again on the locked booking below.
+      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > MAX_MANUAL_PAYMENT) throw ApiError.unprocessable('That is more than can be recorded in one payment. Check the amount.', 'invalid_amount');
+      const excess = excessOf(booking, amount);
+      if (excess > 0 && !input.confirmOwedBack) throw owedBackNotConfirmed(booking, excess);
+      const missing = paymentEvidenceProblem({ method: input.method, reference: usedRef, note: input.note });
+      if (missing) {
+        const field = missing.field === 'reference' ? 'transactionRef' : missing.field;
+        throw new ApiError(422, missing.message, missing.field === 'reference' ? 'reference_required' : 'note_required', { [field]: missing.message });
       }
       const receiptTag = `Receipt ${receipt.reference}`;
       // P-1: the transaction reference becomes a unique key on the payment and
       // its ledger line. A second approval of the same reference (even at the
       // same moment, on another receipt) fails the unique index: 409, and the
       // whole transaction below is rolled back.
-      const refKey = paymentRefKey(input.method, receipt.transactionRef);
+      const refKey = paymentRefKey(input.method, usedRef);
       await withReferenceGuard(() => decide(async (tx) => {
         // The receipt moves to APPROVED exactly once. A double click or two
         // staff approving at the same moment: the second finds nothing to
         // move and records no second payment, ledger line or paid amount.
         const moved = await tx.paymentReceipt.updateMany({
           where: { id: receipt.id, status: OPEN_RECEIPT },
-          data: { status: 'APPROVED', amount, reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() },
+          data: { status: 'APPROVED', amount, ...(receipt.transactionRef ? {} : { transactionRef: usedRef || null, refNorm: normalizeTransactionRef(usedRef) }), reviewNote: input.note ?? null, reviewedById: req.auth!.id, reviewedAt: new Date() },
         });
         if (moved.count === 0) throw alreadyDecided();
         // Belt and braces: one manual payment per receipt, ever.
         const duplicate = await tx.payment.findFirst({ where: { bookingId: booking.id, provider: 'manual', note: { startsWith: receiptTag } } });
         if (duplicate) throw alreadyDecided();
-        await claimReference(tx, receipt.transactionRef);
-        // The booking must still be open at the moment the money is recorded.
-        // ...and never take it past the total (another payment recorded meanwhile).
-        const open = await tx.booking.updateMany({
-          where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] }, totalAmount: booking.totalAmount, amountPaid: { lte: booking.totalAmount - amount } },
-          data: { amountPaid: { increment: amount }, paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() },
-        });
-        if (open.count === 0) {
-          const now = await tx.booking.findUniqueOrThrow({ where: { id: booking.id }, select: { status: true } });
-          if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(now.status)) throw ApiError.unprocessable('This booking is closed.');
-          throw new ApiError(409, 'Another payment was recorded on this booking meanwhile, and this one would pay more than is due. Refresh and check the balance.', 'payment_conflict');
+        await claimReference(tx, usedRef);
+        // One uploaded file is evidence of one payment (P-15).
+        await claimFile(tx, receipt.fileAssetId, receipt.id);
+        // Counted on the booking as it stands now: closed or paid by someone else meanwhile, it may
+        // owe this money back, and that is only saved if staff confirmed what they saw.
+        const now = await lockBooking(tx, booking.id);
+        const asSeen = now.status === booking.status && now.totalAmount === booking.totalAmount && now.amountPaid === booking.amountPaid;
+        if (input.confirmOwedBack ? !asSeen : excessOf(now, amount) > 0) {
+          throw new ApiError(409, 'This booking changed meanwhile (another payment, or it was closed), and this money would now be more than is due. Nothing has been saved. Refresh and check the booking.', 'payment_conflict');
         }
+        owed = await takePayment(tx, now, { amount, confirmed: input.confirmOwedBack, sourceKey: `receipt:${receipt.id}`, actorId: req.auth!.id });
+        if (OPEN_STATUSES.includes(now.status)) await tx.booking.update({ where: { id: now.id }, data: { paymentStatus: 'APPROVED', reviewedById: req.auth!.id, reviewedAt: new Date() } });
         const payment = await tx.payment.create({
           data: {
             bookingId: booking.id,
             method: input.method,
             provider: 'manual',
-            providerRef: receipt.transactionRef ?? paymentReference(),
+            providerRef: usedRef || paymentReference(),
             amount,
             currency: booking.currency,
             status: 'SUCCEEDED',
@@ -540,7 +529,7 @@ tripPaymentsAdmin.post(
           relatedId: booking.tripDateId,
           relatedLabel: `${booking.trip.title} · ${booking.departure.startDate.toISOString().slice(0, 10)}`,
           paymentMethod: input.method,
-          reference: receipt.transactionRef ?? receipt.reference,
+          reference: usedRef || receipt.reference,
           counterparty: booking.user.name,
           date: new Date(),
           bookingId: booking.id,
@@ -550,7 +539,7 @@ tripPaymentsAdmin.post(
           notes: `Booking ${booking.reference}, receipt ${receipt.reference}`,
         });
       }));
-      const read = await afterSaved('reading the booking back', () => prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }));
+      const read = await afterSaved('reading the booking back', () => Promise.all([prisma.booking.findUniqueOrThrow({ where: { id: booking.id } }), prisma.refundDue.findUnique({ where: { bookingId: booking.id } })]).then(([row, refundDue]) => ({ ...row, refundDue })));
       if (!read.ok) {
         // Not known whether the place is now due: staff check the application.
         unfinished.push('check_place', 'notify_traveller');
@@ -559,9 +548,10 @@ tripPaymentsAdmin.post(
         savedBooking = { status: fresh.status, paymentStatus: fresh.paymentStatus, amountPaid: fresh.amountPaid };
         const summary = paymentSummary(fresh, booking.trip);
         const threshold = summary.deposit ?? summary.total;
-        const balance = summary.outstanding > 0 ? `Remaining balance: ${formatMoney({ amount: summary.outstanding, currency: summary.currency })}.` : 'Paid in full. Thank you.';
+        const open = OPEN_STATUSES.includes(fresh.status);
+        const balance = !open && fresh.status !== 'COMPLETED' ? `It reached us after this booking was closed.${owedSentence(owed)}` : summary.outstanding > 0 ? `Remaining balance: ${formatMoney({ amount: summary.outstanding, currency: summary.currency })}.` : `Paid in full. Thank you.${owedSentence(owed)}`;
         let confirmed = false;
-        if (fresh.amountPaid >= threshold && fresh.status !== 'CONFIRMED') {
+        if (freeMoney(fresh) >= threshold && open && fresh.status !== 'CONFIRMED') {
           // confirmBooking is safe to repeat: it only moves a booking that is not confirmed yet.
           const placed = await afterSaved('confirming the place', () => confirmBooking(booking.id, null, 0));
           if (placed.ok) {
@@ -569,13 +559,15 @@ tripPaymentsAdmin.post(
             savedBooking = { status: 'CONFIRMED', paymentStatus: fresh.paymentStatus, amountPaid: fresh.amountPaid };
           } else unfinished.push(placed.code === 'booking_closed' ? 'booking_closed' : 'confirm_place');
         }
+        // Closed between the save and here: this payment is already part of what is owed back.
+        if (!open && OPEN_STATUSES.includes(booking.status)) unfinished.push('booking_closed');
         const told = confirmed
           ? await afterSaved('telling the traveller', () =>
               notify({
                 userId: booking.userId,
                 type: 'BOOKING_CONFIRMED',
                 title: `Place confirmed · ${booking.trip.title}`,
-                body: summary.outstanding > 0 ? `Your payment was verified and your place is confirmed. Remaining balance: ${formatMoney({ amount: summary.outstanding, currency: summary.currency })}. The trip group chat is now open to you.` : 'Your payment was verified and your place is confirmed. The trip group chat is now open to you.',
+                body: summary.outstanding > 0 ? `Your payment was verified and your place is confirmed. Remaining balance: ${formatMoney({ amount: summary.outstanding, currency: summary.currency })}. The trip group chat is now open to you.` : `Your payment was verified and your place is confirmed. The trip group chat is now open to you.${owedSentence(owed)}`,
                 link,
                 dedupeKey: noticeKey,
               }),
@@ -584,6 +576,7 @@ tripPaymentsAdmin.post(
             await afterSaved('telling the traveller', () => notify({ userId: booking.userId, type: 'PAYMENT_CONFIRMED', title: `Payment verified · ${booking.trip.title}`, body: balance, link, dedupeKey: noticeKey }));
         if (!told.ok) unfinished.push('notify_traveller');
       }
+      await tellFinanceOwed(owed, booking.reference);
     }
     await audit(req, {
       action: 'finance',
@@ -592,7 +585,7 @@ tripPaymentsAdmin.post(
       summary: `${input.action === 'approve' ? 'Approved' : input.action === 'reject' ? 'Rejected' : 'Started verifying'} receipt ${receipt.reference} (${booking.reference}, ${formatMoney({ amount: input.amount ?? receipt.amount, currency: receipt.currency })})`,
       before: { status: receipt.status, paymentStatus: booking.paymentStatus },
       // savedUnclear: saved by this staff member while this request's answer was lost (may repeat an entry).
-      after: { action: input.action, note: input.note ?? null, amount: input.amount ?? receipt.amount, ...(savedUnclear ? { savedUnclear: true } : {}) },
+      after: { action: input.action, note: input.note ?? null, amount: input.amount ?? receipt.amount, ...(input.action === 'approve' ? { method: input.method, reference: usedRef || null, ...(receipt.transactionRef && usedRef !== receipt.transactionRef ? { referenceOnReceipt: receipt.transactionRef } : {}) } : {}), ...(owed ? { owedBack: (owed as Owed).amount, cause: (owed as Owed).cause, confirmedByStaff: true } : {}), ...(savedUnclear ? { savedUnclear: true } : {}) },
       sensitive: true,
     });
     if (savedUnclear) {

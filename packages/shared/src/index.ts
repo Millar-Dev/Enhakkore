@@ -19,3 +19,4 @@ export * from './hosting';
 export * from './stepUp';
 export * from './contentModeration';
 export * from './themes';
+export * from './refunds';

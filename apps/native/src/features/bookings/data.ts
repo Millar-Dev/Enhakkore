@@ -1,5 +1,5 @@
 import type { BookingRequestRow, MemberPass, MyTripRow, ReservationRow } from '@enhakkore/api-client';
-import { formatMoney } from '@enhakkore/shared';
+import { formatMoney, moneyBackLines, type MoneyBack } from '@enhakkore/shared';
 
 /**
  * My bookings: trips, reservations, requests and passes, from the same
@@ -60,6 +60,16 @@ export function dateRange(start: string | null | undefined, end: string | null |
   const sameYear = a.getFullYear() === b.getFullYear();
   const first = a.toLocaleDateString(locale, sameYear ? { day: 'numeric', month: 'long' } : long);
   return `${first} – ${b.toLocaleDateString(locale, long)}`;
+}
+
+/** Only waiting for the second person's check: said in the approved words. */
+export function onlyBeingChecked(row: { refundPending?: boolean; moneyBack?: MoneyBack | null }): boolean {
+  return !!row.refundPending && (!row.moneyBack || (row.moneyBack.owed === 0 && row.moneyBack.returned === 0));
+}
+
+/** What the traveller is told about money coming back to them, in their language. Empty when none ever was. */
+export function moneyBackText(back: MoneyBack | null | undefined, language: string): string[] {
+  return back ? moneyBackLines(back, language.startsWith('sw') ? 'sw' : 'en') : [];
 }
 
 /** "TZS 150,000" when something is still to pay, otherwise null. */

@@ -7,6 +7,7 @@ import { parseObjects, stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth, requireOrganizer } from '../middleware/auth';
 import { notify } from '../services/notifications';
+import { shownStatuses } from '../services/refundsDue';
 import { organizerStats } from '../services/stats';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { toBooking, toOrganizerDetail, toTripDetail, toTripSummary } from '../serializers';
@@ -589,7 +590,8 @@ workspace.get(
       prisma.booking.count({ where }),
     ]);
 
-    res.json(paginated(rows.map(toBooking), total, page));
+    const shown = await shownStatuses(rows);
+    res.json(paginated(rows.map((row) => ({ ...toBooking(row), status: shown.get(row.id)! })), total, page));
   }),
 );
 

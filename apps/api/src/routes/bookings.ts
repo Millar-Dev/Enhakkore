@@ -2,14 +2,15 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
 import { requireAuth } from '../middleware/auth';
 import { createBooking, releaseBooking } from '../services/bookings';
 import { reverseBookingContributions } from '../services/impactContributions';
 import { paymentGateway } from '../services/payments';
 import { MAX_CONTRIBUTION, refundableThroughGateway } from '../services/payments/policy';
-import { refundsBeingChecked, statusesForTraveller } from './tripPayments';
+import { forTraveller, moneyBackFor, oweByHand, owedSentence, shownStatuses, tellFinanceOwed } from '../services/refundsDue';
 import { audit } from '../services/audit';
-import { notifyStaff } from '../services/notifications';
+import { notify } from '../services/notifications';
 import { toBooking } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
 
@@ -116,8 +117,8 @@ bookingsRouter.get(
       prisma.booking.count({ where }),
     ]);
 
-    const checking = await refundsBeingChecked(rows);
-    res.json(paginated(rows.map((row) => ({ ...toBooking(row), status: statusesForTraveller(row, checking.has(row.id)).status })), total, page));
+    const shown = await shownStatuses(rows);
+    res.json(paginated(rows.map((row) => ({ ...toBooking(row), status: shown.get(row.id)! })), total, page));
   }),
 );
 
@@ -143,9 +144,8 @@ bookingsRouter.get(
 
     if (!allowed) throw ApiError.forbidden('You cannot view this booking.');
 
-    // A traveller is not told "refunded" before the second check; the team sees what is stored.
-    const refundPending = booking.userId === viewer.id && (await refundsBeingChecked([booking])).has(booking.id);
-    res.json({ ...toBooking(booking), status: statusesForTraveller(booking, refundPending).status });
+    // Nobody is told "refunded" while money is still owed or waiting for its second check.
+    res.json({ ...toBooking(booking), status: forTraveller(booking, (await moneyBackFor([booking])).get(booking.id)).status });
   }),
 );
 
@@ -182,7 +182,11 @@ bookingsRouter.post(
 
     // Claim the cancellation first: only the request that actually moves the
     // booking out of its live state goes on to touch any payment.
-    const { released } = await releaseBooking(booking.id, reason, 'CANCELLED', { keepPaymentStatus: true });
+    // Money the team recorded by hand is owed from that same moment; what a gateway took is sent back below.
+    const own = booking.userId === req.auth!.id;
+    const closing = await retryOnConflict(() => releaseBooking(booking.id, reason, 'CANCELLED', { keepPaymentStatus: true, cause: own ? 'WITHDRAWN' : 'CANCELLED_BY_TEAM', actorId: req.auth!.id, gatewayPayments: false }));
+    const { released } = closing;
+    let owed = closing.owed;
     if (!released) throw ApiError.conflict('This booking is already cancelled.', 'already_cancelled');
 
     const gateway = paymentGateway();
@@ -194,6 +198,8 @@ bookingsRouter.post(
     let refunded = false;
     const needsFinance: typeof payments = [];
     for (const payment of payments) {
+      // Already owed, by the running total of what the team verified.
+      if (payment.provider === 'manual') continue;
       if (!refundableThroughGateway(gateway, payment)) {
         // Manual (receipt / transfer) money, or a payment some other rail took:
         // no gateway can send it back, so nobody is told it was refunded.
@@ -221,24 +227,22 @@ bookingsRouter.post(
     // project's public total only ever counts money that stayed.
     if (refunded) await reverseBookingContributions(booking.id);
 
-    const refundDue = needsFinance.length > 0;
+    if (needsFinance.length > 0) {
+      // A simulated payment moved no money, so nothing real is owed for it.
+      const amount = needsFinance.filter((payment) => !payment.simulated).reduce((sum, payment) => sum + payment.amount, 0);
+      owed = await retryOnConflict(() => prisma.$transaction((tx) => oweByHand(tx, booking.id, { amount, cause: 'WITHDRAWN', reason, actorId: req.auth!.id })));
+    }
+    const refundDue = owed !== null;
     await prisma.booking.update({
       where: { id: booking.id },
       data: refunded && !refundDue
         ? { status: 'REFUNDED', paymentStatus: 'REFUNDED' }
-        : refundDue
-          ? { cancelReason: `${reason} · refund due: finance to return ${needsFinance.length} payment(s)`.slice(0, 500) }
-          : { paymentStatus: 'CANCELLED' },
+        : { paymentStatus: 'CANCELLED' },
     });
 
-    if (refundDue) {
-      const total = needsFinance.reduce((sum, payment) => sum + payment.amount, 0);
-      await notifyStaff('finance.view', {
-        type: 'TRIP_UPDATE',
-        title: `Refund to arrange · ${booking.reference}`,
-        body: `A traveller cancelled a booking with ${total} ${booking.currency} paid by transfer. Return it by hand under the cancellation policy.`,
-        link: `/admin/applications?ref=${booking.reference}`,
-      }).catch(() => undefined);
+    await tellFinanceOwed(owed, booking.reference);
+    if (owed && own) {
+      await notify({ userId: booking.userId, type: 'TRIP_UPDATE', title: `Booking cancelled · ${booking.reference}`, body: `Your booking is cancelled.${owedSentence(owed)}`, link: booking.channel === 'APPLICATION' ? `/account/applications/${booking.reference}` : `/account/bookings/${booking.reference}` }).catch(() => undefined);
     }
     await audit(req, {
       action: 'payment',
@@ -246,7 +250,7 @@ bookingsRouter.post(
       entityId: booking.id,
       summary: `Cancelled booking ${booking.reference}${refunded ? ' (refunded through the gateway)' : ''}${refundDue ? ' (refund due from finance)' : ''}`,
       before: { status: booking.status, paymentStatus: booking.paymentStatus },
-      after: { refunded, refundDue, paymentsForFinance: needsFinance.map((payment) => payment.id) },
+      after: { refunded, refundDue, ...(owed ? { owedBack: owed.amount, currency: owed.currency } : {}), paymentsForFinance: needsFinance.map((payment) => payment.id) },
       sensitive: true,
     });
 

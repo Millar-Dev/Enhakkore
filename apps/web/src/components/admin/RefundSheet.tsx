@@ -16,6 +16,7 @@ import {
 import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Field, Sheet, input, pill, textarea } from '@/components/ui/canvas';
 import { ApiError, api } from '@/lib/api';
+import { DueFigures, type RefundDueView } from './tripMoney';
 
 export interface RefundLine { id: string; amount: number; currency: string; method: string | null; reference: string | null; status: string; date: string }
 export interface RefundBooking {
@@ -30,10 +31,11 @@ export interface RefundBooking {
   user: { name: string };
   trip: { title: string };
   refunds: RefundLine[];
+  refundDue?: RefundDueView | null;
 }
 
 /** Where a recorded refund stands. Only the second person's check makes it "refunded". */
-const LINE_STATUS: Record<string, string> = { PENDING: 'Waiting for a second check', VERIFIED: 'Checked: refunded', CANCELLED: 'Cancelled' };
+const LINE_STATUS: Record<string, string> = { PENDING: 'Waiting for a second check', VERIFIED: 'Checked: refunded', CANCELLED: 'Refused: not refunded' };
 
 /** The refunds already on a booking, so nobody records one twice. */
 export function RefundLines({ refunds }: { refunds: RefundLine[] }) {
@@ -80,6 +82,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
   const money = (minor: number) => formatMoney({ amount: minor, currency });
   const open = OPEN.includes(seen.status);
   const typed = parseMoneyInput(amount, currency);
+  const toSend = seen.refundDue?.toSend ?? 0;
   const byReference = REFUND_REFERENCE_METHODS.includes(method);
   const seats = `${seen.travellers} ${seen.travellers === 1 ? 'seat' : 'seats'}`;
 
@@ -151,6 +154,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
           <p className="font-semibold text-[#0b0e16]">{seen.user.name} · {seen.reference}</p>
           <p className="text-[#5d6474]">{seen.trip.title}</p>
           <p className="mt-2 text-[#0b0e16]">Paid and not given back: <strong>{money(seen.amountPaid)}</strong> of {money(seen.totalAmount)}</p>
+          {seen.refundDue && <div className="mt-2 border-t border-[#d8d0c2] pt-2"><p className="text-xs font-bold text-[#5d6474]">Owed back</p><DueFigures due={seen.refundDue} /></div>}
           {seen.refunds.length > 0 && (
             <div className="mt-2 border-t border-[#d8d0c2] pt-2">
               <p className="text-xs font-bold text-[#5d6474]">Refunds already recorded</p>
@@ -162,7 +166,10 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
 
         <div>
           <MoneyInput label={`Amount sent back (${currency})`} value={amount} onChange={(text) => { setAmount(text); clear('amount'); }} currency={currency} error={errors.amount} className={input} required testId="refund-amount" />
-          <button type="button" onClick={() => { setAmount(moneyInputValue(seen.amountPaid, currency)); clear('amount'); }} className={`${pill(typed.ok && typed.minor === seen.amountPaid)} mt-1`}>Everything paid: {money(seen.amountPaid)}</button>
+          <div className="mt-1 flex flex-wrap gap-2">
+          {toSend > 0 && toSend !== seen.amountPaid && <button type="button" onClick={() => { setAmount(moneyInputValue(toSend, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === toSend)} data-testid="refund-owed">All that is owed: {money(toSend)}</button>}
+          <button type="button" onClick={() => { setAmount(moneyInputValue(seen.amountPaid, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === seen.amountPaid)}>Everything paid: {money(seen.amountPaid)}</button>
+          </div>
         </div>
 
         <div className="grid gap-1.5">
@@ -201,6 +208,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
                 </button>
               ))}
             </div>
+            {closes && typed.ok && typed.minor < seen.amountPaid && <p className="rounded-xl bg-[#f4efe6] p-3 text-[0.82rem] text-[#0b0e16]" data-testid="refund-rest">The rest of what was paid, {money(seen.amountPaid - typed.minor)}, then stays on the Money to return list until it is sent too.</p>}
             {errors.cancel && <span className="text-[0.78rem] font-semibold text-[#b42318]">{errors.cancel}</span>}
           </div>
         ) : (

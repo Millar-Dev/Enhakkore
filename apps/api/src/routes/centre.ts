@@ -3,7 +3,9 @@ import { ENQUIRY_TYPE_LABELS, RESERVATION_STATUS_LABELS, ENQUIRY_STATUS_LABELS }
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
-import { REFUND_BEING_CHECKED, paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
+import { paymentSummary } from './tripPayments';
+import { forTraveller, moneyBackFor, outstandingOf } from '../services/refundsDue';
+import { moneyBackLines } from '@enhakkore/shared';
 
 /**
  * The six "Bookings & trips" pages of the Account Centre. Each reads the
@@ -228,17 +230,20 @@ centreRouter.get(
           { status: { in: ['PENDING_PAYMENT', 'CONFIRMED', 'COMPLETED'] } },
           // Cancelled after acceptance keeps its history here; withdrawn applications do not.
           { status: { in: ['CANCELLED', 'REFUNDED'] }, OR: [{ reviewedAt: { not: null } }, { channel: 'CHECKOUT' }, { amountPaid: { gt: 0 } }] },
+          // Money coming back is never out of sight, whatever the booking is now.
+          { refundDue: { isNot: null } },
         ],
       },
-      include: { trip: { select: { title: true, slug: true, heroImage: true, destinationLabel: true, depositAmount: true } }, departure: { select: { startDate: true, endDate: true } } },
+      include: { trip: { select: { title: true, slug: true, heroImage: true, destinationLabel: true, depositAmount: true } }, departure: { select: { startDate: true, endDate: true } }, user: { select: { locale: true } }, refundDue: true },
       orderBy: { departure: { startDate: 'asc' } },
     });
     const now = Date.now();
-    const checking = await refundsBeingChecked(rows);
+    const backs = await moneyBackFor(rows);
     res.json({
       items: rows.map((b) => {
         const past = b.departure.endDate.getTime() < now;
-        const phase = ['CANCELLED', 'REFUNDED'].includes(b.status) ? 'CANCELLED' : b.status === 'COMPLETED' || (past && b.status === 'CONFIRMED') ? 'COMPLETED' : 'UPCOMING';
+        const shown = forTraveller(b, backs.get(b.id));
+        const phase = ['CANCELLED', 'REFUNDED', 'DECLINED'].includes(b.status) ? 'CANCELLED' : b.status === 'COMPLETED' || (past && b.status === 'CONFIRMED') ? 'COMPLETED' : 'UPCOMING';
         return {
           reference: b.reference,
           title: b.trip.title,
@@ -247,10 +252,11 @@ centreRouter.get(
           startDate: b.departure.startDate,
           endDate: b.departure.endDate,
           travellers: b.travellers,
-          status: statusesForTraveller(b, checking.has(b.id)).status,
-          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: checking.has(b.id) ? REFUND_BEING_CHECKED : 'Refunded' }[b.status] ?? b.status,
+          status: shown.status,
+          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: shown.moneyBackLabel ?? 'Cancelled', DECLINED: shown.moneyBackLabel ?? 'Not accepted', REFUNDED: shown.moneyBackLabel ?? 'Refunded' }[b.status] ?? b.status,
+          moneyBack: shown.moneyBack,
           phase,
-          outstanding: Math.max(0, b.totalAmount - b.amountPaid),
+          outstanding: outstandingOf(b),
           currency: b.currency,
           href: `/account/applications/${b.reference}`,
           tripHref: `/travel/${b.trip.slug}`,
@@ -267,15 +273,18 @@ centreRouter.get(
   route(async (req, res) => {
     const userId = req.auth!.id;
     const bookings = await prisma.booking.findMany({
-      where: { userId, status: { notIn: ['APPLIED', 'DECLINED'] } },
+      where: { userId, OR: [{ status: { notIn: ['APPLIED', 'DECLINED'] } }, { refundDue: { isNot: null } }] },
       include: {
         trip: { select: { title: true, heroImage: true, depositAmount: true, currency: true } },
         departure: { select: { startDate: true, bookingDeadline: true } },
         // Only real money: test (simulated) gateway payments are never shown as paid.
         payments: { where: { status: { in: ['SUCCEEDED', 'REFUNDED'] }, simulated: false }, orderBy: { settledAt: 'asc' } },
         receipts: { where: { status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } }, select: { reference: true, amount: true, createdAt: true } },
+        user: { select: { locale: true } },
+        refundDue: true,
       },
     });
+    const backs = await moneyBackFor(bookings);
     const paid: unknown[] = [];
     const due: unknown[] = [];
     for (const b of bookings) {
@@ -315,6 +324,12 @@ centreRouter.get(
       }
     }
     paid.sort((a, b) => +new Date((b as { date: Date }).date) - +new Date((a as { date: Date }).date));
-    res.json({ paid, due });
+    // Money coming back: still to be sent, being checked, and returned.
+    const returns = bookings.flatMap((b) => {
+      const back = backs.get(b.id);
+      const label = back ? moneyBackLines(back, b.user.locale === 'sw' ? 'sw' : 'en').join(' ') : '';
+      return back && label ? [{ bookingReference: b.reference, title: b.trip.title, image: b.trip.heroImage, ...back, label, href: `/account/applications/${b.reference}` }] : [];
+    });
+    res.json({ paid, due, returns });
   }),
 );

@@ -235,10 +235,10 @@ describe('Enhakkore trips: price, applications, payment and profit', () => {
     assert.equal((await api.request('POST', `/cc/applications/${booking.id}/decision`, { token: owner, body: { action: 'approve' } })).body.status, 'PENDING_PAYMENT');
 
     // The Arusha Escape deposit is TZS 5,000 per person (TZS 10,000 for two), part of the price.
-    const small = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 4000, method: 'MOBILE_MONEY', reference: 'MP-1' } });
+    const small = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 4000, method: 'MOBILE_MONEY', reference: 'MP-1001' } });
     assert.equal(small.status, 200);
     assert.equal(small.body.status, 'PENDING_PAYMENT', 'less than the deposit is not confirmed');
-    const rest = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 6000, method: 'MOBILE_MONEY', reference: 'MP-2' } });
+    const rest = await api.request('POST', `/cc/applications/${booking.id}/payments`, { token: owner, body: { amount: 6000, method: 'MOBILE_MONEY', reference: 'MP-1002' } });
     assert.equal(rest.body.status, 'CONFIRMED', 'the deposit covered confirms the place');
     assert.equal(rest.body.outstanding, 530_000, 'the deposit is deducted from the price, not added');
 

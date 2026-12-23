@@ -3,7 +3,7 @@
  * adds its own group here as it is built, always matching an endpoint that
  * already exists on the server (the server stays the source of truth).
  */
-import type { AuthResponse, HeldPostReply, MyHeldPost, MyHeldPostsPage, NotificationDto, PublicUser, ThemeId, ThemeState } from '@enhakkore/shared';
+import type { AuthResponse, HeldPostReply, MoneyBack, MyHeldPost, MyHeldPostsPage, NotificationDto, PublicUser, ThemeId, ThemeState } from '@enhakkore/shared';
 import { query, type ApiClient } from './client';
 
 export interface SessionResponse {
@@ -1051,6 +1051,8 @@ export interface MyTripRow {
   statusLabel: string;
   phase: 'UPCOMING' | 'COMPLETED' | 'CANCELLED';
   outstanding: number;
+  /** Money coming back on this booking, if any ever was. */
+  moneyBack?: MoneyBack | null;
   currency: string;
   href: string;
   tripHref: string;
@@ -1242,6 +1244,11 @@ export interface TripApplication {
   status: 'APPLIED' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'CANCELLED' | 'REFUNDED' | string;
   /** Closed with a refund that a second person has not checked yet: not to be shown as "Refunded". Until then `status` is CANCELLED. */
   refundPending?: boolean;
+  /** What is still due, worked out by the server (0 on a closed booking). */
+  outstanding?: number;
+  /** Money coming back on this booking (staff-checked figures), and the server's sentence on where it stands once the booking is closed. */
+  moneyBack?: MoneyBack | null;
+  moneyBackLabel?: string | null;
   paymentStatus: string;
   travellers: { fullName: string }[];
   priceTier: string | null;
@@ -1276,6 +1283,7 @@ export interface TripPaymentInfo {
   paymentStatus: string;
   paymentStatusLabel: string;
   refundPending?: boolean;
+  moneyBack?: MoneyBack | null;
   summary: TripPaymentSummary;
   mobileMoney: { available: boolean; provider: string; note: string | null };
   methods: PaymentMethodInfo[];

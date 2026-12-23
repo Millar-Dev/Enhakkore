@@ -25,11 +25,31 @@ const isPostgres = /^postgres(ql)?:\/\//.test(env.databaseUrl);
 
 export const REFERENCE_USED_MESSAGE = 'This transaction reference has already been used for a payment.';
 
-/** Upper-cased, with whitespace and every kind of dash removed. Empty → null. */
+/**
+ * Letters and digits only, upper-cased: "ABC-123", "abc.123" and "ABC 123" are
+ * one transaction (P-21). Empty → null. Keys stored before this rule kept
+ * other punctuation; they are not rewritten, but still matched (storedAs).
+ */
 export function normalizeTransactionRef(reference: string | null | undefined): string | null {
   if (!reference) return null;
-  const norm = reference.toUpperCase().replace(/[\s\-‐-―−]+/g, '');
+  const norm = reference.toUpperCase().replace(/[^\p{L}\p{N}]+/gu, '');
   return norm ? norm : null;
+}
+
+/** Punctuation that older stored references and keys may still contain. */
+const PUNCTUATION = [...' .,:;/\\|_#*+=()[]{}<>&%$@!?~^`"-\u2010\u2011\u2012\u2013\u2014\u2015\u2212', "'", '\t'];
+
+/** A column as normalizeTransactionRef would have it, written in SQL that PostgreSQL and SQLite both know. */
+const bare = (column: string) => PUNCTUATION.reduce((sql, mark) => `REPLACE(${sql}, '${mark.replace(/'/g, "''")}', '')`, `UPPER("${column}")`);
+
+/**
+ * Rows whose stored reference or key is one of `norms` once its punctuation is
+ * ignored. Only fixed column names and the bound values reach the query.
+ */
+async function storedAs(db: Db, table: 'Payment' | 'FinanceTransaction', column: 'refKey' | 'providerRef', norms: string[], and = ''): Promise<string[]> {
+  const marks = norms.map((_, i) => (isPostgres ? `$${i + 1}` : '?')).join(', ');
+  const rows = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "${table}" WHERE "${column}" IS NOT NULL ${and} AND ${bare(column)} IN (${marks}) LIMIT 5`, ...norms);
+  return rows.map((row) => row.id);
 }
 
 /** The unique key for a hand-checked payment, or null when no reference was given. */
@@ -50,20 +70,21 @@ export async function referenceAlreadyPaid(db: Db, reference: string | null | un
   const norm = normalizeTransactionRef(reference);
   if (!norm) return null;
   const keys = keysFor(norm);
-  const payment = await db.payment.findFirst({
-    where: { refKey: { in: keys } },
-    select: { id: true, bookingId: true, note: true, booking: { select: { reference: true } } },
-  });
+  // Keys stored before punctuation was ignored: "MOBILE_MONEY:ABC.123" is ABC123 too.
+  const older = keys.map((key) => normalizeTransactionRef(key)!);
+  const paymentSelect = { id: true, bookingId: true, note: true, booking: { select: { reference: true } } } as const;
+  const payment =
+    (await db.payment.findFirst({ where: { refKey: { in: keys } }, select: paymentSelect })) ??
+    (await db.payment.findFirst({ where: { id: { in: await storedAs(db, 'Payment', 'refKey', older) } }, select: paymentSelect }));
   if (payment) return { kind: 'payment' as const, id: payment.id, bookingId: payment.bookingId, bookingReference: payment.booking.reference, note: payment.note };
-  const line = await db.financeTransaction.findFirst({ where: { refKey: { in: keys } }, select: { id: true, bookingId: true, registrationId: true, notes: true } });
+  const lineSelect = { id: true, bookingId: true, registrationId: true, notes: true } as const;
+  const line =
+    (await db.financeTransaction.findFirst({ where: { refKey: { in: keys } }, select: lineSelect })) ??
+    (await db.financeTransaction.findFirst({ where: { id: { in: await storedAs(db, 'FinanceTransaction', 'refKey', older) } }, select: lineSelect }));
   if (line) return { kind: 'ledger' as const, id: line.id, bookingId: line.bookingId, registrationId: line.registrationId, note: line.notes };
-  // Payments recorded before the key existed have no refKey (no backfill): match
-  // their stored reference as typed, upper-cased, or normalised.
-  const raw = (reference ?? '').trim();
-  const legacy = await db.payment.findFirst({
-    where: { refKey: null, provider: 'manual', status: 'SUCCEEDED', providerRef: { in: [...new Set([raw, raw.toUpperCase(), norm])] } },
-    select: { id: true, bookingId: true, note: true, booking: { select: { reference: true } } },
-  });
+  // Payments recorded before the key existed have no refKey (no backfill): match their stored reference.
+  const unkeyed = await storedAs(db, 'Payment', 'providerRef', [norm], `AND "refKey" IS NULL AND "provider" = 'manual' AND "status" = 'SUCCEEDED'`);
+  const legacy = unkeyed.length > 0 ? await db.payment.findFirst({ where: { id: { in: unkeyed } }, select: paymentSelect }) : null;
   if (legacy) return { kind: 'payment' as const, id: legacy.id, bookingId: legacy.bookingId, bookingReference: legacy.booking.reference, note: legacy.note };
   return null;
 }
@@ -90,6 +111,17 @@ export async function claimReference(tx: Prisma.TransactionClient, reference: st
   if (!norm) return;
   await lockReference(tx, norm);
   await assertReferenceUnused(tx, reference);
+}
+
+/**
+ * Inside a receipt's approval: the same uploaded file may be the evidence of
+ * one payment only. Serialised per file, like a reference.
+ */
+export async function claimFile(tx: Prisma.TransactionClient, fileAssetId: string | null, receiptId: string) {
+  if (!fileAssetId) return;
+  await lockReference(tx, `file:${fileAssetId}`);
+  const used = await tx.paymentReceipt.findFirst({ where: { fileAssetId, status: 'APPROVED', id: { not: receiptId } }, select: { reference: true, booking: { select: { reference: true } } } });
+  if (used) throw new ApiError(409, `This receipt file has already been approved as ${used.reference} on booking ${used.booking.reference}. Nothing has been saved.`, 'receipt_file_used');
 }
 
 async function lockReference(tx: Prisma.TransactionClient, norm: string) {
@@ -151,7 +183,9 @@ export async function claimRefundReference(tx: Prisma.TransactionClient, referen
   const keyed = await tx.financeTransaction.findUnique({ where: { refKey: `REFUND:${norm}` }, select });
   // Refunds recorded before the key existed have none (no backfill): compare their reference as typed.
   const unkeyed = await tx.financeTransaction.findMany({ where: { type: 'REFUND', refKey: null, reference: { not: null }, status: { not: 'CANCELLED' } }, select });
-  const taken = [keyed, ...unkeyed.filter((row) => normalizeTransactionRef(row.reference) === norm)].find((row) => row && row.id !== options.exceptId);
+  // Keys stored before punctuation was ignored.
+  const older = await tx.financeTransaction.findMany({ where: { id: { in: await storedAs(tx, 'FinanceTransaction', 'refKey', [`REFUND${norm}`]) } }, select });
+  const taken = [keyed, ...older, ...unkeyed.filter((row) => normalizeTransactionRef(row.reference) === norm)].find((row) => row && row.id !== options.exceptId);
   if (taken) {
     const booking = taken.bookingId ? await tx.booking.findUnique({ where: { id: taken.bookingId }, select: { reference: true } }) : null;
     throw refundAlreadyRecorded(booking ? `booking ${booking.reference}` : taken.bookingId ? null : 'a line in Finance');

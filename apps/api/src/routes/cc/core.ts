@@ -14,6 +14,7 @@ import { textContains } from '../../lib/search';
 import { assertPermission, can } from '../../middleware/auth';
 import { maskDeletedActors } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
+import { byCurrency } from '../../services/ledger';
 import { getSettings, saveSettingsGroup } from '../../services/settings';
 
 export const coreRouter = Router();
@@ -181,7 +182,14 @@ coreRouter.get(
     let incomeAwaitingCheck: { currency: string; amount: number }[] | null = null;
     let awaitingCheckCount = 0;
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    let refundsDue: { open: number; overdue: number; toSend: { currency: string; amount: number }[] } | null = null;
     if (can(req, 'finance.view')) {
+      const owing = await prisma.refundDue.findMany({ where: { resolvedAt: null }, select: { currency: true, amountDue: true, amountRecorded: true, dueBy: true } });
+      refundsDue = {
+        open: owing.length,
+        overdue: owing.filter((row) => row.dueBy < now).length,
+        toSend: Object.entries(byCurrency(owing.map((row) => ({ currency: row.currency, amount: row.amountDue - row.amountRecorded })))).map(([currency, amount]) => ({ currency, amount })),
+      };
       const grouped = await prisma.financeTransaction.groupBy({
         by: ['type', 'currency'],
         where: { status: 'VERIFIED', date: { gte: monthStart } },
@@ -247,6 +255,13 @@ coreRouter.get(
         href: '/admin/finance?status=PENDING',
       });
     }
+    if (refundsDue && refundsDue.open > 0) {
+      alerts.push({
+        tone: refundsDue.overdue > 0 ? 'warning' : 'info',
+        message: `Money is owed back on ${refundsDue.open} closed or overpaid booking${refundsDue.open === 1 ? '' : 's'}${refundsDue.overdue > 0 ? `, ${refundsDue.overdue} of them overdue` : ''}.`,
+        href: '/admin/finance?tab=return',
+      });
+    }
     if (failedLogins && failedLogins >= 10) {
       alerts.push({ tone: 'warning', message: `${failedLogins} failed sign-in attempts in the last 24 hours.`, href: '/admin/security' });
     }
@@ -279,7 +294,7 @@ coreRouter.get(
         tripsAwaitingVerification,
         pendingApprovals: pendingActivities + pendingCommunities + pendingStories + pendingReviews,
       },
-      money: { monthStart: monthStart.toISOString(), income, expenses, donations, incomeAwaitingCheck },
+      money: { monthStart: monthStart.toISOString(), income, expenses, donations, incomeAwaitingCheck, refundsDue },
       visitors: process.env.ANALYTICS_DASHBOARD_URL ? { dashboardUrl: process.env.ANALYTICS_DASHBOARD_URL } : null,
       recent,
       alerts,

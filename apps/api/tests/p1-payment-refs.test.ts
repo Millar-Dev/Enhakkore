@@ -157,9 +157,9 @@ describe('P-1: submission, manual payments and tickets', () => {
     assert.equal(await prisma.financeTransaction.count(), before, 'no ledger line written');
     // Two manual payments on one booking with the same reference: the second is refused.
     const ref2 = `CASH${uniq()}`;
-    const p1 = await api.request('POST', `/cc/applications/${b.booking.id}/payments`, { token: owner, body: { amount: 10, method: 'CASH', reference: ref2, confirmWhenPaid: false } });
+    const p1 = await api.request('POST', `/cc/applications/${b.booking.id}/payments`, { token: owner, body: { amount: 10, method: 'CASH', note: 'Paid by the traveller at the office desk.', reference: ref2, confirmWhenPaid: false } });
     assert.equal(p1.status, 200, JSON.stringify(p1.body));
-    const p2 = await api.request('POST', `/cc/applications/${b.booking.id}/payments`, { token: owner, body: { amount: 10, method: 'CASH', reference: ref2, confirmWhenPaid: false } });
+    const p2 = await api.request('POST', `/cc/applications/${b.booking.id}/payments`, { token: owner, body: { amount: 10, method: 'CASH', note: 'Paid by the traveller at the office desk.', reference: ref2, confirmWhenPaid: false } });
     assert.equal(p2.status, 409);
     const payment = await prisma.payment.findFirstOrThrow({ where: { bookingId: b.booking.id } });
     assert.equal(payment.refKey, `CASH:${ref2}`);
@@ -254,13 +254,13 @@ describe('P-1: admin view', () => {
     assert.ok([401, 403].includes((await approve(a.member.token, sa.body.reference)).status));
     assert.equal((await approve(viewer.token, sa.body.reference)).status, 403);
     assert.ok([401, 403].includes((await api.request('GET', '/cc/receipts', { token: a.member.token })).status));
-    const manual = await api.request('POST', `/cc/applications/${a.booking.id}/payments`, { token: viewer.token, body: { amount: 10, method: 'CASH', reference: 'X1' } });
+    const manual = await api.request('POST', `/cc/applications/${a.booking.id}/payments`, { token: viewer.token, body: { amount: 10, method: 'CASH', note: 'Paid by the traveller at the office desk.', reference: 'X1' } });
     assert.equal(manual.status, 403);
   });
 });
 
 describe('P-1: legitimate use', () => {
-  test('a valid receipt, a file-only receipt (no reference) and repeated reference-less manual payments all still work', async () => {
+  test('a valid receipt, a file-only receipt (its reference typed by staff) and repeated reference-less manual payments all still work', async () => {
     const dep = await departure();
     const a = await applied('p1refOk', dep);
     const ok = await receipt(a.member.token, a.booking.reference, 1000, `OK${uniq()}`);
@@ -269,13 +269,20 @@ describe('P-1: legitimate use', () => {
     const file = await receipt(a.member.token, a.booking.reference, 1000, undefined, { fileAssetId: `${UPLOAD_RULES.PAYMENT_RECEIPT.folder}/${a.member.id}/p1-${uniq()}`, fileFormat: 'jpg' });
     assert.equal(file.status, 201, JSON.stringify(file.body));
     assert.equal(file.body.duplicateReference, false);
-    assert.equal((await approve(owner, file.body.reference)).status, 200);
+    // Repair 2 (P-15): whoever approves a receipt that names no transaction types the one they checked it against.
+    const bare = await approve(owner, file.body.reference);
+    assert.deepEqual([bare.status, bare.body.error?.code], [422, 'reference_required']);
+    const typed = `FILE${uniq()}`;
+    const row = await prisma.paymentReceipt.findUniqueOrThrow({ where: { reference: file.body.reference } });
+    const checked = await api.request('POST', `/cc/receipts/${row.id}/decision`, { token: owner, body: { action: 'approve', transactionRef: typed } });
+    assert.equal(checked.status, 200, JSON.stringify(checked.body));
     const payments = await prisma.payment.findMany({ where: { bookingId: a.booking.id }, orderBy: { createdAt: 'asc' } });
     assert.equal(payments.length, 2);
     assert.ok(payments[0]!.refKey);
-    assert.equal(payments[1]!.refKey, null, 'no reference → no key');
+    assert.equal(payments[1]!.providerRef, typed);
+    assert.ok(payments[1]!.refKey);
     for (let i = 0; i < 2; i += 1) {
-      const r = await api.request('POST', `/cc/applications/${a.booking.id}/payments`, { token: owner, body: { amount: 1, method: 'CASH', confirmWhenPaid: false } });
+      const r = await api.request('POST', `/cc/applications/${a.booking.id}/payments`, { token: owner, body: { amount: 1, method: 'CASH', note: 'Paid by the traveller at the office desk.', confirmWhenPaid: false } });
       assert.equal(r.status, 200, JSON.stringify(r.body));
     }
     assert.equal(await prisma.payment.count({ where: { bookingId: a.booking.id } }), 4);

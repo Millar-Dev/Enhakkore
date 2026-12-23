@@ -243,7 +243,7 @@ export function toBooking(booking: any): BookingDto {
     createdAt: iso(booking.createdAt),
     trip: toTripSummary(booking.trip),
     departure: toTripDate(booking.departure, booking.currency, booking.trip?.basePrice ?? 0),
-    travellerDetails: (booking.travellerList ?? []).map((t: any) => ({
+    travellerDetails: (booking.travellerList ?? []).filter((t: any) => !t.leftAt).map((t: any) => ({
       id: t.id,
       fullName: t.fullName,
       email: t.email ?? null,

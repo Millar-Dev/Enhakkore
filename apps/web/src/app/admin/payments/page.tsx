@@ -3,12 +3,16 @@
 import { askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
-import { formatMoney, moneyInputHelp, moneyInputValue, parseMoneyInput } from '@enhakkore/shared';
+import { APPLICATION_STATUS_LABELS, formatMoney, moneyInputHelp, moneyInputValue, parseMoneyInput } from '@enhakkore/shared';
 import { AdminShell, Panel } from '@/components/admin/AdminShell';
+import { PaymentMethodFields, evidenceOf } from '@/components/admin/PaymentMethodFields';
 import { MoneyInput } from '@/components/ui/MoneyInput';
-import { Sheet, input } from '@/components/ui/canvas';
+import { Sheet, Toggle, input } from '@/components/ui/canvas';
 import { ApiError, api } from '@/lib/api';
 import { useApi, useQueryParam } from '@/lib/useApi';
+
+/** What staff saw arrive: minor units, and the evidence for it. */
+interface Arrived { amount: number; method: string; transactionRef?: string; note?: string; confirmOwedBack: boolean }
 
 interface Row {
   id: string;
@@ -32,6 +36,7 @@ interface Row {
     id: string;
     reference: string;
     status: string;
+    shownStatus?: string;
     paymentStatus: string;
     travellers: number;
     trip: string;
@@ -66,10 +71,10 @@ export default function PaymentsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [approving, setApproving] = useState<Row | null>(null);
 
-  /** `arrived`: what reached the account, in minor units, when approving. Returns why it was refused, if it was. */
-  async function act(row: Row, action: 'verify' | 'approve' | 'reject', arrived?: number): Promise<string | void> {
+  /** `arrived`: what reached the account and what proves it, when approving. Returns why it was refused, if it was. */
+  async function act(row: Row, action: 'verify' | 'approve' | 'reject', arrived?: Arrived): Promise<string | void> {
     let body: Record<string, unknown> = { action };
-    if (action === 'approve') body = { ...body, amount: arrived, currency: row.currency, method: /bank/i.test(row.methodName) ? 'BANK_TRANSFER' : 'MOBILE_MONEY' };
+    if (action === 'approve') body = { ...body, ...arrived, currency: row.currency };
     if (action === 'reject') {
       const note = (await askText('Reason (the traveller sees this):'));
       if (!note) return;
@@ -183,18 +188,31 @@ export default function PaymentsPage() {
 }
 
 /** Approving a receipt: the amount that really arrived, starting from what the traveller reported. */
-function ApproveSheet({ row, onClose, onApprove }: { row: Row; onClose: () => void; onApprove: (arrived: number) => Promise<string | void> }) {
+function ApproveSheet({ row, onClose, onApprove }: { row: Row; onClose: () => void; onApprove: (arrived: Arrived) => Promise<string | void> }) {
   const { currency } = row;
   const [amount, setAmount] = useState(moneyInputValue(row.amount, currency));
+  const [method, setMethod] = useState(/bank/i.test(row.methodName) ? 'BANK_TRANSFER' : /cash/i.test(row.methodName) ? 'CASH' : 'MOBILE_MONEY');
+  const [reference, setReference] = useState(row.transactionRef ?? '');
+  const [note, setNote] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const typed = parseMoneyInput(amount, currency);
   const money = (minor: number) => formatMoney({ amount: minor, currency });
+  const closed = ['CANCELLED', 'DECLINED', 'REFUNDED'].includes(row.booking.status);
+  const due = closed ? 0 : Math.max(0, row.booking.summary.outstanding);
+  const excess = typed.ok ? Math.max(0, typed.minor - due) : 0;
   const approve = async () => {
     if (busy) return;
-    if (!typed.ok) return setError(moneyInputHelp(typed.problem, currency));
+    const found = evidenceOf({ method, reference, note });
+    if (excess > 0 && !confirmed) found.confirm = 'Confirm that this amount really arrived.';
+    if (!typed.ok) found.amount = moneyInputHelp(typed.problem, currency);
+    setFields(found);
+    setError(null);
+    if (!typed.ok || Object.keys(found).length > 0) return;
     setBusy(true);
-    const refused = await onApprove(typed.minor);
+    const refused = await onApprove({ amount: typed.minor, method, transactionRef: reference.trim() || undefined, note: note.trim() || undefined, confirmOwedBack: excess > 0 });
     setBusy(false);
     if (refused) setError(refused);
     else onClose();
@@ -206,13 +224,22 @@ function ApproveSheet({ row, onClose, onApprove }: { row: Row; onClose: () => vo
       footer={<button type="button" onClick={() => void approve()} disabled={busy} className="h-12 w-full rounded-full bg-[#111521] text-[0.95rem] font-semibold text-white disabled:opacity-60" data-testid="approve-save">{busy ? 'Approving…' : typed.ok ? `Approve ${money(typed.minor)}` : 'Approve'}</button>}
     >
       <div className="grid gap-4">
+        {error && <p role="alert" className="rounded-xl bg-danger-soft p-3 text-sm text-danger" data-testid="approve-problem">{error}</p>}
         <div className="rounded-2xl bg-[#f4efe6] p-4 text-sm text-[#0b0e16]">
           <p className="font-semibold">{row.booking.customer.name} · {row.booking.reference}</p>
-          <p className="mt-1">Reported: <strong>{money(row.amount)}</strong>{row.transactionRef ? ` · ${row.transactionRef}` : ''}</p>
-          <p className="text-[#5d6474]">Still to pay on this booking: {formatMoney({ amount: row.booking.summary.outstanding, currency: row.booking.summary.currency })}</p>
+          <p className="mt-1">Reported: <strong>{money(row.amount)}</strong> by {row.methodName}{row.transactionRef ? ` · ${row.transactionRef}` : ', no transaction reference given'}</p>
+          <p className="text-[#5d6474]">{closed ? `This booking is closed (${(APPLICATION_STATUS_LABELS[row.booking.shownStatus ?? row.booking.status] ?? row.booking.status).toLowerCase()}), so nothing is due on it.` : `Still to pay on this booking: ${money(due)}`}</p>
         </div>
         <p className="text-[0.82rem] text-[#5d6474]">Check your statement first. Enter what actually arrived, even if the traveller reported something else.</p>
-        <MoneyInput label={`Amount that arrived (${currency})`} value={amount} onChange={(text) => { setError(null); setAmount(text); }} currency={currency} error={error} className={input} required testId="approve-amount" />
+        <MoneyInput label={`Amount that arrived (${currency})`} value={amount} onChange={(text) => { setFields({}); setError(null); setAmount(text); }} currency={currency} error={fields.amount ?? null} className={input} required testId="approve-amount" />
+        {excess > 0 && (
+          <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4" data-testid="approve-excess">
+            <p className="text-sm font-semibold text-[#0b0e16]">{money(excess)} {closed ? 'came in after this booking closed' : 'more than is due'}. It is recorded as owed back to the traveller.</p>
+            <Toggle on={confirmed} onChange={(on) => { setConfirmed(on); setFields({}); }} label="This amount really arrived" />
+            {fields.confirm && <span className="text-[0.78rem] font-semibold text-[#b42318]">{fields.confirm}</span>}
+          </div>
+        )}
+        <PaymentMethodFields method={method} reference={reference} note={note} errors={fields} onMethod={setMethod} onReference={setReference} onNote={setNote} onTouched={() => setFields({})} testId="approve" />
       </div>
     </Sheet>
   );

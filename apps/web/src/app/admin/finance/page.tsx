@@ -1,10 +1,11 @@
 'use client';
 
 import { askText, tell } from '@/components/ui/AskSheet';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { DIVISION_LABELS, FINANCE_CATEGORY_LABELS, formatMoney, toMajor } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { sums } from '@/components/admin/ResourceExtras';
+import { MoneyToReturn } from '@/components/admin/MoneyToReturn';
 import { TransactionForm } from '@/components/admin/TransactionForm';
 import { ApiError, api } from '@/lib/api';
 import { downloadCsv } from '@/lib/download';
@@ -19,7 +20,10 @@ export default function FinancePage() {
   const { user } = useSession();
   const addParam = useQueryParam('add');
   const statusParam = useQueryParam('status');
-  const [tab, setTab] = useState<'reports' | 'transactions'>('reports');
+  const [tab, setTab] = useState<'reports' | 'transactions' | 'return'>('reports');
+  const tabParam = useQueryParam('tab');
+  const qParam = useQueryParam('q');
+  useEffect(() => { if (tabParam === 'return') setTab('return'); }, [tabParam]);
   const [year, setYear] = useState(new Date().getUTCFullYear());
   const [adding, setAdding] = useState<string | null>(null);
   const [filters, setFilters] = useState({ type: '', division: '', currency: '', q: '', from: '', to: '', status: '' });
@@ -40,6 +44,22 @@ export default function FinancePage() {
   const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString();
   const list = useApi<{ items: any[]; total: number; totals: any[] }>(`/cc/finance/transactions?pageSize=200&${query}`);
   const r = reports.data;
+
+  const refresh = useCallback(() => { void list.reload(); void reports.reload(); }, [list.reload, reports.reload]);
+
+  /** The second person says a booking payment never arrived, or refuses a refund (or its recorder takes it back). */
+  const undo = async (row: any) => {
+    const refund = row.type === 'REFUND';
+    const reason = await askText(refund ? (row.createdById === user?.id ? 'Why do you take back this refund entry?' : 'Why do you refuse this refund?') : 'What did you check? The payment is taken off the booking, and the traveller is told it was not found.');
+    if (!reason) return;
+    try {
+      await api.post(`/cc/finance/transactions/${row.id}/${refund ? 'reject' : 'not-received'}`, { reason });
+    } catch (caught) {
+      void tell(caught instanceof ApiError ? caught.message : 'Could not save.');
+    }
+    refresh();
+  };
+  const mayUndo = (row: any) => row.status === 'PENDING' && row.bookingId && (row.createdById === user?.id ? row.type === 'REFUND' && can(user, 'finance.create') : ['REFUND', 'INCOME'].includes(row.type) && can(user, 'finance.publish'));
 
   const cancel = async (id: string) => {
     const reason = (await askText('Why cancel this line? (It stays in the history.)'));
@@ -68,7 +88,10 @@ export default function FinancePage() {
       <div className="mb-5 flex gap-2">
         <button className={`chip ${tab === 'reports' ? 'chip-active' : ''}`} onClick={() => setTab('reports')}>Reports</button>
         <button className={`chip ${tab === 'transactions' ? 'chip-active' : ''}`} onClick={() => setTab('transactions')}>Transactions</button>
+        <button className={`chip ${tab === 'return' ? 'chip-active' : ''}`} onClick={() => setTab('return')} data-testid="finance-return-tab">Money to return</button>
       </div>
+
+      {tab === 'return' && <MoneyToReturn key={qParam ?? ''} q={qParam} onChanged={refresh} />}
 
       {tab === 'reports' && (
         <div className="grid gap-5">
@@ -169,6 +192,7 @@ export default function FinancePage() {
                       <p className="font-semibold">{FINANCE_CATEGORY_LABELS[row.category] ?? row.category}{row.relatedLabel ? ` · ${row.relatedLabel}` : ''}</p>
                       <p className="text-xs text-ink-muted">{row.date.slice(0, 10)} · {DIVISION_LABELS[row.division] ?? row.division}{row.counterparty ? ` · ${row.counterparty}` : ''}{row.reference ? ` · ${row.reference}` : ''}</p>
                       {row.notes && <p className="text-xs text-ink-soft">{row.notes}</p>}
+                      {row.rejectReason && <p className="text-xs text-danger">{row.type === 'INCOME' ? 'Not received' : 'Refused'}: {row.rejectReason}</p>}
                       {row.receiptUrl && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16]" onClick={async () => { const { url } = await api.get<{ url: string }>(`/cc/finance/receipt?ref=${encodeURIComponent(row.receiptUrl)}`); window.open(url, '_blank'); }}>Open receipt</button>}
                     </div>
                     <div className="text-right">
@@ -176,6 +200,7 @@ export default function FinancePage() {
                       {row.status === 'PENDING' ? <span className="inline-flex rounded-full bg-warning/10 px-2.5 py-1 text-xs font-bold text-warning">Awaiting second check</span> : <StatusPill status={row.status} />}
                       {row.status === 'PENDING' && can(user, 'finance.publish') && row.createdById !== user?.id && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-2" onClick={async () => { try { await api.patch(`/cc/finance/transactions/${row.id}`, { status: 'VERIFIED' }); } catch (caught) { void tell(caught instanceof ApiError ? caught.message : 'Could not verify.'); } await Promise.all([list.reload(), reports.reload()]); }}>Verify</button>}
                       {row.status === 'PENDING' && row.createdById === user?.id && <span className="ml-2 text-xs text-[#888]">Recorded by you — another person verifies it</span>}
+                      {mayUndo(row) && <button className={`${btn.smallDanger} ml-2`} onClick={() => void undo(row)} data-testid="line-undo">{row.type === 'INCOME' ? 'Not received' : row.createdById === user?.id ? 'Take back' : 'Refuse'}</button>}
                       {row.status !== 'CANCELLED' && can(user, 'finance.delete') && !row.bookingId && !row.registrationId && <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-danger/30 bg-white px-3 text-xs font-semibold text-danger hover:bg-danger-soft ml-2" onClick={() => cancel(row.id)}>Cancel</button>}
                       <p className="sr-only">{toMajor(row.amount, row.currency)}</p>
                     </div>

@@ -176,6 +176,7 @@ All under `/organizers/me`.
 | `POST` | `/admin/trips/:id/feature` | Homepage placement |
 | `GET` | `/admin/bookings` | `status`, `q` by reference |
 | `POST` | `/admin/bookings/:id/refund` | Reverses payment, releases seats, reverses commission |
+| `GET` | `/cc/refunds-due` · `/cc/refunds-due/:id` | Money owed back on trip bookings: figures and history |
 | `GET` | `/admin/payments` | Includes `simulated` and commission earned |
 | `GET` `POST` `PATCH` | `/admin/impact/projects` | Allocation lines must total 100% |
 | `POST` | `/admin/impact/projects/:id/updates` | Notifies every contributor |

@@ -1,3 +1,4 @@
+import type { MoneyBack } from '@enhakkore/shared';
 import { appRouteFor, isEnhakkoreUrl, PROFILE_FIELDS, type PublicUser } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
@@ -105,9 +106,11 @@ export function notificationTarget(link: string | null | undefined): { kind: 'ap
 
 export interface PaidRow { id: string; bookingReference: string; title: string; image: string | null; kind: string; amount: number; currency: string; date: string; status: string; transactionRef: string | null; href: string }
 export interface DueRow { bookingReference: string; title: string; image: string | null; kind: string; amount: number; totalOutstanding: number; currency: string; dueDate: string | null; status: string; href: string }
-export interface PaymentsData { paid: PaidRow[]; due: DueRow[] }
+/** Money coming back on a booking: still to be sent, being checked, and returned. */
+export interface ReturnRow extends MoneyBack { bookingReference: string; title: string; image: string | null }
+export interface PaymentsData { paid: PaidRow[]; due: DueRow[]; returns?: ReturnRow[] }
 
-export const PAYMENT_TABS = ['due', 'paid'] as const;
+export const PAYMENT_TABS = ['due', 'paid', 'returns'] as const;
 export type PaymentTab = (typeof PAYMENT_TABS)[number];
 
 export const paymentsKey = ['account', 'payments'] as const;

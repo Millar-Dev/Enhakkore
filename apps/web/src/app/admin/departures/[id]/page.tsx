@@ -5,6 +5,9 @@ import { use, useState } from 'react';
 import { APPLICATION_STATUS_LABELS, FINANCE_CATEGORY_LABELS, formatMoney } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { sums } from '@/components/admin/ResourceExtras';
+import { CancelDepartureSheet } from '@/components/admin/TripBookingSheets';
+import { DueStates } from '@/components/admin/tripMoney';
+import { useToast } from '@/components/admin/kit';
 import { TransactionForm } from '@/components/admin/TransactionForm';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
@@ -18,9 +21,17 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
   const { user } = useSession();
   const { data, reload } = useApi<any>(`/cc/departures/${id}`);
   const [adding, setAdding] = useState(false);
+  const owedBack = Object.values(data?.summary?.owedBack ?? {}).some((amount) => Number(amount) > 0);
+  const [cancelling, setCancelling] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+  const toast = useToast('departure-toast');
   const departure = data?.departure;
+  // A cancelled departure is closed: offered again only while a booking on it is still open.
+  const stillOpen = departure?.bookings?.some((booking: { status: string }) => ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status));
+  const mayCancel = departure && departure.status !== 'DEPARTED' && (departure.status !== 'CLOSED' || stillOpen) && new Date(departure.endDate).getTime() > Date.now() && can(user, 'bookings.edit') && can(user, 'trips.edit');
   return (
     <AdminShell title={departure ? `${departure.trip.title} · ${departure.startDate.slice(0, 10)}` : 'Departure'} permission="bookings.view" actions={departure ? <Link className={btn.secondary} href={`/admin/applications?departureId=${id}`}>Manage applications</Link> : undefined}>
+      {result && <p role="status" className="mb-4 rounded-xl bg-sand p-3 text-sm text-ink" data-testid="departure-result">{result}</p>}
       {!data ? <p className="text-ink-muted">Loading…</p> : (
         <div className="grid gap-5">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -34,9 +45,10 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
               <div key={label} className="rounded-2xl border border-line bg-white p-4"><p className="text-xs text-ink-muted">{label}</p><p className="mt-1 font-display text-3xl text-acacia-700">{value}</p></div>
             ))}
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className={`grid gap-3 ${owedBack ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
             <div className="rounded-2xl border border-line bg-white p-4"><p className="text-xs text-ink-muted">Paid by participants</p><p className="mt-1 text-lg font-bold text-safari-700">{sums(data.summary.paid)}</p></div>
             <div className="rounded-2xl border border-line bg-white p-4"><p className="text-xs text-ink-muted">Outstanding balances</p><p className="mt-1 text-lg font-bold text-warning">{sums(data.summary.outstanding)}</p></div>
+            {owedBack && <div className="rounded-2xl border border-line bg-white p-4" data-testid="departure-owed"><p className="text-xs text-ink-muted">Owed back, not finished</p><p className="mt-1 text-lg font-bold text-danger">{sums(data.summary.owedBack)}</p></div>}
           </div>
 
           <Panel title="Participants">
@@ -48,11 +60,11 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
                     {departure.bookings.map((booking: any) => (
                       <tr key={booking.id}>
                         <td className="py-2 font-mono text-xs">{booking.reference}</td>
-                        <td>{booking.user.name}<span className="block text-xs text-ink-muted">{booking.travellerList.map((t: any) => t.fullName).join(', ')}</span></td>
+                        <td>{booking.user.name}<span className="block text-xs text-ink-muted">{booking.travellerList.filter((t: any) => !t.leftAt).map((t: any) => t.fullName).join(', ')}</span></td>
                         <td>{booking.travellers}</td>
-                        <td><StatusPill status={booking.status} /><span className="sr-only">{APPLICATION_STATUS_LABELS[booking.status]}</span></td>
+                        <td><StatusPill status={booking.shownStatus ?? booking.status} /><span className="sr-only">{APPLICATION_STATUS_LABELS[booking.shownStatus ?? booking.status]}</span>{booking.refundDue?.open > 0 && <DueStates states={booking.refundDue.states} />}</td>
                         <td className="text-right">{formatMoney({ amount: booking.amountPaid, currency: booking.currency })}</td>
-                        <td className="text-right">{formatMoney({ amount: Math.max(0, booking.totalAmount - booking.amountPaid), currency: booking.currency })}</td>
+                        <td className="text-right">{formatMoney({ amount: booking.outstanding, currency: booking.currency })}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -87,8 +99,17 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
               <p className="mt-3 text-xs text-ink-muted">Estimated profit = expected revenue − all recorded costs (verified and planned). Actual profit = verified revenue − refunds − verified costs.</p>
             </Panel>
           ) : <p className="text-sm text-ink-muted">Your role does not include finance, so costs and profit are hidden.</p>}
+
+          {mayCancel && (
+            <Panel title="Cancel this departure">
+              <p className="mb-3 text-sm text-ink-soft">For when the whole trip on this date will not happen. It closes every booking on it, keeps a record of what is owed back to each traveller and tells them. You see exactly what it does before you confirm.</p>
+              <button type="button" className={btn.danger} onClick={() => setCancelling(true)} data-testid="departure-cancel-open">Cancel this departure</button>
+            </Panel>
+          )}
         </div>
       )}
+      {cancelling && <CancelDepartureSheet departureId={id} onClose={() => { setCancelling(false); void reload(); }} onDone={(message) => { setCancelling(false); setResult(message); toast.show('Departure cancelled.'); void reload(); }} />}
+      {toast.node}
     </AdminShell>
   );
 }

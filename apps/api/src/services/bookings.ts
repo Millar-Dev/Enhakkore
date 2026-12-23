@@ -7,6 +7,7 @@ import { paymentGateway } from './payments';
 import { MAX_CONTRIBUTION, assertGatewayUsable, chargeSettles, projectAcceptsContributions } from './payments/policy';
 import { notify } from './notifications';
 import { removeFromConversation } from '../realtime/socket';
+import { oweEverythingHeld, type DueCause, type Owed } from './refundsDue';
 
 export interface CreateBookingInput {
   userId: string;
@@ -94,7 +95,7 @@ export async function createBooking(input: CreateBookingInput) {
   const booking = await prisma.$transaction(async (tx) => {
     // Conditional update: only succeeds while enough seats remain.
     const claimed = await tx.tripDate.updateMany({
-      where: { id: departure.id, seatsBooked: { lte: departure.capacity - input.travellers } },
+      where: { id: departure.id, status: { notIn: ['CLOSED', 'DEPARTED'] }, seatsBooked: { lte: departure.capacity - input.travellers } },
       data: { seatsBooked: { increment: input.travellers } },
     });
     if (claimed.count === 0) {
@@ -359,13 +360,13 @@ export async function releaseBooking(
   bookingId: string,
   reason: string,
   status: 'CANCELLED' | 'REFUNDED' = 'CANCELLED',
-  options: { keepPaymentStatus?: boolean } = {},
-): Promise<{ booking: Awaited<ReturnType<typeof prisma.booking.findUniqueOrThrow>>; released: boolean }> {
+  options: { keepPaymentStatus?: boolean; cause?: DueCause; actorId?: string | null; gatewayPayments?: boolean } = {},
+): Promise<{ booking: Awaited<ReturnType<typeof prisma.booking.findUniqueOrThrow>>; released: boolean; owed: Owed | null }> {
   const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
 
-  if (RELEASED.includes(booking.status)) return { booking, released: false };
+  if (RELEASED.includes(booking.status)) return { booking, released: false, owed: null };
 
-  const released = await prisma.$transaction(async (tx) => {
+  const { released, owed } = await prisma.$transaction(async (tx) => {
     const moved = await tx.booking.updateMany({
       where: { id: bookingId, status: { notIn: RELEASED } },
       data: {
@@ -375,9 +376,12 @@ export async function releaseBooking(
         ...(options.keepPaymentStatus ? {} : { paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED' }),
       },
     });
-    if (moved.count === 0) return false;
+    if (moved.count === 0) return { released: false, owed: null };
 
-    await returnSeats(tx, booking.tripDateId, booking.travellers);
+    // Whatever is held is owed back from this moment.
+    const due = await oweEverythingHeld(tx, bookingId, { cause: options.cause ?? 'CANCELLED_BY_TEAM', reason, actorId: options.actorId ?? null, gatewayPayments: options.gatewayPayments });
+    const { travellers } = await tx.booking.findUniqueOrThrow({ where: { id: bookingId }, select: { travellers: true } });
+    await returnSeats(tx, booking.tripDateId, travellers);
     const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
 
     await tx.platformCommission.updateMany({ where: { bookingId }, data: { status: 'REVERSED' } });
@@ -388,7 +392,7 @@ export async function releaseBooking(
         where: { conversationId: conversation.id, userId: booking.userId },
       });
     }
-    return true;
+    return { released: true, owed: due };
   });
 
   // Off the trip group's live channel at once (the chat row went with the booking).
@@ -396,5 +400,5 @@ export async function releaseBooking(
     const conversation = await prisma.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
     if (conversation) await removeFromConversation(conversation.id, booking.userId).catch(() => undefined);
   }
-  return { booking, released };
+  return { booking, released, owed };
 }

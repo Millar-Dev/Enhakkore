@@ -8,6 +8,8 @@ import {
   PAYMENT_RECORD_METHODS,
   RELATED_TYPES,
   SUPPORTED_CURRENCIES,
+  formatMoney,
+  moneyBackLines,
   moneyInputHelp,
   refundEvidenceProblem,
   toMajor,
@@ -17,7 +19,10 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
-import { audit, changedFields } from '../../services/audit';
+import { audit, auditRow, changedFields } from '../../services/audit';
+import { notify, notifyStaff } from '../../services/notifications';
+import { OPEN_STATUSES, lockBooking, moneyBackFor, paymentStatusNow, paymentUndone, refundUndone, refundVerified } from '../../services/refundsDue';
+import { retryOnConflict } from '../../lib/txConflict';
 import { byCurrency } from '../../services/ledger';
 import { claimRefundReference, refundRefKey, withRefundReferenceGuard } from '../../services/paymentRefs';
 
@@ -138,7 +143,7 @@ async function verifyPaymentLine(
   notes: { notes?: string | null; receiptUrl?: string | null },
 ) {
   if (status !== 'VERIFIED') {
-    throw ApiError.unprocessable('This line came from a recorded booking or ticket payment. It can only be verified; to correct it, refund on the booking.', 'verified_locked');
+    throw ApiError.unprocessable('This line came from a recorded booking or ticket payment. It can only be verified, or refused with a reason.', 'verified_locked');
   }
   if (before.status !== 'PENDING') {
     throw new ApiError(409, before.status === 'VERIFIED' ? 'This line has already been verified.' : 'This line is cancelled.', 'already_verified');
@@ -150,23 +155,193 @@ async function verifyPaymentLine(
     : (await prisma.eventRegistration.findUnique({ where: { id: before.registrationId! }, select: { userId: true } }))?.userId;
   assertNotOwnMoney(req, owner, 'This payment is on your own booking, so someone else has to verify it.');
   const now = new Date();
-  const moved = await prisma.financeTransaction.updateMany({
-    where: { id: before.id, status: 'PENDING' },
-    data: { ...notes, status: 'VERIFIED', verifiedById: req.auth!.id, verifiedAt: now },
-  });
-  if (moved.count === 0) throw new ApiError(409, 'Someone has just verified this line. Refresh to see it.', 'already_verified');
-  const row = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
-  await audit(req, {
-    action: 'finance',
-    entityType: 'transactions',
-    entityId: row.id,
-    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)${proofRemark(row)}`,
-    before: { status: before.status },
-    after: { status: row.status, ...makerChecked(row) },
-    sensitive: true,
-  });
+  const { row, due } = await retryOnConflict(() =>
+    prisma.$transaction(async (tx) => {
+      // The booking is locked first, like everything that moves its money (services/refundsDue).
+      if (before.bookingId) await lockBooking(tx, before.bookingId);
+      const moved = await tx.financeTransaction.updateMany({
+        where: { id: before.id, status: 'PENDING' },
+        data: { ...notes, status: 'VERIFIED', verifiedById: req.auth!.id, verifiedAt: now },
+      });
+      if (moved.count === 0) throw new ApiError(409, 'Someone has just decided this line. Refresh to see it.', 'already_verified');
+      const line = await tx.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
+      const settled = line.type === 'REFUND' ? await refundVerified(tx, line) : null;
+      await tx.auditLog.create({
+        data: auditRow(req, {
+          action: 'finance',
+          entityType: 'transactions',
+          entityId: line.id,
+          summary: `Verified ${line.type.toLowerCase()} ${toMajor(line.amount, line.currency)} ${line.currency} from a recorded ${line.bookingId ? 'booking' : 'ticket'} payment (second check)${proofRemark(line)}`,
+          before: { status: before.status },
+          after: { status: line.status, ...makerChecked(line), ...(settled ? { refundDueId: settled.id, stillOpen: settled.amountDue - settled.amountVerified } : {}) },
+          sensitive: true,
+        }),
+      });
+      return { row: line, due: settled };
+    }),
+  );
+  if (row.type === 'REFUND' && row.bookingId && due) await tellReturned(row.bookingId, row.id);
   return row;
 }
+
+/** Tells the traveller where their money stands, once a refund has passed its second check. */
+async function tellReturned(bookingId: string, lineId: string) {
+  const booking = await prisma.booking.findUnique({ where: { id: bookingId }, include: { trip: { select: { title: true } }, user: { select: { locale: true } } } });
+  const back = booking ? (await moneyBackFor([booking])).get(booking.id) : undefined;
+  if (!booking || !back) return;
+  await notify({
+    userId: booking.userId,
+    type: 'PAYMENT_CONFIRMED',
+    title: `Money returned · ${booking.trip.title}`,
+    body: moneyBackLines(back, booking.user.locale === 'sw' ? 'sw' : 'en').join(' '),
+    link: `/account/applications/${booking.reference}`,
+    dedupeKey: `refund-verified:${lineId}`,
+  }).catch(() => undefined);
+}
+
+const whySchema = z.object({ reason: z.string({ required_error: 'Say why.' }).trim().min(3, 'Say why.').max(1000) });
+
+/** A booking's own ledger line that is still waiting for its second check, or a clear refusal. */
+async function waitingBookingLine(id: string, type: 'REFUND' | 'INCOME') {
+  const line = await prisma.financeTransaction.findUnique({ where: { id } });
+  if (!line) throw ApiError.notFound('That line does not exist.');
+  if (!line.bookingId || line.type !== type) {
+    throw ApiError.unprocessable(type === 'REFUND' ? 'Only a refund recorded on a trip booking can be refused here.' : 'Only a payment recorded on a trip booking can be marked as not received here.', 'wrong_line');
+  }
+  if (line.status !== 'PENDING') {
+    throw new ApiError(409, line.status === 'VERIFIED' ? 'This line has already been verified, so it can no longer be refused.' : 'This line has already been refused or cancelled.', 'already_decided');
+  }
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { id: line.bookingId }, include: { trip: { select: { title: true } } } });
+  return { line: { ...line, bookingId: line.bookingId }, booking };
+}
+
+const decidedMeanwhile = () => new ApiError(409, 'Someone has just decided this line. Refresh to see it.', 'already_decided');
+
+/**
+ * Refuses a refund at its second check (the money did not arrive, or the entry
+ * is wrong), or takes one's own entry back before that check. The line stays
+ * in the books as cancelled, with who and why; its reference is free again;
+ * the money is held and owed again. A closed booking stays closed.
+ */
+financeRouter.post(
+  '/transactions/:id/reject',
+  route(async (req, res) => {
+    assertPermission(req, 'finance.view');
+    const { reason } = whySchema.parse(req.body);
+    const { line, booking } = await waitingBookingLine(req.params.id, 'REFUND');
+    const own = line.createdById === req.auth!.id;
+    if (own) assertPermission(req, 'finance.create');
+    else assertPermission(req, 'finance.publish');
+    assertNotOwnMoney(req, booking.userId, 'This refund is on your own booking, so someone else has to decide it.');
+    const row = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        const locked = await lockBooking(tx, booking.id);
+        const moved = await tx.financeTransaction.updateMany({
+          where: { id: line.id, status: 'PENDING' },
+          data: { status: 'CANCELLED', refKey: null, rejectedById: req.auth!.id, rejectedAt: new Date(), rejectReason: reason },
+        });
+        if (moved.count === 0) throw decidedMeanwhile();
+        const due = await refundUndone(tx, locked, line, req.auth!.id);
+        await tx.auditLog.create({
+          data: auditRow(req, {
+            action: 'finance',
+            entityType: 'transactions',
+            entityId: line.id,
+            summary: `${own ? 'Took back their own entry of a' : 'Refused a'} refund of ${toMajor(line.amount, line.currency)} ${line.currency} on ${booking.reference}: ${reason}`,
+            before: { status: 'PENDING', reference: line.reference, makerId: line.createdById },
+            after: { status: 'CANCELLED', reason, ...(due ? { refundDueId: due.id, stillToSend: due.amountDue - due.amountRecorded } : {}) },
+            sensitive: true,
+          }),
+        });
+        return tx.financeTransaction.findUniqueOrThrow({ where: { id: line.id } });
+      }),
+    );
+    if (!own && line.createdById) {
+      await notify({
+        userId: line.createdById,
+        type: 'TRIP_UPDATE',
+        title: `Refund refused · ${booking.reference}`,
+        body: `The refund of ${formatMoney({ amount: line.amount, currency: line.currency })} you recorded was refused at its check: ${reason}. The money is owed again.`,
+        link: `/admin/finance?tab=return&q=${encodeURIComponent(booking.reference)}`,
+        dedupeKey: `refund-refused:${line.id}`,
+      }).catch(() => undefined);
+    }
+    res.json(row);
+  }),
+);
+
+/**
+ * A payment someone recorded turns out never to have arrived. The line and the
+ * payment stay on record as cancelled and failed, and the booking's paid total
+ * (and anything owed back because of it) goes down with it.
+ */
+financeRouter.post(
+  '/transactions/:id/not-received',
+  route(async (req, res) => {
+    assertPermission(req, 'finance.publish');
+    const { reason } = whySchema.parse(req.body);
+    const { line, booking } = await waitingBookingLine(req.params.id, 'INCOME');
+    if (line.createdById === req.auth!.id) throw makerChecker('You recorded this payment, so someone else has to decide it.');
+    assertNotOwnMoney(req, booking.userId, 'This payment is on your own booking, so someone else has to decide it.');
+    const row = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        const locked = await lockBooking(tx, booking.id);
+        const before = locked.amountPaid;
+        const moved = await tx.financeTransaction.updateMany({
+          where: { id: line.id, status: 'PENDING' },
+          data: { status: 'CANCELLED', refKey: null, rejectedById: req.auth!.id, rejectedAt: new Date(), rejectReason: reason },
+        });
+        if (moved.count === 0) throw decidedMeanwhile();
+        const due = await paymentUndone(tx, locked, { amount: line.amount, lineId: line.id, reason, actorId: req.auth!.id });
+        if (line.paymentId) {
+          const payment = await tx.payment.update({ where: { id: line.paymentId }, data: { status: 'FAILED', failureCode: 'NOT_RECEIVED', refKey: null } });
+          // The receipt it was approved from is no longer proof of anything.
+          const receipt = payment.note?.match(/^Receipt (RCP-[0-9A-Z]+)/)?.[1];
+          if (receipt) {
+            await tx.paymentReceipt.updateMany({
+              where: { reference: receipt, bookingId: booking.id, status: 'APPROVED' },
+              data: { status: 'REJECTED', reviewNote: 'The team could not find this payment.', reviewedById: req.auth!.id, reviewedAt: new Date() },
+            });
+          }
+        }
+        const paymentStatus = OPEN_STATUSES.includes(locked.status) ? await paymentStatusNow(tx, locked) : locked.paymentStatus;
+        if (paymentStatus !== locked.paymentStatus) await tx.booking.update({ where: { id: locked.id }, data: { paymentStatus } });
+        await tx.auditLog.create({
+          data: auditRow(req, {
+            action: 'finance',
+            entityType: 'transactions',
+            entityId: line.id,
+            summary: `Marked a payment of ${toMajor(line.amount, line.currency)} ${line.currency} on ${booking.reference} as not received: ${reason}`,
+            before: { status: 'PENDING', amountPaid: before, reference: line.reference, makerId: line.createdById },
+            after: { status: 'CANCELLED', amountPaid: locked.amountPaid, reason, bookingStatus: locked.status, ...(due ? { refundDueId: due.id, owedBack: due.amountDue } : {}) },
+            sensitive: true,
+          }),
+        });
+        return tx.financeTransaction.findUniqueOrThrow({ where: { id: line.id } });
+      }),
+    );
+    const money = formatMoney({ amount: line.amount, currency: line.currency });
+    await Promise.all([
+      notify({
+        userId: booking.userId,
+        type: 'PAYMENT_FAILED',
+        title: `Payment not found · ${booking.trip.title}`,
+        body: `We could not find the ${money} recorded on your booking, so it no longer counts as paid. If you sent it, contact Enhakkore with your proof.`,
+        link: `/account/applications/${booking.reference}`,
+        dedupeKey: `not-received:${line.id}`,
+      }).catch(() => undefined),
+      // The place is not taken away by itself: people decide that.
+      notifyStaff('bookings.edit', {
+        type: 'TRIP_UPDATE',
+        title: `Payment not received · ${booking.reference}`,
+        body: `${money} no longer counts as paid on this ${booking.status === 'CONFIRMED' ? 'CONFIRMED ' : ''}booking. Check what to do about the place.`,
+        link: `/admin/applications?q=${encodeURIComponent(booking.reference)}`,
+        dedupeKey: `not-received:${line.id}`,
+      }).catch(() => undefined),
+    ]);
+    res.json(row);
+  }),
+);
 
 financeRouter.get(
   '/transactions',

@@ -2,18 +2,21 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { APPLICATION_STATUS_LABELS, formatMoney } from '@enhakkore/shared';
+import { APPLICATION_STATUS_LABELS, formatMoney, moneyBackLines, moneyBackOpen, type MoneyBack } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { tripDates } from '@/components/public/listings';
 import { api } from '@/lib/api';
 
-const PAYMENT_LABELS: Record<string, string> = { AWAITING_PAYMENT: 'Awaiting payment', RECEIPT_SUBMITTED: 'Receipt submitted', UNDER_VERIFICATION: 'Under verification', APPROVED: 'Payment approved', REJECTED: 'Payment rejected', REFUNDED: 'Refunded', CANCELLED: 'Cancelled' };
+const PAYMENT_LABELS: Record<string, string> = { AWAITING_PAYMENT: 'Awaiting payment', RECEIPT_SUBMITTED: 'Receipt submitted', UNDER_VERIFICATION: 'Under verification', APPROVED: 'Payment approved', REJECTED: 'Payment rejected', REFUNDED: 'Refunded', CANCELLED: 'Cancelled', REFUND_DUE: 'Refund due', REFUND_RECORDED: 'Refund being checked', REFUND_PART: 'Partly refunded' };
 
 interface Row {
   reference: string;
   status: string;
   /** A refund is recorded but nobody else has checked it yet, so it is not called refunded. */
   refundPending?: boolean;
+  /** Money coming back on this booking, and the sentence that says where it stands. */
+  moneyBack?: MoneyBack | null;
+  moneyBackLabel?: string | null;
   paymentStatus?: string;
   travellers: number;
   totalAmount: number;
@@ -39,7 +42,7 @@ export default function ApplicationsPage() {
     api.get<Row[]>('/community/applications').then(setAll).catch(() => setAll([]));
     if (new URLSearchParams(window.location.search).get('view') === 'payments') setPhase('PAYMENTS');
   }, []);
-  const rows = all === null ? null : phase === 'PAYMENTS' ? all.filter((row) => row.status !== 'CANCELLED' || row.refundPending) : all.filter((row) => phaseOf(row) === phase);
+  const rows = all === null ? null : phase === 'PAYMENTS' ? all.filter((row) => row.status !== 'CANCELLED' || row.refundPending || row.moneyBack) : all.filter((row) => phaseOf(row) === phase);
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={phase === 'PAYMENTS' ? 'My Trip Payments' : 'My Trips'}>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
@@ -67,8 +70,9 @@ export default function ApplicationsPage() {
                   <p className="text-sm text-ink-muted">{tripDates(row.departure.startDate, row.departure.endDate)} · {row.travellers} traveller{row.travellers === 1 ? '' : 's'} · {row.reference}</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-bold text-acacia-700">{row.refundPending ? 'Refund recorded, being checked' : APPLICATION_STATUS_LABELS[row.status] ?? row.status}</p>
-                  {row.paymentStatus && !row.refundPending && <p className="text-xs text-ink-muted">Payment: {PAYMENT_LABELS[row.paymentStatus] ?? row.paymentStatus}</p>}
+                  <p className="text-sm font-bold text-acacia-700">{APPLICATION_STATUS_LABELS[row.status] ?? row.status}</p>
+                  {row.moneyBack && (row.moneyBackLabel || moneyBackOpen(row.moneyBack)) && <p className="max-w-xs text-sm font-semibold text-ink sm:ml-auto" data-testid="trip-money-back">{moneyBackLines(row.moneyBack).join(' ')}</p>}
+                  {row.paymentStatus && !row.moneyBackLabel && <p className="text-xs text-ink-muted">Payment: {PAYMENT_LABELS[row.paymentStatus] ?? row.paymentStatus}</p>}
                   <p className="text-xs text-ink-muted">Paid {formatMoney({ amount: row.amountPaid, currency: row.currency })} of {formatMoney({ amount: row.totalAmount, currency: row.currency })}</p>
                 </div>
               </Link>
