@@ -166,7 +166,7 @@ refundsDueRouter.post(
     assertPermission(req, 'finance.create');
     assertNotPartner(req);
     const { reason } = z.object({ reason: z.string({ required_error: 'Say why you need it.' }).trim().min(5, 'Say why you need it (at least 5 characters).').max(500) }).parse(req.body);
-    const due = await prisma.refundDue.findUnique({ where: { id: req.params.id }, include: { booking: { select: { id: true, reference: true, userId: true, contactPhone: true } }, registration: { select: { id: true, reference: true, userId: true, name: true, phone: true, email: true } } } });
+    const due = await prisma.refundDue.findUnique({ where: { id: req.params.id }, include: { booking: { select: { id: true, reference: true, userId: true, contactPhone: true, travellerList: { orderBy: { id: 'asc' }, take: 1, select: { fullName: true, email: true } } } }, registration: { select: { id: true, reference: true, userId: true, name: true, phone: true, email: true } } } });
     const owner = due?.booking ?? due?.registration;
     if (!due || !owner) throw ApiError.notFound('That record does not exist.');
     if (!(await deletedAmong([owner.userId])).has(owner.userId ?? '')) throw ApiError.unprocessable('This account has not been deleted: its contact details are on the booking or ticket itself.', 'account_active');
@@ -176,7 +176,7 @@ refundsDueRouter.post(
       data: auditRow(req, { action: 'view', entityType: due.booking ? 'applications' : 'registrations', entityId: owner.id, summary: `Opened the contact details of a deleted account on ${owner.reference}: ${reason}`, after: { refundDueId: due.id, reason }, sensitive: true }),
     });
     res.set('Cache-Control', 'no-store');
-    res.json(due.registration ? { name: due.registration.name, phone: due.registration.phone || null, email: due.registration.email } : { name: null, phone: due.booking!.contactPhone, email: null });
+    res.json(due.registration ? { name: due.registration.name, phone: due.registration.phone || null, email: due.registration.email } : { name: due.booking!.travellerList[0]?.fullName ?? null, phone: due.booking!.contactPhone, email: due.booking!.travellerList[0]?.email ?? null });
   }),
 );
 

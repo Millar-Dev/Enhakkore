@@ -15,7 +15,7 @@ import { isPartner, registrationsSeenBy } from '../../services/partnerScope';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertPermission, can } from '../../middleware/auth';
-import { maskDeletedActors } from '../../services/auditPrivacy';
+import { auditForReading } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { byCurrency } from '../../services/ledger';
 import { getSettings, saveSettingsGroup } from '../../services/settings';
@@ -218,7 +218,7 @@ coreRouter.get(
       donations = grouped.map((row) => ({ currency: row.currency, amount: row._sum.amount ?? 0 }));
     }
 
-    const recent = await maskDeletedActors(
+    const recent = await auditForReading(
       can(req, 'security.view')
         ? await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: 8 })
         : await prisma.auditLog.findMany({ where: { actorId: req.auth!.id }, orderBy: { createdAt: 'desc' }, take: 8 }),

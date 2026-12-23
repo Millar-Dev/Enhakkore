@@ -100,8 +100,10 @@ export default function ApplicationsAdmin() {
                 {open === item.id && (
                   <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-4 text-sm">
                     <div className="grid gap-1 sm:grid-cols-2">
-                      <p><span className="text-ink-muted">Email:</span> {item.user.email}</p>
-                      <p><span className="text-ink-muted">Phone:</span> {item.contactPhone ?? item.user.phone ?? '—'}</p>
+                      {item.accountDeleted ? <p className="sm:col-span-2" data-testid="account-deleted">This person deleted their account, so their contact details are hidden. While money is owed to them, Finance can open them under Money to return.</p> : <>
+                        <p><span className="text-ink-muted">Email:</span> {item.user.email}</p>
+                        <p><span className="text-ink-muted">Phone:</span> {item.contactPhone ?? item.user.phone ?? '—'}</p>
+                      </>}
                       {item.priceTier && <p><span className="text-ink-muted">Price:</span> {item.priceTier}</p>}
                       <p><span className="text-ink-muted">Applied:</span> {new Date(item.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</p>
                     </div>

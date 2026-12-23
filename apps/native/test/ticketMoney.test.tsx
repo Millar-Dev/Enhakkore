@@ -46,6 +46,7 @@ describe('the ticket on the event page', () => {
     ['cancelled', { closed: true, status: 'CANCELLED', moneyBack: back({ owed: 60_000 }) }, ['Tiketi yako imeghairiwa.', 'Unastahili kurudishiwa TZS 60,000.']],
     ['event cancelled', { closed: true, status: 'CANCELLED', eventCancelled: true, eventMessage: 'The hall is closed.' }, ['Tukio hili limeghairiwa. Tiketi yako haitumiki tena.', 'The hall is closed.']],
     ['reopened with owed money', { reopenedWithOwedMoney: true }, ['Tiketi yako imefunguliwa tena. Kama ulivyokubali, pesa zako tulizopaswa kukurudishia zimetumika kulipia tiketi hii.']],
+    ['some cancelled, not fully paid', { validQuantity: 2, originalQuantity: 3, toPay: 20_000 }, ['Tiketi 2 kati ya 3 ulizonunua bado zinatumika.', 'Bado unatakiwa kulipa TZS 20,000.']],
   ])('uses the approved Swahili: %s', async (_, over, lines) => {
     await show(<TicketNotes tickets={[ticket(over)]} />, 'sw');
     for (const line of lines) expect(screen.getByText(line)).toBeTruthy();
@@ -89,6 +90,12 @@ describe('deleting the account', () => {
     await show(<DeleteAccountScreen />, 'sw');
     expect(await screen.findByText('Enhakkore bado inapaswa kukurudishia TZS 60,000. Hata ukifuta akaunti yako, bado unastahili kurudishiwa pesa hizi.')).toBeTruthy();
     expect(screen.getByText('Timu itatumia namba ya simu iliyo kwenye tiketi yako.')).toBeTruthy();
+  });
+
+  it('names one paid ticket and one paid trip in the approved Swahili', async () => {
+    mockBefore.mockResolvedValue({ owed: [], owedOnTicket: false, paidTickets: 1, paidTrips: 1 });
+    await show(<DeleteAccountScreen />, 'sw');
+    expect(await screen.findByText(/Bado una tiketi 1 uliyolipia\. Kufuta akaunti yako hakuighairi tiketi hiyo\. Bado una safari 1 uliyolipia\. Kufuta akaunti yako hakuighairi safari hiyo\./)).toBeTruthy();
   });
 
   it('the phone line is for tickets only, and nothing is shown when nothing is owed or paid', async () => {

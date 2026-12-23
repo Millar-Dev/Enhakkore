@@ -9,6 +9,7 @@ import { textContains } from '../lib/search';
 import { retryOnConflict } from '../lib/txConflict';
 import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
+import { bookingsWithoutContacts } from '../services/deletedAccounts';
 import { audit } from '../services/audit';
 import { shownStatuses, tellFinanceOwed } from '../services/refundsDue';
 import { notify } from '../services/notifications';
@@ -431,7 +432,7 @@ adminRouter.get(
     const shown = await shownStatuses(rows);
     res.json(
       paginated(
-        rows.map((booking) => ({
+        (await bookingsWithoutContacts(rows)).map((booking) => ({
           ...toBooking(booking),
           status: shown.get(booking.id)!,
           traveller: { name: booking.user.name, email: booking.user.email },

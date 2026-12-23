@@ -101,13 +101,17 @@ describe('several people at once', () => {
       const b = await d.buy(on, 2);
       await d.ok(d.pay(b.id, 20_000));
       await d.ok(d.close(b.id));
+      // A new buyer is usually quicker than a reopening, so every other round is between the two reopenings alone.
+      const alone = i % 2 === 0;
       const newcomer = await d.api.register('tk-new');
-      await Promise.all([
+      const [first, second] = await Promise.all([
         d.reopen(a.id, 20_000), d.reopen(b.id, 20_000),
-        d.api.request('POST', `/community/events/${on.slug}/register`, { token: newcomer.token, body: { ticketId: on.tickets[0]!.id, quantity: 2, name: 'Sample Newcomer', phone: `+25571${String(1_000_000 + i)}` } }),
+        !alone && d.api.request('POST', `/community/events/${on.slug}/register`, { token: newcomer.token, body: { ticketId: on.tickets[0]!.id, quantity: 2, name: 'Sample Newcomer', phone: `+25571${String(1_000_000 + i)}` } }),
       ]);
       const sold = (await prisma.eventTicket.findUniqueOrThrow({ where: { id: on.tickets[0]!.id } })).sold;
       assert.ok(sold <= 2, `${sold} of 2`);
+      // Without this the test would also pass if nothing could ever be opened again.
+      if (alone) one([first, second]);
     }
   });
 

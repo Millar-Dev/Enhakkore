@@ -178,6 +178,7 @@ All under `/organizers/me`.
 | `POST` | `/admin/bookings/:id/refund` | Reverses payment, releases seats, reverses commission |
 | `GET` | `/cc/refunds-due` · `/cc/refunds-due/:id` | Money owed back on trip bookings and tickets: figures and history |
 | `POST` | `/cc/refunds-due/:id/contact` | Contact of a deleted account that is owed money: reason required, audited |
+| `POST` | `/cc/receipts/:id/file` | Receipt of a deleted account: the same rules. The plain `GET` answers `account_deleted` |
 | `GET` | `/cc/registrations` · `/cc/registrations/:id` | Tickets; the second adds history and what can be done now. Partners: their own events only |
 | `POST` | `/cc/registrations/:id/cancel-tickets` · `/reopen` · `/price-reduction` · `/refund` · `/owe` | Ticket money actions; send `version` from the last read. Never partners |
 | `GET` `POST` | `/cc/events/:id/cancellation` · `/cc/events/:id/cancel` | Effect and report · cancel the event, or finish an interrupted cancellation |

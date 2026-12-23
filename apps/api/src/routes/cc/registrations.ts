@@ -9,6 +9,7 @@ import {
   PAYMENT_RECORD_METHOD_LABELS,
   TICKET_CLOSED,
   TICKET_LINES,
+  stillToPayLine,
   formatMoney,
   paymentEvidenceProblem,
   refundEvidenceProblem,
@@ -21,7 +22,7 @@ import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit, auditRow } from '../../services/audit';
-import { deletedAmong, withoutContacts } from '../../services/deletedAccounts';
+import { deletedAmong, linesWithoutNames, withoutContacts } from '../../services/deletedAccounts';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
 import { notifyStaffNotPartners } from '../../services/notifications';
@@ -39,6 +40,7 @@ import {
   eventIsCancelled,
   figuresOf,
   lockTicket,
+  owedLine,
   passScanned,
   reducePrice,
   reductionLimit,
@@ -205,7 +207,7 @@ registrationsRouter.get(
     const live = registrations.filter((row) => !TICKET_CLOSED.includes(row.status)).map((row) => ({ ...row, figures: figuresOf(row) }));
     let finance: unknown = null;
     if (!isPartner(req.auth) && (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.')))) {
-      const lines = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } });
+      const lines = await linesWithoutNames(await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } }));
       const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
       const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));
       const income = byCurrency(lines.filter((line) => line.type === 'INCOME'));
@@ -424,7 +426,6 @@ registrationsRouter.post(
       await tellFinanceUnpaid({
         reference: row.reference,
         what: row.event.title,
-        who: row.name,
         actor: req.auth!.name,
         reason: unpaid.reason,
         due: `${toMajor(unpaid.due, row.currency)} ${row.currency} due`,
@@ -493,7 +494,7 @@ registrationsRouter.post(
         return { owed: back, value: ticket.totalAmount };
       }, WAIT),
     );
-    await tellHolder(row, { line: { en: `The price of your tickets was reduced to ${shown(row, value)}. They are all still valid.` }, owed, key: `price-reduced:${owed.entryId}` });
+    await tellHolder(row, { line: { en: `The price of your tickets was reduced to ${shown(row, value)}. They are all still valid.`, sw: TICKET_LINES.priceReduced.sw }, owed, key: `price-reduced:${owed.entryId}` });
     await tellFinanceTicketOwed(owed, row.reference);
     res.json(await viewOf(req, row.id));
   }),
@@ -543,7 +544,10 @@ registrationsRouter.post(
     const { plan } = done;
     await tellHolder(row, {
       line: plan.uses > 0 ? TICKET_LINES.reopenedUsed : { en: 'Your ticket is open again.' },
-      extra: [plan.toPay > 0 ? `${shown(row, plan.toPay)} is still to pay.` : '', plan.staysOwed > 0 ? `${shown(row, plan.staysOwed)} is still owed back to you.` : ''].filter(Boolean).join(' '),
+      extra: [
+        ...(plan.toPay > 0 ? [{ en: stillToPayLine(shown(row, plan.toPay)), sw: stillToPayLine(shown(row, plan.toPay), 'sw') }] : []),
+        ...(plan.staysOwed > 0 ? [{ en: `${shown(row, plan.staysOwed)} is still owed back to you.`, sw: owedLine({ amount: plan.staysOwed, currency: row.currency }, 'sw').trim() }] : []),
+      ],
       key: `ticket-reopened:${row.id}:${input.version}`,
     });
     if (input.uses > 0) {

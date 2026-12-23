@@ -258,7 +258,7 @@ export const owedLine = (owed: Money | null, locale: 'en' | 'sw') =>
 type Line = { en: string; sw?: string };
 
 /** One notice to the ticket's holder, in their language where that wording is approved. Never throws. */
-export async function tellHolder(ticket: { userId: string | null; event: { title: string; slug: string } }, input: { line: Line; extra?: string; owed?: Money | null; key: string; type?: 'TRIP_UPDATE' | 'BOOKING_CONFIRMED' | 'PAYMENT_CONFIRMED' }) {
+export async function tellHolder(ticket: { userId: string | null; event: { title: string; slug: string } }, input: { line: Line; extra?: Line[]; owed?: Money | null; key: string; type?: 'TRIP_UPDATE' | 'BOOKING_CONFIRMED' | 'PAYMENT_CONFIRMED' }) {
   if (!ticket.userId) return;
   try {
     // A sentence without approved Swahili stays in English, with its amount beside it in English too.
@@ -267,7 +267,7 @@ export async function tellHolder(ticket: { userId: string | null; event: { title
       userId: ticket.userId,
       type: input.type ?? 'TRIP_UPDATE',
       title: ticket.event.title,
-      body: `${input.line[locale]}${input.extra ? ` ${input.extra}` : ''}${owedLine(input.owed ?? null, locale)}`,
+      body: `${input.line[locale]}${(input.extra ?? []).map((line) => ` ${line[locale] ?? line.en}`).join('')}${owedLine(input.owed ?? null, locale)}`,
       link: `/events/${ticket.event.slug}`,
       dedupeKey: input.key,
     });

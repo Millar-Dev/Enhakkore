@@ -6,6 +6,7 @@ import { uniqueSlug } from '../lib/ids';
 import { parseObjects, stringify } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { requireAuth, requireOrganizer } from '../middleware/auth';
+import { bookingsWithoutContacts } from '../services/deletedAccounts';
 import { notify } from '../services/notifications';
 import { shownStatuses } from '../services/refundsDue';
 import { organizerStats } from '../services/stats';
@@ -591,7 +592,7 @@ workspace.get(
     ]);
 
     const shown = await shownStatuses(rows);
-    res.json(paginated(rows.map((row) => ({ ...toBooking(row), status: shown.get(row.id)! })), total, page));
+    res.json(paginated((await bookingsWithoutContacts(rows)).map((row) => ({ ...toBooking(row), status: shown.get(row.id)! })), total, page));
   }),
 );
 

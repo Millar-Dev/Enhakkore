@@ -8,8 +8,9 @@ import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { isTransactionConflict, retryOnConflict } from '../lib/txConflict';
 import { assertPermission, requireAuth, requireStaff } from '../middleware/auth';
-import { audit } from '../services/audit';
+import { audit, auditRow } from '../services/audit';
 import { confirmBooking } from '../services/bookings';
+import { deletedAmong } from '../services/deletedAccounts';
 import { ledgerIncome } from '../services/ledger';
 import { OPEN_STATUSES, excessOf, forTraveller, freeMoney, lockBooking, moneyBackFor, outstandingOf, owedBackNotConfirmed, owedSentence, paymentStatusNow, shownStatuses, takePayment, tellFinanceOwed, type Owed } from '../services/refundsDue';
 import { REFERENCE_USED_MESSAGE, claimFile, claimReference, normalizeTransactionRef, paymentRefKey, referenceAlreadyPaid, withReferenceGuard } from '../services/paymentRefs';
@@ -277,7 +278,7 @@ tripPaymentsAdmin.get(
       prisma.paymentReceipt.count({ where }),
       prisma.paymentReceipt.groupBy({ by: ['status'], _count: { _all: true } }),
     ]);
-    const [duplicates, shown] = await Promise.all([duplicateReferences(rows), shownStatuses(rows.map((row) => row.booking))]);
+    const [duplicates, shown, deleted] = await Promise.all([duplicateReferences(rows), shownStatuses(rows.map((row) => row.booking)), deletedAmong(rows.map((row) => row.booking.userId))]);
     res.json({
       ...paginated(
         rows.map((row) => ({
@@ -286,7 +287,8 @@ tripPaymentsAdmin.get(
           amount: row.amount,
           currency: row.currency,
           methodName: row.methodName,
-          payerPhone: row.payerPhone,
+          accountDeleted: deleted.has(row.booking.userId),
+          payerPhone: deleted.has(row.booking.userId) ? null : row.payerPhone,
           transactionRef: row.transactionRef,
           duplicateOf: duplicates.get(row.id) ?? null,
           hasFile: !!row.fileAssetId,
@@ -321,7 +323,32 @@ tripPaymentsAdmin.get(
     assertPermission(req, 'bookings.view');
     const receipt = await prisma.paymentReceipt.findUnique({ where: { id: req.params.id } });
     if (!receipt?.fileAssetId) throw ApiError.notFound('No file was uploaded with this receipt.');
+    // It usually shows the payer's name and number, so after an account is deleted it opens only below.
+    if ((await deletedAmong([receipt.userId])).size > 0) throw ApiError.unprocessable('This person deleted their account. Give a reason to open their receipt.', 'account_deleted');
     await audit(req, { action: 'view', entityType: 'receipts', entityId: receipt.id, summary: `Opened receipt file ${receipt.reference}`, sensitive: true });
+    res.json({ url: await fileStorage().privateUrl(receipt.fileAssetId, receipt.fileFormat ?? 'jpg', baseUrlOf(req)) });
+  }),
+);
+
+/**
+ * The receipt of someone who deleted their account, under the same rules as
+ * their contact details (POST /cc/refunds-due/:id/contact): Finance only, with
+ * a reason in the audit trail, and only while there is still something to
+ * settle: the receipt has not been decided, or money is owed on the booking.
+ */
+tripPaymentsAdmin.post(
+  '/receipts/:id/file',
+  route(async (req, res) => {
+    assertPermission(req, 'bookings.view');
+    assertPermission(req, 'finance.create');
+    const { reason } = z.object({ reason: z.string({ required_error: 'Say why you need it.' }).trim().min(5, 'Say why you need it (at least 5 characters).').max(500) }).parse(req.body);
+    const receipt = await prisma.paymentReceipt.findUnique({ where: { id: req.params.id }, include: { booking: { select: { refundDue: { select: { resolvedAt: true } } } } } });
+    if (!receipt?.fileAssetId) throw ApiError.notFound('No file was uploaded with this receipt.');
+    const due = receipt.booking.refundDue;
+    if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status) && (!due || due.resolvedAt)) throw ApiError.unprocessable('Nothing is left to settle here, so this receipt stays closed.', 'nothing_owed');
+    // Written before anything is shown: no record, no receipt.
+    await prisma.auditLog.create({ data: auditRow(req, { action: 'view', entityType: 'receipts', entityId: receipt.id, summary: `Opened receipt file ${receipt.reference} of a deleted account: ${reason}`, after: { reason }, sensitive: true }) });
+    res.set('Cache-Control', 'no-store');
     res.json({ url: await fileStorage().privateUrl(receipt.fileAssetId, receipt.fileFormat ?? 'jpg', baseUrlOf(req)) });
   }),
 );

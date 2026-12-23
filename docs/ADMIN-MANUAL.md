@@ -506,7 +506,11 @@ has been given back **and** checked, or when two people have agreed to keep the 
 - **Account deleted** — the person deleted their account; the money is still owed to
   them. The list shows the reference and the amount only. **Show contact** needs a reason
   and is written to the audit trail (who looked, when and why, not the number). It closes
-  when the debt is finished.
+  when the debt is finished. Everywhere else the person stays hidden: bookings, tickets, the
+  finance ledger and its download, door lists, receipts and the audit log show "Account
+  deleted", "Deleted member" or "Traveller 1", and a search for their old name or number
+  finds nothing. Search by the reference instead. Their receipt picture opens in the same
+  way as their contact details: Finance only, with a reason, while something is left to settle.
 
 ### Event tickets: cancelling, reopening, prices
 

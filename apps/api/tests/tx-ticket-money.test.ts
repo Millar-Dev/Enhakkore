@@ -93,6 +93,20 @@ describe('the approved worked examples, figure by figure', () => {
     await refused(d.reduce(id, 45_001), 'invalid_amount', 422);
   });
 
+  test('a Swahili reader gets the approved words for a reduced price and for what is still to pay', async () => {
+    const told = async (userId: string) => (await prisma.notification.findMany({ where: { userId } })).map((notice) => notice.body);
+    const reduced = await bought(1, 50_000);
+    const part = await d.buy(await d.event(), 2);
+    for (const { member } of [reduced, part]) await prisma.user.update({ where: { id: member.id }, data: { locale: 'sw' } });
+    await d.ok(d.reduce(reduced.id, 5_000));
+    assert.ok((await told(reduced.member.id)).includes('Bei ya tiketi imepunguzwa. Unastahili kurudishiwa TZS 5,000.'));
+    await d.ok(d.pay(part.id, 5_000));
+    await d.ok(d.close(part.id));
+    await d.ok(d.reopen(part.id, 5_000));
+    const last = (await told(part.member.id)).find((body) => body?.startsWith('Tiketi yako imefunguliwa tena.'));
+    assert.ok(last?.endsWith(' Bado unatakiwa kulipa TZS 15,000.'), String(last));
+  });
+
   test('partly paid: cancelling some owes only the excess, or lowers the balance', async () => {
     const more = await bought(5, 10_000, 35_000);
     await d.ok(d.cancelSome(more.id, 2));

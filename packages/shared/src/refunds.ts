@@ -184,8 +184,16 @@ export const TICKET_LINES = {
     en: 'Your ticket is open again. As you agreed, your money that we had to return to you has been used to pay for this ticket.',
     sw: 'Tiketi yako imefunguliwa tena. Kama ulivyokubali, pesa zako tulizopaswa kukurudishia zimetumika kulipia tiketi hii.',
   },
+  priceReduced: { en: 'The price of your ticket was reduced.', sw: 'Bei ya tiketi imepunguzwa.' },
   usePhone: { en: 'The team will use the phone number on your ticket.', sw: 'Timu itatumia namba ya simu iliyo kwenye tiketi yako.' },
 } as const;
+
+/** "TZS 50,000 is still to pay." */
+export const stillToPayLine = (amount: string, locale: 'en' | 'sw' = 'en') => (locale === 'sw' ? `Bado unatakiwa kulipa ${amount}.` : `${amount} is still to pay.`);
+
+/** How many tickets of a purchase still count. The approved Swahili is for two or more; one stays in English. */
+const validOfLine = (valid: number, bought: number, locale: 'en' | 'sw') =>
+  locale === 'sw' && valid > 1 ? `Tiketi ${valid} kati ya ${bought} ulizonunua bado zinatumika.` : `${valid} of your ${bought} tickets ${valid === 1 ? 'is' : 'are'} valid.`;
 
 /** Before someone deletes their account: what they stay entitled to. */
 export const stillOwedLine = (amount: string, locale: 'en' | 'sw' = 'en') =>
@@ -193,8 +201,16 @@ export const stillOwedLine = (amount: string, locale: 'en' | 'sw' = 'en') =>
     ? `Enhakkore bado inapaswa kukurudishia ${amount}. Hata ukifuta akaunti yako, bado unastahili kurudishiwa pesa hizi.`
     : `Enhakkore still has to return ${amount} to you. Even if you delete your account, you are still entitled to this money.`;
 
-/** Paid places that deleting an account does not cancel. English only until its Swahili is approved. */
-export function paidStillLine(tickets: number, trips: number): string | null {
+/**
+ * Paid places that deleting an account does not cancel. The approved Swahili
+ * speaks of one ticket or one trip; any other number stays in English until
+ * its wording is approved.
+ */
+export function paidStillLine(tickets: number, trips: number, locale: 'en' | 'sw' = 'en'): string | null {
+  if (locale === 'sw' && tickets <= 1 && trips <= 1) {
+    const one = (what: string) => `Bado una ${what} 1 uliyolipia. Kufuta akaunti yako hakuighairi ${what} hiyo.`;
+    return [tickets === 1 ? one('tiketi') : '', trips === 1 ? one('safari') : ''].filter(Boolean).join(' ') || null;
+  }
   const parts = [tickets > 0 ? `${tickets} paid ticket${tickets === 1 ? '' : 's'}` : '', trips > 0 ? `${trips} paid trip${trips === 1 ? '' : 's'}` : ''].filter(Boolean);
   return parts.length === 0 ? null : `You still have ${parts.join(' and ')}. Deleting your account does not cancel ${tickets + trips === 1 ? 'it' : 'them'}.`;
 }
@@ -224,9 +240,8 @@ export function holderTicketLines(ticket: HolderTicket, locale: 'en' | 'sw' = 'e
   else if (ticket.closed) lines.push(TICKET_LINES.cancelled[locale]);
   else {
     if (ticket.reopenedWithOwedMoney) lines.push(TICKET_LINES.reopenedUsed[locale]);
-    // These two are English only until their Swahili is approved.
-    if (ticket.validQuantity < ticket.originalQuantity) lines.push(`${ticket.validQuantity} of your ${ticket.originalQuantity} tickets ${ticket.validQuantity === 1 ? 'is' : 'are'} valid.`);
-    if (ticket.toPay > 0 && (ticket.reopenedWithOwedMoney || ticket.validQuantity < ticket.originalQuantity)) lines.push(`${formatMoney({ amount: ticket.toPay, currency: ticket.currency })} is still to pay.`);
+    if (ticket.validQuantity < ticket.originalQuantity) lines.push(validOfLine(ticket.validQuantity, ticket.originalQuantity, locale));
+    if (ticket.toPay > 0 && (ticket.reopenedWithOwedMoney || ticket.validQuantity < ticket.originalQuantity)) lines.push(stillToPayLine(formatMoney({ amount: ticket.toPay, currency: ticket.currency }), locale));
   }
   return [...lines, ...(ticket.moneyBack ? moneyBackLines(ticket.moneyBack, locale) : [])];
 }

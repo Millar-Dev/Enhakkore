@@ -22,6 +22,8 @@ interface Row {
   currency: string;
   methodName: string;
   payerPhone: string | null;
+  /** Their receipt opens only with a reason, which goes in the audit trail. */
+  accountDeleted: boolean;
   transactionRef: string | null;
   /** Another receipt or a recorded payment quoting the same transaction (P-1). */
   duplicateOf:
@@ -99,8 +101,11 @@ export default function PaymentsPage() {
   }
 
   async function open(row: Row) {
+    const reason = row.accountDeleted ? await askText('This person deleted their account. Why do you need to open their receipt? Your name and this reason go in the audit trail.') : null;
+    if (row.accountDeleted && !reason) return;
     try {
-      const result = await api.get<{ url: string }>(`/cc/receipts/${row.id}/file`);
+      const path = `/cc/receipts/${row.id}/file`;
+      const result = reason ? await api.post<{ url: string }>(path, { reason }) : await api.get<{ url: string }>(path);
       window.open(result.url, '_blank', 'noopener');
     } catch (caught) {
       setMessage(caught instanceof ApiError ? caught.message : 'Could not open the file.');

@@ -41,6 +41,7 @@ import { assertReferenceUnused, claimReference, claimRefundReference, paymentRef
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
+import { bookingsWithoutContacts, linesWithoutNames } from '../../services/deletedAccounts';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -193,7 +194,7 @@ async function applicationViews(bookings: any[]) {
     orderBy: { createdAt: 'asc' },
   });
   const shown = await shownStatuses(bookings);
-  return bookings.map((booking) => ({
+  return (await bookingsWithoutContacts(bookings)).map((booking) => ({
     ...booking,
     /** `status` is what is stored; this is what to call it: never "Refunded" while money is owed or unchecked. */
     shownStatus: shown.get(booking.id) ?? booking.status,
@@ -217,7 +218,7 @@ operationsRouter.get(
     const tripId = str(req.query.tripId);
     if (tripId) where.tripId = tripId;
     const q = str(req.query.q);
-    if (q) where.OR = [{ reference: textContains(q) }, { user: { name: textContains(q) } }, { user: { email: textContains(q) } }, { contactPhone: textContains(q) }];
+    if (q) where.OR = [{ reference: textContains(q) }, { user: { name: textContains(q) } }, { user: { email: textContains(q) } }, { contactPhone: textContains(q), user: { status: { not: 'DELETED' } } }];
     const [items, total, counts] = await Promise.all([
       prisma.booking.findMany({ where, include: APPLICATION_INCLUDE, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.booking.count({ where }),
@@ -317,12 +318,12 @@ export function assertMayConfirmUnpaid(req: Parameters<typeof assertPermission>[
   return text;
 }
 
-/** Tells everyone holding a finance permission that a place was confirmed without payment. */
-export async function tellFinanceUnpaid(input: { reference: string; what: string; who: string; actor: string; reason: string; due: string; link: string }) {
+/** Tells everyone holding a finance permission that a place was confirmed without payment. By reference, not by name: a notice stays after an account is deleted. */
+export async function tellFinanceUnpaid(input: { reference: string; what: string; actor: string; reason: string; due: string; link: string }) {
   await notifyStaff('finance.view', {
     type: 'SYSTEM_ALERT',
     title: `Confirmed without payment · ${input.reference}`,
-    body: `${input.actor} confirmed ${input.who} (${input.what}) with nothing recorded towards ${input.due}. Reason: ${input.reason}`.slice(0, 500),
+    body: `${input.actor} confirmed a place (${input.what}) with nothing recorded towards ${input.due}. Reason: ${input.reason}`.slice(0, 500),
     link: input.link,
   }).catch(() => undefined);
 }
@@ -435,7 +436,6 @@ operationsRouter.post(
       await tellFinanceUnpaid({
         reference: booking.reference,
         what: booking.trip.title,
-        who: booking.user.name,
         actor: req.auth!.name,
         reason: unpaid.reason,
         due: `${toMajor(unpaid.due, booking.currency)} ${booking.currency} due`,
@@ -929,10 +929,10 @@ operationsRouter.get(
 
     let finance: unknown = null;
     if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
-      const lines = await prisma.financeTransaction.findMany({
+      const lines = await linesWithoutNames(await prisma.financeTransaction.findMany({
         where: { relatedType: 'TRIP_DEPARTURE', relatedId: departure.id, status: { not: 'CANCELLED' } },
         orderBy: { date: 'asc' },
-      });
+      }));
       const verified = lines.filter((line) => line.status === 'VERIFIED');
       const income = byCurrency(verified.filter((line) => line.type === 'INCOME'));
       const refunds = byCurrency(verified.filter((line) => line.type === 'REFUND'));
@@ -959,7 +959,7 @@ operationsRouter.get(
 
     const shown = await shownStatuses(departure.bookings);
     res.json({
-      departure: { ...departure, bookings: departure.bookings.map((booking) => ({ ...booking, shownStatus: shown.get(booking.id), outstanding: outstandingOf(booking), refundDue: booking.refundDue ? dueView(booking.refundDue) : null })) },
+      departure: { ...departure, bookings: (await bookingsWithoutContacts(departure.bookings)).map((booking) => ({ ...booking, shownStatus: shown.get(booking.id), outstanding: outstandingOf(booking), refundDue: booking.refundDue ? dueView(booking.refundDue) : null })) },
       summary: {
         expectedParticipants: departure.expectedParticipants,
         applied: live.reduce((sum, booking) => sum + booking.travellers, 0),

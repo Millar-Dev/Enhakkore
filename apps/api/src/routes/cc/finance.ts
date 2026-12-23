@@ -20,7 +20,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit, auditRow, changedFields } from '../../services/audit';
-import { DELETED_HOLDER, deletedAmong } from '../../services/deletedAccounts';
+import { DELETED_HOLDER, deletedAmong, lineWithoutName, linesHiddenFromSearch, linesWithoutNames } from '../../services/deletedAccounts';
 import { notify, notifyStaff, notifyStaffNotPartners } from '../../services/notifications';
 import { OPEN_STATUSES, lockBooking, moneyBackFor, paymentStatusNow, paymentUndone, refundUndone, refundVerified, ticketMoneyBackFor } from '../../services/refundsDue';
 import { figuresOf, lockTicket, tellHolder } from '../../services/ticketMoney';
@@ -45,7 +45,7 @@ const dateParam = (value: unknown) => {
   return raw;
 };
 
-function transactionWhere(query: Record<string, unknown>) {
+async function transactionWhere(query: Record<string, unknown>) {
   const where: Record<string, unknown> = {};
   const type = str(query.type);
   if (type && type !== 'all') where.type = type;
@@ -65,7 +65,7 @@ function transactionWhere(query: Record<string, unknown>) {
     };
   }
   const q = str(query.q);
-  if (q) where.OR = [{ reference: textContains(q) }, { counterparty: textContains(q) }, { notes: textContains(q) }, { relatedLabel: textContains(q) }];
+  if (q) where.OR = [{ reference: textContains(q) }, { counterparty: textContains(q), id: { notIn: await linesHiddenFromSearch(q) } }, { notes: textContains(q) }, { relatedLabel: textContains(q) }];
   return where;
 }
 
@@ -282,7 +282,7 @@ financeRouter.post(
         dedupeKey: `refund-refused:${line.id}`,
       }).catch(() => undefined);
     }
-    res.json(row);
+    res.json(await lineWithoutName(row));
   }),
 );
 
@@ -351,7 +351,7 @@ financeRouter.post(
           dedupeKey: `not-received:${line.id}`,
         }).catch(() => undefined),
       ]);
-      res.json(row);
+      res.json(await lineWithoutName(row));
       return;
     }
     await Promise.all([
@@ -372,7 +372,7 @@ financeRouter.post(
         dedupeKey: `not-received:${line.id}`,
       }).catch(() => undefined),
     ]);
-    res.json(row);
+    res.json(await lineWithoutName(row));
   }),
 );
 
@@ -381,7 +381,7 @@ financeRouter.get(
   route(async (req, res) => {
     assertPermission(req, 'finance.view');
     const page = pageParams(req.query as Record<string, unknown>, 50, 200);
-    const where = transactionWhere(req.query as Record<string, unknown>);
+    const where = await transactionWhere(req.query as Record<string, unknown>);
     const [items, total, sums] = await Promise.all([
       prisma.financeTransaction.findMany({ where, orderBy: [{ date: 'desc' }, { createdAt: 'desc' }], skip: page.skip, take: page.take }),
       prisma.financeTransaction.count({ where }),
@@ -390,7 +390,7 @@ financeRouter.get(
     // Totals are split by status: verified money and money awaiting its second
     // check are never added together (P-2).
     res.json({
-      ...paginated(items.map((row) => ({ ...row, awaitingSecondCheck: row.status === 'PENDING' })), total, page),
+      ...paginated((await linesWithoutNames(items)).map((row) => ({ ...row, awaitingSecondCheck: row.status === 'PENDING' })), total, page),
       totals: sums.map((row) => ({ type: row.type, currency: row.currency, status: row.status, amount: row._sum.amount ?? 0 })),
     });
   }),
@@ -521,9 +521,9 @@ financeRouter.patch(
       }
       if (status === undefined || (status === before.status && status !== 'VERIFIED')) {
         const row = await prisma.financeTransaction.update({ where: { id: before.id }, data: notes });
-        return res.json(row);
+        return res.json(await lineWithoutName(row));
       }
-      return res.json(await verifyPaymentLine(req, before, status, notes));
+      return res.json(await lineWithoutName(await verifyPaymentLine(req, before, status, notes)));
     }
     const input = transactionSchema.partial().parse(req.body);
     const type = input.type ?? before.type;
@@ -756,7 +756,7 @@ financeRouter.get(
   '/export/transactions.csv',
   route(async (req, res) => {
     assertPermission(req, 'finance.export');
-    const rows = await prisma.financeTransaction.findMany({ where: transactionWhere(req.query as Record<string, unknown>), orderBy: { date: 'asc' } });
+    const rows = await linesWithoutNames(await prisma.financeTransaction.findMany({ where: await transactionWhere(req.query as Record<string, unknown>), orderBy: { date: 'asc' } }));
     await audit(req, { action: 'export', entityType: 'transactions', summary: `Exported ${rows.length} finance transactions to CSV`, sensitive: true });
     sendCsv(
       res,

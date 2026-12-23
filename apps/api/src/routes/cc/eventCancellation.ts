@@ -147,7 +147,7 @@ eventCancellationRouter.post(
     for (const ticket of fresh.tickets) {
       const closedByThis = !isOpen(ticket) && ticket.cancelledAt !== null && ticket.cancelledAt >= fresh.event.cancelledAt!;
       if (!closedByThis && !ticket.refundDue?.entries.some((entry) => entry.cause === 'EVENT_CANCELLED')) continue;
-      await tellHolder({ userId: ticket.userId, event }, { line: TICKET_LINES.eventCancelled, extra: reason, owed: { amount: figuresOf(ticket).owed, currency: ticket.currency }, key: `event-cancelled:${ticket.id}` });
+      await tellHolder({ userId: ticket.userId, event }, { line: TICKET_LINES.eventCancelled, extra: [{ en: reason }], owed: { amount: figuresOf(ticket).owed, currency: ticket.currency }, key: `event-cancelled:${ticket.id}` });
     }
     const amounts = Object.entries(byCurrency(owed)).map(([currency, amount]) => formatMoney({ amount, currency }));
     if (amounts.length > 0) {

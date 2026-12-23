@@ -10,7 +10,7 @@ import { figuresOf } from '../../services/ticketMoney';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
-import { maskDeletedActors, maskDeletedSignIns } from '../../services/auditPrivacy';
+import { auditForReading, auditHiddenFromSearch, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
 import { shownStatuses } from '../../services/refundsDue';
 import { sendCsv } from './finance';
@@ -533,12 +533,12 @@ peopleRouter.get(
     }
     if (req.query.sensitive === 'true') where.sensitive = true;
     const q = str(req.query.q);
-    if (q) where.OR = [{ summary: textContains(q) }, { actorName: textContains(q) }];
+    if (q) Object.assign(where, { OR: [{ summary: textContains(q) }, { actorName: textContains(q) }], id: { notIn: await auditHiddenFromSearch(q) } });
     const [items, total] = await Promise.all([
       prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.auditLog.count({ where }),
     ]);
-    res.json(paginated(await maskDeletedActors(items), total, page));
+    res.json(paginated(await auditForReading(items), total, page));
   }),
 );
 
@@ -546,7 +546,7 @@ peopleRouter.get(
   '/export/audit.csv',
   route(async (req, res) => {
     assertPermission(req, 'security.export');
-    const rows = await maskDeletedActors(await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 }));
+    const rows = await auditForReading(await prisma.auditLog.findMany({ orderBy: { createdAt: 'asc' }, take: 50000 }));
     await audit(req, { action: 'export', entityType: 'audit', summary: `Exported ${rows.length} audit entries to CSV`, sensitive: true });
     sendCsv(
       res,

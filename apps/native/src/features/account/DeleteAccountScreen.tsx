@@ -20,7 +20,7 @@ export function DeleteAccountScreen() {
   const locale = i18n.language.startsWith('sw') ? 'sw' : 'en';
   // If this cannot be read, the account can still be deleted: the money stays owed either way.
   const before = useQuery({ queryKey: ['account', 'before-deletion'], queryFn: () => api.me.beforeDeleteAccount() }).data;
-  const paid = before ? paidStillLine(before.paidTickets, before.paidTrips) : null;
+  const paid = before ? paidStillLine(before.paidTickets, before.paidTrips, locale) : null;
   const theme = useTheme();
   const { signOut } = useSession();
   const [password, setPassword] = useState('');

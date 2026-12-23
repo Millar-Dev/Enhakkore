@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
+import { DELETED_HOLDER, deletedAmong } from '../services/deletedAccounts';
 import {
   QR_PREFIX,
   admitPass,
@@ -116,12 +117,15 @@ async function assertScanner(req: Parameters<Parameters<typeof route>[0]>[0], ty
   if (!(await canScan(req.auth!, type, id))) throw ApiError.forbidden('You cannot check people in for this listing.');
 }
 
+/** A pass keeps the name it was made with; that of a deleted account is not shown. */
+const holderOf = (pass: { userId: string | null; holderName: string }, deleted: Set<string>) => (pass.userId && deleted.has(pass.userId) ? DELETED_HOLDER : pass.holderName);
+
 /** What the scanner may see about a pass: no phone, email or identity details. */
-function scannerView(pass: PassRow, username?: string | null) {
+function scannerView(pass: PassRow, deleted: Set<string>, username?: string | null) {
   return {
     id: pass.id,
     reference: pass.reference,
-    holderName: pass.holderName,
+    holderName: holderOf(pass, deleted),
     username: username ?? null,
     title: pass.title,
     startsAt: pass.startsAt,
@@ -178,7 +182,7 @@ async function verifyOne(scannerId: string, listingType: ListingType, listingId:
     current = (await prisma.pass.findUnique({ where: { id: pass.id } }))!;
   }
   await log(result, pass.id);
-  return { result, pass: scannerView(current, username) };
+  return { result, pass: scannerView(current, await deletedAmong([pass.userId]), username) };
 }
 
 /** Manual check-in after staff confirm identity (for REVIEW results or manual-only listings). */
@@ -193,7 +197,7 @@ passesRouter.post(
     if (status === 'VALID') result = await admitPass(pass, req.auth!.id);
     const current = (await prisma.pass.findUnique({ where: { id: pass.id } }))!;
     await prisma.passScan.create({ data: { passId: pass.id, attempted: `MANUAL:${pass.reference}`, result, scannedById: req.auth!.id } });
-    res.json({ result, pass: scannerView(current) });
+    res.json({ result, pass: scannerView(current, await deletedAmong([pass.userId])) });
   }),
 );
 
@@ -209,8 +213,9 @@ passesRouter.get(
     const users = await prisma.user.findMany({ where: { id: { in: passes.map((p) => p.userId).filter((v): v is string => !!v) } }, select: { id: true, username: true } });
     const names = new Map(users.map((u) => [u.id, u.username]));
     const needle = q.toLowerCase();
+    const deleted = await deletedAmong(passes.map((pass) => pass.userId));
     const items = passes
-      .map((pass) => scannerView(pass, pass.userId ? names.get(pass.userId) : null))
+      .map((pass) => scannerView(pass, deleted, pass.userId ? names.get(pass.userId) : null))
       .filter((pass) => !needle || pass.reference.toLowerCase().includes(needle) || pass.holderName.toLowerCase().includes(needle) || (pass.username ?? '').includes(needle));
     const counts = {
       total: passes.length,
@@ -229,14 +234,15 @@ passesRouter.get(
     await assertScanner(req, type, id);
     const scans = await prisma.passScan.findMany({
       where: { pass: { listingType: type, listingId: id } },
-      include: { pass: { select: { reference: true, holderName: true } } },
+      include: { pass: { select: { reference: true, holderName: true, userId: true } } },
       orderBy: { scannedAt: 'desc' },
       take: 300,
     });
     const scanners = await prisma.user.findMany({ where: { id: { in: [...new Set(scans.map((s) => s.scannedById))] } }, select: { id: true, name: true } });
     const who = new Map(scanners.map((u) => [u.id, u.name]));
+    const deleted = await deletedAmong(scans.map((scan) => scan.pass?.userId ?? null));
     res.json({
-      items: scans.map((scan) => ({ id: scan.id, result: scan.result, offline: scan.offline, scannedAt: scan.scannedAt, reference: scan.pass?.reference ?? null, holderName: scan.pass?.holderName ?? null, scannedBy: who.get(scan.scannedById) ?? '—' })),
+      items: scans.map((scan) => ({ id: scan.id, result: scan.result, offline: scan.offline, scannedAt: scan.scannedAt, reference: scan.pass?.reference ?? null, holderName: scan.pass ? holderOf(scan.pass, deleted) : null, scannedBy: who.get(scan.scannedById) ?? '—' })),
     });
   }),
 );
@@ -258,10 +264,11 @@ passesRouter.get(
     await assertScanner(req, type, id);
     await syncPassesForListing(type, id);
     const passes = await prisma.pass.findMany({ where: { listingType: type, listingId: id } });
+    const deleted = await deletedAmong(passes.map((pass) => pass.userId));
     const salt = randomBytes(12).toString('base64url');
     const issuedAt = new Date();
     const expiresAt = new Date(issuedAt.getTime() + OFFLINE_HOURS * 60 * 60 * 1000);
-    const entries = passes.map((pass) => ({ h: hashToken(pass.token, salt), ref: pass.reference, name: shortName(pass.holderName), status: effectiveStatus(pass) }));
+    const entries = passes.map((pass) => ({ h: hashToken(pass.token, salt), ref: pass.reference, name: shortName(holderOf(pass, deleted)), status: effectiveStatus(pass) }));
     const body = { listingType: type, listingId: id, salt, issuedAt: issuedAt.toISOString(), expiresAt: expiresAt.toISOString(), entries };
     res.json({ ...body, signature: signBundle(JSON.stringify(body)) });
   }),
