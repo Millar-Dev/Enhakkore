@@ -1,4 +1,5 @@
 import type { PaymentReceiptRow, TripPaymentSummary } from '@enhakkore/api-client';
+import { currencyDef, parseMoneyInput } from '@enhakkore/shared';
 
 /**
  * A trip booking and its payment, as on the website's application page:
@@ -28,12 +29,10 @@ export function suggestedAmount(summary: Pick<TripPaymentSummary, 'depositOutsta
   return summary.depositOutstanding && summary.depositOutstanding > 0 ? summary.depositOutstanding : summary.outstanding;
 }
 
-/** "150,000" or "150 000" → 150000; anything that is not a whole positive amount → null. */
-export function parseAmount(text: string): number | null {
-  const clean = text.replace(/[\s,._']/g, '');
-  if (!/^\d{1,13}$/.test(clean)) return null;
-  const n = Number(clean);
-  return n > 0 && n <= 1e12 ? n : null;
+/** What was typed as an amount of `currency`, in its minor units ("250.50" dollars → 25050), or null when it is not clear. */
+export function parseAmount(text: string, currency: string): number | null {
+  const typed = parseMoneyInput(text, currency);
+  return typed.ok ? typed.minor : null;
 }
 
 export function hasPendingReceipt(receipts: Pick<PaymentReceiptRow, 'status'>[]): boolean {
@@ -49,8 +48,8 @@ export interface ReceiptForm {
 }
 
 /** The first thing stopping the form from being sent, as a translation key, or null. */
-export function receiptProblem(form: ReceiptForm): string | null {
-  if (parseAmount(form.amount) === null) return 'bookings.pay.problem.amount';
+export function receiptProblem(form: ReceiptForm, currency: string): string | null {
+  if (parseAmount(form.amount, currency) === null) return currencyDef(currency).decimals ? 'bookings.pay.problem.amountWithCents' : 'bookings.pay.problem.amount';
   if (form.methodName.trim().length < 2) return 'bookings.pay.problem.method';
   if (!form.fileAssetId && !form.transactionRef.trim()) return 'bookings.pay.problem.proof';
   if (!form.acceptedTerms) return 'bookings.pay.problem.terms';

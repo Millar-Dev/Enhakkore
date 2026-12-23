@@ -1,24 +1,28 @@
+import { randomUUID } from 'node:crypto';
+import type { Prisma } from '@prisma/client';
 import { chatOpenedFor, leaveSubjectChat } from '../../services/subjectChat';
 import { removeFromConversation } from '../../realtime/socket';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ENQUIRY_STATUSES, ENQUIRY_STATUS_LABELS,
-  enquiryStatusLabel, PAYMENT_RECORD_METHODS, toMajor, toMinor } from '@enhakkore/shared';
+  enquiryStatusLabel, PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS, fullPaymentRequired, refundEvidenceProblem, toMajor, toMinor } from '@enhakkore/shared';
 import { notifyEnquiry, notifyTeam } from '../../services/whatsapp';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { paymentReference } from '../../lib/ids';
 import { parseRecord } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
+import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission, can } from '../../middleware/auth';
-import { audit } from '../../services/audit';
+import { audit, auditRow } from '../../services/audit';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { releaseExpiredHolds } from '../../services/eventHolds';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
-import { assertReferenceUnused, claimReference, paymentRefKey, withReferenceGuard } from '../../services/paymentRefs';
+import { assertReferenceUnused, claimReference, claimRefundReference, paymentRefKey, refundRefKey, withReferenceGuard, withRefundReferenceGuard } from '../../services/paymentRefs';
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
+import { depositOf } from '../tripPayments';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -162,12 +166,20 @@ const APPLICATION_INCLUDE = {
   payments: { orderBy: { createdAt: 'desc' as const } },
 };
 
-function applicationView(booking: any) {
-  return {
+/** Applications as the team sees them, each with the refunds recorded on it (from the books, oldest first). */
+async function applicationViews(bookings: any[]) {
+  const rows = await prisma.financeTransaction.findMany({
+    where: { type: 'REFUND', bookingId: { in: bookings.map((booking) => booking.id) } },
+    select: { id: true, bookingId: true, amount: true, currency: true, paymentMethod: true, reference: true, status: true, date: true },
+    orderBy: { createdAt: 'asc' },
+  });
+  return bookings.map((booking) => ({
     ...booking,
     outstanding: Math.max(0, booking.totalAmount - booking.amountPaid),
-  };
+    refunds: rows.filter((row) => row.bookingId === booking.id).map(({ bookingId: _booking, paymentMethod, ...row }) => ({ ...row, method: paymentMethod })),
+  }));
 }
+const applicationView = async (booking: any) => (await applicationViews([booking]))[0];
 
 operationsRouter.get(
   '/applications',
@@ -189,7 +201,7 @@ operationsRouter.get(
       prisma.booking.groupBy({ by: ['status'], where: { channel: 'APPLICATION' }, _count: { _all: true } }),
     ]);
     res.json({
-      ...paginated(items.map(applicationView), total, page),
+      ...paginated(await applicationViews(items), total, page),
       statusCounts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
     });
   }),
@@ -205,26 +217,37 @@ operationsRouter.get(
   '/applications/:id',
   route(async (req, res) => {
     assertPermission(req, 'bookings.view');
-    res.json(applicationView(await loadApplication(req.params.id)));
+    res.json(await applicationView(await loadApplication(req.params.id)));
   }),
 );
+
+/** Bookings that are over: a refund on one changes neither its status nor its seats. */
+const CLOSED_STATUSES = ['DECLINED', 'CANCELLED', 'REFUNDED', 'COMPLETED'];
+
+/** What a booking becomes when it is closed. */
+const closedAs = (status: string, reason: string) => ({ status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED' });
+
+/** Gives a closed booking's seats and group place back, in the transaction that closed it. Returns the group's id. */
+async function vacate(tx: Prisma.TransactionClient, booking: { tripDateId: string; travellers: number; userId: string }): Promise<string | null> {
+  // Atomic guarded decrement in this same transaction (never a stale read-then-write: P-4).
+  await returnSeats(tx, booking.tripDateId, booking.travellers);
+  const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
+  if (conversation) {
+    await tx.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: booking.userId } });
+  }
+  return conversation?.id ?? null;
+}
 
 /** Returns seats to the departure and takes the traveller out of the group. */
 async function releaseSeats(booking: { id: string; tripDateId: string; travellers: number; userId: string }, status: string, reason: string, actorId?: string) {
   const chatId = await prisma.$transaction(async (tx) => {
     // Guarded so two people cancelling or declining at once cannot release the seats twice.
     const moved = await tx.booking.updateMany({
-      where: { id: booking.id, status: { notIn: ['DECLINED', 'CANCELLED', 'REFUNDED', 'COMPLETED'] } },
-      data: { status, cancelledAt: new Date(), cancelReason: reason, paymentStatus: status === 'REFUNDED' ? 'REFUNDED' : 'CANCELLED', ...(actorId && status === 'DECLINED' ? { reviewedById: actorId, reviewedAt: new Date() } : {}) },
+      where: { id: booking.id, status: { notIn: CLOSED_STATUSES } },
+      data: { ...closedAs(status, reason), ...(actorId && status === 'DECLINED' ? { reviewedById: actorId, reviewedAt: new Date() } : {}) },
     });
     if (moved.count === 0) throw new ApiError(409, 'This booking was already closed by someone else. Refresh to see its current status.', 'already_decided');
-    // Atomic guarded decrement in this same transaction (never a stale read-then-write: P-4).
-    await returnSeats(tx, booking.tripDateId, booking.travellers);
-    const conversation = await tx.conversation.findUnique({ where: { tripDateId: booking.tripDateId }, select: { id: true } });
-    if (conversation) {
-      await tx.conversationMember.deleteMany({ where: { conversationId: conversation.id, userId: booking.userId } });
-    }
-    return conversation?.id ?? null;
+    return vacate(tx, booking);
   });
   // Off the trip group's live channel at once.
   if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
@@ -267,15 +290,31 @@ async function tellFinanceUnpaid(input: { reference: string; what: string; who: 
   }).catch(() => undefined);
 }
 
-/** What must be recorded before an application is "paid": the deposit if the trip has one, otherwise the total. */
-function depositDue(booking: { travellers: number; totalAmount: number; trip: { depositAmount: number | null } }) {
-  return booking.trip.depositAmount ? Math.min(booking.trip.depositAmount * booking.travellers, booking.totalAmount) : booking.totalAmount;
-}
+/** What must be recorded before an application is "paid": the deposit if one applies to it, otherwise the total. */
+const depositDue = (booking: Parameters<typeof depositOf>[0] & { trip: Parameters<typeof depositOf>[1] }) => depositOf(booking, booking.trip) ?? booking.totalAmount;
 
 const decisionSchema = z.object({
   action: z.enum(['approve', 'decline', 'confirm', 'cancel', 'complete']),
   reason: z.string().trim().max(1000).optional(),
 });
+
+type Application = Awaited<ReturnType<typeof loadApplication>>;
+
+const DECIDED = { approve: 'Approved', decline: 'Declined', confirm: 'Confirmed', cancel: 'Cancelled', complete: 'Completed' } as const;
+
+/** The audit entry for a decision. `unpaid`: the place was confirmed before what was due had been paid. */
+function decisionAudit(action: keyof typeof DECIDED, booking: Application, status: string, reason?: string, unpaid?: { reason: string; amountPaid: number; due: number }) {
+  const otherCurrency = fullPaymentRequired({ depositPerPerson: booking.trip.depositAmount, depositCurrency: booking.trip.currency, currency: booking.currency });
+  return {
+    action: 'status',
+    entityType: 'applications',
+    entityId: booking.id,
+    summary: `${DECIDED[action]} application ${booking.reference} (${booking.user.name}, ${booking.trip.title})${unpaid ? (unpaid.amountPaid > 0 ? ' WITHOUT FULL PAYMENT' : ' WITHOUT PAYMENT') : ''}`,
+    before: { status: booking.status, ...(unpaid ? { amountPaid: unpaid.amountPaid, due: unpaid.due, currency: booking.currency, ...(otherCurrency ? { depositCurrency: booking.trip.currency } : {}) } : {}) },
+    after: { status, ...(reason ? { reason: unpaid?.reason ?? reason } : {}), ...(unpaid ? { confirmedWithoutPayment: true } : {}) },
+    sensitive: !!unpaid,
+  };
+}
 
 /**
  * Moves an application along:
@@ -327,8 +366,18 @@ operationsRouter.post(
       const stamp = unpaid
         ? { adminNotes: `${booking.adminNotes ? `${booking.adminNotes}\n` : ''}Confirmed without payment by ${req.auth!.name} on ${new Date().toISOString().slice(0, 10)}: ${unpaid.reason}`.slice(0, 5000) }
         : {};
-      await prisma.booking.update({ where: { id: booking.id }, data: { reviewedById: req.auth!.id, reviewedAt: new Date(), ...stamp } });
-      await confirmBooking(booking.id, null, 0);
+      const changed = () => new ApiError(409, 'This booking changed while you were deciding. Refresh to see it, then decide again.', 'already_decided');
+      const confirmed = await confirmBooking(booking.id, null, 0, async (tx) => {
+        // Decided on what was paid a moment ago: a payment or refund recorded meanwhile stops it.
+        const reviewed = await tx.booking.updateMany({
+          where: { id: booking.id, totalAmount: booking.totalAmount, amountPaid: booking.amountPaid },
+          data: { reviewedById: req.auth!.id, reviewedAt: new Date(), ...stamp },
+        });
+        if (reviewed.count === 0) throw changed();
+        // An override is saved together with its audit entry, or not at all.
+        if (unpaid) await tx.auditLog.create({ data: auditRow(req, decisionAudit(action, booking, 'CONFIRMED', reason, unpaid)) });
+      });
+      if (!confirmed) throw changed();
       await notify({ userId: booking.userId, type: 'BOOKING_CONFIRMED', title: `Booking confirmed · ${booking.trip.title}`, body: 'You are confirmed, and the private group for your departure is now open to you.', link });
     } else if (action === 'cancel') {
       await releaseSeats(booking, 'CANCELLED', reason ?? 'Cancelled by Enhakkore');
@@ -339,15 +388,7 @@ operationsRouter.post(
     }
 
     const after = await loadApplication(booking.id);
-    await audit(req, {
-      action: 'status',
-      entityType: 'applications',
-      entityId: booking.id,
-      summary: `${action[0]!.toUpperCase()}${action.slice(1)}d application ${booking.reference} (${booking.user.name}, ${booking.trip.title})${unpaid ? ' WITHOUT PAYMENT' : ''}`,
-      before: { status: from, ...(unpaid ? { amountPaid: unpaid.amountPaid, due: unpaid.due } : {}) },
-      after: { status: after.status, ...(reason ? { reason: unpaid?.reason ?? reason } : {}), ...(unpaid ? { confirmedWithoutPayment: true } : {}) },
-      sensitive: !!unpaid,
-    });
+    if (!unpaid) await audit(req, decisionAudit(action, booking, after.status, reason));
     if (unpaid) {
       await tellFinanceUnpaid({
         reference: booking.reference,
@@ -359,7 +400,7 @@ operationsRouter.post(
         link: `/admin/applications?q=${encodeURIComponent(booking.reference)}`,
       });
     }
-    res.json(applicationView(after));
+    res.json(await applicationView(after));
   }),
 );
 
@@ -478,7 +519,7 @@ operationsRouter.post(
 
     let updated = await loadApplication(booking.id);
     // With a deposit, the place is confirmed once the deposit is covered; the balance is paid later.
-    const threshold = updated.trip.depositAmount ? Math.min(updated.trip.depositAmount * updated.travellers, updated.totalAmount) : updated.totalAmount;
+    const threshold = depositDue(updated);
     await prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'APPROVED' } });
     if (input.confirmWhenPaid && updated.amountPaid >= threshold && updated.status !== 'CONFIRMED') {
       await confirmBooking(booking.id, null, 0);
@@ -507,45 +548,132 @@ operationsRouter.post(
       after: { amount, currency: booking.currency, method: input.method, reference: input.reference },
       sensitive: true,
     });
-    res.json(applicationView(updated));
+    res.json(await applicationView(updated));
   }),
 );
 
-/** Records money given back, and cancels the booking if asked to. */
+const refundSchema = z
+  .object({
+    /** Major units, like a recorded payment. */
+    amount: z.number({ required_error: 'Enter the amount you sent back.', invalid_type_error: 'Enter the amount you sent back.' }).positive('Enter an amount above zero.').max(1e12),
+    currency: z.string({ required_error: 'Say which currency the amount is in.' }).trim().length(3),
+    method: z.enum(PAYMENT_RECORD_METHODS, { errorMap: () => ({ message: 'Choose how the money was sent back.' }) }),
+    /** The outgoing transaction's own reference: bank, mobile money and card. */
+    reference: z.string().trim().max(120).optional(),
+    /** How it was handed over: cash and anything else. */
+    note: z.string().trim().max(1000).optional(),
+    reason: z.string({ required_error: 'Say why the money was given back.' }).trim().min(3, 'Say why the money was given back.').max(1000),
+    /** Close the booking and give its seats back. Always asked, never assumed. */
+    cancel: z.boolean({ required_error: 'Say whether the booking should be closed.' }),
+    /** The booking's `updatedAt` on the page the form was opened from. */
+    version: z.string({ required_error: 'Refresh this page and open the refund form again.' }).datetime(),
+  })
+  .superRefine((input, ctx) => {
+    const missing = refundEvidenceProblem(input);
+    if (missing) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [missing.field], message: missing.message });
+  });
+
+/**
+ * Records money a member of the team has already sent back. Nothing here moves
+ * money: the refund stays PENDING in the books until another person has checked
+ * that it was received.
+ *
+ * Everything it changes is one transaction: the booking's paid total, closing
+ * the booking and giving its seats back (only if asked to, and only if it is
+ * still open), the ledger line and the audit entry. The first write is the
+ * booking itself, conditional on the booking being exactly as the form showed
+ * it, so of two people recording the same refund the database lets one through;
+ * the other is told that theirs was not recorded.
+ */
 operationsRouter.post(
   '/applications/:id/refund',
   route(async (req, res) => {
     assertPermission(req, 'bookings.edit');
     assertPermission(req, 'finance.create');
-    const input = z
-      .object({ amount: z.number().positive(), reference: z.string().max(120).optional(), reason: z.string().max(1000).optional(), cancel: z.boolean().default(true) })
-      .parse(req.body);
     const booking = await loadApplication(req.params.id);
     assertNotOwnMoney(req, booking.userId, 'You cannot refund your own booking. Ask another member of the team.');
+    const input = refundSchema.parse(req.body);
+    if (input.currency.toUpperCase() !== booking.currency.toUpperCase()) {
+      throw ApiError.unprocessable(`This booking was paid in ${booking.currency}, so its refund is recorded in ${booking.currency}. Nothing has been saved.`, 'currency_mismatch');
+    }
     const amount = wholeMinorUnits(input.amount, booking.currency, 'Enter the amount given back, to the smallest unit of the currency.');
-    if (amount > booking.amountPaid) throw ApiError.unprocessable('That is more than has been paid on this booking.');
-    await prisma.$transaction(async (tx) => {
-      // Atomic: only if that much is still recorded as paid at the moment of
-      // writing, so two refunds at once never give back more than was paid.
-      const taken = await tx.booking.updateMany({ where: { id: booking.id, amountPaid: { gte: amount } }, data: { amountPaid: { decrement: amount } } });
-      if (taken.count === 0) throw new ApiError(409, 'Another refund was recorded at the same moment, and this one would give back more than was paid. Refresh and check the balance.', 'refund_conflict');
-      await ledgerRefund(tx, {
-        amount,
-        currency: booking.currency,
-        division: 'TRAVEL',
-        relatedType: 'TRIP_DEPARTURE',
-        relatedId: booking.tripDateId,
-        relatedLabel: booking.trip.title,
-        counterparty: booking.user.name,
-        reference: input.reference,
-        bookingId: booking.id,
-        actorId: req.auth!.id,
-        notes: input.reason,
-      });
-    });
-    if (input.cancel && booking.status !== 'CANCELLED') await releaseSeats(booking, 'REFUNDED', input.reason ?? 'Refunded');
-    await audit(req, { action: 'finance', entityType: 'applications', entityId: booking.id, summary: `Refunded ${input.amount} ${booking.currency} on ${booking.reference}`, sensitive: true });
-    res.json(applicationView(await loadApplication(booking.id)));
+    const conflict = () => new ApiError(409, 'Nothing new was recorded: this booking changed after you opened the form, and the refund may already be on it. Check its refunds and balance, then try again only if it is still needed.', 'refund_conflict');
+    if (booking.updatedAt.toISOString() !== new Date(input.version).toISOString()) throw conflict();
+    if (amount > booking.amountPaid) throw ApiError.unprocessable('That is more than has been paid on this booking. Nothing has been saved.', 'invalid_amount');
+
+    const wasOpen = !CLOSED_STATUSES.includes(booking.status);
+    const closes = input.cancel && wasOpen;
+    const refKey = refundRefKey(input.reference);
+    const shown = `${toMajor(amount, booking.currency)} ${booking.currency}`;
+    // Known before the transaction, so that a commit whose answer was lost can be told from one that failed.
+    const ledgerId = randomUUID();
+    let chatId: string | null = null;
+    try {
+      await retryOnConflict(() =>
+        withRefundReferenceGuard(() =>
+          prisma.$transaction(
+            async (tx) => {
+              await claimRefundReference(tx, input.reference);
+              const taken = await tx.booking.updateMany({
+                where: { id: booking.id, updatedAt: booking.updatedAt, status: booking.status, amountPaid: booking.amountPaid },
+                data: { amountPaid: { decrement: amount }, ...(closes ? closedAs('REFUNDED', input.reason) : {}) },
+              });
+              if (taken.count === 0) throw conflict();
+              chatId = closes ? await vacate(tx, booking) : null;
+              const line = await ledgerRefund(tx, {
+                id: ledgerId,
+                amount,
+                currency: booking.currency,
+                division: 'TRAVEL',
+                relatedType: 'TRIP_DEPARTURE',
+                relatedId: booking.tripDateId,
+                relatedLabel: `${booking.trip.title} · ${booking.departure.startDate.toISOString().slice(0, 10)}`,
+                counterparty: booking.user.name,
+                paymentMethod: input.method,
+                reference: input.reference || null,
+                refKey,
+                bookingId: booking.id,
+                actorId: req.auth!.id,
+                notes: [`Booking ${booking.reference}`, `Reason: ${input.reason}`, input.note ? `Note: ${input.note}` : ''].filter(Boolean).join('\n'),
+              });
+              await tx.auditLog.create({
+                data: auditRow(req, {
+                  action: 'finance',
+                  entityType: 'applications',
+                  entityId: booking.id,
+                  summary: `Recorded a refund of ${shown} on ${booking.reference} (${PAYMENT_RECORD_METHOD_LABELS[input.method]}), waiting for a second person’s check`,
+                  before: { status: booking.status, amountPaid: booking.amountPaid },
+                  after: {
+                    status: closes ? 'REFUNDED' : booking.status,
+                    amountPaid: booking.amountPaid - amount,
+                    amount,
+                    currency: booking.currency,
+                    method: input.method,
+                    reference: input.reference || null,
+                    note: input.note || null,
+                    reason: input.reason,
+                    bookingAction: closes ? 'closed_and_seats_released' : wasOpen ? 'left_open' : 'already_closed',
+                    seatsReleased: closes ? booking.travellers : 0,
+                    ledgerId: line.id,
+                    ledgerStatus: line.status,
+                  },
+                  sensitive: true,
+                }),
+              });
+            },
+            { maxWait: 10_000, timeout: 20_000 },
+          ),
+        ),
+      );
+    } catch (error) {
+      // A commit can go through while its answer is lost; the retry then meets this request's own
+      // refund and looks refused. The line under this request's id says which one it was.
+      const saved = await prisma.financeTransaction.findUnique({ where: { id: ledgerId }, select: { id: true } }).catch(() => null);
+      if (!saved) throw error;
+    }
+    // Off the trip group's live channel at once.
+    if (chatId) await removeFromConversation(chatId, booking.userId).catch(() => undefined);
+    res.json(await applicationView(await loadApplication(booking.id)));
   }),
 );
 

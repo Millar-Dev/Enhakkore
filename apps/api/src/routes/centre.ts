@@ -3,7 +3,7 @@ import { ENQUIRY_TYPE_LABELS, RESERVATION_STATUS_LABELS, ENQUIRY_STATUS_LABELS }
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
-import { paymentSummary } from './tripPayments';
+import { REFUND_BEING_CHECKED, paymentSummary, refundsBeingChecked } from './tripPayments';
 
 /**
  * The six "Bookings & trips" pages of the Account Centre. Each reads the
@@ -234,6 +234,7 @@ centreRouter.get(
       orderBy: { departure: { startDate: 'asc' } },
     });
     const now = Date.now();
+    const checking = await refundsBeingChecked(rows);
     res.json({
       items: rows.map((b) => {
         const past = b.departure.endDate.getTime() < now;
@@ -247,7 +248,7 @@ centreRouter.get(
           endDate: b.departure.endDate,
           travellers: b.travellers,
           status: b.status,
-          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: 'Refunded' }[b.status] ?? b.status,
+          statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: checking.has(b.id) ? REFUND_BEING_CHECKED : 'Refunded' }[b.status] ?? b.status,
           phase,
           outstanding: Math.max(0, b.totalAmount - b.amountPaid),
           currency: b.currency,
@@ -268,7 +269,7 @@ centreRouter.get(
     const bookings = await prisma.booking.findMany({
       where: { userId, status: { notIn: ['APPLIED', 'DECLINED'] } },
       include: {
-        trip: { select: { title: true, heroImage: true, depositAmount: true } },
+        trip: { select: { title: true, heroImage: true, depositAmount: true, currency: true } },
         departure: { select: { startDate: true, bookingDeadline: true } },
         // Only real money: test (simulated) gateway payments are never shown as paid.
         payments: { where: { status: { in: ['SUCCEEDED', 'REFUNDED'] }, simulated: false }, orderBy: { settledAt: 'asc' } },
@@ -278,7 +279,7 @@ centreRouter.get(
     const paid: unknown[] = [];
     const due: unknown[] = [];
     for (const b of bookings) {
-      const summary = paymentSummary(b, b.trip.depositAmount);
+      const summary = paymentSummary(b, b.trip);
       let running = 0;
       for (const p of b.payments) {
         const kind = summary.deposit !== null && running < summary.deposit ? (running + p.amount <= summary.deposit ? 'Deposit payment' : 'Deposit and balance') : summary.deposit !== null ? 'Balance payment' : 'Payment';

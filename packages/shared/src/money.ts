@@ -77,6 +77,89 @@ export function toMajor(amount: number, currency: string = DEFAULT_CURRENCY): nu
   return amount / 10 ** decimals;
 }
 
+/* -------------------------- Amounts typed by people -------------------------- */
+
+/** Why a typed amount was refused. */
+export type MoneyInputProblem = 'empty' | 'invalid' | 'decimals' | 'zero' | 'too_large';
+export type MoneyInputResult = { ok: true; minor: number } | { ok: false; problem: MoneyInputProblem };
+
+/** The largest amount any form accepts, in minor units (the API's own limits may be lower). */
+const MAX_TYPED_MINOR = 1_000_000_000_000;
+
+/**
+ * What a person typed as an amount of `currency`, in its minor units. The one
+ * rule for the website, the app and the staff pages.
+ *
+ * Commas or spaces may separate thousands, in exact groups of three. A dot is
+ * the decimal point in currencies with cents (at most two places), and a
+ * thousands separator in shillings, which have none. Anything that could mean
+ * two different amounts ("250,50", "1.250" dollars, "250.50" shillings) is
+ * refused so the person can correct it. Worked out from the digits, never in
+ * floating point.
+ */
+export function parseMoneyInput(text: string, currency: string): MoneyInputResult {
+  const no = (problem: MoneyInputProblem): MoneyInputResult => ({ ok: false, problem });
+  // The no-break spaces some keyboards and copied text put between thousands.
+  const value = text.replace(/[\u00a0\u2009\u202f]/g, ' ').trim();
+  if (!value) return no('empty');
+  const { decimals } = currencyDef(currency);
+  const accepted =
+    decimals === 0
+      ? /^(\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+|\d{1,3}(?:\.\d{3})+)$/.exec(value)
+      : /^(\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?: \d{3})+)(?:\.(\d{1,2}))?$/.exec(value);
+  if (!accepted) return no(/^\d[\d, ]*\.\d+$/.test(value) ? 'decimals' : 'invalid');
+  const digits = (accepted[1]!.replace(/\D/g, '') + (accepted[2] ?? '').padEnd(decimals, '0')).replace(/^0+/, '');
+  if (!digits) return no('zero');
+  if (digits.length > 13 || Number(digits) > MAX_TYPED_MINOR) return no('too_large');
+  return { ok: true, minor: Number(digits) };
+}
+
+/** A stored amount as a person would type it, for filling in a form: "250", "250.50", "150000". */
+export function moneyInputValue(minor: number, currency: string): string {
+  const { decimals } = currencyDef(currency);
+  const digits = String(Math.round(minor)).padStart(decimals + 1, '0');
+  if (decimals === 0) return digits;
+  const cents = digits.slice(-decimals);
+  return /^0+$/.test(cents) ? digits.slice(0, -decimals) : `${digits.slice(0, -decimals)}.${cents}`;
+}
+
+/** What to tell someone whose amount was refused (English; the app has its own translations). */
+export function moneyInputHelp(problem: MoneyInputProblem, currency: string): string {
+  const def = currencyDef(currency);
+  if (problem === 'zero') return 'Enter an amount above zero.';
+  if (problem === 'too_large') return 'That amount is larger than can be recorded here.';
+  if (def.decimals === 0) {
+    return problem === 'decimals' ? `${def.code} has no cents. Enter whole numbers, for example 150,000.` : 'Enter the amount in whole numbers, for example 150,000.';
+  }
+  return problem === 'decimals' ? 'Use a dot for cents, with one or two decimals, for example 250 or 250.50.' : 'Enter the amount, for example 250 or 250.50.';
+}
+
+/* ------------------------------- Trip deposits ------------------------------- */
+
+interface DepositTerms {
+  /** The trip's deposit per person, minor units of `depositCurrency`. */
+  depositPerPerson: number | null | undefined;
+  /** The trip's own currency, which its deposit is set in. */
+  depositCurrency: string;
+  /** The booking's currency: the price the traveller chose. */
+  currency: string;
+}
+
+/** True when a trip asks for a deposit but this booking is in another currency, so the full price is due instead. */
+export function fullPaymentRequired(terms: DepositTerms): boolean {
+  return !!terms.depositPerPerson && terms.depositCurrency !== terms.currency;
+}
+
+/**
+ * The deposit due on a booking, in the booking's own currency, or null when
+ * the full price is due before the place is confirmed: no deposit is set, or
+ * it is set in another currency. Amounts are never converted between currencies.
+ */
+export function bookingDeposit(terms: DepositTerms & { travellers: number; total: number }): number | null {
+  if (!terms.depositPerPerson || fullPaymentRequired(terms)) return null;
+  return Math.min(terms.depositPerPerson * terms.travellers, terms.total);
+}
+
 export interface FormatMoneyOptions {
   /** Render 10,800,000 as "10.8M". Used in stat tiles and dense cards. */
   compact?: boolean;

@@ -17,6 +17,10 @@ const isPostgres = /^postgres(ql)?:\/\//.test(env.databaseUrl);
  * the same reference cannot both commit. The application checks before it
  * (method-agnostic, so a reference re-used under another method is refused
  * too) only turn the common case into a friendly message.
+ *
+ * Refunds follow the same rule for the money going out: one outgoing
+ * transaction is one refund, on a booking or typed into Finance (REFUND:<REF>
+ * on the ledger line, see the end of this file).
  */
 
 export const REFERENCE_USED_MESSAGE = 'This transaction reference has already been used for a payment.';
@@ -84,8 +88,12 @@ export async function assertReferenceUnused(db: Db, reference: string | null | u
 export async function claimReference(tx: Prisma.TransactionClient, reference: string | null | undefined) {
   const norm = normalizeTransactionRef(reference);
   if (!norm) return;
-  if (isPostgres) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`payref:${norm}`}))`;
+  await lockReference(tx, norm);
   await assertReferenceUnused(tx, reference);
+}
+
+async function lockReference(tx: Prisma.TransactionClient, norm: string) {
+  if (isPostgres) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`payref:${norm}`}))`;
 }
 
 export const referenceUsed = () => new ApiError(409, REFERENCE_USED_MESSAGE, 'reference_used');
@@ -110,6 +118,57 @@ export async function withReferenceGuard<T>(work: () => Promise<T>): Promise<T> 
     return await work();
   } catch (error) {
     if (isRefKeyViolation(error)) throw referenceUsed();
+    throw error;
+  }
+}
+
+/* --------------------------- Money sent back --------------------------- */
+
+/**
+ * The unique key for a refund's outgoing transaction. Without the method: the
+ * same transfer typed as mobile money by one person and as a bank transfer by
+ * another is still one refund. Never equal to a payment's key.
+ */
+export function refundRefKey(reference: string | null | undefined): string | null {
+  const norm = normalizeTransactionRef(reference);
+  return norm ? `REFUND:${norm}` : null;
+}
+
+export const refundAlreadyRecorded = (where?: string | null) =>
+  new ApiError(409, `A refund with this reference is already recorded${where ? ` on ${where}` : ''}. Nothing new has been saved.`, 'refund_already_recorded');
+
+/**
+ * Inside a refund's transaction: refuses an outgoing reference that is already
+ * on another refund, anywhere in the books, or that belongs to money that came
+ * in. Serialised per reference like claimReference; the unique key written on
+ * the line is what holds in the end. `exceptId`: the line being edited.
+ */
+export async function claimRefundReference(tx: Prisma.TransactionClient, reference: string | null | undefined, options: { field?: string; exceptId?: string } = {}) {
+  const norm = normalizeTransactionRef(reference);
+  if (!norm) return;
+  await lockReference(tx, norm);
+  const select = { id: true, reference: true, bookingId: true } as const;
+  const keyed = await tx.financeTransaction.findUnique({ where: { refKey: `REFUND:${norm}` }, select });
+  // Refunds recorded before the key existed have none (no backfill): compare their reference as typed.
+  const unkeyed = await tx.financeTransaction.findMany({ where: { type: 'REFUND', refKey: null, reference: { not: null }, status: { not: 'CANCELLED' } }, select });
+  const taken = [keyed, ...unkeyed.filter((row) => normalizeTransactionRef(row.reference) === norm)].find((row) => row && row.id !== options.exceptId);
+  if (taken) {
+    const booking = taken.bookingId ? await tx.booking.findUnique({ where: { id: taken.bookingId }, select: { reference: true } }) : null;
+    throw refundAlreadyRecorded(booking ? `booking ${booking.reference}` : taken.bookingId ? null : 'a line in Finance');
+  }
+  if (await referenceAlreadyPaid(tx, reference)) {
+    throw new ApiError(422, 'That is the reference of a payment that came in. Nothing has been saved.', 'validation_error', {
+      [options.field ?? 'reference']: 'That is the reference of a payment that came in. Enter the one for the money you sent back.',
+    });
+  }
+}
+
+/** withReferenceGuard, for refunds. */
+export async function withRefundReferenceGuard<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (isRefKeyViolation(error)) throw refundAlreadyRecorded();
     throw error;
   }
 }

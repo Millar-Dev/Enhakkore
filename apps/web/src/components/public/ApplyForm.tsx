@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { formatMoney } from '@enhakkore/shared';
+import { bookingDeposit, formatMoney, fullPaymentRequired } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { tripDates } from './listings';
@@ -52,6 +52,10 @@ export function ApplyForm({ slug, title, departures, currency, tiers, deposit }:
   const chosenTier = tiers.find((item) => item.label === tier);
   const unit = chosenTier ? chosenTier.amount : (departure?.price ?? 0);
   const unitCurrency = chosenTier ? chosenTier.currency : currency;
+  const total = unit * names.length;
+  // The deposit is in the trip's own currency, so it applies only to a price in that currency.
+  const terms = { depositPerPerson: deposit, depositCurrency: currency, currency: unitCurrency };
+  const due = bookingDeposit({ ...terms, travellers: names.length, total });
 
   return (
     <form
@@ -132,13 +136,15 @@ export function ApplyForm({ slug, title, departures, currency, tiers, deposit }:
         <textarea name="notes" className="field" maxLength={2000} />
       </label>
       <dl className="grid gap-1 rounded-xl bg-[color:var(--color-cream)] p-3 text-sm">
-        <div className="flex justify-between gap-2"><dt className="text-ink-muted">{names.length} × {formatMoney({ amount: unit, currency: unitCurrency })}</dt><dd className="font-bold text-acacia-700">{formatMoney({ amount: unit * names.length, currency: unitCurrency })}</dd></div>
-        {deposit ? (
+        <div className="flex justify-between gap-2"><dt className="text-ink-muted">{names.length} × {formatMoney({ amount: unit, currency: unitCurrency })}</dt><dd className="font-bold text-acacia-700">{formatMoney({ amount: total, currency: unitCurrency })}</dd></div>
+        {due !== null ? (
           <>
-            <div className="flex justify-between gap-2"><dt className="text-ink-muted">Deposit to secure {names.length === 1 ? 'your place' : 'the places'}</dt><dd className="font-semibold">{formatMoney({ amount: Math.min(deposit * names.length, unit * names.length), currency: unitCurrency })}</dd></div>
-            <div className="flex justify-between gap-2"><dt className="text-ink-muted">Balance after the deposit</dt><dd className="font-semibold">{formatMoney({ amount: Math.max(0, unit * names.length - deposit * names.length), currency: unitCurrency })}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-ink-muted">Deposit to secure {names.length === 1 ? 'your place' : 'the places'}</dt><dd className="font-semibold">{formatMoney({ amount: due, currency: unitCurrency })}</dd></div>
+            <div className="flex justify-between gap-2"><dt className="text-ink-muted">Balance after the deposit</dt><dd className="font-semibold">{formatMoney({ amount: total - due, currency: unitCurrency })}</dd></div>
             <p className="text-xs text-ink-muted">The deposit is deducted from the price — never charged on top.</p>
           </>
+        ) : fullPaymentRequired(terms) ? (
+          <p className="text-xs text-ink-muted" data-testid="full-payment-note">The deposit for this trip is set in a different currency from this price, so the full price is due before your place is confirmed.</p>
         ) : null}
       </dl>
       <label className="flex items-start gap-2 text-sm text-ink-soft">

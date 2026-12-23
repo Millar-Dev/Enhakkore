@@ -3,9 +3,11 @@
 import { askConfirm, askText } from '@/components/ui/AskSheet';
 import Link from 'next/link';
 import { useState } from 'react';
-import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, formatMoney } from '@enhakkore/shared';
+import { APPLICATION_STATUSES, APPLICATION_STATUS_LABELS, bookingDeposit, formatMoney, fullPaymentRequired } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { PaymentForm } from '@/components/admin/PaymentForm';
+import { RefundLines, RefundSheet } from '@/components/admin/RefundSheet';
+import { useToast } from '@/components/admin/kit';
 import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
@@ -29,14 +31,20 @@ export default function ApplicationsAdmin() {
   const [error, setError] = useState<string | null>(null);
   const edit = can(user, 'bookings.edit');
   const confirmUnpaid = can(user, 'bookings.confirm_unpaid');
-  /** What must be paid before a booking can be confirmed in the normal way (mirrors depositDue on the API). */
-  const depositDue = (item: any) => (item.trip?.depositAmount ? Math.min(item.trip.depositAmount * item.travellers, item.totalAmount) : item.totalAmount);
+  const [refunding, setRefunding] = useState<string | null>(null);
+  const refundItem = data?.items.find((item) => item.id === refunding);
+  const toast = useToast('applications-toast');
+  /** The trip's deposit, which counts only for bookings in the currency it is set in. */
+  const terms = (item: any) => ({ depositPerPerson: item.trip?.depositAmount, depositCurrency: item.trip?.currency, currency: item.currency });
+  /** What must be paid before a booking can be confirmed in the normal way (the same rule as the API). */
+  const depositDue = (item: any) => bookingDeposit({ ...terms(item), travellers: item.travellers, total: item.totalAmount }) ?? item.totalAmount;
+  const dueText = (item: any) => `${fullPaymentRequired(terms(item)) ? `the full price, ${formatMoney({ amount: depositDue(item), currency: item.currency })}, because the trip’s deposit is in ${item.trip.currency}` : formatMoney({ amount: depositDue(item), currency: item.currency })}`;
   const unpaid = (item: any) => item.amountPaid < depositDue(item);
 
   /** Confirming without the deposit needs bookings.confirm_unpaid and a written reason. */
   const confirmBooking = async (item: any) => {
     if (!unpaid(item)) return decide(item.id, 'confirm');
-    const reason = await askUnpaidReason(`Booking ${item.reference}`);
+    const reason = await askUnpaidReason(`Booking ${item.reference}`, item.amountPaid > 0 ? `has ${formatMoney({ amount: item.amountPaid, currency: item.currency })} paid of the ${formatMoney({ amount: depositDue(item), currency: item.currency })} due` : undefined);
     if (reason === null) return;
     setError(null);
     try {
@@ -103,36 +111,31 @@ export default function ApplicationsAdmin() {
                         <ul className="mt-1 text-xs">{item.payments.map((payment: any) => <li key={payment.id}>{new Date(payment.settledAt ?? payment.createdAt).toLocaleDateString('en-GB')} · {formatMoney({ amount: payment.amount, currency: payment.currency })} · {payment.method} · {payment.providerRef}</li>)}</ul>
                       </div>
                     )}
+                    {item.refunds?.length > 0 && (
+                      <div>
+                        <p className="text-xs font-bold text-ink-muted">Refunds recorded</p>
+                        <RefundLines refunds={item.refunds} />
+                      </div>
+                    )}
+                    {fullPaymentRequired(terms(item)) && ['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && (
+                      <p className="rounded-xl bg-white p-3 text-xs text-ink-soft">The trip’s deposit is in {item.trip.currency} and this booking is in {item.currency}, so the full price is due before it is confirmed.</p>
+                    )}
                     {edit && (
                       <div className="flex flex-wrap gap-2">
                         {(item.contactPhone || item.user.phone) && <a className={btn.secondary} target="_blank" rel="noreferrer" href={`https://wa.me/${String(item.contactPhone ?? item.user.phone).replace(/\D/g, '')}`}>WhatsApp</a>}
                         {item.status === 'APPLIED' && <button className={btn.primary} onClick={() => decide(item.id, 'approve')}>Approve</button>}
-                        {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && (!unpaid(item) || confirmUnpaid) && <button className={btn.gold} onClick={() => void confirmBooking(item)}>{unpaid(item) ? 'Confirm without payment' : 'Confirm booking'}</button>}
+                        {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && (!unpaid(item) || confirmUnpaid) && <button className={btn.gold} onClick={() => void confirmBooking(item)}>{!unpaid(item) ? 'Confirm booking' : item.amountPaid > 0 ? 'Confirm before it is fully paid' : 'Confirm without payment'}</button>}
                         {['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && <button className={btn.secondary} onClick={() => decide(item.id, 'decline', 'Reason for declining (shown to the applicant):')}>Decline</button>}
                         {['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <button className={btn.danger} onClick={() => decide(item.id, 'cancel', 'Reason for cancelling (shown to the traveller):')}>Cancel</button>}
                         {item.status === 'CONFIRMED' && <button className={btn.secondary} onClick={() => decide(item.id, 'complete')}>Mark completed</button>}
                       </div>
                     )}
                     {edit && !confirmUnpaid && ['APPLIED', 'PENDING_PAYMENT'].includes(item.status) && unpaid(item) && (
-                      <p className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Record the deposit ({formatMoney({ amount: depositDue(item), currency: item.currency })}) to confirm this booking. Confirming without payment needs the “Confirm without payment” permission.</p>
+                      <p className="rounded-xl border border-warning/30 bg-warning/10 p-3 text-xs text-warning">Record what is due ({dueText(item)}) to confirm this booking. Confirming earlier needs the “Confirm without payment” permission.</p>
                     )}
                     {edit && ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(item.status) && <PaymentForm endpoint={`/cc/applications/${item.id}/payments`} currency={item.currency} onDone={reload} />}
                     {edit && can(user, 'finance.create') && item.amountPaid > 0 && (
-                      <button
-                        className="w-fit text-xs font-semibold text-danger underline"
-                        onClick={async () => {
-                          const amount = (await askText(`Refund how much (${item.currency})? Paid so far: ${formatMoney({ amount: item.amountPaid, currency: item.currency })}`));
-                          if (!amount) return;
-                          try {
-                            await api.post(`/cc/applications/${item.id}/refund`, { amount: Number(amount), reason: (await askText('Reason (optional)')) ?? undefined, cancel: (await askConfirm('Also cancel the booking and release the seats?')) });
-                            await reload();
-                          } catch (caught) {
-                            setError(caught instanceof ApiError ? caught.message : 'Could not refund.');
-                          }
-                        }}
-                      >
-                        Record a refund
-                      </button>
+                      <button className={`${btn.danger} w-fit`} onClick={() => setRefunding(item.id)} data-testid="refund-open">Record a refund</button>
                     )}
                     <Link className="text-xs font-semibold text-acacia-600 underline" href={`/admin/departures/${item.tripDateId}`}>This departure’s roster & budget →</Link>
                   </div>
@@ -142,6 +145,15 @@ export default function ApplicationsAdmin() {
           </ul>
         )}
       </Panel>
+      {refundItem && (
+        <RefundSheet
+          key={refundItem.id}
+          booking={refundItem}
+          onClose={() => { setRefunding(null); void reload(); }}
+          onSaved={() => { setRefunding(null); toast.show('Refund recorded. It now waits for a second person to check it in Finance.'); void reload(); }}
+        />
+      )}
+      {toast.node}
     </AdminShell>
   );
 }

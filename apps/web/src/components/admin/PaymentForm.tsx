@@ -2,9 +2,10 @@
 
 import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
-import { PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS } from '@enhakkore/shared';
+import { PAYMENT_RECORD_METHODS, PAYMENT_RECORD_METHOD_LABELS, formatMoney, moneyInputHelp, parseMoneyInput, toMajor } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { btn } from './AdminShell';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Select } from '@/components/ui/Select';
 
 /** Records a payment that a person has checked arrived. Writes the books too. */
@@ -12,6 +13,8 @@ export function PaymentForm({ endpoint, currency, onDone, label = 'Record a veri
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [amount, setAmount] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
   if (!open) return <button className={btn.green} onClick={() => setOpen(true)}>{label}</button>;
   return (
     <form
@@ -19,18 +22,22 @@ export function PaymentForm({ endpoint, currency, onDone, label = 'Record a veri
       onSubmit={async (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
-        if (!(await askConfirm(`Record ${form.get('amount')} ${currency} as received and verified?`))) return;
+        const typed = parseMoneyInput(amount, currency);
+        if (!typed.ok) return setAmountError(moneyInputHelp(typed.problem, currency));
+        if (!(await askConfirm(`Record ${formatMoney({ amount: typed.minor, currency })} as received and verified?`))) return;
         setBusy(true);
         setError(null);
         try {
           await api.post(endpoint, {
-            amount: Number(form.get('amount')),
+            amount: toMajor(typed.minor, currency),
+            currency,
             method: String(form.get('method')),
             reference: String(form.get('reference') ?? '') || undefined,
             date: String(form.get('date') ?? '') || undefined,
             note: String(form.get('note') ?? '') || undefined,
           });
           setOpen(false);
+          setAmount('');
           onDone();
         } catch (caught) {
           setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not record.');
@@ -39,7 +46,7 @@ export function PaymentForm({ endpoint, currency, onDone, label = 'Record a veri
         }
       }}
     >
-      <label className="grid gap-1 text-xs font-semibold">Amount ({currency})<input name="amount" type="number" step="any" min="0" required className="field" /></label>
+      <MoneyInput label={`Amount (${currency})`} value={amount} onChange={(text) => { setAmountError(null); setAmount(text); }} currency={currency} error={amountError} required testId="payment-amount" />
       <label className="grid gap-1 text-xs font-semibold">Method<Select name="method" className="field">{PAYMENT_RECORD_METHODS.map((method) => <option key={method} value={method}>{PAYMENT_RECORD_METHOD_LABELS[method]}</option>)}</Select></label>
       <label className="grid gap-1 text-xs font-semibold">Transaction reference<input name="reference" className="field" placeholder="e.g. M-Pesa code" /></label>
       <label className="grid gap-1 text-xs font-semibold">Date received<input name="date" type="date" className="field" defaultValue={new Date().toISOString().slice(0, 10)} /></label>

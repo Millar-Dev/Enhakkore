@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { toMajor } from '@enhakkore/shared';
-import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi, waitFor } from './helpers';
+import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi, waitFor, refundForm } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { totpCode } from '../src/lib/totp';
 import { MAX_MANUAL_PAYMENT } from '../src/services/payments/policy';
@@ -208,10 +208,10 @@ describe('r49 fixes 2-4: money is never counted past the balance', () => {
     const booking = await apply(m.token, dep.id);
     const total = toMajor(booking.totalAmount, booking.currency);
     assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH' })).status, 200);
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, { amount: 0.5, cancel: false })).status, 422);
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, { amount: total + 1, cancel: false })).status, 422);
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, { amount: total, cancel: false })).status, 200);
-    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, { amount: total, cancel: false })).status, 422);
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, await refundForm(booking.id, { amount: 0.5 }))).status, 422);
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, await refundForm(booking.id, { amount: total + 1 }))).status, 422);
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, await refundForm(booking.id, { amount: total }))).status, 200);
+    assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/refund`, await refundForm(booking.id, { amount: total }))).status, 422);
     assert.equal((await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } })).amountPaid, 0);
   });
 

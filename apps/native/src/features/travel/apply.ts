@@ -1,4 +1,5 @@
 import type { TripDeparture, TripDetail } from '@enhakkore/api-client';
+import { bookingDeposit, fullPaymentRequired } from '@enhakkore/shared';
 
 /**
  * Applying for places on a departure, as the website's Join Trip form does.
@@ -33,12 +34,16 @@ export function unitPrice(trip: Pick<TripDetail, 'priceTiers' | 'currency'>, dep
   return tier ? { amount: tier.amount, currency: tier.currency } : { amount: departure?.price ?? 0, currency: trip.currency };
 }
 
-/** Total, and the deposit split when the trip has one (the deposit is part of the price, never extra). */
-export function totals(unit: number, travellers: number, depositPerPerson: number | null | undefined) {
-  const total = unit * travellers;
-  if (!depositPerPerson) return { total, deposit: null, balance: null };
-  const deposit = Math.min(depositPerPerson * travellers, total);
-  return { total, deposit, balance: Math.max(0, total - deposit) };
+/**
+ * Total, and the deposit split when the trip has one (the deposit is part of
+ * the price, never extra). A deposit set in another currency than the chosen
+ * price does not apply: `fullPayment` says the whole price is due instead.
+ */
+export function totals(unit: { amount: number; currency: string }, travellers: number, trip: Pick<TripDetail, 'depositAmount' | 'currency'>) {
+  const total = unit.amount * travellers;
+  const terms = { depositPerPerson: trip.depositAmount, depositCurrency: trip.currency, currency: unit.currency };
+  const deposit = bookingDeposit({ ...terms, travellers, total });
+  return { total, deposit, balance: deposit === null ? null : total - deposit, fullPayment: fullPaymentRequired(terms) };
 }
 
 export interface ApplyForm {

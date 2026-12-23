@@ -1,10 +1,10 @@
 import { ApiError, type TripPaymentInfo } from '@enhakkore/api-client';
-import { formatMoney } from '@enhakkore/shared';
+import { currencyDef, formatMoney, moneyInputValue } from '@enhakkore/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -102,7 +102,7 @@ export function TripBookingScreen({ reference }: { reference: string }) {
               </View>
 
               <Card style={{ gap: t.space[2] }}>
-                <Text weight="bold">{tr(`bookings.trip.status.${b.status}`, { defaultValue: b.status })}</Text>
+                <Text weight="bold">{b.refundPending ? tr('bookings.refundPending') : tr(`bookings.trip.status.${b.status}`, { defaultValue: b.status })}</Text>
                 <Text tone="muted">
                   {['DECLINED', 'CANCELLED', 'REFUNDED'].includes(b.status) ? (b.cancelReason ?? tr('bookings.trip.closed')) : tr(`bookings.trip.explain.${b.status}`, { defaultValue: '' })}
                 </Text>
@@ -169,7 +169,7 @@ function PaymentCard({ info, reference, onSent }: { info: TripPaymentInfo; refer
     <Card style={{ gap: t.space[3] }} testID="trip-payment">
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space[2] }}>
         <Text weight="bold">{tr('bookings.pay.title')}</Text>
-        <Text variant="caption" weight="bold">{tr(`bookings.pay.status.${info.paymentStatus}`, { defaultValue: info.paymentStatusLabel })}</Text>
+        <Text variant="caption" weight="bold">{info.refundPending ? tr('bookings.refundPending') : tr(`bookings.pay.status.${info.paymentStatus}`, { defaultValue: info.paymentStatusLabel })}</Text>
       </View>
       <View style={{ gap: 4 }}>
         <Row label={tr('bookings.pay.price')} value={money(summary.total, summary.currency)} />
@@ -183,6 +183,7 @@ function PaymentCard({ info, reference, onSent }: { info: TripPaymentInfo; refer
         <Row label={tr('bookings.pay.remaining')} value={money(summary.outstanding, summary.currency)} strong />
       </View>
       {summary.deposit !== null ? <Text variant="caption" tone="muted">{tr('bookings.pay.depositNote')}</Text> : null}
+      {summary.fullPaymentRequired && open ? <Text variant="caption" tone="muted">{tr('bookings.pay.fullPaymentNote')}</Text> : null}
 
       {open ? (
         info.methods.length ? (
@@ -258,7 +259,8 @@ function CopyButton({ value }: { value: string }) {
 function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; reference: string; onSent: () => Promise<void> }) {
   const t = useTheme();
   const { t: tr } = useTranslation();
-  const [amount, setAmount] = useState(String(suggestedAmount(info.summary)));
+  const { currency } = info.summary;
+  const [amount, setAmount] = useState(moneyInputValue(suggestedAmount(info.summary), currency));
   const [methodName, setMethodName] = useState(info.methods[0]?.name ?? OTHER);
   const [transactionRef, setTransactionRef] = useState('');
   const [payerPhone, setPayerPhone] = useState('');
@@ -290,13 +292,14 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
   };
 
   const send = async () => {
-    const problem = receiptProblem({ amount, methodName, transactionRef, fileAssetId: file?.assetId ?? null, acceptedTerms: terms });
+    const problem = receiptProblem({ amount, methodName, transactionRef, fileAssetId: file?.assetId ?? null, acceptedTerms: terms }, currency);
     if (problem) return setMessage({ ok: false, text: tr(problem) });
     setBusy(true);
     setMessage(null);
     try {
       await api.bookings.sendReceipt(reference, {
-        amount: parseAmount(amount)!,
+        amount: parseAmount(amount, currency)!,
+        currency,
         methodName,
         payerPhone: payerPhone.trim(),
         transactionRef: transactionRef.trim(),
@@ -318,10 +321,22 @@ function ReceiptForm({ info, reference, onSent }: { info: TripPaymentInfo; refer
   };
 
   const methods = [...info.methods.map((m) => m.name), OTHER];
+  const read = parseAmount(amount, currency);
   return (
     <View style={{ gap: t.space[3] }} testID="receipt-form">
       <Text weight="bold">{tr('bookings.pay.formTitle')}</Text>
-      <TextField label={tr('bookings.pay.amount', { currency: info.summary.currency })} value={amount} onChangeText={setAmount} keyboardType="number-pad" testID="receipt-amount" />
+      <View style={{ gap: t.space[1] }}>
+        <TextField
+          label={tr('bookings.pay.amount', { currency })}
+          value={amount}
+          onChangeText={setAmount}
+          // The iPhone's decimal pad has only the region's separator, which may be a comma.
+          keyboardType={currencyDef(currency).decimals === 0 ? 'number-pad' : Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'decimal-pad'}
+          testID="receipt-amount"
+        />
+        {/* The amount as it was understood, so a slip shows before it is sent. */}
+        {read !== null ? <Text variant="caption" weight="bold" testID="receipt-amount-read">{money(read, currency)}</Text> : null}
+      </View>
       <View style={{ gap: t.space[1] }}>
         <Text variant="label" tone="muted">{tr('bookings.pay.paidWith')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space[2] }}>

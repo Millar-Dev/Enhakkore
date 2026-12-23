@@ -60,6 +60,15 @@ Menu → **Payments & receipts**. A receipt is a claim, not proof:
 3. **Approve** with the amount that actually arrived, or **Reject** with a reason the
    traveller will read. The deposit (TZS 5,000 for the Arusha Escape) is part of the
    price, not an extra charge. A place is confirmed only once the deposit is covered.
+   When the traveller's price is in another currency than the trip, there is no deposit:
+   the full price is due.
+
+### Refunds (finance)
+
+Send the money back first, then **Trip applications → the booking → Record a refund**.
+Give the transaction reference of the money you sent, or for cash a note of who handed it
+over and how it was acknowledged. Someone else then checks it in **Finance**; until they
+do, tell the traveller that the refund is being checked, not that it is done.
 
 ## 4. Checking people in (events, activities, trips)
 

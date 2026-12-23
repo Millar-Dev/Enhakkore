@@ -220,8 +220,17 @@ const CONFIRMABLE = ['PENDING_PAYMENT', 'APPLIED'];
  * decision. The status change is conditional, so two approvals racing each
  * other confirm once: the second is a no-op (returns false) and records no
  * second donation. A cancelled or closed booking is never revived.
+ *
+ * `inSameTransaction` runs once the booking has moved, before anything is
+ * committed: whatever it writes (or throws) is saved (or undone) together with
+ * the confirmation.
  */
-export async function confirmBooking(bookingId: string, impactProjectId: string | null, impactAmount: number): Promise<boolean> {
+export async function confirmBooking(
+  bookingId: string,
+  impactProjectId: string | null,
+  impactAmount: number,
+  inSameTransaction?: (tx: Prisma.TransactionClient) => Promise<void>,
+): Promise<boolean> {
   const booking = await prisma.booking.findUniqueOrThrow({
     where: { id: bookingId },
     include: { trip: { include: { organizer: true } }, departure: { include: { conversation: true } } },
@@ -235,6 +244,7 @@ export async function confirmBooking(bookingId: string, impactProjectId: string 
   return prisma.$transaction(async (tx) => {
     const moved = await tx.booking.updateMany({ where: { id: bookingId, status: { in: CONFIRMABLE } }, data: { status: 'CONFIRMED' } });
     if (moved.count === 0) return false;
+    await inSameTransaction?.(tx);
     await tx.platformCommission.updateMany({ where: { bookingId }, data: { status: 'EARNED' } });
 
     if (impactProjectId && contribution > 0) {

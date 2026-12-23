@@ -1590,6 +1590,7 @@
       "withdrawTitle": "Withdraw this application?",
       "withdrawBody": "Your places will be released."
     },
+    "refundPending": "Refund recorded, being checked",
     "pay": {
       "title": "Payment",
       "price": "Trip price",
@@ -1598,6 +1599,7 @@
       "verified": "Verified so far",
       "remaining": "Remaining balance",
       "depositNote": "The deposit is taken off the trip price, it is not an extra charge. Your place is confirmed once the deposit is verified.",
+      "fullPaymentNote": "The deposit for this trip is set in a different currency from your price, so the full price is due before your place is confirmed.",
       "status": {
         "AWAITING_PAYMENT": "Awaiting payment",
         "RECEIPT_SUBMITTED": "Receipt submitted",
@@ -1631,6 +1633,7 @@
       "sent": "Receipt sent. The team will check that the money arrived. Your place is confirmed only after they approve it, and you will get a notification.",
       "problem": {
         "amount": "Enter the amount you paid, in whole numbers.",
+        "amountWithCents": "Enter the amount you paid, for example 250 or 250.50.",
         "method": "Choose how you paid.",
         "proof": "Add a receipt photo or type the transaction ID from your payment message.",
         "terms": "Please accept the booking and cancellation terms."

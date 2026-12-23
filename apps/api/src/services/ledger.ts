@@ -67,10 +67,15 @@ export async function ledgerIncome(
   });
 }
 
-/** Writes money given back on a booking or registration. PENDING, like ledgerIncome. */
+/**
+ * Writes money given back on a booking or registration. PENDING, like
+ * ledgerIncome: it says a refund was recorded, not that it was received.
+ */
 export async function ledgerRefund(
   tx: Tx | typeof prisma,
   input: {
+    /** Chosen by the caller when it must recognise its own line after a lost answer. */
+    id?: string;
     amount: number;
     currency: string;
     division: string;
@@ -82,12 +87,15 @@ export async function ledgerRefund(
     paymentMethod?: string | null;
     bookingId?: string;
     registrationId?: string;
+    /** The outgoing transaction's key (see services/paymentRefs). Unique. */
+    refKey?: string | null;
     actorId: string;
     notes?: string | null;
   },
 ) {
   return tx.financeTransaction.create({
     data: {
+      ...(input.id ? { id: input.id } : {}),
       type: 'REFUND',
       date: new Date(),
       amount: input.amount,
@@ -105,6 +113,7 @@ export async function ledgerRefund(
       status: 'PENDING',
       bookingId: input.bookingId ?? null,
       registrationId: input.registrationId ?? null,
+      refKey: input.refKey ?? null,
       createdById: input.actorId,
       verifiedById: null,
       verifiedAt: null,

@@ -645,7 +645,7 @@ export const TRIP_RESOURCE: ResourceDef = {
         { name: 'name', label: 'Account name', type: 'text' },
       ],
     },
-    { name: 'depositAmount', label: 'Booking deposit per person', type: 'integer', min: 0, section: 'Booking & payment', help: 'Part of the price, deducted from the total — never charged on top. Leave empty if the full price is paid at once.' },
+    { name: 'depositAmount', label: 'Booking deposit per person', type: 'money', section: 'Booking & payment', help: 'In the trip’s currency. Part of the price, deducted from the total — never charged on top. Leave empty if the full price is paid at once. Travellers who choose a price in another currency pay in full before their place is confirmed.' },
     { name: 'cancellationPolicy', label: 'Cancellation & refund policy', type: 'textarea', max: 4000, section: 'Booking & payment' },
     { name: 'heroImage', label: 'Cover photo', type: 'image', required: true, section: 'Photos & video' },
     {

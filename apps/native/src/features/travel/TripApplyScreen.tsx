@@ -78,7 +78,7 @@ export function TripApplyScreen({ slug }: { slug: string }) {
   );
 
   const unit = trip ? unitPrice(trip, departure, tier) : { amount: 0, currency: 'TZS' };
-  const sum = totals(unit.amount, names.length, trip?.depositAmount);
+  const sum = totals(unit, names.length, trip ?? { currency: unit.currency });
   const money = (amount: number) => formatMoney({ amount, currency: unit.currency });
 
   return (
@@ -164,6 +164,7 @@ export function TripApplyScreen({ slug }: { slug: string }) {
                     <Text variant="caption" tone="muted">{tr('travel.apply.depositNote')}</Text>
                   </>
                 ) : null}
+                {sum.fullPayment ? <Text variant="caption" tone="muted">{tr('bookings.pay.fullPaymentNote')}</Text> : null}
               </Card>
 
               <Pressable onPress={() => setTerms((v) => !v)} accessibilityRole="checkbox" accessibilityState={{ checked: terms }} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[3] }}>

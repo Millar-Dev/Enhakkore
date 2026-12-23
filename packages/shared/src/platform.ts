@@ -433,6 +433,26 @@ export const PAYMENT_RECORD_METHOD_LABELS: Record<string, string> = {
   CARD: 'Card',
   OTHER: 'Other',
 };
+
+/** Money sent back this way leaves a transaction of its own; the refund quotes its reference. */
+export const REFUND_REFERENCE_METHODS: readonly string[] = ['MOBILE_MONEY', 'BANK_TRANSFER', 'CARD'];
+const REFUND_REFERENCE_MIN = 4;
+const REFUND_NOTE_MIN = 10;
+
+/**
+ * What is missing from a refund before it can be recorded, or null. A bank,
+ * mobile-money or card refund needs the reference of the outgoing transaction;
+ * cash (or anything else) needs a written note of how it was given back.
+ */
+export function refundEvidenceProblem(input: { method?: string | null; reference?: string | null; note?: string | null }): { field: 'method' | 'reference' | 'note'; message: string } | null {
+  if (!input.method) return { field: 'method', message: 'Choose how the money was sent back.' };
+  if (REFUND_REFERENCE_METHODS.includes(input.method)) {
+    if ((input.reference ?? '').replace(/[^\p{L}\p{N}]/gu, '').length >= REFUND_REFERENCE_MIN) return null;
+    return { field: 'reference', message: 'Enter the transaction reference of the money you sent back.' };
+  }
+  if ((input.note ?? '').trim().length >= REFUND_NOTE_MIN) return null;
+  return { field: 'note', message: `Write how the money was given back and who received it (at least ${REFUND_NOTE_MIN} characters).` };
+}
 export const RELATED_TYPES = ['NONE', 'TRIP_DEPARTURE', 'EVENT', 'EXPERIENCE', 'ACTIVITY', 'PLACE', 'CATERING'] as const;
 
 export const DONATION_STATUSES = ['PLEDGED', 'PENDING', 'SUCCEEDED', 'FAILED', 'REFUNDED'] as const;

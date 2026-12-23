@@ -1240,6 +1240,8 @@ export interface GamingCommunities {
 export interface TripApplication {
   reference: string;
   status: 'APPLIED' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'CANCELLED' | 'REFUNDED' | string;
+  /** Closed with a refund that a second person has not checked yet: not to be shown as "Refunded". */
+  refundPending?: boolean;
   paymentStatus: string;
   travellers: { fullName: string }[];
   priceTier: string | null;
@@ -1253,7 +1255,18 @@ export interface TripApplication {
   /** The departure's private group, once the booking is confirmed. */
   groupId: string | null;
 }
-export interface TripPaymentSummary { total: number; deposit: number | null; balanceAfterDeposit: number | null; paid: number; outstanding: number; depositOutstanding: number | null; currency: string }
+/** Amounts are minor units of `currency`. */
+export interface TripPaymentSummary {
+  total: number;
+  deposit: number | null;
+  balanceAfterDeposit: number | null;
+  paid: number;
+  outstanding: number;
+  depositOutstanding: number | null;
+  currency: string;
+  /** The trip's deposit is in another currency than this booking, so the full price is due instead. */
+  fullPaymentRequired?: boolean;
+}
 export interface PaymentMethodInfo { name: string; kind: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null; referenceFormat: string | null; currencies: string[] }
 export interface PaymentReceiptRow { reference: string; amount: number; currency: string; methodName: string; transactionRef: string | null; status: 'SUBMITTED' | 'UNDER_VERIFICATION' | 'APPROVED' | 'REJECTED' | string; reviewNote: string | null; createdAt: string }
 /** How to pay for a trip booking, and the receipts already sent. */
@@ -1262,13 +1275,17 @@ export interface TripPaymentInfo {
   status: string;
   paymentStatus: string;
   paymentStatusLabel: string;
+  refundPending?: boolean;
   summary: TripPaymentSummary;
   mobileMoney: { available: boolean; provider: string; note: string | null };
   methods: PaymentMethodInfo[];
   receipts: PaymentReceiptRow[];
 }
 export interface NewReceipt {
+  /** Minor units of `currency` (cents for dollars, whole shillings). */
   amount: number;
+  /** The booking's currency. */
+  currency: string;
   methodName: string;
   payerPhone?: string;
   transactionRef?: string;

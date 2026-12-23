@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { toMajor } from '@enhakkore/shared';
-import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi } from './helpers';
+import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi, refundForm } from './helpers';
 
 /**
  * P-2 (owner's option A): maker-checker for booking and ticket money.
@@ -90,7 +90,7 @@ describe('P-2: money recorded by one person is PENDING; the booking is still con
     const income = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id, type: 'INCOME' } });
     assert.deepEqual([income.status, income.createdById, income.verifiedById], ['PENDING', staff.id, null]);
 
-    const refund = await api.request('POST', `/cc/applications/${booking.id}/refund`, { token: staff.token, body: { amount: 1, cancel: false } });
+    const refund = await api.request('POST', `/cc/applications/${booking.id}/refund`, { token: staff.token, body: await refundForm(booking.id, { amount: 1 }) });
     assert.equal(refund.status, 200, JSON.stringify(refund.body));
     const back = await prisma.financeTransaction.findFirstOrThrow({ where: { bookingId: booking.id, type: 'REFUND' } });
     assert.deepEqual([back.status, back.createdById, back.verifiedById, back.verifiedAt], ['PENDING', staff.id, null, null]);

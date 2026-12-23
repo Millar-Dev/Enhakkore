@@ -12,6 +12,8 @@ import { ApiError, api } from '@/lib/api';
 interface Application {
   reference: string;
   status: string;
+  /** A refund is recorded but nobody else has checked it yet, so it is not called refunded. */
+  refundPending?: boolean;
   travellers: { fullName: string }[];
   priceTier: string | null;
   totalAmount: number;
@@ -53,7 +55,7 @@ export default function ApplicationPage({ params }: { params: Promise<{ referenc
               })}
             </ol>
             <div className="rounded-xl border border-line bg-white p-5">
-              <p className="text-sm font-bold text-acacia-700">{APPLICATION_STATUS_LABELS[data.status]}</p>
+              <p className="text-sm font-bold text-acacia-700">{data.refundPending ? 'Refund recorded, being checked' : APPLICATION_STATUS_LABELS[data.status]}</p>
               <p className="mt-1 text-sm text-ink-soft">
                 {data.status === 'APPLIED' && 'Your places are held. Pay the deposit (or the full price) by one of the methods below and upload your receipt — your place is confirmed once the team verifies it.'}
                 {data.status === 'PENDING_PAYMENT' && 'Approved. Pay by one of the methods below and upload your receipt. Your booking is confirmed once the payment is verified.'}

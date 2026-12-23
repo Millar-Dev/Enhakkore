@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { PAYMENT_RECORD_METHODS, formatMoney } from '@enhakkore/shared';
+import { PAYMENT_RECORD_METHODS, bookingDeposit, formatMoney, fullPaymentRequired } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { paymentReference, shortCode } from '../lib/ids';
 import { parseList } from '../lib/json';
@@ -14,7 +14,7 @@ import { ledgerIncome } from '../services/ledger';
 import { REFERENCE_USED_MESSAGE, claimReference, normalizeTransactionRef, paymentRefKey, referenceAlreadyPaid, withReferenceGuard } from '../services/paymentRefs';
 import { notify, notifyStaff } from '../services/notifications';
 import { paymentGateway } from '../services/payments';
-import { MAX_MANUAL_PAYMENT } from '../services/payments/policy';
+import { MAX_MANUAL_PAYMENT, assertAmountCurrency } from '../services/payments/policy';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { notifyTeam } from '../services/whatsapp';
 
@@ -38,12 +38,36 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   CANCELLED: 'Cancelled',
 };
 
+export const REFUND_BEING_CHECKED = 'Refund recorded, being checked';
+
+/**
+ * Which of these bookings were closed with a refund that a second person has
+ * not checked yet. Recording a refund is not proof the traveller has the money,
+ * so these are not shown to them as "Refunded".
+ */
+export async function refundsBeingChecked(bookings: { id: string; status: string }[]): Promise<Set<string>> {
+  const refunded = bookings.filter((booking) => booking.status === 'REFUNDED').map((booking) => booking.id);
+  if (refunded.length === 0) return new Set();
+  const lines = await prisma.financeTransaction.findMany({ where: { type: 'REFUND', status: 'PENDING', bookingId: { in: refunded } }, select: { bookingId: true } });
+  return new Set(lines.map((line) => line.bookingId!));
+}
+
+type BookingMoney = { travellers: number; totalAmount: number; amountPaid: number; currency: string };
+type TripDeposit = { depositAmount: number | null; currency: string };
+
+/** The deposit due on a booking, or null when the full price is due before the place is confirmed. */
+export function depositOf(booking: BookingMoney, trip: TripDeposit): number | null {
+  return bookingDeposit({ depositPerPerson: trip.depositAmount, depositCurrency: trip.currency, currency: booking.currency, travellers: booking.travellers, total: booking.totalAmount });
+}
+
 /** What a booking still needs, worked out from the trip's deposit and what has been verified. */
-export function paymentSummary(booking: { travellers: number; totalAmount: number; amountPaid: number; currency: string }, depositPerPerson: number | null) {
-  const deposit = depositPerPerson ? Math.min(depositPerPerson * booking.travellers, booking.totalAmount) : null;
+export function paymentSummary(booking: BookingMoney, trip: TripDeposit) {
+  const deposit = depositOf(booking, trip);
   return {
     total: booking.totalAmount,
     deposit,
+    // The trip's deposit is in another currency than this booking, so it does not apply.
+    fullPaymentRequired: fullPaymentRequired({ depositPerPerson: trip.depositAmount, depositCurrency: trip.currency, currency: booking.currency }),
     // The deposit is deducted from the price: what is left after it is paid.
     balanceAfterDeposit: deposit !== null ? booking.totalAmount - deposit : null,
     paid: booking.amountPaid,
@@ -75,6 +99,7 @@ tripPaymentsMember.get(
     );
     const gateway = paymentGateway();
     const receipts = await prisma.paymentReceipt.findMany({ where: { bookingId: booking.id }, orderBy: { createdAt: 'desc' } });
+    const refundPending = (await refundsBeingChecked([booking])).has(booking.id);
     // Only the trip's own currency can be paid today: no exchange-rate source is
     // connected, so no converted amount is ever invented.
     const accepted = new Set(methods.flatMap((method) => parseList(method.currencies)));
@@ -82,8 +107,9 @@ tripPaymentsMember.get(
       reference: booking.reference,
       status: booking.status,
       paymentStatus: booking.paymentStatus,
-      paymentStatusLabel: PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus,
-      summary: paymentSummary(booking, booking.trip.depositAmount),
+      paymentStatusLabel: refundPending ? REFUND_BEING_CHECKED : (PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus),
+      refundPending,
+      summary: paymentSummary(booking, booking.trip),
       currencies: [{ code: booking.currency, available: true, rate: 1, note: 'Pay in the trip currency.' }].concat(
         [...accepted].filter((code) => code !== booking.currency).map((code) => ({ code, available: false, rate: 0, note: 'Not available yet: no live exchange-rate source is connected.' })),
       ),
@@ -113,7 +139,10 @@ tripPaymentsMember.get(
 );
 
 const receiptSchema = z.object({
+  /** Minor units of `currency` (cents for USD, whole shillings for TZS). */
   amount: z.number().int().positive().max(1e12),
+  /** The booking's currency. Required when it has cents (see assertAmountCurrency). */
+  currency: z.string().trim().length(3).optional(),
   methodName: z.string().trim().min(2).max(120),
   payerPhone: z.string().trim().max(30).optional().or(z.literal('')),
   transactionRef: z.string().trim().max(120).optional().or(z.literal('')),
@@ -130,6 +159,7 @@ tripPaymentsMember.post(
     const input = receiptSchema.parse(req.body);
     const booking = await memberBooking(req.params.reference, req.auth!.id);
     if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed, so no payment can be added.');
+    assertAmountCurrency(input.currency, booking.currency);
     if (!input.fileAssetId && !input.transactionRef) throw ApiError.badRequest('Upload the receipt or type the transaction reference from your payment message.');
     if (input.fileAssetId && !assetBelongsTo(input.fileAssetId, req.auth!.id, 'PAYMENT_RECEIPT')) throw ApiError.forbidden('That file belongs to another account.');
     const open = await prisma.paymentReceipt.count({ where: { bookingId: booking.id, status: { in: ['SUBMITTED', 'UNDER_VERIFICATION'] } } });
@@ -254,7 +284,7 @@ tripPaymentsAdmin.get(
     const [rows, total, counts] = await Promise.all([
       prisma.paymentReceipt.findMany({
         where,
-        include: { booking: { include: { trip: { select: { title: true, depositAmount: true } }, user: { select: { name: true, username: true, phone: true, email: true } }, departure: { select: { startDate: true } } } } },
+        include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, user: { select: { name: true, username: true, phone: true, email: true } }, departure: { select: { startDate: true } } } } },
         orderBy: { createdAt: 'desc' },
         skip: params.skip,
         take: params.take,
@@ -288,7 +318,7 @@ tripPaymentsAdmin.get(
             trip: row.booking.trip.title,
             startDate: row.booking.departure.startDate,
             customer: row.booking.user,
-            summary: paymentSummary(row.booking, row.booking.trip.depositAmount),
+            summary: paymentSummary(row.booking, row.booking.trip),
           },
         })),
         total,
@@ -322,6 +352,8 @@ const decisionSchema = z.object({
    * anything is written.
    */
   amount: z.number().int().positive().optional(),
+  /** The currency `amount` is in: the booking's. Required with an amount when it has cents. */
+  currency: z.string().trim().length(3).optional(),
   method: z.enum(['MOBILE_MONEY', 'BANK_TRANSFER', 'CASH', 'CARD', 'OTHER']).default('MOBILE_MONEY'),
 });
 
@@ -337,7 +369,7 @@ tripPaymentsAdmin.post(
     const input = decisionSchema.parse(req.body);
     const receipt = await prisma.paymentReceipt.findUnique({
       where: { id: req.params.id },
-      include: { booking: { include: { trip: { select: { title: true, depositAmount: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } } } } },
+      include: { booking: { include: { trip: { select: { title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { name: true } } } } },
     });
     if (!receipt) throw ApiError.notFound('Receipt not found.');
     if (!['SUBMITTED', 'UNDER_VERIFICATION'].includes(receipt.status)) throw ApiError.unprocessable(`This receipt was already ${receipt.status.toLowerCase()}.`);
@@ -430,6 +462,7 @@ tripPaymentsAdmin.post(
       if (!told.ok) unfinished.push('notify_traveller');
     } else {
       if (!['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(booking.status)) throw ApiError.unprocessable('This booking is closed.');
+      if (input.amount !== undefined) assertAmountCurrency(input.currency, booking.currency);
       const amount = input.amount ?? receipt.amount;
       // The same bounds as a payment recorded by hand: a positive whole number
       // of minor units, at most MAX_MANUAL_PAYMENT and at most what is still
@@ -514,7 +547,7 @@ tripPaymentsAdmin.post(
       } else {
         const fresh = read.value;
         savedBooking = { status: fresh.status, paymentStatus: fresh.paymentStatus, amountPaid: fresh.amountPaid };
-        const summary = paymentSummary(fresh, booking.trip.depositAmount);
+        const summary = paymentSummary(fresh, booking.trip);
         const threshold = summary.deposit ?? summary.total;
         const balance = summary.outstanding > 0 ? `Remaining balance: ${formatMoney({ amount: summary.outstanding, currency: summary.currency })}.` : 'Paid in full. Thank you.';
         let confirmed = false;

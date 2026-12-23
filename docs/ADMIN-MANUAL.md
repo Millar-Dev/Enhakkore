@@ -428,6 +428,17 @@ A trip can have a **Booking deposit per person** (Travel → trips → *Booking 
 For the Arusha Escape it is **TZS 5,000**, part of the TZS 270,000 price — the balance
 after the deposit is TZS 265,000. It is never charged on top.
 
+The deposit is in **the trip's own currency**. If a traveller chooses a price in another
+currency, the deposit does not apply: **the full price is due before the place is
+confirmed**. Nothing is ever converted. Someone with the *Confirm without payment*
+permission can still confirm earlier; they give a reason, and who did it and when is kept
+in the audit log.
+
+**Typing amounts.** Type them the way you would say them: `250`, `250.50`, `1,250` or
+`150000`. Under the box you see how the amount was understood ("$250.50"). Dollars and
+other currencies with cents use a **dot** for the cents; shillings have none. An amount
+that could mean two things, like `250,50`, is refused so you can correct it.
+
 How a traveller books: **Join Trip** on the trip page → details (participants, phone,
 terms) → their booking page shows the price, deposit and balance and the payment
 methods (from **Payment settings**, scope *Trips*). Automatic mobile-money prompts are
@@ -437,12 +448,36 @@ method and **upload the receipt** and/or the transaction ID.
 Menu → **Travel & Impact → Payments & receipts**:
 1. **Open receipt** (private — only the team can open it; opening is logged).
 2. Check the money is in the receiving account (M-Pesa statement, bank).
-3. **Approve payment** and enter the amount that actually arrived — it is recorded in
+3. **Approve payment** and enter the amount that actually arrived (it starts from what the
+   traveller reported, and you can correct it) — it is recorded in
    Finance, and once the deposit is covered the place is **confirmed**, the traveller is
    told and the trip group chat opens to them. Or **Reject** with a reason they will see.
 
 A receipt alone never confirms anything. Only the trip currency can be paid today —
 no exchange-rate source is connected, so no converted amount is shown.
+
+### Recording a refund
+
+Send the money back first, then open the booking in **Trip applications → Record a
+refund**. The form records the refund; it does not send any money.
+
+- **Amount** — never more than has been paid and not yet given back.
+- **How it was sent back** — for mobile money, bank transfer and card, the **transaction
+  reference of the money you sent** (not the traveller's original payment). For cash or
+  anything else, a **written note**: who handed it over, where, and how the traveller
+  acknowledged it.
+- **Reason** — always. If the refund closes the booking, the traveller sees it.
+- **What happens to the booking** — keep it open, or close it and give its seats back. A
+  booking that is already declined, cancelled or completed keeps its status, and no seats
+  move.
+
+One transaction reference can be used for one refund only. If a colleague recorded a
+refund on the same booking while your form was open, yours is **not** saved: the form shows
+the booking as it is now, so you can see whether yours is still needed.
+
+A recorded refund is **waiting for a second check**. Someone else verifies it in Finance
+once they have seen that the money left. Until then the traveller sees "Refund recorded,
+being checked", not "Refunded".
 
 ## 36. Official communities and study groups
 

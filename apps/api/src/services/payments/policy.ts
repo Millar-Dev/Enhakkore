@@ -1,3 +1,4 @@
+import { currencyDef } from '@enhakkore/shared';
 import { env } from '../../env';
 import { ApiError } from '../../lib/http';
 import type { ChargeResult, PaymentGateway } from './types';
@@ -25,6 +26,24 @@ export const MAX_CONTRIBUTION = 10_000_000;
  * booking or registration it is recorded against.
  */
 export const MAX_MANUAL_PAYMENT = 1_000_000_000;
+
+/**
+ * An amount sent in minor units must say its currency, and it must be the
+ * booking's own: amounts are never converted.
+ *
+ * App versions and open pages from before this rule sent the number exactly as
+ * typed, with no currency. In shillings that is the right amount, so it is still
+ * accepted. In a currency with cents "250" would be recorded as 2.50, so it is
+ * refused, before anything is saved, with a message those versions show as it is.
+ */
+export function assertAmountCurrency(sent: string | undefined, currency: string) {
+  if (sent && sent.toUpperCase() !== currency.toUpperCase()) {
+    throw ApiError.unprocessable(`This booking is in ${currency}. Enter the amount in ${currency}. Nothing has been saved.`, 'currency_mismatch');
+  }
+  if (!sent && currencyDef(currency).decimals > 0) {
+    throw ApiError.unprocessable(`This version cannot send ${currency} amounts correctly. Nothing has been saved. Please update the app, or refresh the page, and try again.`, 'currency_required');
+  }
+}
 
 /**
  * Impact project statuses that take contributions (checkout add-ons and

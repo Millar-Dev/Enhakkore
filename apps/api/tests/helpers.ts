@@ -139,3 +139,9 @@ export async function waitFor<T>(check: () => T | undefined, timeoutMs = 3000): 
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
 }
+
+/** What the refund form sends for a cash refund that leaves the booking open, with the booking as it is now. `amount` in major units. */
+export async function refundForm(bookingId: string, over: Record<string, unknown> = {}) {
+  const booking = await prisma.booking.findUniqueOrThrow({ where: { id: bookingId } });
+  return { currency: booking.currency, method: 'CASH', note: 'Handed over at the office, signed for by the traveller', reason: 'Asked for in the test', cancel: false, version: booking.updatedAt.toISOString(), ...over };
+}

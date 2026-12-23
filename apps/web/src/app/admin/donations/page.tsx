@@ -2,13 +2,14 @@
 
 import { askConfirm } from '@/components/ui/AskSheet';
 import { useState } from 'react';
-import { DONATION_STATUSES, SUPPORTED_CURRENCIES, formatMoney } from '@enhakkore/shared';
+import { DONATION_STATUSES, SUPPORTED_CURRENCIES, formatMoney, moneyInputHelp, parseMoneyInput, toMajor } from '@enhakkore/shared';
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
 import { can } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
 import { downloadCsv } from '@/lib/download';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -22,6 +23,8 @@ export default function DonationsPage() {
   const { data, reload } = useApi<{ items: any[]; totals: any[] }>(`/cc/finance/donations?pageSize=200${current ? `&status=${current}` : ''}`);
   const projects = useApi<{ items: any[] }>('/cc/r/impact?pageSize=100');
   const [adding, setAdding] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [currency, setCurrency] = useState<string>(SUPPORTED_CURRENCIES[0]);
   const [error, setError] = useState<string | null>(null);
   const verified = (data?.totals ?? []).filter((row) => row.status === 'SUCCEEDED');
 
@@ -49,10 +52,12 @@ export default function DonationsPage() {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
               setError(null);
+              const typed = parseMoneyInput(amount, currency);
+              if (!typed.ok) return setError(moneyInputHelp(typed.problem, currency));
               try {
                 await api.post('/cc/finance/donations', {
-                  amount: Number(form.get('amount')),
-                  currency: String(form.get('currency')),
+                  amount: toMajor(typed.minor, currency),
+                  currency,
                   projectId: String(form.get('projectId') ?? '') || null,
                   donorName: String(form.get('donorName') ?? '') || null,
                   donorPhone: String(form.get('donorPhone') ?? '') || null,
@@ -65,14 +70,15 @@ export default function DonationsPage() {
                   notes: String(form.get('notes') ?? '') || null,
                 });
                 setAdding(false);
+                setAmount('');
                 await reload();
               } catch (caught) {
                 setError(caught instanceof ApiError ? Object.values(caught.fields)[0] ?? caught.message : 'Could not save.');
               }
             }}
           >
-            <label className="grid gap-1 text-xs font-semibold">Amount<input name="amount" type="number" step="any" min="0" required className="field" /></label>
-            <label className="grid gap-1 text-xs font-semibold">Currency<Select name="currency" className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</Select></label>
+            <MoneyInput label="Amount" value={amount} onChange={setAmount} currency={currency} required testId="donation-amount" />
+            <label className="grid content-start gap-1 text-xs font-semibold">Currency<Select value={currency} onChange={(event) => setCurrency(event.target.value)} className="field">{SUPPORTED_CURRENCIES.map((code) => <option key={code}>{code}</option>)}</Select></label>
             <label className="grid gap-1 text-xs font-semibold">Project<Select name="projectId" className="field"><option value="">General outreach</option>{(projects.data?.items ?? []).map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</Select></label>
             <label className="grid gap-1 text-xs font-semibold">Method<Select name="method" className="field"><option value="BANK_TRANSFER">Bank transfer</option><option value="MOBILE_MONEY">Mobile money</option><option value="CASH">Cash</option><option value="OTHER">Other</option></Select></label>
             <label className="grid gap-1 text-xs font-semibold">Donor name<input name="donorName" className="field" /></label>

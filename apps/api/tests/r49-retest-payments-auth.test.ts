@@ -4,7 +4,7 @@ import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { toMajor } from '@enhakkore/shared';
-import { ACCOUNTS, DEMO_PASSWORD, type Api, prisma, startApi, waitFor, invitationLinkFor } from './helpers';
+import { ACCOUNTS, DEMO_PASSWORD, type Api, prisma, startApi, waitFor, invitationLinkFor, refundForm } from './helpers';
 import { testOutbox } from '../src/services/email';
 import { totpCode } from '../src/lib/totp';
 import { setSimulatedPaymentsOverride } from '../src/services/payments/policy';
@@ -392,7 +392,8 @@ describe('R2 M-12/L-9: receipts, manual payments and refunds', () => {
     const booking = await apply(m.token, dep.id);
     const total = toMajor(booking.totalAmount, booking.currency);
     assert.equal((await asOwner('POST', `/cc/applications/${booking.id}/payments`, { amount: total, method: 'CASH' })).status, 200);
-    const results = await Promise.all([0, 1, 2].map(() => asOwner('POST', `/cc/applications/${booking.id}/refund`, { amount: total, cancel: false })));
+    const form = await refundForm(booking.id, { amount: total });
+    const results = await Promise.all([0, 1, 2].map(() => asOwner('POST', `/cc/applications/${booking.id}/refund`, form)));
     const after = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id } });
     const refunds = await prisma.financeTransaction.count({ where: { bookingId: booking.id, type: 'REFUND' } });
     assert.ok(after.amountPaid >= 0 && refunds === 1, `statuses ${results.map((r) => r.status).join(',')}; amountPaid ${after.amountPaid}; refund lines ${refunds}`);

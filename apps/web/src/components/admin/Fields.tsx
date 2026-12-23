@@ -2,10 +2,11 @@
 
 import { askConfirm } from '@/components/ui/AskSheet';
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { currencyDef, type FieldDef } from '@enhakkore/shared';
+import type { FieldDef } from '@enhakkore/shared';
 import { RESOURCES } from '@enhakkore/shared';
 import { SmartImage } from '@/components/public/SmartImage';
 import { cx } from '@/components/ui';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Picker } from './Picker';
 import { api } from '@/lib/api';
 import { MediaPicker } from './MediaPicker';
@@ -108,13 +109,8 @@ function FieldInput({ field, value, onChange, siblings, parent, errors, path }: 
     case 'money': {
       const key = field.currencyField ?? 'currency';
       const currency = (key.startsWith('../') ? parent?.[key.slice(3)] : siblings[key]) || 'TZS';
-      const def = currencyDef(currency);
-      return (
-        <div className="flex items-center gap-2">
-          <span className="rounded-lg bg-sand px-3 py-2.5 text-sm font-bold text-ink-muted">{currency}</span>
-          <input className="field" type="number" inputMode="decimal" min={0} step={def.decimals ? 0.01 : 1} value={value ?? ''} placeholder={field.placeholder ?? '0'} onChange={(event) => onChange(event.target.value === '' ? '' : Number(event.target.value))} />
-        </div>
-      );
+      // Sent as typed: the server reads it by the same rule and refuses what is not clear.
+      return <MoneyInput value={String(value ?? '')} onChange={onChange} currency={currency} placeholder={field.placeholder ?? '0'} zeroOk />;
     }
     case 'boolean':
       return (

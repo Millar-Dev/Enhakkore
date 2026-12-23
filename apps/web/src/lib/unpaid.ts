@@ -9,10 +9,10 @@ export const UNPAID_REASON_MIN = 10;
  * into the audit log and to the finance team. Returns the reason, or null if
  * the person backed out.
  */
-export async function askUnpaidReason(what: string): Promise<string | null> {
+export async function askUnpaidReason(what: string, state = 'has not been paid'): Promise<string | null> {
   let initial = '';
   for (;;) {
-    const answer = await askText(`${what} has not been paid. Why are you confirming it without payment? This is recorded in the audit log and sent to finance.`, initial);
+    const answer = await askText(`${what} ${state}. Why are you confirming it now? This is recorded in the audit log and sent to finance.`, initial);
     if (answer === null) return null;
     const reason = answer.trim();
     if (reason.length >= UNPAID_REASON_MIN) return reason;

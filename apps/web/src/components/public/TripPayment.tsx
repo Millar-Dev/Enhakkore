@@ -1,13 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { formatMoney } from '@enhakkore/shared';
+import { formatMoney, moneyInputHelp, moneyInputValue, parseMoneyInput } from '@enhakkore/shared';
 import { CopyButton } from '@/components/public/Actions';
 import { ApiError, api } from '@/lib/api';
 import { uploadFile } from '@/lib/upload';
+import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Select } from '@/components/ui/Select';
 
-interface Summary { total: number; deposit: number | null; balanceAfterDeposit: number | null; paid: number; outstanding: number; depositOutstanding: number | null; currency: string }
+/** Amounts in minor units of `currency`, the currency of this booking. */
+interface Summary { total: number; deposit: number | null; balanceAfterDeposit: number | null; paid: number; outstanding: number; depositOutstanding: number | null; fullPaymentRequired?: boolean; currency: string }
 interface PaymentData {
   reference: string;
   status: string;
@@ -33,6 +35,9 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
   const [data, setData] = useState<PaymentData | null>(null);
   const [method, setMethod] = useState<'mobile' | 'receipt'>('receipt');
   const [currency, setCurrency] = useState('');
+  /** What the traveller typed; null while the suggested amount still stands. */
+  const [typedAmount, setTypedAmount] = useState<string | null>(null);
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [file, setFile] = useState<{ assetId: string; format: string; name: string } | null>(null);
@@ -51,6 +56,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
   const { summary } = data;
   const closed = !['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'].includes(data.status);
   const suggested = summary.depositOutstanding && summary.depositOutstanding > 0 ? summary.depositOutstanding : summary.outstanding;
+  const amount = typedAmount ?? moneyInputValue(suggested, summary.currency);
   const pending = data.receipts.some((receipt) => receipt.status === 'SUBMITTED' || receipt.status === 'UNDER_VERIFICATION');
 
   return (
@@ -72,6 +78,8 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
         <div className="flex justify-between gap-3"><dt className="font-semibold text-ink">Remaining balance</dt><dd className="font-bold text-acacia-700">{money(summary.outstanding, summary.currency)}</dd></div>
       </dl>
       {summary.deposit !== null && <p className="mt-2 text-xs text-ink-muted">The deposit is deducted from the trip price — it is not an extra charge. Your place is confirmed once the deposit is verified.</p>}
+
+      {summary.fullPaymentRequired && !closed && data.status !== 'CONFIRMED' && <p className="mt-2 text-sm text-ink-soft" data-testid="full-payment-note">The deposit for this trip is set in a different currency from your price, so the full price is due before your place is confirmed.</p>}
 
       {!closed && summary.outstanding > 0 && (
         <div className="mt-5 grid gap-4">
@@ -102,11 +110,14 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
                 event.preventDefault();
                 if (busy || uploading) return;
                 const form = new FormData(event.currentTarget);
+                const paid = parseMoneyInput(amount, summary.currency);
+                if (!paid.ok) return setAmountError(moneyInputHelp(paid.problem, summary.currency));
                 setBusy(true);
                 setMessage(null);
                 try {
                   await api.post(`/community/applications/${reference}/receipts`, {
-                    amount: Number(form.get('amount')),
+                    amount: paid.minor,
+                    currency: summary.currency,
                     methodName: String(form.get('methodName')),
                     payerPhone: String(form.get('payerPhone') ?? ''),
                     transactionRef: String(form.get('transactionRef') ?? ''),
@@ -116,6 +127,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
                   });
                   setMessage({ tone: 'ok', text: 'Receipt submitted. The team will check that the money arrived — your place is confirmed only after they approve it. You will get a notification.' });
                   setFile(null);
+                  setTypedAmount(null);
                   (event.target as HTMLFormElement).reset();
                   await load();
                   onChanged?.();
@@ -142,8 +154,8 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
                 </div>
               )}
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-sm font-semibold text-ink-soft">Amount paid ({summary.currency})<input name="amount" type="number" min={1} required defaultValue={suggested} className="field" /></label>
-                <label className="grid gap-1 text-sm font-semibold text-ink-soft">
+                <label className="grid content-start gap-1 text-sm font-semibold text-ink-soft">Amount paid ({summary.currency})<MoneyInput value={amount} onChange={(text) => { setAmountError(null); setTypedAmount(text); }} currency={summary.currency} error={amountError} required testId="receipt-amount" /></label>
+                <label className="grid content-start gap-1 text-sm font-semibold text-ink-soft">
                   Paid with
                   <Select name="methodName" required className="field" defaultValue={data.methods[0]?.name ?? ''}>
                     {data.methods.map((item) => <option key={item.name}>{item.name}</option>)}

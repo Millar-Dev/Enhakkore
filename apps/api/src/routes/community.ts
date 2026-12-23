@@ -14,7 +14,7 @@ import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, r
 import { textContains } from '../lib/search';
 import { can, requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
-import { paymentSummary } from './tripPayments';
+import { paymentSummary, refundsBeingChecked } from './tripPayments';
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
@@ -332,7 +332,8 @@ communityRouter.get(
       include: { trip: { select: { title: true, slug: true, heroImage: true } }, departure: { select: { startDate: true, endDate: true } } },
       orderBy: { createdAt: 'desc' },
     });
-    res.json(rows.map((row) => ({ reference: row.reference, status: row.status, paymentStatus: row.paymentStatus, travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
+    const checking = await refundsBeingChecked(rows);
+    res.json(rows.map((row) => ({ reference: row.reference, status: row.status, refundPending: checking.has(row.id), paymentStatus: row.paymentStatus, travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
   }),
 );
 
@@ -343,7 +344,7 @@ communityRouter.get(
     const booking = await prisma.booking.findFirst({
       where: { reference: req.params.reference, userId: req.auth!.id, channel: 'APPLICATION' },
       include: {
-        trip: { select: { title: true, slug: true, heroImage: true, paymentInstructions: true, paymentOptions: true, cancellationPolicy: true, depositAmount: true } },
+        trip: { select: { title: true, slug: true, heroImage: true, paymentInstructions: true, paymentOptions: true, cancellationPolicy: true, depositAmount: true, currency: true } },
         departure: { include: { conversation: { select: { id: true } } } },
         travellerList: { select: { fullName: true, phone: true, email: true } },
         payments: { where: { status: 'SUCCEEDED' }, select: { amount: true, currency: true, method: true, settledAt: true, providerRef: true } },
@@ -354,8 +355,9 @@ communityRouter.get(
     res.json({
       reference: booking.reference,
       status: booking.status,
+      refundPending: (await refundsBeingChecked([booking])).has(booking.id),
       paymentStatus: booking.paymentStatus,
-      paymentSummary: paymentSummary(booking, booking.trip.depositAmount),
+      paymentSummary: paymentSummary(booking, booking.trip),
       travellers: booking.travellerList,
       priceTier: booking.priceTier,
       totalAmount: booking.totalAmount,

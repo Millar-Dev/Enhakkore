@@ -26,9 +26,14 @@ describe('prices', () => {
     expect(unitPrice(trip, dep('a'), 'International visitor')).toEqual({ amount: 350, currency: 'USD' });
   });
   it('splits the deposit out of the total, never on top', () => {
-    expect(totals(500000, 2, null)).toEqual({ total: 1000000, deposit: null, balance: null });
-    expect(totals(500000, 2, 100000)).toEqual({ total: 1000000, deposit: 200000, balance: 800000 });
-    expect(totals(50000, 1, 100000)).toEqual({ total: 50000, deposit: 50000, balance: 0 });
+    const tzs = (amount: number) => ({ amount, currency: 'TZS' });
+    expect(totals(tzs(500000), 2, { depositAmount: null, currency: 'TZS' })).toEqual({ total: 1000000, deposit: null, balance: null, fullPayment: false });
+    expect(totals(tzs(500000), 2, { depositAmount: 100000, currency: 'TZS' })).toEqual({ total: 1000000, deposit: 200000, balance: 800000, fullPayment: false });
+    expect(totals(tzs(50000), 1, { depositAmount: 100000, currency: 'TZS' })).toEqual({ total: 50000, deposit: 50000, balance: 0, fullPayment: false });
+  });
+  it('never applies a deposit set in another currency: the full price is due', () => {
+    expect(totals({ amount: 25000, currency: 'USD' }, 2, { depositAmount: 50000, currency: 'TZS' })).toEqual({ total: 50000, deposit: null, balance: null, fullPayment: true });
+    expect(totals({ amount: 25000, currency: 'USD' }, 2, { depositAmount: 5000, currency: 'USD' })).toEqual({ total: 50000, deposit: 10000, balance: 40000, fullPayment: false });
   });
 });
 

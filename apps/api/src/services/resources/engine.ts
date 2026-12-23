@@ -3,6 +3,8 @@ import {
   SUPPORTED_CURRENCIES,
   isValidTimeZone,
   localToUtc,
+  moneyInputHelp,
+  parseMoneyInput,
   slugify,
   storedFields,
   toMajor,
@@ -184,10 +186,19 @@ function coerceField(field: FieldDef, raw: unknown, env: CoerceEnv): unknown {
       return value;
     }
     case 'money': {
-      const value = typeof raw === 'number' ? raw : Number(String(raw).replace(/,/g, ''));
-      if (!Number.isFinite(value) || value < 0) return fail(`${field.label} must be a positive amount.`);
-      if (value > 1e12) return fail(`${field.label} is too large.`);
-      return toMinor(value, currencyFor(field, env));
+      const currency = currencyFor(field, env);
+      if (typeof raw !== 'number') {
+        // Text is read by the same rule as every other amount box: never guessed.
+        const typed = parseMoneyInput(String(raw), currency);
+        if (typed.ok) return typed.minor;
+        return typed.problem === 'zero' ? 0 : fail(`${field.label}: ${moneyInputHelp(typed.problem, currency)}`);
+      }
+      if (!Number.isFinite(raw) || raw < 0) return fail(`${field.label} must be a positive amount.`);
+      if (raw > 1e12) return fail(`${field.label} is too large.`);
+      const minor = toMinor(raw, currency);
+      // 10.005 dollars or 5000.5 shillings is a typing mistake, not an amount to round.
+      if (Math.abs(toMajor(minor, currency) - raw) > 1e-6) return fail(`${field.label}: ${moneyInputHelp('decimals', currency)}`);
+      return minor;
     }
     case 'boolean':
       return raw === true || raw === 'true' || raw === 1 || raw === '1' || raw === 'on';
