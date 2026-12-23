@@ -96,9 +96,9 @@ export const audits = (entityId: string) => prisma.auditLog.findMany({ where: { 
 export const notices = (userId: string) => prisma.notification.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
 export const codes = (answers: { status: number }[]) => answers.map((answer) => answer.status).sort();
 
-/** Every debt in the database adds up: the row equals its history and the books, and no more than is held is promised. */
+/** Every trip debt in the database adds up (ticketDesk.ts checks the ticket ones): the row equals its history and the books, and no more than is held is promised. */
 export async function assertBooksAgree() {
-  const rows = await prisma.refundDue.findMany({ include: { entries: true, booking: true } });
+  const rows = await prisma.refundDue.findMany({ where: { bookingId: { not: null } }, include: { entries: true, booking: true } });
   for (const row of rows) {
     const sum = (pick: (entry: (typeof row.entries)[number]) => boolean) => row.entries.filter(pick).reduce((total, entry) => total + entry.amount, 0);
     const added = sum((entry) => entry.kind === 'ADDED');

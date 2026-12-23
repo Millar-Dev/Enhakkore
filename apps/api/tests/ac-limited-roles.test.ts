@@ -38,7 +38,8 @@ const OPEN_READS = ['/cc/me', '/cc/overview', '/cc/settings', '/cc/enquiries', '
 for (const [name, permissions] of [['every section', EVERY_SECTION], ['“everything”', ['*']]] as const) {
   test(`a limited role holding ${name} opens nothing that belongs to others, at any address of the control centre`, async () => {
     // The limit on writes per minute is per person: a few people with the same role share the addresses.
-    const people = await Promise.all([1, 2, 3, 4].map((n) => d.withRole(`limited${n}`, [...permissions], 'OWN')));
+    const people: Staff[] = [];
+    for (const n of [1, 2, 3, 4]) people.push(await d.withRole(`limited${n}`, [...permissions], 'OWN'));
     const addresses = everyAddress();
     assert.ok(addresses.length > 300, `only ${addresses.length} addresses found`);
     const before = await Promise.all([eventNow(theirs.event.id), placeNow(theirs.place.id), prisma.enquiry.findUniqueOrThrow({ where: { id: theirs.enquiry.id } }), prisma.eventRegistration.findUniqueOrThrow({ where: { id: theirs.ticket.id } })]);
@@ -248,7 +249,7 @@ test('the form sent whole, with those fields unchanged, saves the rest', async (
 test('a new event or a copy made by a partner carries none of them and never claims to be Enhakkore’s', async () => {
   const maker = await d.withRole('maker', [...PARTNER, 'events.create', 'events.publish', 'experiences.create'], 'OWN');
   const own = await d.business(maker, 'Maker');
-  const [category, country] = await Promise.all([prisma.category.findFirstOrThrow({ where: { kind: 'EVENT', parentId: null } }), prisma.country.findFirstOrThrow({ where: { code: 'TZ' } })]);
+  const [category, country] = await Promise.all([prisma.category.findFirstOrThrow({ where: { kind: 'EVENT', parentId: null, status: 'PUBLISHED' } }), prisma.country.findFirstOrThrow({ where: { code: 'TZ' } })]);
   await prisma.event.update({ where: { id: own.event.id }, data: { categoryId: category.id, countryId: country.id, host: 'ENHAKKORE', externalUrl: 'https://tickets.sample.test/old' } });
   const copy = await d.call('POST', `/cc/r/events/${own.event.id}/duplicate`, maker, {});
   assert.equal(copy.status, 201, text(copy.body));
