@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { ENQUIRY_STATUS_LABELS, formatInZone } from '@enhakkore/shared';
+import { ENQUIRY_STATUS_LABELS, formatInZone, type HolderTicket } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
+import { TicketLines } from '@/components/public/TicketNote';
 import { api } from '@/lib/api';
 
 interface Item {
@@ -13,6 +14,7 @@ interface Item {
   startsAt: string | null;
   status: string;
   reference?: string;
+  ticket?: HolderTicket | null;
 }
 
 interface Data {
@@ -36,6 +38,7 @@ function List({ items, empty }: { items: Item[]; empty: React.ReactNode }) {
               <span className="block text-[0.6875rem] font-bold uppercase tracking-wider text-clay-600">{item.kind}</span>
               <span className="font-semibold text-ink">{item.title}</span>
               {item.startsAt && <span className="block text-xs text-ink-muted">{formatInZone(item.startsAt, 'Africa/Dar_es_Salaam', 'datetime')}</span>}
+              {item.ticket && <span className="mt-1 block"><TicketLines ticket={item.ticket} /></span>}
             </span>
             <span className="rounded-full bg-sand px-2.5 py-1 text-xs font-bold text-ink-muted">{item.status.replace(/_/g, ' ').toLowerCase()}</span>
           </Link>

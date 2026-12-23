@@ -56,7 +56,7 @@ export default function PaymentsPage() {
           {(data.returns ?? []).map((item) => (
             <Row key={item.bookingReference} image={item.image} title={item.title} kind={moneyBackLines(item).join(' ')} href={item.href}
               badge={moneyBackOpen(item) ? (item.owed > 0 ? 'Refund due' : 'Being checked') : item.returned > 0 ? 'Returned' : 'Closed'} tone={moneyBackOpen(item) ? 'bg-[#d4b07a] text-[#07090f]' : 'bg-[#217a4d] text-white'}
-              right={formatMoney({ amount: moneyBackOpen(item) ? item.owed + item.checking : item.returned, currency: item.currency })} sub={[`Booking ${item.bookingReference}`]} />
+              right={formatMoney({ amount: moneyBackOpen(item) ? item.owed + item.checking : item.returned, currency: item.currency })} sub={[`${item.href.startsWith('/events/') ? 'Ticket' : 'Booking'} ${item.bookingReference}`]} />
           ))}
         </ul>
       ) : data.paid.length === 0 ? <EmptyNote text="No payment records yet." /> : (

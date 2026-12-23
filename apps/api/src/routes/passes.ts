@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import {
   QR_PREFIX,
+  admitPass,
   canScan,
   effectiveStatus,
   hashToken,
@@ -173,20 +174,11 @@ async function verifyOne(scannerId: string, listingType: ListingType, listingId:
 
   let current = pass;
   if (result === 'VALID' && checkIn) {
-    const updated = await prisma.pass.updateMany({ where: { id: pass.id, status: 'VALID' }, data: { status: 'CHECKED_IN', checkedInAt: scannedAt ?? new Date(), checkedInById: scannerId } });
-    if (updated.count === 0) result = 'ALREADY_CHECKED_IN';
+    result = await admitPass(pass, scannerId, scannedAt);
     current = (await prisma.pass.findUnique({ where: { id: pass.id } }))!;
-    if (updated.count) await markAttendance(current);
   }
   await log(result, pass.id);
   return { result, pass: scannerView(current, username) };
-}
-
-/** Keeps the existing attendance records in step with a check-in. */
-async function markAttendance(pass: PassRow) {
-  if (pass.subjectType === 'SESSION_REGISTRATION') await prisma.sessionRegistration.updateMany({ where: { id: pass.subjectId }, data: { attended: true } });
-  if (pass.subjectType === 'EVENT_REGISTRATION')
-    await prisma.eventRegistration.updateMany({ where: { id: pass.subjectId, checkedInAt: null }, data: { checkedInAt: pass.checkedInAt ?? new Date(), checkedInCount: { increment: 1 } } });
 }
 
 /** Manual check-in after staff confirm identity (for REVIEW results or manual-only listings). */
@@ -198,12 +190,8 @@ passesRouter.post(
     await assertScanner(req, pass.listingType as ListingType, pass.listingId);
     const status = effectiveStatus(pass);
     let result = status === 'VALID' ? 'VALID' : status === 'CHECKED_IN' ? 'ALREADY_CHECKED_IN' : status;
-    if (status === 'VALID') {
-      const updated = await prisma.pass.updateMany({ where: { id: pass.id, status: 'VALID' }, data: { status: 'CHECKED_IN', checkedInAt: new Date(), checkedInById: req.auth!.id } });
-      if (!updated.count) result = 'ALREADY_CHECKED_IN';
-    }
+    if (status === 'VALID') result = await admitPass(pass, req.auth!.id);
     const current = (await prisma.pass.findUnique({ where: { id: pass.id } }))!;
-    if (result === 'VALID') await markAttendance(current);
     await prisma.passScan.create({ data: { passId: pass.id, attempted: `MANUAL:${pass.reference}`, result, scannedById: req.auth!.id } });
     res.json({ result, pass: scannerView(current) });
   }),

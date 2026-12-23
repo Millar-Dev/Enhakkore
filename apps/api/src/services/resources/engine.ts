@@ -57,6 +57,10 @@ export interface ResourceHooks {
   slugScope?: string[];
   /** Adjust the data about to be written. */
   beforeSave?(ctx: SaveContext, data: Row): Promise<void>;
+  /** Throw to refuse a move to another status, wherever it is asked for: the form, the status button or a bulk action. */
+  beforeStatus?(record: Row, to: string): Promise<void>;
+  /** What must still be true of the row when a status is written, so that a decision made meanwhile is not undone. */
+  unchangedSince?(record: Row): Row;
   /** Write related rows (departures, tickets…) after the main row is saved. */
   afterSave?(ctx: SaveContext, record: Row): Promise<void>;
   /** Add virtual fields to the admin's form values. */

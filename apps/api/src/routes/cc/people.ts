@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { PERMISSION_ACTIONS, PERMISSION_MODULES, SPECIAL_PERMISSIONS } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { parseList } from '../../lib/json';
+import { registrationsSeenBy } from '../../services/partnerScope';
+import { figuresOf } from '../../services/ticketMoney';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
@@ -126,13 +128,13 @@ peopleRouter.get(
       prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }),
     ]);
     const registrations = await prisma.eventRegistration.findMany({
-      where: { OR: [{ userId: user.id }, { email: user.email }] },
-      select: { id: true, reference: true, status: true, quantity: true, amountDue: true, amountPaid: true, currency: true, event: { select: { title: true, startsAt: true } } },
+      where: { AND: [{ OR: [{ userId: user.id }, { email: user.email }] }, registrationsSeenBy(req)] },
+      select: { id: true, reference: true, status: true, quantity: true, validQuantity: true, amountDue: true, currentValue: true, amountPaid: true, currency: true, refundDue: true, event: { select: { title: true, startsAt: true } } },
       orderBy: { createdAt: 'desc' },
     });
     await audit(req, { action: 'view', entityType: 'members', entityId: user.id, summary: `Opened the record of ${user.name}`, sensitive: true });
     const shown = await shownStatuses(bookings);
-    res.json({ user: { ...user, interests: parseList(user.interests) }, bookings: bookings.map((row) => ({ ...row, status: shown.get(row.id)! })), registrations, activityRequests, enquiries, sessions, reports });
+    res.json({ user: { ...user, interests: parseList(user.interests) }, bookings: bookings.map((row) => ({ ...row, status: shown.get(row.id)! })), registrations: registrations.map(({ refundDue, ...row }) => ({ ...row, figures: figuresOf({ ...row, refundDue }) })), activityRequests, enquiries, sessions, reports });
   }),
 );
 

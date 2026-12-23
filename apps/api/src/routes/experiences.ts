@@ -20,6 +20,7 @@ import { ApiError, route } from '../lib/http';
 import { eatDayEnd, eatDayStart, isPlainDay } from '../lib/eatDay';
 import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
+import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
@@ -918,10 +919,17 @@ experiencesMember.get(
       prisma.activity.findMany({ where: { organiserUserId: userId }, orderBy: { createdAt: 'desc' } }),
       prisma.savedItem.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, take: 50 }),
     ]);
+    const tickets = await holderTickets(userId);
+    const holderTicket = (id: string) => {
+      const found = tickets.get(id);
+      if (!found) return null;
+      const { eventId: _e, createdAt: _c, ...ticket } = found;
+      return ticket;
+    };
     const registrations = [
       ...activityRequests.map((row) => ({ kind: 'Activity', title: row.activity.title, href: `/activities/${row.activity.slug}`, startsAt: row.activity.startsAt, status: row.status })),
       ...sessions.map((row) => ({ kind: 'Session', title: row.session.activity.title, href: `/activities/${row.session.activity.slug}`, startsAt: row.session.startsAt, status: row.session.status === 'CANCELLED' ? 'CANCELLED' : 'REGISTERED' })),
-      ...eventRegs.map((row) => ({ kind: 'Event', title: row.event.title, href: `/events/${row.event.slug}`, startsAt: row.event.startsAt, status: row.status, reference: row.reference })),
+      ...eventRegs.map((row) => ({ kind: 'Event', title: row.event.title, href: `/events/${row.event.slug}`, startsAt: row.event.startsAt, status: row.status, reference: row.reference, ticket: holderTicket(row.id) })),
       ...entries.map((row) => ({ kind: 'Gaming', title: row.tournament.title, href: `/experiences/gaming/${row.tournament.slug}`, startsAt: row.tournament.startsAt, status: row.status, reference: row.reference })),
       ...teams.map((row) => ({ kind: 'Gaming', title: row.entry.tournament.title, href: `/experiences/gaming/${row.entry.tournament.slug}`, startsAt: row.entry.tournament.startsAt, status: row.entry.status })),
     ];

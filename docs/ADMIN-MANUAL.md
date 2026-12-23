@@ -161,7 +161,8 @@ registration list and an **attended** tick. Change or cancel a session there —
 everyone registered is told. Then **Publish** the activity.
 
 Ticketed events: **Experiences → Ticketed events**; registrations and door
-check-in under **Today → Event registrations**.
+check-in under **Today → Event registrations** (see *Event tickets* and *Cancelling a
+whole event* below for money).
 
 ## 14. Gaming tournaments
 
@@ -483,11 +484,11 @@ A refund recorded before proof was required can still be verified or cancelled a
 and the audit trail says that no proof was on file. Changing anything else on it, such as
 its amount or date, needs the proof first.
 
-### Money to return (trip bookings)
+### Money to return (trips and tickets)
 
-When a trip booking that has been paid closes for any reason, the money held on it is
+When a trip booking or an event ticket that has been paid closes for any reason, the money held on it is
 listed at once in **Finance → Money to return**. So is money that arrives after a booking
-closed, and anything above the price. A line leaves the list only when the whole amount
+closed, and anything above the price. Switch between trips and tickets at the top. A line leaves the list only when the whole amount
 has been given back **and** checked, or when two people have agreed to keep the rest.
 
 - **To send** — still to go back. **Waiting for check** — recorded as sent, waiting for
@@ -502,6 +503,49 @@ has been given back **and** checked, or when two people have agreed to keep the 
   permission approves it. The person who asked can never approve it.
 - **Money is owed back** (on the booking) — for a booking that closed before this list existed. The amount is
   never more than what is still held on that booking.
+- **Account deleted** — the person deleted their account; the money is still owed to
+  them. The list shows the reference and the amount only. **Show contact** needs a reason
+  and is written to the audit trail (who looked, when and why, not the number). It closes
+  when the debt is finished.
+
+### Event tickets: cancelling, reopening, prices
+
+Open a ticket in **Today → Event registrations**. The sheet shows what was paid at first
+(this never changes), what the valid tickets are worth now, what was received, returned,
+is being checked, kept, still owed and still to pay, with the whole history below.
+
+- **Cancel this ticket** — closes the whole purchase. What was paid is owed back at once.
+- **Cancel some tickets** — choose how many. You see the new value and what is owed back
+  before you confirm. Not possible after a pass of that purchase was scanned.
+- **Open this ticket again** — only after the ticket holder agreed. Write how and when
+  they agreed, and confirm how much of the money owed to them pays for the ticket. Money
+  already sent back is never used again. Pass codes are new.
+- **Reduce the price** — needs a reason, and only on a ticket paid in full. It must be
+  done before money goes back when all tickets stay valid.
+- **Record money sent back** (Finance) — the same form and second check as for trips.
+
+Nobody can do any of this on their own ticket. Partner accounts see and check in the
+people registered for their own events only; they never see or move ticket money.
+
+### Cancelling a whole event
+
+Open the event and choose **Cancel this event**. You see every ticket, what is owed back
+and who needs attention, and type the number of tickets to confirm. All money received is
+owed back: nothing is kept, also not what was kept earlier. Everyone gets one message.
+If it is interrupted, the page says **Not finished**: press **Finish cancelling**. The
+report stays on the event page until all the money is returned and checked. A cancelled
+event cannot be published again: duplicate it instead. An upcoming event with tickets
+cannot be archived or unpublished; cancel it here.
+
+### To review
+
+**Finance → To review** lists older records whose money cannot be explained: money held on
+a closed booking or ticket with no debt, paid tickets on a cancelled or hidden event,
+deleted accounts with something paid and still valid, and refunds without proof. Nothing
+in the list is decided by the system. Choose **Money is owed**, **Already returned
+earlier** (with the evidence), **Nothing is owed** (with the reason) or **Need more
+information**. "Already returned" and "Nothing is owed" count only after a different
+person agrees.
 
 A closed booking reads **Refunded** only when nothing is waiting to be sent or checked.
 

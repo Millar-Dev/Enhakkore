@@ -242,13 +242,13 @@ describe('r49 fixes 2-4: money is never counted past the balance', () => {
     const r = await register(slug, ticket.id, 1, '+255700490001', m.token);
     assert.equal(r.status, 201);
     const reg = await prisma.eventRegistration.findFirstOrThrow({ where: { reference: r.body.reference } });
-    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 5000, method: 'CASH' })).status, 200);
-    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 15001, method: 'CASH' })).status, 422);
-    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 15000, method: 'CASH' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 5000, method: 'CASH', note: 'Paid in cash at the office desk.' })).status, 200);
+    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 15001, method: 'CASH', note: 'Paid in cash at the office desk.' })).status, 422);
+    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 15000, method: 'CASH', note: 'Paid in cash at the office desk.' })).status, 200);
     const after = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: reg.id } });
     assert.equal(after.amountPaid, 20000);
     assert.equal(after.status, 'CONFIRMED');
-    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 1, method: 'CASH' })).status, 422);
+    assert.equal((await asOwner('POST', `/cc/registrations/${reg.id}/payments`, { amount: 1, method: 'CASH', note: 'Paid in cash at the office desk.' })).status, 422);
   });
 
   test('receipt approval: over MAX_MANUAL_PAYMENT or the balance is a 422 before anything is written', async () => {
@@ -295,30 +295,40 @@ describe('r49 fixes 5-6: paid tickets need an account; registration status moves
     assert.equal(f.body.status, 'CONFIRMED');
   });
 
-  test('confirming a pending registration takes nothing twice; a cancelled one re-takes its tickets if they are free', async () => {
+  test('confirming a pending registration takes nothing twice; a cancelled one is only opened again by its own action, which re-takes its tickets if they are free', async () => {
     const { ticket, slug } = await event(20000, 3);
     const a = await api.register('r49-conf-a');
     const ra = await register(slug, ticket.id, 2, '+255700490201', a.token);
     const regA = await prisma.eventRegistration.findFirstOrThrow({ where: { reference: ra.body.reference } });
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
-    // Cancel, then confirm again while the tickets are still free: re-taken.
+    // Cancel, then open again while the tickets are still free: re-taken. Setting the status is refused (repair 2, part B).
+    const reopen = async () => {
+      const now = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: regA.id } });
+      return asOwner('POST', `/cc/registrations/${regA.id}/reopen`, { reason: 'They want to come after all', agreedHow: 'PHONE', agreedOn: '2026-01-05', agreementNote: 'Said on the phone they will pay', uses: 0, version: now.updatedAt.toISOString() });
+    };
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CANCELLED' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 0);
+    const byStatus = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' });
+    assert.equal(byStatus.body.error?.code, 'reopen_required');
+    assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 0);
+    const reopened = await reopen();
+    assert.equal(reopened.status, 200, JSON.stringify(reopened.body));
+    assert.equal(reopened.body.status, 'PENDING_PAYMENT', 'unpaid, so it waits for payment again');
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 200);
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
-    // Cancel again, someone takes 2 of 3: confirming A (2) would oversell → 409.
+    // Cancel again, someone takes 2 of 3: opening A (2) again would oversell → 409.
     await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CANCELLED' });
     const b = await api.register('r49-conf-b');
     assert.equal((await register(slug, ticket.id, 2, '+255700490202', b.token)).status, 201);
-    const refused = await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' });
-    assert.equal(refused.status, 409);
+    const refused = await reopen();
+    assert.equal(refused.status, 409, JSON.stringify(refused.body));
     assert.equal((await prisma.eventRegistration.findUniqueOrThrow({ where: { id: regA.id } })).status, 'CANCELLED');
     assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticket.id } })).sold, 2);
-    // Refunded registrations are not revived; payments on a cancelled one are refused.
+    // Refunded registrations are not revived; payments on a cancelled one are refused unless confirmed as really received.
     await prisma.eventRegistration.update({ where: { id: regA.id }, data: { status: 'REFUNDED' } });
     assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/status`, { status: 'CONFIRMED', reason: 'P-3: owner confirms without payment (test)' })).status, 422);
-    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/payments`, { amount: 1000, method: 'CASH' })).status, 422);
+    assert.equal((await asOwner('POST', `/cc/registrations/${regA.id}/payments`, { amount: 1000, method: 'CASH', note: 'Paid in cash at the office desk.' })).status, 422);
   });
 });
 

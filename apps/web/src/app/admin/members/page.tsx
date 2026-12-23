@@ -91,7 +91,7 @@ export default function MembersPage() {
                 )}
                 {error && <p className="text-danger">{error}</p>}
                 <Section title="Trip bookings & applications" rows={detail.data.bookings.map((row: any) => `${row.reference} · ${row.trip.title} · ${row.status.toLowerCase()} · paid ${formatMoney({ amount: row.amountPaid, currency: row.currency })} of ${formatMoney({ amount: row.totalAmount, currency: row.currency })}`)} />
-                <Section title="Event registrations" rows={detail.data.registrations.map((row: any) => `${row.reference} · ${row.event.title} · ${row.status.toLowerCase()}`)} />
+                <Section title="Event registrations" rows={detail.data.registrations.map((row: any) => `${row.reference} · ${row.event.title} · ${row.status.replace(/_/g, ' ').toLowerCase()} · received ${formatMoney({ amount: row.figures.received, currency: row.currency })}${row.figures.toPay > 0 ? ` · ${formatMoney({ amount: row.figures.toPay, currency: row.currency })} still to pay` : ''}${row.figures.owed > 0 ? ` · ${formatMoney({ amount: row.figures.owed, currency: row.currency })} owed back` : ''}`)} />
                 <Section title="Activity requests" rows={detail.data.activityRequests.map((row: any) => `${row.activity.title} · ${row.status.toLowerCase()}`)} />
                 <Section title="Enquiries" rows={detail.data.enquiries.map((row: any) => `${row.reference} · ${row.type.toLowerCase()} · ${row.subjectTitle ?? ''} · ${row.status.toLowerCase()}`)} />
                 <Section title="Reports about this member" rows={detail.data.reports.map((row: any) => `${row.reason} · ${row.status.toLowerCase()}`)} />

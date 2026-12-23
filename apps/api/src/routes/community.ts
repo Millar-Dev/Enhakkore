@@ -450,7 +450,7 @@ communityRouter.post(
   route(async (req, res) => {
     rejectBots(req);
     const input = registerSchema.parse(req.body);
-    const event = await prisma.event.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, include: { tickets: true } });
+    const event = await prisma.event.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED', cancelledAt: null }, include: { tickets: true } });
     if (event?.isDemo) throw ApiError.conflict(DEMO_MESSAGE);
     if (!event) throw ApiError.notFound('That event is not open for registration.');
     if (event.registrationMode !== 'ENHAKKORE') throw ApiError.unprocessable('Registration for this event is handled by its organiser.');
@@ -470,7 +470,9 @@ communityRouter.post(
     const registration = await prisma.$transaction(async (tx) => {
       // Lock the event row first, so registrations for one event run one at a
       // time and the event-wide capacity check below cannot be raced.
-      await tx.event.update({ where: { id: event.id }, data: { updatedAt: new Date() } });
+      // Read again under the lock: the team may have closed or cancelled it a moment ago.
+      const still = await tx.event.updateMany({ where: { id: event.id, status: 'PUBLISHED', cancelledAt: null }, data: { updatedAt: new Date() } });
+      if (still.count === 0) throw ApiError.notFound('That event is not open for registration.');
       // Unpaid holds older than EVENT_HOLD_MINUTES give their tickets back first,
       // so they count neither against the limits nor as someone's open hold.
       await releaseExpiredHolds(event.id, tx);

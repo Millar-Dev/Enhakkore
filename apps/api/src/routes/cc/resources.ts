@@ -209,7 +209,10 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null): 
     const from = existing?.[resource.statusField] ?? null;
     const to = data[resource.statusField] ?? from;
     if (existing) {
-      if (to !== from) statusOnlyPermission(resource, req, from, to);
+      if (to !== from) {
+        statusOnlyPermission(resource, req, from, to);
+        await hooks.beforeStatus?.(existing, to);
+      }
     } else if (to && to !== resource.unpublishStatus && to !== 'DRAFT' && to !== 'PENDING_REVIEW') {
       if (!can(req, `${resource.permission}.publish`)) data[resource.statusField] = resource.unpublishStatus ?? 'DRAFT';
     }
@@ -223,7 +226,7 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null): 
   if (hooks.beforeSave) await hooks.beforeSave(ctx, data);
 
   const record = existing
-    ? await delegate(resource).update({ where: { id: existing.id }, data })
+    ? await delegate(resource).update({ where: { id: existing.id, ...hooks.unchangedSince?.(existing) }, data })
     : await delegate(resource).create({ data });
   if (hooks.afterSave) await hooks.afterSave(ctx, record);
 
@@ -315,12 +318,14 @@ resourcesRouter.post(
     const existing = await findScoped(req, resource, String(req.params.id));
     const from = existing[resource.statusField];
     statusOnlyPermission(resource, req, from, status);
+    const hooks = hooksFor(resource);
+    if (from !== status) await hooks.beforeStatus?.(existing, status);
 
     const data: Row = { [resource.statusField]: status };
     if (HAS_PUBLISHED_AT.has(resource.model) && status === resource.publishStatus && !existing.publishedAt) data.publishedAt = new Date();
     if (note && resource.fields.some((field) => field.name === 'reviewNotes')) data.reviewNotes = note;
 
-    const record = await delegate(resource).update({ where: { id: existing.id }, data });
+    const record = await delegate(resource).update({ where: { id: existing.id, ...hooks.unchangedSince?.(existing) }, data });
     await audit(req, {
       action: 'status',
       entityType: resource.key,
@@ -432,7 +437,8 @@ resourcesRouter.post(
         } else {
           const data: Row = { [resource.statusField!]: status };
           if (HAS_PUBLISHED_AT.has(resource.model) && status === resource.publishStatus && !row.publishedAt) data.publishedAt = new Date();
-          await delegate(resource).update({ where: { id: row.id }, data });
+          if (row[resource.statusField!] !== status) await hooks.beforeStatus?.(row, status!);
+          await delegate(resource).update({ where: { id: row.id, ...hooks.unchangedSince?.(row) }, data });
         }
         done.push(row.id);
       } catch (error) {

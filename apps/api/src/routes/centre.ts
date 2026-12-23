@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { ENQUIRY_TYPE_LABELS, RESERVATION_STATUS_LABELS, ENQUIRY_STATUS_LABELS } from '@enhakkore/shared';
 import { route } from '../lib/http';
+import { localeOf } from '../services/ticketMoney';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
 import { paymentSummary } from './tripPayments';
-import { forTraveller, moneyBackFor, outstandingOf } from '../services/refundsDue';
+import { forTraveller, moneyBackFor, ticketMoneyBackFor, outstandingOf } from '../services/refundsDue';
 import { moneyBackLines } from '@enhakkore/shared';
 
 /**
@@ -330,6 +331,15 @@ centreRouter.get(
       const label = back ? moneyBackLines(back, b.user.locale === 'sw' ? 'sw' : 'en').join(' ') : '';
       return back && label ? [{ bookingReference: b.reference, title: b.trip.title, image: b.trip.heroImage, ...back, label, href: `/account/applications/${b.reference}` }] : [];
     });
+    // The same for tickets: their money coming back stands beside the trips'.
+    const owedTickets = await prisma.eventRegistration.findMany({ where: { userId, refundDue: { isNot: null } }, select: { id: true, reference: true, event: { select: { title: true, slug: true, poster: true } } }, orderBy: { createdAt: 'desc' } });
+    const locale = owedTickets.length > 0 ? await localeOf(userId) : 'en';
+    const ticketBacks = await ticketMoneyBackFor(owedTickets.map((row) => row.id));
+    for (const row of owedTickets) {
+      const back = ticketBacks.get(row.id);
+      const label = back ? moneyBackLines(back, locale).join(' ') : '';
+      if (back && label) returns.push({ bookingReference: row.reference, title: row.event.title, image: row.event.poster ?? '', ...back, label, href: `/events/${row.event.slug}` });
+    }
     res.json({ paid, due, returns });
   }),
 );

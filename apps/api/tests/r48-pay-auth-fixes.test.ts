@@ -97,7 +97,7 @@ describe('fix 1: nobody on the team acts on money that is their own', () => {
     const reg = await api.request('POST', `/community/events/${slug}/register`, { token: owner, body: { ticketId: ticket.id, quantity: 1, name: 'Owner Person', phone: '+255 700 999 001' } });
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: reg.body.reference } });
-    const pay = await api.request('POST', `/cc/registrations/${registration.id}/payments`, { token: owner, body: { amount: 20000, method: 'CASH' } });
+    const pay = await api.request('POST', `/cc/registrations/${registration.id}/payments`, { token: owner, body: { amount: 20000, method: 'CASH', note: 'Paid in cash at the office desk.' } });
     assert.equal(pay.status, 403);
     const confirm = await api.request('POST', `/cc/registrations/${registration.id}/status`, { token: owner, body: { status: 'CONFIRMED' } });
     assert.equal(confirm.status, 403);

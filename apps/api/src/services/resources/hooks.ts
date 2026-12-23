@@ -1,6 +1,7 @@
 import { departureStatus, slugify, type ResourceDef } from '@enhakkore/shared';
 import { ApiError } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
+import { refuseEventStatus } from '../eventGuard';
 import type { ResourceHooks, Row, SaveContext } from './engine';
 import { virtualToForm, virtualValues } from './engine';
 
@@ -269,6 +270,8 @@ async function checkEventCategories(ctx: SaveContext, data: Row) {
   if (Object.keys(errors).length) throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', errors);
 }
 
+type EventRow = { id: string; status: string; startsAt: Date; endsAt: Date | null; cancelledAt: Date | null };
+
 const eventHooks = (resource: ResourceDef): ResourceHooks => ({
   include: { country: true, city: true, category: true, subcategory: true, tickets: { orderBy: { sortOrder: 'asc' } } },
   async beforeSave(ctx, data) {
@@ -280,6 +283,8 @@ const eventHooks = (resource: ResourceDef): ResourceHooks => ({
       throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { endsAt: 'Ends before it starts.' });
     }
   },
+  beforeStatus: (record, to) => refuseEventStatus(record as EventRow, to),
+  unchangedSince: (record) => ({ cancelledAt: record.cancelledAt ?? null }),
   async afterSave(ctx, record) {
     const rows = ((ctx as any).virtual ?? {}).tickets as Row[] | undefined;
     if (!Array.isArray(rows)) return;

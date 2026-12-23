@@ -6,6 +6,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { Avatar } from '@/components/ui';
 import { ApiError, api } from '@/lib/api';
 import { Panel, StatusPill, btn } from './AdminShell';
+import { useCached } from './kit';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -80,10 +81,7 @@ export function TripDepartures({ tripValues }: { tripValues: Record<string, any>
 }
 
 export function EventSales({ eventId }: { eventId: string }) {
-  const [data, setData] = useState<any>(null);
-  useEffect(() => {
-    api.get(`/cc/events/${eventId}/summary`).then(setData).catch(() => undefined);
-  }, [eventId]);
+  const { data } = useCached<any>(`/cc/events/${eventId}/summary`);
   return (
     <Panel title="Tickets & money" actions={<Link className={btn.primary} href={`/admin/registrations?eventId=${eventId}`}>Registrations & check-in</Link>}>
       {!data ? <p className="text-sm text-ink-muted">Loading…</p> : (
@@ -93,6 +91,7 @@ export function EventSales({ eventId }: { eventId: string }) {
           <div><dt className="text-xs text-ink-muted">Checked in</dt><dd className="font-bold">{data.checkedIn}</dd></div>
           <div><dt className="text-xs text-ink-muted">Ticket revenue (paid)</dt><dd className="font-bold">{sums(data.ticketRevenue)}</dd></div>
           <div><dt className="text-xs text-ink-muted">Outstanding</dt><dd className="font-bold">{sums(data.outstanding)}</dd></div>
+          {data.owedBack && <div><dt className="text-xs text-ink-muted">Owed back to ticket holders</dt><dd className="font-bold">{sums(data.owedBack)}</dd></div>}
           {data.finance && <div><dt className="text-xs text-ink-muted">Net profit (verified)</dt><dd className="font-bold">{sums(data.finance.net)}</dd></div>}
           {data.finance && <div><dt className="text-xs text-ink-muted">Event costs</dt><dd className="font-bold">{sums(data.finance.expenses)}</dd></div>}
         </dl>

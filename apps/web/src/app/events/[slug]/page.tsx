@@ -6,6 +6,7 @@ import { ReportButton, SaveButton } from '@/components/public/Actions';
 import { Facts, Gallery, Prose, VideoBlock } from '@/components/public/Cards';
 import { RegisterForm } from '@/components/public/RegisterForm';
 import { EventRegisterBar } from '@/components/public/EventRegisterBar';
+import { EventTicketNote } from '@/components/public/TicketNote';
 import { ListingTabs } from '@/components/xp/ListingTabs';
 import { SmartImage } from '@/components/public/SmartImage';
 import { GroupChatLink, ShareButton, TrackView } from '@/components/public/Track';
@@ -56,6 +57,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
           </div>
         </div>
       </section>
+      <EventTicketNote slug={slug} />
       <section className="shell grid gap-10 py-10 lg:grid-cols-[1.4fr_1fr]">
         {/* Overview · Attendees · Chat (only for people the server lets in) · Updates */}
         <ListingTabs kind="EVENT" subjectId={String(item.id)} bleed={false} overview={<div className="space-y-8">

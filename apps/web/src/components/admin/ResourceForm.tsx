@@ -12,7 +12,8 @@ import { useSession } from '@/lib/session';
 import { DetectedWords, HighlightsPaused, MarkedField } from './moderation/WordCheckView';
 import { Panel, StatusPill, btn } from './AdminShell';
 import { Field, LookupProvider } from './Fields';
-import { ActivityParticipants, EventSales, TripDepartures } from './ResourceExtras';
+import { EventMoney } from './EventCancellation';
+import { ActivityParticipants, TripDepartures } from './ResourceExtras';
 import { ActivitySessions, CommunityPanel, TournamentEntries } from './ExperienceExtras';
 import { Select } from '@/components/ui/Select';
 
@@ -51,6 +52,15 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
   useEffect(() => {
     load().catch((caught) => setMessage({ tone: 'error', text: caught instanceof ApiError ? caught.message : 'Could not load.' }));
   }, [load]);
+
+  /** The status changed outside this form (an event was cancelled): show it, and keep what is being typed. */
+  const refreshStatus = useCallback(async () => {
+    const field = resource.statusField ?? 'status';
+    const result = await api.get<{ values: Record<string, any>; row: Record<string, any> }>(`/cc/r/${resource.key}/${id}`).catch(() => null);
+    if (!result) return;
+    setRow(result.row);
+    setValues((now) => ({ ...now, [field]: result.values[field] ?? result.row[field] }));
+  }, [id, resource]);
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
@@ -190,7 +200,7 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
           {id && resource.key === 'tournaments' && <TournamentEntries tournamentId={id} />}
           {id && resource.key === 'communities' && <CommunityPanel communityId={id} />}
           {id && resource.key === 'trips' && row && <TripDepartures tripValues={values} />}
-          {id && resource.key === 'events' && <EventSales eventId={id} />}
+          {id && resource.key === 'events' && <EventMoney eventId={id} onChanged={refreshStatus} />}
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-24 xl:self-start">
@@ -246,7 +256,8 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
           </div>
           <div className="flex gap-2">
             <button type="button" className={btn.secondary} disabled={busy} onClick={() => save()}>{busy ? 'Saving…' : id ? 'Save' : statusFieldName ? 'Save as draft' : 'Save'}</button>
-            {statusFieldName && canPublish && !isPublished && resource.publishStatus && (
+            {/* A cancelled event is never published again: it is duplicated instead. */}
+            {statusFieldName && canPublish && !isPublished && resource.publishStatus && !(resource.key === 'events' && status === 'CANCELLED') && (
               <button type="button" className={btn.gold} disabled={busy} onClick={() => (id ? (dirty ? save({ [statusFieldName]: resource.publishStatus }) : setStatus(resource.publishStatus!)) : save({ [statusFieldName]: resource.publishStatus }))}>
                 {resource.key === 'payment-methods' ? 'Save & enable' : 'Save & publish'}
               </button>

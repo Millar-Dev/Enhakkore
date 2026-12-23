@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Button, Text, useTheme } from '@/ui';
+import { ticketText } from '../happenings/TicketNotes';
 import { statusTone } from './hosting';
 import { EXPERIENCE_TABS, appPathFor, experienceCount, isPublicStatus, plainStatus, useMyExperiences, type ExperienceItem, type ExperienceTab } from './records';
 import { AccountPage, ChipTabs, Empty, Loading, RowCard, SectionTitle, StatusPill } from './ui';
@@ -35,7 +36,7 @@ export function MyExperiencesScreen() {
           key={`${item.href}-${i}`}
           icon={KIND_ICON[item.kind] ?? 'sparkles-outline'}
           title={item.title}
-          lines={[tr(`acct.experiences.kind.${item.kind}`, { defaultValue: item.kind }), when(item.startsAt), item.reference ? tr('bookings.reference', { ref: item.reference }) : null]}
+          lines={[tr(`acct.experiences.kind.${item.kind}`, { defaultValue: item.kind }), when(item.startsAt), item.reference ? tr('bookings.reference', { ref: item.reference }) : null, ticketText(item.ticket, i18n.language).join(' ') || null]}
           right={<StatusPill label={status(item.status)} tone={statusTone(item.status)} />}
           onPress={go(item.href)}
           testID={`experience-${i}`}

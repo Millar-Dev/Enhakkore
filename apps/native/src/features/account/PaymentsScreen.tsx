@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { Button, Text, useTheme } from '@/ui';
 import { moneyBackText } from '../bookings/data';
-import { PAYMENT_TABS, bookingRoute, paymentStateKey, usePayments, type PaymentTab } from './records';
+import { PAYMENT_TABS, appPathFor, bookingRoute, paymentStateKey, usePayments, type PaymentTab } from './records';
 import { AccountPage, ChipTabs, Empty, Loading, RowCard, StatusPill } from './ui';
 
 /**
@@ -71,7 +71,7 @@ export function PaymentsScreen() {
             image={row.image}
             title={row.title}
             testID={`payment-return-${row.bookingReference}`}
-            onPress={() => open(row.bookingReference)}
+            onPress={() => (row.href?.startsWith('/events/') ? router.push((appPathFor(row.href) ?? '/account/experiences') as never) : open(row.bookingReference))}
             lines={[moneyBackText(row, i18n.language).join(' '), tr('bookings.reference', { ref: row.bookingReference })]}
             right={<Text weight="bold">{formatMoney({ amount: moneyBackOpen(row) ? row.owed + row.checking : row.returned, currency: row.currency })}</Text>}
           />

@@ -312,7 +312,7 @@ describe('events and tickets', () => {
     assert.equal(tooMany.status, 409, 'only one ticket is left');
 
     const registration = await prisma.eventRegistration.findUniqueOrThrow({ where: { reference: first.body.reference } });
-    const paid = await api.request('POST', `/cc/registrations/${registration.id}/payments`, { token: owner, body: { amount: 40000, method: 'MOBILE_MONEY' } });
+    const paid = await api.request('POST', `/cc/registrations/${registration.id}/payments`, { token: owner, body: { amount: 40000, method: 'MOBILE_MONEY', reference: 'CC-SAMPLE-40000' } });
     assert.equal(paid.body.status, 'CONFIRMED');
     const checkIn = await api.request('POST', '/cc/registrations/check-in', { token: owner, body: { reference: first.body.reference, count: 2 } });
     assert.equal(checkIn.status, 200);

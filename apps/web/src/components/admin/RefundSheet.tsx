@@ -32,6 +32,8 @@ export interface RefundBooking {
   trip: { title: string };
   refunds: RefundLine[];
   refundDue?: RefundDueView | null;
+  /** A ticket purchase in this shape: only what is owed can be sent back, and nothing else about it changes. */
+  ticket?: boolean;
 }
 
 /** Where a recorded refund stands. Only the second person's check makes it "refunded". */
@@ -62,7 +64,7 @@ const OPEN = ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'];
  * colleague recorded the same refund meanwhile the server refuses this one; the
  * sheet then shows the booking as it is now, with everything typed still there.
  */
-export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBooking; onClose: () => void; onSaved: () => void }) {
+export function RefundSheet({ booking, onClose, onSaved, refetch }: { booking: RefundBooking; onClose: () => void; onSaved: () => void; /** Reads it again after a colleague changed it. */ refetch?: () => Promise<RefundBooking> }) {
   const [seen, setSeen] = useState(booking);
   const [amount, setAmount] = useState('');
   const [method, setMethod] = useState('');
@@ -80,16 +82,18 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
 
   const { currency } = seen;
   const money = (minor: number) => formatMoney({ amount: minor, currency });
-  const open = OPEN.includes(seen.status);
+  const ticket = !!seen.ticket;
+  const open = !ticket && OPEN.includes(seen.status);
   const typed = parseMoneyInput(amount, currency);
   const toSend = seen.refundDue?.toSend ?? 0;
+  const most = ticket ? toSend : seen.amountPaid;
   const byReference = REFUND_REFERENCE_METHODS.includes(method);
   const seats = `${seen.travellers} ${seen.travellers === 1 ? 'seat' : 'seats'}`;
 
   const check = () => {
     const found: Record<string, string> = {};
     if (!typed.ok) found.amount = moneyInputHelp(typed.problem, currency);
-    else if (typed.minor > seen.amountPaid) found.amount = `That is more than has been paid on this booking (${money(seen.amountPaid)}).`;
+    else if (typed.minor > most) found.amount = ticket ? `Only ${money(toSend)} is still to be sent on this ticket.` : `That is more than has been paid on this booking (${money(seen.amountPaid)}).`;
     if (!method) found.method = 'Choose how the money was sent back.';
     else {
       const evidence = refundEvidenceProblem({ method, reference, note });
@@ -108,14 +112,14 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
     if (Object.keys(found).length > 0 || !typed.ok) return;
     setBusy(true);
     try {
-      await api.post(`/cc/applications/${seen.id}/refund`, {
+      await api.post(`/cc/${ticket ? 'registrations' : 'applications'}/${seen.id}/refund`, {
         amount: toMajor(typed.minor, currency),
         currency,
         method,
         reference: byReference ? reference.trim() : undefined,
         note: byReference ? undefined : note.trim(),
         reason: reason.trim(),
-        cancel: open && closes === true,
+        cancel: ticket ? undefined : open && closes === true,
         version: seen.updatedAt,
       });
       onSaved();
@@ -126,7 +130,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
         setProblem(Object.keys(caught.fields).length > 0 ? 'Nothing was recorded. Check the fields marked below.' : caught.message);
         // Someone changed the booking meanwhile: show it as it is now, and keep what was typed.
         if (caught.status === 409) {
-          const now = await api.get<RefundBooking>(`/cc/applications/${seen.id}`).catch(() => null);
+          const now = await (refetch ? refetch() : api.get<RefundBooking>(`/cc/applications/${seen.id}`)).catch(() => null);
           if (now) setSeen(now);
         }
       } else {
@@ -153,7 +157,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
         <div className="rounded-2xl bg-[#f4efe6] p-4 text-sm">
           <p className="font-semibold text-[#0b0e16]">{seen.user.name} · {seen.reference}</p>
           <p className="text-[#5d6474]">{seen.trip.title}</p>
-          <p className="mt-2 text-[#0b0e16]">Paid and not given back: <strong>{money(seen.amountPaid)}</strong> of {money(seen.totalAmount)}</p>
+          <p className="mt-2 text-[#0b0e16]">{ticket ? <>Held on this ticket: <strong>{money(seen.amountPaid)}</strong></> : <>Paid and not given back: <strong>{money(seen.amountPaid)}</strong> of {money(seen.totalAmount)}</>}</p>
           {seen.refundDue && <div className="mt-2 border-t border-[#d8d0c2] pt-2"><p className="text-xs font-bold text-[#5d6474]">Owed back</p><DueFigures due={seen.refundDue} /></div>}
           {seen.refunds.length > 0 && (
             <div className="mt-2 border-t border-[#d8d0c2] pt-2">
@@ -167,8 +171,8 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
         <div>
           <MoneyInput label={`Amount sent back (${currency})`} value={amount} onChange={(text) => { setAmount(text); clear('amount'); }} currency={currency} error={errors.amount} className={input} required testId="refund-amount" />
           <div className="mt-1 flex flex-wrap gap-2">
-          {toSend > 0 && toSend !== seen.amountPaid && <button type="button" onClick={() => { setAmount(moneyInputValue(toSend, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === toSend)} data-testid="refund-owed">All that is owed: {money(toSend)}</button>}
-          <button type="button" onClick={() => { setAmount(moneyInputValue(seen.amountPaid, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === seen.amountPaid)}>Everything paid: {money(seen.amountPaid)}</button>
+          {toSend > 0 && (ticket || toSend !== seen.amountPaid) && <button type="button" onClick={() => { setAmount(moneyInputValue(toSend, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === toSend)} data-testid="refund-owed">All that is owed: {money(toSend)}</button>}
+          {!ticket && <button type="button" onClick={() => { setAmount(moneyInputValue(seen.amountPaid, currency)); clear('amount'); }} className={pill(typed.ok && typed.minor === seen.amountPaid)}>Everything paid: {money(seen.amountPaid)}</button>}
           </div>
         </div>
 
@@ -183,12 +187,12 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
         </div>
 
         {method && byReference && (
-          <Field label="Transaction reference of the refund" hint="From the message or statement for the money you sent, not the traveller’s original payment." error={errors.reference}>
+          <Field label="Transaction reference of the refund" hint="From the message or statement for the money you sent, not the original payment." error={errors.reference}>
             <input className={input} value={reference} onChange={(event) => { setReference(event.target.value); clear('reference'); }} maxLength={120} autoCapitalize="characters" autoComplete="off" spellCheck={false} data-testid="refund-reference" />
           </Field>
         )}
         {method && !byReference && (
-          <Field label="How it was handed over" hint="Who gave it, where, and how the traveller acknowledged it." error={errors.note}>
+          <Field label="How it was handed over" hint="Who gave it, where, and how the other person acknowledged it." error={errors.note}>
             <textarea className={textarea} value={note} onChange={(event) => { setNote(event.target.value); clear('note'); }} maxLength={1000} data-testid="refund-note" />
           </Field>
         )}
@@ -211,7 +215,7 @@ export function RefundSheet({ booking, onClose, onSaved }: { booking: RefundBook
             {closes && typed.ok && typed.minor < seen.amountPaid && <p className="rounded-xl bg-[#f4efe6] p-3 text-[0.82rem] text-[#0b0e16]" data-testid="refund-rest">The rest of what was paid, {money(seen.amountPaid - typed.minor)}, then stays on the Money to return list until it is sent too.</p>}
             {errors.cancel && <span className="text-[0.78rem] font-semibold text-[#b42318]">{errors.cancel}</span>}
           </div>
-        ) : (
+        ) : ticket ? <p className="rounded-xl bg-[#f4efe6] p-3 text-[0.82rem] text-[#5d6474]">Recording a refund does not cancel tickets and does not change their price.</p> : (
           <p className="rounded-xl bg-[#f4efe6] p-3 text-[0.82rem] text-[#5d6474]" data-testid="refund-closed">This booking is already closed ({(APPLICATION_STATUS_LABELS[seen.status] ?? seen.status).toLowerCase()}). Recording a refund does not change its status or its seats.</p>
         )}
       </div>

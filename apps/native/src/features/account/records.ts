@@ -1,4 +1,4 @@
-import type { MoneyBack } from '@enhakkore/shared';
+import type { HolderTicket, MoneyBack } from '@enhakkore/shared';
 import { appRouteFor, isEnhakkoreUrl, PROFILE_FIELDS, type PublicUser } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
@@ -107,7 +107,7 @@ export function notificationTarget(link: string | null | undefined): { kind: 'ap
 export interface PaidRow { id: string; bookingReference: string; title: string; image: string | null; kind: string; amount: number; currency: string; date: string; status: string; transactionRef: string | null; href: string }
 export interface DueRow { bookingReference: string; title: string; image: string | null; kind: string; amount: number; totalOutstanding: number; currency: string; dueDate: string | null; status: string; href: string }
 /** Money coming back on a booking: still to be sent, being checked, and returned. */
-export interface ReturnRow extends MoneyBack { bookingReference: string; title: string; image: string | null }
+export interface ReturnRow extends MoneyBack { bookingReference: string; title: string; image: string | null; /** The booking, or for a ticket its event. */ href?: string }
 export interface PaymentsData { paid: PaidRow[]; due: DueRow[]; returns?: ReturnRow[] }
 
 export const PAYMENT_TABS = ['due', 'paid', 'returns'] as const;
@@ -186,7 +186,7 @@ export function withoutItem(items: SavedItem[] | undefined, item: Pick<SavedItem
 
 /* ----------------------------- My experiences ----------------------------- */
 
-export interface ExperienceItem { kind: string; title: string; href: string; startsAt: string | null; status: string; reference?: string }
+export interface ExperienceItem { kind: string; title: string; href: string; startsAt: string | null; status: string; reference?: string; ticket?: HolderTicket | null }
 export interface MyExperiences {
   upcoming: ExperienceItem[];
   past: ExperienceItem[];

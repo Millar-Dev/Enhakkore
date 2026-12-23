@@ -1275,6 +1275,9 @@ export interface TripPaymentSummary {
   fullPaymentRequired?: boolean;
 }
 export interface PaymentMethodInfo { name: string; kind: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null; referenceFormat: string | null; currencies: string[] }
+/** What a member is told before deleting their account. */
+export interface BeforeDeletion { owed: { currency: string; amount: number }[]; owedOnTicket: boolean; paidTickets: number; paidTrips: number }
+
 export interface PaymentReceiptRow { reference: string; amount: number; currency: string; methodName: string; transactionRef: string | null; status: 'SUBMITTED' | 'UNDER_VERIFICATION' | 'APPROVED' | 'REJECTED' | string; reviewNote: string | null; createdAt: string }
 /** How to pay for a trip booking, and the receipts already sent. */
 export interface TripPaymentInfo {
@@ -1610,6 +1613,8 @@ export function endpoints(client: ApiClient) {
       registerDevice: (token: string, platform: 'IOS' | 'ANDROID', extra: { locale?: string; appVersion?: string } = {}) =>
         client.post<{ ok: true }>('/me/devices', { token, platform, ...extra }),
       removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),
+      /** What stays owed or booked, read before deleting: amounts per currency, never added together. */
+      beforeDeleteAccount: () => client.get<BeforeDeletion>('/me/delete-account/summary'),
       deleteAccount: (password: string) => client.post<{ ok: true }>('/me/delete-account', { password, confirm: 'DELETE' }),
       /** The member's own posts held for a moderator, with their status. */
       heldPosts: (status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN') => client.get<MyHeldPostsPage>(`/me/held-posts${query({ status })}`),

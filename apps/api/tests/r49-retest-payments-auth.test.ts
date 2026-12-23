@@ -479,7 +479,7 @@ describe('R2 M-13: event ticket holds', () => {
     assert.equal(r.status, 201);
     const reg = await prisma.eventRegistration.findFirstOrThrow({ where: { reference: r.body.reference } });
     assert.equal((await api.request('POST', `/cc/registrations/${reg.id}/status`, { token: s.token, body: { status: 'CONFIRMED' } })).status, 403);
-    assert.equal((await api.request('POST', `/cc/registrations/${reg.id}/payments`, { token: s.token, body: { amount: 20000, method: 'CASH' } })).status, 403);
+    assert.equal((await api.request('POST', `/cc/registrations/${reg.id}/payments`, { token: s.token, body: { amount: 20000, method: 'CASH', note: 'Paid in cash at the office desk.' } })).status, 403);
   });
 });
 

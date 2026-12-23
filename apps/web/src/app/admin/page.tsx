@@ -80,7 +80,7 @@ export default function AdminOverview() {
 
       {data?.money?.refundsDue?.open > 0 && (
         <Link href="/admin/finance?tab=return" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-clay-400 bg-clay-50 p-4" data-testid="overview-return">
-          <span><span className="block text-xs font-semibold text-ink-muted">Money to return on trip bookings</span><span className="mt-1 block text-lg font-bold text-ink">{sums(Object.fromEntries(data.money.refundsDue.toSend.map((row: any) => [row.currency, row.amount])))} still to send</span></span>
+          <span><span className="block text-xs font-semibold text-ink-muted">Money to return on trips and tickets</span><span className="mt-1 block text-lg font-bold text-ink">{sums(Object.fromEntries(data.money.refundsDue.toSend.map((row: any) => [row.currency, row.amount])))} still to send</span></span>
           <span className="text-sm font-semibold text-ink">{data.money.refundsDue.open} open{data.money.refundsDue.overdue > 0 ? ` · ${data.money.refundsDue.overdue} overdue` : ''} →</span>
         </Link>
       )}

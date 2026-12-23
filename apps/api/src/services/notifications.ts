@@ -128,11 +128,17 @@ export async function notifyMany(userIds: string[], input: Omit<NotifyInput, 'us
   for (const recipient of recipients) void fanOut(recipient, input, `${input.type}-${Date.now()}`);
 }
 
+/** A partner account: every role it holds is limited to its own listings. A normal role beside it lifts that. */
+const isPartner = (user: { role: string; adminRole: { scope: string } | null; extraRoles: { role: { scope: string } }[] }) => {
+  const roles = [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter((role) => role !== null);
+  return user.role === 'STAFF' && roles.length > 0 && roles.every((role) => role.scope === 'OWN');
+};
+
 /**
  * Notifies every team member whose role has this permission — the people
  * responsible for that kind of request — in their control-centre bell.
  */
-export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>) {
+export async function notifyStaff(permission: string, input: Omit<NotifyInput, 'userId'>, options: { partners?: boolean } = {}) {
   const team = await prisma.user.findMany({
     where: { role: { in: ['ADMIN', 'STAFF'] }, status: 'ACTIVE' },
     include: { adminRole: true, extraRoles: { include: { role: true } } },
@@ -141,7 +147,11 @@ export async function notifyStaff(permission: string, input: Omit<NotifyInput, '
     [user.adminRole, ...user.extraRoles.map((item) => item.role)].flatMap((item) => (item ? parseList(item.permissions) : []));
   const ids = team
     .filter((user) => (user.role === 'ADMIN' ? true : hasPermission(granted(user), permission)))
+    .filter((user) => options.partners !== false || !isPartner(user))
     .map((user) => user.id);
   await notifyMany(ids, input);
   return ids.length;
 }
+
+/** The same, but never to partner accounts, which see only their own events and nothing about their money. */
+export const notifyStaffNotPartners = (permission: string, input: Omit<NotifyInput, 'userId'>) => notifyStaff(permission, input, { partners: false });

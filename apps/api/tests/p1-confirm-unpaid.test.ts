@@ -184,7 +184,7 @@ describe('P-3: confirming an event registration with nothing paid', () => {
     assert.equal(await prisma.notification.count({ where: { userId: finance.id, title: { contains: reg.reference } } }), 1);
 
     const paid = await registration('p3regpaid');
-    const pay = await api.request('POST', `/cc/registrations/${paid.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', confirmWhenPaid: false } });
+    const pay = await api.request('POST', `/cc/registrations/${paid.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', note: 'Paid in cash at the office desk.', confirmWhenPaid: false } });
     assert.equal(pay.status, 200, JSON.stringify(pay.body));
     assert.equal(pay.body.status, 'PENDING_PAYMENT');
     const ok2 = await confirmReg(events.token, paid.id);

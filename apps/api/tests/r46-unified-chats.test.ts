@@ -108,7 +108,7 @@ describe('unified activity and event chats', () => {
     await prisma.event.update({ where: { id: e.id }, data: { chatAccess: 'REGISTERED' } });
     assert.equal((await page(guest.token, 'EVENT', e.id)).body.canOpen, false);
     const reg = await prisma.eventRegistration.findFirstOrThrow({ where: { eventId: e.id, userId: guest.id } });
-    const paid = await api.request('POST', `/cc/registrations/${reg.id}/payments`, { token: adminToken, body: { amount: 20000, method: 'CASH', confirmWhenPaid: true } });
+    const paid = await api.request('POST', `/cc/registrations/${reg.id}/payments`, { token: adminToken, body: { amount: 20000, method: 'CASH', note: 'Paid in cash at the office desk.', confirmWhenPaid: true } });
     assert.equal(paid.status, 200, JSON.stringify(paid.body));
     const access = await page(guest.token, 'EVENT', e.id);
     assert.equal(access.body.canOpen, true);

@@ -101,7 +101,7 @@ describe('registration unpaid-confirmation reason', () => {
 
   test('a paid confirmation (and a cancellation) leaves the fields null', async () => {
     const { row } = await registration('p3r-paid');
-    const pay = await api.request('POST', `/cc/registrations/${row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', confirmWhenPaid: false } });
+    const pay = await api.request('POST', `/cc/registrations/${row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', note: 'Paid in cash at the office desk.', confirmWhenPaid: false } });
     assert.equal(pay.status, 200, JSON.stringify(pay.body));
     const events = await staffWith('p3r-ev', ['events.view', 'events.edit']);
     const ok = await confirmReg(events.token, row.id, { reason: 'Paid in cash at the office counter' });
@@ -112,7 +112,7 @@ describe('registration unpaid-confirmation reason', () => {
 
     // Paid via the payment route's own auto-confirm.
     const auto = await registration('p3r-auto');
-    const pay2 = await api.request('POST', `/cc/registrations/${auto.row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', confirmWhenPaid: true } });
+    const pay2 = await api.request('POST', `/cc/registrations/${auto.row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', note: 'Paid in cash at the office desk.', confirmWhenPaid: true } });
     assert.equal(pay2.status, 200, JSON.stringify(pay2.body));
     assert.equal(pay2.body.status, 'CONFIRMED');
     const stored2 = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: auto.row.id } });
@@ -132,7 +132,7 @@ describe('registration unpaid-confirmation reason', () => {
     for (const field of FIELDS) assert.equal(viaRegister.row[field], null, `register cannot set ${field}`);
 
     // 2. A payment, and a paid confirmation, carrying the fields.
-    const pay = await api.request('POST', `/cc/registrations/${viaRegister.row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', confirmWhenPaid: false, ...forged } });
+    const pay = await api.request('POST', `/cc/registrations/${viaRegister.row.id}/payments`, { token: owner, body: { amount: 1000, method: 'CASH', note: 'Paid in cash at the office desk.', confirmWhenPaid: false, ...forged } });
     assert.equal(pay.status, 200, JSON.stringify(pay.body));
     const events = await staffWith('p3r-mass', ['events.view', 'events.edit']);
     assert.equal((await confirmReg(events.token, viaRegister.row.id, forged)).status, 200);
@@ -159,7 +159,7 @@ describe('registration unpaid-confirmation reason', () => {
     }
     // The event's own generic editor (its PATCH) does not reach the registrations under it.
     await api.request('PATCH', `/cc/r/events/${eventId}`, { token: owner, body: { values: { registrations: { updateMany: { where: {}, data: forged } }, ...forged } } });
-    await api.request('POST', `/cc/registrations/${row.id}/payments`, { token: owner, body: { amount: 500, method: 'CASH', ...forged } });
+    await api.request('POST', `/cc/registrations/${row.id}/payments`, { token: owner, body: { amount: 500, method: 'CASH', note: 'Paid in cash at the office desk.', ...forged } });
     await api.request('POST', '/cc/registrations/check-in', { token: owner, body: { reference: row.reference, count: 1, ...forged } });
 
     const after = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: row.id } });
@@ -168,7 +168,7 @@ describe('registration unpaid-confirmation reason', () => {
     assert.equal(after.unpaidConfirmedAt?.toISOString(), first.unpaidConfirmedAt?.toISOString());
 
     // Cancelling keeps the record of the earlier unpaid confirmation (history), untouched.
-    assert.equal((await api.request('POST', `/cc/registrations/${row.id}/status`, { token: owner, body: { status: 'CANCELLED', ...forged } })).status, 200);
+    assert.equal((await api.request('POST', `/cc/registrations/${row.id}/status`, { token: owner, body: { status: 'CANCELLED', reason: 'Asked us to cancel it', ...forged } })).status, 200);
     const cancelled = await prisma.eventRegistration.findUniqueOrThrow({ where: { id: row.id } });
     assert.equal(cancelled.unpaidConfirmReason, REASON);
     assert.equal(cancelled.unpaidConfirmedById, comp.id);

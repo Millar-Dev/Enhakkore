@@ -77,26 +77,26 @@ model User {
 
   /// Date of birth: age-appropriate protections (under 18: no nearby discovery,
   /// no message requests from non-friends). Never shown to other members.
-  dateOfBirth     DateTime?
+  dateOfBirth          DateTime?
   /// When an approved date-of-birth correction last moved this member between age categories
   /// (under 16 / 16+). For 14 days afterwards they are left out of discovery, Nearby and new
   /// friend requests (services/ageSafety.ts). Null: never changed category this way.
   ageCategoryChangedAt DateTime?
   /// Show others when you have read their private messages.
-  readReceipts    Boolean   @default(true)
+  readReceipts         Boolean   @default(true)
   /// Games, platforms and gamer tags (JSON). Shown on the gaming profile per privacy settings.
-  gamingProfile   String    @default("{}")
+  gamingProfile        String    @default("{}")
   /// Opt-in: receive nearby gaming invitations (adults only, needs a recent approximate location).
-  nearbyGaming    Boolean   @default(false)
+  nearbyGaming         Boolean   @default(false)
   /// Approximate position (rounded to about 500 m) used only for 2 km server-side matching.
   /// Never returned to any other member, never exact GPS.
-  approxLat       Float?
-  approxLng       Float?
-  approxLocatedAt DateTime?
+  approxLat            Float?
+  approxLng            Float?
+  approxLocatedAt      DateTime?
   /// Lets accepted friends see an approximate distance band. Off by default.
-  friendLocation  Boolean   @default(false)
+  friendLocation       Boolean   @default(false)
   /// Nia: keep conversation history.
-  niaHistory      Boolean   @default(true)
+  niaHistory           Boolean   @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -500,6 +500,7 @@ model Booking {
   commission    PlatformCommission?
   review        Review?
   refundDue     RefundDue?
+  financeChecks FinanceReview[]
 
   @@index([userId, status])
   @@index([tripId])
@@ -510,7 +511,7 @@ model Booking {
 /// Named travellers on a booking. Kept separate from User so a member can book
 /// for family or friends who do not have accounts.
 model BookingTraveller {
-  id        String  @id @default(cuid())
+  id        String    @id @default(cuid())
   bookingId String
   fullName  String
   email     String?
@@ -1383,6 +1384,12 @@ model Event {
   coHostIds            String    @default("[]")
   attendeesVisible     Boolean   @default(true)
 
+  /// Set once, when the team cancels the whole event. A cancelled event is never reopened.
+  cancelledAt   DateTime?
+  cancelledById String?
+  /// The message ticket holders were sent.
+  cancelReason  String?
+
   publishedAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -1419,37 +1426,89 @@ model EventTicket {
 /// A place at an event. Seats are claimed when the registration is made and
 /// released if it is cancelled, the same way trip departures work.
 model EventRegistration {
-  id               String    @id @default(cuid())
-  reference        String    @unique
-  eventId          String
-  ticketId         String?
-  userId           String?
-  name             String
-  phone            String
-  email            String?
-  quantity         Int       @default(1)
-  amountDue        Int       @default(0)
-  amountPaid       Int       @default(0)
-  currency         String    @default("TZS")
+  id                  String    @id @default(cuid())
+  reference           String    @unique
+  eventId             String
+  ticketId            String?
+  userId              String?
+  name                String
+  phone               String
+  email               String?
+  /// One registration is one purchase of `quantity` tickets of one type.
+  /// `quantity` and `amountDue` are what was agreed at purchase: never changed afterwards.
+  quantity            Int       @default(1)
+  amountDue           Int       @default(0)
+  /// Money held for it now: received less refunds recorded.
+  amountPaid          Int       @default(0)
+  /// Tickets still valid and what they cost together. Empty = unchanged since purchase.
+  /// Written with the RegistrationAdjustment that changes them. On a closed purchase they
+  /// keep what was valid just before it closed (its value is then 0), so reopening is exact.
+  validQuantity       Int?
+  currentValue        Int?
+  currency            String    @default("TZS")
   /// PENDING_PAYMENT | CONFIRMED | CANCELLED | REFUNDED
-  status           String    @default("PENDING_PAYMENT")
-  paymentReference String?
-  notes            String?
-  checkedInAt      DateTime?
-  checkedInCount   Int       @default(0)
+  status              String    @default("PENDING_PAYMENT")
+  paymentReference    String?
+  notes               String?
+  checkedInAt         DateTime?
+  checkedInCount      Int       @default(0)
   /// Set only when staff confirm it with less paid than is due (bookings.confirm_unpaid):
   /// the written reason, who confirmed it and when. Staff-only; never shown to the member.
   /// Written by POST /cc/registrations/:id/status in the confirming transaction, nowhere else.
   unpaidConfirmReason String?
   unpaidConfirmedById String?
   unpaidConfirmedAt   DateTime?
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
+  /// While the team has closed the whole purchase: when, who and why. Its history is in the adjustments.
+  cancelledAt         DateTime?
+  cancelledById       String?
+  cancelReason        String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   event  Event        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   ticket EventTicket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
+  adjustments RegistrationAdjustment[]
+  refundDue   RefundDue?
+  reviews     FinanceReview[]
+
   @@index([eventId, status])
+  @@index([userId])
+}
+
+/// One change to what a ticket purchase is worth: numbered, only ever added,
+/// never edited or deleted. The purchase itself keeps its first quantity and price.
+model RegistrationAdjustment {
+  id             String    @id @default(cuid())
+  registrationId String
+  /// 1, 2, 3… within one registration.
+  sequence       Int
+  /// CANCEL_SOME | CANCEL_ALL | REOPEN | PRICE_REDUCTION
+  kind           String
+  quantityBefore Int
+  quantityAfter  Int
+  valueBefore    Int
+  valueAfter     Int
+  /// Money this made owed back, and owed (or kept) money it put back onto the tickets.
+  amountOwed     Int       @default(0)
+  amountUsed     Int       @default(0)
+  reason         String?
+  /// REOPEN: the closing it undoes. Unique, so one closing is undone once.
+  /// Empty when that closing was before this history, or an unpaid hold that expired.
+  reopensId      String?   @unique
+  /// REOPEN: how and when the ticket holder agreed. WHATSAPP | PHONE | EMAIL | IN_PERSON
+  agreedHow      String?
+  agreedOn       DateTime?
+  agreementNote  String?
+  createdById    String?
+  createdAt      DateTime  @default(now())
+
+  registration EventRegistration       @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  reopens      RegistrationAdjustment? @relation("ReopenedClosing", fields: [reopensId], references: [id], onDelete: Restrict)
+  reopenedBy   RegistrationAdjustment? @relation("ReopenedClosing")
+  entries      RefundDueEntry[]
+
+  @@unique([registrationId, sequence])
 }
 
 model CateringPackage {
@@ -1945,6 +2004,7 @@ model FinanceTransaction {
   @@index([relatedType, relatedId])
   @@index([division])
   @@index([bookingId])
+  @@index([registrationId])
   @@index([refundDueId])
 }
 
@@ -1957,8 +2017,10 @@ model RefundDue {
   id             String    @id @default(cuid())
   /// Short code staff quote, e.g. RD-4K7Q2M.
   reference      String    @unique
-  bookingId      String    @unique
-  /// The booking's currency. All amounts are its integer minor units.
+  /// Exactly one owner: a trip booking or a ticket purchase (checked by the database on PostgreSQL).
+  bookingId      String?   @unique
+  registrationId String?   @unique
+  /// The owner's currency. All amounts are its integer minor units.
   currency       String
   amountDue      Int       @default(0)
   /// Refunds recorded against it and not refused, checked or not.
@@ -1976,8 +2038,9 @@ model RefundDue {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  booking Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  entries RefundDueEntry[]
+  booking      Booking?           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  registration EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  entries      RefundDueEntry[]
 
   @@index([resolvedAt, dueBy])
 }
@@ -1988,10 +2051,12 @@ model RefundDueEntry {
   id           String    @id @default(cuid())
   refundDueId  String
   /// ADDED (more is owed) | REDUCTION (keep some under the terms) | RELEASED (kept money given back
-  /// after all) | CORRECTION (money that never arrived)
+  /// after all) | CORRECTION (money that never arrived) | USED (owed money put back onto reopened
+  /// tickets) | KEPT_USED (kept money put back onto them)
   kind         String
   /// WITHDRAWN | DECLINED | CANCELLED_BY_TEAM | DEPARTURE_CANCELLED | TRAVELLER_LEFT |
-  /// OVERPAYMENT | LATE_PAYMENT | AFTER_TRIP | OTHER | RETAINED | NOT_RECEIVED
+  /// OVERPAYMENT | LATE_PAYMENT | AFTER_TRIP | OTHER | RETAINED | NOT_RECEIVED; tickets:
+  /// TICKET_CANCELLED | TICKETS_CANCELLED | EVENT_CANCELLED | PRICE_REDUCED | TICKET_REOPENED
   cause        String
   amount       Int
   reason       String?
@@ -2002,15 +2067,50 @@ model RefundDueEntry {
   /// What created it ("close:<booking>", "receipt:<id>", "reduce:<refund due>" while
   /// open). Unique, so one event can never be counted twice.
   sourceKey    String?   @unique
+  /// The numbered change to a ticket purchase that caused it.
+  adjustmentId String?
   createdById  String?
   createdAt    DateTime  @default(now())
   decidedById  String?
   decidedAt    DateTime?
   decisionNote String?
 
-  refundDue RefundDue @relation(fields: [refundDueId], references: [id], onDelete: Restrict)
+  refundDue  RefundDue               @relation(fields: [refundDueId], references: [id], onDelete: Restrict)
+  adjustment RegistrationAdjustment? @relation(fields: [adjustmentId], references: [id], onDelete: Restrict)
 
   @@index([refundDueId])
+  @@index([status])
+  @@index([adjustmentId])
+}
+
+/// A person's check of an older trip booking or ticket purchase that may still
+/// owe money back. It never changes the record it is about. "Nothing is owed" and
+/// "already returned" count only once a different person has agreed.
+model FinanceReview {
+  id             String    @id @default(cuid())
+  /// Exactly one of the two (checked by the database on PostgreSQL).
+  bookingId      String?
+  registrationId String?
+  /// NOTHING_OWED | ALREADY_RETURNED | NEEDS_INFORMATION
+  result         String
+  note           String
+  /// The figures as they stood (JSON). If they change, the check no longer counts.
+  figures        String
+  /// RECORDED (information still needed) | WAITING | AGREED | REFUSED | WITHDRAWN | VOID
+  status         String
+  /// "review:<owner>" while waiting for the second person: one at a time.
+  openKey        String?   @unique
+  createdById    String
+  createdAt      DateTime  @default(now())
+  decidedById    String?
+  decidedAt      DateTime?
+  decisionNote   String?
+
+  booking      Booking?           @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  registration EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId])
+  @@index([registrationId])
   @@index([status])
 }
 

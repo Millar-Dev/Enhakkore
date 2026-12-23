@@ -9,6 +9,7 @@ import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dob
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
 import { stringify } from '../lib/json';
+import { announceDebtsOfDeleted, beforeDeletion, debtsToAnnounce } from '../services/accountDeletion';
 import { prisma } from '../lib/prisma';
 import { assertRecentAuth, requireAuth } from '../middleware/auth';
 import { sendSecurityNotice } from '../services/securityNotices';
@@ -664,6 +665,14 @@ meRouter.post(
   }),
 );
 
+/** Shown above the password on the "Delete my account" screen. */
+meRouter.get(
+  '/delete-account/summary',
+  route(async (req, res) => {
+    res.json(await beforeDeletion(req.auth!.id));
+  }),
+);
+
 /**
  * Delete my account (App Store and Play Store require this inside the app).
  *
@@ -686,6 +695,8 @@ meRouter.post(
     if (me.role === 'ADMIN' && !me.adminRoleId) throw ApiError.forbidden('The owner account cannot be deleted from the app. Hand ownership to someone else first.');
 
     const id = me.id;
+    // Money owed back stays owed. Whatever goes wrong with telling Finance, the account is still deleted: the debts stay on their list.
+    const owed = await debtsToAnnounce(id).catch(() => []);
     const randomHash = await bcrypt.hash(randomUUID() + randomUUID(), 10);
     // Each removal stands alone: one missing table must not leave personal data behind.
     const removals = [
@@ -744,6 +755,7 @@ meRouter.post(
     // Held posts still waiting for review are withdrawn, never published. If this fails, the
     // retention job withdraws them later; their content is removed 90 days after the deletion.
     await withdrawHeldPostsOfDeletedAccount(id).catch((error) => console.error('[delete-account] withdrawing held posts failed', error instanceof Error ? error.message : error));
+    await announceDebtsOfDeleted(owed).catch((error) => console.error('[delete-account] finance was not told about money owed', error instanceof Error ? error.name : 'error'));
     res.json({ ok: true });
   }),
 );

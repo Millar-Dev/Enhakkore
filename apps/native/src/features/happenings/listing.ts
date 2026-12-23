@@ -1,4 +1,5 @@
 import type { EventDetail } from '@enhakkore/api-client';
+import type { HolderTicket } from '@enhakkore/shared';
 import { useQuery } from '@tanstack/react-query';
 import { client } from '@/core/api';
 import { eventRegistration } from './data';
@@ -149,7 +150,8 @@ export interface EventViewer {
   isOrganiser: boolean;
 }
 
-export type EventWithViewer = EventDetail & { viewer?: EventViewer | null; attendeesVisible?: boolean };
+/** `viewerTickets`: every purchase of this member, with what happened to it (older servers do not send it). */
+export type EventWithViewer = EventDetail & { viewer?: EventViewer | null; viewerTickets?: HolderTicket[]; attendeesVisible?: boolean };
 
 export type EventBarState = 'hosting' | 'registered' | 'paymentPending' | 'awaiting' | 'register' | 'external' | 'closed' | 'soldOut' | 'none';
 

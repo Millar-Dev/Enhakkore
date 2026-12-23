@@ -6,6 +6,7 @@ import { DIVISION_LABELS, FINANCE_CATEGORY_LABELS, formatMoney, toMajor } from '
 import { AdminShell, Panel, StatusPill, btn } from '@/components/admin/AdminShell';
 import { sums } from '@/components/admin/ResourceExtras';
 import { MoneyToReturn } from '@/components/admin/MoneyToReturn';
+import { FinanceReviews } from '@/components/admin/FinanceReviews';
 import { TransactionForm } from '@/components/admin/TransactionForm';
 import { ApiError, api } from '@/lib/api';
 import { downloadCsv } from '@/lib/download';
@@ -20,10 +21,11 @@ export default function FinancePage() {
   const { user } = useSession();
   const addParam = useQueryParam('add');
   const statusParam = useQueryParam('status');
-  const [tab, setTab] = useState<'reports' | 'transactions' | 'return'>('reports');
+  const [tab, setTab] = useState<'reports' | 'transactions' | 'return' | 'review'>('reports');
   const tabParam = useQueryParam('tab');
   const qParam = useQueryParam('q');
-  useEffect(() => { if (tabParam === 'return') setTab('return'); }, [tabParam]);
+  const kindParam = useQueryParam('kind');
+  useEffect(() => { if (tabParam === 'return' || tabParam === 'review') setTab(tabParam); }, [tabParam]);
   const [year, setYear] = useState(new Date().getUTCFullYear());
   const [adding, setAdding] = useState<string | null>(null);
   const [filters, setFilters] = useState({ type: '', division: '', currency: '', q: '', from: '', to: '', status: '' });
@@ -47,10 +49,10 @@ export default function FinancePage() {
 
   const refresh = useCallback(() => { void list.reload(); void reports.reload(); }, [list.reload, reports.reload]);
 
-  /** The second person says a booking payment never arrived, or refuses a refund (or its recorder takes it back). */
+  /** The second person says a booking or ticket payment never arrived, or refuses a refund (or its recorder takes it back). */
   const undo = async (row: any) => {
     const refund = row.type === 'REFUND';
-    const reason = await askText(refund ? (row.createdById === user?.id ? 'Why do you take back this refund entry?' : 'Why do you refuse this refund?') : 'What did you check? The payment is taken off the booking, and the traveller is told it was not found.');
+    const reason = await askText(refund ? (row.createdById === user?.id ? 'Why do you take back this refund entry?' : 'Why do you refuse this refund?') : 'What did you check? The payment is taken off the booking or ticket, and the person is told it was not found.');
     if (!reason) return;
     try {
       await api.post(`/cc/finance/transactions/${row.id}/${refund ? 'reject' : 'not-received'}`, { reason });
@@ -59,7 +61,7 @@ export default function FinancePage() {
     }
     refresh();
   };
-  const mayUndo = (row: any) => row.status === 'PENDING' && row.bookingId && (row.createdById === user?.id ? row.type === 'REFUND' && can(user, 'finance.create') : ['REFUND', 'INCOME'].includes(row.type) && can(user, 'finance.publish'));
+  const mayUndo = (row: any) => row.status === 'PENDING' && (row.bookingId || row.registrationId) && (row.createdById === user?.id ? row.type === 'REFUND' && can(user, 'finance.create') : ['REFUND', 'INCOME'].includes(row.type) && can(user, 'finance.publish'));
 
   const cancel = async (id: string) => {
     const reason = (await askText('Why cancel this line? (It stays in the history.)'));
@@ -85,13 +87,15 @@ export default function FinancePage() {
       }
     >
       <p className="mb-4 rounded-xl bg-white p-3 text-xs text-ink-muted">Business money only — donations are kept in their own ledger and never counted here. Each currency is totalled separately.</p>
-      <div className="mb-5 flex gap-2">
+      <div className="mb-5 flex flex-wrap gap-2">
         <button className={`chip ${tab === 'reports' ? 'chip-active' : ''}`} onClick={() => setTab('reports')}>Reports</button>
         <button className={`chip ${tab === 'transactions' ? 'chip-active' : ''}`} onClick={() => setTab('transactions')}>Transactions</button>
         <button className={`chip ${tab === 'return' ? 'chip-active' : ''}`} onClick={() => setTab('return')} data-testid="finance-return-tab">Money to return</button>
+        <button className={`chip ${tab === 'review' ? 'chip-active' : ''}`} onClick={() => setTab('review')} data-testid="finance-review-tab">To review</button>
       </div>
 
-      {tab === 'return' && <MoneyToReturn key={qParam ?? ''} q={qParam} onChanged={refresh} />}
+      {tab === 'return' && <MoneyToReturn key={`${qParam ?? ''}:${kindParam ?? ''}`} q={qParam} kind={kindParam} onChanged={refresh} />}
+      {tab === 'review' && <FinanceReviews onChanged={refresh} />}
 
       {tab === 'reports' && (
         <div className="grid gap-5">

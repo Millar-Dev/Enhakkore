@@ -18,6 +18,7 @@ import { PillTabs } from './kit';
 import { ChatPanel, PeoplePanel, UpdatesPanel } from './ListingTabs';
 import { currentTab, eventBarState, listingTabs, tabFromParam, useChatAccess, type EventWithViewer, type ListingTab, type RegisterResult } from './listing';
 import { Fact, Hero, ReportLink, Section } from './parts';
+import { TicketNotes } from './TicketNotes';
 
 /**
  * Event details, as on the website: poster and title, then the section tabs
@@ -96,6 +97,8 @@ export function EventScreen({ slug, initialTab }: { slug: string; initialTab?: s
           </View>
           <Text variant="title" accessibilityRole="header">{e.title}</Text>
           {e.summary ? <Text variant="heading">{e.summary}</Text> : null}
+
+          <TicketNotes tickets={e.viewerTickets} />
 
           <PillTabs items={listingTabs(access.data).map((k) => [k, tabLabel[k]] as [ListingTab, string])} selected={shown} onSelect={setTab} label={tr('listing.tab.label')} />
 

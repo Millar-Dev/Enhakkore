@@ -48,6 +48,9 @@ function holdCutoff(now = Date.now()) {
   return new Date(now - EVENT_HOLD_MINUTES * 60_000);
 }
 
+/** A purchase opened again gets a new hold: its time runs from the reopening. */
+const reopenedSince = () => ({ kind: 'REOPEN', createdAt: { gte: holdCutoff() } });
+
 /** Where-clause for unpaid holds that have expired. */
 function expiredHoldWhere(eventId?: string): Prisma.EventRegistrationWhereInput {
   return {
@@ -56,6 +59,7 @@ function expiredHoldWhere(eventId?: string): Prisma.EventRegistrationWhereInput 
     amountDue: { gt: 0 },
     amountPaid: 0,
     createdAt: { lt: holdCutoff() },
+    adjustments: { none: reopenedSince() },
   };
 }
 
@@ -64,7 +68,7 @@ export function liveHoldWhere(eventId: string): Prisma.EventRegistrationWhereInp
   return {
     eventId,
     status: 'PENDING_PAYMENT',
-    OR: [{ amountPaid: { gt: 0 } }, { amountDue: 0 }, { createdAt: { gte: holdCutoff() } }],
+    OR: [{ amountPaid: { gt: 0 } }, { amountDue: 0 }, { createdAt: { gte: holdCutoff() } }, { adjustments: { some: reopenedSince() } }],
   };
 }
 
@@ -76,7 +80,7 @@ export function liveHoldWhere(eventId: string): Prisma.EventRegistrationWhereInp
  */
 export async function releaseExpiredHolds(eventId?: string, db?: Prisma.TransactionClient): Promise<number> {
   const client = db ?? prisma;
-  const expired = await client.eventRegistration.findMany({ where: expiredHoldWhere(eventId), select: { id: true, ticketId: true, quantity: true, notes: true }, take: 500 });
+  const expired = await client.eventRegistration.findMany({ where: expiredHoldWhere(eventId), select: { id: true, ticketId: true, quantity: true, validQuantity: true, notes: true }, take: 500 });
   let released = 0;
   for (const hold of expired) {
     const release = async (tx: Prisma.TransactionClient) => {
@@ -85,7 +89,8 @@ export async function releaseExpiredHolds(eventId?: string, db?: Prisma.Transact
         data: { status: 'CANCELLED', notes: `${hold.notes ? `${hold.notes}\n` : ''}[Hold expired: not paid within ${EVENT_HOLD_MINUTES} minutes]`.slice(0, 1000) },
       });
       if (moved.count === 0) return false;
-      if (hold.ticketId) await tx.eventTicket.updateMany({ where: { id: hold.ticketId, sold: { gte: hold.quantity } }, data: { sold: { decrement: hold.quantity } } });
+      const places = hold.validQuantity ?? hold.quantity;
+      if (hold.ticketId) await tx.eventTicket.updateMany({ where: { id: hold.ticketId, sold: { gte: places } }, data: { sold: { decrement: places } } });
       return true;
     };
     if (await (db ? release(db) : prisma.$transaction(release))) released += 1;

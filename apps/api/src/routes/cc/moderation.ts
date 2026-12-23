@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../../lib/http';
+import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
@@ -162,7 +163,7 @@ async function loadListing(kind: Kind, id: string) {
     return a ? { ...a, owner: a.organiserUserId ?? a.createdById } : null;
   }
   if (kind === 'EVENT') {
-    const e = await prisma.event.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, createdById: true } });
+    const e = await prisma.event.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, createdById: true, cancelledAt: true } });
     return e ? { ...e, owner: e.createdById } : null;
   }
   const t = await prisma.trip.findUnique({ where: { id }, select: { id: true, title: true, slug: true, status: true, publishedAt: true, organizer: { select: { userId: true } } } });
@@ -177,6 +178,7 @@ async function decide(req: Request, kind: Kind, id: string, action: Action, note
   const listing = await loadListing(kind, id);
   if (!listing) throw ApiError.notFound(`That ${WORD[kind]} was not found.`);
   if (!rule.from.includes(listing.status)) throw ApiError.conflict(`This ${WORD[kind]} is ${listing.status.toLowerCase().replace(/_/g, ' ')} and cannot be ${action === 'changes' ? 'sent back for changes' : `${action}d`}. Refresh the queue.`, 'wrong_state');
+  if ('cancelledAt' in listing && listing.cancelledAt && rule.to !== 'ARCHIVED') throw ApiError.unprocessable(EVENT_STAYS_CANCELLED, 'event_cancelled');
   const data: Record<string, unknown> = { status: rule.to };
   if (rule.to === 'PUBLISHED' && !listing.publishedAt) data.publishedAt = new Date();
   if (note) data.reviewNotes = note;
@@ -185,7 +187,7 @@ async function decide(req: Request, kind: Kind, id: string, action: Action, note
   const where = { id: listing.id, status: listing.status };
   const changed =
     kind === 'ACTIVITY' ? await prisma.activity.updateMany({ where, data })
-    : kind === 'EVENT' ? await prisma.event.updateMany({ where, data })
+    : kind === 'EVENT' ? await prisma.event.updateMany({ where: { ...where, ...('cancelledAt' in listing ? { cancelledAt: listing.cancelledAt } : {}) }, data })
     : await prisma.trip.updateMany({ where, data });
   if (!changed.count) throw ApiError.conflict('Someone else decided this a moment ago. Refresh the queue.', 'wrong_state');
   await audit(req, {

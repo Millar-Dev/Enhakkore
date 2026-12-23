@@ -27,13 +27,18 @@ interface Booking {
   user: { name: string };
 }
 
+/** What a payment or a debt is recorded on: a trip booking, or a ticket purchase in the same shape (see ticketAsBooking). */
+export type MoneyOn = Pick<Booking, 'id' | 'reference' | 'status' | 'totalAmount' | 'amountPaid' | 'outstanding' | 'currency' | 'updatedAt' | 'user'> & { ticket?: boolean };
+const pathOf = (on: MoneyOn) => `/cc/${on.ticket ? 'registrations' : 'applications'}/${on.id}`;
+
 /**
- * Money that arrived for a trip booking. More than is due (or anything on a
- * closed booking) can be recorded as it really was, once staff confirm it; the
+ * Money that arrived for a trip booking or a ticket. More than is due (or anything on a
+ * closed one) can be recorded as it really was, once staff confirm it; the
  * extra is then owed back.
  */
-export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: Booking; onClose: () => void; onSaved: () => void }) {
+export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: MoneyOn; onClose: () => void; onSaved: () => void }) {
   const { currency } = booking;
+  const thing = booking.ticket ? 'ticket' : 'booking';
   const money = (minor: number) => formatMoney({ amount: minor, currency });
   const closed = CLOSED.includes(booking.status);
   const due = closed ? 0 : Math.max(0, booking.outstanding);
@@ -55,7 +60,7 @@ export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: Booki
     const { typed } = amount;
     if (!typed.ok || Object.keys(found).length > 0) return;
     void send(async () => {
-      await api.post(`/cc/applications/${booking.id}/payments`, {
+      await api.post(`${pathOf(booking)}/payments`, {
         amount: toMajor(typed.minor, currency),
         currency,
         method,
@@ -63,6 +68,7 @@ export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: Booki
         note: note.trim() || undefined,
         date: date || undefined,
         confirmOwedBack: excess > 0,
+        version: booking.ticket ? booking.updatedAt : undefined,
       });
       onSaved();
     });
@@ -74,7 +80,7 @@ export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: Booki
         {node}
         <div className="rounded-2xl bg-[#f4efe6] p-4 text-sm text-[#0b0e16]">
           <p className="font-semibold">{booking.user.name} · {booking.reference}</p>
-          <p className="mt-1">{closed ? 'This booking is closed, so nothing is due on it.' : <>Still due: <strong>{money(due)}</strong> of {money(booking.totalAmount)}</>}</p>
+          <p className="mt-1">{closed ? `This ${thing} is closed, so nothing is due on it.` : <>Still due: <strong>{money(due)}</strong> of {money(booking.totalAmount)}</>}</p>
         </div>
         <p className="text-[0.82rem] text-[#5d6474]">Record this only after you have seen the money arrive. Someone else on the team then checks it in Finance.</p>
         <div>
@@ -83,7 +89,7 @@ export function TripPaymentSheet({ booking, onClose, onSaved }: { booking: Booki
         </div>
         {excess > 0 && (
           <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4" data-testid="payment-excess">
-            <p className="text-sm font-semibold text-[#0b0e16]">{money(excess)} {closed ? 'came in after this booking closed' : 'more than is due'}. It is recorded as owed back to the traveller.</p>
+            <p className="text-sm font-semibold text-[#0b0e16]">{money(excess)} {closed ? `came in after this ${thing} closed` : 'more than is due'}. It is recorded as owed back to the {booking.ticket ? 'ticket holder' : 'traveller'}.</p>
             <Toggle on={confirmed} onChange={(on) => { setConfirmed(on); clear('confirm'); }} label="This amount really arrived" />
             {fields.confirm && <span className="text-[0.78rem] font-semibold text-[#b42318]">{fields.confirm}</span>}
           </div>
@@ -126,8 +132,8 @@ export function RemoveTravellerSheet({ booking, traveller, onClose, onSaved }: {
   );
 }
 
-/** For a booking that is over (an older one, or something that went wrong on the trip): money is owed back on it. */
-export function OweSheet({ booking, onClose, onSaved }: { booking: Booking; onClose: () => void; onSaved: () => void }) {
+/** For a booking or ticket that is over (an older one, or something that went wrong on the trip): money is owed back on it. */
+export function OweSheet({ booking, onClose, onSaved }: { booking: MoneyOn; onClose: () => void; onSaved: () => void }) {
   const amount = useAmount(booking.currency);
   const [reason, setReason] = useState('');
   const { busy, send, node, fields, setFields, clear } = useSend();
@@ -139,7 +145,7 @@ export function OweSheet({ booking, onClose, onSaved }: { booking: Booking; onCl
     const { typed } = amount;
     if (!typed.ok || found.reason) return;
     void send(async () => {
-      await api.post(`/cc/applications/${booking.id}/owe`, { amount: toMajor(typed.minor, booking.currency), currency: booking.currency, reason: reason.trim(), version: booking.updatedAt });
+      await api.post(`${pathOf(booking)}/owe`, { amount: toMajor(typed.minor, booking.currency), currency: booking.currency, reason: reason.trim(), version: booking.updatedAt });
       onSaved();
     });
   };
@@ -147,7 +153,7 @@ export function OweSheet({ booking, onClose, onSaved }: { booking: Booking; onCl
     <Sheet title="Money owed back" onClose={onClose} footer={<button type="button" onClick={save} disabled={busy} className={sheetButton} data-testid="owe-save">{busy ? 'Saving…' : amount.typed.ok ? `Add ${money(amount.typed.minor)} as owed` : 'Add as owed'}</button>}>
       <div className="grid gap-5">
         {node}
-        <div className="rounded-2xl bg-[#f4efe6] p-4 text-sm text-[#0b0e16]"><p className="font-semibold">{booking.user.name} · {booking.reference}</p><p className="mt-1">Held on this booking: <strong>{money(booking.amountPaid)}</strong></p></div>
+        <div className="rounded-2xl bg-[#f4efe6] p-4 text-sm text-[#0b0e16]"><p className="font-semibold">{booking.user.name} · {booking.reference}</p><p className="mt-1">Held on this {booking.ticket ? 'ticket' : 'booking'}: <strong>{money(booking.amountPaid)}</strong></p></div>
         <p className="text-[0.82rem] text-[#5d6474]">This puts the amount on the Money to return list. It sends nothing, and it can be taken off again only by sending the money or with a second person’s agreement.</p>
         {amount.field('Amount owed back', 'owe-amount')}
         <Field label="Why is it owed?" error={fields.reason}><textarea className={textarea} value={reason} onChange={(event) => { setReason(event.target.value); clear('reason'); }} maxLength={1000} data-testid="owe-reason" /></Field>

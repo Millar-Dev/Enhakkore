@@ -18,6 +18,7 @@ import {
 import { can } from '../middleware/auth';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
+import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
 import { eatDayEnd, eatDayStart } from '../lib/eatDay';
 import { releaseExpiredHolds } from '../services/eventHolds';
@@ -639,10 +640,15 @@ publicRouter.get(
       // instead of offering to register again. A confirmed one wins over older pending ones.
       const mine = await prisma.eventRegistration.findMany({
         where: { eventId: row.id, userId: req.auth.id, status: { not: 'CANCELLED' } },
-        select: { status: true, reference: true, amountDue: true, currency: true },
+        select: { id: true, status: true, reference: true, amountDue: true, currency: true },
         orderBy: { createdAt: 'desc' },
       });
-      const registration = mine.find((r) => r.status === 'CONFIRMED') ?? mine[0] ?? null;
+      const own = mine.find((r) => r.status === 'CONFIRMED') ?? mine[0] ?? null;
+      const tickets = await holderTickets(req.auth.id, row.id);
+      // Installed apps read amountDue as "still to pay": once tickets were cancelled or reduced, that is the balance.
+      const registration = own && { status: own.status, reference: own.reference, amountDue: tickets.get(own.id)?.toPay ?? own.amountDue, currency: own.currency };
+      // Every purchase of this viewer that needs a word: cancelled, reopened, changed or with money coming back.
+      event.viewerTickets = [...tickets.values()].map(({ eventId: _e, createdAt: _c, ...ticket }) => ticket);
       const organiser = [row.managerId, row.createdById, ...parseList(row.coHostIds)].includes(req.auth.id);
       event.viewer = { registration, isOrganiser: organiser };
     }

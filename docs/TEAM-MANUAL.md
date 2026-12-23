@@ -70,9 +70,10 @@ Give the transaction reference of the money you sent, or for cash a note of who 
 over and how it was acknowledged. Someone else then checks it in **Finance**; until they
 do, tell the traveller that the refund is being checked, not that it is done.
 
-Work from **Finance → Money to return**: every paid trip booking that closed is there until
+Work from **Finance → Money to return**: every paid trip booking or event ticket that closed is there until
 its money has gone back and been checked. Lines older than 14 days are marked overdue.
-Keeping any part under the cancellation terms needs a second person's approval.
+Keeping any part under the cancellation terms needs a second person's approval. When a whole event is cancelled, nothing may be kept.
+Older records with unexplained money are in **Finance → To review**.
 
 ## 4. Checking people in (events, activities, trips)
 

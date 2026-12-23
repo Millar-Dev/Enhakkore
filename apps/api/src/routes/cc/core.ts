@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import {
   DEFAULT_SETTINGS,
+  EVENT_PUBLIC_STATUSES,
   SENSITIVE_SETTINGS,
   SETTINGS_GROUPS,
   SETTINGS_PERMISSION,
@@ -9,6 +10,8 @@ import {
   type SettingsGroup,
 } from '@enhakkore/shared';
 import { ApiError, pageParams, paginated, route } from '../../lib/http';
+import { liveTickets } from '../../services/eventGuard';
+import { isPartner, registrationsSeenBy } from '../../services/partnerScope';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertPermission, can } from '../../middleware/auth';
@@ -131,7 +134,7 @@ coreRouter.get(
       prisma.booking.count({ where: { channel: 'APPLICATION', status: { in: ['APPLIED', 'PENDING_PAYMENT'] } } }),
       prisma.booking.count({ where: { channel: 'APPLICATION', status: 'CONFIRMED' } }),
       prisma.event.count({ where: { startsAt: { gte: now }, status: { in: ['PUBLISHED', 'SOLD_OUT'] } } }),
-      prisma.eventRegistration.count({ where: { status: 'PENDING_PAYMENT' } }),
+      prisma.eventRegistration.count({ where: { AND: [{ status: 'PENDING_PAYMENT' }, registrationsSeenBy(req)] } }),
       prisma.place.count({ where: { status: 'PUBLISHED' } }),
       prisma.enquiry.count({ where: { status: 'NEW' } }),
       prisma.report.count({ where: { status: 'OPEN' } }),
@@ -258,9 +261,20 @@ coreRouter.get(
     if (refundsDue && refundsDue.open > 0) {
       alerts.push({
         tone: refundsDue.overdue > 0 ? 'warning' : 'info',
-        message: `Money is owed back on ${refundsDue.open} closed or overpaid booking${refundsDue.open === 1 ? '' : 's'}${refundsDue.overdue > 0 ? `, ${refundsDue.overdue} of them overdue` : ''}.`,
+        message: `Money is owed back on ${refundsDue.open} booking${refundsDue.open === 1 ? '' : 's'} or ticket${refundsDue.open === 1 ? '' : 's'}${refundsDue.overdue > 0 ? `, ${refundsDue.overdue} of them overdue` : ''}.`,
         href: '/admin/finance?tab=return',
       });
+    }
+    if (can(req, 'events.view') && !isPartner(req.auth)) {
+      // Hidden (for example suspended for safety) or cancelled, with people still holding tickets that let them in.
+      const hidden = await prisma.event.findMany({
+        where: { isDemo: false, OR: [{ status: 'CANCELLED' }, { cancelledAt: { not: null } }, { status: { notIn: EVENT_PUBLIC_STATUSES }, OR: [{ startsAt: { gte: now } }, { endsAt: { gte: now } }] }], registrations: { some: liveTickets } },
+        select: { id: true, title: true },
+        orderBy: { startsAt: 'asc' },
+        take: 20,
+      });
+      for (const event of hidden.slice(0, 5)) alerts.push({ tone: 'warning', message: `“${event.title}” is hidden or cancelled but still has live tickets. Finish cancelling it, or open it again.`, href: `/admin/r/events/${event.id}` });
+      if (hidden.length > 5) alerts.push({ tone: 'warning', message: `${hidden.length === 20 ? '20 or more' : hidden.length} hidden or cancelled events still have live tickets.`, href: '/admin/r/events' });
     }
     if (failedLogins && failedLogins >= 10) {
       alerts.push({ tone: 'warning', message: `${failedLogins} failed sign-in attempts in the last 24 hours.`, href: '/admin/security' });

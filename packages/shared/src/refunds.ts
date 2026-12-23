@@ -1,7 +1,7 @@
 import { formatMoney } from './money';
 
 /**
- * Money owed back on a trip booking: the one place its state is worked out,
+ * Money owed back on a trip booking or a ticket purchase: the one place its state is worked out,
  * for the API, the website and the app. Nothing here is stored; it is read off
  * the amounts, so what is shown can never disagree with the figures.
  */
@@ -40,6 +40,12 @@ export const REFUND_CAUSE_LABELS: Record<string, string> = {
   OTHER: 'Added by the team',
   RETAINED: 'Kept under the cancellation terms',
   NOT_RECEIVED: 'A payment turned out not to have arrived',
+  TICKET_CANCELLED: 'Ticket cancelled',
+  TICKETS_CANCELLED: 'Some tickets cancelled',
+  EVENT_CANCELLED: 'Event cancelled',
+  PRICE_REDUCED: 'Price reduced',
+  TICKET_REOPENED: 'Put back onto the reopened ticket, as the holder agreed',
+  STILL_TO_PAY: 'Counted towards tickets that were no longer fully paid',
 };
 
 /** What is still to be sent, what is waiting for its second check, and what has truly gone back. */
@@ -102,4 +108,125 @@ export function moneyBackLines(back: MoneyBack, locale: 'en' | 'sw' = 'en'): str
     else lines.push(sw ? `Unastahili kurudishiwa ${money(back.owed)}.` : `${money(back.owed)} is owed back to you.`);
   }
   return [...lines, ...kept];
+}
+
+/* --------------------------------- Tickets --------------------------------- */
+
+/** One ticket purchase as stored. `quantity` and `amountDue` are what was bought; they never change. */
+export interface TicketPurchase {
+  status: string;
+  quantity: number;
+  amountDue: number;
+  validQuantity?: number | null;
+  currentValue?: number | null;
+  /** Money held for it now. */
+  amountPaid: number;
+}
+
+/** The seven figures of a ticket purchase, and the two that split "returned" and "received". */
+export interface TicketFigures {
+  originalQuantity: number;
+  originalPrice: number;
+  validQuantity: number;
+  currentValue: number;
+  received: number;
+  /** Checked by a second person. */
+  returned: number;
+  /** Recorded as sent, not checked yet: never shown as returned. */
+  checking: number;
+  retained: number;
+  owed: number;
+  toPay: number;
+  /** The part of what was received that pays for the valid tickets. */
+  paying: number;
+}
+
+export const TICKET_CLOSED = ['CANCELLED', 'REFUNDED'];
+
+/**
+ * Received = paying for valid tickets + still owed + returned or being checked
+ * + retained. Every shilling is in exactly one of them.
+ */
+export function ticketFigures(ticket: TicketPurchase, due?: (MoneyOwed & { amountRetained: number }) | null): TicketFigures {
+  const closed = TICKET_CLOSED.includes(ticket.status);
+  const currentValue = closed ? 0 : (ticket.currentValue ?? ticket.amountDue);
+  const owed = due ? due.amountDue - due.amountRecorded : 0;
+  const retained = due?.amountRetained ?? 0;
+  const paying = ticket.amountPaid - owed - retained;
+  return {
+    originalQuantity: ticket.quantity,
+    originalPrice: ticket.amountDue,
+    validQuantity: closed ? 0 : (ticket.validQuantity ?? ticket.quantity),
+    currentValue,
+    received: ticket.amountPaid + (due?.amountRecorded ?? 0),
+    returned: due?.amountVerified ?? 0,
+    checking: due ? due.amountRecorded - due.amountVerified : 0,
+    retained,
+    owed,
+    toPay: Math.max(0, currentValue - paying),
+    paying,
+  };
+}
+
+/** What `quantity` tickets cost when `valid` of them cost `value` together: rounded down, in the holder's favour. */
+export const valueOfTickets = (value: number, valid: number, quantity: number) => (quantity >= valid ? value : Math.floor((value * quantity) / valid));
+
+export const AGREED_HOW = ['WHATSAPP', 'PHONE', 'EMAIL', 'IN_PERSON'] as const;
+export const AGREED_HOW_LABELS: Record<(typeof AGREED_HOW)[number], string> = { WHATSAPP: 'WhatsApp', PHONE: 'Phone call', EMAIL: 'Email', IN_PERSON: 'In person' };
+
+export const TICKET_CHANGE_LABELS: Record<string, string> = { CANCEL_SOME: 'Some tickets cancelled', CANCEL_ALL: 'Whole purchase closed', REOPEN: 'Reopened', PRICE_REDUCTION: 'Price reduced' };
+
+/** The sentences ticket holders read, in the two languages the owner has approved word for word. */
+export const TICKET_LINES = {
+  cancelled: { en: 'Your ticket was cancelled.', sw: 'Tiketi yako imeghairiwa.' },
+  eventCancelled: { en: 'This event was cancelled. Your ticket is no longer valid.', sw: 'Tukio hili limeghairiwa. Tiketi yako haitumiki tena.' },
+  reopenedUsed: {
+    en: 'Your ticket is open again. As you agreed, your money that we had to return to you has been used to pay for this ticket.',
+    sw: 'Tiketi yako imefunguliwa tena. Kama ulivyokubali, pesa zako tulizopaswa kukurudishia zimetumika kulipia tiketi hii.',
+  },
+  usePhone: { en: 'The team will use the phone number on your ticket.', sw: 'Timu itatumia namba ya simu iliyo kwenye tiketi yako.' },
+} as const;
+
+/** Before someone deletes their account: what they stay entitled to. */
+export const stillOwedLine = (amount: string, locale: 'en' | 'sw' = 'en') =>
+  locale === 'sw'
+    ? `Enhakkore bado inapaswa kukurudishia ${amount}. Hata ukifuta akaunti yako, bado unastahili kurudishiwa pesa hizi.`
+    : `Enhakkore still has to return ${amount} to you. Even if you delete your account, you are still entitled to this money.`;
+
+/** Paid places that deleting an account does not cancel. English only until its Swahili is approved. */
+export function paidStillLine(tickets: number, trips: number): string | null {
+  const parts = [tickets > 0 ? `${tickets} paid ticket${tickets === 1 ? '' : 's'}` : '', trips > 0 ? `${trips} paid trip${trips === 1 ? '' : 's'}` : ''].filter(Boolean);
+  return parts.length === 0 ? null : `You still have ${parts.join(' and ')}. Deleting your account does not cancel ${tickets + trips === 1 ? 'it' : 'them'}.`;
+}
+
+/** What the holder of a ticket is shown about it. The team's own notes and reasons are never in here. */
+export interface HolderTicket {
+  reference: string;
+  status: string;
+  closed: boolean;
+  /** The whole event was cancelled, with the message its ticket holders were sent. */
+  eventCancelled: boolean;
+  eventMessage: string | null;
+  validQuantity: number;
+  originalQuantity: number;
+  currentValue: number;
+  toPay: number;
+  currency: string;
+  /** Opened again with money that was owed back, as the holder agreed. */
+  reopenedWithOwedMoney: boolean;
+  moneyBack: MoneyBack | null;
+}
+
+/** The holder's sentences about one ticket, most important first. Empty when it stands as it was bought. */
+export function holderTicketLines(ticket: HolderTicket, locale: 'en' | 'sw' = 'en'): string[] {
+  const lines: string[] = [];
+  if (ticket.eventCancelled) lines.push(TICKET_LINES.eventCancelled[locale], ...(ticket.eventMessage ? [ticket.eventMessage] : []));
+  else if (ticket.closed) lines.push(TICKET_LINES.cancelled[locale]);
+  else {
+    if (ticket.reopenedWithOwedMoney) lines.push(TICKET_LINES.reopenedUsed[locale]);
+    // These two are English only until their Swahili is approved.
+    if (ticket.validQuantity < ticket.originalQuantity) lines.push(`${ticket.validQuantity} of your ${ticket.originalQuantity} tickets ${ticket.validQuantity === 1 ? 'is' : 'are'} valid.`);
+    if (ticket.toPay > 0 && (ticket.reopenedWithOwedMoney || ticket.validQuantity < ticket.originalQuantity)) lines.push(`${formatMoney({ amount: ticket.toPay, currency: ticket.currency })} is still to pay.`);
+  }
+  return [...lines, ...(ticket.moneyBack ? moneyBackLines(ticket.moneyBack, locale) : [])];
 }

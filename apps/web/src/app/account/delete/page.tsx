@@ -2,10 +2,14 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { TICKET_LINES, formatMoney, paidStillLine, stillOwedLine } from '@enhakkore/shared';
 import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout/DashboardShell';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { nativeSignOut } from '@/lib/native';
+import { useApi } from '@/lib/useApi';
+
+interface Before { owed: { currency: string; amount: number }[]; owedOnTicket: boolean; paidTickets: number; paidTrips: number }
 
 /** Delete my account: what goes, what stays, then password + typing DELETE. */
 export default function DeleteAccountPage() {
@@ -15,6 +19,9 @@ export default function DeleteAccountPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // If this cannot be read, the account can still be deleted: the money stays owed either way.
+  const { data: before } = useApi<Before>('/me/delete-account/summary');
+  const paid = before ? paidStillLine(before.paidTickets, before.paidTrips) : null;
   const ready = password.length > 0 && confirm.trim().toUpperCase() === 'DELETE';
 
   async function remove() {
@@ -69,6 +76,14 @@ export default function DeleteAccountPage() {
               </ul>
               <p>You can join again later with the same email as a new member.</p>
             </div>
+
+            {before && (before.owed.length > 0 || paid) && (
+              <div className="mt-5 grid gap-2 rounded-2xl border border-[#d4b07a] bg-[#f6ecd6] p-4 text-sm text-[#6b4f24]" data-testid="delete-account-owed">
+                {before.owed.map((owed) => <p key={owed.currency} className="font-semibold">{stillOwedLine(formatMoney(owed))}</p>)}
+                {before.owed.length > 0 && before.owedOnTicket && <p>{TICKET_LINES.usePhone.en}</p>}
+                {paid && <p>{paid}</p>}
+              </div>
+            )}
 
             <label className="mt-5 block text-sm font-bold" htmlFor="del-password">Your password</label>
             <input id="del-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 h-12 w-full rounded-xl border border-[#f6ecd6] bg-white px-4 text-base outline-none focus:border-[#d4b07a]" />

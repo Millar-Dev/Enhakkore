@@ -3,6 +3,8 @@ import { hasPermission } from '@enhakkore/shared';
 import { env } from '../env';
 import { prisma } from '../lib/prisma';
 import { shortCode } from '../lib/ids';
+import { retryOnConflict } from '../lib/txConflict';
+import { lockTicket } from './refundsDue';
 import type { AuthUser } from '../middleware/auth';
 
 /**
@@ -155,13 +157,34 @@ export async function syncPassesForUser(userId: string) {
           location: item.location,
           qr: item.qr,
           holderName,
-          ...(changed || reopened ? { token: newToken(), status: current.status === 'CHECKED_IN' && !changed ? 'CHECKED_IN' : 'VALID', checkedInAt: changed ? null : current.checkedInAt } : {}),
+          ...(changed || reopened ? { token: newToken(), status: (current.status === 'CHECKED_IN' || (reopened && current.checkedInAt)) && !changed ? 'CHECKED_IN' : 'VALID', checkedInAt: changed ? null : current.checkedInAt } : {}),
         },
       });
     }
   }
   const stale = existing.filter((pass) => !keep.has(`${pass.subjectType}:${pass.subjectId}`) && pass.status === 'VALID');
   if (stale.length) await prisma.pass.updateMany({ where: { id: { in: stale.map((pass) => pass.id) } }, data: { status: 'CANCELLED' } });
+}
+
+/**
+ * Lets one pass in, once, and counts the person in the same transaction. A
+ * ticket's row is locked first, so a scan and a cancellation of that ticket go
+ * one after the other: a pass is never let in after its ticket was closed, and
+ * tickets are never cancelled on their own after their pass was scanned.
+ */
+export async function admitPass(pass: { id: string; subjectType: string; subjectId: string }, scannerId: string, at = new Date()): Promise<'VALID' | 'ALREADY_CHECKED_IN' | 'CANCELLED'> {
+  return retryOnConflict(() =>
+    prisma.$transaction(async (tx) => {
+      const ticket = pass.subjectType === 'EVENT_REGISTRATION' ? await lockTicket(tx, pass.subjectId) : null;
+      if (ticket && ticket.status !== 'CONFIRMED') return 'CANCELLED';
+      const admitted = await tx.pass.updateMany({ where: { id: pass.id, status: 'VALID' }, data: { status: 'CHECKED_IN', checkedInAt: at, checkedInById: scannerId } });
+      if (admitted.count === 0) return (await tx.pass.findUniqueOrThrow({ where: { id: pass.id } })).status === 'CANCELLED' ? 'CANCELLED' : 'ALREADY_CHECKED_IN';
+      // Keeps the attendance records in step.
+      if (pass.subjectType === 'SESSION_REGISTRATION') await tx.sessionRegistration.updateMany({ where: { id: pass.subjectId }, data: { attended: true } });
+      if (ticket && !ticket.checkedInAt) await tx.eventRegistration.update({ where: { id: ticket.id }, data: { checkedInAt: at, checkedInCount: { increment: 1 } } });
+      return 'VALID';
+    }),
+  );
 }
 
 /** Members holding a booking on this listing — their passes are synced before scanning. */
