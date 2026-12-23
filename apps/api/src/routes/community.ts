@@ -14,7 +14,7 @@ import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, r
 import { textContains } from '../lib/search';
 import { can, requireAuth } from '../middleware/auth';
 import { notify, notifyStaff } from '../services/notifications';
-import { paymentSummary, refundsBeingChecked } from './tripPayments';
+import { paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
 import { recordEngagement } from '../services/popularity';
 import { notifyEnquiry } from '../services/whatsapp';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
@@ -333,7 +333,7 @@ communityRouter.get(
       orderBy: { createdAt: 'desc' },
     });
     const checking = await refundsBeingChecked(rows);
-    res.json(rows.map((row) => ({ reference: row.reference, status: row.status, refundPending: checking.has(row.id), paymentStatus: row.paymentStatus, travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
+    res.json(rows.map((row) => ({ reference: row.reference, ...statusesForTraveller(row, checking.has(row.id)), refundPending: checking.has(row.id), travellers: row.travellers, totalAmount: row.totalAmount, amountPaid: row.amountPaid, currency: row.currency, trip: row.trip, departure: row.departure, createdAt: row.createdAt })));
   }),
 );
 
@@ -352,11 +352,11 @@ communityRouter.get(
     });
     if (!booking) throw ApiError.notFound('We could not find that application.');
     const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
+    const refundPending = (await refundsBeingChecked([booking])).has(booking.id);
     res.json({
       reference: booking.reference,
-      status: booking.status,
-      refundPending: (await refundsBeingChecked([booking])).has(booking.id),
-      paymentStatus: booking.paymentStatus,
+      ...statusesForTraveller(booking, refundPending),
+      refundPending,
       paymentSummary: paymentSummary(booking, booking.trip),
       travellers: booking.travellerList,
       priceTier: booking.priceTier,

@@ -15,6 +15,8 @@ interface PaymentData {
   status: string;
   paymentStatus: string;
   paymentStatusLabel: string;
+  /** A refund is recorded but nobody else has checked it yet, so it is not called refunded. */
+  refundPending?: boolean;
   summary: Summary;
   currencies: { code: string; available: boolean; rate: number; note: string }[];
   mobileMoney: { available: boolean; provider: string; note: string | null };
@@ -63,7 +65,7 @@ export function TripPayment({ reference, onChanged }: { reference: string; onCha
     <section className="rounded-2xl border border-line bg-white p-5" aria-labelledby="pay-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pay-heading" className="text-lg font-bold text-ink">Payment</h2>
-        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>{data.paymentStatusLabel}</span>
+        <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${data.paymentStatus === 'APPROVED' ? 'bg-safari-50 text-safari-700' : data.paymentStatus === 'REJECTED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>{data.refundPending ? 'Refund recorded, being checked' : data.paymentStatusLabel}</span>
       </div>
 
       <dl className="mt-3 grid gap-1 rounded-xl bg-[color:var(--color-cream)] p-4 text-sm">

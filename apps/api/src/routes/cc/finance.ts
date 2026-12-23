@@ -160,7 +160,7 @@ async function verifyPaymentLine(
     action: 'finance',
     entityType: 'transactions',
     entityId: row.id,
-    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)`,
+    summary: `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} from a recorded ${row.bookingId ? 'booking' : 'ticket'} payment (second check)${proofRemark(row)}`,
     before: { status: before.status },
     after: { status: row.status, ...makerChecked(row) },
     sensitive: true,
@@ -237,6 +237,13 @@ function typedMinor(amount: number, currency: string): number {
   }
   return minor;
 }
+
+/**
+ * Added to the audit entry when a refund without proof gets its second check.
+ * Every way of recording one now asks for proof, so this is one from before.
+ */
+const proofRemark = (row: { type: string; paymentMethod: string | null; reference: string | null; notes: string | null }) =>
+  row.type === 'REFUND' && refundEvidenceProblem({ method: row.paymentMethod, reference: row.reference, note: row.notes }) ? ' — older refund, no proof on file' : '';
 
 /** A refund typed into Finance carries the same proof as one recorded on a booking. */
 function assertRefundEvidence(line: { paymentMethod?: string | null; reference?: string | null; notes?: string | null }) {
@@ -346,11 +353,14 @@ financeRouter.patch(
     // A line that is (or becomes) a refund keeps its proof and its reference's key; cancelling frees the reference.
     if (type === 'REFUND' || before.type === 'REFUND') {
       const next = { ...before, ...input };
-      const proofChanges =
-        type !== before.type || before.status === 'CANCELLED' || (['paymentMethod', 'reference', 'notes'] as const).some((key) => input[key] !== undefined && (input[key] ?? '') !== (before[key] ?? ''));
+      // Checking or cancelling an older refund without proof leaves it as it is. Anything else (its
+      // amount, day, who it went to…) makes it a refund recorded now, and that needs the proof.
+      const changed =
+        changesFigures ||
+        before.status === 'CANCELLED' ||
+        (['paymentMethod', 'reference', 'notes', 'counterparty', 'relatedType', 'relatedId', 'relatedLabel'] as const).some((key) => input[key] !== undefined && (input[key] ?? '') !== (before[key] ?? ''));
       if (type !== 'REFUND' || next.status === 'CANCELLED') data.refKey = null;
-      else if (proofChanges) {
-        // An older refund without proof can still be verified or cancelled as it is; changing it needs the proof.
+      else if (changed) {
         assertRefundEvidence(next);
         data.refKey = refundRefKey(next.reference);
       }
@@ -358,7 +368,11 @@ financeRouter.patch(
     const row = await withRefundReferenceGuard(() =>
       prisma.$transaction(async (tx) => {
         if (data.refKey && data.refKey !== before.refKey) await claimRefundReference(tx, input.reference ?? before.reference, { exceptId: before.id });
-        return tx.financeTransaction.update({ where: { id: before.id }, data });
+        // The proof was judged on the line as read above, so a refund edited meanwhile is not written over.
+        const asRead = type === 'REFUND' || before.type === 'REFUND' ? { updatedAt: before.updatedAt } : {};
+        const moved = await tx.financeTransaction.updateMany({ where: { id: before.id, ...asRead }, data });
+        if (moved.count === 0) throw new ApiError(409, 'Someone has just changed this refund. Refresh to see it, then try again.', 'refund_conflict');
+        return tx.financeTransaction.findUniqueOrThrow({ where: { id: before.id } });
       }),
     );
     const diff = changedFields(before, row);
@@ -368,7 +382,7 @@ financeRouter.patch(
       entityType: 'transactions',
       entityId: row.id,
       summary: verified
-        ? `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} (second check)`
+        ? `Verified ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency} (second check)${proofRemark(row)}`
         : `Edited ${row.type.toLowerCase()} ${toMajor(row.amount, row.currency)} ${row.currency}`,
       before: diff.before,
       after: verified ? { ...diff.after, ...makerChecked(row) } : diff.after,

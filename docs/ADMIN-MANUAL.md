@@ -479,6 +479,10 @@ A recorded refund is **waiting for a second check**. Someone else verifies it in
 once they have seen that the money left. Until then the traveller sees "Refund recorded,
 being checked", not "Refunded".
 
+A refund recorded before proof was required can still be verified or cancelled as it is,
+and the audit trail says that no proof was on file. Changing anything else on it, such as
+its amount or date, needs the proof first.
+
 ## 36. Official communities and study groups
 
 **Official communities** (marked *Official*) are run by Enhakkore: Jogging & Running,

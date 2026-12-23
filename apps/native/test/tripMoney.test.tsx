@@ -1,7 +1,7 @@
 import type { TripApplication, TripDetail, TripPaymentInfo } from '@enhakkore/api-client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { initI18n } from '@/core/i18n';
+import { i18n, initI18n } from '@/core/i18n';
 import { TripBookingScreen } from '@/features/bookings/TripBookingScreen';
 import { TripApplyScreen } from '@/features/travel/TripApplyScreen';
 
@@ -166,6 +166,24 @@ describe('a refund that nobody has checked yet', () => {
     await show(<TripBookingScreen reference="ENH-SAMPLE" />);
     expect((await screen.findAllByText('Refund recorded, being checked')).length).toBe(2);
     expect(screen.queryByText('Refunded')).toBeNull();
+  });
+
+  it('is shown the same way with the closed statuses the server sends until the check, in both languages', async () => {
+    const closed = { status: 'CANCELLED', paymentStatus: 'REFUND_RECORDED', refundPending: true };
+    mockApplication.mockResolvedValue(booking('TZS', 270_000, { ...closed, cancelReason: 'Could not get leave' } as Partial<TripApplication>));
+    mockPayment.mockResolvedValue(payment('TZS', 270_000, null, { ...closed, paymentStatusLabel: 'Refund recorded, being checked' } as Partial<TripPaymentInfo>));
+    for (const [language, text] of [['en', 'Refund recorded, being checked'], ['sw', 'Marejesho ya fedha yamehifadhiwa na yanasubiri uhakiki.']] as const) {
+      await i18n.changeLanguage(language);
+      await show(<TripBookingScreen reference="ENH-SAMPLE" />);
+      expect((await screen.findAllByText(text)).length).toBe(2);
+      expect(screen.queryByText(i18n.t('bookings.pay.status.REFUNDED'))).toBeNull();
+      await screen.unmount();
+    }
+    await i18n.changeLanguage('en');
+  });
+
+  it('the deposit note uses the approved Swahili wording', () => {
+    expect(i18n.t('bookings.pay.fullPaymentNote', { lng: 'sw' })).toBe('Amana ya safari hii iko katika sarafu tofauti na bei ya safari. Ili nafasi yako ithibitishwe, lazima ulipe bei yote.');
   });
 
   it('is shown as refunded once checked', async () => {

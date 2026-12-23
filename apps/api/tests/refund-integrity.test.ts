@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { ACCOUNTS, DEMO_PASSWORD, type Api, invitationLinkFor, prisma, startApi } from './helpers';
+import { paymentGateway, setSimulatedPaymentsOverride } from '../src/services/payments';
 
 /**
  * Refunds recorded by the team (repair 1).
@@ -233,7 +234,7 @@ describe('the booking and its seats', () => {
     assert.equal((await lines(booking.id)).length, 1);
   });
 
-  test('the traveller sees "Refunded" only once a second person has checked it, and "being checked" until then', async () => {
+  test('the traveller is told "Refunded" only once a second person has checked it, also by app versions from before this rule', async () => {
     const { booking, member } = await paidBooking();
     const saved = await refund(ann.token, booking.id, await refundBody(booking.id, { amount: 150_000, cancel: true }));
     assert.equal(saved.status, 200, JSON.stringify(saved.body));
@@ -244,13 +245,25 @@ describe('the booking and its seats', () => {
       const page = await get(`/community/applications/${booking.reference}`);
       const list = own(await get('/community/applications'));
       const trips = own((await get('/account/trips')).items);
-      return { label: payment.paymentStatusLabel, trips: trips?.statusLabel, pending: [payment.refundPending, page.refundPending, list?.refundPending] };
+      const own2 = await get(`/bookings/${booking.reference}`);
+      const mine = own((await get('/bookings?pageSize=50')).items);
+      // An installed older app knows no `refundPending`: it words the plain statuses itself.
+      const statuses = [payment.status, page.status, list?.status, trips?.status, own2.status, mine?.status];
+      const paymentStatuses = [payment.paymentStatus, page.paymentStatus, list?.paymentStatus];
+      return { label: payment.paymentStatusLabel, trips: trips?.statusLabel, pending: [payment.refundPending, page.refundPending, list?.refundPending], statuses, paymentStatuses };
     };
     const checking = 'Refund recorded, being checked';
-    assert.deepEqual(await seen(), { label: checking, trips: checking, pending: [true, true, true] });
+    const waiting = { trips: checking, pending: [true, true, true], statuses: Array(6).fill('CANCELLED'), paymentStatuses: Array(3).fill('REFUND_RECORDED') };
+    assert.deepEqual(await seen(), { label: checking, ...waiting });
+    // An older app shows this label as it comes, so it comes in the traveller's language.
+    await prisma.user.update({ where: { id: booking.userId }, data: { locale: 'sw' } });
+    assert.deepEqual(await seen(), { label: 'Marejesho ya fedha yamehifadhiwa na yanasubiri uhakiki.', ...waiting });
+    await prisma.user.update({ where: { id: booking.userId }, data: { locale: 'en' } });
+    // What is stored, and what the team sees, is unchanged.
+    assert.equal((await fresh(booking.id)).status, 'REFUNDED');
     const verified = await api.request('PATCH', `/cc/finance/transactions/${(await lines(booking.id))[0]!.id}`, { token: ben.token, body: { status: 'VERIFIED' } });
     assert.equal(verified.status, 200, JSON.stringify(verified.body));
-    assert.deepEqual(await seen(), { label: 'Refunded', trips: 'Refunded', pending: [false, false, false] });
+    assert.deepEqual(await seen(), { label: 'Refunded', trips: 'Refunded', pending: [false, false, false], statuses: Array(6).fill('REFUNDED'), paymentStatuses: Array(3).fill('REFUNDED') });
   });
 
   test('leaving the booking open keeps the place, the seats and the status', async () => {
@@ -381,6 +394,10 @@ describe('refund lines typed straight into Finance', () => {
   const post = (token: string, body: Record<string, unknown>) => api.request('POST', '/cc/finance/transactions', { token, body });
   const patch = (token: string, id: string, body: Record<string, unknown>) => api.request('PATCH', `/cc/finance/transactions/${id}`, { token, body });
 
+  /** As refunds were saved before they needed proof: no method, reference or note. */
+  const legacy = (over: Record<string, unknown> = {}) =>
+    prisma.financeTransaction.create({ data: { type: 'REFUND', date: new Date('2026-11-02T12:00:00Z'), amount: 5_000, currency: 'TZS', division: 'OTHER', category: 'REFUND', status: 'PENDING', createdById: ann.id, ...over } });
+
   test('need the same evidence, when recorded and when edited', async () => {
     for (const [over, field] of [[{}, 'paymentMethod'], [{ paymentMethod: 'BANK_TRANSFER' }, 'reference'], [{ paymentMethod: 'CASH' }, 'notes']] as const) {
       const r = await post(ann.token, line(over));
@@ -397,6 +414,56 @@ describe('refund lines typed straight into Finance', () => {
     if (income.status === 201) assert.equal((await patch(ann.token, income.body.id, { type: 'REFUND', category: 'REFUND' })).status, 422);
     // Income and expenses are not touched by the rule.
     assert.equal((await post(ann.token, line({ type: 'EXPENSE', category: 'TRANSPORT' }))).status, 201);
+  });
+
+  test('no way round it: not as a cancelled line, a verified one, an expense or an old refund with new figures', async () => {
+    // Recorded as cancelled, then brought back.
+    const parked = await post(ann.token, line({ status: 'CANCELLED' }));
+    assert.equal(parked.status, 201, JSON.stringify(parked.body));
+    for (const status of ['PENDING', 'VERIFIED']) assert.equal((await patch(ben.token, parked.body.id, { status })).status, 422, status);
+    // Asked for as already verified.
+    assert.equal((await post(ann.token, line({ status: 'VERIFIED' }))).status, 422);
+    // An expense turned into a refund.
+    const expense = await post(ann.token, line({ type: 'EXPENSE', category: 'TRANSPORT' }));
+    assert.equal((await patch(ann.token, expense.body.id, { type: 'REFUND', category: 'REFUND' })).status, 422);
+    // An old refund without proof, reused for another amount, currency or day.
+    const old = await legacy();
+    for (const over of [{ amount: 9_000 }, { currency: 'USD', amount: 90 }, { date: '2026-12-20' }, { division: 'TRAVEL' }]) {
+      const r = await patch(ann.token, old.id, over);
+      assert.equal(r.status, 422, `${JSON.stringify(over)}: ${JSON.stringify(r.body).slice(0, 200)}`);
+    }
+    const same = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: old.id } });
+    assert.deepEqual([same.amount, same.currency, same.division], [old.amount, old.currency, old.division]);
+    // With its proof it can be corrected.
+    assert.equal((await patch(ann.token, old.id, { amount: 9_000, paymentMethod: 'BANK_TRANSFER', reference: `FIX${uniq()}` })).status, 200);
+  });
+
+  test('two edits at the same moment cannot leave a refund without proof', async () => {
+    for (let round = 0; round < 6; round += 1) {
+      const row = await post(ann.token, line({ paymentMethod: 'BANK_TRANSFER', reference: `RACE${uniq()}`, notes: NOTE }));
+      assert.equal(row.status, 201, JSON.stringify(row.body));
+      // Each is fine alone: cash with the note there is, and no note on a bank refund.
+      const both = await Promise.all([patch(ann.token, row.body.id, { paymentMethod: 'CASH', reference: null }), patch(ann.token, row.body.id, { notes: null })]);
+      assert.ok(both.every((r) => [200, 409, 422].includes(r.status)), JSON.stringify(both.map((r) => r.body)));
+      const now = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: row.body.id } });
+      assert.ok(now.paymentMethod === 'CASH' ? now.notes : now.reference, JSON.stringify(now));
+    }
+  });
+
+  test('a refund from before the rule can still get its second check, and the audit trail says no proof was on file', async () => {
+    const summaryOf = async (id: string) => (await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'transactions', entityId: id }, orderBy: { createdAt: 'desc' } })).summary;
+    const { booking } = await paidBooking();
+    for (const old of [await legacy(), await legacy({ bookingId: booking.id })]) {
+      assert.equal((await patch(ann.token, old.id, { status: 'VERIFIED' })).status, 403, 'never by the person who recorded it');
+      const r = await patch(ben.token, old.id, { status: 'VERIFIED' });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.match(await summaryOf(old.id), /older refund, no proof on file/);
+    }
+    // One recorded now never carries that remark.
+    assert.equal((await refund(ann.token, booking.id, await refundBody(booking.id))).status, 200);
+    const fresher = (await lines(booking.id)).at(-1)!;
+    assert.equal((await patch(ben.token, fresher.id, { status: 'VERIFIED' })).status, 200);
+    assert.doesNotMatch(await summaryOf(fresher.id), /no proof on file/);
   });
 
   test('share the duplicate check with refunds on bookings; a cancelled line frees its reference', async () => {
@@ -425,5 +492,64 @@ describe('refund lines typed straight into Finance', () => {
     assert.equal((await patch(ben.token, row!.id, { notes: `${row!.notes}\nReceipt 14 filed.` })).status, 200);
     const after = await prisma.financeTransaction.findUniqueOrThrow({ where: { id: row!.id } });
     assert.ok(after.notes!.includes(NOTE) && after.notes!.includes('Receipt 14'));
+  });
+});
+
+describe('the older online-payment refund routes', () => {
+  /** Runs `body` under production payment rules. */
+  async function asProduction(body: () => Promise<void>) {
+    setSimulatedPaymentsOverride(false);
+    try {
+      await body();
+    } finally {
+      setSimulatedPaymentsOverride(null);
+    }
+  }
+  const everything = async (id: string) => ({
+    booking: await prisma.booking.findUniqueOrThrow({ where: { id } }),
+    payments: await prisma.payment.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'asc' } }),
+    books: await prisma.financeTransaction.findMany({ where: { bookingId: id }, orderBy: { createdAt: 'asc' } }),
+    seats: (await fresh(id)).departure.seatsBooked,
+  });
+
+  test('only the simulator is connected: a live gateway must first be brought under the refund rules', () => {
+    // POST /admin/bookings/:id/refund and POST /bookings/:reference/cancel refund through the
+    // gateway without the evidence, second check and books line the team's refunds have. That is
+    // safe only while there is no gateway that moves money. If this fails, change them first.
+    assert.equal(paymentGateway().name, 'mock');
+    assert.equal(paymentGateway().isLive, false);
+  });
+
+  test('the team route changes nothing on a hand-checked payment, nor on an old simulated one', async () => {
+    const { booking } = await paidBooking();
+    await asProduction(async () => {
+      for (const simulated of [false, true]) {
+        if (simulated) await prisma.payment.updateMany({ where: { bookingId: booking.id }, data: { provider: 'mock', simulated: true, providerRef: `SIM${uniq()}` } });
+        const before = await everything(booking.id);
+        const r = await api.request('POST', `/admin/bookings/${booking.id}/refund`, { token: owner, body: { reason: 'Trying the old route' } });
+        assert.equal(r.status, 422, JSON.stringify(r.body));
+        assert.equal(r.body.error.code, 'manual_refund_required');
+        assert.deepEqual(await everything(booking.id), before);
+      }
+      // Staff with only the refund permissions cannot reach it at all.
+      assert.equal((await api.request('POST', `/admin/bookings/${booking.id}/refund`, { token: ann.token, body: {} })).status, 403);
+    });
+  });
+
+  test('a traveller cancelling a part-paid application is not told it was refunded, and no refund is recorded', async () => {
+    const { booking, member } = await paidBooking({ paid: 50_000 });
+    await prisma.booking.update({ where: { id: booking.id }, data: { status: 'PENDING_PAYMENT' } });
+    await asProduction(async () => {
+      const r = await api.request('POST', `/bookings/${booking.reference}/cancel`, { token: member.token, body: {} });
+      assert.equal(r.status, 200, JSON.stringify(r.body));
+      assert.deepEqual([r.body.refunded, r.body.refundDue, r.body.booking.status], [false, true, 'CANCELLED']);
+    });
+    const now = await everything(booking.id);
+    assert.equal(now.booking.amountPaid, 50_000, 'the money still shows as held');
+    assert.deepEqual(now.payments.map((row) => row.status), ['SUCCEEDED']);
+    assert.equal(now.books.filter((row) => row.type === 'REFUND').length, 0);
+    // Giving it back still goes through the form, with its proof.
+    assert.equal((await refund(ann.token, booking.id, await refundBody(booking.id, { reference: undefined }))).status, 422);
+    assert.equal((await refund(ann.token, booking.id, await refundBody(booking.id))).status, 200);
   });
 });

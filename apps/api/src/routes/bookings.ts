@@ -7,6 +7,7 @@ import { createBooking, releaseBooking } from '../services/bookings';
 import { reverseBookingContributions } from '../services/impactContributions';
 import { paymentGateway } from '../services/payments';
 import { MAX_CONTRIBUTION, refundableThroughGateway } from '../services/payments/policy';
+import { refundsBeingChecked, statusesForTraveller } from './tripPayments';
 import { audit } from '../services/audit';
 import { notifyStaff } from '../services/notifications';
 import { toBooking } from '../serializers';
@@ -115,7 +116,8 @@ bookingsRouter.get(
       prisma.booking.count({ where }),
     ]);
 
-    res.json(paginated(rows.map(toBooking), total, page));
+    const checking = await refundsBeingChecked(rows);
+    res.json(paginated(rows.map((row) => ({ ...toBooking(row), status: statusesForTraveller(row, checking.has(row.id)).status })), total, page));
   }),
 );
 
@@ -141,7 +143,9 @@ bookingsRouter.get(
 
     if (!allowed) throw ApiError.forbidden('You cannot view this booking.');
 
-    res.json(toBooking(booking));
+    // A traveller is not told "refunded" before the second check; the team sees what is stored.
+    const refundPending = booking.userId === viewer.id && (await refundsBeingChecked([booking])).has(booking.id);
+    res.json({ ...toBooking(booking), status: statusesForTraveller(booking, refundPending).status });
   }),
 );
 

@@ -1240,7 +1240,7 @@ export interface GamingCommunities {
 export interface TripApplication {
   reference: string;
   status: 'APPLIED' | 'PENDING_PAYMENT' | 'CONFIRMED' | 'COMPLETED' | 'DECLINED' | 'CANCELLED' | 'REFUNDED' | string;
-  /** Closed with a refund that a second person has not checked yet: not to be shown as "Refunded". */
+  /** Closed with a refund that a second person has not checked yet: not to be shown as "Refunded". Until then `status` is CANCELLED. */
   refundPending?: boolean;
   paymentStatus: string;
   travellers: { fullName: string }[];

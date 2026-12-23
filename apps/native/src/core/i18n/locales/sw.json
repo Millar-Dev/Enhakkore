@@ -1590,7 +1590,7 @@
       "withdrawTitle": "Uondoe ombi hili?",
       "withdrawBody": "Nafasi zako zitaachiliwa."
     },
-    "refundPending": "Marejesho ya pesa yamerekodiwa, yanahakikiwa",
+    "refundPending": "Marejesho ya fedha yamehifadhiwa na yanasubiri uhakiki.",
     "pay": {
       "title": "Malipo",
       "price": "Bei ya safari",
@@ -1599,7 +1599,7 @@
       "verified": "Yaliyohakikiwa hadi sasa",
       "remaining": "Salio lililobaki",
       "depositNote": "Amana inatolewa kwenye bei ya safari, si gharama ya ziada. Nafasi yako inathibitishwa amana ikishahakikiwa.",
-      "fullPaymentNote": "Amana ya safari hii imewekwa kwa sarafu tofauti na bei yako, kwa hiyo unalipa bei kamili kabla ya nafasi yako kuthibitishwa.",
+      "fullPaymentNote": "Amana ya safari hii iko katika sarafu tofauti na bei ya safari. Ili nafasi yako ithibitishwe, lazima ulipe bei yote.",
       "status": {
         "AWAITING_PAYMENT": "Inasubiri malipo",
         "RECEIPT_SUBMITTED": "Risiti imetumwa",

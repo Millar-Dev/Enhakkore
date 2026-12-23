@@ -39,6 +39,7 @@ export const PAYMENT_STATUS_LABELS: Record<string, string> = {
 };
 
 export const REFUND_BEING_CHECKED = 'Refund recorded, being checked';
+const REFUND_BEING_CHECKED_SW = 'Marejesho ya fedha yamehifadhiwa na yanasubiri uhakiki.';
 
 /**
  * Which of these bookings were closed with a refund that a second person has
@@ -51,6 +52,16 @@ export async function refundsBeingChecked(bookings: { id: string; status: string
   const lines = await prisma.financeTransaction.findMany({ where: { type: 'REFUND', status: 'PENDING', bookingId: { in: refunded } }, select: { bookingId: true } });
   return new Set(lines.map((line) => line.bookingId!));
 }
+
+/**
+ * The statuses a traveller's app is given. Installed older versions do not know
+ * `refundPending` and word REFUNDED themselves as "Refunded", so until the
+ * second check they get what is already true: the booking is closed
+ * (CANCELLED), and a payment status they have no word for, which makes them
+ * show `paymentStatusLabel` as it comes. The stored booking is not changed.
+ */
+export const statusesForTraveller = (booking: { status: string; paymentStatus: string }, refundPending: boolean) =>
+  refundPending ? { status: 'CANCELLED', paymentStatus: 'REFUND_RECORDED' } : { status: booking.status, paymentStatus: booking.paymentStatus };
 
 type BookingMoney = { travellers: number; totalAmount: number; amountPaid: number; currency: string };
 type TripDeposit = { depositAmount: number | null; currency: string };
@@ -80,7 +91,7 @@ export function paymentSummary(booking: BookingMoney, trip: TripDeposit) {
 async function memberBooking(reference: string, userId: string) {
   const booking = await prisma.booking.findFirst({
     where: { reference, userId, channel: 'APPLICATION' },
-    include: { trip: { select: { id: true, title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } } },
+    include: { trip: { select: { id: true, title: true, depositAmount: true, currency: true } }, departure: { select: { startDate: true } }, user: { select: { locale: true } } },
   });
   if (!booking) throw ApiError.notFound('We could not find that booking.');
   return booking;
@@ -105,9 +116,8 @@ tripPaymentsMember.get(
     const accepted = new Set(methods.flatMap((method) => parseList(method.currencies)));
     res.json({
       reference: booking.reference,
-      status: booking.status,
-      paymentStatus: booking.paymentStatus,
-      paymentStatusLabel: refundPending ? REFUND_BEING_CHECKED : (PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus),
+      ...statusesForTraveller(booking, refundPending),
+      paymentStatusLabel: refundPending ? (booking.user.locale === 'sw' ? REFUND_BEING_CHECKED_SW : REFUND_BEING_CHECKED) : (PAYMENT_STATUS_LABELS[booking.paymentStatus] ?? booking.paymentStatus),
       refundPending,
       summary: paymentSummary(booking, booking.trip),
       currencies: [{ code: booking.currency, available: true, rate: 1, note: 'Pay in the trip currency.' }].concat(

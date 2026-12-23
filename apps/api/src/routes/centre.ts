@@ -3,7 +3,7 @@ import { ENQUIRY_TYPE_LABELS, RESERVATION_STATUS_LABELS, ENQUIRY_STATUS_LABELS }
 import { route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { requireAuth } from '../middleware/auth';
-import { REFUND_BEING_CHECKED, paymentSummary, refundsBeingChecked } from './tripPayments';
+import { REFUND_BEING_CHECKED, paymentSummary, refundsBeingChecked, statusesForTraveller } from './tripPayments';
 
 /**
  * The six "Bookings & trips" pages of the Account Centre. Each reads the
@@ -247,7 +247,7 @@ centreRouter.get(
           startDate: b.departure.startDate,
           endDate: b.departure.endDate,
           travellers: b.travellers,
-          status: b.status,
+          status: statusesForTraveller(b, checking.has(b.id)).status,
           statusLabel: { PENDING_PAYMENT: 'Accepted · awaiting payment', CONFIRMED: past ? 'Completed' : 'Confirmed', COMPLETED: 'Completed', CANCELLED: 'Cancelled', REFUNDED: checking.has(b.id) ? REFUND_BEING_CHECKED : 'Refunded' }[b.status] ?? b.status,
           phase,
           outstanding: Math.max(0, b.totalAmount - b.amountPaid),

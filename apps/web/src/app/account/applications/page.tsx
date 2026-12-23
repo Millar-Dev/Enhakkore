@@ -26,7 +26,7 @@ interface Row {
 type Phase = 'UPCOMING' | 'ACTIVE' | 'COMPLETED' | 'PAYMENTS';
 function phaseOf(row: Row): Exclude<Phase, 'PAYMENTS'> {
   const now = Date.now();
-  if (['CANCELLED', 'DECLINED', 'COMPLETED', 'WITHDRAWN'].includes(row.status) || new Date(row.departure.endDate).getTime() < now) return 'COMPLETED';
+  if (['CANCELLED', 'REFUNDED', 'DECLINED', 'COMPLETED', 'WITHDRAWN'].includes(row.status) || new Date(row.departure.endDate).getTime() < now) return 'COMPLETED';
   if (new Date(row.departure.startDate).getTime() <= now) return 'ACTIVE';
   return 'UPCOMING';
 }
@@ -39,7 +39,7 @@ export default function ApplicationsPage() {
     api.get<Row[]>('/community/applications').then(setAll).catch(() => setAll([]));
     if (new URLSearchParams(window.location.search).get('view') === 'payments') setPhase('PAYMENTS');
   }, []);
-  const rows = all === null ? null : phase === 'PAYMENTS' ? all.filter((row) => row.status !== 'CANCELLED') : all.filter((row) => phaseOf(row) === phase);
+  const rows = all === null ? null : phase === 'PAYMENTS' ? all.filter((row) => row.status !== 'CANCELLED' || row.refundPending) : all.filter((row) => phaseOf(row) === phase);
   return (
     <DashboardShell nav={TRAVELLER_NAV} allow={MEMBER_ROLES} title={phase === 'PAYMENTS' ? 'My Trip Payments' : 'My Trips'}>
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1 no-scrollbar" role="tablist">
