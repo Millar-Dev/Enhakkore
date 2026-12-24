@@ -101,8 +101,14 @@ describe('start-up run', () => {
     } finally {
       clearTimeout(timer);
     }
+    // One removed post only shows that the start-up run has begun: the run handles deleted accounts one after
+    // another, in no set order, so the other account may not have been reached yet. Wait for that same run to
+    // finish: while a run is in flight, runScheduledRetention() hands back that run instead of starting another,
+    // and straight after one it starts nothing (minimum gap), so this adds no second pass.
+    await runScheduledRetention();
 
     assert.equal(await removed(expiredHold), true, 'content past 90 days removed by the start-up run');
+    assert.equal(await redactLines(expiredHold), 1, 'by one run only');
     const w = await row(recentWaiting);
     assert.equal(w.status, 'WITHDRAWN', 'a deleted member’s waiting post is withdrawn');
     assert.notEqual(w.payload, REMOVED_PAYLOAD, 'but its content is kept until 90 days');
