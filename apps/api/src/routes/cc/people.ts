@@ -14,6 +14,7 @@ import { reviewRoles } from '../../services/roleReview';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { auditForReading, auditHiddenFromSearch, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
+import { readableReport } from '../../services/reports';
 import { moneyBackFor, outstandingOf, shownStatuses } from '../../services/refundsDue';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
@@ -206,7 +207,7 @@ peopleRouter.get(
       activityRequests,
       enquiries,
       sessions,
-      reports,
+      reports: reports.map(readableReport),
     });
   }),
 );

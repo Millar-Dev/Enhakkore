@@ -4,6 +4,7 @@ import { ApiError, route } from '../lib/http';
 import { decryptText, encryptText } from '../lib/crypto';
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { detailsWithEvidence, evidenceOf, type MessageEvidence } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
@@ -513,23 +514,29 @@ messagesRouter.post(
   }),
 );
 
-/** Reporting copies nothing: the team can open the reported message itself, with an audited reason. */
+/**
+ * The team opens a reported message itself, with an audited reason. A sealed (encrypted) copy of the
+ * reported message is kept with the report, so unsending it later does not erase what was reported (A-9).
+ */
 messagesRouter.post(
   '/:id/report',
   route(async (req, res) => {
     const input = z.object({ messageId: z.string().min(5).optional(), reason: z.string().trim().min(3).max(120), details: z.string().trim().max(2000).optional(), block: z.boolean().default(false) }).parse(req.body);
     const { conversation, other } = await loadDirect(req.params.id, req.auth!.id);
+    let evidence: MessageEvidence | null = null;
     if (input.messageId) {
       const message = await prisma.message.findFirst({ where: { id: input.messageId, conversationId: conversation.id } });
       if (!message) throw ApiError.notFound();
+      evidence = evidenceOf(message);
     }
+    const details = [`Conversation ${conversation.id}`, `Reported member ${other.userId}`, input.details].filter(Boolean).join('\n');
     await prisma.report.create({
       data: {
         reporterId: req.auth!.id,
         targetType: input.messageId ? 'DIRECT_MESSAGE' : 'DIRECT_CONVERSATION',
         targetId: input.messageId ?? conversation.id,
         reason: input.reason,
-        details: [`Conversation ${conversation.id}`, `Reported member ${other.userId}`, input.details].filter(Boolean).join('\n'),
+        details: evidence ? detailsWithEvidence(details, evidence) : details,
       },
     });
     if (input.block) {

@@ -10,6 +10,7 @@ import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 import { notify, notifyMany } from '../../services/notifications';
+import { readEvidence } from '../../services/reports';
 import { baseUrlOf, fileStorage } from '../../services/storage';
 import { MESSAGING_DEFAULTS } from '../messages';
 
@@ -308,35 +309,62 @@ r8AdminRouter.post(
     const report = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
     let conversationId: string | null = null;
     let anchor: Date | null = null;
+    // A-9: the sealed copy kept when the message was reported. Opened only here, behind the reason and the audit entry.
+    const kept = report.targetType === 'DIRECT_CONVERSATION' ? null : readEvidence(report.details);
     if (report.targetType === 'DIRECT_CONVERSATION') conversationId = report.targetId;
     else {
       const message = await prisma.message.findUnique({ where: { id: report.targetId } });
-      if (!message) throw ApiError.notFound('The reported message no longer exists.');
-      conversationId = message.conversationId;
-      anchor = message.createdAt;
+      if (!message && !kept) throw ApiError.notFound('The reported message no longer exists.');
+      conversationId = message?.conversationId ?? kept!.conversationId;
+      anchor = message?.createdAt ?? new Date(kept!.sentAt);
     }
-    const conversation = await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId }, include: { members: { include: { user: { select: { id: true, name: true, username: true, status: true } } } } } });
-    const around = anchor
+    const conversation = await prisma.conversation.findUnique({ where: { id: conversationId }, include: { members: { include: { user: { select: { id: true, name: true, username: true, status: true } } } } } });
+    if (!conversation && !kept) throw ApiError.notFound('The reported conversation no longer exists.');
+    const around = !conversation
+      ? []
+      : anchor
       ? [
           ...(await prisma.message.findMany({ where: { conversationId, createdAt: { lt: anchor } }, orderBy: { createdAt: 'desc' }, take: 5 })).reverse(),
           ...(await prisma.message.findMany({ where: { conversationId, createdAt: { gte: anchor } }, orderBy: { createdAt: 'asc' }, take: 6 })),
         ]
       : (await prisma.message.findMany({ where: { conversationId }, orderBy: { createdAt: 'desc' }, take: 15 })).reverse();
-    await audit(req, { action: 'view', entityType: 'private_messages', entityId: report.id, summary: `Opened reported ${conversation.kind === 'DIRECT' ? 'private conversation' : 'group chat'} messages. Reason: ${reason}`, sensitive: true });
+    const kind = conversation?.kind ?? (report.targetType === 'DIRECT_MESSAGE' ? 'DIRECT' : 'GROUP');
+    const gone = !around.some((m) => m.id === report.targetId);
+    const changed = !gone && !!kept && around.some((m) => m.id === report.targetId && (!!m.deletedAt || !!m.moderatedAt));
+    await audit(req, { action: 'view', entityType: 'private_messages', entityId: report.id, summary: `Opened reported ${kind === 'DIRECT' ? 'private conversation' : 'group chat'} messages${kept && (gone || changed) ? ' (including the copy kept with the report)' : ''}. Reason: ${reason}`, sensitive: true });
     if (report.status === 'OPEN') await prisma.report.update({ where: { id: report.id }, data: { status: 'REVIEWING', handledById: req.auth!.id } });
-    const names = new Map(conversation.members.map((m) => [m.userId, m.user]));
-    res.json({
-      kind: conversation.kind,
-      members: conversation.members.map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, status: m.user.status })),
-      messages: around.map((m) => ({
+    const people = conversation?.members.map((m) => m.user) ?? [];
+    if (kept && !people.some((p) => p.id === kept.authorId)) {
+      const author = await prisma.user.findUnique({ where: { id: kept.authorId }, select: { id: true, name: true, username: true, status: true } });
+      if (author) people.push(author);
+    }
+    const names = new Map(people.map((p) => [p.id, p]));
+    const authorOf = (id: string) => (names.get(id)?.username ? `@${names.get(id)!.username}` : names.get(id)?.name ?? 'Member');
+    const keptBody = kept ? { body: kept.body, attachments: kept.attachments, keptAt: kept.keptAt } : null;
+    const rows = around.map((m) => {
+      const reported = m.id === report.targetId;
+      const removed = !!m.deletedAt || !!m.moderatedAt;
+      return {
         id: m.id,
-        reported: m.id === report.targetId,
-        author: names.get(m.userId)?.username ? `@${names.get(m.userId)!.username}` : names.get(m.userId)?.name ?? 'Member',
+        reported,
+        author: authorOf(m.userId),
         authorId: m.userId,
         body: m.deletedAt ? '[unsent by the author]' : m.encrypted ? decryptText(m.body) : m.body,
         kind: m.kind,
         createdAt: m.createdAt,
-      })),
+        ...(reported && removed && keptBody ? { kept: keptBody } : {}),
+      };
+    });
+    if (kept && gone) {
+      // The author deleted it: show the copy in its place, marked as the copy.
+      const at = rows.findIndex((m) => new Date(m.createdAt) > new Date(kept.sentAt));
+      const copy = { id: kept.messageId, reported: true, author: authorOf(kept.authorId), authorId: kept.authorId, body: '[deleted by the author]', kind: kept.kind, createdAt: new Date(kept.sentAt), kept: keptBody! };
+      rows.splice(at === -1 ? rows.length : at, 0, copy);
+    }
+    res.json({
+      kind,
+      members: conversation ? conversation.members.map((m) => ({ id: m.user.id, name: m.user.name, username: m.user.username, status: m.user.status })) : [],
+      messages: rows,
     });
   }),
 );

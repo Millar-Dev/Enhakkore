@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { prisma } from '../lib/prisma';
+import { detailsWithEvidence, evidenceOf } from '../services/reports';
 import { requireAuth } from '../middleware/auth';
 import { notifyMany } from '../services/notifications';
 import { audit } from '../services/audit';
@@ -526,7 +527,7 @@ conversationsRouter.post(
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
     await prisma.report.create({
-      data: { reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${conversation.title}: “${shortenText(message.body, 300)}”${input.details ? `\n${input.details}` : ''}` },
+      data: { reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: detailsWithEvidence(`${conversation.title}${input.details ? `\n${input.details}` : ''}`, evidenceOf(message)) },
     });
     res.status(201).json({ reported: true });
   }),

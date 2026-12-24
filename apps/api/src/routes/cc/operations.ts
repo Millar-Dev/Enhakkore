@@ -16,6 +16,7 @@ import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
 import { ownPlaceIds } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
+import { readableReport } from '../../services/reports';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
@@ -1149,7 +1150,7 @@ operationsRouter.get(
     }
     const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, name: true, email: true, status: true } });
     const byId = new Map(users.map((user) => [user.id, user]));
-    res.json(rows.map((row) => ({ ...row, reporter: row.reporterId ? byId.get(row.reporterId) ?? null : null, targetUser: row.targetType === 'USER' ? byId.get(row.targetId) ?? null : null })));
+    res.json(rows.map((row) => ({ ...readableReport(row), reporter: row.reporterId ? byId.get(row.reporterId) ?? null : null, targetUser: row.targetType === 'USER' ? byId.get(row.targetId) ?? null : null })));
   }),
 );
 
@@ -1160,7 +1161,7 @@ operationsRouter.post(
     const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().max(2000).optional() }).parse(req.body);
     const report = await prisma.report.update({ where: { id: req.params.id }, data: { ...input, handledById: req.auth!.id } });
     await audit(req, { action: 'status', entityType: 'reports', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} → ${input.status}` });
-    res.json(report);
+    res.json(readableReport(report));
   }),
 );
 

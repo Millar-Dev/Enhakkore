@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { detailsWithEvidence, evidenceOf } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { audit } from '../services/audit';
@@ -1172,7 +1173,7 @@ groupChatsRouter.post(
     const input = z.object({ reason: z.string().trim().min(3, 'Say briefly what is wrong.').max(200), details: z.string().max(2000).optional() }).parse(req.body);
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
-    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${info.title}: “${shortenText(message.body, 300)}”${input.details ? `\n${input.details}` : ''}` } });
+    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: detailsWithEvidence(`${info.title}${input.details ? `\n${input.details}` : ''}`, evidenceOf(message)) } });
     res.status(201).json({ reported: true });
   }),
 );

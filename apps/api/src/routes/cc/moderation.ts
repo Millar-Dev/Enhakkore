@@ -5,6 +5,7 @@ import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
+import { readableDetails } from '../../services/reports';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
@@ -72,7 +73,7 @@ async function openReports(req: Request) {
     const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
     const user = r.targetType === 'USER' ? people.get(r.targetId) ?? null : null;
     return {
-      id: r.id, reason: r.reason, details: r.details, status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
+      id: r.id, reason: r.reason, details: readableDetails(r.details), status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
       reporter: r.reporterId ? people.get(r.reporterId) ?? null : null,
       target: listing
         ? { title: listing.title, status: listing.status, url: `${PATH[r.targetType as Kind]}${listing.slug}`, actionable: true }
