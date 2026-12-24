@@ -9,6 +9,8 @@ import { PaymentMethodFields, evidenceOf } from '@/components/admin/PaymentMetho
 import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Sheet, Toggle, input } from '@/components/ui/canvas';
 import { ApiError, api } from '@/lib/api';
+import { can } from '@/lib/admin';
+import { useSession } from '@/lib/session';
 import { useApi, useQueryParam } from '@/lib/useApi';
 
 /** What staff saw arrive: minor units, and the evidence for it. */
@@ -62,6 +64,9 @@ const FILTERS = [
  * then approve. Every decision is recorded in the audit log.
  */
 export default function PaymentsPage() {
+  const { user } = useSession();
+  // Checking receipts is a booking change; read-only roles (e.g. Customer Support) see them without the buttons.
+  const decide = can(user, 'bookings.edit');
   const [status, setStatus] = useState('SUBMITTED');
   // One receipt on its own (e.g. opened from a "Duplicate reference" badge).
   const linked = useQueryParam('receipt');
@@ -173,8 +178,8 @@ export default function PaymentsPage() {
                 {row.reviewNote && <p className="text-xs text-ink-soft">Note: {row.reviewNote}</p>}
                 <div className="flex flex-wrap gap-2">
                   {row.hasFile && <button type="button" onClick={() => open(row)} className="h-10 rounded-full border border-line-strong px-4 text-xs font-semibold">Open receipt</button>}
-                  {row.status === 'SUBMITTED' && <button type="button" onClick={() => act(row, 'verify')} className="h-10 rounded-full border border-line-strong px-4 text-xs font-semibold">Start verifying</button>}
-                  {['SUBMITTED', 'UNDER_VERIFICATION'].includes(row.status) && (
+                  {decide && row.status === 'SUBMITTED' && <button type="button" onClick={() => act(row, 'verify')} className="h-10 rounded-full border border-line-strong px-4 text-xs font-semibold">Start verifying</button>}
+                  {decide && ['SUBMITTED', 'UNDER_VERIFICATION'].includes(row.status) && (
                     <>
                       <button type="button" onClick={() => setApproving(row)} className="h-10 rounded-full bg-acacia-600 px-4 text-xs font-bold text-white">Approve payment</button>
                       <button type="button" onClick={() => act(row, 'reject')} className="h-10 rounded-full border border-danger px-4 text-xs font-semibold text-danger">Reject</button>

@@ -204,11 +204,13 @@ describe('B7: who sees amounts', () => {
     assert.equal(r.status, 403);
   });
 
-  test('recording and checking rights are unchanged', async () => {
+  test('recording rights: only booking staff record payments', async () => {
     const { booking } = await d.paidBooking({ price: 100_000, paid: 10_000 });
     const pay = (who: Staff) => d.api.request('POST', `/cc/applications/${booking.id}/payments`, { token: who.token, body: { amount: 1_000, currency: 'TZS', method: 'MOBILE_MONEY', reference: `MR${uniq()}` } });
     assert.equal((await pay(staff.Moderator!)).status, 403, 'a moderator still cannot record a payment');
-    assert.equal((await pay(staff['Customer Support']!)).status, 200, 'customer support still can');
+    // Repair 4 Part C (A-16, decision 3): Customer Support became read-only for bookings and money.
+    assert.equal((await pay(staff['Customer Support']!)).status, 403, 'customer support is read-only');
+    assert.equal((await pay(staff['Travel Manager']!)).status, 200, 'a travel manager still can');
   });
 });
 

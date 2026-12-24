@@ -69,7 +69,10 @@ publish*. The server checks every action, so hiding a button is never the only
 protection. Starting roles: Super Administrator, Finance, Travel, Explore,
 Experiences, Gaming, Events, Content, Community, Impact, Customer Support, Business
 Partner and Property Manager (partners see only the listings assigned to them).
-Edit the grid of any role in **Team & permissions**, or create your own roles.
+Customer Support is read-only for bookings and money: it sees trip bookings,
+receipts and registrations but cannot approve receipts, record payments or cancel.
+Finance checks recorded payments and trip payments; ticket payments are recorded by
+Events staff. Edit the grid of any role in **Team & permissions**, or create your own roles.
 
 ## 5–7. Hotels, restaurants, destinations and attractions
 

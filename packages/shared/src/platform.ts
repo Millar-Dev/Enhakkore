@@ -624,7 +624,7 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Finance Manager',
-    description: 'Income, expenses, donations, payment verification and financial reports.',
+    description: 'Income, expenses, donations, checking recorded payments, trip payments and financial reports. Ticket payments are recorded by Events staff.',
     permissions: [all('finance'), all('donations'), 'bookings.view', 'bookings.edit', 'events.view', 'payments.view', 'trips.view'],
   },
   {
@@ -674,8 +674,9 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Customer Support',
-    description: 'Enquiries, and read access to bookings, registrations and members.',
-    permissions: [all('enquiries'), 'bookings.view', 'bookings.edit', 'events.view', 'members.view', 'activities.view'],
+    description: 'Enquiries, and read-only access to bookings, registrations and members.',
+    // Read-only for bookings and money (Repair 4 Part C, A-16): no receipt decisions, payments or cancellations.
+    permissions: [all('enquiries'), 'bookings.view', 'events.view', 'members.view', 'activities.view'],
   },
   {
     name: 'Predictions Manager',
