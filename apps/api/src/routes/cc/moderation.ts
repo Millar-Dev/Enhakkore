@@ -5,7 +5,7 @@ import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { readableDetails } from '../../services/reports';
+import { assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember } from '../../services/reports';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
@@ -231,19 +231,34 @@ moderationRouter.post(
       status: z.enum(['REVIEWING', 'RESOLVED', 'DISMISSED']),
       note: z.string().trim().max(2000).optional().or(z.literal('')),
       listingAction: z.enum(['suspend', 'remove']).optional(),
+      /** A-8: suspend the member a report about a member is about (reviews.act_on_reports or members.edit). */
+      memberAction: z.literal('suspend').optional(),
     }).parse(req.body);
     const report = await prisma.report.findUnique({ where: { id: req.params.id } });
     if (!report) throw ApiError.notFound('That report was not found.');
     if (['RESOLVED', 'DISMISSED'].includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
     if (input.status !== 'REVIEWING' && !input.note) throw ApiError.unprocessable('Say what was done. It is kept in the moderation history.');
-    let listing: { status: string } | null = null;
-    if (input.listingAction) {
-      if (report.targetType !== 'ACTIVITY' && report.targetType !== 'EVENT') throw ApiError.badRequest('Only activities and events can be suspended or removed from a report.');
-      listing = await decide(req, report.targetType, report.targetId, input.listingAction, input.note || null);
+    let member: { id: string; name: string } | null = null;
+    if (input.memberAction) {
+      if (!can(req, 'reviews.act_on_reports')) assertPermission(req, 'members.edit');
+      if (report.targetType !== 'USER') throw ApiError.badRequest('Only a report about a member can suspend that member.');
+      if (input.status !== 'RESOLVED') throw ApiError.badRequest('A member is suspended only when the report is resolved.');
+      if ((input.note ?? '').length < 10) throw ApiError.unprocessable('Give the reason for the suspension (at least a sentence).');
+      member = await assertSuspendableSubject(req.auth!.id, report.targetId);
     }
-    const row = await prisma.report.update({ where: { id: report.id }, data: { status: input.status, resolution: input.note || report.resolution, handledById: req.auth!.id } });
-    await audit(req, { action: 'moderation', entityType: 'REPORT', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} (${report.reason}): ${input.status.toLowerCase()}${input.listingAction ? ` + ${input.listingAction}` : ''}${input.note ? ` — ${input.note}` : ''}`.slice(0, 500), before: { status: report.status }, after: { status: row.status } });
-    res.json({ id: row.id, status: row.status, listing });
+    if (input.listingAction && report.targetType !== 'ACTIVITY' && report.targetType !== 'EVENT') throw ApiError.badRequest('Only activities and events can be suspended or removed from a report.');
+    // Only one action applies: whoever moves the open report first.
+    if (!(await claimReport(report.id, { status: input.status, resolution: input.note || report.resolution, handledById: req.auth!.id }))) throw ApiError.conflict('This report was already closed.', 'wrong_state');
+    let listing: { status: string } | null = null;
+    try {
+      if (input.listingAction) listing = await decide(req, report.targetType as Kind, report.targetId, input.listingAction, input.note || null);
+      if (member) await suspendReportedMember(req, member, input.note!, report.id);
+    } catch (error) {
+      await prisma.report.update({ where: { id: report.id }, data: { status: report.status, resolution: report.resolution, handledById: report.handledById } });
+      throw error;
+    }
+    await audit(req, { action: 'moderation', entityType: 'REPORT', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} (${report.reason}): ${input.status.toLowerCase()}${input.listingAction ? ` + ${input.listingAction}` : ''}${member ? ' + member suspended' : ''}${input.note ? ` — ${input.note}` : ''}`.slice(0, 500), before: { status: report.status }, after: { status: input.status } });
+    res.json({ id: report.id, status: input.status, listing, memberSuspended: !!member });
   }),
 );
 

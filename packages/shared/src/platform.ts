@@ -555,6 +555,12 @@ export const SPECIAL_PERMISSIONS = [
     label: 'Manage abusive-word moderation',
     description: 'Turn abusive-word moderation on or off for community and general posts, switch its categories on or off, and manage the flagged-word library. Needs a recent sign-in and a reason; every change is audited. Reviewing held posts does not need this.',
   },
+  {
+    key: 'reviews.act_on_reports',
+    module: 'reviews',
+    label: 'Act on reports',
+    description: 'From an open report only: remove the message that was reported, and suspend the member the report is about (members only, never a team account). Needs a written reason; every action is audited. Gives no access to other conversations, to messaging settings or to any other account.',
+  },
 ] as const;
 export type SpecialPermission = (typeof SPECIAL_PERMISSIONS)[number]['key'];
 const SPECIAL_KEYS: ReadonlySet<string> = new Set(SPECIAL_PERMISSIONS.map((item) => item.key));
@@ -631,8 +637,8 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
   },
   {
     name: 'Moderator',
-    description: 'Reports, community and study-group moderation, gaming listings; reported messages only.',
-    permissions: ['reviews.*', 'communities.view', 'communities.edit', 'gaming.view', 'gaming.edit', 'members.view', 'messages.view', 'activities.view'],
+    description: 'Reports, community and study-group moderation, gaming listings; reported messages only. Can remove a reported message and suspend the member a report is about.',
+    permissions: ['reviews.*', 'reviews.act_on_reports', 'communities.view', 'communities.edit', 'gaming.view', 'gaming.edit', 'members.view', 'messages.view', 'activities.view'],
   },
   {
     name: 'Finance Manager',

@@ -3,6 +3,11 @@ import { shortenText } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 import { notifyStaff } from './notifications';
 import { isMinor } from './social';
+import type { Request } from 'express';
+import { ApiError } from '../lib/http';
+import { changeAccountKeepingAnOwner } from '../middleware/auth';
+import { disconnectUser } from '../realtime/socket';
+import { audit } from './audit';
 import { decryptText, encryptText, tryDecryptText } from '../lib/crypto';
 
 /**
@@ -138,4 +143,65 @@ export async function alertNewReport(report: NewReport, options: { subjectUserId
   } catch (error) {
     console.error(`[reports] staff alert failed for report ${report.id}: ${(error as Error).message}`);
   }
+}
+
+/* ------------------- A-8: acting on a report, safely and once ------------------- */
+
+export const OPEN_STATUSES = ['OPEN', 'REVIEWING'];
+
+/**
+ * Closes (or moves on) an open report, once: the change applies only while the report is still open, so
+ * two people acting at the same moment, or a second click, cannot both act. False when it was already closed.
+ */
+export async function claimReport(id: string, data: { status: string; resolution?: string | null; handledById: string }) {
+  const { count } = await prisma.report.updateMany({ where: { id, status: { in: OPEN_STATUSES } }, data });
+  return count === 1;
+}
+
+/**
+ * The member a report is about, as the report itself records it: the person reported, the author of the
+ * reported message, or the other member of a reported private conversation. Null when there is none.
+ */
+export async function reportSubject(report: { targetType: string; targetId: string; details: string | null; reporterId: string | null }): Promise<string | null> {
+  if (report.targetType === 'USER') return report.targetId;
+  if (report.targetType === 'DIRECT_MESSAGE' || report.targetType === 'MESSAGE') {
+    const message = await prisma.message.findUnique({ where: { id: report.targetId }, select: { userId: true } });
+    return message?.userId ?? readEvidence(report.details)?.authorId ?? null;
+  }
+  if (report.targetType === 'DIRECT_CONVERSATION') {
+    // The other member of the conversation (the reporter is the one member who is not the subject).
+    const members = await prisma.conversationMember.findMany({ where: { conversationId: report.targetId }, select: { userId: true } });
+    const others = members.map((m) => m.userId).filter((id) => id !== report.reporterId);
+    return others.length === 1 ? others[0]! : null;
+  }
+  return null;
+}
+
+/**
+ * The narrow suspension a Moderator may make from a report (reviews.act_on_reports): only the member the open
+ * report is about, only an ordinary member account (no team role of any kind, not an organiser, not the
+ * owner), never themselves, and only while that member is active. Checked before the report is claimed.
+ */
+export async function assertSuspendableSubject(actorId: string, subjectId: string | null) {
+  if (!subjectId) throw ApiError.badRequest('This report is not about a member who can be suspended.');
+  const target = await prisma.user.findUnique({ where: { id: subjectId }, select: { id: true, name: true, role: true, status: true, adminRoleId: true, extraRoles: { select: { id: true } } } });
+  if (!target) throw ApiError.notFound('That member no longer exists.');
+  if (target.id === actorId) throw ApiError.badRequest('You cannot change your own account status.');
+  if (target.role !== 'TRAVELER' || target.adminRoleId || target.extraRoles.length) throw ApiError.forbidden('Only a member account can be suspended from a report. Team, organiser and owner accounts cannot.');
+  if (target.status !== 'ACTIVE') throw ApiError.conflict('This member is not active (already suspended or closed).', 'wrong_state');
+  return target;
+}
+
+/** Suspends the member (after assertSuspendableSubject and a successful claim): signed out everywhere, audited. */
+export async function suspendReportedMember(req: Request, target: { id: string; name: string }, reason: string, reportId: string) {
+  await changeAccountKeepingAnOwner(target.id, 'refuse', async (tx) => {
+    // Checked again inside the lock: a role given a moment ago still counts.
+    const now = await tx.user.findUniqueOrThrow({ where: { id: target.id }, select: { role: true, status: true, adminRoleId: true, extraRoles: { select: { id: true } } } });
+    if (now.role !== 'TRAVELER' || now.adminRoleId || now.extraRoles.length) throw ApiError.forbidden('Only a member account can be suspended from a report.');
+    if (now.status !== 'ACTIVE') throw ApiError.conflict('This member is not active (already suspended or closed).', 'wrong_state');
+    await tx.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: reason } });
+  });
+  await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+  await disconnectUser(target.id);
+  await audit(req, { action: 'security', entityType: 'members', entityId: target.id, summary: `Suspended ${target.name} from report ${reportId}: ${shortenText(reason, 300)}`, before: { status: 'ACTIVE' }, after: { status: 'SUSPENDED', reportId }, sensitive: true });
 }

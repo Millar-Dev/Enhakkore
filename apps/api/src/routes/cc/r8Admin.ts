@@ -5,12 +5,12 @@ import { decryptText } from '../../lib/crypto';
 import { readJsonSetting, writeJsonSetting } from '../../lib/json';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
-import { assertCanActOn, assertPermission, assertRecentAuth, changeAccountKeepingAnOwner } from '../../middleware/auth';
+import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner } from '../../middleware/auth';
 import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 import { notify, notifyMany } from '../../services/notifications';
-import { readEvidence } from '../../services/reports';
+import { OPEN_STATUSES, assertSuspendableSubject, claimReport, readEvidence, reportSubject, suspendReportedMember } from '../../services/reports';
 import { baseUrlOf, fileStorage } from '../../services/storage';
 import { MESSAGING_DEFAULTS } from '../messages';
 
@@ -369,34 +369,68 @@ r8AdminRouter.post(
   }),
 );
 
+/**
+ * Closing a reported message. Two ways in:
+ *  - messages.edit (with members.edit to suspend): as before, including the team-account rules;
+ *  - reviews.act_on_reports (the Moderator, A-8): close, remove the reported message, and suspend only the
+ *    member the report is about, only an ordinary member account, with a written reason.
+ * Either way the report must still be open, and only one person's action applies (A-8 safeguard).
+ */
 r8AdminRouter.post(
   '/messages/reports/:id/resolve',
   route(async (req, res) => {
-    assertPermission(req, 'messages.edit');
+    const full = can(req, 'messages.edit');
+    if (!full && !can(req, 'reviews.act_on_reports')) assertPermission(req, 'messages.edit');
+    if (!full) assertPermission(req, 'messages.view');
     const input = z.object({ status: z.enum(['RESOLVED', 'DISMISSED']), resolution: z.string().trim().min(3).max(1000), removeMessage: z.boolean().default(false), suspendUserId: z.string().optional() }).parse(req.body);
-    const report = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
-    if (input.removeMessage && report.targetType !== 'DIRECT_CONVERSATION') {
-      await prisma.message.update({ where: { id: report.targetId }, data: { deletedAt: new Date(), body: '', attachments: '[]' } }).catch(() => undefined);
-    }
+    const report = await prisma.report.findUnique({ where: { id: req.params.id } });
+    if (!report || !['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'].includes(report.targetType)) throw ApiError.notFound('That report was not found.');
+    if (!OPEN_STATUSES.includes(report.status)) throw ApiError.conflict('This report was already closed.', 'wrong_state');
+    let suspend: { id: string; name: string } | null = null;
     if (input.suspendUserId) {
-      assertPermission(req, 'members.edit');
-      const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, role: true, adminRole: { select: { permissions: true, scope: true } }, extraRoles: { select: { role: { select: { permissions: true, scope: true } } } } } });
-      if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
-      if (target.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
-      if (target.role === 'STAFF') {
-        // Same rule as the members page: team accounts only by someone who strictly out-ranks them, after re-authenticating.
-        assertPermission(req, 'staff.edit');
-        assertCanActOn(req, target);
-        await assertRecentAuth(req);
+      if (full && can(req, 'members.edit')) {
+        const target = await prisma.user.findUniqueOrThrow({ where: { id: input.suspendUserId }, select: { id: true, name: true, role: true, adminRole: { select: { permissions: true, scope: true } }, extraRoles: { select: { role: { select: { permissions: true, scope: true } } } } } });
+        if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
+        if (target.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
+        if (target.role === 'STAFF') {
+          // Same rule as the members page: team accounts only by someone who strictly out-ranks them, after re-authenticating.
+          assertPermission(req, 'staff.edit');
+          assertCanActOn(req, target);
+          await assertRecentAuth(req);
+        }
+        suspend = target;
+      } else {
+        if (!can(req, 'reviews.act_on_reports')) assertPermission(req, 'members.edit');
+        if (input.status !== 'RESOLVED') throw ApiError.badRequest('A member is suspended only when the report is resolved.');
+        const subject = await reportSubject(report);
+        if (input.suspendUserId !== subject) throw ApiError.forbidden('Only the member this report is about can be suspended from it.');
+        if (input.resolution.length < 10) throw ApiError.unprocessable('Give the reason for the suspension (at least a sentence).');
+        suspend = await assertSuspendableSubject(req.auth!.id, subject);
       }
-      await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } }));
-      await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
-      // Like every other suspension path: open live connections close now, not at the next session re-check.
-      await disconnectUser(target.id);
     }
-    await prisma.report.update({ where: { id: report.id }, data: { status: input.status, resolution: input.resolution, handledById: req.auth!.id } });
+    // Only one action applies: whoever claims the open report first.
+    if (!(await claimReport(report.id, { status: input.status, resolution: input.resolution, handledById: req.auth!.id }))) throw ApiError.conflict('This report was already closed.', 'wrong_state');
+    try {
+      if (input.removeMessage && report.targetType !== 'DIRECT_CONVERSATION') {
+        await prisma.message.update({ where: { id: report.targetId }, data: { deletedAt: new Date(), body: '', attachments: '[]' } }).catch(() => undefined);
+      }
+      if (suspend) {
+        if (full && can(req, 'members.edit')) {
+          await changeAccountKeepingAnOwner(suspend.id, 'refuse', (tx) => tx.user.update({ where: { id: suspend!.id }, data: { status: 'SUSPENDED', statusReason: input.resolution } }));
+          await prisma.session.updateMany({ where: { userId: suspend.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
+          // Like every other suspension path: open live connections close now, not at the next session re-check.
+          await disconnectUser(suspend.id);
+        } else {
+          await suspendReportedMember(req, suspend, input.resolution, report.id);
+        }
+      }
+    } catch (error) {
+      // The action did not happen: the report goes back to where it was, so it is not shown as dealt with.
+      await prisma.report.update({ where: { id: report.id }, data: { status: report.status, resolution: report.resolution, handledById: report.handledById } });
+      throw error;
+    }
     if (report.reporterId) await notify({ userId: report.reporterId, type: 'SYSTEM_ALERT', title: 'Your report was reviewed', body: 'Thank you. The safety team reviewed your report and took the action they judged appropriate.', link: '/account/notifications', dedupeKey: `report-closed:${report.id}` });
-    await audit(req, { action: 'update', entityType: 'reports', entityId: report.id, summary: `Message report ${input.status.toLowerCase()}: ${input.resolution.slice(0, 120)}${input.removeMessage ? ' (message removed)' : ''}${input.suspendUserId ? ' (member suspended)' : ''}`, sensitive: true });
+    await audit(req, { action: 'update', entityType: 'reports', entityId: report.id, summary: `Message report ${input.status.toLowerCase()}: ${input.resolution.slice(0, 120)}${input.removeMessage ? ' (message removed)' : ''}${suspend ? ' (member suspended)' : ''}`, before: { status: report.status }, after: { status: input.status, removedMessage: input.removeMessage, suspended: suspend?.id ?? null }, sensitive: true });
     res.json({ ok: true });
   }),
 );
