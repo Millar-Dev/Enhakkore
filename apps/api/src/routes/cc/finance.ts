@@ -20,7 +20,7 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertNotOwnMoney, assertPermission } from '../../middleware/auth';
 import { audit, auditRow, changedFields } from '../../services/audit';
-import { DELETED_HOLDER, deletedAmong, lineWithoutName, linesHiddenFromSearch, linesWithoutNames } from '../../services/deletedAccounts';
+import { DELETED_HOLDER, deletedAmong, donationWithoutDonor, donationsWithoutDonors, donorSearchWhere, lineWithoutName, linesHiddenFromSearch, linesWithoutNames } from '../../services/deletedAccounts';
 import { notify, notifyStaff, notifyStaffNotPartners } from '../../services/notifications';
 import { OPEN_STATUSES, lockBooking, moneyBackFor, paymentStatusNow, paymentUndone, refundUndone, refundVerified, ticketMoneyBackFor } from '../../services/refundsDue';
 import { figuresOf, lockTicket, tellHolder } from '../../services/ticketMoney';
@@ -782,13 +782,14 @@ financeRouter.get(
     const projectId = str(req.query.projectId);
     if (projectId) where.projectId = projectId === 'none' ? null : projectId;
     const q = str(req.query.q);
-    if (q) where.OR = [{ donorName: textContains(q) }, { reference: textContains(q) }, { donorPhone: textContains(q) }];
+    // B10: anonymous donors and donors who deleted their account are not found by their name, phone or email.
+    if (q) Object.assign(where, await donorSearchWhere(q));
     const [items, total, totals] = await Promise.all([
       prisma.donation.findMany({ where, include: { project: { select: { title: true, slug: true } } }, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.donation.count({ where }),
       prisma.donation.groupBy({ by: ['status', 'currency'], where: { NOT: { project: { isDemo: true } } }, _sum: { amount: true } }),
     ]);
-    res.json({ ...paginated(items, total, page), totals: totals.map((row) => ({ status: row.status, currency: row.currency, amount: row._sum.amount ?? 0 })) });
+    res.json({ ...paginated(await donationsWithoutDonors(items), total, page), totals: totals.map((row) => ({ status: row.status, currency: row.currency, amount: row._sum.amount ?? 0 })) });
   }),
 );
 
@@ -840,7 +841,7 @@ financeRouter.post(
     });
     await refreshProjectTotals(donation.projectId);
     await audit(req, { action: 'donation', entityType: 'donations', entityId: donation.id, summary: `Recorded donation of ${input.amount} ${input.currency} (${status}${input.status === 'SUCCEEDED' ? ' — another person verifies it' : ''})`, after: donation, sensitive: true });
-    res.status(201).json({ ...donation, needsVerificationByAnother: donation.status === 'PENDING' });
+    res.status(201).json({ ...(await donationWithoutDonor(donation)), needsVerificationByAnother: donation.status === 'PENDING' });
   }),
 );
 
@@ -853,6 +854,17 @@ financeRouter.patch(
     assertNotOwnMoney(req, before.userId, 'You cannot change a donation you made yourself. Ask another member of the team.');
     if (before.method === 'CHECKOUT' && before.bookingId) throw ApiError.unprocessable('This contribution came through a trip checkout and is changed from the booking.');
     const input = donationSchema.partial().parse(req.body);
+    // B10: the donor details of an anonymous donation, or of a donor who deleted their account, are not shown in the
+    // form, so what it sends back for them is ignored: a save neither overwrites nor reveals them. Anonymity is not
+    // lifted by an edit (that would show the donor to everyone with donations.view); "Show donor details" is the way.
+    const { donorHidden } = await donationWithoutDonor(before);
+    if (donorHidden) {
+      delete input.donorName;
+      delete input.donorPhone;
+      delete input.donorEmail;
+      if (donorHidden === 'DELETED') delete input.message;
+    }
+    if (before.anonymous && input.anonymous === false) throw ApiError.unprocessable('An anonymous donation stays anonymous. Use “Show donor details” when you need to check who gave it.', 'anonymous_locked');
     if (input.status && input.status !== before.status && (input.status === 'SUCCEEDED' || before.status === 'SUCCEEDED')) {
       assertPermission(req, 'donations.publish');
     }
@@ -883,7 +895,31 @@ financeRouter.patch(
     if (donation.projectId !== before.projectId) await refreshProjectTotals(donation.projectId);
     const diff = changedFields(before, donation);
     await audit(req, { action: 'donation', entityType: 'donations', entityId: donation.id, summary: `Updated donation ${toMajor(donation.amount, donation.currency)} ${donation.currency} → ${donation.status}`, before: diff.before, after: diff.after, sensitive: true });
-    res.json(donation);
+    res.json(await donationWithoutDonor(donation));
+  }),
+);
+
+/**
+ * B10: shows the donor details of one anonymous donation, or of a donor who deleted their account, when someone who
+ * verifies donations needs them to check it. A written reason is required, and the opening is written in the audit
+ * trail (who, when, which donation and why; not the details). On screen only: never in an export.
+ */
+financeRouter.post(
+  '/donations/:id/reveal',
+  route(async (req, res) => {
+    assertPermission(req, 'donations.view');
+    assertPermission(req, 'donations.publish');
+    const { reason } = z.object({ reason: z.string({ required_error: 'Say why you need it.' }).trim().min(10, 'Say why you need it (at least 10 characters).').max(500) }).parse(req.body);
+    const donation = await prisma.donation.findUnique({ where: { id: req.params.id } });
+    if (!donation) throw ApiError.notFound('That donation does not exist.');
+    const { donorHidden } = await donationWithoutDonor(donation);
+    if (!donorHidden) throw ApiError.unprocessable('This donor is not hidden: their details are already on the donation.', 'not_hidden');
+    // Written before anything is shown: no record, no details.
+    await prisma.auditLog.create({
+      data: auditRow(req, { action: 'view', entityType: 'donations', entityId: donation.id, summary: `Opened the donor details of ${donorHidden === 'ANONYMOUS' ? 'an anonymous donation' : 'a donation by a deleted account'} (${donation.reference ?? donation.id}): ${reason}`, after: { reason }, sensitive: true }),
+    });
+    res.set('Cache-Control', 'no-store');
+    res.json({ donorName: donation.donorName, donorPhone: donation.donorPhone, donorEmail: donation.donorEmail, message: donation.message });
   }),
 );
 
@@ -891,13 +927,14 @@ financeRouter.get(
   '/export/donations.csv',
   route(async (req, res) => {
     assertPermission(req, 'donations.export');
-    const rows = await prisma.donation.findMany({ where: { NOT: { project: { isDemo: true } } }, include: { project: { select: { title: true } } }, orderBy: { createdAt: 'asc' } });
+    // B10: anonymous donors and donors who deleted their account are not in the export, whoever runs it.
+    const rows = await donationsWithoutDonors(await prisma.donation.findMany({ where: { NOT: { project: { isDemo: true } } }, include: { project: { select: { title: true } } }, orderBy: { createdAt: 'asc' } }));
     await audit(req, { action: 'export', entityType: 'donations', summary: `Exported ${rows.length} donations to CSV`, sensitive: true });
     sendCsv(
       res,
       `enhakkore-donations-${new Date().toISOString().slice(0, 10)}.csv`,
       ['Recorded', 'Received', 'Amount', 'Currency', 'Project', 'Donor', 'Phone', 'Method', 'Reference', 'Status', 'Notes'],
-      rows.map((row) => [row.createdAt, row.receivedAt, toMajor(row.amount, row.currency), row.currency, row.project?.title ?? 'General', row.anonymous ? 'Anonymous' : row.donorName, row.donorPhone, row.method, row.reference, row.status, row.notes]),
+      rows.map((row) => [row.createdAt, row.receivedAt, toMajor(row.amount, row.currency), row.currency, row.project?.title ?? 'General', row.donorName, row.donorPhone, row.method, row.reference, row.status, row.notes]),
     );
   }),
 );

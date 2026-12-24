@@ -9,7 +9,7 @@ import { textContains } from '../lib/search';
 import { retryOnConflict } from '../lib/txConflict';
 import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
-import { DELETION_IS_FINAL, bookingsWithoutContacts, isDeletedAccount } from '../services/deletedAccounts';
+import { DELETED_PERSON, DELETION_IS_FINAL, bookingsWithoutContacts, deletedAmong, isDeletedAccount } from '../services/deletedAccounts';
 import { audit } from '../services/audit';
 import { shownStatuses, tellFinanceOwed } from '../services/refundsDue';
 import { notify } from '../services/notifications';
@@ -794,7 +794,9 @@ adminRouter.get(
       prisma.customTripRequest.count({ where }),
     ]);
 
-    res.json(paginated(rows.map(toCustomTripRequest), total, page));
+    // B11: a member who deleted their account: name, contact details and their own words are not shown (they stay stored).
+    const deleted = await deletedAmong(rows.map((row) => row.userId));
+    res.json(paginated(rows.map((row) => (row.userId && deleted.has(row.userId) ? { ...toCustomTripRequest({ ...row, notes: null }), contactName: DELETED_PERSON, contactEmail: null, contactPhone: null, accountDeleted: true } : toCustomTripRequest(row))), total, page));
   }),
 );
 
@@ -806,6 +808,7 @@ adminRouter.post(
       where: { id: req.params.id },
       data: { status },
     });
-    res.json(toCustomTripRequest(request));
+    const gone = !!request.userId && (await deletedAmong([request.userId])).size > 0;
+    res.json(gone ? { ...toCustomTripRequest({ ...request, notes: null }), contactName: DELETED_PERSON, contactEmail: null, contactPhone: null, accountDeleted: true } : toCustomTripRequest(request));
   }),
 );

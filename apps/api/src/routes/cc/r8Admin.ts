@@ -8,6 +8,7 @@ import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, changeAccountKeepingAnOwner } from '../../middleware/auth';
 import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
+import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 import { notify, notifyMany } from '../../services/notifications';
 import { baseUrlOf, fileStorage } from '../../services/storage';
 import { MESSAGING_DEFAULTS } from '../messages';
@@ -46,10 +47,14 @@ r8AdminRouter.get(
     assertPermission(req, 'gaming.view');
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     const filter = typeof req.query.filter === 'string' ? req.query.filter : 'all';
+    // B11: the contact name of an organiser who deleted their account does not find their tournament.
+    const gone = q ? [...(await deletedAmong((await prisma.tournament.findMany({ where: { contactName: textContains(q), createdById: { not: null } }, distinct: ['createdById'], select: { createdById: true } })).map((row) => row.createdById)))] : [];
     const rows = await prisma.tournament.findMany({
       where: {
-        ...(filter === 'unchecked' ? { checkedAt: null, createdById: { not: null } } : filter === 'restricted' ? { OR: [{ registrationRestricted: true }, { status: { in: ['HIDDEN', 'SUSPENDED'] } }] } : {}),
-        ...(q ? { OR: [{ title: textContains(q) }, { organiserName: textContains(q) }, { contactName: textContains(q) }] } : {}),
+        AND: [
+          filter === 'unchecked' ? { checkedAt: null, createdById: { not: null } } : filter === 'restricted' ? { OR: [{ registrationRestricted: true }, { status: { in: ['HIDDEN', 'SUSPENDED'] } }] } : {},
+          q ? { OR: [{ title: textContains(q) }, { organiserName: textContains(q) }, { AND: [{ contactName: textContains(q) }, ...(gone.length ? [{ OR: [{ createdById: null }, { createdById: { notIn: gone } }] }] : [])] }] } : {},
+        ],
       },
       include: { game: true, _count: { select: { entries: { where: { status: { in: ['REGISTERED', 'CONFIRMED'] } } }, notes: true } } },
       orderBy: { createdAt: 'desc' },
@@ -91,9 +96,12 @@ r8AdminRouter.get(
     ]);
     const authors = new Map((await prisma.user.findMany({ where: { id: { in: t.notes.map((n) => n.authorId) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     await audit(req, { action: 'view', entityType: 'tournaments', entityId: t.id, summary: `Viewed organiser contact details for “${t.title}”`, sensitive: true });
+    // B11: an organiser who deleted their account: their contact details are not shown (they stay stored).
+    const hidden = (await listingsOfDeleted('tournaments', [t])).has(t.id);
+    const shownT = hidden ? listingWithoutContacts('tournaments', t) : t;
     res.json({
-      tournament: { ...t, notes: undefined, game: t.game?.name ?? null, entries },
-      contact: { name: t.contactName, phone: t.contactPhone, email: t.contactEmail },
+      tournament: { ...shownT, notes: undefined, game: t.game?.name ?? null, entries, contactsHidden: hidden },
+      contact: { name: shownT.contactName, phone: shownT.contactPhone, email: shownT.contactEmail, hidden },
       organiser,
       esports,
       notes: t.notes.map((n) => ({ id: n.id, kind: n.kind, body: n.body, createdAt: n.createdAt, author: authors.get(n.authorId) ?? 'Team' })),
@@ -166,7 +174,9 @@ r8AdminRouter.get(
     assertPermission(req, 'gaming.view');
     const status = typeof req.query.status === 'string' ? req.query.status : undefined;
     const rows = await prisma.esportsOrganiser.findMany({ where: status ? { status } : {}, orderBy: { createdAt: 'desc' }, take: 200 });
-    res.json({ items: rows.map((row) => ({ ...row, socials: JSON.parse(row.socials), games: JSON.parse(row.games), documents: (JSON.parse(row.documents) as { name: string }[]).map((doc, index) => ({ index, name: doc.name })) })) });
+    // B11: the representative of an organisation whose account was deleted is not named or reachable from here.
+    const deleted = await deletedAmong(rows.map((row) => row.userId));
+    res.json({ items: rows.map((row) => ({ ...row, ...(deleted.has(row.userId) ? { representativeName: DELETED_PERSON, phone: '', email: '', accountDeleted: true } : {}), socials: JSON.parse(row.socials), games: JSON.parse(row.games), documents: (JSON.parse(row.documents) as { name: string }[]).map((doc, index) => ({ index, name: doc.name })) })) });
   }),
 );
 
@@ -178,6 +188,7 @@ r8AdminRouter.get(
     const row = await prisma.esportsOrganiser.findUniqueOrThrow({ where: { id: req.params.id } });
     const doc = (JSON.parse(row.documents) as { assetId: string; format: string; name: string }[])[Number(req.params.index)];
     if (!doc) throw ApiError.notFound();
+    if ((await deletedAmong([row.userId])).size) throw ApiError.unprocessable('The representative deleted their account, so their evidence documents are no longer opened.', 'account_deleted');
     await audit(req, { action: 'view', entityType: 'esports_organisers', entityId: row.id, summary: `Opened an evidence document of ${row.organisationName}`, sensitive: true });
     res.json({ url: await fileStorage().privateUrl(doc.assetId, doc.format || 'pdf', baseUrlOf(req)) });
   }),
@@ -408,6 +419,8 @@ r8AdminRouter.get(
     const group = await prisma.community.findUniqueOrThrow({ where: { id: req.params.id } });
     const creator = group.createdById ? await prisma.user.findUnique({ where: { id: group.createdById }, select: { id: true, name: true, email: true, username: true } }) : null;
     await audit(req, { action: 'view', entityType: 'communities', entityId: group.id, summary: `Viewed the creator contact of “${group.name}”`, sensitive: true });
-    res.json({ name: group.contactName, phone: group.contactPhone, creator, hasPassword: !!group.passwordHash });
+    // B11: a creator who deleted their account: their contact details are not shown (they stay stored).
+    const hidden = (await listingsOfDeleted('communities', [group])).has(group.id);
+    res.json({ name: hidden ? DELETED_PERSON : group.contactName, phone: hidden ? null : group.contactPhone, creator, hasPassword: !!group.passwordHash, hidden });
   }),
 );

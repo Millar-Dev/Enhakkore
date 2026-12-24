@@ -7,6 +7,8 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
+import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
+import { auditForReading } from '../../services/auditPrivacy';
 
 /**
  * Admin → Review queue. One place for everything waiting on the team:
@@ -90,7 +92,11 @@ moderationRouter.get(
         ? prisma.placeReview.findMany({ where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' }, take: LIMIT, select: { id: true, rating: true, body: true, createdAt: true, place: { select: { name: true, slug: true } }, user: { select: { name: true } } } })
         : [],
       can(req, 'experiences.view')
-        ? prisma.organiserApplication.findMany({ where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT, select: { id: true, legalName: true, city: true, country: true, categories: true, status: true, createdAt: true } })
+        ? prisma.organiserApplication.findMany({ where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT, select: { id: true, userId: true, legalName: true, city: true, country: true, categories: true, status: true, createdAt: true } }).then(async (rows) => {
+            // B9: a deleted applicant is not named in the queue; the application is still there, to be closed.
+            const deleted = await deletedAmong(rows.map((row) => row.userId));
+            return rows.map(({ userId, ...row }) => ({ ...row, accountDeleted: deleted.has(userId), ...(deleted.has(userId) ? { legalName: DELETED_PERSON } : {}) }));
+          })
         : [],
       can(req, 'voting.view') ? votingSteps() : [],
     ]);
@@ -256,8 +262,10 @@ moderationRouter.get(
       },
       orderBy: { createdAt: 'desc' },
       take: 100,
-      select: { id: true, actorName: true, entityType: true, entityId: true, summary: true, createdAt: true },
+      select: { id: true, actorId: true, actorName: true, entityType: true, entityId: true, summary: true, createdAt: true },
     });
-    res.json({ items: rows.map((r) => ({ ...r, actorName: r.actorName?.replace(/\s*\([^)]*@[^)]*\)\s*$/, '') ?? 'System', entityType: r.entityType === 'OrganiserApplication' ? 'APPLICATION' : r.entityType })) });
+    // B12: the same reading filter as the audit log (deleted actors and applicants are not named).
+    const read = await auditForReading(rows.map((row) => ({ ...row, ip: null, before: null, after: null })));
+    res.json({ items: read.map(({ actorId: _a, ip: _i, before: _b, after: _f, ...r }) => ({ ...r, actorName: r.actorName?.replace(/\s*\([^)]*@[^)]*\)\s*$/, '') ?? 'System', entityType: r.entityType === 'OrganiserApplication' ? 'APPLICATION' : r.entityType })) });
   }),
 );

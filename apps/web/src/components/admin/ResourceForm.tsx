@@ -173,6 +173,7 @@ export function ResourceForm({ resource, id, only, preset, publishKey }: { resou
       <div className="grid gap-5 pb-28 xl:grid-cols-[1fr_20rem]">
         <div className="space-y-5">
           {resource.key === 'stories' && row?.wordCheck && <StoryWordCheck row={row} />}
+          {row?.contactsHidden && <p className="rounded-xl border border-line bg-white p-3 text-sm text-ink-soft" data-testid="contacts-hidden">The organiser deleted their account, so their contact details are hidden here. Saving this form keeps what was stored; it does not clear or show them.</p>}
           {sections.map((section) => {
             const fields = resource.fields.filter((field) => (field.section ?? 'Details') === section && field.name !== statusFieldName && (!only || only.includes(field.name)) && visible(field, values));
             if (fields.length === 0) return null;

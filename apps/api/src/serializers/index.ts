@@ -303,8 +303,9 @@ export function toImpactProjectDetail(project: any): ImpactProjectDetail {
       amount: money(donation.amount, donation.currency),
       createdAt: iso(donation.createdAt),
       // Anonymity is honoured at the serializer boundary so no route can leak it.
-      donorName: donation.anonymous ? null : donation.donorName ?? donation.user?.name ?? null,
-      message: donation.message ?? null,
+      // B10: a donor who deleted their account is not named either, and their message goes with their name.
+      donorName: donation.anonymous || donation.user?.status === 'DELETED' ? null : donation.donorName ?? donation.user?.name ?? null,
+      message: donation.user?.status === 'DELETED' ? null : donation.message ?? null,
     })),
   };
 }

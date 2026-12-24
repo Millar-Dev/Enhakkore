@@ -42,7 +42,7 @@ import { assertReferenceUnused, claimReference, claimRefundReference, paymentRef
 import { notify, notifyStaff } from '../../services/notifications';
 import { ENQUIRY_PENDING, enquiryState } from '../centre';
 import { depositOf } from '../tripPayments';
-import { bookingsWithoutContacts, deletedAmong, linesWithoutNames } from '../../services/deletedAccounts';
+import { bookingsWithoutContacts, contactSearchWhere, deletedAmong, enquiryWithoutContacts, linesWithoutNames } from '../../services/deletedAccounts';
 import { wordChecker } from '../../services/wordHighlights';
 
 /**
@@ -55,6 +55,14 @@ export const operationsRouter = Router();
 const str = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
 
 /* -------------------------------- Enquiries ------------------------------- */
+
+const ENQUIRY_CONTACT_FIELDS = ['name', 'phone', 'email'];
+const ACCEPTED_STATUSES: string[] = ['APPROVED', 'PUBLISHED', 'CONFIRMED', 'CONVERTED'];
+
+/** One enquiry as the team reads it after a change (B8: a deleted account stays unnamed). */
+async function enquiryShown<T extends { userId: string | null; name: string; phone: string | null; email: string | null; message: string; details: string }>(row: T) {
+  return enquiryWithoutContacts({ ...row, details: parseRecord(row.details, {}) }, await deletedAmong([row.userId]));
+}
 
 /**
  * Enquiries as a partner reads them: only those about a place assigned to them now, never spam, and only
@@ -71,13 +79,8 @@ async function partnerEnquiries(req: Request) {
   const type = str(req.query.type);
   if (type && type !== 'all') filters.push({ type });
   const q = str(req.query.q);
-  if (q) {
-    const byContact: Prisma.EnquiryWhereInput = { OR: [{ name: textContains(q) }, { phone: textContains(q) }, { email: textContains(q) }] };
-    // The contact details of a deleted account must not be found by searching for them.
-    const matched = await prisma.enquiry.findMany({ where: { AND: [mine, byContact, { userId: { not: null } }] }, distinct: ['userId'], select: { userId: true } });
-    const gone = [...(await deletedAmong(matched.map((row) => row.userId)))];
-    filters.push({ OR: [{ reference: textContains(q) }, { subjectTitle: textContains(q) }, { AND: [byContact, { OR: [{ userId: null }, { userId: { notIn: gone } }] }] }] });
-  }
+  // The contact details of a deleted account must not be found by searching for them.
+  if (q) filters.push({ OR: [{ reference: textContains(q) }, { subjectTitle: textContains(q) }, await contactSearchWhere('enquiry', ENQUIRY_CONTACT_FIELDS, q)] });
   const where = { AND: filters };
   const [rows, total, counts] = await Promise.all([
     prisma.enquiry.findMany({
@@ -93,10 +96,10 @@ async function partnerEnquiries(req: Request) {
   const deleted = await deletedAmong(rows.map((row) => row.userId));
   return {
     ...paginated(
-      rows.map(({ userId, ...row }) => ({
-        ...row,
-        ...(userId && deleted.has(userId) ? { name: 'Deleted account', phone: null, email: null, message: '', details: {} } : { details: parseRecord(row.details, {}) }),
-      })),
+      rows.map((row) => {
+        const { userId: _userId, accountDeleted: _deleted, ...shown } = enquiryWithoutContacts({ ...row, details: parseRecord(row.details, {}) }, deleted);
+        return shown;
+      }),
       total,
       page,
     ),
@@ -117,14 +120,16 @@ operationsRouter.get(
     const type = str(req.query.type);
     if (type && type !== 'all') where.type = type;
     const q = str(req.query.q);
-    if (q) where.OR = [{ name: textContains(q) }, { phone: textContains(q) }, { email: textContains(q) }, { reference: textContains(q) }, { subjectTitle: textContains(q) }];
+    // B8: a deleted account's name, phone and email are neither shown nor found by a search.
+    if (q) where.OR = [{ reference: textContains(q) }, { subjectTitle: textContains(q) }, await contactSearchWhere('enquiry', ENQUIRY_CONTACT_FIELDS, q)];
     const [items, total, counts] = await Promise.all([
       prisma.enquiry.findMany({ where, orderBy: { createdAt: 'desc' }, skip: page.skip, take: page.take }),
       prisma.enquiry.count({ where }),
       prisma.enquiry.groupBy({ by: ['status'], _count: { _all: true } }),
     ]);
+    const deleted = await deletedAmong(items.map((item) => item.userId));
     res.json({
-      ...paginated(items.map((item) => ({ ...item, details: parseRecord(item.details, {}) })), total, page),
+      ...paginated(items.map((item) => enquiryWithoutContacts({ ...item, details: parseRecord(item.details, {}) }, deleted)), total, page),
       statusCounts: Object.fromEntries(counts.map((row) => [row.status, row._count._all])),
     });
   }),
@@ -141,6 +146,8 @@ operationsRouter.patch(
       })
       .parse(req.body);
     const before = await prisma.enquiry.findUniqueOrThrow({ where: { id: req.params.id } });
+    // B8: a deleted account's request is closed or declined, never confirmed (nobody is there to receive it).
+    if (input.status && ACCEPTED_STATUSES.includes(input.status) && input.status !== before.status && (await deletedAmong([before.userId])).size) throw ApiError.unprocessable('This person deleted their account. Close or decline the enquiry instead.', 'account_deleted');
     const deciding = input.status && input.status !== before.status && enquiryState(input.status) !== 'PENDING' && enquiryState(before.status) === 'PENDING';
     const enquiry = await prisma.enquiry.update({
       where: { id: before.id },
@@ -164,7 +171,7 @@ operationsRouter.patch(
         link: '/account/enquiries',
       });
     }
-    res.json(enquiry);
+    res.json(await enquiryShown(enquiry));
   }),
 );
 
@@ -179,6 +186,7 @@ operationsRouter.post(
     assertPermission(req, 'enquiries.edit');
     const input = z.object({ action: z.enum(['accept', 'decline']), reason: z.string().trim().max(1000).optional() }).parse(req.body);
     const before = await prisma.enquiry.findUniqueOrThrow({ where: { id: req.params.id } });
+    if (input.action === 'accept' && (await deletedAmong([before.userId])).size) throw ApiError.unprocessable('This person deleted their account. Decline or close the enquiry instead.', 'account_deleted');
     const reservation = ['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(before.type);
     const status = input.action === 'accept' ? (reservation ? 'CONFIRMED' : 'APPROVED') : 'DECLINED';
     const now = new Date();
@@ -209,7 +217,7 @@ operationsRouter.post(
         dedupeKey: `enquiry-decision:${enquiry.id}`,
       });
     }
-    res.json(enquiry);
+    res.json(await enquiryShown(enquiry));
   }),
 );
 
@@ -219,6 +227,8 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'enquiries.edit');
     const enquiry = await prisma.enquiry.findUniqueOrThrow({ where: { id: req.params.id } });
+    // B8: the notice carries the customer's name and contact details, which a deleted account no longer has shown.
+    if ((await deletedAmong([enquiry.userId])).size) throw ApiError.unprocessable('This person deleted their account, so their contact details are not sent to anyone. Close the enquiry from here.', 'account_deleted');
     const outcome = await notifyEnquiry({ ...enquiry, type: enquiry.type });
     const fresh = await prisma.enquiry.findUniqueOrThrow({ where: { id: enquiry.id } });
     res.json({ notifyStatus: outcome === 'NOT_REQUIRED' ? fresh.notifyStatus : outcome, notifyError: fresh.notifyError });

@@ -6,6 +6,8 @@ import { prisma } from '../lib/prisma';
 import { audit } from './audit';
 import { notifyMany } from './notifications';
 import { popularityScores } from './popularity';
+import { DELETED_PERSON, deletedAmong } from './deletedAccounts';
+import { auditForReading } from './auditPrivacy';
 
 /**
  * The control centre's assistant: one interface, two modes.
@@ -114,7 +116,7 @@ const TOOLS: ToolDef[] = [
       return {
         requests: enquiries.map((row) => ({ reference: row.reference, type: row.type, status: row.status, about: row.subjectTitle, date: row.startDate?.toISOString().slice(0, 10) ?? null, people: row.people, received: row.createdAt.toISOString(), link: `/admin/enquiries?ref=${row.reference}` })),
         receipts: receipts.map((row) => ({ reference: row.reference, booking: row.booking.reference, trip: row.booking.trip.title, amount: row.amount, currency: row.currency, status: row.status, link: '/admin/payments' })),
-        organiserApplications: applications.map((row) => ({ name: row.legalName, status: row.status, received: row.createdAt.toISOString(), link: '/admin/organisers' })),
+        organiserApplications: (await (async () => { const gone = await deletedAmong(applications.map((row) => row.userId)); return applications.map((row) => ({ ...row, legalName: gone.has(row.userId) ? DELETED_PERSON : row.legalName })); })()).map((row) => ({ name: row.legalName, status: row.status, received: row.createdAt.toISOString(), link: '/admin/organisers' })),
         activitySubmissions: submissions.map((row) => ({ id: row.id, title: row.title, review: row.reviewLevel, link: `/admin/r/activities/${row.id}` })),
         reports: reports.map((row) => ({ id: row.id, target: `${row.targetType} ${row.targetId}`, reason: row.reason, link: '/admin/moderation' })),
       };
@@ -158,7 +160,7 @@ const TOOLS: ToolDef[] = [
     input_schema: obj({ limit: { type: 'integer', minimum: 1, maximum: 50 } }),
     readOnly: true,
     run: async (input) => {
-      const rows = await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: Math.min(50, Number(input.limit) || 20) });
+      const rows = await auditForReading(await prisma.auditLog.findMany({ orderBy: { createdAt: 'desc' }, take: Math.min(50, Number(input.limit) || 20) }));
       return rows.map((row) => ({ when: row.createdAt.toISOString(), who: (row.actorName ?? 'System').replace(/\s*\(.*\)$/, ''), action: row.action, what: row.entityType, summary: row.summary }));
     },
   },

@@ -11,6 +11,7 @@ import { useApi, useQueryParam } from '@/lib/useApi';
 import { downloadCsv } from '@/lib/download';
 import { MoneyInput } from '@/components/ui/MoneyInput';
 import { Select } from '@/components/ui/Select';
+import { Field, Sheet, textarea } from '@/components/ui/canvas';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -26,6 +27,7 @@ export default function DonationsPage() {
   const [amount, setAmount] = useState('');
   const [currency, setCurrency] = useState<string>(SUPPORTED_CURRENCIES[0]);
   const [error, setError] = useState<string | null>(null);
+  const [revealing, setRevealing] = useState<any | null>(null);
   const verified = (data?.totals ?? []).filter((row) => row.status === 'SUCCEEDED');
 
   return (
@@ -103,13 +105,14 @@ export default function DonationsPage() {
             {data.items.map((row) => (
               <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
                 <div>
-                  <p className="font-semibold">{formatMoney({ amount: row.amount, currency: row.currency })} · {row.anonymous ? 'Anonymous' : row.donorName ?? 'Unnamed'}</p>
+                  <p className="font-semibold">{formatMoney({ amount: row.amount, currency: row.currency })} · {row.donorName ?? (row.anonymous ? 'Anonymous' : 'Unnamed')}</p>
                   <p className="text-xs text-ink-muted">{row.project?.title ?? 'General outreach'} · {row.method.replace('_', ' ').toLowerCase()}{row.reference ? ` · ${row.reference}` : ''} · {new Date(row.receivedAt ?? row.createdAt).toLocaleDateString('en-GB')}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <StatusPill status={row.status} />
                   {can(user, 'donations.publish') && row.status !== 'SUCCEEDED' && row.method !== 'CHECKOUT' && row.recordedById !== user?.id && <button className={btn.green} onClick={async () => { if ((await askConfirm('Mark as verified? Only do this after checking the account statement.'))) { try { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'SUCCEEDED' }); } catch (caught) { setError(caught instanceof ApiError ? caught.message : 'Could not verify.'); } await reload(); } }}>Verify</button>}
                   {row.recordedById === user?.id && row.status === 'PENDING' && <span className="text-xs text-ink-muted">Recorded by you — another person verifies it</span>}
+                  {row.donorHidden && can(user, 'donations.publish') && <button className={btn.secondary} data-testid="donor-reveal" onClick={() => setRevealing(row)}>Show donor details</button>}
                   {can(user, 'donations.edit') && row.status === 'PENDING' && <button className={btn.secondary} onClick={async () => { await api.patch(`/cc/finance/donations/${row.id}`, { status: 'FAILED' }); await reload(); }}>Not received</button>}
                 </div>
               </li>
@@ -117,6 +120,60 @@ export default function DonationsPage() {
           </ul>
         )}
       </Panel>
+      {revealing && <DonorRevealSheet row={revealing} onClose={() => setRevealing(null)} />}
     </AdminShell>
+  );
+}
+
+/**
+ * The donor of an anonymous donation, or of one by a deleted account, is hidden everywhere. Someone who verifies
+ * donations can open it for one donation at a time, to check it, with a written reason that goes in the audit trail.
+ * Shown here only, never kept on the page or put in an export.
+ */
+function DonorRevealSheet({ row, onClose }: { row: any; onClose: () => void }) {
+  const [reason, setReason] = useState('');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState<{ donorName: string | null; donorPhone: string | null; donorEmail: string | null; message: string | null } | null>(null);
+  const open = async () => {
+    if (reason.trim().length < 10) return setProblem('Say why you need to see who gave this (at least 10 characters).');
+    setBusy(true);
+    setProblem(null);
+    try {
+      setShown(await api.post(`/cc/finance/donations/${row.id}/reveal`, { reason: reason.trim() }));
+    } catch (caught) {
+      setProblem(caught instanceof ApiError ? caught.message : 'Could not open the donor details.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const who = row.donorHidden === 'DELETED' ? 'This donation was made by an account that has since been deleted.' : 'The donor asked to stay anonymous.';
+  return (
+    <Sheet
+      title="Show donor details"
+      onClose={onClose}
+      footer={shown
+        ? <button type="button" onClick={onClose} className="h-12 w-full rounded-full bg-[#d4b07a] font-bold text-[#0b0d14]">Done</button>
+        : <button type="button" onClick={open} disabled={busy} className="h-12 w-full rounded-full bg-[#d4b07a] font-bold text-[#0b0d14] disabled:opacity-60" data-testid="donor-reveal-open">{busy ? 'Opening…' : 'Show details'}</button>}
+    >
+      <div className="grid gap-4 text-sm">
+        <div className="rounded-2xl bg-[#f4efe6] p-4 text-[#0b0e16]">
+          <p className="font-semibold">{formatMoney({ amount: row.amount, currency: row.currency })}{row.reference ? ` · ${row.reference}` : ''}</p>
+          <p className="mt-1">{who} Open the details only to check this donation. Your name, the time and your reason are kept in the audit trail.</p>
+        </div>
+        {shown ? (
+          <dl className="grid gap-2 rounded-2xl border border-line p-4" data-testid="donor-revealed">
+            <div><dt className="text-xs text-ink-muted">Name</dt><dd className="font-semibold">{shown.donorName ?? '—'}</dd></div>
+            <div><dt className="text-xs text-ink-muted">Phone</dt><dd>{shown.donorPhone ?? '—'}</dd></div>
+            <div><dt className="text-xs text-ink-muted">Email</dt><dd>{shown.donorEmail ?? '—'}</dd></div>
+            {shown.message && <div><dt className="text-xs text-ink-muted">Message</dt><dd>{shown.message}</dd></div>}
+          </dl>
+        ) : (
+          <Field label="Reason" hint="For example: matching this gift to the bank statement." error={problem ?? undefined}>
+            <textarea className={textarea} value={reason} onChange={(event) => { setReason(event.target.value); setProblem(null); }} maxLength={500} data-testid="donor-reveal-reason" />
+          </Field>
+        )}
+      </div>
+    </Sheet>
   );
 }

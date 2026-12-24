@@ -11,6 +11,7 @@ import { paymentInstructionsIn } from '../../services/paymentText';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
 import { HAS_PUBLISHED_AT, hooksFor } from '../../services/resources/hooks';
 import { storyFields, storyIsChecked, wordChecker } from '../../services/wordHighlights';
+import { listingContactFields, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -72,8 +73,32 @@ async function findScoped(req: Request, resource: ResourceDef, id: string, right
   return row;
 }
 
-async function adminRow(resource: ResourceDef, row: Row): Promise<Row> {
-  return toPublic(resource, row, { includePrivate: true });
+async function adminRow(resource: ResourceDef, row: Row, ownerDeleted?: boolean): Promise<Row> {
+  const shown = toPublic(resource, row, { includePrivate: true });
+  // B11: the contact details of an organiser who deleted their account are not shown. Stored values stay.
+  const hidden = ownerDeleted ?? (await listingsOfDeleted(resource.key, [row])).has(row.id);
+  return hidden ? { ...listingWithoutContacts(resource.key, shown), contactsHidden: true } : shown;
+}
+
+/** Rows of a list as the team reads them (one look-up for the deleted organisers among them). */
+async function adminRows(resource: ResourceDef, rows: Row[]): Promise<Row[]> {
+  const deleted = await listingsOfDeleted(resource.key, rows);
+  return Promise.all(rows.map((row) => adminRow(resource, row, deleted.has(row.id))));
+}
+
+/** A search must not find a listing by the name of an organiser who deleted their account. */
+async function searchWhere(resource: ResourceDef, q: string, scope: Row): Promise<Row> {
+  const hiddenFields = new Set(listingContactFields(resource.key));
+  const byContact = resource.searchFields.filter((field) => hiddenFields.has(field));
+  if (!byContact.length) return { OR: resource.searchFields.map((field) => ({ [field]: textContains(q) })) };
+  const matched: Row[] = await delegate(resource).findMany({ where: { AND: [scope, { OR: byContact.map((field) => ({ [field]: textContains(q) })) }] } });
+  const gone = [...(await listingsOfDeleted(resource.key, matched))];
+  return {
+    OR: [
+      ...resource.searchFields.filter((field) => !hiddenFields.has(field)).map((field) => ({ [field]: textContains(q) })),
+      { AND: [{ OR: byContact.map((field) => ({ [field]: textContains(q) })) }, ...(gone.length ? [{ id: { notIn: gone } }] : [])] },
+    ],
+  };
 }
 
 resourcesRouter.get(
@@ -86,7 +111,7 @@ resourcesRouter.get(
     const where: Row = scopeWhere(req, resource, right);
 
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
-    if (q) where.OR = resource.searchFields.map((field) => ({ [field]: textContains(q) }));
+    if (q) Object.assign(where, { AND: [...((where.AND as Row[]) ?? []), await searchWhere(resource, q, scopeWhere(req, resource, right))] });
 
     const filterable = new Set([...resource.filters, ...(resource.statusField ? [resource.statusField] : [])]);
     for (const key of filterable) {
@@ -120,7 +145,7 @@ resourcesRouter.get(
     const statusCounts: Record<string, number> = {};
     for (const row of counts as Row[]) statusCounts[row[resource.statusField!]] = row._count._all;
 
-    const items = await Promise.all(rows.map((row: Row) => adminRow(resource, row)));
+    const items = await adminRows(resource, rows);
     if (resource.key === 'stories') await addStoryWordChecks(req, rows, items);
     res.json({
       ...paginated(items, total, page),
@@ -145,9 +170,10 @@ resourcesRouter.get(
     const resource = resolve(req);
     const hooks = hooksFor(resource);
     const row = await findScoped(req, resource, String(req.params.id), assertRight(req, resource, 'view'));
-    const values = toForm(resource, row);
+    const hidden = (await listingsOfDeleted(resource.key, [row])).has(row.id);
+    const values = hidden ? listingWithoutContacts(resource.key, toForm(resource, row)) : toForm(resource, row);
     if (hooks.loadVirtual) Object.assign(values, await hooks.loadVirtual(row));
-    const shown = await adminRow(resource, row);
+    const shown = await adminRow(resource, row, hidden);
     if (resource.key === 'stories') await addStoryWordChecks(req, [row], [shown]);
     res.json({ values, row: shown });
   }),
@@ -247,6 +273,9 @@ async function tellTeamOfPartnerChange(req: Request, resource: ResourceDef, reco
 async function save(req: Request, resource: ResourceDef, existing: Row | null, right: Right): Promise<Row> {
   const hooks = hooksFor(resource);
   const input: Row = (req.body?.values ?? req.body ?? {}) as Row;
+  // B11: the form showed the hidden contact fields of a deleted organiser as hidden; what it sends back for them is
+  // ignored, so a normal save neither overwrites nor reveals the stored values.
+  if (existing && (await listingsOfDeleted(resource.key, [existing])).has(existing.id)) for (const field of listingContactFields(resource.key)) delete input[field];
   const data = await buildData(resource, input, existing, { partial: !!existing });
   if (right === 'OWN') {
     restrictForPartner(req, resource, data, existing);
@@ -439,7 +468,8 @@ resourcesRouter.post(
     requireConfirmation(req, resource);
     const hooks = hooksFor(resource);
     const existing = await findScoped(req, resource, String(req.params.id), right);
-    const values = toForm(resource, existing);
+    // B11: a copy does not carry the contact details of an organiser who deleted their account.
+    const values = (await listingsOfDeleted(resource.key, [existing])).has(existing.id) ? listingWithoutContacts(resource.key, toForm(resource, existing)) : toForm(resource, existing);
     if (hooks.loadVirtual) {
       const virtual = await hooks.loadVirtual(existing);
       // A copy starts without departures' bookings: same dates, fresh seats.

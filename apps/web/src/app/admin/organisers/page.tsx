@@ -24,6 +24,9 @@ interface Row {
   identityCheckedAt: string | null;
   createdAt: string;
   account: { id: string; name: string; username: string | null } | null;
+  /** The applicant deleted their account: their name and contact details are hidden by the API. */
+  accountDeleted?: boolean;
+  reviewedAt?: string | null;
 }
 
 /**
@@ -74,11 +77,21 @@ function Review({ row, onSaved }: { row: Row; onSaved: () => void }) {
     setMessage(null);
     try {
       await api.patch(`/cc/organiser-applications/${row.id}`, { status, approvedCategories: approved, identityCheck: identity, reviewNotes: notes });
-      setMessage(`Saved as “${ORGANISER_APPLICATION_LABELS[status]}”. The applicant has been notified in their account.`);
+      setMessage(row.accountDeleted ? `Saved as “${ORGANISER_APPLICATION_LABELS[status]}”.` : `Saved as “${ORGANISER_APPLICATION_LABELS[status]}”. The applicant has been notified in their account.`);
       onSaved();
     } catch (caught) {
       setMessage(caught instanceof ApiError ? caught.message : 'Could not save.');
     }
+  }
+  if (row.accountDeleted) {
+    const open = !['APPROVED', 'REJECTED', 'SUSPENDED', 'CLOSED'].includes(row.status);
+    return (
+      <div className="mt-4 grid gap-3 rounded-xl bg-sand p-4 text-sm" data-testid="application-deleted">
+        <p className="text-ink-soft">The applicant deleted their account. Their name, contact details and description are hidden. {open ? 'This application can no longer be approved: close it so it leaves the queue.' : `The decision stays as it was${row.reviewedAt ? `, recorded ${new Date(row.reviewedAt).toLocaleDateString('en-GB')}` : ''}.`}</p>
+        {open && <div><button type="button" onClick={() => save('CLOSED')} className="h-10 rounded-full border border-line-strong bg-white px-4 font-semibold">Close application</button></div>}
+        {message && <p role="status" className="text-ink-soft">{message}</p>}
+      </div>
+    );
   }
   return (
     <div className="mt-4 grid gap-4 rounded-xl bg-sand p-4 text-sm">

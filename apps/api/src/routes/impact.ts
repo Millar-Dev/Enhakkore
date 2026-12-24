@@ -117,7 +117,7 @@ impactRouter.get(
           where: { status: 'SUCCEEDED' },
           orderBy: { createdAt: 'desc' },
           take: 8,
-          include: { user: { select: { name: true } } },
+          include: { user: { select: { name: true, status: true } } },
         },
       },
     });

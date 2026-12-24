@@ -131,7 +131,7 @@ function Tournaments({ initialId }: { initialId: string | null }) {
 }
 
 function TournamentDetail({ id, onChange }: { id: string; onChange: () => void }) {
-  const { data, reload } = useApi<{ tournament: { title: string; slug: string; status: string; category: string; organiserType: string; organiserName: string; game: string | null; platform: string | null; bracketFormat: string; startsAt: string | null; prizeDetails: string | null; rules: string | null; moderationReason: string | null; checkedAt: string | null; registrationRestricted: boolean; entries: number }; contact: { name: string | null; phone: string | null; email: string | null }; organiser: { id: string; name: string; email: string; username: string | null; status: string } | null; esports: { organisationName: string; status: string } | null; notes: { id: string; kind: string; body: string; createdAt: string; author: string }[] }>(`/cc/gaming/tournaments/${id}`);
+  const { data, reload } = useApi<{ tournament: { title: string; slug: string; status: string; category: string; organiserType: string; organiserName: string; game: string | null; platform: string | null; bracketFormat: string; startsAt: string | null; prizeDetails: string | null; rules: string | null; moderationReason: string | null; checkedAt: string | null; registrationRestricted: boolean; entries: number }; contact: { name: string | null; phone: string | null; email: string | null; hidden?: boolean }; organiser: { id: string; name: string; email: string; username: string | null; status: string } | null; esports: { organisationName: string; status: string } | null; notes: { id: string; kind: string; body: string; createdAt: string; author: string }[] }>(`/cc/gaming/tournaments/${id}`);
   const [body, setBody] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   async function act(action: string, needs?: string) {
@@ -173,6 +173,7 @@ function TournamentDetail({ id, onChange }: { id: string; onChange: () => void }
       </dl>
       <div className="mt-3 rounded-xl border border-clay-400/50 bg-[#fbf6ec] p-3 text-sm">
         <p className="font-semibold">Organiser contact (team only)</p>
+        {data.contact.hidden && <p className="text-xs text-ink-muted">The organiser deleted their account: their contact details are hidden.</p>}
         <p>{data.contact.name ?? '—'} · {data.contact.phone ? <a href={`tel:${data.contact.phone}`} className="underline">{data.contact.phone}</a> : '—'} · {data.contact.email ? <a href={`mailto:${data.contact.email}`} className="underline">{data.contact.email}</a> : '—'}</p>
         {data.contact.phone && <a href={`https://wa.me/${data.contact.phone.replace(/[^\d]/g, '')}`} target="_blank" rel="noreferrer noopener" className="mt-1 inline-block text-xs font-semibold underline">Open WhatsApp chat</a>}
         {data.organiser && <p className="mt-1 text-xs text-ink-muted">Account: {data.organiser.name} {data.organiser.username ? `@${data.organiser.username}` : ''} · {data.organiser.status.toLowerCase()}</p>}
@@ -239,13 +240,13 @@ function Esports({ initialId }: { initialId: string | null }) {
             </button>
             {openId === row.id && (
               <div className="mt-3 grid gap-2">
-                <p>{row.phone} · {row.email} · {row.country}{row.location ? `, ${row.location}` : ''}</p>
+                {(row as EsportsRow & { accountDeleted?: boolean }).accountDeleted ? <p className="text-ink-muted">The representative deleted their account: their name, contact details and documents are hidden. {row.country}</p> : <p>{row.phone} · {row.email} · {row.country}{row.location ? `, ${row.location}` : ''}</p>}
                 {row.website && <a href={row.website} target="_blank" rel="noreferrer noopener" className="underline">{row.website}</a>}
                 {row.socials.length > 0 && <p>Social: {row.socials.join(' · ')}</p>}
                 <p>Games: {row.games.join(', ')}</p>
                 <p className="whitespace-pre-line rounded-lg bg-sand p-2"><strong>History:</strong> {row.history}</p>
                 <p className="whitespace-pre-line rounded-lg bg-sand p-2"><strong>Authority:</strong> {row.authorityEvidence}</p>
-                {row.documents.length > 0 && <p>Documents: {row.documents.map((d) => <button key={d.index} type="button" onClick={() => openDoc(row.id, d.index)} className="mr-2 underline">📄 {d.name}</button>)}</p>}
+                {row.documents.length > 0 && !(row as EsportsRow & { accountDeleted?: boolean }).accountDeleted && <p>Documents: {row.documents.map((d) => <button key={d.index} type="button" onClick={() => openDoc(row.id, d.index)} className="mr-2 underline">📄 {d.name}</button>)}</p>}
                 {row.reviewNote && <p className="text-ink-muted">Last note: {row.reviewNote}</p>}
                 <div className="flex flex-wrap gap-2">
                   <button type="button" onClick={() => decide(row.id, 'VERIFIED')} className="h-10 rounded-full bg-acacia-600 px-3 font-bold text-white">Verify (12 months)</button>

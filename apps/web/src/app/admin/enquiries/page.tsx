@@ -13,6 +13,9 @@ import { Select } from '@/components/ui/Select';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+/** Statuses that accept or confirm an enquiry: not offered once the person deleted their account (the API refuses them too). */
+const ACCEPTED = ['APPROVED', 'PUBLISHED', 'CONFIRMED', 'CONVERTED'];
+
 /** Every enquiry from the website in one inbox. Reply on WhatsApp or by phone, then mark progress. */
 const PENDING = ['NEW', 'CONTACTED', 'AWAITING_BUSINESS', 'ALTERNATIVE_OFFERED', 'NEGOTIATING', 'AWAITING_VERIFICATION', 'AWAITING_AGREEMENT', 'IN_PROGRESS'];
 
@@ -98,7 +101,8 @@ export default function EnquiriesPage() {
                 </button>
                 {open === item.id && (
                   <div className="mt-3 grid gap-3 rounded-xl bg-[#fbf9f5] p-4 text-sm">
-                    <p className="whitespace-pre-line">{item.message}</p>
+                    {item.accountDeleted && <p className="rounded-lg border border-line bg-white p-3 text-xs text-ink-soft" data-testid="enquiry-deleted">This person deleted their account. Their name, contact details and message are hidden, and the enquiry can no longer be accepted or confirmed. You can still close or decline it.</p>}
+                    {item.message && <p className="whitespace-pre-line">{item.message}</p>}
                     <dl className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
                       {item.phone && <div><dt className="text-ink-muted">Phone</dt><dd className="font-semibold">{item.phone}</dd></div>}
                       {item.email && <div><dt className="text-ink-muted">Email</dt><dd className="font-semibold break-all">{item.email}</dd></div>}
@@ -111,7 +115,7 @@ export default function EnquiriesPage() {
                       {item.phone && <a className={btn.secondary} href={`tel:${item.phone.replace(/\s/g, '')}`}>Call</a>}
                       {item.email && <a className={btn.secondary} href={`mailto:${item.email}?subject=${encodeURIComponent(`Your Enhakkore enquiry ${item.reference}`)}`}>Email</a>}
                     </div>
-                    {team && (item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
+                    {team && !item.accountDeleted && (item.notifyStatus === 'FAILED' || item.notifyStatus === 'NOT_CONFIGURED') && (
                       <div className="rounded-lg border border-[#d4b07a] bg-[#fbf6ec] p-3 text-xs text-ink-soft">
                         The team was not notified automatically{item.notifyError ? ` (${item.notifyError})` : ''}. The enquiry is safe here — follow it up from this screen.
                         <button className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-[#ddd] bg-white px-3 text-xs font-semibold text-[#0b0e16] hover:border-[#0b0e16] ml-2" onClick={() => retry(item.id)}>Try the automatic notice again</button>
@@ -120,14 +124,14 @@ export default function EnquiriesPage() {
                     {team && PENDING.includes(item.status) && (
                       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white p-3">
                         <span className="text-xs font-semibold text-ink-soft">Decision:</span>
-                        <button className={btn.green} onClick={() => decide(item, 'accept')}>{['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) ? 'Accept — confirmed with the business' : 'Accept request'}</button>
+                        {!item.accountDeleted && <button className={btn.green} onClick={() => decide(item, 'accept')}>{['ROOM', 'TABLE', 'VENUE', 'PLACE'].includes(item.type) ? 'Accept — confirmed with the business' : 'Accept request'}</button>}
                         <button className={btn.secondary} onClick={() => decide(item, 'decline')}>Decline…</button>
                         <span className="w-full text-xs text-ink-muted">The member sees it move from Pending to Processed in My Booking Requests and gets a notification. If a colleague decides first, you will be told.</span>
                       </div>
                     )}
                     {team && <><div className="flex flex-wrap items-center gap-2">
                       <span className="text-xs text-ink-muted">Mark as:</span>
-                      {enquiryStatusesFor(item.type).map((value) => (
+                      {enquiryStatusesFor(item.type).filter((value) => !item.accountDeleted || !ACCEPTED.includes(value)).map((value) => (
                         <button
                           key={value}
                           className={`chip ${item.status === value ? 'chip-active' : ''}`}

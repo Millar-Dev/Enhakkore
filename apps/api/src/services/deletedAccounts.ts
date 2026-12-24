@@ -87,3 +87,85 @@ export async function linesHiddenFromSearch(q: string): Promise<string[]> {
   const gone = await ownedByDeleted(matched);
   return matched.filter((line) => gone.has(line.bookingId ?? line.registrationId ?? '')).map((line) => line.id);
 }
+
+/* ---------------------- Repair 4 Part B, Step 4 (B8–B12) ---------------------- */
+
+/** How a person who deleted their account is named wherever their own name was shown. */
+export const DELETED_PERSON = 'Deleted member';
+
+/** An enquiry of a deleted account, as anyone in the team reads it: what is needed to manage and close it stays. */
+export const DELETED_ENQUIRER = 'Deleted account';
+type EnquiryContacts = { userId: string | null; name: string; phone: string | null; email: string | null; message: string; details: unknown };
+export function enquiryWithoutContacts<T extends EnquiryContacts>(row: T, deleted: Set<string>): T & { accountDeleted: boolean } {
+  const accountDeleted = !!row.userId && deleted.has(row.userId);
+  return { ...row, accountDeleted, ...(accountDeleted ? { name: DELETED_ENQUIRER, phone: null, email: null, message: '', details: {} } : {}) };
+}
+
+/** Ids of the rows (from these) whose person deleted their account, by the given owner of each row. */
+export async function rowsOfDeleted<T>(rows: T[], ownerOf: (row: T) => string | null | undefined): Promise<Set<T>> {
+  const deleted = await deletedAmong(rows.map((row) => ownerOf(row) ?? null));
+  return new Set(rows.filter((row) => { const owner = ownerOf(row); return !!owner && deleted.has(owner); }));
+}
+
+/** Search terms must not find a deleted person by details no longer shown: ids of the rows a text search matched only by them. */
+const OWNER_OPTIONAL = new Set(['enquiry', 'customTripRequest']);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function contactSearchWhere(model: 'enquiry' | 'organiserApplication' | 'customTripRequest' | 'esportsOrganiser', fields: string[], q: string): Promise<any> {
+  const byContact = { OR: fields.map((field) => ({ [field]: textContains(q) })) };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const matched: { userId: string | null }[] = await (prisma as any)[model].findMany({ where: OWNER_OPTIONAL.has(model) ? { AND: [byContact, { userId: { not: null } }] } : byContact, distinct: ['userId'], select: { userId: true } });
+  const gone = [...(await deletedAmong(matched.map((row) => row.userId)))];
+  if (!gone.length) return byContact;
+  return { AND: [byContact, OWNER_OPTIONAL.has(model) ? { OR: [{ userId: null }, { userId: { notIn: gone } }] } : { userId: { notIn: gone } }] };
+}
+
+/* Host applications (B9) */
+type Application = { userId?: string; legalName: string; phone: string; email: string; description?: string | null; links?: string | null; city?: string | null };
+export function applicationWithoutContacts<T extends Application>(row: T, deleted: boolean): T & { accountDeleted: boolean } {
+  if (!deleted) return { ...row, accountDeleted: false };
+  return { ...row, accountDeleted: true, legalName: DELETED_PERSON, phone: '', email: '', ...('description' in row ? { description: '' } : {}), ...('links' in row ? { links: null } : {}) };
+}
+
+/* Donations (B10): anonymous donors always, deleted donors too. Amounts, references and checks stay. */
+type DonationRow = { userId: string | null; anonymous: boolean; donorName: string | null; donorPhone: string | null; donorEmail: string | null; message?: string | null };
+export const ANONYMOUS_DONOR = 'Anonymous';
+export async function donationsWithoutDonors<T extends DonationRow>(rows: T[]): Promise<(T & { donorHidden: 'ANONYMOUS' | 'DELETED' | null })[]> {
+  const deleted = await deletedAmong(rows.map((row) => row.userId));
+  return rows.map((row) => {
+    const hidden = row.userId && deleted.has(row.userId) ? 'DELETED' : row.anonymous ? 'ANONYMOUS' : null;
+    if (!hidden) return { ...row, donorHidden: null };
+    return { ...row, donorHidden: hidden, donorName: hidden === 'DELETED' ? DELETED_PERSON : ANONYMOUS_DONOR, donorPhone: null, donorEmail: null, ...(hidden === 'DELETED' && 'message' in row ? { message: null } : {}) };
+  });
+}
+export const donationWithoutDonor = async <T extends DonationRow>(row: T) => (await donationsWithoutDonors([row]))[0]!;
+
+/** A donation search by donor name or phone finds only donors who are still named. */
+export async function donorSearchWhere(q: string) {
+  const byDonor = { OR: [{ donorName: textContains(q) }, { donorPhone: textContains(q) }, { donorEmail: textContains(q) }] };
+  const matched = await prisma.donation.findMany({ where: { AND: [byDonor, { userId: { not: null } }] }, distinct: ['userId'], select: { userId: true } });
+  const gone = [...(await deletedAmong(matched.map((row) => row.userId)))];
+  return { OR: [{ reference: textContains(q) }, { AND: [byDonor, { anonymous: false }, { OR: [{ userId: null }, { userId: { notIn: gone } }] }] }] };
+}
+
+/* Organiser contacts (B11): the team-only contact fields of listings made by a member who has since deleted their account. */
+type Listing = Record<string, any>;
+const LISTING_CONTACTS: Record<string, { fields: string[]; owner: (row: Listing) => string | null | undefined }> = {
+  activities: { fields: ['organiserName', 'organiserPhone'], owner: (row) => (row.source === 'ADMIN' ? null : row.organiserUserId ?? row.createdById) },
+  communities: { fields: ['contactName', 'contactPhone'], owner: (row) => row.createdById },
+  tournaments: { fields: ['contactName', 'contactPhone', 'contactEmail'], owner: (row) => row.createdById },
+};
+export const listingContactFields = (resource: string) => LISTING_CONTACTS[resource]?.fields ?? [];
+
+/** Which of these listings were made by a member who deleted their account (their contact fields are not shown). */
+export async function listingsOfDeleted(resource: string, rows: Listing[]): Promise<Set<string>> {
+  const rule = LISTING_CONTACTS[resource];
+  if (!rule) return new Set();
+  return new Set([...(await rowsOfDeleted(rows, rule.owner))].map((row) => row.id as string));
+}
+
+/** A listing's values without its contact fields. Stored values stay as they are. */
+export function listingWithoutContacts<T extends Listing>(resource: string, row: T): T {
+  const out: Listing = { ...row };
+  for (const field of listingContactFields(resource)) if (field in out) out[field] = field === 'contactName' || field === 'organiserName' ? DELETED_PERSON : null;
+  return out as T;
+}

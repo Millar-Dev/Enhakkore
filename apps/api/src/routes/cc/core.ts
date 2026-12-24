@@ -423,7 +423,8 @@ coreRouter.get(
       orderBy: { createdAt: 'desc' },
       take: 30,
     });
-    res.json(rows);
+    // B12: the same reading filter as the audit log (a deleted team member is not named, and no IP address is shown for them).
+    res.json(await auditForReading(rows));
   }),
 );
 

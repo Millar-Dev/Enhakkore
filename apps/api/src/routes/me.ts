@@ -761,6 +761,9 @@ meRouter.post(
     // An under-16 host's spaces: members of the other category lose their place, joining pauses until
     // the safety team reviews them, and the team is told (one notice per space, naming no child).
     await settleSpacesOfDeletedHost(id).catch((error) => console.error('[delete-account] settling hosted spaces failed', error instanceof Error ? error.message : error));
+    // B9: an organiser application still waiting for a decision is closed: it can never be approved now. Decided ones keep their decision.
+    const closed = await prisma.organiserApplication.updateMany({ where: { userId: id, status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO'] } }, data: { status: 'CLOSED', reviewedAt: new Date() } }).catch((error) => { console.error('[delete-account] closing organiser applications failed', error instanceof Error ? error.message : error); return { count: 0 }; });
+    if (closed.count) await audit(null, { action: 'organiser_application.review', entityType: 'OrganiserApplication', entityId: null, summary: `${closed.count} organiser application(s) closed: the applicant deleted their account`, actorLabel: 'System' });
     await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account', actorLabel: 'Deleted member' });
     // Held posts still waiting for review are withdrawn, never published. If this fails, the
     // retention job withdraws them later; their content is removed 90 days after the deletion.

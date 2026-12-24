@@ -778,7 +778,8 @@ export const IMPACT_SUBCATEGORIES = [
 /* Organisers, passes, entry checks                                           */
 /* ------------------------------------------------------------------------- */
 
-export const ORGANISER_APPLICATION_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO', 'APPROVED', 'REJECTED', 'SUSPENDED'] as const;
+export const ORGANISER_APPLICATION_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'MORE_INFO', 'APPROVED', 'REJECTED', 'SUSPENDED', 'CLOSED'] as const;
+/** CLOSED: the applicant deleted their account before a decision. It is never approved, and only such an application is closed. */
 export type OrganiserApplicationStatus = (typeof ORGANISER_APPLICATION_STATUSES)[number];
 export const ORGANISER_APPLICATION_LABELS: Record<OrganiserApplicationStatus, string> = {
   SUBMITTED: 'Submitted',
@@ -787,6 +788,7 @@ export const ORGANISER_APPLICATION_LABELS: Record<OrganiserApplicationStatus, st
   APPROVED: 'Approved',
   REJECTED: 'Rejected',
   SUSPENDED: 'Suspended',
+  CLOSED: 'Closed (account deleted)',
 };
 
 /** How entry to an activity or event is checked. NONE is the default for ordinary free activities. */

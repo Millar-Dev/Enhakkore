@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { REMOVED_PREFIX } from './heldPostFiles';
+import { listingsOfDeleted } from './deletedAccounts';
 
 /**
  * How stored audit and sign-in records are shown to the team, without
@@ -66,15 +67,111 @@ async function aboutDeleted(rows: Subject[]): Promise<Set<string>> {
   return new Set([...members.filter((id) => deleted.has(id)), ...[...owners].filter(([, userId]) => deleted.has(userId)).map(([id]) => id)]);
 }
 
+/*
+ * B12 (Repair 4 Part B, Step 4): lines about an enquiry, a host application, a donation, an organiser's listing or an
+ * esports organisation whose person deleted their account (and every line about an anonymous donation) are read
+ * without that person's name and contact details, in the summary and in the before/after snapshots. What was done,
+ * when, by whom (unless the actor is deleted too), amounts and references stay. Stored lines are never rewritten.
+ * Names typed by staff into free-text notes are not recognised: a known, documented limitation.
+ */
+const SUBJECT_KEYS: Record<string, string[]> = {
+  OrganiserApplication: ['legalName', 'phone', 'email', 'description', 'links'],
+  enquiries: ['name', 'phone', 'email', 'message', 'details'],
+  donations: ['donorName', 'donorPhone', 'donorEmail', 'message'],
+  activities: ['organiserName', 'organiserPhone'],
+  communities: ['contactName', 'contactPhone'],
+  tournaments: ['contactName', 'contactPhone', 'contactEmail'],
+  esports_organisers: ['representativeName', 'phone', 'email'],
+};
+const NAME_KEYS = new Set(['name', 'legalName', 'donorName', 'contactName', 'organiserName', 'representativeName']);
+
+/** For each line about a person who is hidden: how they are named instead ("Deleted member", or "Anonymous" for an anonymous donor). */
+async function hiddenSubjects(rows: Subject[]): Promise<Map<string, string>> {
+  const ids = (type: string) => [...new Set(rows.flatMap((row) => (row.entityType === type && row.entityId ? [row.entityId] : [])))];
+  const hidden = new Map<string, string>();
+  const owned = async (type: string, find: (chunk: string[]) => Promise<{ id: string; userId: string | null }[]>) => {
+    const all = ids(type);
+    const owners: { id: string; userId: string | null }[] = [];
+    for (let i = 0; i < all.length; i += 500) owners.push(...(await find(all.slice(i, i + 500))));
+    const gone = await deletedAccounts(owners.map((row) => row.userId));
+    for (const row of owners) if (row.userId && gone.has(row.userId)) hidden.set(`${type}:${row.id}`, DELETED_MEMBER);
+  };
+  await Promise.all([
+    owned('OrganiserApplication', (chunk) => prisma.organiserApplication.findMany({ where: { id: { in: chunk } }, select: { id: true, userId: true } })),
+    owned('enquiries', (chunk) => prisma.enquiry.findMany({ where: { id: { in: chunk } }, select: { id: true, userId: true } })),
+    owned('esports_organisers', (chunk) => prisma.esportsOrganiser.findMany({ where: { id: { in: chunk } }, select: { id: true, userId: true } })),
+    (async () => {
+      const all = ids('donations');
+      for (let i = 0; i < all.length; i += 500) {
+        const rows = await prisma.donation.findMany({ where: { id: { in: all.slice(i, i + 500) } }, select: { id: true, userId: true, anonymous: true } });
+        const gone = await deletedAccounts(rows.map((row) => row.userId));
+        for (const row of rows) {
+          if (row.userId && gone.has(row.userId)) hidden.set(`donations:${row.id}`, DELETED_MEMBER);
+          else if (row.anonymous) hidden.set(`donations:${row.id}`, 'Anonymous');
+        }
+      }
+    })(),
+    ...(['activities', 'communities', 'tournaments'] as const).map(async (type) => {
+      const all = ids(type);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const delegate = (prisma as any)[type === 'activities' ? 'activity' : type === 'communities' ? 'community' : 'tournament'];
+      for (let i = 0; i < all.length; i += 500) {
+        const rows = await delegate.findMany({ where: { id: { in: all.slice(i, i + 500) } } });
+        for (const id of await listingsOfDeleted(type, rows)) hidden.set(`${type}:${id}`, DELETED_MEMBER);
+      }
+    }),
+  ]);
+  return hidden;
+}
+
+/** A stored snapshot (JSON text, or an object) without the hidden person's details. Anything else is left as it is. */
+function snapshotWithout(snapshot: unknown, keys: string[], label: string, keepMessage: boolean): unknown {
+  if (snapshot === null || snapshot === undefined) return snapshot;
+  let value: unknown = snapshot;
+  if (typeof snapshot === 'string') {
+    try {
+      value = JSON.parse(snapshot);
+    } catch {
+      return snapshot;
+    }
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return snapshot;
+  const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const key of keys) {
+    if (!(key in out) || (keepMessage && key === 'message')) continue;
+    out[key] = NAME_KEYS.has(key) ? label : null;
+  }
+  return typeof snapshot === 'string' ? JSON.stringify(out) : out;
+}
+
+type Snapshots = { before?: unknown; after?: unknown };
+
 /** Audit lines as the team may read them: neither who acted nor whom it was about is named once that account is deleted. */
 export async function auditForReading<T extends Subject & { actorId: string | null; actorName: string | null; ip: string | null }>(rows: T[]): Promise<T[]> {
-  const [shown, about] = await Promise.all([maskDeletedActors(rows), aboutDeleted(rows)]);
-  return about.size === 0 ? shown : shown.map((row) => (row.entityId && about.has(row.entityId) ? { ...row, summary: withoutSubject(row.summary) } : row));
+  const [shown, about, hidden] = await Promise.all([maskDeletedActors(rows), aboutDeleted(rows), hiddenSubjects(rows)]);
+  if (about.size === 0 && hidden.size === 0) return shown;
+  return shown.map((row) => {
+    let out = row.entityId && about.has(row.entityId) ? { ...row, summary: withoutSubject(row.summary) } : row;
+    const label = row.entityId ? hidden.get(`${row.entityType}:${row.entityId}`) : undefined;
+    if (label) {
+      const keys = SUBJECT_KEYS[row.entityType] ?? [];
+      // An anonymous donor's message is public on the project page; a deleted donor's is not.
+      const keepMessage = row.entityType === 'donations' && label !== DELETED_MEMBER;
+      const snap = out as T & Snapshots;
+      out = {
+        ...out,
+        summary: row.entityType === 'OrganiserApplication' ? out.summary.replace(/^[\s\S]+?(?=: \S+ → \S+$)/, label) : out.summary,
+        ...('before' in snap ? { before: snapshotWithout(snap.before, keys, label, keepMessage) } : {}),
+        ...('after' in snap ? { after: snapshotWithout(snap.after, keys, label, keepMessage) } : {}),
+      };
+    }
+    return out;
+  });
 }
 
 /** Audit lines that a search matches only by the name of a deleted account, which they no longer show. */
 export async function auditHiddenFromSearch(q: string): Promise<string[]> {
-  const matched = await prisma.auditLog.findMany({ where: { OR: [{ actorName: textContains(q) }, { summary: textContains(q), entityType: { in: [...MEMBER_LINES, 'applications'] } }] }, select: { id: true, entityType: true, entityId: true, summary: true, actorId: true, actorName: true, ip: true } });
+  const matched = await prisma.auditLog.findMany({ where: { OR: [{ actorName: textContains(q) }, { summary: textContains(q), entityType: { in: [...MEMBER_LINES, 'applications', 'OrganiserApplication'] } }] }, select: { id: true, entityType: true, entityId: true, summary: true, actorId: true, actorName: true, ip: true } });
   const has = (text: string | null) => !!text?.toLowerCase().includes(q.toLowerCase());
   const shown = await auditForReading(matched);
   return shown.filter((row) => !has(row.summary) && !has(row.actorName)).map((row) => row.id);
