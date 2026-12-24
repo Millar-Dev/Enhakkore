@@ -35,7 +35,7 @@ import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../servi
 import { googlePhotoUri } from '../services/googlePlaces';
 import { appearsTo, viewerGroup } from '../services/ageSafety';
 import { listedHostName, listedHostNameWhere, ownerHiddenFrom, warmOwnerPresence } from '../services/ownerPresence';
-import { activitiesForPublic, organiserNameSearchWhere } from '../services/deletedAccounts';
+import { DELETED_ORGANISER, activitiesForPublic, organiserNameSearchWhere } from '../services/deletedAccounts';
 import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
@@ -376,11 +376,15 @@ publicRouter.get(
     // Age safety: an organiser is named only to viewers they may appear to by age (an under-16
     // organiser never to adults or signed-out visitors).
     // An invisible website owner is not named here, like an organiser with a hidden profile.
-    const organiserHidden = !!organiser && (organiser.status === 'DELETED' || organiser.profileVisibility === 'HIDDEN' || (await ownerHiddenFrom(req.auth, organiser.id)));
+    const organiserGone = organiser?.status === 'DELETED';
+    const organiserHidden = !!organiser && (organiserGone || organiser.profileVisibility === 'HIDDEN' || (await ownerHiddenFrom(req.auth, organiser.id)));
     const organiserAgeOk = !!organiser && (organiser.id === req.auth?.id || appearsTo(await viewerGroup(req.auth?.id), organiser.dateOfBirth));
     const host = {
       group: group ? { name: group.name, slug: group.slug, parent: group.parent } : null,
-      organiser: organiser && organiserAgeOk && !organiserHidden ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
+      // An organiser who deleted their account: the neutral label only (no name, profile or picture).
+      organiser: organiserGone
+        ? { name: DELETED_ORGANISER, username: null, avatarUrl: null }
+        : organiser && organiserAgeOk && !organiserHidden ? { name: organiser.name.split(' ')[0], username: organiser.username, avatarUrl: organiser.avatarUrl } : null,
     };
     res.json({ activity, viewer, approvedCount: approved, host });
   }),

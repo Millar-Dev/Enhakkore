@@ -56,12 +56,12 @@ after(async () => {
 });
 
 describe('Public activity pages: an organiser who deleted their account', () => {
-  test('activity page: "Enhakkore organiser", no stored name, no organiser profile; the activity itself unchanged', async () => {
+  test('activity page: "Enhakkore organiser" (also in the organiser box), no stored name or profile; the activity itself unchanged', async () => {
     for (const who of [anon, viewer]) {
       const page = await d.call('GET', `/public/activities/${slug.gone}`, who);
       assert.equal(page.status, 200, text(page.body));
       assert.equal(page.body.activity.organiserName, LABEL);
-      assert.equal(page.body.host.organiser, null);
+      assert.deepEqual(page.body.host.organiser, { name: LABEL, username: null, avatarUrl: null }, 'the organiser box shows the label, no profile or picture');
       assert.ok(!text(page.body).includes(GONE_NAME), 'the stored name is not on the page');
       assert.ok(!text(page.body).includes('Deleted member'), 'no account label either');
       assert.equal(page.body.activity.title, `Sunrise walk gone ${T}`);
