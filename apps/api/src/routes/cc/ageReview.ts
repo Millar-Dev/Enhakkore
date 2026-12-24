@@ -7,7 +7,8 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { dayOf, dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 import { notify } from '../../services/notifications';
-import { activeMemberIds, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
+import { mixedCommunity, mixedSpacesToReview } from '../../services/mixedSpaceReview';
+import { activeMemberIds, endOtherCategoryPlaces, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
 
 /**
  * Admin → Date-of-birth corrections. Members cannot change a saved date of
@@ -178,4 +179,57 @@ ageReviewRouter.post('/age-reviews/spaces/:type/:id/review', route(async (req, r
     summary: `${firstReview ? 'Reviewed an under-16 space without a host: kept for under 16, joining resumes' : 'Changed a reviewed under-16 space without a host'}; messages from the other category ${showHiddenMessages ? 'shown' : 'stay hidden'}`,
   });
   res.json({ ok: true, paused: false, hiddenShown: showHiddenMessages });
+}));
+
+/**
+ * Spaces to review for age safety (Repair 4 Part B, B15): member-run communities, groups, study groups and
+ * activities with a live host who is not the team (a partner account, a former staff member, an organiser no
+ * longer verified, or a member) that still hold members of the other age group from the host. Those members
+ * joined while the space mixed ages; they are still listed but can no longer take part. Space name, the host's
+ * account type and counts only: no member is named and there is no member search. Opening it changes nothing.
+ */
+ageReviewRouter.get('/age-reviews/mixed-spaces', route(async (req, res) => {
+  assertPermission(req, 'ages.view');
+  const items = await mixedSpacesToReview();
+  res.json({ items, canDecide: can(req, 'ages.edit'), canMarkOfficial: can(req, 'ages.edit') && can(req, 'communities.edit') });
+}));
+
+const SpaceDecision = z.object({ reason: z.string().trim().min(5, 'Write a short reason for the record.').max(500) });
+
+/** The team's explicit decision: this community, group or study group becomes official, so it mixes ages as approved. */
+ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/official', route(async (req, res) => {
+  assertPermission(req, 'ages.edit');
+  assertPermission(req, 'communities.edit');
+  const { reason } = SpaceDecision.parse(req.body ?? {});
+  const entry = await mixedCommunity(req.params.id);
+  if (!entry) throw ApiError.notFound('That space is not on the review list now.');
+  const won = await prisma.community.updateMany({ where: { id: entry.id, official: false }, data: { official: true } });
+  if (won.count !== 1) throw ApiError.conflict('This space has already been decided.', 'already_decided');
+  await audit(req, {
+    action: 'status',
+    entityType: 'communities',
+    entityId: entry.id,
+    summary: `Age-safety review: marked the ${entry.kind} “${entry.name}” official (run by: ${entry.ownerTypeLabel}; ${entry.cutOff} member(s) of the other age group can take part again). Reason: ${reason}`,
+    before: { official: false },
+    after: { official: true },
+  });
+  res.json({ ok: true, official: true });
+}));
+
+/** The team's explicit decision: members of the other age group from the host leave the space (their messages stay). */
+ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/close', route(async (req, res) => {
+  assertPermission(req, 'ages.edit');
+  const { reason } = SpaceDecision.parse(req.body ?? {});
+  const entry = await mixedCommunity(req.params.id);
+  if (!entry) throw ApiError.notFound('That space is not on the review list now.');
+  const community = await prisma.community.findUniqueOrThrow({ where: { id: entry.id }, select: { createdById: true } });
+  const ended = await endOtherCategoryPlaces({ type: 'COMMUNITY', id: entry.id }, entry.hostCategory, [community.createdById!]);
+  const closedTo = entry.hostCategory === 'UNDER16' ? 'members aged 16 and over' : 'under-16 members';
+  await audit(req, {
+    action: 'status',
+    entityType: 'communities',
+    entityId: entry.id,
+    summary: `Age-safety review: closed the ${entry.kind} “${entry.name}” to ${closedTo} (run by: ${entry.ownerTypeLabel}; ${ended} place(s) ended, messages kept). Reason: ${reason}`,
+  });
+  res.json({ ok: true, ended });
 }));
