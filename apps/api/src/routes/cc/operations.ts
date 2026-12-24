@@ -988,7 +988,7 @@ operationsRouter.get(
     const confirmed = live.filter((booking) => ['CONFIRMED', 'COMPLETED'].includes(booking.status));
 
     let finance: unknown = null;
-    if (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.'))) {
+    if (can(req, 'finance.view')) {
       const lines = await linesWithoutNames(await prisma.financeTransaction.findMany({
         where: { relatedType: 'TRIP_DEPARTURE', relatedId: departure.id, status: { not: 'CANCELLED' } },
         orderBy: { date: 'asc' },

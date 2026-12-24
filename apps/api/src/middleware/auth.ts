@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { hasPermission, rightsOfRoles, type Role } from '@enhakkore/shared';
+import { hasPermission, rightsOfRoles, twoFactorModulesOf, type Role } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
@@ -32,6 +32,12 @@ export interface AuthUser {
    * Null for sessions minted any other way (password change, reset, renew).
    */
   authAt: number | null;
+  /**
+   * Protected areas (finance, donations, payments, settings, staff, security) whose
+   * rights wait until this account switches two-step sign-in on (Repair 4 Part C, S-9).
+   * Empty once it is on, or when the account holds none of them.
+   */
+  twoFactorHeld: string[];
 }
 
 declare global {
@@ -170,6 +176,7 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
           role: true,
           status: true,
           passwordChangedAt: true,
+          totpEnabled: true,
           organizer: { select: { id: true } },
           adminRole: { select: { name: true, permissions: true, scope: true } },
           extraRoles: { select: { role: { select: { name: true, permissions: true, scope: true } } } },
@@ -209,7 +216,21 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
     authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
+    // Read live with the account, so switching two-step sign-in on (or off) applies on the next request.
+    twoFactorHeld: user.totpEnabled ? [] : twoFactorModulesOf([...rights.full, ...rights.own]),
   };
+}
+
+/* ------------------------- Two-step sign-in for protected areas ------------------------- */
+
+export const TWO_FACTOR_SETUP_REQUIRED = 'two_factor_setup_required';
+export const twoFactorSetupRequired = () => new ApiError(403, 'Set up two-step sign-in to open this area.', TWO_FACTOR_SETUP_REQUIRED);
+
+/** Whether this permission sits in an area on hold until two-step sign-in is on. `*` means owner-only work. */
+export function isHeldForTwoFactor(auth: Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): boolean {
+  const held = auth?.twoFactorHeld ?? [];
+  if (held.length === 0) return false;
+  return permission === '*' || held.includes(permission.split('.')[0]!);
 }
 
 function extractToken(req: Request): string | null {
@@ -264,8 +285,14 @@ export function requireOrganizer(req: Request, _res: Response, next: NextFunctio
   next();
 }
 
-/** The owner only. */
-export const requireAdmin = requireRole('ADMIN');
+/** The owner only, with two-step sign-in on (owner-only work covers the team, roles and security). */
+export function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  requireRole('ADMIN')(req, res, (error?: unknown) => {
+    if (error) return next(error);
+    if (isHeldForTwoFactor(req.auth, '*')) return next(twoFactorSetupRequired());
+    next();
+  });
+}
 
 /** Holds any control-centre right, limited to their own listings or not. */
 export const isTeamMember = (auth: Pick<AuthUser, 'permissions'> & { ownPermissions?: string[] }): boolean => auth.permissions.length + (auth.ownPermissions?.length ?? 0) > 0;
@@ -287,6 +314,7 @@ export function requireStaff(req: Request, _res: Response, next: NextFunction) {
 export function requirePermission(...wanted: string[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.auth) return next(ApiError.unauthorized());
+    if (wanted.some((permission) => isHeldForTwoFactor(req.auth, permission))) return next(twoFactorSetupRequired());
     const missing = wanted.find((permission) => !hasPermission(req.auth!.permissions, permission));
     if (missing) {
       return next(ApiError.forbidden(`You do not have permission for this (${missing}). Ask the owner to change your role.`));
@@ -298,13 +326,14 @@ export function requirePermission(...wanted: string[]) {
 /** Throws unless the viewer has the permission. For checks inside a handler. */
 export function assertPermission(req: Request, permission: string): void {
   if (!req.auth) throw ApiError.unauthorized();
+  if (isHeldForTwoFactor(req.auth, permission)) throw twoFactorSetupRequired();
   if (!hasPermission(req.auth.permissions, permission)) {
     throw ApiError.forbidden(`You do not have permission for this (${permission}). Ask the owner to change your role.`);
   }
 }
 
 export function can(req: Request, permission: string): boolean {
-  return !!req.auth && hasPermission(req.auth.permissions, permission);
+  return !!req.auth && !isHeldForTwoFactor(req.auth, permission) && hasPermission(req.auth.permissions, permission);
 }
 
 /* ---------------------------- Limited (own) rights ---------------------------- */
@@ -315,8 +344,9 @@ export function can(req: Request, permission: string): boolean {
  * for partners asks here instead, and must then narrow what it touches to the
  * viewer's own listings whenever the answer is 'OWN'.
  */
-export function rightTo(auth: Pick<AuthUser, 'permissions' | 'ownPermissions'> | undefined, permission: string): 'ALL' | 'OWN' | null {
+export function rightTo(auth: Pick<AuthUser, 'permissions' | 'ownPermissions'> & Partial<Pick<AuthUser, 'twoFactorHeld'>> | undefined, permission: string): 'ALL' | 'OWN' | null {
   if (!auth) return null;
+  if (isHeldForTwoFactor(auth, permission)) return null;
   if (hasPermission(auth.permissions, permission)) return 'ALL';
   return auth.ownPermissions.includes(permission) ? 'OWN' : null;
 }

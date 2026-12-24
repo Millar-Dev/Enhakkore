@@ -2,7 +2,17 @@ import { hasPermission, RESOURCES, SETTINGS_GROUPS } from '@enhakkore/shared';
 import type { PublicUser } from '@enhakkore/shared';
 
 export function can(user: PublicUser | null | undefined, permission: string): boolean {
-  return !!user && hasPermission(user.permissions ?? [], permission);
+  return !!user && !heldForTwoFactor(user, permission) && hasPermission(user.permissions ?? [], permission);
+}
+
+/**
+ * Whether this right is on hold until the person switches two-step sign-in on
+ * (finance, donations, payment settings, website settings, staff, security).
+ * The server enforces it; this only shows the set-up notice instead of the page.
+ */
+export function heldForTwoFactor(user: PublicUser | null | undefined, permission: string): boolean {
+  const held = user?.twoFactorHeld ?? [];
+  return !!permission && held.length > 0 && (permission === '*' || held.includes(permission.split('.')[0]!));
 }
 
 /**
@@ -140,7 +150,9 @@ export const MENU: MenuGroup[] = [
 ];
 
 export function visibleMenu(user: PublicUser | null | undefined): MenuGroup[] {
-  return MENU.map((group) => ({ ...group, items: group.items.filter((item) => (item.team ? (item.permission ? canAll(user, item.permission) : !isPartnerAccount(user)) : !item.permission || can(user, item.permission))) })).filter(
+  // Areas on hold for two-step sign-in stay in the menu; opening one shows how to switch it on.
+  const shown = (item: MenuItem) => (item.team ? (item.permission ? canAll(user, item.permission) : !isPartnerAccount(user)) : !item.permission || can(user, item.permission)) || (!!item.permission && heldForTwoFactor(user, item.permission) && hasPermission(user?.permissions ?? [], item.permission));
+  return MENU.map((group) => ({ ...group, items: group.items.filter(shown) })).filter(
     (group) => group.items.length > 0,
   );
 }

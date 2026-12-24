@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import { hasPermission, rightsOfRoles } from '@enhakkore/shared';
+import { hasPermission, rightsOfRoles, twoFactorModulesOf } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 import { rolesOf } from '../middleware/auth';
 import { toOrganizerSummary, toPublicUser } from '../serializers';
@@ -49,6 +49,8 @@ export async function sessionPayload(userId: string) {
       ownPermissions: rights.own,
       organiserSections,
       adminRoleName: user.role === 'ADMIN' ? 'Owner' : [user.adminRole?.name, ...user.extraRoles.map((item) => item.role.name)].filter(Boolean).join(', ') || null,
+      // Protected areas waiting until two-step sign-in is on (Repair 4 Part C, S-9); the server enforces it.
+      twoFactorHeld: user.totpEnabled ? [] : twoFactorModulesOf([...rights.full, ...rights.own]),
       adminScope: user.role === 'STAFF' && [user.adminRole, ...user.extraRoles.map((item) => item.role)].filter(Boolean).every((role) => role!.scope === 'OWN') && !!user.adminRole ? 'OWN' : 'ALL',
     },
     organizer: user.organizer ? toOrganizerSummary(user.organizer) : null,

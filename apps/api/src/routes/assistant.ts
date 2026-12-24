@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { requireAuth, requireStaff } from '../middleware/auth';
+import { isHeldForTwoFactor, requireAuth, requireStaff, twoFactorSetupRequired } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { ASSISTANT_MODEL, assistantConfigured, ask, runTool, toolsFor, type Mode } from '../services/assistant';
 
@@ -17,6 +17,8 @@ assistantRouter.use(requireAuth, requireStaff);
 assistantRouter.use((req, _res, next) => {
   // Full-platform access: the Super Administrator (owner) only.
   if (!req.auth!.permissions.includes('*')) return next(ApiError.forbidden('The assistant is available to the Super Administrator only.'));
+  // Owner-only work: waits for two-step sign-in like the other owner-only areas (Repair 4 Part C, S-9).
+  if (isHeldForTwoFactor(req.auth, '*')) return next(twoFactorSetupRequired());
   next();
 });
 

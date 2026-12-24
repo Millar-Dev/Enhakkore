@@ -3,9 +3,11 @@
 import { useEffect, useState } from 'react';
 import { AdminShell, Panel, btn } from '@/components/admin/AdminShell';
 import { ApiError, api } from '@/lib/api';
+import { useSession } from '@/lib/session';
 
 /** Two-factor sign-in for the signed-in team member, with any authenticator app. */
 export default function TwoFactorPage() {
+  const { refresh } = useSession();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [setup, setSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
@@ -22,7 +24,7 @@ export default function TwoFactorPage() {
   return (
     <AdminShell title="Two-factor sign-in">
       <Panel>
-        <p className="text-sm text-ink-soft">With two-factor sign-in on, signing in to your account needs your password <strong>and</strong> a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy…). Strongly recommended for the owner and everyone with finance or staff access.</p>
+        <p className="text-sm text-ink-soft">With two-factor sign-in on, signing in to your account needs your password <strong>and</strong> a 6-digit code from an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, 1Password, Authy…). Required for the owner and for anyone with finance, donations, payment settings, website settings, staff or security access: those areas open once it is on.</p>
         {message && <p className={`mt-3 text-sm ${message.tone === 'ok' ? 'text-safari-700' : 'text-danger'}`}>{message.text}</p>}
         {enabled === null ? (
           <p className="mt-4 text-sm text-ink-muted">Loading…</p>
@@ -34,8 +36,9 @@ export default function TwoFactorPage() {
               const form = new FormData(event.currentTarget);
               try {
                 await api.post('/auth/2fa/disable', { password: String(form.get('password')), code: String(form.get('code')) });
-                setMessage({ tone: 'ok', text: 'Two-factor sign-in is off.' });
+                setMessage({ tone: 'ok', text: 'Two-factor sign-in is off. Finance, payment details, settings, the team and security stay closed until you turn it on again.' });
                 await load();
+                await refresh();
               } catch (caught) {
                 fail(caught);
               }
@@ -61,6 +64,7 @@ export default function TwoFactorPage() {
                 const others = result.signedOutOthers ?? 0;
                 setMessage({ tone: 'ok', text: `Two-factor sign-in is on. You will be asked for a code each time you sign in.${others > 0 ? ` Your other ${others === 1 ? 'device was' : `${others} devices were`} signed out.` : ''}` });
                 await load();
+                await refresh();
               } catch (caught) {
                 fail(caught);
               }

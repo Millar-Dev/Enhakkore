@@ -44,7 +44,18 @@ on the next deploy (also once only). Use one method, not both.
   set on the API (see the handover); until then a developer has to reset it.
 - **Two-factor sign-in:** menu → **My two-factor sign-in** → *Set up* → add the key
   to Google Authenticator / Microsoft Authenticator / 1Password → type the 6-digit
-  code → *Turn on*. Everyone with finance, staff or settings access should use it.
+  code → *Turn on*.
+- **Required for some areas:** the owner, and anyone whose role includes finance,
+  donations, payment settings, website settings, staff or security, must have
+  two-factor sign-in on before those areas open. Until then the control centre shows
+  a **Set up two-step sign-in** notice in place of those pages (marked 🔒 in the
+  menu) and the API refuses them; everything else (places, events, trips, bookings,
+  enquiries and so on) works as usual. Turning it on opens them straight away, with
+  no need to sign in again. Turning it off closes them again.
+- **Lost phone:** the owner resets a team member's two-factor sign-in from
+  **Staff & roles** (this needs the owner's own two-factor sign-in to be on). If the
+  owner loses their own phone, the developer uses owner recovery (`OWNER_RECOVERY_TOKEN`
+  on Render); the protected areas then wait until the owner sets it up again.
 
 ![Two-factor](/manual/21-two-factor.webp)
 

@@ -565,6 +565,18 @@ export type Permission = `${PermissionModule}.${PermissionAction}` | SpecialPerm
  * True when the granted list allows this permission. `trips.*` grants every
  * trips action in the grid; a special permission needs `*` or its own name.
  */
+/**
+ * Areas that open only once the account has two-step sign-in switched on
+ * (Repair 4 Part C, S-9): money, payment details, settings, the team and the
+ * security centre. Until then those rights are on hold; everything else works.
+ */
+export const TWO_FACTOR_MODULES = ['finance', 'donations', 'payments', 'settings', 'staff', 'security'] as const;
+
+/** The protected areas these rights reach (the owner, `*`, reaches them all). */
+export function twoFactorModulesOf(granted: readonly string[]): string[] {
+  return TWO_FACTOR_MODULES.filter((module) => granted.some((permission) => permission === '*' || permission.startsWith(`${module}.`)));
+}
+
 export function hasPermission(granted: readonly string[] | null | undefined, wanted: string): boolean {
   if (!granted) return false;
   if (granted.includes('*') || granted.includes(wanted)) return true;

@@ -20,7 +20,7 @@ import { ApiError, pageParams, paginated, route } from '../../lib/http';
 import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { retryOnConflict } from '../../lib/txConflict';
-import { assertNotOwnMoney, assertPermission, assertRightTo } from '../../middleware/auth';
+import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
 import { audit, auditRow } from '../../services/audit';
 import { deletedAmong, linesWithoutNames, withoutContacts } from '../../services/deletedAccounts';
 import { releaseExpiredHolds } from '../../services/eventHolds';
@@ -206,7 +206,7 @@ registrationsRouter.get(
     const registrations = await prisma.eventRegistration.findMany({ where: { eventId: event.id }, include: { refundDue: true } });
     const live = registrations.filter((row) => !TICKET_CLOSED.includes(row.status)).map((row) => ({ ...row, figures: figuresOf(row) }));
     let finance: unknown = null;
-    if (!isPartner(req.auth) && (req.auth!.permissions.includes('*') || req.auth!.permissions.some((p) => p.startsWith('finance.')))) {
+    if (!isPartner(req.auth) && can(req, 'finance.view')) {
       const lines = await linesWithoutNames(await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'VERIFIED' } }));
       const waiting = await prisma.financeTransaction.findMany({ where: { relatedType: 'EVENT', relatedId: event.id, status: 'PENDING', type: { in: ['INCOME', 'REFUND'] } } });
       const incomeAwaitingCheck = byCurrency(waiting.filter((line) => line.type === 'INCOME'));

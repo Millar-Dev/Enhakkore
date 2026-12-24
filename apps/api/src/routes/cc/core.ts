@@ -544,6 +544,8 @@ coreRouter.get(
       permissions: [...req.auth!.permissions, ...req.auth!.ownPermissions],
       ownPermissions: req.auth!.ownPermissions,
       isOwner: hasPermission(req.auth!.permissions, '*'),
+      // Areas waiting for two-step sign-in; the website shows the set-up notice for these.
+      twoFactorHeld: req.auth!.twoFactorHeld,
     });
   }),
 );

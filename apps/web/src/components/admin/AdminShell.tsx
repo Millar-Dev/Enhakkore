@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Avatar, cx } from '@/components/ui';
-import { MENU, can, canAll, isPartnerAccount, visibleMenu } from '@/lib/admin';
+import { MENU, can, canAll, heldForTwoFactor, isPartnerAccount, visibleMenu } from '@/lib/admin';
 import { useSession } from '@/lib/session';
 
 /**
@@ -46,6 +46,8 @@ export function AdminShell({ title, actions, children, permission, team = false 
     );
   }
   const allowed = team ? (permission ? canAll(user, permission) : !isPartnerAccount(user)) : !permission || can(user, permission);
+  const held = !!permission && heldForTwoFactor(user, permission);
+  const heldAreas = user.twoFactorHeld ?? [];
   const isActive = (href: string) => {
     const path = href.split('?')[0]!;
     return path === '/admin' ? pathname === '/admin' : pathname === path || pathname.startsWith(`${path}/`);
@@ -67,6 +69,7 @@ export function AdminShell({ title, actions, children, permission, team = false 
                   )}
                 >
                   {item.label}
+                  {heldForTwoFactor(user, item.permission) && <span className="ml-auto pl-2 text-[0.6875rem] font-semibold text-[#8a6630]" title="Needs two-step sign-in">🔒</span>}
                 </Link>
               </li>
             ))}
@@ -146,16 +149,46 @@ export function AdminShell({ title, actions, children, permission, team = false 
         </header>
 
         <main className="px-3 py-5 md:px-8 md:py-8">
+          {heldAreas.length > 0 && !held && pathname !== '/admin/two-factor' && (
+            <div className="mb-5 flex flex-col gap-3 rounded-[1.25rem] bg-[#fbf6ec] p-4 ring-1 ring-[#d4b07a]/40 sm:flex-row sm:items-center sm:justify-between" data-testid="two-factor-banner">
+              <p className="text-sm text-[#232838]"><strong className="font-bold text-[#0b0e16]">Set up two-step sign-in</strong> to open {heldAreaNames(heldAreas)}. Everything else works as usual.</p>
+              <Link href="/admin/two-factor" className={`${btn.gold} shrink-0 whitespace-nowrap self-start sm:self-auto`}>Set it up</Link>
+            </div>
+          )}
           {(title || actions) && (
             <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between md:mb-7">
               {title && <h1 className="text-[1.75rem] font-extrabold leading-tight tracking-tight text-[#0b0e16] md:text-[2.1rem]">{title}</h1>}
               {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
             </div>
           )}
-          {allowed ? children : <p className="rounded-2xl bg-white p-6 text-[#5d6474] ring-1 ring-black/5">Your role does not include this section. Ask the owner if you need it.</p>}
+          {held ? (
+            <TwoFactorNotice />
+          ) : allowed ? (
+            children
+          ) : (
+            <p className="rounded-2xl bg-white p-6 text-[#5d6474] ring-1 ring-black/5">Your role does not include this section. Ask the owner if you need it.</p>
+          )}
         </main>
       </div>
     </div>
+  );
+}
+
+const AREA_NAMES: Record<string, string> = { finance: 'Finance', donations: 'Donations', payments: 'Payment settings', settings: 'Website settings', staff: 'Team & roles', security: 'Security' };
+const heldAreaNames = (areas: string[]) => {
+  const names = areas.map((area) => AREA_NAMES[area] ?? area);
+  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+};
+
+/** Shown in place of an area that waits for two-step sign-in. The API refuses it too. */
+function TwoFactorNotice() {
+  return (
+    <section className="mx-auto max-w-lg rounded-[1.25rem] bg-white p-6 text-center shadow-[0_6px_20px_-14px_rgba(0,0,0,0.35)] ring-1 ring-black/5 md:p-8" data-testid="two-factor-notice">
+      <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#fbf6ec] text-2xl">🔒</span>
+      <h2 className="mt-4 text-xl font-extrabold tracking-tight text-[#0b0e16]">Set up two-step sign-in to open this area</h2>
+      <p className="mt-2 text-sm text-[#5d6474]">Money, payment details, settings, the team and security need a 6-digit code from an authenticator app on your phone when you sign in. It takes about two minutes. Everything else in the control centre keeps working.</p>
+      <Link href="/admin/two-factor" className={cx(btn.gold, 'mt-5 h-12 w-full max-w-xs text-[0.95rem]')} data-testid="two-factor-notice-setup">Set up two-step sign-in</Link>
+    </section>
   );
 }
 

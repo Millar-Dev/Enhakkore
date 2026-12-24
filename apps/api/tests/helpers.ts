@@ -17,7 +17,43 @@ export function invitationLinkFor(email: string): string {
   return link;
 }
 
-/** Password shared by every demonstration account in the seed. */
+/**
+ * Repair 4 Part C (S-9): finance, donations, payment settings, settings, staff and security wait
+ * until the account has two-step sign-in on. Tests run in the post-release state, where the owner
+ * and team have switched it on: a team account that signs in here is marked as having it on, with
+ * this marker in place of a real authenticator secret (it is never a valid encrypted secret). Around
+ * the requests that ask for a code (sign-in, re-authentication, password changes and resets by code,
+ * the two-step pages, owner recovery, team two-step reset) the marker is lifted for the accounts concerned,
+ * so those requests behave exactly as before. Accounts a test gives a real secret are never touched,
+ * and tests about the hold itself clear the marker on purpose.
+ */
+export const TEST_2FA_MARK = 'test-fixture-two-step-on';
+const ASKS_FOR_CODE = /^\/auth\/|\/two-factor\/reset$/;
+const STAFF_ROLES = ['ADMIN', 'STAFF'] as const;
+
+async function markedAccounts(path: string, body: unknown, token: string | null | undefined): Promise<string[]> {
+  const ids: string[] = [];
+  const email = typeof (body as { email?: unknown } | undefined)?.email === 'string' ? String((body as { email: string }).email).trim().toLowerCase() : null;
+  if (email) {
+    const user = await prisma.user.findFirst({ where: { email }, select: { id: true } });
+    if (user) ids.push(user.id);
+  }
+  const target = path.match(/\/people\/([^/]+)\/two-factor\/reset$/)?.[1];
+  // A team two-step reset checks only the person being reset: the owner doing it keeps theirs.
+  if (token && !target) {
+    try {
+      const sid = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString()).sid as string | undefined;
+      const session = sid ? await prisma.session.findUnique({ where: { id: sid }, select: { userId: true } }) : null;
+      if (session) ids.push(session.userId);
+    } catch {
+      // Not a session token (tests send broken ones on purpose).
+    }
+  }
+  if (target) ids.push(target);
+  return ids;
+}
+
+/** Password shared by every demonstration account in the seed. *//** Password shared by every demonstration account in the seed. */
 export const DEMO_PASSWORD = 'Enhakkore2026!';
 
 export const ACCOUNTS = {
@@ -57,6 +93,27 @@ export async function startApi(): Promise<Api> {
   let counter = 0;
 
   async function request<T = any>(
+    method: string,
+    path: string,
+    { body, token, headers }: { body?: unknown; token?: string | null; headers?: Record<string, string> } = {},
+  ) {
+    const lifted = ASKS_FOR_CODE.test(path.split('?')[0]!) ? await markedAccounts(path, body, token) : [];
+    if (lifted.length) await prisma.user.updateMany({ where: { id: { in: lifted }, totpSecret: TEST_2FA_MARK }, data: { totpEnabled: false } });
+    try {
+      return await send<T>(method, path, { body, token, headers });
+    } finally {
+      if (lifted.length) {
+        // Still marked (nothing reset or replaced it): on again.
+        await prisma.user.updateMany({ where: { id: { in: lifted }, totpSecret: TEST_2FA_MARK }, data: { totpEnabled: true } });
+      }
+      if (method === 'POST' && /^\/auth\/(login|reset-password)/.test(path) && lifted.length) {
+        // A team account signing in (or in through a reset) for the first time here: it has two-step sign-in on, as after release.
+        await prisma.user.updateMany({ where: { id: { in: lifted }, role: { in: [...STAFF_ROLES] }, totpEnabled: false, totpSecret: null }, data: { totpEnabled: true, totpSecret: TEST_2FA_MARK } });
+      }
+    }
+  }
+
+  async function send<T = any>(
     method: string,
     path: string,
     { body, token, headers }: { body?: unknown; token?: string | null; headers?: Record<string, string> } = {},
