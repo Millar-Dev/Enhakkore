@@ -35,6 +35,7 @@ import { canJoin, ensureParentAccess, leaveCommunity, saveJoin } from '../servic
 import { activitySpaceHost, appearsTo, assertSpaceAdmits, discoverableWhere, viewerGroup } from '../services/ageSafety';
 import { locationShown } from '../services/social';
 import { defaultHostName, hiddenOwnerIds } from '../services/ownerPresence';
+import { activitiesForPublic } from '../services/deletedAccounts';
 import { participantWhere } from '../services/participantPrivacy';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -429,7 +430,7 @@ experiencesPublic.get(
       community: { ...toCommunity(row), hasPassword: !!row.passwordHash, restricted: row.status === 'RESTRICTED' },
       locked: false,
       announcements: announcements.map((item) => ({ id: item.id, title: item.title, body: item.body, createdAt: item.createdAt })),
-      activities: activities.map(toActivity),
+      activities: (await activitiesForPublic(activities)).map(toActivity),
       // Every upcoming dated session of the community's published activities.
       sessions: sessions.map((session) => ({ id: session.id, startsAt: session.startsAt, endsAt: session.endsAt, meetingPoint: session.meetingPoint ?? session.activity.meetingPoint, route: session.route, status: session.status, notice: session.notice, capacity: session.capacity, activity: { title: session.activity.title, slug: session.activity.slug } })),
       organisers: organisers.filter((item) => appearsTo(viewer, item.user.dateOfBirth)).map((item) => ({ name: item.user.username ? `@${item.user.username}` : item.user.name.split(' ')[0], role: item.role })),

@@ -169,3 +169,32 @@ export function listingWithoutContacts<T extends Listing>(resource: string, row:
   for (const field of listingContactFields(resource)) if (field in out) out[field] = field === 'contactName' || field === 'organiserName' ? DELETED_PERSON : null;
   return out as T;
 }
+
+/* ---------------- Public activity pages: organisers who deleted their account ---------------- */
+
+/** What public pages say in place of the organiser's name when the organiser deleted their account. */
+export const DELETED_ORGANISER = 'Enhakkore organiser';
+
+/** Ids of the activities (among these rows) whose organiser deleted their account. Same owner rule as the team's views. */
+export async function activitiesOfDeletedOrganisers(rows: Listing[]): Promise<Set<string>> {
+  return listingsOfDeleted('activities', rows);
+}
+
+/**
+ * Activity rows as public pages may show them: the organiser's name of a deleted account reads
+ * "Enhakkore organiser" (and the private phone is dropped). Stored values are not changed.
+ */
+export async function activitiesForPublic<T extends Listing>(rows: T[]): Promise<T[]> {
+  const gone = await activitiesOfDeletedOrganisers(rows);
+  if (!gone.size) return rows;
+  return rows.map((row) => (gone.has(row.id) ? { ...row, organiserName: DELETED_ORGANISER, organiserPhone: null } : row));
+}
+
+/** A public search by organiser name: never finds an activity by the stored name of an organiser who deleted their account. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function organiserNameSearchWhere(q: string): Promise<any> {
+  const byName = { organiserName: textContains(q) };
+  const matched = await prisma.activity.findMany({ where: byName, select: { id: true, source: true, organiserUserId: true, createdById: true } });
+  const gone = await activitiesOfDeletedOrganisers(matched);
+  return gone.size ? { AND: [byName, { id: { notIn: [...gone] } }] } : byName;
+}

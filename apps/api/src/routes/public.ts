@@ -35,6 +35,7 @@ import { googleEnabled, googlePhotos, photoCredits as creditsOf } from '../servi
 import { googlePhotoUri } from '../services/googlePlaces';
 import { appearsTo, viewerGroup } from '../services/ageSafety';
 import { listedHostName, listedHostNameWhere, ownerHiddenFrom, warmOwnerPresence } from '../services/ownerPresence';
+import { activitiesForPublic, organiserNameSearchWhere } from '../services/deletedAccounts';
 import { ANONYMOUS_TRAVELLER, TRAVELLER_SELECT, type TravellerUser, travellerBadgeFor } from '../services/travellerPrivacy';
 
 /** Explore lists only places with at least one photo: their own, or Google's. */
@@ -327,7 +328,7 @@ publicRouter.get(
     if (range) and.push(range);
     const search = searchWhere(req, ['title', 'summary']);
     // A search by organiser does not answer to an invisible website owner's account name.
-    if (search) search.OR.push({ AND: [{ organiserName: textContains(str(req.query.q)!) }, await listedHostNameWhere()] });
+    if (search) search.OR.push({ AND: [await organiserNameSearchWhere(str(req.query.q)!), await listedHostNameWhere()] });
     if (search) and.push(search);
     const where = { AND: and };
     const [rows, total] = await Promise.all([
@@ -340,7 +341,7 @@ publicRouter.get(
       }),
       prisma.activity.count({ where }),
     ]);
-    res.json(paginated(rows.map(toActivity), total, page));
+    res.json(paginated((await activitiesForPublic(rows)).map(toActivity), total, page));
   }),
 );
 
@@ -352,7 +353,8 @@ publicRouter.get(
       include: GEO,
     });
     if (!row) throw ApiError.notFound('That activity is not available.');
-    const activity = toActivity(row);
+    // An organiser who deleted their account is not named ("Enhakkore organiser"); stored values stay.
+    const activity = toActivity((await activitiesForPublic([row]))[0]);
     let viewer: Row | null = null;
     if (req.auth) {
       const request = await prisma.activityParticipant.findUnique({ where: { activityId_userId: { activityId: row.id, userId: req.auth.id } } });
@@ -369,12 +371,12 @@ publicRouter.get(
     // Who runs it: the hosting group (and its community) and the organiser's public name.
     const [group, organiser] = await Promise.all([
       row.communityId ? prisma.community.findUnique({ where: { id: row.communityId }, select: { name: true, slug: true, coverImage: true, parent: { select: { name: true, slug: true } } } }) : null,
-      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { id: true, name: true, username: true, avatarUrl: true, profileVisibility: true, dateOfBirth: true } }) : null,
+      row.organiserUserId ? prisma.user.findUnique({ where: { id: row.organiserUserId }, select: { id: true, name: true, username: true, avatarUrl: true, profileVisibility: true, dateOfBirth: true, status: true } }) : null,
     ]);
     // Age safety: an organiser is named only to viewers they may appear to by age (an under-16
     // organiser never to adults or signed-out visitors).
     // An invisible website owner is not named here, like an organiser with a hidden profile.
-    const organiserHidden = !!organiser && (organiser.profileVisibility === 'HIDDEN' || (await ownerHiddenFrom(req.auth, organiser.id)));
+    const organiserHidden = !!organiser && (organiser.status === 'DELETED' || organiser.profileVisibility === 'HIDDEN' || (await ownerHiddenFrom(req.auth, organiser.id)));
     const organiserAgeOk = !!organiser && (organiser.id === req.auth?.id || appearsTo(await viewerGroup(req.auth?.id), organiser.dateOfBirth));
     const host = {
       group: group ? { name: group.name, slug: group.slug, parent: group.parent } : null,
@@ -953,11 +955,11 @@ publicRouter.get(
         start,
         end,
         city: city ? { name: city.name, slug: city.slug } : null,
-        activities: weekendActivities.map(toActivity),
+        activities: (await activitiesForPublic(weekendActivities)).map(toActivity),
         events: weekendEvents.map(toEvent),
         experiences: weekendExperiences.map((row) => toPublic(EXPERIENCE_RESOURCE, row)),
       },
-      activities: activities.map(toActivity),
+      activities: (await activitiesForPublic(activities)).map(toActivity),
       events: events.map(toEvent),
       experiences: experiences.map((row) => toPublic(EXPERIENCE_RESOURCE, row)),
       places: places.map((row) => toPublic(PLACE_RESOURCE, row)),

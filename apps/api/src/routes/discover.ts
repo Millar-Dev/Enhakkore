@@ -5,6 +5,7 @@ import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
 import { hiddenOwnerIds, listedHostName } from '../services/ownerPresence';
+import { activitiesForPublic } from '../services/deletedAccounts';
 import { ENHAKKORE_ORGANIZER_SLUG } from '../services/resources/hooks';
 import { expandQuery, scoreText, type ExpandedQuery } from '../services/semantic';
 
@@ -163,7 +164,8 @@ async function loadCards(f: Filters, expanded: ExpandedQuery | null, take = 40):
   const cards: DiscoverCard[] = [];
   const base = { members: null, spotsLeft: null, capacity: null, price: null, free: null, online: false, scope: null, isPrivate: false, rating: null, category: null, organiser: null, summary: null, endsAt: null } as const;
 
-  for (const a of activities) {
+  // An organiser who deleted their account reads "Enhakkore organiser".
+  for (const a of await activitiesForPublic(activities)) {
     const next = a.sessions[0];
     const spotsLeft = a.capacity ? Math.max(0, a.capacity - a.spotsTaken) : null;
     cards.push({

@@ -8,6 +8,7 @@ import { env } from '../env';
 import { googleEnabled } from '../services/googlePlaces';
 import { appearsToWhere } from '../services/ageSafety';
 import { OWNER_ALIAS, hiddenOwnerIds, listedHostName } from '../services/ownerPresence';
+import { activitiesForPublic } from '../services/deletedAccounts';
 
 /**
  * Explore: one directory for Activities (activities and Social & Nightlife
@@ -125,7 +126,7 @@ async function activityCards(o: { country?: string; city?: string; q?: string; f
   // An invisible website owner hosts as "Enhakkore" (one list for every viewer).
   const hiddenOwners = await hiddenOwnerIds();
   const cards: ExploreCard[] = [
-    ...activities.map((a) => {
+    ...(await activitiesForPublic(activities)).map((a) => {
       const full = a.status === 'FULL' || (a.capacity != null && a._count.participants >= a.capacity);
       const closed = a.status === 'PAUSED' || (!!a.registrationDeadline && a.registrationDeadline < new Date());
       return {
