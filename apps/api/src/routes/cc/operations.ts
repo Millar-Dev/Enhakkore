@@ -16,7 +16,7 @@ import { retryOnConflict } from '../../lib/txConflict';
 import { assertNotOwnMoney, assertPermission, assertRightTo, can } from '../../middleware/auth';
 import { ownPlaceIds } from '../../services/partnerScope';
 import { audit, auditRow } from '../../services/audit';
-import { readableReport } from '../../services/reports';
+import { OPEN_STATUSES as OPEN_REPORT, readableReport, tellReporter } from '../../services/reports';
 import { confirmBooking, returnSeats } from '../../services/bookings';
 import { MAX_MANUAL_PAYMENT } from '../../services/payments/policy';
 import { byCurrency, ledgerIncome, ledgerRefund } from '../../services/ledger';
@@ -1159,8 +1159,11 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'reviews.edit');
     const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().max(2000).optional() }).parse(req.body);
+    const before = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
     const report = await prisma.report.update({ where: { id: req.params.id }, data: { ...input, handledById: req.auth!.id } });
     await audit(req, { action: 'status', entityType: 'reports', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} → ${input.status}` });
+    // A-10: closing or dismissing an open report tells the reporter, once.
+    if (['RESOLVED', 'DISMISSED'].includes(input.status) && OPEN_REPORT.includes(before.status)) await tellReporter(report);
     res.json(readableReport(report));
   }),
 );

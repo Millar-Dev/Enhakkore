@@ -10,7 +10,7 @@ import { disconnectUser } from '../../realtime/socket';
 import { audit } from '../../services/audit';
 import { DELETED_PERSON, deletedAmong, listingWithoutContacts, listingsOfDeleted } from '../../services/deletedAccounts';
 import { notify, notifyMany } from '../../services/notifications';
-import { OPEN_STATUSES, assertSuspendableSubject, claimReport, readEvidence, reportSubject, suspendReportedMember } from '../../services/reports';
+import { OPEN_STATUSES, assertSuspendableSubject, claimReport, readEvidence, reportSubject, suspendReportedMember, tellReporter } from '../../services/reports';
 import { baseUrlOf, fileStorage } from '../../services/storage';
 import { MESSAGING_DEFAULTS } from '../messages';
 
@@ -429,7 +429,7 @@ r8AdminRouter.post(
       await prisma.report.update({ where: { id: report.id }, data: { status: report.status, resolution: report.resolution, handledById: report.handledById } });
       throw error;
     }
-    if (report.reporterId) await notify({ userId: report.reporterId, type: 'SYSTEM_ALERT', title: 'Your report was reviewed', body: 'Thank you. The safety team reviewed your report and took the action they judged appropriate.', link: '/account/notifications', dedupeKey: `report-closed:${report.id}` });
+    await tellReporter(report);
     await audit(req, { action: 'update', entityType: 'reports', entityId: report.id, summary: `Message report ${input.status.toLowerCase()}: ${input.resolution.slice(0, 120)}${input.removeMessage ? ' (message removed)' : ''}${suspend ? ' (member suspended)' : ''}`, before: { status: report.status }, after: { status: input.status, removedMessage: input.removeMessage, suspended: suspend?.id ?? null }, sensitive: true });
     res.json({ ok: true });
   }),

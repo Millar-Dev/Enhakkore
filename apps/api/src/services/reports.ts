@@ -1,7 +1,7 @@
 import type { Message } from '@prisma/client';
 import { shortenText } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
-import { notifyStaff } from './notifications';
+import { notify, notifyStaff } from './notifications';
 import { isMinor } from './social';
 import type { Request } from 'express';
 import { ApiError } from '../lib/http';
@@ -204,4 +204,16 @@ export async function suspendReportedMember(req: Request, target: { id: string; 
   await prisma.session.updateMany({ where: { userId: target.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
   await disconnectUser(target.id);
   await audit(req, { action: 'security', entityType: 'members', entityId: target.id, summary: `Suspended ${target.name} from report ${reportId}: ${shortenText(reason, 300)}`, before: { status: 'ACTIVE' }, after: { status: 'SUSPENDED', reportId }, sensitive: true });
+}
+
+/* ------------------- A-10: the reporter hears that the report was reviewed ------------------- */
+
+/** The one message a reporter gets when their report is closed or dismissed (approved wording, English only). */
+export const REPORT_REVIEWED = { title: 'Your report was reviewed', body: 'Thanks for your report. Our team has reviewed it.' };
+
+/** Says nothing about what was done to anyone. Once per report (dedupeKey), whichever screen closed it. Never fails the close. */
+export async function tellReporter(report: { id: string; reporterId: string | null }) {
+  if (!report.reporterId) return;
+  await notify({ userId: report.reporterId, type: 'SYSTEM_ALERT', title: REPORT_REVIEWED.title, body: REPORT_REVIEWED.body, link: '/account/notifications', dedupeKey: `report-closed:${report.id}` })
+    .catch((error) => console.error('[reports] could not tell the reporter', report.id, error instanceof Error ? error.message : 'error'));
 }

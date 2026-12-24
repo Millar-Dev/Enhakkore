@@ -5,7 +5,7 @@ import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember } from '../../services/reports';
+import { OPEN_STATUSES as OPEN_REPORT, assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember, tellReporter } from '../../services/reports';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
@@ -60,24 +60,62 @@ async function pendingListings(req: Request) {
   ].sort((a, b) => +new Date(a.waitingSince) - +new Date(b.waitingSince));
 }
 
+/**
+ * Places, stories and communities a report can hide (A-10): the item's own edit right is needed, and hiding
+ * moves it to its existing ARCHIVED status (off every public list). The status before is kept in the audit
+ * record, so Restore puts back exactly what was there. Hiding is always a staff choice, never automatic.
+ */
+const CONTENT = {
+  PLACE: { module: 'places', word: 'place', url: (row: { slug: string }) => `/explore/${row.slug}`, admin: (row: { id: string }) => `/admin/r/places/${row.id}` },
+  STORY: { module: 'stories', word: 'story', url: (row: { slug: string }) => `/stories/${row.slug}`, admin: (row: { id: string }) => `/admin/r/stories/${row.id}` },
+  COMMUNITY: { module: 'communities', word: 'community', url: (row: { slug: string }) => `/experiences/communities/${row.slug}`, admin: (row: { id: string }) => `/admin/r/communities/${row.id}` },
+} as const;
+type ContentKind = keyof typeof CONTENT;
+const HIDDEN = 'ARCHIVED';
+const MESSAGE_TYPES = ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'];
+
+async function contentRows(kind: ContentKind, ids: string[]) {
+  if (!ids.length) return [] as { id: string; title: string; slug: string; status: string }[];
+  const select = { id: true, slug: true, status: true } as const;
+  if (kind === 'PLACE') return (await prisma.place.findMany({ where: { id: { in: ids } }, select: { ...select, name: true } })).map((r) => ({ ...r, title: r.name }));
+  if (kind === 'STORY') return prisma.story.findMany({ where: { id: { in: ids } }, select: { ...select, title: true } });
+  return (await prisma.community.findMany({ where: { id: { in: ids } }, select: { ...select, name: true } })).map((r) => ({ ...r, title: r.name }));
+}
+
 async function openReports(req: Request) {
   if (!can(req, 'reviews.view')) return [];
   const rows = await prisma.report.findMany({ where: { status: { in: ['OPEN', 'REVIEWING'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT });
   const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
-  const [people, activities, events] = await Promise.all([
+  const [people, activities, events, trips, places, stories, communities] = await Promise.all([
     names([...rows.map((r) => r.reporterId), ...ids('USER')]),
     prisma.activity.findMany({ where: { id: { in: ids('ACTIVITY') } }, select: { id: true, title: true, slug: true, status: true } }),
     prisma.event.findMany({ where: { id: { in: ids('EVENT') } }, select: { id: true, title: true, slug: true, status: true } }),
+    prisma.trip.findMany({ where: { id: { in: ids('TRIP') } }, select: { id: true, title: true, slug: true, status: true } }),
+    contentRows('PLACE', ids('PLACE')),
+    contentRows('STORY', ids('STORY')),
+    contentRows('COMMUNITY', ids('COMMUNITY')),
   ]);
+  const content: Record<ContentKind, typeof places> = { PLACE: places, STORY: stories, COMMUNITY: communities };
   return rows.map((r) => {
     const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
+    const trip = r.targetType === 'TRIP' ? trips.find((t) => t.id === r.targetId) : null;
+    const kind = r.targetType in CONTENT ? (r.targetType as ContentKind) : null;
+    const item = kind ? content[kind].find((c) => c.id === r.targetId) : null;
     const user = r.targetType === 'USER' ? people.get(r.targetId) ?? null : null;
+    let target: Record<string, unknown> | null = null;
+    if (listing) target = { title: listing.title, status: listing.status, url: `${PATH[r.targetType as Kind]}${listing.slug}`, actionable: true };
+    else if (trip) target = { title: trip.title, status: trip.status, url: `${PATH.TRIP}${trip.slug}`, actionable: false };
+    else if (kind && item) {
+      const edit = can(req, `${CONTENT[kind].module}.edit`) && can(req, 'reviews.edit');
+      target = { title: item.title, status: item.status, url: CONTENT[kind].url(item), adminUrl: CONTENT[kind].admin(item), actionable: false, canHide: edit && item.status !== HIDDEN, canRestore: edit && item.status === HIDDEN };
+    } else if (user) target = { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false, canSuspend: can(req, 'reviews.act_on_reports') || can(req, 'members.edit') };
+    else if (MESSAGE_TYPES.includes(r.targetType)) target = { title: r.targetType === 'DIRECT_CONVERSATION' ? 'Private conversation' : 'Chat message', status: null, url: `/admin/messages?report=${r.id}`, actionable: false };
     return {
       id: r.id, reason: r.reason, details: readableDetails(r.details), status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
       reporter: r.reporterId ? people.get(r.reporterId) ?? null : null,
-      target: listing
-        ? { title: listing.title, status: listing.status, url: `${PATH[r.targetType as Kind]}${listing.slug}`, actionable: true }
-        : user ? { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false } : null,
+      target,
+      /** The item no longer exists (deleted since the report). */
+      missing: !target && r.targetType !== 'USER' && !MESSAGE_TYPES.includes(r.targetType),
     };
   });
 }
@@ -258,7 +296,60 @@ moderationRouter.post(
       throw error;
     }
     await audit(req, { action: 'moderation', entityType: 'REPORT', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} (${report.reason}): ${input.status.toLowerCase()}${input.listingAction ? ` + ${input.listingAction}` : ''}${member ? ' + member suspended' : ''}${input.note ? ` — ${input.note}` : ''}`.slice(0, 500), before: { status: report.status }, after: { status: input.status } });
+    if (input.status !== 'REVIEWING') await tellReporter(report);
     res.json({ id: report.id, status: input.status, listing, memberSuspended: !!member });
+  }),
+);
+
+/**
+ * A-10: hide a reported place, story or community, or restore it. Needs reviews.edit and the item's own edit
+ * right, and a note. Hide works only from an open report; restore puts back the status recorded when it was
+ * hidden from a report. Each change applies once (conditional update) and is audited. The report stays as it
+ * is: closing it is a separate step.
+ */
+moderationRouter.post(
+  '/moderation/reports/:id/content',
+  route(async (req, res) => {
+    assertPermission(req, 'reviews.edit');
+    const input = z.object({ action: z.enum(['hide', 'restore']), note: z.string().trim().min(3, 'Say why. It is kept in the moderation history.').max(1000) }).parse(req.body);
+    const report = await prisma.report.findUnique({ where: { id: req.params.id } });
+    if (!report) throw ApiError.notFound('That report was not found.');
+    if (!(report.targetType in CONTENT)) throw ApiError.badRequest('Only places, stories and communities can be hidden from a report.');
+    const kind = report.targetType as ContentKind;
+    const spec = CONTENT[kind];
+    assertPermission(req, `${spec.module}.edit`);
+    const [item] = await contentRows(kind, [report.targetId]);
+    if (!item) throw ApiError.notFound(`That ${spec.word} no longer exists.`);
+    let from: string;
+    let to: string;
+    if (input.action === 'hide') {
+      if (!OPEN_REPORT.includes(report.status)) throw ApiError.conflict('This report is closed. Open the item itself to change it.', 'wrong_state');
+      if (item.status === HIDDEN) throw ApiError.conflict(`This ${spec.word} is already hidden.`, 'wrong_state');
+      from = item.status;
+      to = HIDDEN;
+    } else {
+      if (item.status !== HIDDEN) throw ApiError.conflict(`This ${spec.word} is not hidden.`, 'wrong_state');
+      const hid = await prisma.auditLog.findFirst({ where: { entityType: spec.module, entityId: item.id, action: 'moderation', summary: { startsWith: 'Hidden from report' } }, orderBy: { createdAt: 'desc' } });
+      const was = hid?.before ? (JSON.parse(hid.before) as { status?: string }).status : undefined;
+      if (!was || was === HIDDEN) throw ApiError.conflict(`This ${spec.word} was not hidden from a report. Change it from its own page.`, 'wrong_state');
+      from = HIDDEN;
+      to = was;
+    }
+    const where = { id: item.id, status: from };
+    const changed =
+      kind === 'PLACE' ? await prisma.place.updateMany({ where, data: { status: to } })
+      : kind === 'STORY' ? await prisma.story.updateMany({ where, data: { status: to } })
+      : await prisma.community.updateMany({ where, data: { status: to } });
+    if (!changed.count) throw ApiError.conflict('Someone else changed this a moment ago. Refresh the queue.', 'wrong_state');
+    await audit(req, {
+      action: 'moderation',
+      entityType: spec.module,
+      entityId: item.id,
+      summary: `${input.action === 'hide' ? 'Hidden from report' : 'Restored after report'} ${report.id}: ${item.title} — ${input.note}`.slice(0, 500),
+      before: { status: from },
+      after: { status: to, reportId: report.id },
+    });
+    res.json({ id: item.id, kind, status: to });
   }),
 );
 
