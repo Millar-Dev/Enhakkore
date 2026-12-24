@@ -32,12 +32,15 @@ export class ApiError extends Error {
   readonly code: string;
   /** Field-level messages from the API's validation errors. */
   readonly fields: Record<string, string>;
+  /** Extra facts some refusals carry (e.g. the new price when a ticket's price changed). */
+  readonly details?: unknown;
 
-  constructor(status: number, message: string, code = 'error', fields: Record<string, string> = {}) {
+  constructor(status: number, message: string, code = 'error', fields: Record<string, string> = {}, details?: unknown) {
     super(message);
     this.status = status;
     this.code = code;
     this.fields = fields;
+    this.details = details;
   }
 }
 
@@ -119,13 +122,14 @@ async function send<T>(path: string, options: RequestOptions): Promise<T> {
   const payload = text ? safeParse(text) : null;
 
   if (!response.ok) {
-    const error = (payload as { error?: { message?: string; code?: string; fields?: Record<string, string> } })
+    const error = (payload as { error?: { message?: string; code?: string; fields?: Record<string, string>; details?: unknown } })
       ?.error;
     throw new ApiError(
       response.status,
       error?.message ?? 'Something went wrong. Please try again.',
       error?.code ?? 'error',
       error?.fields ?? {},
+      error?.details,
     );
   }
 

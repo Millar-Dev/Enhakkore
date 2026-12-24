@@ -6,6 +6,7 @@ import { useRef, useState } from 'react';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { Select } from '@/components/ui/Select';
+import { PaymentSafety } from './PaymentSafety';
 
 /**
  * Enhakkore Enquiries & Reservations — the hotel enquiry and the restaurant
@@ -183,6 +184,7 @@ export function HotelEnquiryForm({ placeId, placeName, roomTypes = [], whatsappH
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs leading-relaxed text-ink-muted">Sending an enquiry is free. It is not a booking: availability and price are confirmed by the property.</p>
+      <PaymentSafety />
       <button type="submit" disabled={state === 'sending'} className="h-12 rounded-full bg-acacia-600 font-bold text-white transition hover:bg-acacia-500 disabled:opacity-50">
         {state === 'sending' ? 'Sending…' : 'Submit request'}
       </button>
@@ -232,6 +234,7 @@ export function RestaurantReservationForm({ placeId, placeName, whatsappHref }: 
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs leading-relaxed text-ink-muted">A request is not a confirmed table until the restaurant accepts it.</p>
+      <PaymentSafety />
       <button type="submit" disabled={state === 'sending'} className="h-12 rounded-full bg-acacia-600 font-bold text-white transition hover:bg-acacia-500 disabled:opacity-50">
         {state === 'sending' ? 'Sending…' : 'Request a table'}
       </button>
@@ -293,6 +296,7 @@ export function VenueEnquiryForm({ placeId, placeName, whatsappHref }: Props) {
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
       {error && <p className="text-sm text-danger">{error}</p>}
       <p className="text-xs leading-relaxed text-ink-muted">An enquiry is not a booking. The team confirms availability, price and terms with the venue.</p>
+      <PaymentSafety />
       <button type="submit" disabled={state === 'sending'} className="h-12 rounded-full bg-acacia-600 font-bold text-white transition hover:bg-acacia-500 disabled:opacity-50">
         {state === 'sending' ? 'Sending…' : 'Send venue enquiry'}
       </button>

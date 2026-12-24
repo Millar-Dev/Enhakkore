@@ -186,6 +186,9 @@ export interface RegisterInput {
   name: string;
   phone: string;
   email?: string;
+  /** The price and currency the member was shown (repair 4 B5): the API refuses when the ticket's price is no longer this. */
+  shownPrice?: number;
+  shownCurrency?: string;
 }
 
 export interface RegisterResult {
@@ -201,6 +204,14 @@ export interface RegisterResult {
 /** POST /community/events/:slug/register, exactly as the website's form sends it. */
 export const registerForEvent = (slug: string, input: RegisterInput) =>
   client.post<RegisterResult>(`/community/events/${encodeURIComponent(slug)}/register`, { ...input, email: input.email ?? '', website: '' });
+
+/** The new price when the API refused a registration because the ticket's price changed (code price_changed), else null. */
+export function priceChange(error: unknown): { ticketId: string; price: number; currency: string } | null {
+  const e = error as { code?: string; details?: { ticketId?: unknown; price?: unknown; currency?: unknown } } | null;
+  if (!e || e.code !== 'price_changed' || !e.details) return null;
+  const { ticketId, price, currency } = e.details;
+  return typeof ticketId === 'string' && typeof price === 'number' && typeof currency === 'string' ? { ticketId, price, currency } : null;
+}
 
 /** The register form's own checks, before anything is sent (the server checks again). */
 export function registerProblem(input: { ticketId: string; name: string; phone: string; email: string }): 'ticket' | 'name' | 'phone' | 'email' | null {

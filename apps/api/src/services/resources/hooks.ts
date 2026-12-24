@@ -285,17 +285,22 @@ const eventHooks = (resource: ResourceDef): ResourceHooks => ({
   },
   beforeStatus: (record, to) => refuseEventStatus(record as EventRow, to),
   unchangedSince: (record) => ({ cancelledAt: record.cancelledAt ?? null }),
+  // B16: the event and its tickets are saved together or not at all (resources.ts runs this inside the transaction).
+  transactional: true,
   async afterSave(ctx, record) {
     const rows = ((ctx as any).virtual ?? {}).tickets as Row[] | undefined;
     if (!Array.isArray(rows)) return;
-    const current = await prisma.eventTicket.findMany({
+    const db = ctx.tx ?? prisma;
+    const partner = ctx.right === 'OWN';
+    // Read under the event row's lock (the save wrote it first): a registration made a moment ago is counted.
+    const current = await db.eventTicket.findMany({
       where: { eventId: record.id },
       include: { _count: { select: { registrations: true } } },
     });
-    const keep = new Set<string>();
-    for (const [index, row] of rows.entries()) {
-      const match = row.id ? current.find((ticket) => ticket.id === row.id) : undefined;
-      const data = {
+    const plan = rows.map((row, index) => ({
+      index,
+      match: row.id ? current.find((ticket) => ticket.id === row.id) : undefined,
+      data: {
         name: String(row.name ?? 'Ticket'),
         description: row.description || null,
         price: Number(row.price ?? 0),
@@ -303,28 +308,52 @@ const eventHooks = (resource: ResourceDef): ResourceHooks => ({
         capacity: row.capacity ?? null,
         active: row.active !== false,
         sortOrder: index,
-      };
+      },
+    }));
+
+    // Every check first, so a refusal writes nothing.
+    const errors: Record<string, string> = {};
+    // B5: once a ticket type has sold, a partner keeps its price and currency; once the event has paid sales,
+    // a partner cannot make any ticket free. The team can (events edit), and the change is logged below.
+    const paidSales = partner && (await db.eventRegistration.count({ where: { eventId: record.id, amountDue: { gt: 0 } } })) > 0;
+    for (const { index, match, data } of plan) {
+      if (match && data.capacity !== null && data.capacity < match.sold) errors[`tickets.${index}.capacity`] = `${match.sold} already sold.`;
+      if (partner && match && match._count.registrations > 0 && (data.price !== match.price || data.currency !== match.currency)) {
+        errors[`tickets.${index}.price`] = 'Tickets of this type have been sold, so only the Enhakkore team can change its price or currency. Add a new ticket type instead.';
+      } else if (partner && paidSales && data.price === 0 && (!match || match.price !== 0)) {
+        errors[`tickets.${index}.price`] = 'This event has sold paid tickets, so only the Enhakkore team can add or make a free ticket.';
+      }
+    }
+    if (Object.keys(errors).length) throw new ApiError(422, 'Please check the highlighted fields. Nothing has been saved.', 'validation_error', errors);
+
+    // What changed, ticket by ticket, for the audit entry (B5): name, price, currency, limit and on/off.
+    const shape = (ticket: Row) => ({ id: ticket.id, name: ticket.name, price: ticket.price, currency: ticket.currency, capacity: ticket.capacity ?? null, active: ticket.active });
+    const before: Row[] = [];
+    const after: Row[] = [];
+    const keep = new Set<string>();
+    for (const { match, data } of plan) {
       if (match) {
-        if (data.capacity !== null && data.capacity < match.sold) {
-          throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', {
-            [`tickets.${index}.capacity`]: `${match.sold} already sold.`,
-          });
-        }
         keep.add(match.id);
-        await prisma.eventTicket.update({ where: { id: match.id }, data });
+        const saved = await db.eventTicket.update({ where: { id: match.id }, data });
+        if (JSON.stringify(shape(match)) !== JSON.stringify(shape(saved))) { before.push(shape(match)); after.push(shape(saved)); }
       } else {
-        const created = await prisma.eventTicket.create({ data: { ...data, eventId: record.id } });
+        const created = await db.eventTicket.create({ data: { ...data, eventId: record.id } });
         keep.add(created.id);
+        after.push(shape(created));
       }
     }
     for (const ticket of current) {
       if (keep.has(ticket.id)) continue;
+      before.push(shape(ticket));
       if (ticket._count.registrations > 0) {
-        await prisma.eventTicket.update({ where: { id: ticket.id }, data: { active: false } });
+        const saved = await db.eventTicket.update({ where: { id: ticket.id }, data: { active: false } });
+        after.push({ ...shape(saved), removed: 'kept for its registrations, no longer sold' });
       } else {
-        await prisma.eventTicket.delete({ where: { id: ticket.id } });
+        await db.eventTicket.delete({ where: { id: ticket.id } });
+        after.push({ id: ticket.id, removed: 'deleted' });
       }
     }
+    if (before.length || after.length) ctx.audit = { before: { tickets: before }, after: { tickets: after } };
   },
   async loadVirtual(record) {
     const field = resource.fields.find((item) => item.name === 'tickets')!;

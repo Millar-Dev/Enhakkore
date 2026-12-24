@@ -5,6 +5,7 @@ import { formatMoney } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { CopyButton } from './Actions';
+import { PaymentSafety } from './PaymentSafety';
 
 interface Ticket {
   id: string;
@@ -25,8 +26,11 @@ interface Result {
 }
 
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
-export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; tickets: Ticket[]; whatsappHref: string }) {
+export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: string; tickets: Ticket[]; whatsappHref: string }) {
   const { user, status } = useSession();
+  // Prices the API reported as changed since the page loaded (B5): shown here, and sent back once agreed.
+  const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
+  const tickets = given.map((item) => (changed[item.id] ? { ...item, ...changed[item.id] } : item));
   const available = tickets.filter((ticket) => ticket.remaining === null || ticket.remaining > 0);
   const [ticketId, setTicketId] = useState(available[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
@@ -52,6 +56,7 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
         </div>
         {result.status !== 'CONFIRMED' && (
           <>
+            <PaymentSafety />
             {result.paymentInstructions && <p className="whitespace-pre-line text-sm text-ink-soft">{result.paymentInstructions}</p>}
             {result.paymentMethods.map((method) => (
               <div key={method.name} className="rounded-xl border border-line p-3 text-sm">
@@ -90,6 +95,9 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
             await api.post<Result>(`/community/events/${slug}/register`, {
               ticketId,
               quantity,
+              // The price the buyer saw and agreed to: the API refuses if it is no longer the ticket's price.
+              shownPrice: ticket?.price,
+              shownCurrency: ticket?.currency,
               name: String(form.get('name')),
               phone: String(form.get('phone')),
               email: String(form.get('email') ?? ''),
@@ -99,6 +107,12 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
           // A confirmed (free) registration opens the event chat: the section bar picks it up.
           window.dispatchEvent(new Event('enh:listing-joined'));
         } catch (caught) {
+          if (caught instanceof ApiError && caught.code === 'price_changed') {
+            const now = caught.details as { ticketId?: string; price?: number; currency?: string } | undefined;
+            if (now?.ticketId && typeof now.price === 'number' && now.currency) setChanged((before) => ({ ...before, [now.ticketId!]: { price: now.price!, currency: now.currency! } }));
+            setError(caught.message);
+            return;
+          }
           if (caught instanceof ApiError && caught.status === 401) {
             setError('Sign in (or create a free account) to book paid tickets.');
             return;
@@ -142,6 +156,7 @@ export function RegisterForm({ slug, tickets, whatsappHref }: { slug: string; ti
         <button disabled={busy || !ticketId} className="h-12 rounded-full bg-clay-400 font-bold text-acacia-700 hover:bg-clay-500 hover:text-white disabled:opacity-50">{busy ? 'Holding your places…' : 'Register'}</button>
       )}
       <p className="text-xs text-ink-muted">No payment is taken on this site. Your places are held and confirmed once the team verifies your payment.</p>
+      <PaymentSafety />
     </form>
   );
 }

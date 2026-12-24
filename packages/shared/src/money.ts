@@ -205,3 +205,9 @@ export function progressPercent(raised: number, goal: number): number {
   if (goal <= 0) return 0;
   return Math.max(0, Math.min(100, Math.round((raised / goal) * 100)));
 }
+
+/**
+ * Repair 4 part B, B4: the customer safety line shown wherever someone registers or books and may pay.
+ * English only: a Swahili version needs the owner's approval first, so Swahili screens show this line too.
+ */
+export const PAYMENT_SAFETY_LINE = 'Pay only with the payment details Enhakkore gives you after you register. Never send money to a number in a description or picture.';

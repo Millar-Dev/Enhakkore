@@ -6,6 +6,8 @@ import { prisma } from '../../lib/prisma';
 import { textContains } from '../../lib/search';
 import { assertPermission, assertRightTo, can, rightTo } from '../../middleware/auth';
 import { audit, changedFields } from '../../services/audit';
+import { notifyStaff } from '../../services/notifications';
+import { paymentInstructionsIn } from '../../services/paymentText';
 import { buildData, ensureSlug, toForm, toPublic, type Row, type SaveContext } from '../../services/resources/engine';
 import { HAS_PUBLISHED_AT, hooksFor } from '../../services/resources/hooks';
 import { storyFields, storyIsChecked, wordChecker } from '../../services/wordHighlights';
@@ -223,11 +225,40 @@ function requireConfirmation(req: Request, resource: ResourceDef): void {
   }
 }
 
+/** Field types whose change on a live listing the team hears about when a partner makes it (B4): words and pictures. */
+const WATCHED_TYPES = new Set(['text', 'textarea', 'list', 'repeater', 'json', 'image', 'gallery', 'video', 'tags']);
+
+/**
+ * B4: a partner changed what customers see on a live listing (or put one live). The team with full rights to the
+ * section hears about it once per save, with a link, so payment details in pictures or wording the text check
+ * missed are seen quickly. The partner themselves is not notified.
+ */
+async function tellTeamOfPartnerChange(req: Request, resource: ResourceDef, record: Row, changed: string[], how: 'changed' | 'published' | 'created'): Promise<void> {
+  const labels = changed.map((key) => resource.fields.find((field) => field.name === key)?.label ?? key);
+  const title = String(record[resource.titleField] ?? record.id);
+  const kind = resource.label.toLowerCase();
+  const body =
+    how === 'changed'
+      ? `${req.auth!.name} changed ${labels.join(', ')} on “${title}”. Check it for payment details, including in pictures.`
+      : `${req.auth!.name} ${how === 'published' ? 'published' : 'created and published'} “${title}”. Check it for payment details, including in pictures.`;
+  await notifyStaff(`${resource.permission}.edit`, { type: 'SYSTEM_ALERT', title: `A partner ${how === 'changed' ? 'changed' : 'published'} a live ${kind}`, body, link: `/admin/r/${resource.key}/${record.id}` }).catch(() => undefined);
+}
+
 async function save(req: Request, resource: ResourceDef, existing: Row | null, right: Right): Promise<Row> {
   const hooks = hooksFor(resource);
   const input: Row = (req.body?.values ?? req.body ?? {}) as Row;
   const data = await buildData(resource, input, existing, { partial: !!existing });
-  if (right === 'OWN') restrictForPartner(req, resource, data, existing);
+  if (right === 'OWN') {
+    restrictForPartner(req, resource, data, existing);
+    // B4: no payment instructions in a partner's public text. Checked before anything is written.
+    // The team-only fields (payment instructions, organiser, ticket link) are the team's to write and are never
+    // taken from a partner, so they are not checked here: a form sent whole still carries the team's own wording.
+    const teamOnly = new Set(TEAM_ONLY_FIELDS[resource.key] ?? []);
+    const found = paymentInstructionsIn(resource, Object.fromEntries(Object.entries(input).filter(([key]) => !teamOnly.has(key))));
+    if (Object.keys(found).length) {
+      throw new ApiError(422, 'Customers pay only with the payment details Enhakkore gives them, so payment numbers cannot go in a listing. Remove them from the highlighted fields. Nothing has been saved.', 'validation_error', found);
+    }
+  }
 
   // Status changes need the publish permission; without it a new item starts
   // as a draft (or pending review) and an edit leaves the status alone.
@@ -248,15 +279,34 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null, r
   }
 
   await ensureSlug(resource, data, existing, hooks);
-  const ctx: SaveContext = { req, resource, input, existing };
+  const ctx: SaveContext = { req, resource, input, existing, right };
   if (hooks.beforeSave) await hooks.beforeSave(ctx, data);
 
-  const record = existing
-    ? await delegate(resource).update({ where: { id: existing.id, ...hooks.unchangedSince?.(existing) }, data })
-    : await delegate(resource).create({ data });
-  if (hooks.afterSave) await hooks.afterSave(ctx, record);
+  const write = async (db: any): Promise<Row> => {
+    const row = existing
+      ? await db[resource.model].update({ where: { id: existing.id, ...hooks.unchangedSince?.(existing) }, data })
+      : await db[resource.model].create({ data });
+    if (hooks.afterSave) await hooks.afterSave(ctx, row);
+    return row;
+  };
+  // B16: where related rows are part of the record (an event's tickets), the main row is written first, which
+  // locks it against registrations, and a refusal while writing the rest keeps nothing, and logs nothing.
+  const record = hooks.transactional
+    ? await prisma.$transaction(async (tx) => {
+        ctx.tx = tx;
+        try {
+          return await write(tx);
+        } finally {
+          ctx.tx = undefined;
+        }
+      }, { timeout: 20_000 })
+    : await write(prisma);
 
   const diff = changedFields(existing, record);
+  if (ctx.audit) {
+    Object.assign(diff.before, ctx.audit.before);
+    Object.assign(diff.after, ctx.audit.after);
+  }
   await audit(req, {
     action: existing ? 'update' : 'create',
     entityType: resource.key,
@@ -266,6 +316,18 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null, r
     after: diff.after,
     sensitive: !!resource.sensitive,
   });
+
+  if (right === 'OWN' && resource.statusField && resource.publishStatus && record[resource.statusField] === resource.publishStatus) {
+    const wasLive = existing?.[resource.statusField] === resource.publishStatus;
+    const watched = resource.fields.filter((field) => WATCHED_TYPES.has(field.type)).map((field) => field.name);
+    // Only what the partner sent and what really changed. Virtual fields such as ticket types are compared by their hook
+    // (ctx.audit), because the generic comparison sees a field the record does not carry as changed.
+    const virtualChanged = new Set(Object.keys(ctx.audit?.after ?? {}));
+    const changed = watched.filter((key) => key in input && (key in record ? key in diff.after : virtualChanged.has(key)));
+    if (!existing) await tellTeamOfPartnerChange(req, resource, record, [], 'created');
+    else if (!wasLive) await tellTeamOfPartnerChange(req, resource, record, [], 'published');
+    else if (changed.length) await tellTeamOfPartnerChange(req, resource, record, changed, 'changed');
+  }
   return record;
 }
 
@@ -364,6 +426,7 @@ resourcesRouter.post(
       after: { status, ...(note ? { note } : {}) },
       sensitive: !!resource.sensitive,
     });
+    if (right === 'OWN' && status === resource.publishStatus && from !== status) await tellTeamOfPartnerChange(req, resource, record, [], 'published');
     res.json({ id: record.id, row: await shownRow(req, resource, record) });
   }),
 );

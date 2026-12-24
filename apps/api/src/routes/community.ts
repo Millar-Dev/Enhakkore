@@ -3,7 +3,7 @@ import { usernameProblem } from '../services/usernames';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
-import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, slugify } from '@enhakkore/shared';
+import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, formatMoney, slugify, type Money } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
@@ -445,6 +445,13 @@ const registerSchema = z.object({
   phone,
   email: z.string().trim().toLowerCase().email().optional().or(z.literal('')),
   notes: z.string().trim().max(1000).optional(),
+  /**
+   * B5: the price and currency the buyer was shown for one ticket. When they differ from the ticket's price at
+   * the moment of registering, nothing is held and the answer gives the new price to show. Older app versions
+   * send neither and are registered at the current price, as before.
+   */
+  shownPrice: z.number().int().min(0).optional(),
+  shownCurrency: z.string().trim().toUpperCase().length(3).optional(),
 });
 
 /**
@@ -462,15 +469,15 @@ communityRouter.post(
     if (!event) throw ApiError.notFound('That event is not open for registration.');
     if (event.registrationMode !== 'ENHAKKORE') throw ApiError.unprocessable('Registration for this event is handled by its organiser.');
     if ((event.endsAt ?? event.startsAt).getTime() < Date.now()) throw ApiError.unprocessable('This event has already taken place.');
-    const ticket = event.tickets.find((item) => item.id === input.ticketId && item.active);
-    if (!ticket) throw ApiError.badRequest('Choose a ticket.');
+    const shown = event.tickets.find((item) => item.id === input.ticketId && item.active);
+    if (!shown) throw ApiError.badRequest('Choose a ticket.');
     // One canonical phone and email, so reformatting a number is not a new person.
     const phoneKey = normalizePhone(input.phone);
     const emailKey = normalizeEmail(input.email);
     // Paid tickets need an account (audit M-13): a held paid ticket is
     // inventory, and a signed-out guest could hold a whole ticket type unpaid
     // by changing phone numbers. Free tickets stay open to guests.
-    if (ticket.price > 0 && !req.auth) {
+    if (shown.price > 0 && !req.auth) {
       throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
     }
 
@@ -480,6 +487,15 @@ communityRouter.post(
       // Read again under the lock: the team may have closed or cancelled it a moment ago.
       const still = await tx.event.updateMany({ where: { id: event.id, status: 'PUBLISHED', cancelledAt: null }, data: { updatedAt: new Date() } });
       if (still.count === 0) throw ApiError.notFound('That event is not open for registration.');
+      // B5: the ticket as it is now, read under the event's lock. A price change saved a moment ago is seen here,
+      // and one saved from now on waits for this registration (it locks the same row first).
+      const ticket = await tx.eventTicket.findFirst({ where: { id: input.ticketId, eventId: event.id, active: true } });
+      if (!ticket) throw ApiError.badRequest('Choose a ticket.');
+      if ((input.shownPrice !== undefined && input.shownPrice !== ticket.price) || (input.shownCurrency !== undefined && input.shownCurrency !== ticket.currency)) {
+        const now = ticket.price === 0 ? 'free' : formatMoney({ amount: ticket.price, currency: ticket.currency as Money['currency'] });
+        throw new ApiError(409, `The price of “${ticket.name}” has changed: it is now ${now}. Check the total and register again.`, 'price_changed', { ticketId: ticket.id, price: ticket.price, currency: ticket.currency });
+      }
+      if (ticket.price > 0 && !req.auth) throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
       // Unpaid holds older than EVENT_HOLD_MINUTES give their tickets back first,
       // so they count neither against the limits nor as someone's open hold.
       await releaseExpiredHolds(event.id, tx);

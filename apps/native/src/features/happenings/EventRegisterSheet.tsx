@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { EventDetail } from '@enhakkore/api-client';
-import { formatMoney, type Money } from '@enhakkore/shared';
+import { PAYMENT_SAFETY_LINE, formatMoney, type Money } from '@enhakkore/shared';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -13,7 +13,7 @@ import { Button, Text, TextField, useTheme, HeaderPanel, useDarkSide } from '@/u
 import { lightTap } from '@/ui/motion';
 import { priceLabel } from './data';
 import { Note, Sheet, Stepper } from './kit';
-import { availableTickets, maxQuantity, registerForEvent, registerProblem, type EventViewer, type RegisterResult } from './listing';
+import { availableTickets, maxQuantity, priceChange, registerForEvent, registerProblem, type EventViewer, type RegisterResult } from './listing';
 
 type Ticket = NonNullable<EventDetail['tickets']>[number];
 
@@ -50,7 +50,9 @@ export function EventRegisterSheet({
   const dark = useDarkSide();
   const { t: tr } = useTranslation();
   const { user } = useSession();
-  const available = useMemo(() => availableTickets(tickets), [tickets]);
+  // Prices the API reported as changed since the event was loaded (repair 4 B5): shown here, sent back once agreed.
+  const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
+  const available = useMemo(() => availableTickets(tickets.map((x) => (changed[x.id] ? { ...x, ...changed[x.id] } : x))), [tickets, changed]);
   const [ticketId, setTicketId] = useState(available[0]?.id ?? '');
   const [quantity, setQuantity] = useState(1);
   const [name, setName] = useState(user?.name ?? '');
@@ -83,10 +85,17 @@ export function EventRegisterSheet({
     setBusy(true);
     setProblem(null);
     try {
-      const r = await registerForEvent(slug, { ticketId, quantity: Math.min(quantity, max), name: name.trim(), phone: phone.trim(), email: email.trim() });
+      const r = await registerForEvent(slug, { ticketId, quantity: Math.min(quantity, max), name: name.trim(), phone: phone.trim(), email: email.trim(), shownPrice: ticket?.price, shownCurrency: ticket?.currency });
       setResult(r);
       onRegistered(r);
     } catch (error) {
+      const now = priceChange(error);
+      if (now) {
+        // The price changed since the sheet opened: show the new one; the next tap agrees to it.
+        setChanged((before) => ({ ...before, [now.ticketId]: { price: now.price, currency: now.currency } }));
+        setProblem((error as ApiError).message);
+        return;
+      }
       if (error instanceof ApiError && error.status === 401) {
         setSignInNeeded(true);
         setProblem(tr('listing.register.signInPaidBody'));
@@ -124,6 +133,7 @@ export function EventRegisterSheet({
         {owes && amount && amount.amount > 0 ? (
           <>
             <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>
+            <Text variant="caption" weight="semibold" testID="payment-safety-after">{PAYMENT_SAFETY_LINE}</Text>
             {result?.paymentInstructions ? <Text style={{ lineHeight: 22 }}>{result.paymentInstructions}</Text> : null}
             {(result?.paymentMethods ?? []).map((m) => (
               <View key={m.name} style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
@@ -174,6 +184,8 @@ export function EventRegisterSheet({
             <Button label={busy ? tr('listing.register.holding') : tr('listing.register.submit')} onPress={() => void submit()} loading={busy} disabled={!ticketId} testID="event-register-submit" />
           )}
           <Text variant="caption" tone="muted" center>{tr('listing.register.noPayment')}</Text>
+          {/* English only until a Swahili line is approved (repair 4 B4). */}
+          <Text variant="caption" weight="semibold" center testID="payment-safety">{PAYMENT_SAFETY_LINE}</Text>
         </View>
       }
     >

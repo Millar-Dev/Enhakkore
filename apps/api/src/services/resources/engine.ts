@@ -46,6 +46,12 @@ export interface SaveContext {
   input: Row;
   /** The row being edited, or null when creating. */
   existing: Row | null;
+  /** ALL for the team; OWN for a partner, whose role reaches only their own listings. */
+  right?: 'ALL' | 'OWN';
+  /** Set while a `transactional` resource is being written: related rows go through it, so a refusal keeps nothing. */
+  tx?: Prisma.TransactionClient;
+  /** Extra before/after lines for the audit entry (e.g. ticket changes), filled by the hooks. */
+  audit?: { before: Row; after: Row };
 }
 
 export interface ResourceHooks {
@@ -63,6 +69,8 @@ export interface ResourceHooks {
   unchangedSince?(record: Row): Row;
   /** Write related rows (departures, tickets…) after the main row is saved. */
   afterSave?(ctx: SaveContext, record: Row): Promise<void>;
+  /** The main row and afterSave are written in one transaction (ctx.tx): a refusal in afterSave keeps nothing. */
+  transactional?: boolean;
   /** Add virtual fields to the admin's form values. */
   loadVirtual?(record: Row): Promise<Row>;
   /** Throw to refuse a delete, with a reason the owner can act on. */
