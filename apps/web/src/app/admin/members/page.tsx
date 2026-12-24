@@ -93,10 +93,23 @@ export default function MembersPage() {
                   </div>
                 )}
                 {error && <p className="text-danger">{error}</p>}
-                <Section title="Trip bookings & applications" rows={detail.data.bookings.map((row: any) => `${row.reference} · ${row.trip.title} · ${row.status.toLowerCase()} · paid ${formatMoney({ amount: row.amountPaid, currency: row.currency })} of ${formatMoney({ amount: row.totalAmount, currency: row.currency })}`)} />
-                <Section title="Event registrations" rows={detail.data.registrations.map((row: any) => `${row.reference} · ${row.event.title} · ${row.status.replace(/_/g, ' ').toLowerCase()} · received ${formatMoney({ amount: row.figures.received, currency: row.currency })}${row.figures.toPay > 0 ? ` · ${formatMoney({ amount: row.figures.toPay, currency: row.currency })} still to pay` : ''}${row.figures.owed > 0 ? ` · ${formatMoney({ amount: row.figures.owed, currency: row.currency })} owed back` : ''}`)} />
+                <MoneyPanel data={detail.data} />
+                <Section title="Trip bookings & applications" rows={detail.data.bookings.map((row: any) => `${row.reference} · ${row.trip.title} · ${row.status.toLowerCase()}${row.money ? ` · ${moneyWords(row.money)}` : ''}`)} />
+                <Section title="Event registrations" rows={detail.data.registrations.map((row: any) => `${row.reference} · ${row.event.title} · ${row.status.replace(/_/g, ' ').toLowerCase()}${row.money ? ` · ${moneyWords(row.money)}` : ''}`)} />
                 <Section title="Activity requests" rows={detail.data.activityRequests.map((row: any) => `${row.activity.title} · ${row.status.toLowerCase()}`)} />
                 <Section title="Enquiries" rows={detail.data.enquiries.map((row: any) => `${row.reference} · ${row.type.toLowerCase()} · ${row.subjectTitle ?? ''} · ${row.status.toLowerCase()}`)} />
+                {(detail.data.possiblySame.registrations.length > 0 || detail.data.possiblySame.enquiries.length > 0) && (
+                  <div data-testid="possibly-same">
+                    <Section
+                      title="Possibly the same person"
+                      rows={[
+                        ...detail.data.possiblySame.registrations.map((row: any) => `${row.reference} · ${row.event.title} · ${new Date(row.createdAt).toLocaleDateString('en-GB')} · ${row.status.replace(/_/g, ' ').toLowerCase()}${row.money ? ` · ${moneyWords(row.money)}` : ''}`),
+                        ...detail.data.possiblySame.enquiries.map((row: any) => `${row.reference} · ${row.type.toLowerCase()} · ${new Date(row.createdAt).toLocaleDateString('en-GB')} · ${row.status.toLowerCase()}`),
+                      ]}
+                    />
+                    <p className="mt-1 text-xs text-ink-muted">Made without an account, with the same email or phone. Not counted in the totals above.</p>
+                  </div>
+                )}
                 <Section title="Reports about this member" rows={detail.data.reports.map((row: any) => `${row.reason} · ${row.status.toLowerCase()}`)} />
                 {detail.data.sessions.length > 0 && <Section title="Signed in on" rows={detail.data.sessions.map((row: any) => `${row.userAgent?.slice(0, 60) ?? 'Unknown device'} · last seen ${new Date(row.lastSeenAt).toLocaleString('en-GB')}`)} />}
                 <p className="text-xs text-ink-muted">Opening this record was written to the audit log.</p>
@@ -106,6 +119,55 @@ export default function MembersPage() {
         )}
       </div>
     </AdminShell>
+  );
+}
+
+type Money = { currency: string; received: number; unchecked: number; returned: number; checking: number; owed: number; kept: number; toPay: number };
+const fmt = (amount: number, currency: string) => formatMoney({ amount, currency: currency as never });
+
+/** The rows of the money panel, in order. Each amount sits in exactly one of them. */
+const MONEY_ROWS: { key: keyof Omit<Money, 'currency' | 'unchecked'>; label: string }[] = [
+  { key: 'received', label: 'Received' },
+  { key: 'returned', label: 'Returned (checked)' },
+  { key: 'checking', label: 'Refund being checked' },
+  { key: 'owed', label: 'Still owed to the member' },
+  { key: 'kept', label: 'Kept under agreed terms' },
+  { key: 'toPay', label: 'Still to be paid by the member' },
+];
+
+/** One line in the same words as the panel, leaving out rows that are zero. */
+function moneyWords(money: Money) {
+  return MONEY_ROWS.filter((row) => row.key === 'received' || money[row.key] > 0)
+    .map((row) => `${row.label.toLowerCase()} ${fmt(money[row.key], money.currency)}${row.key === 'received' && money.unchecked > 0 ? ` (${fmt(money.unchecked, money.currency)} not yet checked by Finance)` : ''}`)
+    .join(' · ');
+}
+
+/** Read-only. Recording and checking money stay in Bookings, Registrations and Finance. */
+function MoneyPanel({ data }: { data: any }) {
+  const hidden = [!data.amounts.trips && 'trip', !data.amounts.tickets && 'ticket'].filter(Boolean);
+  return (
+    <div data-testid="money-panel">
+      <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">Money</p>
+      {data.summary.length === 0 ? (
+        <p className="text-xs text-ink-faint">{hidden.length === 2 ? 'No amounts shown.' : 'No money recorded.'}</p>
+      ) : (
+        <div className="mt-1 grid gap-2 sm:grid-cols-2">
+          {data.summary.map((money: Money) => (
+            <dl key={money.currency} className="rounded-lg bg-[#fbf9f5] px-3 py-2 text-xs">
+              <p className="mb-1 font-semibold">{money.currency}</p>
+              {MONEY_ROWS.map((row) => (
+                <div key={row.key} className={`flex justify-between gap-3 py-0.5 ${money[row.key] === 0 ? 'text-ink-faint' : ''}`}>
+                  <dt>{row.label}</dt>
+                  <dd className="font-semibold tabular-nums">{fmt(money[row.key], money.currency)}</dd>
+                </div>
+              ))}
+              {money.unchecked > 0 && <p className="mt-1 text-ink-muted">{fmt(money.unchecked, money.currency)} of what was received is not yet checked by Finance.</p>}
+            </dl>
+          ))}
+        </div>
+      )}
+      {hidden.length > 0 && <p className="mt-1 text-xs text-ink-muted" data-testid="amounts-hidden">{hidden.length === 2 ? 'Amounts are not shown: trip amounts need a bookings or finance right, ticket amounts an events or finance right.' : hidden[0] === 'trip' ? 'Trip amounts are not shown: they need a bookings or finance right.' : 'Ticket amounts are not shown: they need an events or finance right.'}</p>}
+    </div>
   );
 }
 

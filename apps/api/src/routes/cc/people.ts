@@ -13,7 +13,7 @@ import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { auditForReading, auditHiddenFromSearch, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
-import { shownStatuses } from '../../services/refundsDue';
+import { moneyBackFor, outstandingOf, shownStatuses } from '../../services/refundsDue';
 import { sendCsv } from './finance';
 import { createPasswordLink } from '../../services/passwordReset';
 import { disconnectSession, disconnectUser, revalidateUserSockets } from '../../realtime/socket';
@@ -103,41 +103,119 @@ peopleRouter.get(
   }),
 );
 
-/** One person's full history. Opening it is logged. */
+/** Money on one trip or ticket, each amount in exactly one row (Repair 4 part B, B6). Amounts are whole units of `currency`. */
+type MoneyLine = { currency: string; received: number; unchecked: number; returned: number; checking: number; owed: number; kept: number; toPay: number };
+const MONEY_ROWS = ['received', 'unchecked', 'returned', 'checking', 'owed', 'kept', 'toPay'] as const;
+
+/** Payments recorded on these bookings or tickets that Finance has not checked yet. */
+async function uncheckedIncome(field: 'bookingId' | 'registrationId', ids: string[]): Promise<Map<string, number>> {
+  if (ids.length === 0) return new Map();
+  const rows = await prisma.financeTransaction.groupBy({ by: [field], where: { [field]: { in: ids }, type: 'INCOME', status: 'PENDING' }, _sum: { amount: true } });
+  return new Map(rows.map((row) => [(row as Record<string, unknown>)[field] as string, row._sum.amount ?? 0]));
+}
+
+/** One summary per currency: currencies are never added together. */
+function moneySummary(lines: MoneyLine[]): MoneyLine[] {
+  const out = new Map<string, MoneyLine>();
+  for (const line of lines) {
+    const sum = out.get(line.currency) ?? { currency: line.currency, received: 0, unchecked: 0, returned: 0, checking: 0, owed: 0, kept: 0, toPay: 0 };
+    for (const key of MONEY_ROWS) sum[key] += line[key];
+    out.set(line.currency, sum);
+  }
+  return [...out.values()];
+}
+
+/**
+ * One person's full history. Opening it is logged.
+ * Only records tied to this account are shown and counted (B13); guest records with the same email or
+ * phone are listed apart, never in the totals. Trip amounts need bookings or finance view, ticket amounts
+ * events or finance view (B7, decision 6): without them the lines are shown with no amounts at all.
+ */
 peopleRouter.get(
   '/members/:id',
   route(async (req, res) => {
     assertPermission(req, 'members.view');
     const user = await prisma.user.findUnique({ where: { id: req.params.id }, select: { ...MEMBER_SELECT, bio: true, interests: true } });
     if (!user) throw ApiError.notFound();
-    const [bookings, activityRequests, enquiries, sessions, reports] = await Promise.all([
+    const tripAmounts = can(req, 'bookings.view') || can(req, 'finance.view');
+    const ticketAmounts = can(req, 'events.view') || can(req, 'finance.view');
+    const sameContact = [...(user.email ? [{ email: user.email }] : []), ...(user.phone ? [{ phone: user.phone }] : [])];
+    const [bookings, activityRequests, enquiries, guestEnquiries, sessions, reports, registrations, guestRegistrations] = await Promise.all([
       prisma.booking.findMany({
         where: { userId: user.id },
-        select: { id: true, reference: true, status: true, paymentStatus: true, channel: true, totalAmount: true, amountPaid: true, currency: true, createdAt: true, trip: { select: { title: true } }, departure: { select: { startDate: true } } },
+        select: {
+          id: true, reference: true, status: true, paymentStatus: true, channel: true, totalAmount: true, amountPaid: true, currency: true, createdAt: true,
+          trip: { select: { title: true } }, departure: { select: { startDate: true } },
+          refundDue: { select: { amountDue: true, amountRecorded: true, amountVerified: true, amountRetained: true } },
+        },
         orderBy: { createdAt: 'desc' },
       }),
       prisma.activityParticipant.findMany({ where: { userId: user.id }, select: { id: true, status: true, createdAt: true, activity: { select: { title: true, slug: true } } }, orderBy: { createdAt: 'desc' } }),
-      prisma.enquiry.findMany({
-        where: { OR: [{ userId: user.id }, { email: user.email }, ...(user.phone ? [{ phone: user.phone }] : [])] },
-        select: { id: true, reference: true, type: true, subjectTitle: true, status: true, createdAt: true },
-        orderBy: { createdAt: 'desc' },
-        take: 50,
-      }),
+      prisma.enquiry.findMany({ where: { userId: user.id }, select: { id: true, reference: true, type: true, subjectTitle: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 }),
+      sameContact.length
+        ? prisma.enquiry.findMany({ where: { userId: null, OR: sameContact }, select: { id: true, reference: true, type: true, subjectTitle: true, status: true, createdAt: true }, orderBy: { createdAt: 'desc' }, take: 50 })
+        : Promise.resolve([]),
       can(req, 'security.view')
         ? prisma.session.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true, createdAt: true, lastSeenAt: true, ip: true, userAgent: true } })
         : Promise.resolve([]),
       prisma.report.findMany({ where: { targetType: 'USER', targetId: user.id }, orderBy: { createdAt: 'desc' } }),
+      prisma.eventRegistration.findMany({ where: { AND: [{ userId: user.id }, registrationsSeenBy(req)] }, select: TICKET_SELECT, orderBy: { createdAt: 'desc' } }),
+      sameContact.length
+        ? prisma.eventRegistration.findMany({ where: { AND: [{ userId: null, OR: sameContact }, registrationsSeenBy(req)] }, select: TICKET_SELECT, orderBy: { createdAt: 'desc' }, take: 50 })
+        : Promise.resolve([]),
     ]);
-    const registrations = await prisma.eventRegistration.findMany({
-      where: { AND: [{ OR: [{ userId: user.id }, { email: user.email }] }, registrationsSeenBy(req)] },
-      select: { id: true, reference: true, status: true, quantity: true, validQuantity: true, amountDue: true, currentValue: true, amountPaid: true, currency: true, refundDue: true, event: { select: { title: true, startsAt: true } } },
-      orderBy: { createdAt: 'desc' },
-    });
     await audit(req, { action: 'view', entityType: 'members', entityId: user.id, summary: `Opened the record of ${user.name}`, sensitive: true });
     const shown = await shownStatuses(bookings);
-    res.json({ user: { ...user, interests: parseList(user.interests) }, bookings: bookings.map((row) => ({ ...row, status: shown.get(row.id)! })), registrations: registrations.map(({ refundDue, ...row }) => ({ ...row, figures: figuresOf({ ...row, refundDue }) })), activityRequests, enquiries, sessions, reports });
+    const [backs, tripUnchecked, ticketUnchecked] = await Promise.all([
+      tripAmounts ? moneyBackFor(bookings) : Promise.resolve(new Map()),
+      tripAmounts ? uncheckedIncome('bookingId', bookings.map((row) => row.id)) : Promise.resolve(new Map<string, number>()),
+      ticketAmounts ? uncheckedIncome('registrationId', [...registrations, ...guestRegistrations].map((row) => row.id)) : Promise.resolve(new Map<string, number>()),
+    ]);
+    const tripRows = bookings.map(({ totalAmount, amountPaid, currency, refundDue, paymentStatus, ...row }) => {
+      const base = { ...row, status: shown.get(row.id)! };
+      if (!tripAmounts) return base;
+      const back = backs.get(row.id);
+      const money: MoneyLine = {
+        currency,
+        received: amountPaid + (back?.checking ?? 0) + (back?.returned ?? 0),
+        unchecked: tripUnchecked.get(row.id) ?? 0,
+        returned: back?.returned ?? 0,
+        checking: back?.checking ?? 0,
+        owed: back?.owed ?? 0,
+        kept: back?.kept ?? 0,
+        toPay: outstandingOf({ status: row.status, totalAmount, amountPaid, refundDue }),
+      };
+      return { ...base, paymentStatus, totalAmount, money };
+    });
+    const ticketRow = ({ refundDue, amountDue, currentValue, amountPaid, currency, ...row }: TicketRow) => {
+      if (!ticketAmounts) return row;
+      const figures = figuresOf({ ...row, amountDue, currentValue, amountPaid, refundDue });
+      const money: MoneyLine = { currency, received: figures.received, unchecked: ticketUnchecked.get(row.id) ?? 0, returned: figures.returned, checking: figures.checking, owed: figures.owed, kept: figures.retained, toPay: figures.toPay };
+      return { ...row, amountDue, currentValue, money };
+    };
+    const ticketRows = registrations.map(ticketRow);
+    const own = [...(tripAmounts ? tripRows : []), ...(ticketAmounts ? ticketRows : [])].map((row) => (row as { money?: MoneyLine }).money).filter((line): line is MoneyLine => !!line);
+    res.json({
+      user: { ...user, interests: parseList(user.interests) },
+      amounts: { trips: tripAmounts, tickets: ticketAmounts },
+      summary: moneySummary(own),
+      bookings: tripRows,
+      registrations: ticketRows,
+      possiblySame: { registrations: guestRegistrations.map(ticketRow), enquiries: guestEnquiries },
+      activityRequests,
+      enquiries,
+      sessions,
+      reports,
+    });
   }),
 );
+
+const TICKET_SELECT = {
+  id: true, reference: true, status: true, quantity: true, validQuantity: true, amountDue: true, currentValue: true, amountPaid: true, currency: true, createdAt: true,
+  refundDue: { select: { amountDue: true, amountRecorded: true, amountVerified: true, amountRetained: true } },
+  event: { select: { title: true, startsAt: true } },
+} as const;
+type TicketRow = Awaited<ReturnType<typeof prisma.eventRegistration.findMany<{ select: typeof TICKET_SELECT }>>>[number];
 
 peopleRouter.post(
   '/members/:id/status',
