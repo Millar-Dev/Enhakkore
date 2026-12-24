@@ -14,6 +14,7 @@ import {
   PLACE_RESOURCE,
   slugify,
   ageFrom,
+  shortenText,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
@@ -466,7 +467,7 @@ experiencesMember.post(
     }
     if (community.accessType === 'APPROVAL') {
       const admins = await prisma.communityMember.findMany({ where: { communityId: community.id, status: 'ACTIVE', role: { in: ['ADMIN', 'MODERATOR'] } }, select: { userId: true } });
-      await notifyMany(admins.map((row) => row.userId), { type: 'INVITATION', title: `Request to join ${community.name}`, body: input.message?.slice(0, 140) ?? `${req.auth!.name} asked to join.`, link: `/experiences/communities/${community.slug}#manage` });
+      await notifyMany(admins.map((row) => row.userId), { type: 'INVITATION', title: `Request to join ${community.name}`, body: (input.message ? shortenText(input.message, 140) : null) ?? `${req.auth!.name} asked to join.`, link: `/experiences/communities/${community.slug}#manage` });
     }
     res.json({
       joined: false,

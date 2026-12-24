@@ -1,3 +1,4 @@
+import { shortenText, wellFormedText } from '@enhakkore/shared';
 import type { Request } from 'express';
 import { prisma } from '../lib/prisma';
 import { isTeamMember } from '../middleware/auth';
@@ -16,7 +17,7 @@ function scrub(value: unknown, depth = 0): unknown {
     }
     return out;
   }
-  if (typeof value === 'string' && value.length > 4000) return `${value.slice(0, 4000)}…`;
+  if (typeof value === 'string' && value.length > 4000) return `${shortenText(wellFormedText(value), 4000)}…`;
   return value;
 }
 
@@ -80,7 +81,7 @@ export function auditRow(req: Request | null, entry: AuditEntry) {
     action: entry.action,
     entityType: entry.entityType,
     entityId: entry.entityId ?? null,
-    summary: entry.summary.slice(0, 500),
+    summary: shortenText(wellFormedText(entry.summary), 500),
     before: entry.before === undefined ? null : JSON.stringify(scrub(entry.before)),
     after: entry.after === undefined ? null : JSON.stringify(scrub(entry.after)),
     sensitive: entry.sensitive ?? false,

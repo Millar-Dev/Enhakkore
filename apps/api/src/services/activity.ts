@@ -1,3 +1,4 @@
+import { shortenText, wellFormedText } from '@enhakkore/shared';
 import { prisma } from '../lib/prisma';
 
 /**
@@ -7,6 +8,6 @@ import { prisma } from '../lib/prisma';
  */
 export function recordActivity(input: { userId: string; action: string; title: string; link?: string | null; subjectType?: string; subjectId?: string }) {
   return prisma.memberActivity
-    .create({ data: { userId: input.userId, action: input.action, title: input.title.slice(0, 200), link: input.link ?? null, subjectType: input.subjectType ?? null, subjectId: input.subjectId ?? null } })
+    .create({ data: { userId: input.userId, action: input.action, title: shortenText(wellFormedText(input.title), 200), link: input.link ?? null, subjectType: input.subjectType ?? null, subjectId: input.subjectId ?? null } })
     .catch(() => undefined);
 }

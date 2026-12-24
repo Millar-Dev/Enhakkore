@@ -3,7 +3,7 @@ import { usernameProblem } from '../services/usernames';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { recordActivity } from '../services/activity';
-import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, formatMoney, slugify, type Money } from '@enhakkore/shared';
+import { ENQUIRY_TYPES, ENQUIRY_TYPE_LABELS, RESERVATION_TYPES, departureStatus, formatMoney, slugify, type Money, shortenText } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
@@ -196,7 +196,7 @@ communityRouter.post(
     await notifyStaff(enquiry.type === 'PARTNERSHIP' ? 'partnerships.view' : 'enquiries.view', {
       type: 'ENQUIRY_RECEIVED',
       title: `New ${(ENQUIRY_TYPE_LABELS[enquiry.type] ?? 'enquiry').toLowerCase()} · ${enquiry.reference}`,
-      body: [enquiry.subjectTitle, enquiry.startDate?.toISOString().slice(0, 10), enquiry.people ? `${enquiry.people} people` : null].filter(Boolean).join(' · ') || enquiry.message.slice(0, 120),
+      body: [enquiry.subjectTitle, enquiry.startDate?.toISOString().slice(0, 10), enquiry.people ? `${enquiry.people} people` : null].filter(Boolean).join(' · ') || shortenText(enquiry.message, 120),
       link: `/admin/enquiries?ref=${enquiry.reference}`,
     }, { managerId });
     if (enquiry.userId) {
@@ -1155,7 +1155,7 @@ communityRouter.post(
         slug,
         title: input.title,
         body: input.body,
-        excerpt: input.body.slice(0, 220),
+        excerpt: shortenText(input.body, 220),
         authorName: req.auth!.name,
         userId: req.auth!.id,
         coverImage: input.coverImage || null,

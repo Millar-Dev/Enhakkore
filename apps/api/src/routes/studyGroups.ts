@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { COUNTRIES, slugify } from '@enhakkore/shared';
+import { COUNTRIES, slugify, shortenText } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -263,7 +263,7 @@ studyGroupsRouter.post(
 /** Every other active member is notified of an announcement (new, or approved after being held). */
 async function notifyAnnouncement(group: { id: string; name: string; slug: string }, authorId: string, input: { title: string; body: string }) {
   const members = await prisma.communityMember.findMany({ where: { communityId: group.id, status: 'ACTIVE', userId: { not: authorId } }, select: { userId: true } });
-  await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${group.name}: ${input.title}`, body: input.body.slice(0, 160), link: `/experiences/communities/${group.slug}` });
+  await notifyMany(members.map((row) => row.userId), { type: 'COMMUNITY_ANNOUNCEMENT', title: `${group.name}: ${input.title}`, body: shortenText(input.body, 160), link: `/experiences/communities/${group.slug}` });
 }
 
 registerHeldPublisher(

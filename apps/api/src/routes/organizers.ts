@@ -1,3 +1,4 @@
+import { shortenText } from '@enhakkore/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Prisma } from '@prisma/client';
@@ -642,7 +643,7 @@ workspace.post(
         userId,
         type: 'ANNOUNCEMENT',
         title: `Announcement · ${departure.trip.title}`,
-        body: input.body.slice(0, 160),
+        body: shortenText(input.body, 160),
         link: `/trips/groups/${departure.conversation.id}`,
       });
     }

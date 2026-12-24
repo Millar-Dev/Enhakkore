@@ -1,4 +1,4 @@
-import { hasPermission } from '@enhakkore/shared';
+import { hasPermission, shortenText } from '@enhakkore/shared';
 import { PREDICTIONS_COMMUNITY_KEY } from '../services/predictions';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -1017,7 +1017,7 @@ groupChatsRouter.get(
         return {
           ...toMessage(message, info.organiserUserId),
           author: vis.shows(message.author) ? { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId } : { ...ANONYMOUS_AUTHOR, isOrganizer: false },
-          replyTo: reply ? { id: reply.id, body: reply.body.slice(0, 140), author: !vis.shows(reply.author) ? ANONYMOUS_AUTHOR.name : authorName(reply.author) } : null,
+          replyTo: reply ? { id: reply.id, body: shortenText(reply.body, 140), author: !vis.shows(reply.author) ? ANONYMOUS_AUTHOR.name : authorName(reply.author) } : null,
           reactions: [...reactions.values()],
         };
       }),
@@ -1101,7 +1101,7 @@ groupChatsRouter.post(
     const dto = {
       ...toMessage(message, info.organiserUserId), clientId: message.clientId,
       author: { ...author(message.author), isOrganizer: message.author.id === info.organiserUserId },
-      replyTo: replyRow ? { id: replyRow.id, body: replyRow.body.slice(0, 140), author: authorName(replyRow.author) } : null,
+      replyTo: replyRow ? { id: replyRow.id, body: shortenText(replyRow.body, 140), author: authorName(replyRow.author) } : null,
       reactions: [],
     };
     // Live copies: a viewer who may not see the author by name gets the label that links to nobody, and a
@@ -1137,17 +1137,17 @@ groupChatsRouter.post(
       }
       for (const [userId, title] of direct) {
         if (!recipients.includes(userId)) continue;
-        await notify({ userId, type: 'CHAT_MESSAGE', title, body: input.body.slice(0, 120), link, entityId: conversation.id, dedupeKey: `chat-direct:${message.id}:${userId}`, push: { title, icon: dto.author.avatarUrl ?? null } });
+        await notify({ userId, type: 'CHAT_MESSAGE', title, body: shortenText(input.body, 120), link, entityId: conversation.id, dedupeKey: `chat-direct:${message.id}:${userId}`, push: { title, icon: dto.author.avatarUrl ?? null } });
       }
       for (const userId of direct.keys()) { const i = recipients.indexOf(userId); if (i >= 0) recipients.splice(i, 1); }
     }
     if (input.kind === 'ANNOUNCEMENT') {
-      await notifyMany(recipients, { type: 'ANNOUNCEMENT', title: `Announcement · ${info.title}`, body: input.body.slice(0, 160), link });
+      await notifyMany(recipients, { type: 'ANNOUNCEMENT', title: `Announcement · ${info.title}`, body: shortenText(input.body, 160), link });
     } else {
       const already = new Set((await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((r) => r.userId));
       const due = recipients.filter((id) => !already.has(id));
-      await notifyMany(due.filter((id) => nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
-      await notifyMany(due.filter((id) => !nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${ANONYMOUS_AUTHOR.name}: ${input.body.slice(0, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: null } });
+      await notifyMany(due.filter((id) => nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${dto.author.name}: ${shortenText(input.body, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: dto.author.avatarUrl ?? null } });
+      await notifyMany(due.filter((id) => !nameShownTo.has(id)), { type: 'CHAT_MESSAGE', title: `New messages · ${info.title}`, body: `${ANONYMOUS_AUTHOR.name}: ${shortenText(input.body, 120)}`, link, entityId: conversation.id, push: { title: info.title, icon: null } });
     }
     })().catch((error) => console.error('[group chat] notify failed', error));
   }),
@@ -1172,7 +1172,7 @@ groupChatsRouter.post(
     const input = z.object({ reason: z.string().trim().min(3, 'Say briefly what is wrong.').max(200), details: z.string().max(2000).optional() }).parse(req.body);
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
-    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${info.title}: “${message.body.slice(0, 300)}”${input.details ? `\n${input.details}` : ''}` } });
+    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${info.title}: “${shortenText(message.body, 300)}”${input.details ? `\n${input.details}` : ''}` } });
     res.status(201).json({ reported: true });
   }),
 );

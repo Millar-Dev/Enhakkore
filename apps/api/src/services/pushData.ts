@@ -1,3 +1,4 @@
+import { shortenText, wellFormedText } from '@enhakkore/shared';
 /**
  * Structured routing data (A4), sent next to `link`. The phone app opens the
  * right screen from `type` and `id` instead of parsing the link; older apps and
@@ -26,7 +27,7 @@ export function pushDataFields(payload: Pick<PushPayload, 'link' | 'tag' | 'data
   const fields: Record<string, string> = { link: payload.link ?? '/account/notifications' };
   if (payload.tag) fields.tag = payload.tag;
   for (const [key, value] of Object.entries(payload.data ?? {})) {
-    if (typeof value === 'string' && value) fields[key] = value.slice(0, 200);
+    if (typeof value === 'string' && value) fields[key] = shortenText(wellFormedText(value), 200);
   }
   return fields;
 }

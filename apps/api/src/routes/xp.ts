@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { Prisma } from '@prisma/client';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
-import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, isEntertainmentKey, slugify } from '@enhakkore/shared';
+import { CATEGORY_TOPICS, EXPERIENCE_CATEGORIES, EXPERIENCE_CATEGORY_KEYS, ONBOARDING_INTERESTS, TZ_COURSE_SECTORS, TZ_INSTITUTIONS, ageFrom, isEntertainmentKey, slugify, shortenText } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
@@ -1188,7 +1188,7 @@ xpMember.post(
     const g = await hostOrStaff(req.params.slug, req.auth!);
     const u = await prisma.gatheringUpdate.create({ data: { gatheringId: g.id, authorId: req.auth!.id, body } });
     const guests = await prisma.gatheringRsvp.findMany({ where: { gatheringId: g.id, notify: true, status: { in: ['GOING', 'MAYBE'] }, userId: { not: g.hostId } }, select: { userId: true } });
-    await notifyMany(guests.map((x) => x.userId), { type: 'EVENT_CHANGE', title: `Update: ${g.title}`, body: body.slice(0, 140), link: `/experiences/nightlife/${g.slug}` });
+    await notifyMany(guests.map((x) => x.userId), { type: 'EVENT_CHANGE', title: `Update: ${g.title}`, body: shortenText(body, 140), link: `/experiences/nightlife/${g.slug}` });
     res.status(201).json({ id: u.id });
   }),
 );
@@ -1244,7 +1244,7 @@ xpAdmin.post(
           : await prisma.category.findFirst({ where: { experienceSection: s.section, name: textContains(s.interest) } });
       let slug = slugify(name) || `community-${shortCode(4).toLowerCase()}`;
       if (await prisma.community.findUnique({ where: { slug } })) slug = `${slug}-${shortCode(4).toLowerCase()}`;
-      const c = await prisma.community.create({ data: { slug, name, summary: s.reason.slice(0, 300), kind: 'COMMUNITY', official: true, categoryId: category?.id ?? null, countryId: s.countryId, scope: s.countryId ? 'COUNTRY' : 'GLOBAL', status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: false, accessType: 'FREE', createdById: owner, members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } } } });
+      const c = await prisma.community.create({ data: { slug, name, summary: shortenText(s.reason, 300), kind: 'COMMUNITY', official: true, categoryId: category?.id ?? null, countryId: s.countryId, scope: s.countryId ? 'COUNTRY' : 'GLOBAL', status: 'PUBLISHED', publishedAt: new Date(), chatEnabled: false, accessType: 'FREE', createdById: owner, members: { create: { userId: owner, role: 'OWNER', status: 'ACTIVE' } } } });
       communityId = c.id;
       await notify({ userId: s.userId, type: 'ANNOUNCEMENT', title: `Your suggestion is live: ${c.name}`, body: 'Join it and start a group.', link: `/experiences/communities/${c.slug}` });
     } else {
@@ -1569,7 +1569,7 @@ xpPublic.get(
       items: (await activitiesForPublic(rows.slice(0, pageSize))).map((a) => ({
         id: a.id, slug: a.slug, title: a.title, href: `/activities/${a.slug}`, image: a.coverImage, startsAt: a.startsAt, endsAt: a.endsAt,
         where: a.meetingPoint ? `${a.meetingPoint}${a.city ? `, ${a.city.name}` : ''}` : placeOf(a), category: a.category?.name ?? null,
-        summary: (a.summary ?? a.description).replace(/\s+/g, ' ').slice(0, 120), joined: a._count.participants, capacity: a.capacity,
+        summary: shortenText((a.summary ?? a.description).replace(/\s+/g, ' '), 120), joined: a._count.participants, capacity: a.capacity,
         host: a.community?.name ?? listedHostName(a.organiserUserId, a.organiserName), status: a.status, featured: a.featured,
       })),
     });

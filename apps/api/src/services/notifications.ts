@@ -1,4 +1,4 @@
-import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, rightsOfRoles, type NotificationType } from '@enhakkore/shared';
+import { OPTIONAL_NOTIFICATIONS, effectiveNotificationsOff, hasPermission, notificationCategory, rightsOfRoles, wellFormedText, type NotificationType } from '@enhakkore/shared';
 import { sendPush } from './push';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
@@ -83,7 +83,9 @@ async function fanOut(recipient: { id: string; prefs: Prefs }, input: Omit<Notif
   } else input.onPush?.(0);
 }
 
-export async function notify(input: NotifyInput) {
+export async function notify(raw: NotifyInput) {
+  // D-3: text cut elsewhere can carry half an emoji; the database refuses it and the notice would be lost.
+  const input = { ...raw, title: wellFormedText(raw.title), body: wellFormedText(raw.body) };
   const [recipient] = await recipientsFor([input.userId], input.type);
   if (!recipient) return null;
   try {
@@ -107,7 +109,8 @@ export async function notify(input: NotifyInput) {
   }
 }
 
-export async function notifyMany(userIds: string[], input: Omit<NotifyInput, 'userId'>) {
+export async function notifyMany(userIds: string[], raw: Omit<NotifyInput, 'userId'>) {
+  const input = { ...raw, title: wellFormedText(raw.title), body: wellFormedText(raw.body) };
   const unique = [...new Set(userIds)];
   if (unique.length === 0) return;
   const recipients = await recipientsFor(unique, input.type);

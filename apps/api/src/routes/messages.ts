@@ -10,7 +10,7 @@ import { broadcastMessage } from '../realtime/socket';
 import { notify } from '../services/notifications';
 import { areFriends, blockedEither, mutualFollow } from '../services/social';
 import { MESSAGE_REFUSED, ageGroup, assertNoAgeCooldown, canPrivatelyInteract, inAgeCategoryCooldown, mayPrivatelyInteract, memberUnavailable } from '../services/ageSafety';
-import { isMinorGroup } from '@enhakkore/shared';
+import { isMinorGroup, shortenText } from '@enhakkore/shared';
 
 /**
  * My Messages — permanent one-to-one conversations.
@@ -96,7 +96,7 @@ function view(message: MessageRow, viewerId: string, replies: Map<string, Messag
     createdAt: message.createdAt,
     removed,
     replyTo: reply
-      ? { id: reply.id, authorId: reply.userId, body: reply.deletedAt ? 'Message removed' : (reply.encrypted ? decryptText(reply.body) : reply.body).slice(0, 140), kind: reply.kind }
+      ? { id: reply.id, authorId: reply.userId, body: reply.deletedAt ? 'Message removed' : shortenText(reply.encrypted ? decryptText(reply.body) : reply.body, 140), kind: reply.kind }
       : null,
     reactions: [...reactions.values()],
   };
@@ -205,7 +205,7 @@ messagesRouter.get(
         lastMessage: visibleLast
           ? {
               mine: visibleLast.userId === req.auth!.id,
-              preview: visibleLast.deletedAt ? 'Message removed' : visibleLast.kind === 'TEXT' ? (visibleLast.encrypted ? decryptText(visibleLast.body) : visibleLast.body).slice(0, 100) : `[${visibleLast.kind.toLowerCase()}]`,
+              preview: visibleLast.deletedAt ? 'Message removed' : visibleLast.kind === 'TEXT' ? shortenText(visibleLast.encrypted ? decryptText(visibleLast.body) : visibleLast.body, 100) : `[${visibleLast.kind.toLowerCase()}]`,
               createdAt: visibleLast.createdAt,
             }
           : null,
@@ -279,7 +279,7 @@ messagesRouter.get(
       });
       for (const message of messages) {
         const text = message.encrypted ? decryptText(message.body) : message.body;
-        if (text.toLowerCase().includes(q)) results.push({ conversationId: membership.conversationId, messageId: message.id, preview: text.slice(0, 140), createdAt: message.createdAt });
+        if (text.toLowerCase().includes(q)) results.push({ conversationId: membership.conversationId, messageId: message.id, preview: shortenText(text, 140), createdAt: message.createdAt });
         if (results.length >= 50) break;
       }
     }
@@ -424,7 +424,7 @@ messagesRouter.post(
         userId: other.userId,
         type: pending ? 'MESSAGE_REQUEST' : 'DIRECT_MESSAGE',
         title: pending ? 'New message request' : `Message from ${req.auth!.name}`,
-        body: pending ? `${req.auth!.name} would like to message you.` : input.kind === 'TEXT' ? input.body.slice(0, 120) : `Sent ${input.kind.toLowerCase()}`,
+        body: pending ? `${req.auth!.name} would like to message you.` : input.kind === 'TEXT' ? shortenText(input.body, 120) : `Sent ${input.kind.toLowerCase()}`,
         link: pending ? '/account/messages?box=requests' : `/account/messages/${conversation.id}`,
         dedupeKey: `dm:${conversation.id}:${other.lastReadAt?.getTime() ?? 0}`,
         push: { title: sender?.username ? `${req.auth!.name} (@${sender.username})` : req.auth!.name, icon: sender?.avatarUrl ?? null },

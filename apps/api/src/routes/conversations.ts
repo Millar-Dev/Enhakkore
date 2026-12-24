@@ -1,4 +1,4 @@
-import { hasPermission } from '@enhakkore/shared';
+import { hasPermission, shortenText } from '@enhakkore/shared';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
@@ -457,7 +457,7 @@ conversationsRouter.post(
       await notifyMany(recipients, {
         type: 'ANNOUNCEMENT',
         title: `Announcement · ${conversation.title}`,
-        body: input.body.slice(0, 160),
+        body: shortenText(input.body, 160),
         link: `/account/groups/${conversation.id}`,
       });
     } else {
@@ -471,7 +471,7 @@ conversationsRouter.post(
       );
       await notifyMany(
         recipients.filter((userId) => !alreadyNotified.has(userId)),
-        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: input.body.slice(0, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
+        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: shortenText(input.body, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
       );
     }
     })().catch((error) => console.error('[trip group] notify failed', error));
@@ -526,7 +526,7 @@ conversationsRouter.post(
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
     await prisma.report.create({
-      data: { reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${conversation.title}: “${message.body.slice(0, 300)}”${input.details ? `\n${input.details}` : ''}` },
+      data: { reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: `${conversation.title}: “${shortenText(message.body, 300)}”${input.details ? `\n${input.details}` : ''}` },
     });
     res.status(201).json({ reported: true });
   }),

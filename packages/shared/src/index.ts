@@ -20,3 +20,4 @@ export * from './stepUp';
 export * from './contentModeration';
 export * from './themes';
 export * from './refunds';
+export * from './text';

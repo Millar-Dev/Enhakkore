@@ -13,6 +13,7 @@ import {
   missingDetails,
   otherOption,
   slugify,
+  shortenText,
 } from '@enhakkore/shared';
 import { env } from '../env';
 import { ApiError, route } from '../lib/http';
@@ -181,7 +182,7 @@ hostBuilderRouter.post(
     if (data.length > MAX_DRAFT_BYTES) throw ApiError.unprocessable('This draft is too large. Shorten the description or lists.');
     const count = await prisma.hostDraft.count({ where: { userId: req.auth!.id, publishedId: null } });
     if (count >= MAX_DRAFTS) throw ApiError.conflict(`You can keep up to ${MAX_DRAFTS} drafts. Delete one to start another.`);
-    const row = await prisma.hostDraft.create({ data: { userId: req.auth!.id, optionKey: input.optionKey, destination: input.destination, title: input.title.slice(0, 200), data } });
+    const row = await prisma.hostDraft.create({ data: { userId: req.auth!.id, optionKey: input.optionKey, destination: input.destination, title: shortenText(input.title, 200), data } });
     res.status(201).json(draftOut(row));
   }),
 );
@@ -197,7 +198,7 @@ hostBuilderRouter.put(
     const found = await prisma.hostDraft.findFirst({ where: { id: req.params.id, userId: req.auth!.id } });
     if (!found) throw ApiError.notFound('That draft was not found.');
     if (found.publishedId) throw ApiError.conflict('This draft has already been published. Edit the listing instead.');
-    const row = await prisma.hostDraft.update({ where: { id: found.id }, data: { optionKey: input.optionKey, destination: input.destination, title: input.title.slice(0, 200), data } });
+    const row = await prisma.hostDraft.update({ where: { id: found.id }, data: { optionKey: input.optionKey, destination: input.destination, title: shortenText(input.title, 200), data } });
     res.json(draftOut(row));
   }),
 );
@@ -596,7 +597,7 @@ async function createTrip(input: ListingInput, c: { base: HostOption; details: R
       cityId: input.location.cityId || null,
       title: input.title,
       slug: uniqueSlug(input.title),
-      summary: (input.summary || input.description).slice(0, 300),
+      summary: shortenText(input.summary || input.description, 300),
       description: input.description,
       type: c.base.tripType ?? 'GROUP',
       style: t.style,
@@ -628,8 +629,8 @@ function levelFrom(details: Record<string, unknown>): string {
 }
 
 function listText(value: unknown): string | null {
-  if (Array.isArray(value)) return value.join(', ').slice(0, 1000) || null;
-  return typeof value === 'string' && value ? value.slice(0, 1000) : null;
+  if (Array.isArray(value)) return shortenText(value.join(', '), 1000) || null;
+  return typeof value === 'string' && value ? shortenText(value, 1000) : null;
 }
 
 function minAgeFrom(text?: string): number | undefined {
