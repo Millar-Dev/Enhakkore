@@ -14,7 +14,7 @@ import { DetectedWords, HighlightsPaused, MarkedField } from '@/components/admin
 
 type Tab = 'all' | 'listings' | 'reports' | 'applications' | 'campaigns' | 'placeReviews' | 'history';
 interface Listing { kind: 'ACTIVITY' | 'EVENT' | 'TRIP'; id: string; title: string; image: string | null; url: string; adminUrl: string; startsAt: string | null; waitingSince: string; host: { name: string; username: string | null } | null; where: string | null; paid: boolean | null; capacity: number | null; visibility: string | null }
-interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; target: { title: string; status: string | null; url: string; actionable: boolean } | null }
+interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; missing?: boolean; target: { title: string; status: string | null; url: string; adminUrl?: string; actionable: boolean; canHide?: boolean; canRestore?: boolean; canSuspend?: boolean } | null }
 interface Queue {
   listings: Listing[];
   reports: Report[];
@@ -67,6 +67,25 @@ export default function ReviewQueuePage() {
     const note = await askText(listingAction ? `Why ${listingAction === 'suspend' ? 'suspend' : 'remove'} it? Kept in the history and shown to the host.` : status === 'DISMISSED' ? 'Why dismiss it? (kept in the history)' : 'What was done? (kept in the history)');
     if (!note?.trim()) return;
     await act(r.id, () => api.post(`/cc/moderation/reports/${r.id}`, { status, note, listingAction }), listingAction ? `Report closed and listing ${listingAction === 'suspend' ? 'suspended' : 'removed'}.` : 'Report closed.');
+  };
+
+  /** A-10: hide or put back the reported place, story or community. Kept in the moderation history. */
+  const content = async (r: Report, action: 'hide' | 'restore') => {
+    const note = await askText(action === 'hide' ? `Why hide “${r.target?.title}”? It stays saved and can be put back. Kept in the history.` : `Why put “${r.target?.title}” back? Kept in the history.`);
+    if (!note?.trim()) return;
+    try {
+      await api.post(`/cc/moderation/reports/${r.id}/content`, { action, note });
+      toast.show(action === 'hide' ? 'Hidden. The report stays open until you close it.' : 'Put back as it was.');
+      void queue.reload();
+    } catch (e) { toast.show(fail(e), 'bad'); }
+  };
+
+  /** A-8: suspend the member a report is about. Never staff; a written reason; one person's action applies. */
+  const suspendMember = async (r: Report) => {
+    if (!(await askConfirm(`Suspend ${r.target?.title}? They are signed out everywhere and cannot sign in until the suspension is lifted.`))) return;
+    const note = await askText('Why suspend them? At least a sentence. Kept in the audit log; the reporter is told the report was reviewed.');
+    if (!note?.trim()) return;
+    await act(r.id, () => api.post(`/cc/moderation/reports/${r.id}`, { status: 'RESOLVED', note, memberAction: 'suspend' }), 'Report closed and the member suspended.');
   };
 
   const show = (k: Tab) => tab === 'all' || tab === k;
@@ -133,11 +152,14 @@ export default function ReviewQueuePage() {
             <p className="text-[0.7rem] font-bold uppercase tracking-wide text-[#b42318]">🚩 Report · {r.targetType.toLowerCase().replace(/_/g, ' ')} · {ago(r.createdAt)}</p>
             <h3 className={`mt-0.5 text-[1rem] font-bold ${INK}`}>{r.reason}</h3>
             {r.details && <p className="mt-1 text-[0.85rem] text-[#5d6474]">{r.details}</p>}
-            <p className="mt-1 text-[0.78rem] text-[#5d6474]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#8a6630]">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''} · </> : null}reported by {r.reporter?.name ?? 'a member'}</p>
+            <p className="mt-1 text-[0.78rem] text-[#5d6474]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#8a6630]" data-testid="queue-target">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''}{r.target.adminUrl ? <> · <Link href={r.target.adminUrl} className="font-semibold text-[#8a6630]">edit</Link></> : null} · </> : r.missing ? <span className="font-semibold">The reported item no longer exists · </span> : null}{r.reporter ? `reported by ${r.reporter.name}` : 'reported by a member'}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => closeReport(r, 'RESOLVED')} className="h-10 rounded-full bg-[#111521] px-4 text-[0.85rem] font-semibold text-white" data-testid="queue-resolve">Resolved</button>
               {r.target?.actionable && r.target.status !== 'SUSPENDED' && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'suspend')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#6b4f24] ring-1 ring-[#d4b07a]" data-testid="queue-suspend">Suspend listing</button>}
               {r.target?.actionable && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'remove')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fdf0ee]">Remove listing</button>}
+              {r.target?.canHide && <button type="button" onClick={() => content(r, 'hide')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#6b4f24] ring-1 ring-[#d4b07a]" data-testid="queue-hide">Hide</button>}
+              {r.target?.canRestore && <button type="button" onClick={() => content(r, 'restore')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#232838] ring-1 ring-[#d8d0c2]" data-testid="queue-restore">Put back</button>}
+              {r.target?.canSuspend && <button type="button" onClick={() => suspendMember(r)} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#b42318] ring-1 ring-[#fdf0ee]" data-testid="queue-suspend-member">Suspend member</button>}
               <button type="button" onClick={() => closeReport(r, 'DISMISSED')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#5d6474] ring-1 ring-[#e9e4da]" data-testid="queue-dismiss">Dismiss</button>
             </div>
           </article>
