@@ -13,6 +13,7 @@ import { startAutoImport } from './services/placesAutoImport';
 import { logSportsStatus } from './services/liveSports';
 import { logDatabaseRoundTrip } from './services/timing';
 import { startMatchReminders } from './services/matchReminders';
+import { startReportReminders } from './services/reportReminders';
 import { startLiveFeed } from './services/liveFeed';
 import { startTopClubs } from './services/worldClubs';
 
@@ -28,6 +29,8 @@ if (env.nodeEnv !== 'test') {
   // Enhakkore Nearby: positions expire within minutes; this deletes them.
   startNearbyCleanup();
   startMatchReminders();
+  // Repair 3: once a day at 09:00 East Africa time, when reports have waited more than a day.
+  startReportReminders();
   // Held posts of deleted accounts: content removed 90 days after the deletion.
   startHeldPostRetention();
   startLiveFeed();

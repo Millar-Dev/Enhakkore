@@ -9,6 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { alertNewReport } from '../services/reports';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { retryOnConflict } from '../lib/txConflict';
@@ -980,7 +981,8 @@ communityRouter.post(
         details: z.string().trim().max(2000).optional(),
       })
       .parse(req.body);
-    await prisma.report.create({ data: { ...input, reporterId: req.auth!.id } });
+    const report = await prisma.report.create({ data: { ...input, reporterId: req.auth!.id } });
+    void alertNewReport(report, { subjectUserId: input.targetType === 'USER' ? input.targetId : null });
     res.status(201).json({ ok: true, message: 'Thank you. The community team will look into it.' });
   }),
 );

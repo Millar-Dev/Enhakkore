@@ -7,6 +7,7 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { alertNewReport } from '../services/reports';
 import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
 import { recordActivity } from '../services/activity';
@@ -1201,8 +1202,10 @@ xpMember.post(
     const input = z.object({ about: z.enum(['LISTING', 'HOST']), reason: z.string().trim().min(3).max(120), details: z.string().trim().max(2000).optional() }).parse(req.body);
     const g = await prisma.gathering.findUnique({ where: { slug: req.params.slug } });
     if (!g) throw ApiError.notFound();
-    await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: input.about === 'HOST' ? 'USER' : 'GATHERING', targetId: input.about === 'HOST' ? g.hostId : g.id, reason: input.reason, details: `${input.details ?? ''}${input.about === 'HOST' ? `\n(Host of “${g.title}”, /experiences/nightlife/${g.slug})` : ''}`.trim() } });
-    await notifyStaff('experiences.view', { type: 'ANNOUNCEMENT', title: `Report: ${g.title}`, body: input.reason, link: '/admin/experiences?tab=nightlife' });
+    const report = await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: input.about === 'HOST' ? 'USER' : 'GATHERING', targetId: input.about === 'HOST' ? g.hostId : g.id, reason: input.reason, details: `${input.details ?? ''}${input.about === 'HOST' ? `\n(Host of “${g.title}”, /experiences/nightlife/${g.slug})` : ''}`.trim() } });
+    // A-2: the same people as before hear (experiences.view), now as a safety alert that can be marked urgent;
+    // a report about the host is also a report about a member, so the moderators hear too. One alert each.
+    void alertNewReport(report, { subjectUserId: g.hostId, permissions: input.about === 'HOST' ? ['experiences.view', 'reviews.view'] : ['experiences.view'], link: '/admin/experiences?tab=nightlife' });
     res.status(201).json({ ok: true });
   }),
 );
