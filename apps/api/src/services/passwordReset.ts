@@ -5,6 +5,8 @@ import { prisma } from '../lib/prisma';
 import { sendEmail } from './email';
 import { passwordChangedEmail, passwordResetEmail } from './email/templates';
 import { consumeTotp, decryptSecret } from '../lib/totp';
+import { ApiError } from '../lib/http';
+import { DELETION_IS_FINAL, isDeletedAccount } from './deletedAccounts';
 
 /**
  * Password reset.
@@ -49,7 +51,7 @@ function hashToken(token: string): string {
  */
 export async function issuePasswordReset(email: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.status !== 'ACTIVE') return;
+  if (!user || user.status !== 'ACTIVE' || isDeletedAccount(user)) return;
 
   const recent = await prisma.passwordResetToken.findFirst({
     where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESEND_COOLDOWN_MS) } },
@@ -154,8 +156,8 @@ export async function completePasswordResetWithCode(
   newPassword: string,
   totpCode?: string,
 ): Promise<{ ok: true; userId: string } | { ok: false; reason: 'invalid' | 'expired' | 'locked' | SecondFactorFailure }> {
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, status: true, totpEnabled: true, totpSecret: true } });
-  if (!user || user.status !== 'ACTIVE') return { ok: false, reason: 'invalid' };
+  const user = await prisma.user.findUnique({ where: { email }, select: { id: true, email: true, status: true, totpEnabled: true, totpSecret: true } });
+  if (!user || user.status !== 'ACTIVE' || isDeletedAccount(user)) return { ok: false, reason: 'invalid' };
   const record = await prisma.passwordResetToken.findFirst({ where: { userId: user.id, usedAt: null, codeHash: { not: null } }, orderBy: { createdAt: 'desc' } });
   if (!record) {
     // Keep saying "too many tries" for a code that was locked, until a new one is requested.
@@ -187,10 +189,11 @@ async function lookup(token: string): Promise<Lookup> {
 
   const record = await prisma.passwordResetToken.findUnique({
     where: { tokenHash: hashToken(token) },
-    include: { user: { select: { id: true, status: true, totpEnabled: true, totpSecret: true } } },
+    include: { user: { select: { id: true, email: true, status: true, totpEnabled: true, totpSecret: true } } },
   });
 
-  if (!record || record.user.status !== 'ACTIVE') return { ok: false, reason: 'invalid' };
+  // A deleted account never takes a new password, whatever its status says (B1).
+  if (!record || record.user.status !== 'ACTIVE' || isDeletedAccount(record.user)) return { ok: false, reason: 'invalid' };
   if (record.usedAt) return { ok: false, reason: 'used' };
   if (record.expiresAt.getTime() < Date.now()) return { ok: false, reason: 'expired' };
   if (record.attempts >= MAX_CODE_ATTEMPTS) return { ok: false, reason: 'used' };
@@ -284,6 +287,8 @@ export async function recordPasswordChange(userId: string, newPassword: string) 
  * no email provider is connected). Earlier unused links stop working.
  */
 export async function createPasswordLink(userId: string, hours: number): Promise<{ link: string; expiresAt: Date }> {
+  const holder = await prisma.user.findUnique({ where: { id: userId }, select: { status: true, email: true } });
+  if (!holder || isDeletedAccount(holder)) throw ApiError.unprocessable(DELETION_IS_FINAL);
   const token = crypto.randomBytes(32).toString('base64url');
   const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
   await prisma.$transaction([

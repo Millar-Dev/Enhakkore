@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AdminShell } from '@/components/admin/AdminShell';
 import { ago, fail, useCached, useToast } from '@/components/admin/kit';
 import { INK } from '@/components/ui/canvas';
@@ -16,6 +16,11 @@ interface Item {
   member: { id: string; name: string; username: string | null; email: string; status: string; memberSince: string };
 }
 interface Queue { pending: number; canDecide: boolean; items: Item[] }
+interface Space {
+  type: string; id: string; kind: string; name: string; category: Group; paused: boolean; reviewedAt: string | null; hostGoneAt: string | null;
+  counts: { under16: number; sixteenPlus: number; unknown: number }; hiddenMessages: number; hiddenShown: boolean;
+}
+interface Spaces { items: Space[]; waiting: number; canDecide: boolean }
 
 const GROUP: Record<Group, string> = { UNDER16: 'Under 16', SIXTEEN_PLUS: '16 and over', UNKNOWN: 'Unknown' };
 const TABS: { key: Status; label: string }[] = [{ key: 'PENDING', label: 'Waiting' }, { key: 'APPROVED', label: 'Approved' }, { key: 'REJECTED', label: 'Rejected' }];
@@ -28,8 +33,10 @@ const pretty = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-
  * decide their own request. Every decision is audited (without the dates).
  */
 export default function AgeReviewsPage() {
-  const [tab, setTab] = useState<Status>('PENDING');
-  const queue = useCached<Queue>(`/cc/age-reviews?status=${tab}`);
+  const [tab, setTab] = useState<Status | 'SPACES'>('PENDING');
+  // The team alert about a space without a host links here with ?tab=spaces.
+  useEffect(() => { if (new URLSearchParams(window.location.search).get('tab') === 'spaces') setTab('SPACES'); }, []);
+  const queue = useCached<Queue>(`/cc/age-reviews?status=${tab === 'SPACES' ? 'PENDING' : tab}`);
   const toast = useToast('age-toast');
   const [gone, setGone] = useState<Set<string>>(new Set());
 
@@ -67,17 +74,20 @@ export default function AgeReviewsPage() {
           <p className="mt-1 text-[0.85rem] text-white/70">Members cannot change a saved date of birth themselves. Check each request; be most careful with anyone moving into the under-16 group.</p>
         </section>
 
-        <nav className="flex gap-2" aria-label="Filter">
+        <nav className="flex flex-wrap gap-2" aria-label="Filter">
           {TABS.map((t) => (
             <button key={t.key} type="button" onClick={() => setTab(t.key)} className={`h-10 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === t.key ? 'bg-[#111521] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da]'}`}>{t.label}</button>
           ))}
+          <button type="button" onClick={() => setTab('SPACES')} className={`h-10 rounded-full px-4 text-[0.85rem] font-semibold transition ${tab === 'SPACES' ? 'bg-[#111521] text-white' : 'bg-white text-[#232838] ring-1 ring-[#e9e4da]'}`} data-testid="tab-spaces">Spaces without a host</button>
         </nav>
 
-        {queue.error && !queue.data && <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{queue.error}</p>}
-        {!queue.data && !queue.error && <div className="grid gap-3">{[0, 1].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>}
-        {queue.data && !items.length && <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">Nothing here right now.</p>}
+        {tab === 'SPACES' && <SpacesWithoutHost onToast={toast.show} />}
 
-        {items.map((it, i) => (
+        {tab !== 'SPACES' && queue.error && !queue.data && <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{queue.error}</p>}
+        {tab !== 'SPACES' && !queue.data && !queue.error && <div className="grid gap-3">{[0, 1].map((i) => <div key={i} className="h-32 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>}
+        {tab !== 'SPACES' && queue.data && !items.length && <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">Nothing here right now.</p>}
+
+        {tab !== 'SPACES' && items.map((it, i) => (
           <article key={it.id} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" style={{ animation: `vaRise .3s ease-out ${Math.min(i, 8) * 30}ms both` }} data-testid="age-review">
             <p className="flex flex-wrap items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[#5d6474]">
               <span>🎂 {ago(it.createdAt)}</span>
@@ -106,5 +116,59 @@ export default function AgeReviewsPage() {
       </div>
       {toast.node}
     </AdminShell>
+  );
+}
+
+/**
+ * Member-run spaces whose host deleted their account. An under-16 one takes no new members until it is
+ * reviewed here; reviewing keeps it as an under-16 space and lets joining resume. Messages that people
+ * of the other age group posted while it had no host stay hidden from the children unless shown here.
+ * To make a space official or close it, use the community or gaming tools. Counts only, no names.
+ */
+function SpacesWithoutHost({ onToast }: { onToast: (text: string, tone?: 'bad') => void }) {
+  const spaces = useCached<Spaces>('/cc/age-reviews/spaces');
+  const [busy, setBusy] = useState<string | null>(null);
+  const review = async (it: Space, show: boolean) => {
+    const text = it.reviewedAt
+      ? (show ? `Show the ${it.hiddenMessages} hidden message${it.hiddenMessages === 1 ? '' : 's'} in “${it.name}” to its members again?` : `Hide those messages in “${it.name}” from the children again?`)
+      : `Keep “${it.name}” as an under-16 ${it.kind}? New under-16 members can join again.${it.hiddenMessages ? (show ? ' The hidden messages are shown again.' : ' The hidden messages stay hidden.') : ''}`;
+    if (!(await askConfirm(text))) return;
+    setBusy(it.id);
+    try {
+      await api.post(`/cc/age-reviews/spaces/${it.type}/${it.id}/review`, { showHiddenMessages: show });
+      onToast(it.reviewedAt ? 'Saved.' : 'Reviewed. Joining resumes for under-16 members.');
+    } catch (e) {
+      onToast(fail(e), 'bad');
+    } finally {
+      setBusy(null);
+      void spaces.reload();
+    }
+  };
+  if (spaces.error && !spaces.data) return <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{spaces.error}</p>;
+  if (!spaces.data) return <div className="grid gap-3">{[0, 1].map((i) => <div key={i} className="h-28 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>;
+  if (!spaces.data.items.length) return <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">No space has lost its host.</p>;
+  return (
+    <div className="grid gap-3" data-testid="spaces-without-host">
+      <p className="text-[0.85rem] text-[#5d6474]">{spaces.data.waiting ? `${spaces.data.waiting} waiting for review. ` : ''}The host of each of these deleted their account. An under-16 space takes no new members until it is reviewed. To make one official or close it, use the community or gaming tools.</p>
+      {spaces.data.items.map((it) => (
+        <article key={`${it.type}:${it.id}`} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" data-testid="space-row">
+          <p className="flex flex-wrap items-center gap-1.5 text-[0.7rem] font-bold uppercase tracking-wide text-[#5d6474]">
+            <span>{it.kind}</span>
+            <span className={`rounded-full px-2 py-0.5 ${it.category === 'UNDER16' ? 'bg-[#fdf0ee] text-[#b42318]' : 'bg-[#f4efe6] text-[#232838]'}`}>{GROUP[it.category]}</span>
+            {it.paused && <span className="rounded-full bg-[#fbf6ec] px-2 py-0.5 text-[#8a6630]">Joining paused</span>}
+            {it.reviewedAt && <span className="rounded-full bg-[#eef6ef] px-2 py-0.5 text-[#256b3a]">Reviewed {ago(it.reviewedAt)}</span>}
+          </p>
+          <h3 className={`mt-1 text-[1rem] font-bold ${INK}`}>{it.name}</h3>
+          <p className="mt-1 text-[0.82rem] text-[#232838]">Members now: {it.counts.under16} under 16 · {it.counts.sixteenPlus} aged 16 or over · {it.counts.unknown} unknown</p>
+          {it.hiddenMessages > 0 && <p className="text-[0.82rem] text-[#232838]">{it.hiddenMessages} message{it.hiddenMessages === 1 ? '' : 's'} from people aged 16 or over, posted while it had no host: {it.hiddenShown ? 'shown' : 'hidden from the children'}.</p>}
+          {spaces.data!.canDecide && it.category === 'UNDER16' && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {!it.reviewedAt && <button type="button" disabled={busy === it.id} onClick={() => review(it, false)} className="h-10 rounded-full bg-[#111521] px-5 text-[0.85rem] font-semibold text-white disabled:opacity-40" data-testid="space-keep">Keep for under 16</button>}
+              {it.hiddenMessages > 0 && (it.reviewedAt || it.paused) && <button type="button" disabled={busy === it.id} onClick={() => review(it, !it.hiddenShown)} className="h-10 rounded-full px-5 text-[0.85rem] font-semibold text-[#232838] ring-1 ring-[#e9e4da] disabled:opacity-40">{it.hiddenShown ? 'Hide those messages' : it.reviewedAt ? 'Show those messages' : 'Keep and show those messages'}</button>}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
   );
 }

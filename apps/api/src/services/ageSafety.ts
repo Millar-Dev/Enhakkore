@@ -2,6 +2,7 @@ import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, type AgeGroup, ageGroup, ageGroupDob
 import type { Prisma } from '@prisma/client';
 import { ApiError } from '../lib/http';
 import { prisma } from '../lib/prisma';
+import { type SpaceRef, spaceCategory } from './spaceAge';
 
 /**
  * Age safety (docs/nearby/AGE_SAFETY_POLICY.md).
@@ -235,13 +236,16 @@ export async function assertCanDirectMessage(a: string, b: string) {
 
 export async function isStaffAccount(userId: string | null | undefined) {
   if (!userId) return false;
-  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, ...TEAM_ROLES } });
-  return !!row && isTeamAccount(row);
+  const row = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true, ...TEAM_ROLES } });
+  // A deleted account is never the team (B3), also when it was deleted before deletion removed the staff type.
+  return !!row && row.status !== 'DELETED' && isTeamAccount(row);
 }
 
 /** A member the team approved as an organiser after checking their identity. */
 export async function isVerifiedOrganiser(userId: string | null | undefined) {
   if (!userId) return false;
+  // A deleted account is no longer an approved host (B3).
+  if ((await prisma.user.count({ where: { id: userId, status: 'DELETED' } })) > 0) return false;
   return (await prisma.organiserApplication.count({ where: { userId, status: 'APPROVED', identityCheckedAt: { not: null } } })) > 0;
 }
 
@@ -259,25 +263,32 @@ export async function activityIsMixedAge(a: { source?: string | null; organiserU
   return (await isStaffAccount(owner)) || (await isVerifiedOrganiser(owner));
 }
 
+/** Shown when joining a space whose host has gone waits for the safety team. Says nothing about ages. */
+export const SPACE_PAUSED = 'This group is not taking new members right now.';
+
 /**
  * Whether `joinerId` may enter a single-category space hosted by `hostId`: same category (by the
  * private-interaction rule), and neither of them inside the pause after a change of category.
  * The joiner is told about their own pause (403 age_cooldown); everything else is `refuse()`.
+ *
+ * When the host deleted their account the space keeps the category recorded at deletion
+ * (services/spaceAge.ts, B2), and joining an under-16 space without a host waits for the safety
+ * team's review (403 space_paused). `space` names the space, for that record.
  */
-export async function assertSpaceAdmits(hostId: string | null | undefined, joinerId: string, refuse: () => Error = memberUnavailable) {
+export async function assertSpaceAdmits(hostId: string | null | undefined, joinerId: string, refuse: () => Error = memberUnavailable, space?: SpaceRef) {
   if (!hostId || hostId === joinerId) return;
-  const rows = await prisma.user.findMany({ where: { id: { in: [hostId, joinerId] } }, select: { id: true, dateOfBirth: true, ageCategoryChangedAt: true } });
-  const host = rows.find((r) => r.id === hostId);
-  const joiner = rows.find((r) => r.id === joinerId);
+  const joiner = await prisma.user.findUnique({ where: { id: joinerId }, select: { dateOfBirth: true, ageCategoryChangedAt: true } });
   assertNoAgeCooldown(joiner?.ageCategoryChangedAt);
-  if (!host || inAgeCategoryCooldown(host.ageCategoryChangedAt)) throw refuse();
-  if (!canPrivatelyInteract(ageGroup(host.dateOfBirth ?? null), ageGroup(joiner?.dateOfBirth ?? null))) throw refuse();
+  const category = await spaceCategory(hostId, space);
+  if (category.hostMissing || inAgeCategoryCooldown(category.hostCooldown)) throw refuse();
+  if (!canPrivatelyInteract(category.group, ageGroup(joiner?.dateOfBirth ?? null))) throw refuse();
+  if (category.paused) throw new ApiError(403, SPACE_PAUSED, 'space_paused');
 }
 
 /** Non-throwing assertSpaceAdmits (for filtering invitations and lists). */
-export async function spaceAdmits(hostId: string | null | undefined, joinerId: string) {
+export async function spaceAdmits(hostId: string | null | undefined, joinerId: string, space?: SpaceRef) {
   try {
-    await assertSpaceAdmits(hostId, joinerId);
+    await assertSpaceAdmits(hostId, joinerId, memberUnavailable, space);
     return true;
   } catch {
     return false;
@@ -311,11 +322,14 @@ export async function rosterFilter(viewerId: string, mixedAge: boolean): Promise
   return (user) => user.id === viewerId || appearsTo(group, user.dateOfBirth ?? null);
 }
 
-/** Same category by the private-interaction rule (no pause check): for keeping a single-category space's existing members apart. */
-export async function sameCategory(hostId: string | null | undefined, userId: string) {
+/**
+ * Same category by the private-interaction rule (no pause check): for keeping a single-category space's
+ * existing members apart. With `space`, a host who deleted their account keeps the recorded category (B2).
+ */
+export async function sameCategory(hostId: string | null | undefined, userId: string, space?: SpaceRef) {
   if (!hostId || hostId === userId) return true;
-  const [a, b] = await groupsOf(hostId, userId);
-  return canPrivatelyInteract(a, b);
+  const [category, user] = await Promise.all([spaceCategory(hostId, space), prisma.user.findUnique({ where: { id: userId }, select: { dateOfBirth: true } })]);
+  return canPrivatelyInteract(category.group, ageGroup(user?.dateOfBirth ?? null));
 }
 
 /**

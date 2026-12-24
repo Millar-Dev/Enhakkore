@@ -28,6 +28,7 @@ import { ANONYMOUS_AUTHOR, communityAuthorShown } from './groupChats';
 import { PREDICTIONS_COMMUNITY_KEY, predictionsChatSettings, predictionsCommunity } from '../services/predictions';
 import { COUNTRIES, DEFAULT_COMMUNITIES } from '@enhakkore/shared';
 import { ageGroup, appearsTo, appearsToWhere, assertSpaceAdmits, communityIsMixedAge, communitySpaceHost, discoverableWhere, discoveryGroupOf, mayPrivatelyInteract, rosterFilter, rosterWhere, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { settleCommunityViewer, spaceRecord, gapHiddenWhere } from '../services/spaceAge';
 import { activeRoleIn, canJoin, ensureParentAccess, isBarred, isRemoved, leaveCommunity, removeMember, saveJoin } from '../services/communityMembership';
 
 /**
@@ -370,6 +371,8 @@ xpPublic.get(
   route(async (req, res) => {
     const row = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, select: { ...COMMUNITY_SELECT, description: true, rules: true, createdById: true } });
     if (!row) throw ApiError.notFound('That community is not listed.');
+    // A member of the other category from an under-16 group loses their place before the page is built (B2).
+    if (req.auth) await settleCommunityViewer(row.id, await communitySpaceHost(row), req.auth.id);
     const parent = row.parentId ? await prisma.community.findUnique({ where: { id: row.parentId }, select: COMMUNITY_SELECT }) : null;
     const groups = row.kind === 'COMMUNITY' ? await prisma.community.findMany({ where: { parentId: row.id, status: { in: ['PUBLISHED', 'RESTRICTED'] } }, select: COMMUNITY_SELECT, orderBy: [{ featured: 'desc' }, { name: 'asc' }], take: 400 }) : [];
     const [announcements, admins, me, activities, club] = await Promise.all([
@@ -597,7 +600,7 @@ xpMember.post(
     // Answered exactly like a username that does not exist, so it never reveals someone's age category.
     if (!actorStaff && !(await mayPrivatelyInteract(req.auth!.id, person.id))) throw ApiError.notFound('No member has that username.');
     // A member-created group or community is single-category (its creator's): nobody from the other category is added, even by the team.
-    if (!(await spaceAdmits(await communitySpaceHost(c), person.id))) throw ApiError.notFound('No member has that username.');
+    if (!(await spaceAdmits(await communitySpaceHost(c), person.id, { type: 'COMMUNITY', id: c.id }))) throw ApiError.notFound('No member has that username.');
     // Only the owner, an admin or the team can take back someone who was removed or declined (not a moderator).
     const canOverride = actorStaff || (me?.status === 'ACTIVE' && ['OWNER', 'ADMIN'].includes(me.role));
     const theirs = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: person.id } } });
@@ -1085,7 +1088,7 @@ xpMember.post(
     // Age safety: a gathering belongs to its host's age category (single-category member space).
     // Nobody from the other category, and nobody inside the pause after a change of category, can
     // answer Going or Maybe; the refusal matches a gathering that is not available.
-    if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'));
+    if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'), { type: 'GATHERING', id: g.id });
     let status: string = input.status;
     const result = await prisma.$transaction(async (tx) => {
       if (input.status === 'GOING') {
@@ -1143,7 +1146,7 @@ xpMember.post(
     const g = await hostOrStaff(req.params.slug, req.auth!);
     const row = await prisma.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.params.userId } } });
     if (!row || !['REQUESTED', 'WAITLIST'].includes(row.status)) throw ApiError.notFound('No request from that member.');
-    if (approve && !(await spaceAdmits(g.hostId, row.userId))) throw ApiError.notFound('No request from that member.');
+    if (approve && !(await spaceAdmits(g.hostId, row.userId, { type: 'GATHERING', id: g.id }))) throw ApiError.notFound('No request from that member.');
     if (approve) await assertMeetsAgeRestriction(g.ageRestriction, row.userId).catch(() => { throw ApiError.conflict(`This member cannot be approved: the experience is for ages ${g.ageRestriction} only.`); });
     if (approve && g.capacity && (await prisma.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } })) >= g.capacity) throw ApiError.conflict('The experience is full.');
     await prisma.gatheringRsvp.update({ where: { id: row.id }, data: { status: approve ? 'GOING' : 'DECLINED' } });
@@ -1582,6 +1585,7 @@ xpMember.get(
   route(async (req, res) => {
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
+    await settleCommunityViewer(c.id, await communitySpaceHost(c), req.auth!.id);
     if (c.accessType === 'PRIVATE') {
       const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
       if (me?.status !== 'ACTIVE' && !(await staffIn(req.auth, c))) throw ApiError.forbidden('Members only.');
@@ -1608,13 +1612,16 @@ xpMember.get(
   route(async (req, res) => {
     const c = await prisma.community.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'RESTRICTED'] } } });
     if (!c) throw ApiError.notFound();
+    await settleCommunityViewer(c.id, await communitySpaceHost(c), req.auth!.id);
     const me = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: req.auth!.id } } });
     if (me?.status !== 'ACTIVE' && !(await staffIn(req.auth, c))) throw ApiError.forbidden('Join the community to see and share its photos.');
     const chatId = me?.status === 'ACTIVE' ? await addToChat({ ...c, chatEnabled: true }, req.auth!.id) : (await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: 'COMMUNITY', subjectId: c.id } } }))?.id ?? null;
     const before = typeof req.query.before === 'string' && !Number.isNaN(Date.parse(req.query.before)) ? new Date(req.query.before) : undefined;
+    // Photos follow the chat: what other-category members posted while an under-16 group had no host stays hidden (B2).
+    const gapHidden = gapHiddenWhere(await spaceRecord({ type: 'COMMUNITY', id: c.id }), await staffIn(req.auth, c));
     const rows = chatId
       ? await prisma.message.findMany({
-          where: { conversationId: chatId, kind: { in: ['IMAGE', 'VIDEO'] }, deletedAt: null, moderatedAt: null, ...(before ? { createdAt: { lt: before } } : {}) },
+          where: { conversationId: chatId, kind: { in: ['IMAGE', 'VIDEO'] }, deletedAt: null, moderatedAt: null, ...(before ? { createdAt: { lt: before } } : {}), ...(gapHidden ? { AND: [gapHidden] } : {}) },
           select: { id: true, kind: true, body: true, attachments: true, createdAt: true, author: { select: { id: true, name: true, username: true, avatarUrl: true, dateOfBirth: true } } },
           orderBy: { createdAt: 'desc' },
           take: 60,

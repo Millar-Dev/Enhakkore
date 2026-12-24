@@ -9,6 +9,7 @@ import { credentialAddressCeiling, credentialLimiter as perAccountCredentialLimi
 import { ApiError, route } from '../lib/http';
 import { uniqueSlug } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { isDeletedAccount } from '../services/deletedAccounts';
 import jwt from 'jsonwebtoken';
 import { REMEMBERED_SESSION_MS, issueSession, requireAuth, requireRecentAuth, sessionLifetimeMs, signReauthToken } from '../middleware/auth';
 import { sendSecurityNotice } from '../services/securityNotices';
@@ -199,6 +200,13 @@ authRouter.post(
     if (user.isDemo && env.isProduction && process.env.ALLOW_DEMO_LOGIN !== 'true') {
       await recordLogin(req, input.email, user.id, false, 'demo_account');
       throw ApiError.forbidden('Demonstration accounts are switched off on the live site.');
+    }
+    // A deleted account never signs in again, even if an older bug set its status back (B1).
+    // Same answer as a wrong password: nothing is revealed about the account.
+    if (isDeletedAccount(user)) {
+      failed();
+      await recordLogin(req, input.email, user.id, false, 'deleted_account');
+      throw ApiError.unauthorized('That email and password do not match.');
     }
     if (user.status === 'SUSPENDED') {
       await recordLogin(req, input.email, user.id, false, 'suspended');

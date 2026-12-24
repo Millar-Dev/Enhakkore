@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import { audit } from '../services/audit';
 import { z } from 'zod';
+import { recordDeletedHost, settleSpacesOfDeletedHost } from '../services/spaceAge';
 import { textContains } from '../lib/search';
 import { assertPushEndpoint, publicVapidKey, sendPush } from '../services/push';
 import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY_LABELS, OPTIONAL_NOTIFICATIONS, PROFILE_FIELDS, VISIBILITY_LEVELS, ageGroup, inAgeCategoryCooldown, isSupportedLanguage } from '@enhakkore/shared';
@@ -716,6 +717,11 @@ meRouter.post(
     ];
     const results = await Promise.allSettled(removals);
     results.forEach((r) => { if (r.status === 'rejected') console.error('[delete-account] cleanup step failed', r.reason); });
+    // The spaces this person hosted keep their age category (only the category is kept, never the
+    // date): written before the date of birth is erased, and the deletion stops if it cannot be (B2).
+    await recordDeletedHost(id, me.dateOfBirth);
+    // A deleted account is never staff (B3, B17): the staff type and every extra role go with it.
+    await prisma.userAdminRole.deleteMany({ where: { userId: id } });
 
     await prisma.user.update({
       where: { id },
@@ -748,9 +754,13 @@ meRouter.post(
         totpSecret: null,
         totpEnabled: false,
         adminRoleId: null,
+        ...(me.role === 'STAFF' || me.role === 'ADMIN' ? { role: 'TRAVELER' } : {}),
       },
     });
     await disconnectUser(id);
+    // An under-16 host's spaces: members of the other category lose their place, joining pauses until
+    // the safety team reviews them, and the team is told (one notice per space, naming no child).
+    await settleSpacesOfDeletedHost(id).catch((error) => console.error('[delete-account] settling hosted spaces failed', error instanceof Error ? error.message : error));
     await audit(req, { action: 'ACCOUNT_DELETED', entityType: 'User', entityId: id, summary: 'A member deleted their own account', actorLabel: 'Deleted member' });
     // Held posts still waiting for review are withdrawn, never published. If this fails, the
     // retention job withdraws them later; their content is removed 90 days after the deletion.

@@ -177,7 +177,7 @@ studyGroupsRouter.post(
     const { group, role, staff } = await managed(req.params.slug, req.auth!, needsAdmin);
     const target = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: group.id, userId: req.params.userId } } });
     if (!target) throw ApiError.notFound('That person is not in this group.');
-    if (input.action === 'approve' && !(await spaceAdmits(await communitySpaceHost(group), target.userId))) throw ApiError.notFound('That person is not in this group.');
+    if (input.action === 'approve' && !(await spaceAdmits(await communitySpaceHost(group), target.userId, { type: 'COMMUNITY', id: group.id }))) throw ApiError.notFound('That person is not in this group.');
     if (target.role === 'OWNER' && !staff) throw ApiError.forbidden('The owner account cannot be changed here.');
     if (target.role === 'ADMIN' && req.params.userId !== req.auth!.id && !staff && role !== 'OWNER') throw ApiError.forbidden('The group admin cannot be changed here. Ask the Enhakkore team.');
     // Moderators act on ordinary members only: never on the owner, the admin or another moderator.

@@ -8,6 +8,7 @@ import { parseList } from '../../lib/json';
 import { registrationsSeenBy } from '../../services/partnerScope';
 import { figuresOf } from '../../services/ticketMoney';
 import { prisma } from '../../lib/prisma';
+import { DELETION_IS_FINAL, isDeletedAccount } from '../../services/deletedAccounts';
 import { textContains } from '../../lib/search';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { auditForReading, auditHiddenFromSearch, maskDeletedSignIns } from '../../services/auditPrivacy';
@@ -147,6 +148,8 @@ peopleRouter.post(
       .parse(req.body);
     if (req.params.id === req.auth!.id) throw ApiError.badRequest('You cannot change your own account status.');
     const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
+    // Deletion is final (B1): a deleted account is never reactivated or suspended.
+    if (isDeletedAccount(target)) throw ApiError.unprocessable(DELETION_IS_FINAL, 'account_deleted');
     if (target.role === 'ADMIN') throw ApiError.forbidden('The owner account cannot be suspended.');
     if (target.role === 'STAFF') {
       assertPermission(req, 'staff.edit');
@@ -155,7 +158,8 @@ peopleRouter.post(
       await assertRecentAuth(req);
     }
     // Re-checked under the account lock: the owner is never changed through this route, even by a racing promotion.
-    const user = await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id }, data: { status, statusReason: reason } }));
+    // `status: not DELETED` in the update itself: an account deleted while this request ran stays deleted.
+    const user = await changeAccountKeepingAnOwner(target.id, 'refuse', (tx) => tx.user.update({ where: { id: target.id, status: { not: 'DELETED' } }, data: { status, statusReason: reason } }));
     if (status === 'SUSPENDED') {
       await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date(), revokedBy: req.auth!.id } });
       await disconnectUser(user.id);
@@ -192,7 +196,8 @@ peopleRouter.get(
   '/roles',
   route(async (req, res) => {
     assertPermission(req, 'staff.view');
-    const roles = await prisma.adminRole.findMany({ include: { _count: { select: { users: true } } }, orderBy: { name: 'asc' } });
+    // Deleted accounts are not counted as holding a role (B17).
+    const roles = await prisma.adminRole.findMany({ include: { _count: { select: { users: { where: { status: { not: 'DELETED' } } } } } }, orderBy: { name: 'asc' } });
     res.json({
       roles: roles.map((role) => ({ ...role, permissions: parseList(role.permissions) })),
       modules: PERMISSION_MODULES,
@@ -268,9 +273,15 @@ peopleRouter.delete(
   requireRecentAuth,
   route(async (req, res) => {
     if (req.query.confirm !== 'yes') throw new ApiError(428, 'Confirm to continue.', 'confirmation_required');
-    const role = await prisma.adminRole.findUniqueOrThrow({ where: { id: req.params.id }, include: { _count: { select: { users: true, members: true } } } });
+    const alive = { status: { not: 'DELETED' } };
+    const role = await prisma.adminRole.findUniqueOrThrow({ where: { id: req.params.id }, include: { _count: { select: { users: { where: alive }, members: { where: { user: alive } } } } } });
     if (role._count.users + role._count.members > 0) throw ApiError.unprocessable('People still have this role. Move them to another role first.');
-    await prisma.adminRole.delete({ where: { id: role.id } });
+    // Only deleted accounts may still carry it (from before deletion removed roles): they lose it with the role.
+    await prisma.$transaction([
+      prisma.userAdminRole.deleteMany({ where: { roleId: role.id } }),
+      prisma.user.updateMany({ where: { adminRoleId: role.id }, data: { adminRoleId: null } }),
+      prisma.adminRole.delete({ where: { id: role.id } }),
+    ]);
     await audit(req, { action: 'permissions', entityType: 'roles', entityId: role.id, summary: `Deleted role “${role.name}”`, sensitive: true });
     res.json({ ok: true });
   }),
@@ -283,7 +294,8 @@ peopleRouter.get(
   route(async (req, res) => {
     assertPermission(req, 'staff.view');
     const staff = await prisma.user.findMany({
-      where: { role: { in: ['ADMIN', 'STAFF'] } },
+      // Deleted accounts are not part of the team (B17), including ones deleted before deletion removed the staff type.
+      where: { role: { in: ['ADMIN', 'STAFF'] }, status: { not: 'DELETED' } },
       select: { ...MEMBER_SELECT, sessions: { where: { revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } } },
       orderBy: [{ role: 'asc' }, { name: 'asc' }],
     });
@@ -409,6 +421,8 @@ peopleRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'members.edit');
     const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: TARGET_SELECT });
+    // A deleted account is never given a new password (B1); the person registers again as a new member.
+    if (isDeletedAccount(target)) throw ApiError.unprocessable(DELETION_IS_FINAL, 'account_deleted');
     if (target.role === 'ADMIN') throw ApiError.forbidden('The owner recovers access with the server recovery token, not a link.');
     if (target.role === 'STAFF' && req.auth!.role !== 'ADMIN') throw ApiError.forbidden('Only the owner can reset a team member’s password.');
     assertCanActOn(req, target);

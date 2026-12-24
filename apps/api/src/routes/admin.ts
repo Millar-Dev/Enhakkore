@@ -9,7 +9,7 @@ import { textContains } from '../lib/search';
 import { retryOnConflict } from '../lib/txConflict';
 import { assertNotOwnMoney, assertRecentAuth, changeAccountKeepingAnOwner, requireAdmin, requireAuth } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
-import { bookingsWithoutContacts } from '../services/deletedAccounts';
+import { DELETION_IS_FINAL, bookingsWithoutContacts, isDeletedAccount } from '../services/deletedAccounts';
 import { audit } from '../services/audit';
 import { shownStatuses, tellFinanceOwed } from '../services/refundsDue';
 import { notify } from '../services/notifications';
@@ -119,14 +119,16 @@ adminRouter.post(
     }
 
     // Team and owner accounts: re-authentication first, and never the last owner (audit item 5).
-    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, role: true, status: true, name: true } });
+    const target = await prisma.user.findUniqueOrThrow({ where: { id: req.params.id }, select: { id: true, role: true, status: true, name: true, email: true } });
+    // Deletion is final (B1): a deleted account is never reactivated or suspended.
+    if (isDeletedAccount(target)) throw ApiError.unprocessable(DELETION_IS_FINAL, 'account_deleted');
     if (target.role === 'ADMIN' || target.role === 'STAFF') await assertRecentAuth(req);
 
     // Suspending: the last-owner check and the update run atomically, so two
     // owners suspending each other at the same moment cannot both succeed.
     const write = (db: Pick<typeof prisma, 'user'>) =>
       db.user.update({
-        where: { id: target.id },
+        where: { id: target.id, status: { not: 'DELETED' } },
         data: { status: input.status, ...(input.reason ? { statusReason: input.reason } : {}) },
         include: { organizer: { select: { id: true } } },
       });

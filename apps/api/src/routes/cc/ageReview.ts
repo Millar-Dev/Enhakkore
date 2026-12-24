@@ -7,6 +7,7 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { dayOf, dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 import { notify } from '../../services/notifications';
+import { activeMemberIds, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
 
 /**
  * Admin → Date-of-birth corrections. Members cannot change a saved date of
@@ -111,4 +112,70 @@ ageReviewRouter.post('/age-reviews/:id/reject', route(async (req, res) => {
   await audit(req, { action: 'status', entityType: 'dobCorrection', entityId: request.id, summary: `Date-of-birth correction rejected for member ${request.userId} (category ${ageGroup(request.currentDob)} kept)`, sensitive: true });
   void notify({ userId: request.userId, type: 'SYSTEM_ALERT', title: 'Date-of-birth correction not approved', body: note, link: '/account/profile' }).catch(() => undefined);
   res.json({ ok: true, status: 'REJECTED' });
+}));
+
+/**
+ * Spaces without a host (Repair 4 Part B, B2 and the start of B15): member-run spaces whose host
+ * deleted their account. An under-16 one has joining paused until the safety team reviews it here;
+ * the team keeps it as an under-16 space (joining resumes) and may show the messages that members of
+ * the other category posted while it had no host. Marking a space official or closing it stays with
+ * the existing community and gaming tools. Counts only: no child is named.
+ */
+ageReviewRouter.get('/age-reviews/spaces', route(async (req, res) => {
+  assertPermission(req, 'ages.view');
+  const deleted = await prisma.user.findMany({ where: { status: 'DELETED' }, select: { id: true }, take: 5000 });
+  const spaces = (await spacesHostedBy(deleted.map((u) => u.id))).slice(0, 300);
+  const items = [];
+  for (const space of spaces) {
+    const category = await spaceCategory(space.hostId, space);
+    const members = (await activeMemberIds(space)).filter((id) => id !== space.hostId);
+    const rows = members.length ? await prisma.user.findMany({ where: { id: { in: members } }, select: { dateOfBirth: true } }) : [];
+    const counts = { under16: 0, sixteenPlus: 0, unknown: 0 };
+    for (const row of rows) {
+      const group = ageGroup(row.dateOfBirth);
+      if (group === 'UNDER16') counts.under16 += 1;
+      else if (group === 'SIXTEEN_PLUS') counts.sixteenPlus += 1;
+      else counts.unknown += 1;
+    }
+    const record = category.record;
+    let hiddenMessages = 0;
+    if (record?.gapAuthorIds.length) {
+      const chat = await prisma.conversation.findUnique({ where: { subjectType_subjectId: { subjectType: space.type, subjectId: space.id } }, select: { id: true } });
+      if (chat) hiddenMessages = await prisma.message.count({ where: { conversationId: chat.id, userId: { in: record.gapAuthorIds }, createdAt: { gt: new Date(record.hostGoneAt) } } });
+    }
+    items.push({
+      type: space.type,
+      id: space.id,
+      kind: spaceLabel(space.type),
+      name: await spaceName(space),
+      category: category.group,
+      paused: category.paused,
+      reviewedAt: record?.reviewedAt ?? null,
+      hostGoneAt: record?.hostGoneAt ?? null,
+      counts,
+      hiddenMessages,
+      hiddenShown: !!record?.gapVisible,
+    });
+  }
+  // Waiting for review first.
+  items.sort((a, b) => Number(b.paused) - Number(a.paused));
+  res.json({ items, waiting: items.filter((i) => i.paused).length, canDecide: can(req, 'ages.edit') });
+}));
+
+ageReviewRouter.post('/age-reviews/spaces/:type/:id/review', route(async (req, res) => {
+  assertPermission(req, 'ages.edit');
+  const { showHiddenMessages } = z.object({ showHiddenMessages: z.boolean().default(false) }).parse(req.body ?? {});
+  if (!isSpaceType(req.params.type)) throw ApiError.notFound();
+  const space = { type: req.params.type, id: req.params.id };
+  const record = await spaceRecord(space);
+  if (!record) throw ApiError.notFound('That space is not waiting for a review.');
+  const firstReview = !record.reviewedAt;
+  await saveSpaceRecord(space, { ...record, reviewedAt: record.reviewedAt ?? new Date().toISOString(), reviewedById: record.reviewedById ?? req.auth!.id, gapVisible: showHiddenMessages });
+  await audit(req, {
+    action: 'status',
+    entityType: 'ageSafetySpace',
+    entityId: `${space.type}:${space.id}`,
+    summary: `${firstReview ? 'Reviewed an under-16 space without a host: kept for under 16, joining resumes' : 'Changed a reviewed under-16 space without a host'}; messages from the other category ${showHiddenMessages ? 'shown' : 'stay hidden'}`,
+  });
+  res.json({ ok: true, paused: false, hiddenShown: showHiddenMessages });
 }));

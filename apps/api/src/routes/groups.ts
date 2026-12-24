@@ -657,7 +657,7 @@ groupsMember.post(
   route(async (req, res) => {
     const { accept } = z.object({ accept: z.boolean() }).parse(req.body);
     const { group } = await manager(req.params.slug, req.auth!);
-    if (accept && !(await spaceAdmits(await communitySpaceHost(group), req.params.userId))) throw ApiError.conflict('That request was already answered.');
+    if (accept && !(await spaceAdmits(await communitySpaceHost(group), req.params.userId, { type: 'COMMUNITY', id: group.id }))) throw ApiError.conflict('That request was already answered.');
     const changed = await prisma.communityMember.updateMany({ where: { communityId: group.id, userId: req.params.userId, status: 'PENDING' }, data: { status: accept ? 'ACTIVE' : 'DECLINED', joinedAt: new Date() } });
     if (!changed.count) throw ApiError.conflict('That request was already answered.');
     const chatId = accept ? await addToChat(group, req.params.userId) : null;

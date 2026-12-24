@@ -16,6 +16,7 @@ import { blockedSet } from '../services/social';
 import { participantFilter, participantWhere } from '../services/participantPrivacy';
 import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
 import { TEAM_ROLES, ageGroup, appearsTo, appearsToWhere, assertUserNotInAgeCooldown, canPrivatelyInteract, isTeamAccount, mayPrivatelyInteract, sameCategory, subjectMixedAge, viewerGroup } from '../services/ageSafety';
+import { gapHiddenWhere, historyEndFor, isSpaceType, spaceCategory, spaceRecord, endOtherCategoryPlaces } from '../services/spaceAge';
 
 /**
  * Group chats for events, activities and communities.
@@ -136,7 +137,8 @@ async function access(subjectType: Subject, subjectId: string, viewer: AuthUser)
   const info = await accessOf(subjectType, subjectId, viewer);
   // Age safety: a single-category space's chat is only for its organiser's category. A participant of
   // the other category (from before a change of category, for example) has no place in it.
-  if (info && info.isMember && !info.isOrganiser && !info.isStaff && !(await subjectMixedAge(subjectType, subjectId)) && !(await sameCategory(info.organiserUserId, viewer.id))) info.isMember = false;
+  // A host who deleted their account keeps the category recorded at deletion (services/spaceAge.ts, B2).
+  if (info && info.isMember && !info.isOrganiser && !info.isStaff && !(await subjectMixedAge(subjectType, subjectId)) && !(await sameCategory(info.organiserUserId, viewer.id, isSpaceType(subjectType) ? { type: subjectType, id: subjectId } : undefined))) info.isMember = false;
   return info;
 }
 
@@ -305,6 +307,32 @@ async function inviteParticipantAllowed(invite: { requesterId: string; createdAt
 /** Subjects whose chat has the organiser roles of this file (activities and events): appointed moderators, removal and timed mutes. */
 const MANAGED: Subject[] = ['ACTIVITY', 'EVENT', 'GATHERING'];
 
+/**
+ * For a single-category space that is under 16: when a member of the other category stops reading
+ * (services/spaceAge.ts historyEndFor), or null when they belong or the space is all-ages.
+ */
+async function categoryHistoryEnd(subjectType: Subject, subjectId: string, hostId: string | null, viewerId: string): Promise<Date | null> {
+  if (!hostId || hostId === viewerId || !isSpaceType(subjectType) || (await subjectMixedAge(subjectType, subjectId))) return null;
+  const category = await spaceCategory(hostId, { type: subjectType, id: subjectId });
+  if (category.group !== 'UNDER16') return null;
+  const me = await prisma.user.findUnique({ where: { id: viewerId }, select: { dateOfBirth: true } });
+  return historyEndFor(me?.dateOfBirth, 'UNDER16');
+}
+
+/** Ends the seats of other-category members of an under-16 single-category space (see sweep above). */
+async function sweepOtherCategory(subjectType: string | null, subjectId: string | null, hostId: string | null, senderId: string) {
+  if (!hostId || !subjectId || !isSpaceType(subjectType) || (await subjectMixedAge(subjectType, subjectId))) return;
+  const category = await spaceCategory(hostId, { type: subjectType, id: subjectId });
+  if (category.group !== 'UNDER16') return;
+  await endOtherCategoryPlaces({ type: subjectType, id: subjectId }, 'UNDER16', [hostId, senderId]);
+}
+
+/** Messages hidden from children in an under-16 space that had no host (B2), or null. The team sees everything. */
+async function gapHiddenFor(subjectType: Subject, subjectId: string, info: Access) {
+  if (!isSpaceType(subjectType)) return null;
+  return gapHiddenWhere(await spaceRecord({ type: subjectType, id: subjectId }), info.isStaff);
+}
+
 async function loadConversation(id: string, viewer: AuthUser) {
   const conversation = await prisma.conversation.findUnique({ where: { id } });
   if (!conversation || !conversation.subjectType || !conversation.subjectId) throw ApiError.notFound('That group chat does not exist.');
@@ -320,12 +348,21 @@ async function loadConversation(id: string, viewer: AuthUser) {
   if (!info || !allowed || banned) {
     // Left, withdrew, or was removed: their history up to that moment stays readable (never deleted), nothing newer.
     if (info && membership) {
-      const until = membership.leftAt ?? membership.bannedAt ?? new Date();
+      let until = membership.leftAt ?? membership.bannedAt ?? new Date();
+      // A member of the other category in an under-16 space reads only up to their 16th birthday, and an
+      // adult who got in while it had no host reads nothing (B2).
+      const end = await categoryHistoryEnd(subjectType, conversation.subjectId, info.organiserUserId, viewer.id);
+      if (end && end < until) {
+        until = end;
+        await prisma.conversationMember.update({ where: { id: membership.id }, data: { leftAt: until } });
+        if (!membership.leftAt) await removeFromConversation(id, viewer.id);
+        return { conversation, subjectType, info, membership, canPost: false, canModerate: false, historyUntil: until, gapHidden: null };
+      }
       if (!membership.leftAt) {
         await prisma.conversationMember.update({ where: { id: membership.id }, data: { leftAt: until } });
         await removeFromConversation(id, viewer.id);
       }
-      return { conversation, subjectType, info, membership, canPost: false, canModerate: false, historyUntil: until };
+      return { conversation, subjectType, info, membership, canPost: false, canModerate: false, historyUntil: until, gapHidden: await gapHiddenFor(subjectType, conversation.subjectId, info) };
     }
     // Someone without a place in the group does not learn that it exists.
     throw ApiError.notFound('That group chat does not exist.');
@@ -345,7 +382,7 @@ async function loadConversation(id: string, viewer: AuthUser) {
     .upsert({ where: { conversationId_userId: { conversationId: id, userId: viewer.id } }, create: { conversationId: id, userId: viewer.id, role: info.isOrganiser || info.isStaff ? 'ORGANIZER' : 'TRAVELER' }, update: membership?.leftAt ? { leftAt: null } : {} })
     .catch(() => undefined);
   const canModerate = info.isOrganiser || info.isStaff || isModerator;
-  return { conversation, subjectType, info, membership, canPost, canModerate, historyUntil: null as Date | null };
+  return { conversation, subjectType, info, membership, canPost, canModerate, historyUntil: null as Date | null, gapHidden: await gapHiddenFor(subjectType, conversation.subjectId, info) };
 }
 
 /** Runs `work` over `list`, at most `limit` at a time, and returns the results in the list's order. */
@@ -715,8 +752,8 @@ groupChatsRouter.get(
       if (!info || (!info.isMember && !info.isOrganiser && !info.isStaff)) throw ApiError.forbidden('Updates are for people taking part.');
       return res.json({ items: [] });
     }
-    const { info, historyUntil } = await loadConversation(conversation.id, req.auth!);
-    const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
+    const { info, historyUntil, gapHidden } = await loadConversation(conversation.id, req.auth!);
+    const rows = await prisma.message.findMany({ where: { conversationId: conversation.id, kind: 'ANNOUNCEMENT', ...(historyUntil ? { createdAt: { lte: historyUntil } } : {}), ...(gapHidden ? { AND: [gapHidden] } : {}) }, include: { author: true }, orderBy: { createdAt: 'desc' }, take: 50 });
     // Age safety: the same rule as the chat's message list. An organiser the viewer may not see by name
     // (another age category, or the viewer inside the pause after a change) is the anonymous label, with no
     // id, picture or organiser flag. The team, the organiser of a mixed-age event and same-category
@@ -938,7 +975,7 @@ groupChatsRouter.get(
 groupChatsRouter.get(
   '/:id/messages',
   route(async (req, res) => {
-    const { conversation, info, historyUntil } = await loadConversation(req.params.id, req.auth!);
+    const { conversation, info, historyUntil, gapHidden } = await loadConversation(req.params.id, req.auth!);
     const page = await messagePage(conversation.id, req.query);
     const blocked = (await prisma.block.findMany({ where: { blockerId: req.auth!.id }, select: { blockedId: true } })).map((row) => row.blockedId);
     const found = await prisma.message.findMany({
@@ -948,6 +985,7 @@ groupChatsRouter.get(
           page.where,
           // Former members read only what was said while they were in.
           ...(historyUntil ? [{ createdAt: { lte: historyUntil } }] : []),
+          ...(gapHidden ? [gapHidden] : []),
           ...(blocked.length ? [{ userId: { notIn: blocked } }] : []),
         ],
       },
@@ -1047,6 +1085,10 @@ groupChatsRouter.post(
       const count = await strike({ userId: req.auth!.id, conversationId: conversation.id, reason: caught, title: info.title, link: `/account/chats/${conversation.id}` });
       throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this chat.' : '.'}`, 'sexual_content');
     }
+    // Before anyone is told about this message: in an under-16 space, members of the other category
+    // (someone who has turned 16, or an adult let in while the space had no host) lose their seat, so
+    // they neither receive it live nor are notified (B2, the birthday gap).
+    await sweepOtherCategory(conversation.subjectType, conversation.subjectId, info.organiserUserId, req.auth!.id);
     const message = await prisma.message.create({
       data: { conversationId: conversation.id, userId: req.auth!.id, body: input.body, kind: input.kind, attachments: JSON.stringify(input.attachments), replyToId: input.replyToId ?? null, clientId: input.clientId ?? null },
       include: { author: true },

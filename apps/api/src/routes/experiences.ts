@@ -757,7 +757,7 @@ experiencesMember.post(
     if (session.activity.status === 'PAUSED') throw ApiError.conflict('The organiser has paused this activity for now.');
     if (session.status === 'CANCELLED' || session.startsAt.getTime() < Date.now()) throw ApiError.conflict('Registration for this session is closed.');
     // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
-    await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'));
+    await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
     const capacity = session.capacity ?? session.activity.capacity;
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });

@@ -68,7 +68,7 @@ export async function canJoin(community: JoinTarget, userId: string, options: Jo
   // (single-category member space). Someone from the other category is refused exactly as if it
   // were not listed. Official, seeded and staff-created communities stay mixed-age.
   const ages = await prisma.community.findUnique({ where: { id: community.id }, select: { official: true, createdById: true } });
-  await assertSpaceAdmits(ages ? await communitySpaceHost(ages) : null, userId, () => ApiError.notFound(options.unavailable ?? 'That community is not listed.'));
+  await assertSpaceAdmits(ages ? await communitySpaceHost(ages) : null, userId, () => ApiError.notFound(options.unavailable ?? 'That community is not listed.'), { type: 'COMMUNITY', id: community.id });
   switch (community.accessType) {
     case 'FREE':
       return { status: 'ACTIVE', via: 'PUBLIC' };

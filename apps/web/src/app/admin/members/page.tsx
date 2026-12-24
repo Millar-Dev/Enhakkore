@@ -55,7 +55,10 @@ export default function MembersPage() {
               <div className="grid gap-4 text-sm">
                 <div className="flex items-center gap-3"><Avatar name={detail.data.user.name} src={detail.data.user.avatarUrl} size="lg" /><div><p className="text-lg font-bold">{detail.data.user.name}</p><p className="text-ink-muted">{detail.data.user.email}{detail.data.user.phone ? ` · ${detail.data.user.phone}` : ''}</p><p className="text-xs text-ink-muted">Joined {new Date(detail.data.user.createdAt).toLocaleDateString('en-GB')} · last sign-in {detail.data.user.lastLoginAt ? new Date(detail.data.user.lastLoginAt).toLocaleDateString('en-GB') : 'never'}</p></div></div>
                 <div className="flex flex-wrap items-center gap-2"><StatusPill status={detail.data.user.status} />{detail.data.user.statusReason && <span className="text-xs text-ink-muted">{detail.data.user.statusReason}</span>}</div>
-                {can(user, 'members.edit') && detail.data.user.role !== 'ADMIN' && (
+                {detail.data.user.status === 'DELETED' && (
+                  <p className="text-xs text-ink-muted" data-testid="deleted-final">This account was deleted by its owner. It cannot be reactivated or given a new password; the person can register again as a new member.</p>
+                )}
+                {can(user, 'members.edit') && detail.data.user.role !== 'ADMIN' && detail.data.user.status !== 'DELETED' && (
                   <div className="flex gap-2">
                     <button
                       className={detail.data.user.status === 'ACTIVE' ? btn.danger : btn.green}

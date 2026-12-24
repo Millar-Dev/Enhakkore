@@ -6,6 +6,7 @@ import { env } from '../env';
 import { ApiError } from '../lib/http';
 import { parseList } from '../lib/json';
 import { prisma } from '../lib/prisma';
+import { isDeletedAccount } from '../services/deletedAccounts';
 import { retryOnConflict } from '../lib/txConflict';
 import type { Prisma } from '@prisma/client';
 
@@ -180,6 +181,8 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
   if (!session || session.userId !== payload.sub) return null;
   if (session.revokedAt || session.expiresAt.getTime() < Date.now()) return null;
   const user = session.user;
+  // A deleted account is never signed in, whatever its status says (B1).
+  if (isDeletedAccount(user)) return null;
   if (isTokenStale(payload.iat, user.passwordChangedAt, payload.iatMs)) return null;
 
   if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {

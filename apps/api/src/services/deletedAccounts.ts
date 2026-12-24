@@ -9,6 +9,20 @@ import { textContains } from '../lib/search';
  */
 export const DELETED_HOLDER = 'Account deleted';
 
+/** Deletion replaces the sign-in email with an address at this domain, which can never receive mail. */
+export const ERASED_EMAIL_DOMAIN = '@deleted.invalid';
+
+/**
+ * A deleted account, also when an older bug set its status back (Repair 4 Part B, B1): deletion is final.
+ * It can never sign in, recover a password or be reactivated; the person registers again as a new member.
+ */
+export function isDeletedAccount(user: { status?: string | null; email?: string | null }) {
+  return user.status === 'DELETED' || !!user.email?.toLowerCase().endsWith(ERASED_EMAIL_DOMAIN);
+}
+
+/** The refusal for any attempt to bring a deleted account back. */
+export const DELETION_IS_FINAL = 'This account was deleted by its owner. Deleted accounts cannot be reactivated or recovered; the person can register again as a new member.';
+
 /** Which of these accounts have been deleted. */
 export async function deletedAmong(userIds: (string | null)[]): Promise<Set<string>> {
   const ids = [...new Set(userIds.filter((id): id is string => !!id))];

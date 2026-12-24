@@ -568,7 +568,7 @@ communityRouter.post(
     if (activity.organiserUserId === req.auth!.id) throw ApiError.badRequest('You are organising this one.');
     // Age safety: a member-hosted activity belongs to its organiser's category (single-category member
     // space); approved mixed-age activities (team-made, staff or verified organisers) stay open to all.
-    await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'));
+    await assertSpaceAdmits(await activitySpaceHost(activity), req.auth!.id, () => ApiError.notFound('That activity is not taking requests.'), { type: 'ACTIVITY', id: activity.id });
     const key = { activityId_userId: { activityId: activity.id, userId: req.auth!.id } };
     const before = await prisma.activityParticipant.findUnique({ where: key });
     const chatFor = () => addToSubjectChat({ subjectType: 'ACTIVITY', subjectId: activity.id }, activity.title, req.auth!.id, activity.chatEnabled);
@@ -658,7 +658,7 @@ communityRouter.post(
     const { status } = z.object({ status: z.enum(['APPROVED', 'DECLINED', 'WAITLIST']) }).parse(req.body);
     const participant = await prisma.activityParticipant.findUnique({ where: { id: req.params.id }, include: { activity: true } });
     if (!participant || participant.activity.organiserUserId !== req.auth!.id) throw ApiError.notFound();
-    if (status === 'APPROVED' && !(await spaceAdmits(await activitySpaceHost(participant.activity), participant.userId))) throw ApiError.notFound();
+    if (status === 'APPROVED' && !(await spaceAdmits(await activitySpaceHost(participant.activity), participant.userId, { type: 'ACTIVITY', id: participant.activity.id }))) throw ApiError.notFound();
     const result = await decideParticipant(participant.id, status);
     if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', participant.activityId, participant.userId).catch(() => null);
     else await leaveSubjectChat('ACTIVITY', participant.activityId, participant.userId);

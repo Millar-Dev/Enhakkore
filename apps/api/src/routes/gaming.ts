@@ -833,7 +833,7 @@ gamingMember.post(
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: req.auth!.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', joined: true, chatId: await addToSubjectChat({ subjectType: 'GAMING_GROUP', subjectId: group.id }, group.name, req.auth!.id, true) });
     // Age safety: single-category member space (the owner's category); refused like a group that does not exist.
-    await assertSpaceAdmits(group.ownerId, req.auth!.id, () => ApiError.notFound('Not found.'));
+    await assertSpaceAdmits(group.ownerId, req.auth!.id, () => ApiError.notFound('Not found.'), { type: 'GAMING_GROUP', id: group.id });
     if (existing?.status === 'REMOVED' && group.verification === 'VERIFIED') throw ApiError.forbidden('You were removed from this guild. Ask its Leader to invite you again.');
     const leaders = await prisma.gamingGroupMember.findMany({ where: { groupId: group.id, status: 'ACTIVE', role: { in: ['OWNER', 'CAPTAIN'] } }, select: { userId: true } });
     const link = `/experiences/gaming/groups/${group.slug}`;
@@ -913,7 +913,7 @@ gamingMember.post(
     await assertUserNotInAgeCooldown(req.auth!.id);
     if (await userInAgeCooldown(user.id)) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     // The group belongs to its owner's category, whoever sends the invitation.
-    if (!(await spaceAdmits(group.ownerId, user.id))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
+    if (!(await spaceAdmits(group.ownerId, user.id, { type: 'GAMING_GROUP', id: group.id }))) throw ApiError.notFound('No member with that username. Check the spelling, or share the invite link instead.');
     const existing = await prisma.gamingGroupMember.findUnique({ where: { groupId_userId: { groupId: group.id, userId: user.id } } });
     if (existing?.status === 'ACTIVE') return res.json({ status: 'ACTIVE', name: playerName(user) });
     if (existing?.status === 'INVITED') return res.json({ status: 'INVITED', name: playerName(user) });
@@ -999,7 +999,7 @@ gamingMember.post(
       await prisma.gamingGroupMember.update({ where: { id: target.id }, data: { status: 'DECLINED' } });
     } else if (action === 'approve') {
       if (target.status !== 'PENDING') throw ApiError.conflict('This request has already been answered.');
-      if (!(await spaceAdmits(group.ownerId, target.userId))) throw ApiError.notFound();
+      if (!(await spaceAdmits(group.ownerId, target.userId, { type: 'GAMING_GROUP', id: group.id }))) throw ApiError.notFound();
       // Accepting someone already in another guild of this game moves them (they asked to join).
       const result = await activate(group, target.userId, { byId: req.auth!.id, allowTransfer: true, event: 'APPROVED', requirePending: true });
       await notify({ userId: target.userId, type: 'GUILD_UPDATE', title: `Welcome to ${group.name}`, body: result.transferredFrom ? `Your request was accepted. You moved from ${result.transferredFrom.name}.` : 'Your request was accepted. The guild chat is open.', link: result.chatId ? `/account/chats/${result.chatId}` : link });
