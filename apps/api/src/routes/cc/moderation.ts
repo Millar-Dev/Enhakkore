@@ -112,7 +112,8 @@ async function openReports(req: Request) {
     else if (MESSAGE_TYPES.includes(r.targetType)) target = { title: r.targetType === 'DIRECT_CONVERSATION' ? 'Private conversation' : 'Chat message', status: null, url: `/admin/messages?report=${r.id}`, actionable: false };
     return {
       id: r.id, reason: r.reason, details: readableDetails(r.details), status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
-      reporter: r.reporterId ? people.get(r.reporterId) ?? null : null,
+      // The reporter's name only for those who can act on the report (Repair 3, privacy).
+      reporter: r.reporterId && can(req, 'reviews.edit') ? people.get(r.reporterId) ?? null : null,
       target,
       /** The item no longer exists (deleted since the report). */
       missing: !target && r.targetType !== 'USER' && !MESSAGE_TYPES.includes(r.targetType),

@@ -217,3 +217,66 @@ export async function tellReporter(report: { id: string; reporterId: string | nu
   await notify({ userId: report.reporterId, type: 'SYSTEM_ALERT', title: REPORT_REVIEWED.title, body: REPORT_REVIEWED.body, link: '/account/notifications', dedupeKey: `report-closed:${report.id}` })
     .catch((error) => console.error('[reports] could not tell the reporter', report.id, error instanceof Error ? error.message : 'error'));
 }
+
+/* ------------- Extra gaps: one open report per member per item, even when sent at once ------------- */
+
+const filing = new Map<string, Promise<unknown>>();
+
+/**
+ * Saves a report unless the same member already has an open report about the same item: then nothing new is
+ * saved, nobody is alerted again, and the existing report is returned with duplicate = true. Two requests sent
+ * at the same moment are taken one after the other (per member and item, in this server process); a closed
+ * report does not stop a new one.
+ */
+export async function fileReport(data: { reporterId: string; targetType: string; targetId: string; reason: string; details?: string | null }) {
+  const key = `${data.reporterId}:${data.targetType}:${data.targetId}`;
+  const previous = filing.get(key) ?? Promise.resolve();
+  const work = previous.catch(() => undefined).then(async () => {
+    const open = await prisma.report.findFirst({ where: { reporterId: data.reporterId, targetType: data.targetType, targetId: data.targetId, status: { in: OPEN_STATUSES } } });
+    if (open) return { report: open, duplicate: true };
+    return { report: await prisma.report.create({ data }), duplicate: false };
+  });
+  filing.set(key, work);
+  try {
+    return await work;
+  } finally {
+    if (filing.get(key) === work) filing.delete(key);
+  }
+}
+
+/** What a member sees when they report the same thing twice while the first report is open. */
+export const ALREADY_REPORTED = 'You have already reported this. The team will look into it.';
+
+/**
+ * The item a report from the general report button is about must exist (and a chat message must be in a
+ * conversation the reporter belongs to). Returns the subject member, if any, and the sealed copy of a message.
+ */
+export async function reportTargetOf(reporterId: string, targetType: string, targetId: string): Promise<{ subjectUserId: string | null; evidence: MessageEvidence | null }> {
+  const none = { subjectUserId: null, evidence: null };
+  const exists = async (count: Promise<number>) => {
+    if (!(await count)) throw ApiError.notFound('That item does not exist (any more).');
+  };
+  switch (targetType) {
+    case 'USER': {
+      if (targetId === reporterId) throw ApiError.badRequest('You cannot report yourself.');
+      await exists(prisma.user.count({ where: { id: targetId } }));
+      return { subjectUserId: targetId, evidence: null };
+    }
+    case 'ACTIVITY': await exists(prisma.activity.count({ where: { id: targetId } })); return none;
+    case 'PLACE': await exists(prisma.place.count({ where: { id: targetId } })); return none;
+    case 'EVENT': await exists(prisma.event.count({ where: { id: targetId } })); return none;
+    case 'STORY': await exists(prisma.story.count({ where: { id: targetId } })); return none;
+    case 'REVIEW': await exists(prisma.placeReview.count({ where: { id: targetId } })); return none;
+    case 'COMMUNITY': await exists(prisma.community.count({ where: { id: targetId } })); return none;
+    case 'TRIP': await exists(prisma.trip.count({ where: { id: targetId } })); return none;
+    case 'MESSAGE': {
+      const message = await prisma.message.findUnique({ where: { id: targetId } });
+      const member = message ? await prisma.conversationMember.count({ where: { conversationId: message.conversationId, userId: reporterId } }) : 0;
+      // Not found either way: a member cannot learn that a message exists in a chat they are not in.
+      if (!message || !member) throw ApiError.notFound('That item does not exist (any more).');
+      return { subjectUserId: message.userId, evidence: evidenceOf(message) };
+    }
+    default:
+      throw ApiError.badRequest('This cannot be reported here.');
+  }
+}

@@ -3,7 +3,7 @@ import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
-import { alertNewReport } from '../services/reports';
+import { alertNewReport, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { requireAuth } from '../middleware/auth';
 import { warmOwnerPresence } from '../services/ownerPresence';
 import {
@@ -214,13 +214,14 @@ nearbyRouter.post(
     const input = z.object({ reason: z.string().trim().min(3).max(120), details: z.string().trim().max(2000).optional(), block: z.boolean().default(false) }).parse(req.body);
     const otherId = await otherInMatch(req.auth!.id, req.params.id!);
     if (!otherId) throw ApiError.notFound();
-    const report = await prisma.report.create({ data: { reporterId: req.auth!.id, targetType: 'USER', targetId: otherId, reason: input.reason, details: ['Reported from Enhakkore Nearby', input.details].filter(Boolean).join('\n') } });
-    void alertNewReport(report, { subjectUserId: otherId });
+    const { report, duplicate } = await fileReport({ reporterId: req.auth!.id, targetType: 'USER', targetId: otherId, reason: input.reason, details: ['Reported from Enhakkore Nearby', input.details].filter(Boolean).join('\n') });
+    if (!duplicate) void alertNewReport(report, { subjectUserId: otherId });
     if (input.block) {
       await prisma.block.upsert({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: otherId } }, create: { blockerId: req.auth!.id, blockedId: otherId }, update: {} });
       await prisma.connection.deleteMany({ where: { OR: [{ requesterId: req.auth!.id, addresseeId: otherId }, { requesterId: otherId, addresseeId: req.auth!.id }] } });
     }
     await dismiss(req.auth!.id, req.params.id!);
+    if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });
     await bump('reports');
     res.status(201).json({ ok: true, message: 'Thank you. The safety team will review it.' });
   }),

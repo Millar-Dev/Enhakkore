@@ -1148,9 +1148,11 @@ operationsRouter.get(
       if (row.reporterId) userIds.add(row.reporterId);
       if (row.targetType === 'USER') userIds.add(row.targetId);
     }
-    const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, name: true, email: true, status: true } });
+    // Privacy (Repair 3): no email addresses here; the reporter's name only for those who can act on the report.
+    const users = await prisma.user.findMany({ where: { id: { in: [...userIds] } }, select: { id: true, name: true, status: true } });
     const byId = new Map(users.map((user) => [user.id, user]));
-    res.json(rows.map((row) => ({ ...readableReport(row), reporter: row.reporterId ? byId.get(row.reporterId) ?? null : null, targetUser: row.targetType === 'USER' ? byId.get(row.targetId) ?? null : null })));
+    const showReporter = can(req, 'reviews.edit');
+    res.json(rows.map(({ reporterId, ...row }) => ({ ...readableReport({ ...row, reporterId: showReporter ? reporterId : null }), reporter: showReporter && reporterId ? byId.get(reporterId) ?? null : null, targetUser: row.targetType === 'USER' ? byId.get(row.targetId) ?? null : null })));
   }),
 );
 
@@ -1158,10 +1160,21 @@ operationsRouter.post(
   '/reports/:id',
   route(async (req, res) => {
     assertPermission(req, 'reviews.edit');
-    const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().max(2000).optional() }).parse(req.body);
+    const input = z.object({ status: z.enum(['OPEN', 'REVIEWING', 'RESOLVED', 'DISMISSED']), resolution: z.string().trim().max(2000).optional() }).parse(req.body);
     const before = await prisma.report.findUniqueOrThrow({ where: { id: req.params.id } });
-    const report = await prisma.report.update({ where: { id: req.params.id }, data: { ...input, handledById: req.auth!.id } });
-    await audit(req, { action: 'status', entityType: 'reports', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()} → ${input.status}` });
+    // Repair 3: a closed report keeps its outcome. Reopening it or changing it needs a new note, which is
+    // added under the earlier outcome (never replacing it), and the change applies only once.
+    const closed = !OPEN_REPORT.includes(before.status);
+    let resolution = input.resolution;
+    if (closed) {
+      if (!input.resolution || input.resolution.length < 3) throw ApiError.unprocessable('This report is closed. Add a note saying why it is reopened or changed; the earlier outcome is kept.');
+      const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+      resolution = [before.resolution, `[${stamp} UTC, ${req.auth!.name}: ${before.status} → ${input.status}] ${input.resolution}`].filter(Boolean).join('\n\n').slice(-4000);
+    }
+    const changed = await prisma.report.updateMany({ where: { id: before.id, status: before.status, updatedAt: before.updatedAt }, data: { status: input.status, ...(resolution !== undefined ? { resolution } : {}), handledById: req.auth!.id } });
+    if (!changed.count) throw ApiError.conflict('Someone else changed this report a moment ago. Refresh the list.', 'wrong_state');
+    const report = await prisma.report.findUniqueOrThrow({ where: { id: before.id } });
+    await audit(req, { action: 'status', entityType: 'reports', entityId: report.id, summary: `Report on ${report.targetType.toLowerCase()}: ${before.status} → ${input.status}${closed ? ' (closed report changed, note added)' : ''}`, before: { status: before.status }, after: { status: input.status } });
     // A-10: closing or dismissing an open report tells the reporter, once.
     if (['RESOLVED', 'DISMISSED'].includes(input.status) && OPEN_REPORT.includes(before.status)) await tellReporter(report);
     res.json(readableReport(report));

@@ -118,7 +118,7 @@ describe('Repair 3 · A-10 link, action and outcome for every report', () => {
     assert.equal((await d.api.request('POST', `/cc/moderation/reports/${r2.id}`, { token: d.owner, body: { status: 'DISMISSED', note: 'Not a problem.' } })).status, 200);
     assert.equal((await content(d.owner, r2.id, { action: 'hide', note: NOTE })).status, 409);
     // Only places, stories and communities.
-    const ur = await report('USER', reported.id);
+    const ur = await report('USER', (await d.api.register(`zr3jx${T}`)).id);
     assert.equal((await content(d.owner, ur.id, { action: 'hide', note: NOTE })).status, 400);
   });
 

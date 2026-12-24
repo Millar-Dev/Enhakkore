@@ -4,7 +4,7 @@ import { ApiError, route } from '../lib/http';
 import { decryptText, encryptText } from '../lib/crypto';
 import { readJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { alertNewReport, detailsWithEvidence, evidenceOf, type MessageEvidence } from '../services/reports';
+import { alertNewReport, detailsWithEvidence, evidenceOf, type MessageEvidence, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { requireAuth } from '../middleware/auth';
 import { broadcastMessage } from '../realtime/socket';
@@ -530,19 +530,19 @@ messagesRouter.post(
       evidence = evidenceOf(message);
     }
     const details = [`Conversation ${conversation.id}`, `Reported member ${other.userId}`, input.details].filter(Boolean).join('\n');
-    const report = await prisma.report.create({
-      data: {
-        reporterId: req.auth!.id,
-        targetType: input.messageId ? 'DIRECT_MESSAGE' : 'DIRECT_CONVERSATION',
-        targetId: input.messageId ?? conversation.id,
-        reason: input.reason,
-        details: evidence ? detailsWithEvidence(details, evidence) : details,
-      },
+    // A second report of the same thing while the first is open saves nothing new; blocking still applies.
+    const { report, duplicate } = await fileReport({
+      reporterId: req.auth!.id,
+      targetType: input.messageId ? 'DIRECT_MESSAGE' : 'DIRECT_CONVERSATION',
+      targetId: input.messageId ?? conversation.id,
+      reason: input.reason,
+      details: evidence ? detailsWithEvidence(details, evidence) : details,
     });
-    void alertNewReport(report, { subjectUserId: other.userId });
+    if (!duplicate) void alertNewReport(report, { subjectUserId: other.userId });
     if (input.block) {
       await prisma.block.upsert({ where: { blockerId_blockedId: { blockerId: req.auth!.id, blockedId: other.userId } }, create: { blockerId: req.auth!.id, blockedId: other.userId }, update: {} });
     }
+    if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });
     res.status(201).json({ ok: true, message: 'Thank you. The safety team will review it.' });
   }),
 );

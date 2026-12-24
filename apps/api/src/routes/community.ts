@@ -9,7 +9,7 @@ import { ApiError, route } from '../lib/http';
 import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
-import { alertNewReport } from '../services/reports';
+import { alertNewReport, fileReport, ALREADY_REPORTED, reportTargetOf, detailsWithEvidence } from '../services/reports';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { retryOnConflict } from '../lib/txConflict';
@@ -981,8 +981,12 @@ communityRouter.post(
         details: z.string().trim().max(2000).optional(),
       })
       .parse(req.body);
-    const report = await prisma.report.create({ data: { ...input, reporterId: req.auth!.id } });
-    void alertNewReport(report, { subjectUserId: input.targetType === 'USER' ? input.targetId : null });
+    // The item must exist; a chat message must be in a chat the reporter is in, and a sealed copy is kept (A-9).
+    const target = await reportTargetOf(req.auth!.id, input.targetType, input.targetId);
+    const details = target.evidence ? detailsWithEvidence(input.details ?? '', target.evidence) : input.details;
+    const { report, duplicate } = await fileReport({ ...input, details, reporterId: req.auth!.id });
+    if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });
+    void alertNewReport(report, { subjectUserId: target.subjectUserId });
     res.status(201).json({ ok: true, message: 'Thank you. The community team will look into it.' });
   }),
 );

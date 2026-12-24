@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { prisma } from '../lib/prisma';
-import { alertNewReport, detailsWithEvidence, evidenceOf } from '../services/reports';
+import { alertNewReport, detailsWithEvidence, evidenceOf, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { requireAuth } from '../middleware/auth';
 import { notifyMany } from '../services/notifications';
 import { audit } from '../services/audit';
@@ -526,9 +526,8 @@ conversationsRouter.post(
     const input = z.object({ reason: z.string().trim().min(3, 'Say briefly what is wrong.').max(200), details: z.string().max(2000).optional() }).parse(req.body);
     const message = await prisma.message.findFirst({ where: { id: req.params.messageId, conversationId: conversation.id } });
     if (!message) throw ApiError.notFound('That message does not exist.');
-    const report = await prisma.report.create({
-      data: { reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: detailsWithEvidence(`${conversation.title}${input.details ? `\n${input.details}` : ''}`, evidenceOf(message)) },
-    });
+    const { report, duplicate } = await fileReport({ reporterId: viewer.id, targetType: 'MESSAGE', targetId: message.id, reason: input.reason, details: detailsWithEvidence(`${conversation.title}${input.details ? `\n${input.details}` : ''}`, evidenceOf(message)) });
+    if (duplicate) return void res.json({ reported: true, alreadyReported: true, message: ALREADY_REPORTED });
     void alertNewReport(report, { subjectUserId: message.userId });
     res.status(201).json({ reported: true });
   }),
