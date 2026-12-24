@@ -191,6 +191,8 @@ interface MixedSpace {
   closeLabel: string | null;
 }
 
+interface UnsentNotice { id: string; kind: string; name: string; closedAt: string; notSent: number }
+
 /**
  * Repair 4 Part B, B15: member-run spaces whose host is not the team (a partner account, a former staff member, an
  * organiser no longer verified, or a member) that still hold members of the other age group, who joined while it
@@ -198,19 +200,21 @@ interface MixedSpace {
  * mark it official (it mixes ages as approved) or close it to the other age group (members leave, messages stay).
  */
 function MixedAgeSpaces({ onToast }: { onToast: (text: string, tone?: 'bad') => void }) {
-  const list = useCached<{ items: MixedSpace[]; canDecide: boolean; canMarkOfficial: boolean }>('/cc/age-reviews/mixed-spaces');
+  const list = useCached<{ items: MixedSpace[]; unsentNotices?: UnsentNotice[]; canDecide: boolean; canMarkOfficial: boolean }>('/cc/age-reviews/mixed-spaces');
   const [busy, setBusy] = useState<string | null>(null);
   const decide = async (it: MixedSpace, what: 'official' | 'close') => {
     const question = what === 'official'
       ? `Mark the ${it.kind} “${it.name}” official? It then mixes ages as an Enhakkore space, and the ${it.cutOff} member${it.cutOff === 1 ? '' : 's'} who could not take part can do so again. Nobody is removed.`
-      : `${it.closeLabel} in “${it.name}”? ${it.cutOff} member${it.cutOff === 1 ? '' : 's'} leave${it.cutOff === 1 ? 's' : ''} the ${it.kind}. Its messages and history stay.`;
+      : `${it.closeLabel} in “${it.name}”? ${it.cutOff} member${it.cutOff === 1 ? '' : 's'} leave${it.cutOff === 1 ? 's' : ''} the ${it.kind} and ${it.cutOff === 1 ? 'is' : 'are'} told they can no longer take part because its access arrangements changed (no age is mentioned). Its messages and history stay.`;
     const reason = await askText(`${question}\n\nWrite a short reason for the record.`);
     if (reason === null) return;
     if (reason.trim().length < 5) return onToast('Write a short reason for the record.', 'bad');
     setBusy(it.id);
     try {
-      await api.post(`/cc/age-reviews/mixed-spaces/COMMUNITY/${it.id}/${what}`, { reason: reason.trim() });
-      onToast(what === 'official' ? 'Marked official.' : 'Closed. Messages and history kept.');
+      const done = await api.post<{ notified?: number; notSent?: number }>(`/cc/age-reviews/mixed-spaces/COMMUNITY/${it.id}/${what}`, { reason: reason.trim() });
+      if (what === 'official') onToast('Marked official.');
+      else if (done.notSent) onToast(`Closed. Messages and history kept. ${done.notSent} notice${done.notSent === 1 ? '' : 's'} could not be sent: send again below.`, 'bad');
+      else onToast(`Closed. Messages and history kept. ${done.notified ?? 0} member${done.notified === 1 ? '' : 's'} told.`);
     } catch (e) {
       onToast(fail(e), 'bad');
     } finally {
@@ -220,10 +224,37 @@ function MixedAgeSpaces({ onToast }: { onToast: (text: string, tone?: 'bad') => 
   };
   if (list.error && !list.data) return <p className="rounded-2xl bg-[#fdf0ee] px-4 py-3 text-[0.88rem] text-[#b42318]">{list.error}</p>;
   if (!list.data) return <div className="grid gap-3">{[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-[#f4efe6]" />)}</div>;
-  if (!list.data.items.length) return <p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">No member-run space holds both age groups.</p>;
+  const resend = async (u: UnsentNotice) => {
+    setBusy(u.id);
+    try {
+      const done = await api.post<{ notified: number; notSent: number }>(`/cc/age-reviews/mixed-spaces/COMMUNITY/${u.id}/notices`, {});
+      if (done.notSent) onToast(`${done.notSent} notice${done.notSent === 1 ? '' : 's'} still could not be sent. Try again later.`, 'bad');
+      else onToast('Notices sent.');
+    } catch (e) {
+      onToast(fail(e), 'bad');
+    } finally {
+      setBusy(null);
+      void list.reload();
+    }
+  };
+  const unsent = list.data.unsentNotices ?? [];
+  const pending = unsent.length > 0 && (
+    <div className="grid gap-2 rounded-2xl bg-[#fdf0ee] p-4 ring-1 ring-[#f3d4cf]" data-testid="unsent-notices">
+      <p className="text-[0.85rem] font-semibold text-[#b42318]">Notices not sent yet</p>
+      <p className="text-[0.82rem] text-[#5d6474]">These spaces were closed, but some members who had to leave have not been told yet. Nobody is named here.</p>
+      {unsent.map((u) => (
+        <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5">
+          <p className="min-w-0 text-[0.85rem] text-[#141821]"><span className="font-semibold">{u.name}</span> · {u.notSent} notice{u.notSent === 1 ? '' : 's'} not sent</p>
+          {list.data?.canDecide && <button type="button" disabled={busy === u.id} onClick={() => resend(u)} className="h-10 rounded-full bg-[#141821] px-5 text-[0.85rem] font-semibold text-white disabled:opacity-40" data-testid="resend-notices">Send again</button>}
+        </div>
+      ))}
+    </div>
+  );
+  if (!list.data.items.length) return <div className="grid gap-3">{pending}<p className="rounded-2xl bg-white px-4 py-8 text-center text-[0.88rem] text-[#5d6474] ring-1 ring-[#e9e4da]">No member-run space holds both age groups.</p></div>;
   const cutOff = list.data.items.reduce((sum, it) => sum + it.cutOff, 0);
   return (
     <div className="grid gap-3" data-testid="mixed-spaces">
+      {pending}
       <p className="text-[0.85rem] text-[#5d6474]">{list.data.items.length} space{list.data.items.length === 1 ? '' : 's'} to review · {cutOff} member{cutOff === 1 ? '' : 's'} who can no longer take part. Counts only: no member is named here. Nothing changes until you decide.</p>
       {list.data.items.map((it, i) => (
         <article key={`${it.type}:${it.id}`} className="rounded-[20px] bg-white p-4 ring-1 ring-[#e9e4da]" style={{ animation: `vaRise .3s ease-out ${Math.min(i, 8) * 30}ms both` }} data-testid="mixed-row">

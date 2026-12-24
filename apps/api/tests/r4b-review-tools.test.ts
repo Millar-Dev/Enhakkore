@@ -348,6 +348,89 @@ describe('B15: spaces to review for age safety', () => {
     assert.equal((await prisma.communityMember.findFirstOrThrow({ where: { communityId: space.partner, userId: kid.id } })).status, 'LEFT');
   });
 
+  /* Final B15 correction: members removed by a closure are told, privately and once. */
+  const noticeKey = (key: string) => `age-space-closed:${space[key]}`;
+  const noticesFor = (key: string) => prisma.notification.findMany({ where: { dedupeKey: noticeKey(key) }, orderBy: { userId: 'asc' } });
+  const NO_AGE = /\b(age|aged|ages|under|over|16|years?|old|child|children|adult|minor)\b/i;
+
+  test('closure notices go only to the members who lost their place, and say nothing about ages, other members or the review', async () => {
+    // The partner space was closed to under-16 members in the test above.
+    const notes = await noticesFor('partner');
+    assert.deepEqual(notes.map((n) => n.userId).sort(), [kid.id, kid2.id].sort(), 'exactly the two children who were removed');
+    const name = (await prisma.community.findUniqueOrThrow({ where: { id: space.partner } })).name;
+    for (const n of notes) {
+      assert.equal(n.type, 'SYSTEM_ALERT', 'an essential notice: members cannot turn it off');
+      assert.equal(n.title, `Access to “${name}” has changed`);
+      assert.equal(n.body, `You can no longer take part in the group “${name}” because its access arrangements have changed.`);
+      const shown = `${n.title} ${n.body}`.split(name).join('');
+      assert.doesNotMatch(shown, NO_AGE, 'no age is mentioned');
+      for (const value of [KID, KID2, `ZqAdult${T}`, `ZqUnknown${T}`, 'review', 'safety', 'partner', 'Reason']) assert.ok(!shown.includes(value), `not in the notice: ${value}`);
+    }
+    // The members who stay eligible are not told.
+    const stayed = await prisma.communityMember.findMany({ where: { communityId: space.partner, status: 'ACTIVE' }, select: { userId: true } });
+    assert.equal(stayed.length, 4);
+    assert.equal(await prisma.notification.count({ where: { userId: { in: stayed.map((m) => m.userId) }, dedupeKey: noticeKey('partner') } }), 0, 'nobody who stays is told');
+    // The outcome is recorded with the decision, and the record still names no child.
+    const line = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'communities', entityId: space.partner }, orderBy: { createdAt: 'desc' } });
+    assert.match(line.summary, /2 member\(s\) told/);
+    assert.ok(!line.summary.includes(KID) && !line.summary.includes(kid.id));
+  });
+
+  test('a repeated decision or a retry never sends a second notice', async () => {
+    const again = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.partner}/close`, safety, { reason: 'Second press of the same decision' });
+    assert.equal(again.status, 404, 'the space is no longer on the list');
+    const retry = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.partner}/notices`, safety, {});
+    assert.equal(retry.status, 200, text(retry.body));
+    assert.deepEqual({ notified: retry.body.notified, notSent: retry.body.notSent }, { notified: 2, notSent: 0 });
+    for (const who of [kid, kid2]) assert.equal(await prisma.notification.count({ where: { userId: who.id, dedupeKey: noticeKey('partner') } }), 1, 'still one notice each');
+  });
+
+  test('when a notice cannot be written it is reported as not sent, listed for the team, and can be sent again (closing to members aged 16 and over)', async () => {
+    const delegate = prisma.notification as unknown as { create: (...args: unknown[]) => unknown };
+    const original = delegate.create;
+    delegate.create = async () => { throw new Error('notification store unavailable'); };
+    let r;
+    try {
+      r = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.young}/close`, safety, { reason: 'Under-16 study group; the adult moves on' });
+    } finally {
+      delegate.create = original;
+    }
+    assert.equal(r.status, 200, text(r.body));
+    assert.deepEqual({ ended: r.body.ended, notified: r.body.notified, notSent: r.body.notSent }, { ended: 1, notified: 0, notSent: 1 }, 'the failure is not reported as sent');
+    const left = await prisma.communityMember.findMany({ where: { communityId: space.young, status: 'LEFT' }, select: { userId: true } });
+    assert.equal(left.length, 1, 'the adult left; the under-16 member stays');
+    assert.equal(left[0].userId === kid.id, false);
+    assert.equal(await prisma.communityMember.count({ where: { communityId: space.young, userId: kid.id, status: 'ACTIVE' } }), 1);
+    assert.equal((await noticesFor('young')).length, 0);
+    const line = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'communities', entityId: space.young }, orderBy: { createdAt: 'desc' } });
+    assert.match(line.summary, /closed .* to members aged 16 and over .*0 member\(s\) told, 1 notice\(s\) not sent yet/);
+
+    // The review list shows the closure with a count only.
+    const body = (await d.call('GET', '/cc/age-reviews/mixed-spaces', safety)).body;
+    const pending = body.unsentNotices.find((u: { id: string }) => u.id === space.young);
+    assert.ok(pending, 'listed for the team');
+    assert.equal(pending.notSent, 1);
+    assert.deepEqual(Object.keys(pending).sort(), ['closedAt', 'id', 'kind', 'name', 'notSent']);
+    assert.ok(!text(body.unsentNotices).includes(left[0].userId), 'no member id');
+
+    // Only the safety team can send again; a space never closed has nothing to send.
+    assert.equal((await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.young}/notices`, viewOnly, {})).status, 403);
+    assert.equal((await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.former}/notices`, safety, {})).status, 404);
+
+    const retry = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.young}/notices`, safety, {});
+    assert.equal(retry.status, 200, text(retry.body));
+    assert.deepEqual({ notified: retry.body.notified, notSent: retry.body.notSent }, { notified: 1, notSent: 0 });
+    const notes = await noticesFor('young');
+    assert.deepEqual(notes.map((n) => n.userId), [left[0].userId], 'only the adult who left; the under-16 member who stays is not told');
+    assert.doesNotMatch(`${notes[0].title} ${notes[0].body}`.replace(/“[^”]*”/g, ''), NO_AGE);
+    const twice = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.young}/notices`, safety, {});
+    assert.equal(twice.body.notified, 1);
+    assert.equal((await noticesFor('young')).length, 1, 'no duplicate');
+    assert.equal((await d.call('GET', '/cc/age-reviews/mixed-spaces', safety)).body.unsentNotices.some((u: { id: string }) => u.id === space.young), false, 'off the list once sent');
+    const resent = await prisma.auditLog.findFirstOrThrow({ where: { entityType: 'communities', entityId: space.young }, orderBy: { createdAt: 'desc' } });
+    assert.match(resent.summary, /sent closure notices again .*1 member\(s\) told/);
+  });
+
   test('marking official: an explicit decision with the right permissions; the space mixes ages again and leaves the list', async () => {
     const r = await d.call('POST', `/cc/age-reviews/mixed-spaces/COMMUNITY/${space.member}/official`, safety, { reason: 'Long-running community, now run with the team' });
     assert.equal(r.status, 200, text(r.body));

@@ -7,7 +7,7 @@ import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
 import { dayOf, dobProblem, writeDateOfBirth } from '../../services/dobCorrection';
 import { notify } from '../../services/notifications';
-import { mixedCommunity, mixedSpacesToReview } from '../../services/mixedSpaceReview';
+import { mixedCommunity, mixedSpacesToReview, recordClosure, sendClosureNotices, unsentClosureNotices } from '../../services/mixedSpaceReview';
 import { activeMemberIds, endOtherCategoryPlaces, isSpaceType, saveSpaceRecord, spaceCategory, spaceLabel, spaceName, spaceRecord, spacesHostedBy } from '../../services/spaceAge';
 
 /**
@@ -190,8 +190,8 @@ ageReviewRouter.post('/age-reviews/spaces/:type/:id/review', route(async (req, r
  */
 ageReviewRouter.get('/age-reviews/mixed-spaces', route(async (req, res) => {
   assertPermission(req, 'ages.view');
-  const items = await mixedSpacesToReview();
-  res.json({ items, canDecide: can(req, 'ages.edit'), canMarkOfficial: can(req, 'ages.edit') && can(req, 'communities.edit') });
+  const [items, unsentNotices] = await Promise.all([mixedSpacesToReview(), unsentClosureNotices()]);
+  res.json({ items, unsentNotices, canDecide: can(req, 'ages.edit'), canMarkOfficial: can(req, 'ages.edit') && can(req, 'communities.edit') });
 }));
 
 const SpaceDecision = z.object({ reason: z.string().trim().min(5, 'Write a short reason for the record.').max(500) });
@@ -223,13 +223,37 @@ ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/close', route(asyn
   const entry = await mixedCommunity(req.params.id);
   if (!entry) throw ApiError.notFound('That space is not on the review list now.');
   const community = await prisma.community.findUniqueOrThrow({ where: { id: entry.id }, select: { createdById: true } });
-  const ended = await endOtherCategoryPlaces({ type: 'COMMUNITY', id: entry.id }, entry.hostCategory, [community.createdById!]);
+  const space = { type: 'COMMUNITY' as const, id: entry.id };
+  const membersBefore = await activeMemberIds(space);
+  const ended = await endOtherCategoryPlaces(space, entry.hostCategory, [community.createdById!]);
+  // Only the people who actually lost their place are told; members who stay eligible are not.
+  const stillIn = new Set(await activeMemberIds(space));
+  await recordClosure(entry.id, entry, membersBefore.filter((id) => id !== community.createdById && !stillIn.has(id)));
+  const notices = (await sendClosureNotices(entry.id)) ?? { recipients: 0, notified: 0, notSent: 0 };
   const closedTo = entry.hostCategory === 'UNDER16' ? 'members aged 16 and over' : 'under-16 members';
   await audit(req, {
     action: 'status',
     entityType: 'communities',
     entityId: entry.id,
-    summary: `Age-safety review: closed the ${entry.kind} “${entry.name}” to ${closedTo} (run by: ${entry.ownerTypeLabel}; ${ended} place(s) ended, messages kept). Reason: ${reason}`,
+    summary: `Age-safety review: closed the ${entry.kind} “${entry.name}” to ${closedTo} (run by: ${entry.ownerTypeLabel}; ${ended} place(s) ended, messages kept; ${noticeOutcome(notices)}). Reason: ${reason}`,
   });
-  res.json({ ok: true, ended });
+  res.json({ ok: true, ended, notified: notices.notified, notSent: notices.notSent });
+}));
+
+const noticeOutcome = (n: { notified: number; notSent: number }) =>
+  `${n.notified} member(s) told${n.notSent ? `, ${n.notSent} notice(s) not sent yet` : ''}`;
+
+/** Sends again the closure notices that could not be written. Members who already have theirs get nothing more. */
+ageReviewRouter.post('/age-reviews/mixed-spaces/COMMUNITY/:id/notices', route(async (req, res) => {
+  assertPermission(req, 'ages.edit');
+  const notices = await sendClosureNotices(req.params.id);
+  if (!notices) throw ApiError.notFound('No closure of that space is waiting for notices.');
+  const community = await prisma.community.findUnique({ where: { id: req.params.id }, select: { name: true } });
+  await audit(req, {
+    action: 'status',
+    entityType: 'communities',
+    entityId: req.params.id,
+    summary: `Age-safety review: sent closure notices again for “${community?.name ?? 'a closed space'}” (${noticeOutcome(notices)})`,
+  });
+  res.json({ ok: true, notified: notices.notified, notSent: notices.notSent });
 }));
