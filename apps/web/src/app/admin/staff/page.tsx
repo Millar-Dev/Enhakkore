@@ -7,6 +7,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useApi } from '@/lib/useApi';
 import { Select } from '@/components/ui/Select';
+import Link from 'next/link';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -51,6 +52,15 @@ export default function StaffPage() {
     const held = (key: string) => role.permissions.includes('*') || role.permissions.includes(key) || role.permissions.includes(`${key.split('.')[0]}.*`);
     return { ...role, scope, permissions: partnerSafe.filter(held) };
   });
+  // Opened from the role review (B14): /admin/staff?role=<id> opens that role in the editor; nothing is saved until the owner saves.
+  const [opened, setOpened] = useState(false);
+  useEffect(() => {
+    if (opened || !owner || !roles.data) return;
+    const id = new URLSearchParams(window.location.search).get('role');
+    const role = id ? roles.data.roles.find((item) => item.id === id) : null;
+    setOpened(true);
+    if (role) { setEditing({ ...role }); if (role.scope === 'OWN') setScope('OWN'); }
+  }, [opened, owner, roles.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (permission: string) => setEditing((role: any) => ({ ...role, permissions: role.permissions.includes(permission) ? role.permissions.filter((item: string) => item !== permission) : [...role.permissions, permission] }));
 
   return (
@@ -145,7 +155,7 @@ export default function StaffPage() {
         </ul>
       </Panel>
 
-      <Panel title="Roles" actions={owner ? <button className={btn.secondary} onClick={() => setEditing({ name: '', description: '', permissions: [], scope: 'ALL' })}>+ New role</button> : undefined}>
+      <Panel title="Roles" actions={owner ? <span className="flex flex-wrap gap-2"><Link href="/admin/staff/role-review" className={btn.secondary} data-testid="role-review-link">Review roles</Link><button className={btn.secondary} onClick={() => setEditing({ name: '', description: '', permissions: [], scope: 'ALL' })}>+ New role</button></span> : undefined}>
         <ul className="grid gap-2 text-sm md:grid-cols-2">
           {(roles.data?.roles ?? []).map((role) => (
             <li key={role.id} className="rounded-xl border border-line p-3">

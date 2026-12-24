@@ -10,6 +10,7 @@ import { figuresOf } from '../../services/ticketMoney';
 import { prisma } from '../../lib/prisma';
 import { DELETION_IS_FINAL, isDeletedAccount } from '../../services/deletedAccounts';
 import { textContains } from '../../lib/search';
+import { reviewRoles } from '../../services/roleReview';
 import { assertCanActOn, assertPermission, assertRecentAuth, can, changeAccountKeepingAnOwner, requireAdmin, requireRecentAuth } from '../../middleware/auth';
 import { auditForReading, auditHiddenFromSearch, maskDeletedSignIns } from '../../services/auditPrivacy';
 import { audit } from '../../services/audit';
@@ -283,6 +284,21 @@ peopleRouter.get(
       special: SPECIAL_PERMISSIONS,
       partnerPermissions: PARTNER_PERMISSIONS,
     });
+  }),
+);
+
+/**
+ * Older custom roles (B14): for each role, which saved permissions work, which work only on the person's own
+ * listings, and which give nothing under the current rules, with how many people hold it. Owner only. Reads
+ * only: any change is made afterwards in the role editor below (password confirmation and audit record).
+ * Names no team member.
+ */
+peopleRouter.get(
+  '/roles/review',
+  requireAdmin,
+  route(async (_req, res) => {
+    const roles = await reviewRoles();
+    res.json({ roles, needingReview: roles.filter((role) => role.needsReview).length, checkedAt: new Date().toISOString() });
   }),
 );
 
