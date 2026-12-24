@@ -369,6 +369,8 @@ const eventHooks = (resource: ResourceDef): ResourceHooks => ({
 
 const GEO_INCLUDE = { country: true, city: true, category: true };
 
+const UNVERIFIED_IMPORT = 'This place was imported from the map. Confirm its details (and any photo) with the business and choose “Verified by Enhakkore” before publishing.';
+
 export function hooksFor(resource: ResourceDef): ResourceHooks {
   switch (resource.key) {
     case 'trips':
@@ -398,7 +400,16 @@ export function hooksFor(resource: ResourceDef): ResourceHooks {
           const status = data.status ?? ctx.existing?.status;
           const source = data.infoSource ?? ctx.existing?.infoSource;
           if (imported && status === 'PUBLISHED' && source !== 'VERIFIED') {
-            throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { infoSource: 'This place was imported from the map. Confirm its details (and any photo) with the business and choose “Verified by Enhakkore” before publishing.' });
+            throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', { infoSource: UNVERIFIED_IMPORT });
+          }
+        },
+        // The same rule for the status button and bulk publish (Repair 4 Part C, A-15): neither may skip it.
+        async beforeStatus(record, to, incoming) {
+          if (resource.key !== 'places') return;
+          const source = incoming?.infoSource ?? record.infoSource;
+          if ((incoming?.osmRef ?? record.osmRef) && to === 'PUBLISHED' && source !== 'VERIFIED') {
+            // From the edit form the answer is exactly the form's own; from the button or bulk it names the reason.
+            throw new ApiError(422, incoming ? 'Please check the highlighted fields.' : UNVERIFIED_IMPORT, 'validation_error', { infoSource: UNVERIFIED_IMPORT });
           }
         },
         async beforeDelete(record) {

@@ -297,7 +297,7 @@ async function save(req: Request, resource: ResourceDef, existing: Row | null, r
     if (existing) {
       if (to !== from) {
         statusOnlyPermission(resource, req, existing, from, to);
-        await hooks.beforeStatus?.(existing, to);
+        await hooks.beforeStatus?.(existing, to, data);
       }
     } else if (to && to !== resource.unpublishStatus && to !== 'DRAFT' && to !== 'PENDING_REVIEW') {
       if (!mayOn(req, resource, 'publish', right === 'OWN' ? null : data)) data[resource.statusField] = resource.unpublishStatus ?? 'DRAFT';
