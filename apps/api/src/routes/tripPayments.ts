@@ -175,12 +175,14 @@ tripPaymentsMember.post(
         fileFormat: input.fileFormat || null,
       },
     });
-    await prisma.booking.update({ where: { id: booking.id }, data: { paymentStatus: 'RECEIPT_SUBMITTED' } });
+    // Only while the booking is still open: one withdrawn or cancelled meanwhile keeps its status (the receipt stays on record).
+    const marked = await prisma.booking.updateMany({ where: { id: booking.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] } }, data: { paymentStatus: 'RECEIPT_SUBMITTED' } });
     const summary = `${booking.trip.title} · ${booking.reference} · ${formatMoney({ amount: input.amount, currency: booking.currency })} by ${input.methodName}${duplicateOpen ? ` · DUPLICATE REFERENCE (also on ${duplicateOpen.reference})` : ''}`;
     await notifyStaff('bookings.edit', { type: 'PAYMENT_CONFIRMED', title: `Receipt to verify · ${receipt.reference}`, body: summary, link: '/admin/payments' });
     const whatsapp = await notifyTeam(`Receipt ${receipt.reference}`, `Enhakkore: payment receipt to verify\n${summary}\nReceipt ${receipt.reference}. Check it in the control centre → Payments & receipts.`, { type: 'RECEIPT', id: receipt.id }, 'TRIP');
     await notify({ userId: req.auth!.id, type: 'PAYMENT_CONFIRMED', title: `Receipt received · ${receipt.reference}`, body: 'The team will check that the money arrived. Your place is confirmed only after they approve it.', link: `/account/applications/${booking.reference}` });
-    res.status(201).json({ reference: receipt.reference, status: receipt.status, paymentStatus: 'RECEIPT_SUBMITTED', teamNotice: whatsapp, duplicateReference: !!duplicateOpen });
+    const paymentStatus = marked.count ? 'RECEIPT_SUBMITTED' : (await prisma.booking.findUniqueOrThrow({ where: { id: booking.id }, select: { paymentStatus: true } })).paymentStatus;
+    res.status(201).json({ reference: receipt.reference, status: receipt.status, paymentStatus, teamNotice: whatsapp, duplicateReference: !!duplicateOpen });
   }),
 );
 
