@@ -501,6 +501,17 @@ communityRouter.post(
         throw new ApiError(409, `The price of “${ticket.name}” has changed: it is now ${now}. Check the total and register again.`, 'price_changed', { ticketId: ticket.id, price: ticket.price, currency: ticket.currency });
       }
       if (ticket.price > 0 && !req.auth) throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
+      // Repair 5 (J-8): a signed-in member who already holds a free registration for this
+      // event gets that registration back, instead of a second one and a second pass.
+      // Checked under the event's lock, so two taps at the same moment also give one.
+      // Guests are unchanged (owner decision 7).
+      if (ticket.price === 0 && req.auth) {
+        const mine = await tx.eventRegistration.findFirst({
+          where: { eventId: event.id, userId: req.auth.id, amountDue: 0, status: { not: 'CANCELLED' } },
+          orderBy: { createdAt: 'asc' },
+        });
+        if (mine) return Object.assign(mine, { repeated: true as const });
+      }
       // Unpaid holds older than EVENT_HOLD_MINUTES give their tickets back first,
       // so they count neither against the limits nor as someone's open hold.
       await releaseExpiredHolds(event.id, tx);
@@ -556,6 +567,10 @@ communityRouter.post(
 
     // A free ticket is confirmed at once, so its group chat opens now; a paid one waits for the payment check.
     const chatId = registration.status === 'CONFIRMED' && req.auth ? await chatOpenedFor('EVENT', event.id, req.auth.id).catch(() => null) : null;
+    if ('repeated' in registration) {
+      // Nothing new was registered: the member's existing registration, and nothing recorded again.
+      return res.json({ reference: registration.reference, status: registration.status, chatId, amountDue: registration.amountDue, currency: registration.currency, alreadyRegistered: true, paymentInstructions: null, paymentMethods: [] });
+    }
     if (req.auth) await recordActivity({ userId: req.auth.id, action: 'EVENT_REGISTERED', title: `Registered for ${event.title}`, link: `/events/${event.slug}`, subjectType: 'EVENT', subjectId: event.id });
     const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
     res.status(201).json({

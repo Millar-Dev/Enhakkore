@@ -6,6 +6,7 @@ import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { CopyButton } from './Actions';
 import { PaymentSafety } from './PaymentSafety';
+import { useEventViewer } from './TicketNote';
 
 interface Ticket {
   id: string;
@@ -23,6 +24,8 @@ interface Result {
   currency: string;
   paymentInstructions: string | null;
   paymentMethods: { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null }[];
+  /** Repair 5 (J-8): the member already held this free registration; nothing new was registered. */
+  alreadyRegistered?: boolean;
 }
 
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
@@ -41,6 +44,34 @@ export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: str
   // Paid tickets need an account (the API answers 401 sign_in_required); free ones stay open to guests.
   const signInFirst = !!ticket && ticket.price > 0 && !user && status !== 'loading';
   const signInHref = `/signin?next=${encodeURIComponent(`/events/${slug}`)}`;
+  // Repair 5 (J-8): a signed-in member who is already registered sees their registration, not the form again.
+  const mine = useEventViewer(slug)?.viewer?.registration ?? null;
+  const [more, setMore] = useState(false);
+
+  if (mine && !result && !more) {
+    const confirmed = mine.status === 'CONFIRMED';
+    const paidEvent = tickets.some((item) => item.price > 0);
+    return (
+      <div className="grid gap-3" data-testid="event-registered">
+        <div className={`rounded-xl p-4 ${confirmed ? 'bg-safari-50' : 'bg-[#fdf3e2]'}`}>
+          <p className="font-display text-xl text-acacia-700">{confirmed ? '✓ You’re registered' : mine.amountDue > 0 ? 'Your places are held' : 'Awaiting confirmation'}</p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Reference <strong>{mine.reference}</strong> — show it at the door.
+            {!confirmed && mine.amountDue > 0 && ' Your registration is confirmed once the payment is verified.'}
+          </p>
+        </div>
+        {!confirmed && mine.amountDue > 0 && (
+          <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${mine.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
+            Send payment confirmation on WhatsApp
+          </a>
+        )}
+        {/* Paid events allow more tickets after a confirmed booking, as before; free ones do not. */}
+        {confirmed && paidEvent && (
+          <button type="button" onClick={() => setMore(true)} className="text-sm font-semibold text-acacia-600 underline">Book more tickets</button>
+        )}
+      </div>
+    );
+  }
 
   if (available.length === 0) return <p className="rounded-xl bg-sand p-4 text-sm font-semibold text-ink-muted">Sold out.</p>;
 
@@ -48,7 +79,7 @@ export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: str
     return (
       <div className="grid gap-3">
         <div className="rounded-xl bg-safari-50 p-4">
-          <p className="font-display text-xl text-acacia-700">{result.status === 'CONFIRMED' ? 'You are registered' : 'Your places are held'}</p>
+          <p className="font-display text-xl text-acacia-700">{result.alreadyRegistered ? 'You’re already registered' : result.status === 'CONFIRMED' ? 'You are registered' : 'Your places are held'}</p>
           <p className="mt-1 text-sm text-ink-soft">
             Reference <strong>{result.reference}</strong> — show it at the door.
             {result.status !== 'CONFIRMED' && ` Pay ${formatMoney({ amount: result.amountDue, currency: result.currency })} using the details below, then send your confirmation on WhatsApp. Your registration is confirmed once the payment is verified.`}
