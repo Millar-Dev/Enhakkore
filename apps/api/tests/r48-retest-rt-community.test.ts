@@ -8,7 +8,7 @@ import { sha256 } from '../src/lib/crypto';
 import { hashPassword } from '../src/lib/passwords';
 import { attachRealtime, broadcastMessage } from '../src/realtime/socket';
 import { releaseBooking } from '../src/services/bookings';
-import { strike } from '../src/services/safety';
+import { recordFilterCatch } from '../src/services/safety';
 import { ACCOUNTS, prisma, startApi, type Api } from './helpers';
 
 /**
@@ -420,7 +420,9 @@ describe('M-2 retest: removal paths against a live socket', () => {
     assert.equal(heard(live.events, conv.id, body), false, 'cancelled traveller still receives live trip messages');
   });
 
-  test('third safety strike in a non-community (activity) chat takes the socket off the room', async () => {
+  // Owner decision (final closure): the safety filter removes nobody. Three catches leave the member in the
+  // chat and on its live channel; removing someone is a moderator's decision (covered by the removal tests).
+  test('three safety-filter catches in a non-community (activity) chat remove nobody: the member still hears the chat', async () => {
     const m = await person('zzrm2e');
     // A real activity with an approved place: conversation:join now re-checks the activity itself, not only the chat row.
     const host = await person('zzrm2eh');
@@ -431,15 +433,15 @@ describe('M-2 retest: removal paths against a live socket', () => {
     const live = open(m.token);
     assert.equal(await live.ready, 'connected');
     assert.deepEqual(await ackOf(live.s, 'conversation:join', conv.id), { ok: true });
-    for (let i = 0; i < 3; i++) await strike({ userId: m.id, conversationId: conv.id, reason: 'retest', title: 'zzr', link: '/' });
+    for (let i = 0; i < 3; i++) await recordFilterCatch({ userId: m.id, conversationId: conv.id, reason: 'retest' });
     const row = await prisma.conversationMember.findUniqueOrThrow({ where: { conversationId_userId: { conversationId: conv.id, userId: m.id } } });
-    assert.ok(row.bannedAt && row.leftAt, 'banned in the database');
+    assert.ok(!row.bannedAt && !row.leftAt, 'still a member in the database');
     broadcastMessage(conv.id, fakeMessage(`after-strike-${stamp}`));
     await settle();
-    assert.equal(heard(live.events, conv.id, `after-strike-${stamp}`), false, 'struck-out member still hears the chat live');
+    assert.equal(heard(live.events, conv.id, `after-strike-${stamp}`), true, 'still hears the chat live');
   });
 
-  test('third safety strike in a community chat takes the socket off the room', async () => {
+  test('three safety-filter catches in a community chat remove nobody: still a member, still hears the chat', async () => {
     const c = await community('FREE');
     const m = await person('zzrm2f');
     await prisma.communityMember.create({ data: { communityId: c.id, userId: m.id, status: 'ACTIVE' } });
@@ -448,10 +450,10 @@ describe('M-2 retest: removal paths against a live socket', () => {
     const live = open(m.token);
     assert.equal(await live.ready, 'connected');
     assert.deepEqual(await ackOf(live.s, 'conversation:join', conv.id), { ok: true });
-    for (let i = 0; i < 3; i++) await strike({ userId: m.id, conversationId: conv.id, reason: 'retest', title: 'zzr', link: '/' });
-    assert.equal((await membership(c.id, m.id))?.status, 'REMOVED');
+    for (let i = 0; i < 3; i++) await recordFilterCatch({ userId: m.id, conversationId: conv.id, reason: 'retest' });
+    assert.equal((await membership(c.id, m.id))?.status, 'ACTIVE');
     broadcastMessage(conv.id, fakeMessage(`after-cstrike-${stamp}`));
     await settle();
-    assert.equal(heard(live.events, conv.id, `after-cstrike-${stamp}`), false);
+    assert.equal(heard(live.events, conv.id, `after-cstrike-${stamp}`), true);
   });
 });

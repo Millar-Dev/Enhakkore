@@ -315,16 +315,16 @@ function WorldClubs() {
   );
 }
 
-/** What the sexual-content filter removed in community and group chats. */
+/** What the sexual-content filter caught in community, group and trip chats (each catch waits in the review queue). */
 function Safety() {
   const [d, setD] = useState<{ imageCheck: boolean; items: { id: string; at: string; reason: string; member: string; chat: string | null }[] } | null>(null);
   useEffect(() => { void api.get<NonNullable<typeof d>>('/cc/xp/safety').then(setD).catch(() => undefined); }, []);
   const label: Record<string, string> = { SEXUAL_IMAGE: 'Sexual photo', SEXUAL_TEXT: 'Explicit words', SEXUAL_LINK: 'Adult website link' };
   return (
     <Panel title="Safety filter">
-      <p className="text-sm text-ink-soft">Sexual content is removed automatically from community and group chats before anyone sees it. The chat shows a ⚠️ notice, the sender is warned, and three warnings in 30 days remove them from that chat. Explicit words and adult-site links are always checked.</p>
+      <p className="text-sm text-ink-soft">Sexual content in community, group, activity, event and trip chats is held before anyone sees it and waits for a moderator in Content moderation → Review queue. It reaches the chat only if approved. The sender is told it is waiting for review. Nobody is removed automatically: removing a member is a moderator’s decision. Explicit words and adult-site links are always checked.</p>
       {d && <p className={`mt-2 text-sm font-semibold ${d.imageCheck ? 'text-success' : 'text-danger'}`}>Photo checking: {d.imageCheck ? 'on (AI image check)' : 'off — needs ANTHROPIC_API_KEY on the API service; until then photos rely on member reports'}</p>}
-      {d === null ? <p className="mt-3 text-sm">Loading…</p> : d.items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing removed yet.</p> : (
+      {d === null ? <p className="mt-3 text-sm">Loading…</p> : d.items.length === 0 ? <p className="mt-3 text-sm text-ink-muted">Nothing caught yet.</p> : (
         <ul className="mt-3 divide-y divide-line text-sm">{d.items.map((r) => <li key={r.id} className="py-2"><strong>{r.member}</strong> <span className="text-ink-muted">· {label[r.reason] ?? r.reason} · {r.chat ?? 'chat'} · {new Date(r.at).toLocaleString()}</span></li>)}</ul>
       )}
     </Panel>

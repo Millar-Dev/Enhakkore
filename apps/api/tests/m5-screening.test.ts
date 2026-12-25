@@ -564,16 +564,28 @@ describe('personal chats, group chats and community chat messages are never scre
       .map((f) => f.slice(root.length + 1))
       .sort();
     // The five posting routes, plus (from M6) the moderators' queue and the author's own list, which only read and decide holds,
-    // plus (from M13) the deleted-account retention job, which only withdraws and clears holds and never screens.
-    assert.deepEqual(users, ['routes/cc/contentModeration.ts', 'routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts', 'services/heldPostQueue.ts', 'services/heldPostRetention.ts']);
+    // plus (from M13) the deleted-account retention job, which only withdraws and clears holds and never screens,
+    // plus (owner decision, final closure) the two chat routes, which hold what the sexual-content filter catches
+    // (holdPost) and never run the word filter, and safety.ts, which only names the queue in a comment.
+    assert.deepEqual(users, ['routes/cc/contentModeration.ts', 'routes/conversations.ts', 'routes/groupChats.ts', 'routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts', 'services/heldPostQueue.ts', 'services/heldPostRetention.ts', 'services/safety.ts']);
     const screeners = files
       .filter((f) => !f.endsWith('contentScreening.ts') && /screenPost\(/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(root.length + 1))
       .sort();
     assert.deepEqual(screeners, ['routes/groups.ts', 'routes/me.ts', 'routes/recaps.ts', 'routes/studyGroups.ts', 'routes/xp.ts']);
-    // The chat, DM, realtime, story, place-review and prediction code does not screen.
+    // The chat, DM, realtime, story, place-review and prediction code does not screen with the word filter.
     for (const f of ['routes/messages.ts', 'routes/groupChats.ts', 'routes/conversations.ts', 'realtime/socket.ts', 'routes/predictions.ts', 'routes/explore.ts', 'routes/community.ts']) {
-      assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /screenPost|contentScreening/, f);
+      assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /screenPost|wordFilter|moderationTerms|contentModerationSettings/, f);
+    }
+    // DMs, the live socket, stories, place reviews and predictions do not touch the held-post service at all.
+    for (const f of ['routes/messages.ts', 'realtime/socket.ts', 'routes/predictions.ts', 'routes/explore.ts', 'routes/community.ts']) {
+      assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), /contentScreening/, f);
+    }
+    // The two chat routes use only the hold side of it, for the sexual-content filter.
+    for (const f of ['routes/groupChats.ts', 'routes/conversations.ts']) {
+      const line = readFileSync(join(root, f), 'utf8').match(/^import \{([^}]*)\} from '\.\.\/services\/contentScreening';$/m);
+      assert.ok(line, f);
+      assert.deepEqual(line![1].split(',').map((n) => n.trim()).sort(), ['cannotPublish', 'heldChatError', 'holdPost', 'registerHeldPublisher'], f);
     }
   });
 });

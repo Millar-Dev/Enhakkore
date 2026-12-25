@@ -100,10 +100,10 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       try {
         return await api.post<Message>(`/experience-chats/${id}/messages`, { body: item.body, kind: item.kind, attachments: item.attachments, replyToId: item.replyToId ?? undefined, clientId: item.clientId }, { signal: AbortSignal.timeout(20000) });
       } catch (caught) {
-        // Removed by the safety filter: the chat shows the warning instead, so the local copy goes.
-        if (caught instanceof ApiError && caught.code === 'sexual_content') {
+        // Held by the safety filter for a moderator: it is not in the chat (it appears only if approved),
+        // so the local copy goes and the sender sees why.
+        if (caught instanceof ApiError && caught.code === 'held_for_review') {
           setError(caught.message);
-          void load();
           return { id: '', clientId: item.clientId } as Message;
         }
         throw caught;
@@ -156,7 +156,6 @@ export default function ChatPage({ params }: { params: Promise<{ id: string }> }
       outbox.enqueue({ body: caption || file.name || (kind === 'VOICE' ? 'Voice message' : 'File'), kind, attachments: [stored.url] });
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'The file could not be sent.');
-      if (caught instanceof ApiError && caught.code === 'sexual_content') void load();
     } finally {
       setSendingFile(false);
     }

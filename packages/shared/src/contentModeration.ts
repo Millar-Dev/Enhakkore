@@ -55,13 +55,18 @@ export function isModerationCategory(value: unknown): value is ModerationCategor
 /* Held posts (the review queue)                                       */
 /* ------------------------------------------------------------------ */
 
-/** The kinds of post that are screened and can be held. Chats are never here. */
+/**
+ * The kinds of post that can be held. The word filter screens the first five only. A chat message is
+ * held only by the sexual-content filter of community, group, activity, event and trip chats: it waits
+ * for a moderator instead of being removed, and nobody is removed from a chat automatically.
+ */
 export const HELD_POST_SURFACES = [
   { key: 'ANNOUNCEMENT', label: 'Announcement', noun: 'announcement' },
   { key: 'RECAP', label: 'Activity recap', noun: 'recap' },
   { key: 'RECAP_COMMENT', label: 'Recap comment', noun: 'comment' },
   { key: 'TRIP_REVIEW', label: 'Trip review', noun: 'trip review' },
   { key: 'GROUP_RESOURCE', label: 'Group resource', noun: 'group resource' },
+  { key: 'CHAT_MESSAGE', label: 'Chat message', noun: 'chat message' },
 ] as const;
 export type HeldPostSurface = (typeof HELD_POST_SURFACES)[number]['key'];
 

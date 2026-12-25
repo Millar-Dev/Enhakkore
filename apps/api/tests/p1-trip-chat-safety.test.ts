@@ -13,7 +13,8 @@ import { eventually, harness, settle, type Harness, type Member } from './p1-chi
  *  - Country respects the member's location-privacy setting.
  *  - Notifications carry no author name (row and push).
  *  - Posting: own-storage attachments only (no javascript:, no outside hosts), the sexual-content filter
- *    with three strikes, and no outside links for travellers (the organiser and team may link).
+ *    (held for a moderator, nobody removed automatically), and no outside links for travellers (the
+ *    organiser and team may link).
  *  - A seat that was left or banned is not a member (REST and live channel).
  */
 let h: Harness;
@@ -205,26 +206,32 @@ describe('A2-1 posting safety', () => {
     assert.equal(stored, 0);
   });
 
-  test('sexual text is removed with a warning, the chat notice names nobody, and three strikes remove the sender', async () => {
+  test('sexual text waits for a moderator: never delivered, no notice in the group, and three catches remove nobody', async () => {
     const offender = await h.member('tripstrike', 15);
     await seat(offender);
+    const before = await prisma.message.count({ where: { conversationId } });
     for (let i = 1; i <= 3; i++) {
       const r = await post(offender.token, { body: `send nudes ${i}` });
       assert.equal(r.status, 422, JSON.stringify(r.body));
-      assert.equal(r.body.error?.code, 'sexual_content');
+      assert.equal(r.body.error?.code, 'held_for_review');
+      assert.match(r.body.error?.message ?? '', /waiting for a moderator/);
     }
-    assert.equal(await prisma.message.count({ where: { conversationId, body: { contains: 'send nudes' } } }), 0, 'never stored');
-    assert.equal(await prisma.moderationStrike.count({ where: { userId: offender.id, conversationId } }), 3);
-    const notices = await prisma.message.findMany({ where: { conversationId, kind: 'SYSTEM', moderationReason: { not: null } } });
-    assert.ok(notices.length >= 3);
-    for (const n of notices) assert.ok(!n.body.includes(offender.username) && !n.body.includes('tripstrike'), n.body);
+    assert.equal(await prisma.message.count({ where: { conversationId } }), before, 'nothing written to the group, not even a notice');
+    assert.equal(await prisma.moderationHold.count({ where: { surface: 'CHAT_MESSAGE', contextId: conversationId, authorId: offender.id, status: 'PENDING' } }), 3, 'each one waits for review');
+    assert.equal(await prisma.moderationStrike.count({ where: { userId: offender.id, conversationId } }), 3, 'kept in the moderation history');
     const row = await prisma.conversationMember.findUniqueOrThrow({ where: { conversationId_userId: { conversationId, userId: offender.id } } });
-    assert.ok(row.bannedAt && row.leftAt, 'removed after three strikes');
-    assert.equal((await h.api.request('GET', `/conversations/${conversationId}`, { token: offender.token })).status, 404);
-    assert.equal((await post(offender.token, { body: 'back again' })).status, 404);
-    // The adult viewer sees the notices without the offender's id.
-    const list = await h.api.request('GET', `/conversations/${conversationId}/messages?limit=80`, { token: michael });
-    assert.ok(!JSON.stringify(list.body).includes(offender.id));
+    assert.ok(!row.bannedAt && !row.leftAt, 'not removed automatically');
+    assert.equal((await h.api.request('GET', `/conversations/${conversationId}`, { token: offender.token })).status, 200, 'still in the group');
+    assert.equal((await post(offender.token, { body: 'sorry, see you at the gate' })).status, 201, 'can still post');
+    // A moderator approves one (a false positive): it reaches the trip group under its author.
+    const hold = await prisma.moderationHold.findFirstOrThrow({ where: { surface: 'CHAT_MESSAGE', contextId: conversationId, authorId: offender.id, status: 'PENDING' }, orderBy: { createdAt: 'asc' } });
+    const approved = await h.api.request('POST', `/cc/content-moderation/holds/${hold.id}/approve`, { token: admin, body: {} });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    const stored = await prisma.message.findUniqueOrThrow({ where: { id: approved.body.publishedId } });
+    assert.equal(stored.conversationId, conversationId);
+    assert.equal(stored.userId, offender.id);
+    const seen = await h.api.request('GET', `/conversations/${conversationId}/messages?limit=80`, { token: michael });
+    assert.ok(seen.body.items.some((m: { id: string }) => m.id === stored.id), 'another traveller reads it');
   });
 
   test('outside links: refused for a traveller (422), allowed for the organiser and the team; Enhakkore links are fine for everyone', async () => {

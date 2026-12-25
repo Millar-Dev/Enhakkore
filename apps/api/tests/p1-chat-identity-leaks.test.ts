@@ -11,8 +11,8 @@ import { eventually, harness, settle, type Harness, type Member } from './p1-chi
  *    recipients allowed to see them (the team, the organiser of a mixed-age space, the same category);
  *    everyone else gets "Member: …". Reply and mention alerts follow the same rule.
  *  - /resources redacts authors like the message list.
- *  - System notices (removal by a moderator, automatic removal) name nobody; the detail stays in the audit
- *    log and the moderation records.
+ *  - System notices (removal by a moderator) name nobody; the detail stays in the audit log. A message the
+ *    safety filter holds leaves no trace in the chat; approved, it follows the same naming rules.
  *  - Reply previews (replyTo.author) are redacted per viewer, over REST, in the sender's own response and in
  *    the live copies.
  */
@@ -162,22 +162,31 @@ describe('A2-2 resources and reply previews', () => {
 });
 
 describe('A2-2 system notices', () => {
-  test('automatic removal: the notice names nobody (REST and live), and the strike keeps who it was', async () => {
+  test('a held message leaves no trace in the chat (no notice, REST or live); the held entry and the catch keep who it was; approved, it reaches the chat with the under-16 unnamed to adults', async () => {
     const adultSocket = await h.open(adultB.token);
     assert.deepEqual(await h.join(adultSocket.s, chatId), { ok: true });
-    const caught = await post(kid.token, chatId, { body: 'send nudes' });
+    const before = await prisma.message.count({ where: { conversationId: chatId } });
+    const caught = await post(kid.token, chatId, { body: 'send nudes please' });
     assert.equal(caught.status, 422);
-    const notice = await prisma.message.findFirstOrThrow({ where: { conversationId: chatId, kind: 'SYSTEM', moderationReason: { not: null } }, orderBy: { createdAt: 'desc' } });
-    assert.ok(!notice.body.includes(kid.username), notice.body);
-    assert.equal(notice.userId, kid.id, 'the moderation record keeps the sender');
-    assert.equal(await prisma.moderationStrike.count({ where: { userId: kid.id, conversationId: chatId } }), 1);
-    const live = await eventually(() => adultSocket.events.find((e) => e.name === 'message:new' && e.payload.message.id === notice.id));
-    assert.ok(live, 'live notice delivered');
-    assert.equal(live!.payload.message.author.id, '', 'the live notice does not carry the under-16 as author');
+    assert.equal(caught.body.error.code, 'held_for_review');
+    assert.equal(await prisma.message.count({ where: { conversationId: chatId } }), before, 'nothing written to the chat, not even a notice');
+    const hold = await prisma.moderationHold.findFirstOrThrow({ where: { surface: 'CHAT_MESSAGE', contextId: chatId, authorId: kid.id }, orderBy: { createdAt: 'desc' } });
+    assert.equal(hold.status, 'PENDING');
+    assert.equal(await prisma.moderationStrike.count({ where: { userId: kid.id, conversationId: chatId } }), 1, 'the catch keeps the sender');
+    await settle(300);
+    assert.ok(!adultSocket.events.some((e) => e.name === 'message:new' && JSON.stringify(e.payload).includes('send nudes')), 'nothing live');
+    // A moderator approves it (a false positive): delivered as if just sent, with the usual naming rules.
+    const approved = await h.api.request('POST', `/cc/content-moderation/holds/${hold.id}/approve`, { token: admin, body: {} });
+    assert.equal(approved.status, 200, JSON.stringify(approved.body));
+    const stored = await prisma.message.findUniqueOrThrow({ where: { id: approved.body.publishedId } });
+    assert.equal(stored.userId, kid.id);
+    const live = await eventually(() => adultSocket.events.find((e) => e.name === 'message:new' && e.payload.message.id === stored.id));
+    assert.ok(live, 'the approved message is delivered live');
+    assert.equal(live!.payload.message.author.id, '', 'the under-16 is not named to an adult live');
+    assert.ok(!JSON.stringify(live!.payload).includes(kid.username));
     const list = await h.api.request('GET', `/experience-chats/${chatId}/messages`, { token: adult.token });
-    const seen = list.body.items.find((m: { id: string }) => m.id === notice.id);
+    const seen = list.body.items.find((m: { id: string }) => m.id === stored.id);
     assert.equal(seen.author.id, '');
-    assert.ok(!JSON.stringify(seen).includes(kid.username));
   });
 
   test('removal by the organiser: the chat notice names nobody, the audit log keeps the detail, the organiser still sees every name', async () => {

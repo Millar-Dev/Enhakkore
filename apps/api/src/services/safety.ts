@@ -1,9 +1,6 @@
 import Anthropic from '@anthropic-ai/sdk';
 import sharp from 'sharp';
 import { prisma } from '../lib/prisma';
-import { notify, notifyStaff } from './notifications';
-import { removeMember } from './communityMembership';
-import { removeFromConversation } from '../realtime/socket';
 import { safeFetch } from '../lib/urlGuard';
 import { readPublicUpload } from './storage/publicFile';
 
@@ -12,10 +9,14 @@ import { readPublicUpload } from './storage/publicFile';
  *
  * Text and links are checked against a list of explicit words and adult
  * sites. Photos are checked by an AI image classifier (Claude) before anyone
- * sees them. Anything caught is never delivered; the chat shows a warning ⚠️,
- * the sender is warned, and three strikes in 30 days remove them from that
- * chat and alert the team. Without an Anthropic key photos cannot be checked
- * automatically and rely on member reports (said in the admin panel).
+ * sees them. Anything caught is not delivered straight away: it is held for a
+ * moderator in the review queue (surface CHAT_MESSAGE, services/contentScreening.ts)
+ * and reaches the chat only if a moderator approves it. The sender is told it is
+ * waiting for review; the chat shows nothing. Nobody is removed from a chat or a
+ * community automatically: removals are a moderator's decision. Each catch is
+ * kept in the moderation history (recordFilterCatch). Without an Anthropic key
+ * photos cannot be checked automatically and rely on member reports (said in the
+ * admin panel).
  */
 
 const ADULT_SITES = /\b(pornhub|xvideos|xnxx|xhamster|redtube|youporn|brazzers|onlyfans|chaturbate|stripchat|spankbang|eporner|porntrex|rule34|fansly|livejasmin|bongacams)\b/i;
@@ -101,29 +102,13 @@ export async function sexualImages(urls: string[], ownHost?: string): Promise<bo
   return unknown ? null : false;
 }
 
-/** Records a strike, warns the sender, and after three in 30 days removes them from the chat. */
-export async function strike(input: { userId: string; conversationId: string; reason: string; title: string; link: string }) {
+/**
+ * Keeps a safety-filter catch in the moderation history (the team's Safety view). History only: it
+ * sends no warning, counts toward nothing and removes nobody. The held message itself waits in the
+ * review queue.
+ */
+export async function recordFilterCatch(input: { userId: string; conversationId: string; reason: string }) {
   await prisma.moderationStrike.create({ data: { userId: input.userId, conversationId: input.conversationId, reason: input.reason } });
-  const recent = await prisma.moderationStrike.count({ where: { userId: input.userId, createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) } } });
-  await notify({ userId: input.userId, type: 'ANNOUNCEMENT', title: '⚠️ Your message was removed', body: `Sexual content is not allowed on Enhakkore (${input.title}). ${recent >= 3 ? 'You have been removed from this chat after repeated warnings.' : `Warning ${recent} of 3: repeated breaks remove you from the chat.`}`, link: input.link });
-  if (recent >= 3) {
-    // Removed from the chat (history stays); in a community or group, removed from it too.
-    // Removed for good (like an organiser's removal): history up to now stays readable, nothing newer, no way back by re-opening.
-    const at = new Date();
-    await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, leftAt: null }, data: { leftAt: at } });
-    const conv = await prisma.conversation.findUnique({ where: { id: input.conversationId } });
-    // Communities handle it through membership (below); activity and event chats remember the removal.
-    if (conv?.subjectType !== 'COMMUNITY') await prisma.conversationMember.updateMany({ where: { conversationId: input.conversationId, userId: input.userId, bannedAt: null }, data: { bannedAt: at } });
-    // Off the live channel at once, whatever kind of chat it is.
-    await removeFromConversation(input.conversationId, input.userId).catch(() => undefined);
-    // Kept as REMOVED so rejoining does not undo it (the owner account is never removed).
-    if (conv?.subjectType === 'COMMUNITY' && conv.subjectId) {
-      const community = await prisma.community.findUnique({ where: { id: conv.subjectId }, select: { id: true, parentId: true } });
-      if (community) await removeMember(community, input.userId).catch(() => undefined);
-    }
-    await notifyStaff('communities.view', { type: 'ANNOUNCEMENT', title: 'Member removed by the safety filter', body: `Three sexual-content strikes in 30 days in ${input.title}.`, link: '/admin/moderation' });
-  }
-  return recent;
 }
 
 /* ------------------------------------------------------------------ */

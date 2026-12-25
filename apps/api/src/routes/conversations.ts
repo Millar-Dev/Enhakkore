@@ -1,18 +1,20 @@
 import { hasPermission, shortenText } from '@enhakkore/shared';
+import type { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
 import { messagePage, finishPage } from '../services/messageCursor';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, detailsWithEvidence, evidenceOf, fileReport, ALREADY_REPORTED } from '../services/reports';
-import { requireAuth } from '../middleware/auth';
+import { authUserForAccount, requireAuth } from '../middleware/auth';
+import { cannotPublish, heldChatError, holdPost, registerHeldPublisher } from '../services/contentScreening';
 import { notifyMany } from '../services/notifications';
 import { audit } from '../services/audit';
 import { parseList, parseObjects } from '../lib/json';
 import { broadcastMessage, removeFromConversation } from '../realtime/socket';
 import { toConversationMember, toMessage, toTripDate } from '../serializers';
 import { TEAM_ROLES, type ViewerGroup, type WithTeamRoles, appearsTo, isTeamAccount, viewerGroup } from '../services/ageSafety';
-import { outsideLink, sexualImages, sexualText, strike, uploadedFile } from '../services/safety';
+import { outsideLink, recordFilterCatch, sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { locationShown } from '../services/social';
 import { env } from '../env';
 import { ANONYMOUS_AUTHOR } from './groupChats';
@@ -406,19 +408,22 @@ conversationsRouter.post(
     if (!isOrganizer && !canModerate && outsideLink(input.body)) {
       throw new ApiError(422, 'Links to other websites are not allowed in trip groups, to keep everyone safe from scams and harmful sites. Share the name instead.', 'link_blocked');
     }
-    // Sexual content is never delivered: the group gets a notice that names nobody, the sender a warning, and
-    // three strikes in 30 days remove them from the group (services/safety.ts). Who it was stays in the
-    // moderation history (the strike and the notice's own record), never in the chat.
+    // Sexual content is never delivered straight away: it waits for a moderator in the review queue
+    // (services/contentScreening.ts, surface CHAT_MESSAGE) and reaches the group only if approved. Nobody
+    // is removed from the group automatically, and the group sees no notice. The catch is kept in the
+    // moderation history (services/safety.ts recordFilterCatch).
     const caught = sexualText(input.body) ?? ((input.attachments.length && ['IMAGE', 'TEXT'].includes(input.kind)) || input.kind === 'IMAGE' ? ((await sexualImages(input.attachments)) === true ? 'SEXUAL_IMAGE' : null) : null);
     if (caught) {
-      const notice = await prisma.message.create({
-        data: { conversationId: conversation.id, userId: viewer.id, kind: 'SYSTEM', body: '⚠️ A message was removed automatically: sexual content is not allowed on Enhakkore.', moderatedAt: new Date(), moderationReason: caught },
-        include: { author: PERSON },
+      const hold = await holdPost({
+        surface: 'CHAT_MESSAGE',
+        contextId: conversation.id,
+        authorId: viewer.id,
+        payload: { variant: 'trip', body: input.body, kind: input.kind, attachments: input.attachments, clientId: input.clientId ?? null, caught },
+        matches: [],
+        clientKey: input.clientId ?? null,
       });
-      // Names nobody to other travellers (only the team and the organiser learn who, as on the REST routes).
-      broadcastMessage(conversation.id, toMessage(notice, organizerUserId), { author: notice.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, restrictedTo: (v) => tripSeesAll(v, trip) });
-      const count = await strike({ userId: viewer.id, conversationId: conversation.id, reason: caught, title: conversation.title ?? 'Trip group', link: `/account/groups/${conversation.id}` });
-      throw new ApiError(422, `⚠️ Removed: sexual content is not allowed here. Warning ${Math.min(count, 3)} of 3${count >= 3 ? ' — you have been removed from this group.' : '.'}`, 'sexual_content');
+      await recordFilterCatch({ userId: viewer.id, conversationId: conversation.id, reason: caught });
+      throw heldChatError(hold);
     }
 
     const message = await prisma.message.create({
@@ -437,49 +442,113 @@ conversationsRouter.post(
       }
       throw error;
     });
-
-    const dto = { ...toMessage(message, organizerUserId), clientId: message.clientId };
-    // Live copies: a viewer who may not see the author by name gets the label that links to nobody. The
-    // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes. A hidden profile
-    // is named only to the team, the organiser and the author (tripShows).
-    const hidden = message.userId !== organizerUserId && message.author.profileVisibility === 'HIDDEN';
-    const namedToAll = message.userId === organizerUserId || (!hidden && isTeamAccount(message.author));
-    if (namedToAll) broadcastMessage(conversation.id, dto);
-    else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, ...(hidden ? { restrictedTo: (v: { id: string; role: string; permissions?: string[] }) => tripSeesAll(v, trip) } : {}) });
-    res.status(201).json(dto);
-
-    // After the reply: notifications never hold up the sender.
-    void (async () => {
-
-    if (input.kind === 'ANNOUNCEMENT') {
-      const recipients = conversation.members
-        .map((member) => member.userId)
-        .filter((userId) => userId !== viewer.id);
-      await notifyMany(recipients, {
-        type: 'ANNOUNCEMENT',
-        title: `Announcement · ${conversation.title}`,
-        body: shortenText(input.body, 160),
-        link: `/account/groups/${conversation.id}`,
-      });
-    } else {
-      // A chat notice for members who have not opened the group since it was last quiet,
-      // and only one unread notice per group — never one per message. Age safety: it names nobody
-      // (no author name or picture), for every recipient.
-      const candidates = conversation.members.filter((member) => member.userId !== viewer.id && !member.muted).map((member) => member.userId);
-      // Someone who blocked the sender hears nothing from them (as in community and group chats).
-      const blockers = new Set((await prisma.block.findMany({ where: { blockedId: viewer.id, blockerId: { in: candidates } }, select: { blockerId: true } })).map((row) => row.blockerId));
-      const recipients = candidates.filter((userId) => !blockers.has(userId));
-      const link = `/account/groups/${conversation.id}`;
-      const alreadyNotified = new Set(
-        (await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((row) => row.userId),
-      );
-      await notifyMany(
-        recipients.filter((userId) => !alreadyNotified.has(userId)),
-        { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: shortenText(input.body, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
-      );
-    }
-    })().catch((error) => console.error('[trip group] notify failed', error));
+    res.status(201).json(deliverTripMessage({ conversation, organizerUserId, trip }, message, input, viewer.id));
   }),
+);
+
+type TripGroup = Awaited<ReturnType<typeof authorize>>['conversation'];
+type TripMessage = Prisma.MessageGetPayload<{ include: { author: typeof PERSON } }>;
+
+/**
+ * A stored trip-group message reaches the group: live copies (named only to those who may see the author)
+ * and, after the reply, notifications. Shared by a normal send and by a moderator approving a held message.
+ */
+function deliverTripMessage(
+  ctx: { conversation: TripGroup; organizerUserId: string; trip: { organizerUserId: string; isEnhakkoreTrip: boolean } },
+  message: TripMessage,
+  input: { body: string; kind: string },
+  senderId: string,
+) {
+  const { conversation, organizerUserId, trip } = ctx;
+  const viewer = { id: senderId };
+  const dto = { ...toMessage(message, organizerUserId), clientId: message.clientId };
+  // Live copies: a viewer who may not see the author by name gets the label that links to nobody. The
+  // organiser and Enhakkore's team accounts are named to everyone, as on the REST routes. A hidden profile
+  // is named only to the team, the organiser and the author (tripShows).
+  const hidden = message.userId !== organizerUserId && message.author.profileVisibility === 'HIDDEN';
+  const namedToAll = message.userId === organizerUserId || (!hidden && isTeamAccount(message.author));
+  if (namedToAll) broadcastMessage(conversation.id, dto);
+  else broadcastMessage(conversation.id, dto, { author: message.author, seesAllIds: [organizerUserId], anonymous: { ...ANONYMOUS_AUTHOR, isOrganizer: false }, ...(hidden ? { restrictedTo: (v: { id: string; role: string; permissions?: string[] }) => tripSeesAll(v, trip) } : {}) });
+
+  // After the reply: notifications never hold up the sender.
+  void (async () => {
+
+  if (input.kind === 'ANNOUNCEMENT') {
+    const recipients = conversation.members
+      .map((member) => member.userId)
+      .filter((userId) => userId !== viewer.id);
+    await notifyMany(recipients, {
+      type: 'ANNOUNCEMENT',
+      title: `Announcement · ${conversation.title}`,
+      body: shortenText(input.body, 160),
+      link: `/account/groups/${conversation.id}`,
+    });
+  } else {
+    // A chat notice for members who have not opened the group since it was last quiet,
+    // and only one unread notice per group — never one per message. Age safety: it names nobody
+    // (no author name or picture), for every recipient.
+    const candidates = conversation.members.filter((member) => member.userId !== viewer.id && !member.muted).map((member) => member.userId);
+    // Someone who blocked the sender hears nothing from them (as in community and group chats).
+    const blockers = new Set((await prisma.block.findMany({ where: { blockedId: viewer.id, blockerId: { in: candidates } }, select: { blockerId: true } })).map((row) => row.blockerId));
+    const recipients = candidates.filter((userId) => !blockers.has(userId));
+    const link = `/account/groups/${conversation.id}`;
+    const alreadyNotified = new Set(
+      (await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((row) => row.userId),
+    );
+    await notifyMany(
+      recipients.filter((userId) => !alreadyNotified.has(userId)),
+      { type: 'CHAT_MESSAGE', title: `New messages · ${conversation.title}`, body: shortenText(input.body, 120), link, entityId: conversation.id, push: { title: conversation.title ?? undefined, icon: null } },
+    );
+  }
+  })().catch((error) => console.error('[trip group] notify failed', error));
+  return dto;
+}
+
+
+/*
+ * Approving a held trip-group message: the author must still be on the trip group (or its organiser) and
+ * the group open, checked again now. It is then stored and delivered as if just sent.
+ */
+async function heldTripContext(hold: { authorId: string; contextId: string }) {
+  const author = await authUserForAccount(hold.authorId);
+  if (!author) throw cannotPublish('The author’s account is no longer active.');
+  const ctx = await authorize(hold.contextId, author).catch(() => {
+    throw cannotPublish('That trip group no longer exists.');
+  });
+  if (!ctx.isMember && !ctx.isOrganizer) throw cannotPublish('The author is no longer in this trip group.');
+  if (ctx.readOnly) throw cannotPublish('This trip group has been archived.');
+  return ctx;
+}
+
+registerHeldPublisher(
+  'CHAT_MESSAGE',
+  {
+    async check(hold, payload) {
+      const ctx = await heldTripContext(hold);
+      if (payload.kind === 'ANNOUNCEMENT' && !ctx.isOrganizer) throw cannotPublish('Only the organizer can post announcements.');
+    },
+    async create(tx, hold, payload) {
+      const input = { body: String(payload.body ?? ''), kind: String(payload.kind ?? 'TEXT') };
+      const clientId = typeof payload.clientId === 'string' ? payload.clientId : null;
+      const taken = clientId ? await tx.message.findUnique({ where: { conversationId_clientId: { conversationId: hold.contextId, clientId } }, select: { id: true } }) : null;
+      const message = await tx.message.create({
+        data: { conversationId: hold.contextId, userId: hold.authorId, body: input.body, kind: input.kind, attachments: JSON.stringify(Array.isArray(payload.attachments) ? payload.attachments : []), clientId: taken ? null : clientId },
+        include: { author: PERSON },
+      });
+      return {
+        id: message.id,
+        after: async () => {
+          const ctx = await heldTripContext(hold);
+          const trip = { organizerUserId: ctx.organizerUserId, isEnhakkoreTrip: ctx.conversation.departure.trip.organizer.slug === 'enhakkore' };
+          deliverTripMessage({ conversation: ctx.conversation, organizerUserId: ctx.organizerUserId, trip }, message, input, hold.authorId);
+        },
+      };
+    },
+    async link(hold) {
+      return `/account/groups/${hold.contextId}`;
+    },
+  },
+  'trip',
 );
 
 conversationsRouter.post(

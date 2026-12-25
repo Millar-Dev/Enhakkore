@@ -224,8 +224,8 @@ describe('worldwide club communities', () => {
   });
 });
 
-describe('sexual content is removed from community chats', () => {
-  test('explicit words, adult links and sexual photos never reach the chat; a ⚠️ notice appears and strikes add up', async () => {
+describe('sexual content in community chats waits for a moderator', () => {
+  test('explicit words, adult links and sexual photos never reach the chat; no notice; each catch is held and recorded; nobody is removed', async () => {
     const c = await prisma.community.findFirstOrThrow({ where: { defaultKey: { contains: ':topic:' } } });
     const member = await api.register(`chat${stamp}`);
     const joined = await req('POST', `/community/xp/communities/${c.slug}/join`, member.token);
@@ -235,10 +235,10 @@ describe('sexual content is removed from community chats', () => {
     assert.equal(ok.status, 201, JSON.stringify(ok.body));
     const bad = await req('POST', `/experience-chats/${conv.id}/messages`, member.token, { body: 'check this pornhub link' });
     assert.equal(bad.status, 422);
-    assert.equal(bad.body.error.code, 'sexual_content');
-    assert.equal(await prisma.message.count({ where: { conversationId: conv.id, body: { contains: 'pornhub' } } }), 0, 'never stored');
-    const notice = await prisma.message.findFirst({ where: { conversationId: conv.id, kind: 'SYSTEM', moderationReason: 'SEXUAL_LINK' } });
-    assert.match(notice?.body ?? '', /^⚠️/);
+    assert.equal(bad.body.error.code, 'held_for_review');
+    assert.equal(await prisma.message.count({ where: { conversationId: conv.id, body: { contains: 'pornhub' } } }), 0, 'never stored in the chat');
+    assert.equal(await prisma.message.count({ where: { conversationId: conv.id, kind: 'SYSTEM', moderationReason: { not: null } } }), 0, 'no notice in the chat');
+    assert.equal(await prisma.moderationHold.count({ where: { surface: 'CHAT_MESSAGE', contextId: conv.id, authorId: member.id, status: 'PENDING' } }), 1);
     setImageClassifier(async () => true);
     const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: '#fff' } }).png().toBuffer();
     const up = await uploadImage(member.token, png, 'image/png', 'CHAT_MEDIA');
@@ -248,13 +248,12 @@ describe('sexual content is removed from community chats', () => {
     setImageClassifier(async () => false);
     const fine = await req('POST', `/experience-chats/${conv.id}/messages`, member.token, { body: 'match photo', kind: 'IMAGE', attachments: [up.url] });
     assert.equal(fine.status, 201, 'a clean photo goes through');
-    // Third strike: removed from the community and its chat.
+    // A third catch: still held, and the member stays in the community and its chat.
     await req('POST', `/experience-chats/${conv.id}/messages`, member.token, { body: 'send nudes' });
     assert.ok((await prisma.moderationStrike.count({ where: { userId: member.id } })) >= 3);
-    assert.equal(await prisma.communityMember.count({ where: { communityId: c.id, userId: member.id, status: 'ACTIVE' } }), 0);
-    assert.equal((await prisma.communityMember.findUniqueOrThrow({ where: { communityId_userId: { communityId: c.id, userId: member.id } } })).status, 'REMOVED', 'the removal sticks');
-    const strikes = await req('GET', '/cc/xp/safety', admin);
-    assert.ok(strikes.body.items.length >= 3);
+    assert.equal(await prisma.communityMember.count({ where: { communityId: c.id, userId: member.id, status: 'ACTIVE' } }), 1, 'not removed automatically');
+    const catches = await req('GET', '/cc/xp/safety', admin);
+    assert.ok(catches.body.items.length >= 3);
   });
 });
 

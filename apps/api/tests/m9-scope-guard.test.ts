@@ -157,7 +157,10 @@ describe('1–2. DMs and group chats are untouched (switch ON, every category ON
       }
     };
     walk(root);
-    const MOD = /services\/(wordFilter|moderationTerms|contentScreening|wordHighlights|heldPostQueue|contentModerationSettings)'/;
+    // The word filter itself. (Owner decision, final closure: the chat routes may hold what the sexual-content
+    // filter catches through contentScreening's holdPost, checked below, but never use the word filter.)
+    const MOD = /services\/(wordFilter|moderationTerms|wordHighlights|heldPostQueue|contentModerationSettings)'|screenPost\(/;
+    const HOLD_ONLY = ['routes/groupChats.ts', 'routes/conversations.ts'];
     const messageWriters = files.filter((f) => /\.message\.create\(|\.message\.createMany\(/.test(readFileSync(f, 'utf8'))).map((f) => f.slice(root.length + 1)).sort();
     assert.ok(messageWriters.length >= 5, `found the message writers: ${messageWriters.join(', ')}`);
     for (const f of messageWriters) {
@@ -169,11 +172,14 @@ describe('1–2. DMs and group chats are untouched (switch ON, every category ON
         assert.match(src.slice(Math.max(0, at - 1500), at), /announcement/i, 'that place is the announcement route');
         continue;
       }
-      assert.doesNotMatch(src, MOD, `${f} writes chat messages and must not use moderation`);
+      assert.doesNotMatch(src, MOD, `${f} writes chat messages and must not use the word filter`);
+      if (!HOLD_ONLY.includes(f)) assert.doesNotMatch(src, /services\/contentScreening'/, `${f} writes chat messages and must not use moderation`);
     }
     // The live socket and the chat routes never touch moderation.
     for (const f of ['realtime/socket.ts', 'routes/messages.ts', 'routes/groupChats.ts', 'routes/conversations.ts', 'routes/gaming.ts', 'routes/gamingHub.ts', 'services/safety.ts']) {
-      assert.doesNotMatch(readFileSync(join(root, f), 'utf8'), MOD, f);
+      const src = readFileSync(join(root, f), 'utf8');
+      assert.doesNotMatch(src, MOD, f);
+      if (!HOLD_ONLY.includes(f)) assert.doesNotMatch(src, /services\/contentScreening'/, f);
     }
   });
 });

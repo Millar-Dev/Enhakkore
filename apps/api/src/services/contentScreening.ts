@@ -2,10 +2,16 @@
  * Content Moderation Control Centre — screening new community and general
  * posts, and holding the ones that contain a listed word.
  *
- * Covered, and only these: community announcements (communities and study
- * groups), activity recaps, recap comments, trip reviews and group resources.
- * Personal chats, group chats and community chat messages are never screened
- * here. Stories and place reviews keep their existing human review.
+ * Covered by the word filter, and only these: community announcements
+ * (communities and study groups), activity recaps, recap comments, trip
+ * reviews and group resources. Personal chats, group chats and community chat
+ * messages are never screened by the word filter. Stories and place reviews
+ * keep their existing human review.
+ *
+ * Chat messages use the same held entries and review queue for one thing only:
+ * a message the sexual-content filter catches in a community, group, activity,
+ * event or trip chat is held here (surface CHAT_MESSAGE) for a moderator,
+ * whatever the word filter's switch says. It is delivered only if approved.
  *
  * How it works:
  *  - Abusive-Word Moderation OFF: nothing is screened; posts are created
@@ -34,7 +40,7 @@ import { wordFilterIsOn } from './contentModerationSettings';
 import { categoryLabel, getActiveWordFilter } from './moderationTerms';
 import { notify, notifyStaff } from './notifications';
 
-export const HELD_SURFACES = ['ANNOUNCEMENT', 'RECAP', 'RECAP_COMMENT', 'TRIP_REVIEW', 'GROUP_RESOURCE'] as const;
+export const HELD_SURFACES = ['ANNOUNCEMENT', 'RECAP', 'RECAP_COMMENT', 'TRIP_REVIEW', 'GROUP_RESOURCE', 'CHAT_MESSAGE'] as const;
 export type HeldSurface = (typeof HELD_SURFACES)[number];
 export const HOLD_AUDIT_ENTITY = 'content_moderation_hold';
 
@@ -120,7 +126,16 @@ async function tellOnHold(hold: ModerationHold): Promise<void> {
   const pending = heldPostStatusMessage({ surface: hold.surface, status: 'PENDING' });
   await notify({ userId: hold.authorId, type: 'SYSTEM_ALERT', title: `Your ${heldPostNoun(hold.surface)} is waiting for review`, body: pending.message, link: '/account/held-posts', entityId: hold.id, dedupeKey: `held-post:${hold.id}:pending` }).catch(() => undefined);
   const hour = new Date().toISOString().slice(0, 13);
-  await notifyStaff('reviews.edit', { type: 'SYSTEM_ALERT', title: 'Posts are waiting for review', body: 'Abusive-word moderation held a new post. Open the review queue to approve or reject it.', link: '/admin/content-moderation?tab=queue', dedupeKey: `held-queue:${hour}` }).catch(() => undefined);
+  const staffNote =
+    hold.surface === 'CHAT_MESSAGE'
+      ? { title: 'Chat messages are waiting for review', body: 'The safety filter held a chat message. Open the review queue to approve or reject it.', dedupeKey: `held-chat-queue:${hour}` }
+      : { title: 'Posts are waiting for review', body: 'Abusive-word moderation held a new post. Open the review queue to approve or reject it.', dedupeKey: `held-queue:${hour}` };
+  await notifyStaff('reviews.edit', { type: 'SYSTEM_ALERT', ...staffNote, link: '/admin/content-moderation?tab=queue' }).catch(() => undefined);
+}
+
+/** A held chat message's reply to its sender: 422 with what happens next (never a message the chat would show). */
+export function heldChatError(hold: ModerationHold): ApiError {
+  return new ApiError(422, heldPostStatusMessage({ surface: 'CHAT_MESSAGE', status: hold.status, reason: hold.reason }).message, 'held_for_review', { holdId: hold.id, status: hold.status });
 }
 
 /** A held entry the author already sent with this client key, if any. */

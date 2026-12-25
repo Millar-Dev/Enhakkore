@@ -1045,7 +1045,7 @@ Each lookup and each photo shown is billed by Google: check their current prices
 
 **Members, WhatsApp style.** On any community or group → Members: search members; owners, admins and moderators tap a person for *Make admin / Dismiss as admin / Make moderator / Remove*, and use **Add members** to add people by username (they are told and can leave). The owner manages everyone; community admins appoint moderators and remove members; only Enhakkore (or the owner) makes admins. Removed members also leave the chat.
 
-**Safety filter** (Admin → Experiences → Safety filter). Sexual content is removed automatically from community and group chats before anyone sees it: explicit words and adult-site links always; photos by an AI image check when ANTHROPIC_API_KEY is set on the API service. The chat shows a ⚠️ notice, the sender is warned, and three warnings in 30 days remove them from that chat and alert the team. Videos and voice notes are not scanned; members can report them.
+**Safety filter** (Admin → Experiences → Safety filter). Sexual content in community, group, activity, event and trip chats is held before anyone sees it: explicit words and adult-site links always; photos by an AI image check when ANTHROPIC_API_KEY is set on the API service. A held message waits for a moderator in Content moderation → Review queue (kind: Chat message) and reaches the chat only if approved; rejected, it is never shown. The sender is told it is waiting for review, and the team gets an alert that the queue has something in it. Nobody is removed automatically: removing a member is a moderator’s decision. The Safety filter list shows every catch. Videos and voice notes are not scanned; members can report them.
 
 **Gaming Hub additions.** Games directory, Guild Competitions (upcoming / live / completed), Nearby Finder (opt-in; distance band and city only), and the blueprint’s addresses (/experiences/gaming/tournaments/…, /guilds/…, /matches) now open the right pages. In the account: My Gaming Sessions and a “Chats, alerts & history” tab; gaming chats are in Chats → Gaming with Guild, Tournament, Competition, Match, Community and Session filters.
 
@@ -1165,7 +1165,7 @@ Your powers are the same either way. Only the owner account sees or changes this
 
 - **Links.** Links to other websites are refused, with a friendly message. Links to Enhakkore itself and its pages are fine. Enhakkore's team can still post links.
 - **Photos and files.** They must be uploaded from the member's device. Pictures linked from other websites are refused, and uploads are re-encoded on the way in.
-- **Sexual content.** Sexual words, adult sites and sexual photos are removed automatically, with a ⚠️ notice in the chat. After 3 warnings the sender is removed. The photo check needs `ANTHROPIC_API_KEY` in Render.
+- **Sexual content.** Messages with sexual words, adult sites or sexual photos are held for a moderator and reach the chat only if approved. Nobody is removed automatically. The photo check needs `ANTHROPIC_API_KEY` in Render.
 
 **Category pages.** In Sports, Entertainment, Arts, Learning and Events, every category (for example Anime & Manga) now opens its own page with its communities, groups and activities.
 

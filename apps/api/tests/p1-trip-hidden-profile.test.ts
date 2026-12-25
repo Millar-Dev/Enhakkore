@@ -179,20 +179,14 @@ describe('trip chat hidden profiles, per channel', () => {
     assertNoLeak("the fellow's notifications", forFellow.map((n) => ({ title: n.title, body: n.body })));
   });
 
-  test('safety-filter notice written in their name; join and removal notices', async () => {
+  test('a message the safety filter holds writes no notice in the group; join and removal notices', async () => {
+    const before = await prisma.message.count({ where: { conversationId } });
     const r = await post(hidden.token, { body: 'send nudes' });
     assert.equal(r.status, 422, JSON.stringify(r.body));
-    const notice = await prisma.message.findFirstOrThrow({ where: { conversationId, kind: 'SYSTEM', userId: hidden.id }, orderBy: { createdAt: 'desc' } });
+    assert.equal(r.body.error.code, 'held_for_review');
+    assert.equal(await prisma.message.count({ where: { conversationId } }), before, 'nothing in the group, not even a notice');
     const forFellow = await h.api.request('GET', `/conversations/${conversationId}/messages?limit=100`, { token: fellow.token });
-    const seen = forFellow.body.items.find((m: { id: string }) => m.id === notice.id);
-    assert.ok(seen, 'the notice is shown');
-    assert.equal(seen.author.id, '');
-    // (Only the notice: earlier messages include text a traveller typed themselves, such as an @username.)
-    assertNoLeak('fellow notice', seen);
-    for (const [label, token] of [['organiser', organiser], ['staff', admin], ['hidden member', hidden.token]] as const) {
-      const list = await h.api.request('GET', `/conversations/${conversationId}/messages?limit=100`, { token });
-      assert.equal(list.body.items.find((m: { id: string }) => m.id === notice.id).author.id, hidden.id, `${label}: notice author named`);
-    }
+    assertNoLeak('fellow after a hold', forFellow.body.items.filter((m: { kind: string }) => m.kind === 'SYSTEM'));
     // Joining (a confirmed booking) and removal write no notice naming a member.
     const other = await h.member('tripjoin', 33);
     await seat(other);

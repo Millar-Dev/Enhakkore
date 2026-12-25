@@ -39,19 +39,22 @@ async function contextsFor(holds: ModerationHold[]): Promise<Map<string, Context
   const ids = (surface: string) => [...new Set(holds.filter((h) => h.surface === surface).map((h) => h.contextId))];
   const out = new Map<string, Context>();
   const communityIds = [...new Set([...ids('ANNOUNCEMENT'), ...ids('GROUP_RESOURCE')])];
-  const [communities, activities, recaps, bookings] = await Promise.all([
+  const [communities, activities, recaps, bookings, chats] = await Promise.all([
     communityIds.length ? prisma.community.findMany({ where: { id: { in: communityIds } }, select: { id: true, name: true, slug: true, kind: true } }) : [],
     ids('RECAP').length ? prisma.activity.findMany({ where: { id: { in: ids('RECAP') } }, select: { id: true, title: true, slug: true } }) : [],
     ids('RECAP_COMMENT').length ? prisma.activityRecap.findMany({ where: { id: { in: ids('RECAP_COMMENT') } }, select: { id: true, activity: { select: { title: true, slug: true, visibility: true } } } }) : [],
     ids('TRIP_REVIEW').length ? prisma.booking.findMany({ where: { id: { in: ids('TRIP_REVIEW') } }, select: { id: true, trip: { select: { title: true, slug: true } } } }) : [],
+    ids('CHAT_MESSAGE').length ? prisma.conversation.findMany({ where: { id: { in: ids('CHAT_MESSAGE') } }, select: { id: true, title: true, tripDateId: true } }) : [],
   ]);
   const kindLabel = (kind: string) => (kind === 'STUDY_GROUP' ? 'Study group' : kind === 'GROUP' ? 'Group' : 'Community');
   for (const c of communities) out.set(`c:${c.id}`, { label: c.name, kind: kindLabel(c.kind), link: `/experiences/communities/${c.slug}` });
   for (const a of activities) out.set(`a:${a.id}`, { label: a.title, kind: 'Activity', link: `/activities/${a.slug}` });
   for (const r of recaps) out.set(`r:${r.id}`, { label: `Recap of ${r.activity.title}`, kind: 'Recap', link: recapHref(r.id, r.activity) });
   for (const b of bookings) out.set(`b:${b.id}`, { label: b.trip.title, kind: 'Trip', link: `/travel/${b.trip.slug}` });
+  // A held chat message: the chat it was written in (trip groups and the other group chats live at different addresses).
+  for (const c of chats) out.set(`m:${c.id}`, { label: c.title, kind: c.tripDateId ? 'Trip group' : 'Group chat', link: c.tripDateId ? `/account/groups/${c.id}` : `/account/chats/${c.id}` });
   const keyFor = (h: ModerationHold) =>
-    h.surface === 'RECAP' ? `a:${h.contextId}` : h.surface === 'RECAP_COMMENT' ? `r:${h.contextId}` : h.surface === 'TRIP_REVIEW' ? `b:${h.contextId}` : `c:${h.contextId}`;
+    h.surface === 'RECAP' ? `a:${h.contextId}` : h.surface === 'RECAP_COMMENT' ? `r:${h.contextId}` : h.surface === 'TRIP_REVIEW' ? `b:${h.contextId}` : h.surface === 'CHAT_MESSAGE' ? `m:${h.contextId}` : `c:${h.contextId}`;
   const result = new Map<string, Context>();
   for (const h of holds) result.set(h.id, out.get(keyFor(h)) ?? { label: 'No longer available', kind: SURFACE_LABEL[h.surface] ?? 'Post', link: null });
   return result;
@@ -62,13 +65,19 @@ function contentOf(hold: ModerationHold) {
   const payload = parse<Record<string, unknown>>(hold.payload, {});
   const fields = ['title', 'caption', 'body']
     .filter((key) => typeof payload[key] === 'string' && (payload[key] as string).length > 0)
-    .map((key) => ({ key, label: hold.surface === 'TRIP_REVIEW' && key === 'body' ? 'Review' : hold.surface === 'RECAP_COMMENT' && key === 'body' ? 'Comment' : FIELD_LABEL[key] ?? key, text: payload[key] as string }));
+    .map((key) => ({ key, label: hold.surface === 'TRIP_REVIEW' && key === 'body' ? 'Review' : hold.surface === 'RECAP_COMMENT' && key === 'body' ? 'Comment' : hold.surface === 'CHAT_MESSAGE' && key === 'body' ? 'Message' : FIELD_LABEL[key] ?? key, text: payload[key] as string }));
   const details: Record<string, unknown> = {};
   if (typeof payload.rating === 'number') details.rating = payload.rating;
   if (Array.isArray(payload.media)) details.media = payload.media;
   if (Array.isArray(payload.photos) && payload.photos.length) details.photos = payload.photos;
   if (typeof payload.kind === 'string' && hold.surface === 'GROUP_RESOURCE') details.kind = payload.kind;
   if (typeof payload.url === 'string' && payload.url) details.url = payload.url;
+  // A held chat message: its photos or files, and what the safety filter caught (text or a photo).
+  if (hold.surface === 'CHAT_MESSAGE') {
+    if (Array.isArray(payload.attachments) && payload.attachments.length) details.photos = payload.attachments;
+    if (typeof payload.kind === 'string') details.kind = payload.kind;
+    if (typeof payload.caught === 'string') details.flag = payload.caught === 'SEXUAL_IMAGE' ? 'A photo looked sexual' : 'The text looked sexual';
+  }
   // After the retention period for a deleted account, the content is gone; say so instead of showing nothing.
   return { fields, details, ...(heldContentRemoved(hold.payload) ? { removed: true } : {}) };
 }

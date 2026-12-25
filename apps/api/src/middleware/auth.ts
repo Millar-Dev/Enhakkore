@@ -168,20 +168,7 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
       revokedAt: true,
       expiresAt: true,
       lastSeenAt: true,
-      user: {
-        select: {
-          id: true,
-          email: true,
-          name: true,
-          role: true,
-          status: true,
-          passwordChangedAt: true,
-          totpEnabled: true,
-          organizer: { select: { id: true } },
-          adminRole: { select: { name: true, permissions: true, scope: true } },
-          extraRoles: { select: { role: { select: { name: true, permissions: true, scope: true } } } },
-        },
-      },
+      user: { select: ACCOUNT_SELECT },
     },
   });
 
@@ -196,6 +183,25 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     void prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: new Date() } }).catch(() => undefined);
   }
 
+  return accountToAuthUser(user, session.id, typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null);
+}
+
+const ACCOUNT_SELECT = {
+  id: true,
+  email: true,
+  name: true,
+  role: true,
+  status: true,
+  passwordChangedAt: true,
+  totpEnabled: true,
+  organizer: { select: { id: true } },
+  adminRole: { select: { name: true, permissions: true, scope: true } },
+  extraRoles: { select: { role: { select: { name: true, permissions: true, scope: true } } } },
+} as const;
+
+type AccountRow = Prisma.UserGetPayload<{ select: typeof ACCOUNT_SELECT }>;
+
+function accountToAuthUser(user: AccountRow, sessionId: string, authAt: number | null): AuthUser {
   const role = user.role as Role;
   // A staff member may hold several roles. What a limited role (scope OWN) gives stays limited to
   // their own listings whatever else they hold: it is kept apart in `ownPermissions`, which no
@@ -210,15 +216,26 @@ export async function resolveUser(token: string): Promise<AuthUser | null> {
     role,
     status: user.status,
     organizerId: user.organizer?.id ?? null,
-    sessionId: session.id,
+    sessionId,
     permissions: rights.full,
     ownPermissions: rights.own,
     scope: staffRoles.length > 0 && staffRoles.every((item) => item.scope === 'OWN') ? 'OWN' : 'ALL',
     adminRoleName: role === 'ADMIN' ? 'Owner' : staffRoles.map((item) => item.name).join(', ') || null,
-    authAt: typeof payload.authAt === 'number' && Number.isFinite(payload.authAt) ? payload.authAt : null,
+    authAt,
     // Read live with the account, so switching two-step sign-in on (or off) applies on the next request.
     twoFactorHeld: user.totpEnabled ? [] : twoFactorModulesOf([...rights.full, ...rights.own]),
   };
+}
+
+/**
+ * The account's current rights, without a session: used only to check again, on a moderator's
+ * approval, that the author of a held chat message may still post where they wrote it. Null for
+ * a missing, deleted or inactive account.
+ */
+export async function authUserForAccount(userId: string): Promise<AuthUser | null> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: ACCOUNT_SELECT });
+  if (!user || isDeletedAccount(user) || user.status !== 'ACTIVE') return null;
+  return accountToAuthUser(user, '', null);
 }
 
 /* ------------------------- Two-step sign-in for protected areas ------------------------- */

@@ -192,7 +192,7 @@ function HeldSheet({ item, canDecide, reasons, onClose, onDecided, onConflict, t
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = item.status === 'PENDING';
-  const details = item.content.details as { rating?: number; media?: unknown[]; photos?: unknown[]; kind?: string; url?: string };
+  const details = item.content.details as { rating?: number; media?: unknown[]; photos?: unknown[]; kind?: string; url?: string; flag?: string };
 
   const decide = async () => {
     if (busy) return;
@@ -256,11 +256,12 @@ function HeldSheet({ item, canDecide, reasons, onClose, onDecided, onConflict, t
             <p className={`mt-1 text-[0.95rem] leading-relaxed ${f.key === 'title' ? 'font-bold' : ''} text-[#0b0e16]`}><Marked text={f.text} ranges={rangesFor(item, f.key)} testId={`held-field-${f.key}`} /></p>
           </div>
         ))}
-        {(details.rating !== undefined || details.media?.length || details.photos?.length || details.url || details.kind) && (
+        {(details.rating !== undefined || details.media?.length || details.photos?.length || details.url || details.kind || details.flag) && (
           <div className="flex flex-wrap gap-2 text-[0.78rem]">
             {details.rating !== undefined && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-1 font-bold text-[#8a6630]">★ {details.rating}</span>}
             {details.media?.length ? <span className="rounded-full bg-[#f4efe6] px-2.5 py-1 font-semibold text-[#5d6474]">{details.media.length} photo/video</span> : null}
             {details.photos?.length ? <span className="rounded-full bg-[#f4efe6] px-2.5 py-1 font-semibold text-[#5d6474]">{details.photos.length} photo(s)</span> : null}
+            {details.flag && <span className="rounded-full bg-[#fdecea] px-2.5 py-1 font-semibold text-[#a3341f]">{details.flag}</span>}
             {details.kind && <span className="rounded-full bg-[#f4efe6] px-2.5 py-1 font-semibold text-[#5d6474]">{details.kind.toLowerCase()}</span>}
             {details.url && <a href={details.url} target="_blank" rel="noopener noreferrer nofollow" className="max-w-full truncate rounded-full bg-[#f4efe6] px-2.5 py-1 font-semibold text-[#8a6630] underline">{details.url}</a>}
           </div>

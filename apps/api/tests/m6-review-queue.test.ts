@@ -177,7 +177,9 @@ describe('the queue', () => {
     const page2 = await queue('limit=1&page=2');
     assert.notEqual(page2.body.items[0].id, page1.body.items[0].id);
     assert.equal((await queue('status=NOPE')).status, 422);
-    assert.equal((await queue('surface=CHAT_MESSAGE')).status, 422, 'chats are not a queue kind');
+    // Owner decision (final closure): chat messages held by the sexual-content filter are a queue kind.
+    assert.equal((await queue('surface=CHAT_MESSAGE')).status, 200, 'chat messages are a queue kind');
+    assert.equal((await queue('surface=DIRECT_MESSAGE')).status, 422, 'private messages are not a queue kind');
 
     const detail = await api.request('GET', `${Q}/${res.body.holdId}`, { token: viewer.token });
     assert.equal(detail.status, 200);
