@@ -224,7 +224,7 @@ export interface EventDetail {
   tickets?: { id: string; name: string; description: string | null; price: number; currency: string; remaining: number | null }[];
 }
 
-export type ReportTarget = 'USER' | 'ACTIVITY' | 'PLACE' | 'EVENT' | 'STORY' | 'REVIEW' | 'COMMUNITY' | 'MESSAGE' | 'TRIP';
+export type ReportTarget = 'USER' | 'ACTIVITY' | 'PLACE' | 'EVENT' | 'STORY' | 'REVIEW' | 'COMMUNITY' | 'MESSAGE' | 'TRIP' | 'RECAP' | 'RECAP_COMMENT';
 
 /* ---------------------------------- Recaps ---------------------------------- */
 
@@ -249,6 +249,10 @@ export interface Recap {
   mine: string[];
   comments: number;
   canDelete: boolean;
+  /** Someone else's published recap: the viewer may report it. Missing from older servers. */
+  canReport?: boolean;
+  /** Hidden by a moderator and the viewer moderates recaps: it can be put back. Missing from older servers. */
+  canRestore?: boolean;
 }
 
 export interface RecapPage {
@@ -269,6 +273,8 @@ export interface RecapComment {
   createdAt: string;
   author: { name: string; username: string | null; avatarUrl: string | null };
   canDelete: boolean;
+  /** Someone else's comment: the viewer may report it. Missing from older servers. */
+  canReport?: boolean;
 }
 
 /* ---------------------------------- Members --------------------------------- */
@@ -1440,7 +1446,8 @@ export function endpoints(client: ApiClient) {
       get: (slug: string) => client.get<EventDetail>(`/public/events/${encodeURIComponent(slug)}`),
     },
     /** Report a listing or a member to the community team (as the website's Report button). */
-    report: (targetType: ReportTarget, targetId: string, reason: string) => client.post<{ ok: true; message: string }>('/community/reports', { targetType, targetId, reason }),
+    /** `activity` is the activity's address when a recap was opened through a private activity's link. */
+    report: (targetType: ReportTarget, targetId: string, reason: string, activity?: string) => client.post<{ ok: true; message: string; alreadyReported?: boolean }>('/community/reports', { targetType, targetId, reason, ...(activity ? { activity } : {}) }),
     /** Activity recaps, the same feed and actions as the website. */
     nia: {
       config: () => client.get<NiaConfig>('/nia/config'),
@@ -1527,6 +1534,8 @@ export function endpoints(client: ApiClient) {
       eligibility: (activityId: string) => client.get<{ canPost: boolean; attended: boolean; reason: string | null }>(`/recaps/eligibility/${encodeURIComponent(activityId)}`),
       react: (id: string, emoji: RecapReaction, activity?: string) => client.post<{ reactions: Record<string, number>; mine: string[] }>(`/recaps/${encodeURIComponent(id)}/reactions${query({ activity })}`, { emoji }),
       remove: (id: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}`),
+      /** Moderators: put back a recap a moderator hid. */
+      restore: (id: string) => client.post<unknown>(`/recaps/${encodeURIComponent(id)}/restore`, {}),
       comments: (id: string, activity?: string) => client.get<RecapComment[]>(`/recaps/${encodeURIComponent(id)}/comments${query({ activity })}`),
       comment: (id: string, body: string, activity?: string) => client.post<RecapComment | HeldPostReply>(`/recaps/${encodeURIComponent(id)}/comments${query({ activity })}`, { body }),
       removeComment: (id: string, commentId: string) => client.delete<unknown>(`/recaps/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}`),

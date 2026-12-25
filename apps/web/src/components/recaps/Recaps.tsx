@@ -7,6 +7,7 @@ import { uploadFile } from '@/lib/upload';
 import { useSession } from '@/lib/session';
 import { askConfirm } from '@/components/ui/AskSheet';
 import { heldForReview } from '@/components/moderation/HeldPostSheet';
+import { ICONS, ReportSheet, Sheet, SheetButton } from '@/components/chat/Sheets';
 import type { HeldPostReply } from '@enhakkore/shared';
 
 /**
@@ -30,9 +31,20 @@ export interface Recap {
   mine: string[];
   comments: number;
   canDelete: boolean;
+  status?: string;
+  /** Someone else's published recap: the viewer may report it. */
+  canReport?: boolean;
+  /** Hidden by a moderator, and the viewer moderates recaps: it can be put back. */
+  canRestore?: boolean;
 }
 interface Page { items: Recap[]; hasMore: boolean; next: string | null }
-interface Comment { id: string; body: string; createdAt: string; author: { name: string; username: string | null; avatarUrl: string | null }; canDelete: boolean }
+interface Comment { id: string; body: string; createdAt: string; author: { name: string; username: string | null; avatarUrl: string | null }; canDelete: boolean; canReport?: boolean }
+
+/** Sends a report of a recap or a recap comment; the server's own message (thanks, or already reported) is shown. */
+async function sendReport(targetType: 'RECAP' | 'RECAP_COMMENT', targetId: string, reason: string, activity: string) {
+  const r = await api.post<{ message?: string }>('/community/reports', { targetType, targetId, reason, activity });
+  return r.message ?? 'Thank you. The community team will look into it.';
+}
 
 /** The activity's address goes with every request about a recap: it opens a private activity's recap for someone who has that link. */
 const via = (recap: Recap) => `?activity=${encodeURIComponent(recap.activity.slug)}`;
@@ -97,6 +109,10 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [menu, setMenu] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [status_, setStatus] = useState(recap.status ?? 'PUBLISHED');
+  const [canRestore, setCanRestore] = useState(!!recap.canRestore);
 
   const react = async (emoji: string) => {
     if (status !== 'authenticated') { window.location.href = `/signin?next=${encodeURIComponent(window.location.pathname + window.location.search)}`; return; }
@@ -118,9 +134,16 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
     } catch { /* cancelled */ }
   };
   const remove = async () => {
+    setMenu(false);
     if (!(await askConfirm('Remove this recap?'))) return;
     try { await api.delete(`/recaps/${recap.id}`); onRemoved?.(); } catch (e) { setNote(e instanceof ApiError ? e.message : 'Could not remove it.'); }
   };
+  const restore = async () => {
+    setMenu(false);
+    try { await api.post(`/recaps/${recap.id}/restore`, {}); setStatus('PUBLISHED'); setCanRestore(false); setNote('Put back. Members can see it again.'); } catch (e) { setNote(e instanceof ApiError ? e.message : 'Could not put it back.'); }
+  };
+  const hidden = status_ === 'HIDDEN';
+  const hasMenu = (recap.canDelete && !hidden) || (!!recap.canReport && !hidden) || canRestore;
 
   return (
     <article className="overflow-hidden rounded-2xl border border-[#e9e4da] bg-white" data-testid="recap-card" data-attended={recap.attended ? 'yes' : 'no'}>
@@ -136,8 +159,15 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
           </p>
           <p className="truncate text-[0.72rem] text-[#5d6474]">{ago(recap.createdAt)}{recap.community ? <> · <Link href={`/experiences/communities/${recap.community.slug}`} className="underline">{recap.community.name}</Link></> : null}</p>
         </div>
-        {recap.canDelete && <button type="button" onClick={remove} aria-label="Remove recap" className="grid h-9 w-9 place-items-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]">⋯</button>}
+        {hasMenu && <button type="button" onClick={() => setMenu(true)} aria-label="Recap options" className="grid h-9 w-9 place-items-center rounded-full text-[#5d6474] hover:bg-[#f4efe6]" data-testid="recap-menu">⋯</button>}
       </header>
+      {hidden && <p className="mx-3 mb-2 rounded-xl bg-[#f7f4ee] px-3 py-2 text-[0.78rem] font-semibold text-[#5d6474]" data-testid="recap-hidden">Hidden from members by a moderator.</p>}
+      <Sheet open={menu} onClose={() => setMenu(false)} title="Recap options">
+        {recap.canReport && !hidden && <SheetButton icon={ICONS.flag} onClick={() => { setMenu(false); setReporting(true); }}>Report this recap</SheetButton>}
+        {canRestore && <SheetButton icon={ICONS.check} tone="brand" onClick={() => void restore()}>Put back</SheetButton>}
+        {recap.canDelete && !hidden && <SheetButton icon={ICONS.trash} tone="danger" onClick={() => void remove()}>Remove</SheetButton>}
+      </Sheet>
+      <ReportSheet open={reporting} what="recap" onClose={() => setReporting(false)} onSubmit={async (reason) => setNote(await sendReport('RECAP', recap.id, reason, recap.activity.slug))} />
 
       {recap.media.length > 0 && (
         <div className="relative bg-black">
@@ -172,15 +202,17 @@ export function RecapCard({ recap, showActivity = true, onRemoved }: { recap: Re
           <button type="button" onClick={() => void share()} className="inline-flex h-8 items-center rounded-full px-2 text-[0.8rem] font-semibold text-[#111521]">Share</button>
         </div>
         {note && <p className="mt-1 text-[0.74rem] text-[#5d6474]" role="status">{note}</p>}
-        {openComments && <Comments recapId={recap.id} via={via(recap)} onCount={setCommentCount} />}
+        {openComments && <Comments recapId={recap.id} via={via(recap)} activitySlug={recap.activity.slug} onCount={setCommentCount} />}
       </div>
     </article>
   );
 }
 
-function Comments({ recapId, via, onCount }: { recapId: string; via: string; onCount: (n: number) => void }) {
+function Comments({ recapId, via, activitySlug, onCount }: { recapId: string; via: string; activitySlug: string; onCount: (n: number) => void }) {
   const { status } = useSession();
   const [list, setList] = useState<Comment[] | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -206,8 +238,11 @@ function Comments({ recapId, via, onCount }: { recapId: string; via: string; onC
         <p key={c.id} className="py-1 text-[0.84rem] text-[#232838]">
           <strong className="text-[#111521]">{c.author.username ? `@${c.author.username}` : c.author.name}</strong> {c.body}
           {c.canDelete && <button type="button" onClick={() => void remove(c.id)} className="ml-2 text-[0.7rem] text-danger underline">remove</button>}
+          {c.canReport && <button type="button" onClick={() => setReporting(c.id)} className="ml-2 text-[0.7rem] text-[#5d6474] underline" data-testid="recap-comment-report">report</button>}
         </p>
       ))}
+      {note && <p className="mt-1 text-[0.74rem] text-[#5d6474]" role="status">{note}</p>}
+      <ReportSheet open={!!reporting} what="comment" onClose={() => setReporting(null)} onSubmit={async (reason) => setNote(await sendReport('RECAP_COMMENT', reporting!, reason, activitySlug))} />
       {status === 'authenticated' ? (
         <form className="mt-1.5 flex gap-2" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <input value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="Add a comment" aria-label="Add a comment" className="h-9 min-w-0 flex-1 rounded-full border border-[#e9e4da] px-3 text-[0.85rem]" />

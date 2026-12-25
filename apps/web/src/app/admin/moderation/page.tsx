@@ -14,7 +14,7 @@ import { DetectedWords, HighlightsPaused, MarkedField } from '@/components/admin
 
 type Tab = 'all' | 'listings' | 'reports' | 'applications' | 'campaigns' | 'placeReviews' | 'history';
 interface Listing { kind: 'ACTIVITY' | 'EVENT' | 'TRIP'; id: string; title: string; image: string | null; url: string; adminUrl: string; startsAt: string | null; waitingSince: string; host: { name: string; username: string | null } | null; where: string | null; paid: boolean | null; capacity: number | null; visibility: string | null }
-interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; missing?: boolean; urgent?: boolean; target: { title: string; status: string | null; url: string; adminUrl?: string; actionable: boolean; canHide?: boolean; canRestore?: boolean; canSuspend?: boolean } | null }
+interface Report { id: string; reason: string; details: string | null; status: string; createdAt: string; targetType: string; reporter: { name: string } | null; missing?: boolean; urgent?: boolean; target: { title: string; status: string | null; url: string; adminUrl?: string; actionable: boolean; canHide?: boolean; canRestore?: boolean; canSuspend?: boolean; preview?: { author: string; text: string; media: { url: string; kind?: string }[] } } | null }
 interface Queue {
   listings: Listing[];
   reports: Report[];
@@ -156,6 +156,20 @@ export default function ReviewQueuePage() {
             <h3 className={`mt-0.5 text-[1rem] font-bold ${INK}`}>{r.reason}</h3>
             {r.details && <p className="mt-1 text-[0.85rem] text-[#5d6474]">{r.details}</p>}
             <p className="mt-1 text-[0.78rem] text-[#5d6474]">{r.target ? <>About <Link href={r.target.url} className="font-semibold text-[#8a6630]" data-testid="queue-target">{r.target.title}</Link>{r.target.status ? ` (${r.target.status.toLowerCase().replace(/_/g, ' ')})` : ''}{r.target.adminUrl ? <> · <Link href={r.target.adminUrl} className="font-semibold text-[#8a6630]">edit</Link></> : null} · </> : r.missing ? <span className="font-semibold">The reported item no longer exists · </span> : null}{r.reporter ? `reported by ${r.reporter.name}` : 'reported by a member'}</p>
+            {r.target?.preview && (
+              <div className="mt-2 rounded-2xl bg-[#f7f4ee] p-3" data-testid="queue-preview">
+                <p className="text-[0.74rem] font-bold text-[#5d6474]">{r.target.preview.author}</p>
+                {r.target.preview.text && <p className="mt-0.5 whitespace-pre-line text-[0.85rem] text-[#232838]">{r.target.preview.text}</p>}
+                {r.target.preview.media.length > 0 && (
+                  <div className="mt-2 flex gap-1.5 overflow-x-auto">
+                    {r.target.preview.media.map((m) => m.kind === 'VIDEO'
+                      ? <span key={m.url} className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-[#111521] text-[0.7rem] font-bold text-white">Video</span>
+                      // eslint-disable-next-line @next/next/no-img-element
+                      : <img key={m.url} src={m.url} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl object-cover" />)}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="mt-3 flex flex-wrap gap-2">
               <button type="button" onClick={() => closeReport(r, 'RESOLVED')} className="h-10 rounded-full bg-[#111521] px-4 text-[0.85rem] font-semibold text-white" data-testid="queue-resolve">Resolved</button>
               {r.target?.actionable && r.target.status !== 'SUSPENDED' && <button type="button" onClick={() => closeReport(r, 'RESOLVED', 'suspend')} className="h-10 rounded-full px-4 text-[0.85rem] font-semibold text-[#6b4f24] ring-1 ring-[#d4b07a]" data-testid="queue-suspend">Suspend listing</button>}
