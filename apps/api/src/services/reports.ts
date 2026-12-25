@@ -143,7 +143,10 @@ export async function alertNewReport(report: NewReport, options: { subjectUserId
       dedupeKey: `report-new:${report.id}`,
     } as const;
     // Same key for everyone: a person with two of the rights still gets one alert.
-    for (const permission of permissions) await notifyStaff(permission, input);
+    for (const permission of permissions) {
+      // Each group is told even if telling another one failed.
+      await notifyStaff(permission, input).catch((error) => console.error(`[reports] staff alert (${permission}) failed for report ${report.id}: ${(error as Error).message}`));
+    }
   } catch (error) {
     console.error(`[reports] staff alert failed for report ${report.id}: ${(error as Error).message}`);
   }

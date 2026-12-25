@@ -109,6 +109,9 @@ export async function notify(raw: NotifyInput) {
   }
 }
 
+/** Wait before trying failed recipients of a deduplicated notice once more. */
+const RETRY_AFTER_MS = 500;
+
 export async function notifyMany(userIds: string[], raw: Omit<NotifyInput, 'userId'>) {
   const input = { ...raw, title: wellFormedText(raw.title), body: wellFormedText(raw.body) };
   const unique = [...new Set(userIds)];
@@ -116,7 +119,24 @@ export async function notifyMany(userIds: string[], raw: Omit<NotifyInput, 'user
   const recipients = await recipientsFor(unique, input.type);
   if (recipients.length === 0) return;
   if (input.dedupeKey) {
-    for (const recipient of recipients) await notify({ ...input, userId: recipient.id });
+    // One recipient's failed write (a busy database, a dropped connection) must not
+    // stop everyone after them from being told. The failed ones are tried once more:
+    // safe, because the dedupe key lets each person hold this notice only once.
+    let failed: string[] = [];
+    for (const recipient of recipients) {
+      try {
+        await notify({ ...input, userId: recipient.id });
+      } catch {
+        failed.push(recipient.id);
+      }
+    }
+    if (failed.length) {
+      await new Promise((resolve) => setTimeout(resolve, RETRY_AFTER_MS));
+      const again = failed;
+      failed = [];
+      for (const userId of again) await notify({ ...input, userId }).catch(() => failed.push(userId));
+    }
+    if (failed.length) console.error(`[notifications] ${input.type} not delivered to ${failed.length} of ${recipients.length} recipients after a retry`);
     return;
   }
   await prisma.notification.createMany({

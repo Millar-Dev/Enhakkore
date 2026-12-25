@@ -465,7 +465,10 @@ conversationsRouter.post(
       // A chat notice for members who have not opened the group since it was last quiet,
       // and only one unread notice per group — never one per message. Age safety: it names nobody
       // (no author name or picture), for every recipient.
-      const recipients = conversation.members.filter((member) => member.userId !== viewer.id && !member.muted).map((member) => member.userId);
+      const candidates = conversation.members.filter((member) => member.userId !== viewer.id && !member.muted).map((member) => member.userId);
+      // Someone who blocked the sender hears nothing from them (as in community and group chats).
+      const blockers = new Set((await prisma.block.findMany({ where: { blockedId: viewer.id, blockerId: { in: candidates } }, select: { blockerId: true } })).map((row) => row.blockerId));
+      const recipients = candidates.filter((userId) => !blockers.has(userId));
       const link = `/account/groups/${conversation.id}`;
       const alreadyNotified = new Set(
         (await prisma.notification.findMany({ where: { userId: { in: recipients }, link, read: false, type: 'CHAT_MESSAGE' }, select: { userId: true } })).map((row) => row.userId),

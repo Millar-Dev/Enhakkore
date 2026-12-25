@@ -207,7 +207,9 @@ peopleRouter.get(
       activityRequests,
       enquiries,
       sessions,
-      reports: reports.map(readableReport),
+      // Privacy (Repair 3 rule, as in the reports list): who reported and what they wrote
+      // only for staff who can act on reports (reviews.edit).
+      reports: reports.map((report) => (can(req, 'reviews.edit') ? readableReport(report) : { ...readableReport(report), reporterId: null, details: null })),
     });
   }),
 );
