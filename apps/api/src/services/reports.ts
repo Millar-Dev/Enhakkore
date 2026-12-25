@@ -244,6 +244,42 @@ export async function fileReport(data: { reporterId: string; targetType: string;
   }
 }
 
+/* ------------- Repair 3 correction 1: urgent reports first in the review queue ------------- */
+
+/**
+ * Which of these reports are urgent, by the same rule as the new-report alert: the reason is harassment, hate
+ * or violence, or a member under 18 is involved (the reporter or the member reported). The member reported is
+ * read from the item itself (the person, the author of the message, the other member of a private
+ * conversation, the host of a Social & Nightlife experience). A sealed message copy is never opened for this.
+ */
+export async function urgentReportIds(rows: { id: string; reason: string; reporterId: string | null; targetType: string; targetId: string }[]): Promise<Set<string>> {
+  const urgent = new Set(rows.filter((r) => URGENT_REASON.test(r.reason)).map((r) => r.id));
+  const rest = rows.filter((r) => !urgent.has(r.id));
+  if (!rest.length) return urgent;
+  const of = (...types: string[]) => [...new Set(rest.filter((r) => types.includes(r.targetType)).map((r) => r.targetId))];
+  const [messages, members, gatherings] = await Promise.all([
+    of('DIRECT_MESSAGE', 'MESSAGE').length ? prisma.message.findMany({ where: { id: { in: of('DIRECT_MESSAGE', 'MESSAGE') } }, select: { id: true, userId: true } }) : [],
+    of('DIRECT_CONVERSATION').length ? prisma.conversationMember.findMany({ where: { conversationId: { in: of('DIRECT_CONVERSATION') } }, select: { conversationId: true, userId: true } }) : [],
+    of('GATHERING').length ? prisma.gathering.findMany({ where: { id: { in: of('GATHERING') } }, select: { id: true, hostId: true } }) : [],
+  ]);
+  const author = new Map(messages.map((m) => [m.id, m.userId]));
+  const host = new Map(gatherings.map((g) => [g.id, g.hostId]));
+  const people = (r: (typeof rest)[number]): string[] => {
+    const subject =
+      r.targetType === 'USER' ? [r.targetId]
+      : r.targetType === 'DIRECT_MESSAGE' || r.targetType === 'MESSAGE' ? [author.get(r.targetId)]
+      : r.targetType === 'DIRECT_CONVERSATION' ? members.filter((m) => m.conversationId === r.targetId && m.userId !== r.reporterId).map((m) => m.userId)
+      : r.targetType === 'GATHERING' ? [host.get(r.targetId)]
+      : [];
+    return [r.reporterId, ...subject].filter((id): id is string => !!id);
+  };
+  const ids = [...new Set(rest.flatMap(people))];
+  if (!ids.length) return urgent;
+  const minors = new Set((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, dateOfBirth: true } })).filter((u) => isMinor(u.dateOfBirth)).map((u) => u.id));
+  for (const r of rest) if (people(r).some((id) => minors.has(id))) urgent.add(r.id);
+  return urgent;
+}
+
 /** What a member sees when they report the same thing twice while the first report is open. */
 export const ALREADY_REPORTED = 'You have already reported this. The team will look into it.';
 

@@ -5,7 +5,7 @@ import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
-import { OPEN_STATUSES as OPEN_REPORT, assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember, tellReporter } from '../../services/reports';
+import { OPEN_STATUSES as OPEN_REPORT, assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember, tellReporter, urgentReportIds } from '../../services/reports';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
@@ -29,6 +29,8 @@ const MODULE: Record<Kind, string> = { ACTIVITY: 'activities', EVENT: 'events', 
 const WORD: Record<Kind, string> = { ACTIVITY: 'activity', EVENT: 'event', TRIP: 'trip' };
 const PATH: Record<Kind, string> = { ACTIVITY: '/activities/', EVENT: '/events/', TRIP: '/trips/' };
 const LIMIT = 60;
+/** Open reports per page of the review queue (Repair 3 correction 1): every open report is on some page. */
+export const REPORT_PAGE = 60;
 
 /* ---------------------------------- Read ---------------------------------- */
 
@@ -82,9 +84,23 @@ async function contentRows(kind: ContentKind, ids: string[]) {
   return (await prisma.community.findMany({ where: { id: { in: ids } }, select: { ...select, name: true } })).map((r) => ({ ...r, title: r.name }));
 }
 
+/**
+ * One page of open reports, urgent ones first (harassment, hate or violence, or a member under 18 involved),
+ * then the rest; oldest first within each. Only for reviews.view: everyone else gets no reports and no counts.
+ */
 async function openReports(req: Request) {
-  if (!can(req, 'reviews.view')) return [];
-  const rows = await prisma.report.findMany({ where: { status: { in: ['OPEN', 'REVIEWING'] } }, orderBy: { createdAt: 'asc' }, take: LIMIT });
+  const pageSize = REPORT_PAGE;
+  if (!can(req, 'reviews.view')) return { reports: [], paging: { page: 1, pageSize, pages: 1, total: 0, urgent: 0 } };
+  const all = await prisma.report.findMany({ where: { status: { in: OPEN_REPORT } }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, reason: true, reporterId: true, targetType: true, targetId: true } });
+  const urgent = await urgentReportIds(all);
+  const order = [...all.filter((r) => urgent.has(r.id)), ...all.filter((r) => !urgent.has(r.id))].map((r) => r.id);
+  const pages = Math.max(1, Math.ceil(order.length / pageSize));
+  const asked = Number.parseInt(String(req.query.reportPage ?? '1'), 10);
+  const page = Math.min(pages, Math.max(1, Number.isFinite(asked) ? asked : 1));
+  const pageIds = order.slice((page - 1) * pageSize, page * pageSize);
+  const found = pageIds.length ? await prisma.report.findMany({ where: { id: { in: pageIds }, status: { in: OPEN_REPORT } } }) : [];
+  const rows = pageIds.map((id) => found.find((r) => r.id === id)).filter((r): r is (typeof found)[number] => !!r);
+  const paging = { page, pageSize, pages, total: order.length, urgent: urgent.size };
   const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
   const [people, activities, events, trips, places, stories, communities] = await Promise.all([
     names([...rows.map((r) => r.reporterId), ...ids('USER')]),
@@ -96,7 +112,7 @@ async function openReports(req: Request) {
     contentRows('COMMUNITY', ids('COMMUNITY')),
   ]);
   const content: Record<ContentKind, typeof places> = { PLACE: places, STORY: stories, COMMUNITY: communities };
-  return rows.map((r) => {
+  const reports = rows.map((r) => {
     const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
     const trip = r.targetType === 'TRIP' ? trips.find((t) => t.id === r.targetId) : null;
     const kind = r.targetType in CONTENT ? (r.targetType as ContentKind) : null;
@@ -117,15 +133,17 @@ async function openReports(req: Request) {
       target,
       /** The item no longer exists (deleted since the report). */
       missing: !target && r.targetType !== 'USER' && !MESSAGE_TYPES.includes(r.targetType),
+      urgent: urgent.has(r.id),
     };
   });
+  return { reports, paging };
 }
 
 moderationRouter.get(
   '/moderation/queue',
   route(async (req, res) => {
     if (!['activities.view', 'events.view', 'trips.view', 'reviews.view', 'experiences.view', 'voting.view'].some((p) => can(req, p))) assertPermission(req, 'reviews.view');
-    const [listings, reports, placeReviews, applications, campaigns] = await Promise.all([
+    const [listings, { reports, paging: reportPaging }, placeReviews, applications, campaigns] = await Promise.all([
       pendingListings(req),
       openReports(req),
       can(req, 'reviews.view')
@@ -146,11 +164,12 @@ moderationRouter.get(
     res.json({
       listings,
       reports,
+      reportPaging,
       placeReviews: placeReviews.map((r) => ({ ...r, wordCheck: check({ body: r.body }) })),
       wordFilter,
       applications: applications.map((a) => ({ ...a, categories: safeList(a.categories) })),
       campaigns,
-      counts: { listings: listings.length, reports: reports.length, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
+      counts: { listings: listings.length, reports: reportPaging.total, placeReviews: placeReviews.length, applications: applications.length, campaigns: campaigns.length },
     });
   }),
 );
