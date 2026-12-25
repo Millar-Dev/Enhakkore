@@ -77,7 +77,7 @@ const tripHooks = (resource: ResourceDef): ResourceHooks => ({
       for (const [index, row] of departures.entries()) {
         const match = current.find((departure) => departure.id === row.id);
         if (!match) continue;
-        const taken = typeof row.seatsBooked === 'number' ? row.seatsBooked : match.seatsBooked;
+        const taken = seatsAfterEdit(row, match.seatsBooked);
         if (Number(row.capacity) < taken) {
           throw new ApiError(422, 'Please check the highlighted fields.', 'validation_error', {
             [`departures.${index}.capacity`]: `${taken} seats are already taken.`,
@@ -133,15 +133,18 @@ const tripHooks = (resource: ResourceDef): ResourceHooks => ({
           expectedParticipants: row.expectedParticipants ?? null,
         };
         if (match) {
-          const taken = typeof row.seatsBooked === 'number' ? row.seatsBooked : match.seatsBooked;
           keep.add(match.id);
-          await prisma.tripDate.update({
-            where: { id: match.id },
-            data: {
-              ...data,
-              seatsBooked: taken,
-              status: row.status === 'CLOSED' ? 'CLOSED' : departureStatus(taken, capacity),
-            },
+          await prisma.$transaction(async (tx) => {
+            // Seats: when the form says what it loaded, only the editor's own change is applied, as
+            // an increment, so places taken on the site while the form was open are kept.
+            const loaded = typeof row.seatsBookedLoaded === 'number' && typeof row.seatsBooked === 'number';
+            await tx.tripDate.update({
+              where: { id: match.id },
+              data: { ...data, seatsBooked: loaded ? { increment: row.seatsBooked - row.seatsBookedLoaded } : typeof row.seatsBooked === 'number' ? row.seatsBooked : undefined },
+            });
+            const fresh = await tx.tripDate.findUniqueOrThrow({ where: { id: match.id } });
+            const taken = Math.max(0, fresh.seatsBooked);
+            await tx.tripDate.update({ where: { id: match.id }, data: { seatsBooked: taken, status: statusAfterEdit(row, fresh.status, taken, capacity) } });
           });
         } else {
           const taken = typeof row.seatsBooked === 'number' ? row.seatsBooked : 0;
@@ -195,6 +198,8 @@ const tripHooks = (resource: ResourceDef): ResourceHooks => ({
       bookingDeadline: departure.bookingDeadline,
       expectedParticipants: departure.expectedParticipants,
       status: departure.status === 'CLOSED' ? 'CLOSED' : 'OPEN',
+      seatsBookedLoaded: departure.seatsBooked,
+      statusLoaded: departure.status,
     }));
     const itinerary = (record.itinerary ?? []).map((day: Row) => ({
       title: day.title,
@@ -478,3 +483,27 @@ export function hooksFor(resource: ResourceDef): ResourceHooks {
 
 /** Models with a `publishedAt` column, stamped the first time they go live. */
 export const HAS_PUBLISHED_AT = new Set(['activity', 'place', 'experience', 'event', 'cateringPackage', 'story', 'deal', 'challenge', 'trip']);
+
+/**
+ * Seats on a departure after a save of the trip form. When the form says what it loaded,
+ * only the editor's change is applied to the number as it is now (places taken on the site
+ * meanwhile stay counted); an older form without it sets the number it sends.
+ */
+function seatsAfterEdit(row: Row, current: number): number {
+  if (typeof row.seatsBooked !== 'number') return current;
+  if (typeof row.seatsBookedLoaded !== 'number') return row.seatsBooked;
+  return Math.max(0, current + row.seatsBooked - row.seatsBookedLoaded);
+}
+
+/**
+ * Open or closed after a save. A departure that has left stays so. When the form says what
+ * it loaded and the editor did not change Open/Closed, the date keeps what it is now, so a
+ * cancellation made while the form was open is never undone by saving it.
+ */
+function statusAfterEdit(row: Row, current: string, taken: number, capacity: number): string {
+  if (current === 'DEPARTED') return 'DEPARTED';
+  const wantClosed = row.status === 'CLOSED';
+  const loaded = typeof row.statusLoaded === 'string' && row.statusLoaded ? row.statusLoaded : null;
+  const closed = loaded !== null && wantClosed === (loaded === 'CLOSED') ? current === 'CLOSED' : wantClosed;
+  return closed ? 'CLOSED' : departureStatus(taken, capacity);
+}

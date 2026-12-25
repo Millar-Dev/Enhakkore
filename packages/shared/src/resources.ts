@@ -130,6 +130,8 @@ export interface FieldDef {
   wide?: boolean;
   /** Not editable after creation (e.g. a country code). */
   readOnly?: boolean;
+  /** Carried with the row but never shown (e.g. what a repeater row held when the form was opened). */
+  hidden?: boolean;
 }
 
 export interface ResourceDef {
@@ -600,6 +602,10 @@ export const TRIP_RESOURCE: ResourceDef = {
         { name: 'bookingDeadline', label: 'Apply by', type: 'date' },
         { name: 'expectedParticipants', label: 'Expected participants (budget)', type: 'integer', min: 0 },
         { name: 'status', label: 'Bookings', type: 'select', options: opts(['OPEN', 'CLOSED'], { OPEN: 'Open', CLOSED: 'Closed' }), default: 'OPEN' },
+        // What the date held when the form was opened: saving applies only the editor's own change,
+        // so seats taken or a cancellation made meanwhile are never overwritten.
+        { name: 'seatsBookedLoaded', label: 'Seats taken when opened', type: 'integer', min: 0, hidden: true },
+        { name: 'statusLoaded', label: 'Bookings when opened', type: 'text', hidden: true },
       ],
     },
     {

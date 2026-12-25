@@ -436,7 +436,7 @@ function RefPicker({ resource, value, onChange }: { resource: string; value: str
 
 /** Rows of sub-fields — departures, ticket types, itinerary days, menu items… */
 function Repeater({ field, value, onChange, parent, errors, path }: { field: FieldDef; value: any[]; onChange: (value: any[]) => void; parent: Record<string, any>; errors: Record<string, string>; path: string }) {
-  const fields = (field.fields ?? []).filter((sub) => sub.name !== 'id');
+  const fields = (field.fields ?? []).filter((sub) => sub.name !== 'id' && !sub.hidden);
   const blank = () => Object.fromEntries((field.fields ?? []).filter((sub) => sub.default !== undefined).map((sub) => [sub.name, sub.default]));
   const update = (index: number, key: string, next: any) => onChange(value.map((row, i) => (i === index ? { ...row, [key]: next } : row)));
   const move = (index: number, delta: number) => {
