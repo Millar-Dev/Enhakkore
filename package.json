@@ -2,7 +2,7 @@
   "name": "enhakkore",
   "version": "0.1.0",
   "private": true,
-  "description": "ENHAKKORE — Travel & Impact. A travel marketplace and social-impact platform.",
+  "description": "ENHAKKORE \u2014 Travel & Impact. A travel marketplace and social-impact platform.",
   "workspaces": [
     "apps/api",
     "apps/web",
@@ -44,5 +44,10 @@
     "@prisma/engines@6.19.3": true,
     "esbuild@0.28.2": true,
     "sharp@0.33.5": true
+  },
+  "overrides": {
+    "next": {
+      "postcss": "^8.5.28"
+    }
   }
 }
