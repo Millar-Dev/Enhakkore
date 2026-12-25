@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { safeNext } from '@/lib/safeNext';
 import { ApiError } from '@/lib/api';
 import { homeFor, useSession } from '@/lib/session';
 import { AuthField, AuthTitle, NIGHT_LINK, NIGHT_PRIMARY, NIGHT_SECONDARY } from './AuthUI';
@@ -43,7 +44,7 @@ export function SignInForm() {
       const user = await signIn(email.trim(), password, needsCode ? code : undefined, remember);
       // Offer to save the password, but never wait for the browser's prompt before moving on.
       if (remember) void savePasswordInBrowser(email.trim(), password, user.name);
-      router.push(next ?? homeFor(user.role));
+      router.push(safeNext(next, homeFor(user.role)));
     } catch (caught) {
       if (caught instanceof ApiError && caught.code === 'two_factor_required') {
         setNeedsCode(true);

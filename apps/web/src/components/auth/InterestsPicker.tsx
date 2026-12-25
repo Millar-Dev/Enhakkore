@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import { EXPERIENCE_CATEGORIES } from '@enhakkore/shared';
 import { SUB_ICON } from '@/components/xp/XpUI';
+import { safeNext } from '@/lib/safeNext';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
@@ -37,7 +38,7 @@ export function InterestsPicker() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const next = params.get('next');
-  const goTo = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const goTo = safeNext(next, '/');
 
   useEffect(() => {
     if (status === 'anonymous') router.replace('/signin?next=/welcome/interests');

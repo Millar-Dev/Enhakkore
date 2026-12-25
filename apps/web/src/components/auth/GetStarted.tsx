@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { safeNext } from '@/lib/safeNext';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { markWelcomeSkipped } from '@/lib/welcome';
@@ -68,7 +69,7 @@ export function GetStarted() {
     router.push(`/welcome/interests${next ? `?next=${encodeURIComponent(next)}` : ''}`);
   };
   const next = params.get('next');
-  const safeNext = next && next.startsWith('/') && !next.startsWith('//') ? next : '/';
+  const nextPath = safeNext(next, '/');
 
   useEffect(() => {
     if (status === 'anonymous') router.replace('/signin?next=/welcome');
@@ -90,7 +91,7 @@ export function GetStarted() {
 
       <div className="relative mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col px-5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-[calc(0.5rem+env(safe-area-inset-top))]">
         <div className="flex justify-end">
-          <button type="button" onClick={() => { markWelcomeSkipped(); router.push(safeNext); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/70 hover:text-white">Skip</button>
+          <button type="button" onClick={() => { markWelcomeSkipped(); router.push(nextPath); }} className="min-h-10 rounded-full px-3 text-sm font-semibold text-white/70 hover:text-white">Skip</button>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center">
