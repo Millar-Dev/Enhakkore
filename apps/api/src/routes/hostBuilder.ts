@@ -27,6 +27,7 @@ import { allBuilderOptions } from '../services/builderSettings';
 import { notifyStaff } from '../services/notifications';
 import { announceNew, describeRepeat, sessionDates } from './host';
 import { organiserSections } from './hosting';
+import { httpUrl } from '../lib/httpUrl';
 
 /**
  * The Universal Hosting Builder: one way to create activities, events and
@@ -228,8 +229,8 @@ export const listingSchema = z
     summary: optional(z.string().trim().max(300)),
     description: z.string().trim().min(20, 'Describe it in a few sentences.').max(8000),
     coverImage: optional(z.string().url('Add a cover image.')),
-    gallery: z.array(z.string().url()).max(12).default([]),
-    videoUrl: optional(z.string().url()),
+    gallery: z.array(httpUrl()).max(12).default([]),
+    videoUrl: optional(httpUrl()),
     tags: z.array(z.string().trim().min(1).max(40)).max(10).default([]),
     details: z.record(z.unknown()).default({}),
     schedule: z.object({

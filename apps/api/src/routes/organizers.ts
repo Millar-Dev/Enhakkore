@@ -14,6 +14,7 @@ import { organizerStats } from '../services/stats';
 import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { toBooking, toOrganizerDetail, toTripDetail, toTripSummary } from '../serializers';
 import { ORGANIZER_WITH_COUNT } from '../lib/includes';
+import { httpUrl } from '../lib/httpUrl';
 
 export const organizersRouter = Router();
 
@@ -143,9 +144,9 @@ const profileSchema = z.object({
   companyName: z.string().trim().min(2).max(120).optional(),
   tagline: z.string().trim().max(160).optional(),
   bio: z.string().trim().max(4000).optional(),
-  logoUrl: z.string().url().optional().or(z.literal('')),
-  coverUrl: z.string().url().optional().or(z.literal('')),
-  websiteUrl: z.string().url().optional().or(z.literal('')),
+  logoUrl: httpUrl().optional().or(z.literal('')),
+  coverUrl: httpUrl().optional().or(z.literal('')),
+  websiteUrl: httpUrl().optional().or(z.literal('')),
   country: z.string().trim().max(80).optional(),
   city: z.string().trim().max(80).optional(),
   yearFounded: z.number().int().min(1900).max(new Date().getFullYear()).optional(),
@@ -348,7 +349,7 @@ const tripSchema = z.object({
   basePrice: z.number().int().positive('Enter a price.'),
   currency: z.string().length(3).default('TZS'),
   heroImage: z.string().url('Add a cover image URL.'),
-  gallery: z.array(z.string().url()).max(12).default([]),
+  gallery: z.array(httpUrl()).max(12).default([]),
   tags: z.array(z.string().trim().max(40)).max(10).default([]),
   includes: z.array(z.string().trim().max(160)).max(30).default([]),
   excludes: z.array(z.string().trim().max(160)).max(30).default([]),

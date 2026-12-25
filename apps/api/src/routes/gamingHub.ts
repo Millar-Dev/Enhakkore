@@ -17,6 +17,7 @@ import { assetBelongsTo, baseUrlOf, fileStorage } from '../services/storage';
 import { addToSubjectChat } from '../services/subjectChat';
 import { recheckSubjectChatLive, removeFromConversation } from '../realtime/socket';
 import { gamingUnlock } from '../services/gamingUnlock';
+import { httpUrl } from '../lib/httpUrl';
 
 /**
  * The Gaming Hub (R12): the hub and each game's own page, gaming cards,
@@ -331,8 +332,8 @@ const cardSchema = z.object({
   gameId: z.string().min(5).max(60),
   gameUsername: z.string().trim().min(1, 'Enter your in-game name.').max(40),
   playerId: z.string().trim().max(40).optional().or(z.literal('')),
-  screenshotUrl: z.string().url().max(500).optional().or(z.literal('')),
-  photoUrl: z.string().url().max(500).optional().or(z.literal('')),
+  screenshotUrl: httpUrl(500).optional().or(z.literal('')),
+  photoUrl: httpUrl(500).optional().or(z.literal('')),
   stats: z.record(z.string().max(20), z.string().trim().max(20)).optional(),
 });
 
@@ -436,7 +437,7 @@ const applicationSchema = z.object({
   city: z.string().trim().max(80).optional().or(z.literal('')),
   modes: z.array(z.string().max(20)).max(10).default([]),
   foundedOn: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/).optional().or(z.literal('')),
-  logoUrl: z.string().url().max(500).optional().or(z.literal('')),
+  logoUrl: httpUrl(500).optional().or(z.literal('')),
   evidence: z.array(evidenceSchema).min(2).max(8),
   note: z.string().trim().max(1500).optional().or(z.literal('')),
   /** Enhakkore usernames of members to invite as soon as the guild is approved. */
@@ -802,7 +803,7 @@ hubMember.post(
 hubMember.post(
   '/challenges/:id/publish',
   route(async (req, res) => {
-    const input = z.object({ ok: z.boolean(), streamUrl: z.string().url().max(300).optional().or(z.literal('')) }).parse(req.body);
+    const input = z.object({ ok: z.boolean(), streamUrl: httpUrl(300).optional().or(z.literal('')) }).parse(req.body);
     const { match, side } = await loadMatch(req.params.id, req.auth!.id);
     if (match.kind !== 'GUILD') throw ApiError.badRequest('Only guild matches have a public card.');
     if (input.streamUrl && !/^https:\/\//.test(input.streamUrl)) throw ApiError.badRequest('Use an https:// streaming link.');

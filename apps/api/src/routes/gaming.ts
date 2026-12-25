@@ -28,6 +28,7 @@ import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { LOCATION_FRESH_MS, approxBand, blockedSet, friendIds } from '../services/social';
 import { OWNER_ALIAS, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { INVITE_REFUSED, type AgeGroup, type ViewerGroup, ageGroup, appearsTo, assertSpaceAdmits, spaceAdmits, assertUserNotInAgeCooldown, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, dobWhere, inAgeCategoryCooldown, mayPrivatelyInteract, userInAgeCooldown, viewerGroup } from '../services/ageSafety';
+import { httpUrl } from '../lib/httpUrl';
 
 /**
  * Gaming Hub (Phase 1G).
@@ -102,7 +103,7 @@ const tournamentSchema = z.object({
   minAge: z.number().int().min(0).max(99).optional(),
   prizeDetails: z.string().trim().max(2000).optional().or(z.literal('')),
   disputeProcedure: z.string().trim().max(3000).optional().or(z.literal('')),
-  coverImage: z.string().url().optional().or(z.literal('')),
+  coverImage: httpUrl().optional().or(z.literal('')),
   /** Entry fees are not available at launch. */
   entryFee: z.undefined({ invalid_type_error: 'Paid entry is not available yet — tournaments are free to enter.' }).optional(),
 });
@@ -434,7 +435,7 @@ const esportsSchema = z.object({
   email: z.string().trim().email().max(160),
   country: z.string().trim().min(2).max(80),
   location: z.string().trim().max(160).optional().or(z.literal('')),
-  website: z.string().url().max(300).optional().or(z.literal('')),
+  website: httpUrl(300).optional().or(z.literal('')),
   socials: z.array(z.string().trim().min(3).max(300)).max(8).default([]),
   history: z.string().trim().min(20, 'Describe competitions you have run (dates, games, number of players).').max(5000),
   games: z.array(z.string().trim().min(1).max(60)).min(1, 'Choose at least one game.').max(20),
@@ -869,7 +870,7 @@ gamingMember.post(
       privacy: z.enum(['PUBLIC', 'INVITE']).optional(),
       recruiting: z.boolean().optional(),
       description: z.string().trim().max(1000).optional(),
-      logoUrl: z.string().url().max(500).optional().or(z.literal('')),
+      logoUrl: httpUrl(500).optional().or(z.literal('')),
       modes: z.array(z.string().max(20)).max(10).optional(),
     }).parse(req.body);
     const group = await groupFor(req.params.slug);

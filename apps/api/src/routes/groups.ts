@@ -18,6 +18,7 @@ import { notify, notifyMany, notifyStaff } from '../services/notifications';
 import { OWNER_ALIAS, hiddenOwnerIds } from '../services/ownerPresence';
 import { cannotPublish, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { expandQuery, scoreText } from '../services/semantic';
+import { httpUrl } from '../lib/httpUrl';
 
 /**
  * Communities and study groups that members create (Phases 1E and 1F).
@@ -61,7 +62,7 @@ const createSchema = z
     /** Public groups: join instantly, or new members wait for an admin to approve them. */
     joinMode: z.enum(['INSTANT', 'APPROVAL']).default('INSTANT'),
     password: passwordRule.optional().or(z.literal('')),
-    coverImage: z.string().url().optional().or(z.literal('')),
+    coverImage: httpUrl().optional().or(z.literal('')),
     schedule: z.string().trim().max(200).optional().or(z.literal('')),
     rules: z.string().trim().max(3000).optional().or(z.literal('')),
     contactName: z.string().trim().min(2, 'Your full name, for the team only.').max(120),
@@ -293,7 +294,7 @@ const sessionSchema = z.object({
   startsAt: z.coerce.date(),
   endsAt: z.coerce.date().optional(),
   location: z.string().trim().max(200).optional().or(z.literal('')),
-  link: z.string().url().max(500).optional().or(z.literal('')),
+  link: httpUrl(500).optional().or(z.literal('')),
 });
 
 groupsMember.get(
@@ -397,7 +398,7 @@ groupsMember.post(
   requireAuth,
   route(async (req, res) => {
     const input = z
-      .object({ kind: z.enum(['NOTE', 'FILE', 'LINK']), title: z.string().trim().min(2).max(160), body: z.string().trim().max(20_000).optional().or(z.literal('')), url: z.string().url().max(600).optional().or(z.literal('')) })
+      .object({ kind: z.enum(['NOTE', 'FILE', 'LINK']), title: z.string().trim().min(2).max(160), body: z.string().trim().max(20_000).optional().or(z.literal('')), url: httpUrl(600).optional().or(z.literal('')) })
       .parse(req.body);
     const { group, member } = await insider(req.params.slug, req.auth!);
     if (member?.mutedUntil && member.mutedUntil > new Date()) throw ApiError.forbidden('A moderator has muted you in this group for now.');
