@@ -63,7 +63,8 @@ export function TripScreen({ slug }: { slug: string }) {
   const next = upcoming[0];
   const photos = [trip.heroImage, ...trip.galleryItems.map((g) => g.src)].map(resolveImage).filter((src, i, all): src is string => !!src && all.indexOf(src) === i);
   const wa = tripWhatsApp(site.data, trip.title);
-  const stage = stageLabel(trip.stage);
+  // A trip that has taken place shows "Past trip" only: a stage staff set before it ran ("Registration open") would contradict it.
+  const stage = trip.isPast ? null : stageLabel(trip.stage);
   const length = tripLength(tr, trip.durationDays, trip.durationNights);
   const share = () => void Share.share({ message: `${trip.title}\n${webUrl}`, url: webUrl, title: trip.title });
   const join = () => router.push(`/travel/${encodeURIComponent(slug)}/apply` as never);

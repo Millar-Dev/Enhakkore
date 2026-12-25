@@ -105,7 +105,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
         <h1 className="text-[1.6rem] font-bold leading-tight text-acacia-700">{trip.title}</h1>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           <span className="rounded-full bg-[#f6ecd6] px-2.5 py-0.5 text-xs font-bold text-[#6b4f24]">{trip.isPast ? 'Past trip' : 'Group trip'}</span>
-          {trip.stage && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
+          {trip.stage && !trip.isPast && <span className="rounded-full bg-[#fbf6ec] px-2.5 py-0.5 text-xs font-bold text-warning">{TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}</span>}
         </div>
         <ul className="mt-3 space-y-1.5 text-[0.9375rem] text-ink-soft">
           {upcoming[0] && <li className="flex gap-2"><span aria-hidden>📅</span>{tripDates(upcoming[0].startDate, upcoming[0].endDate)} <span className="text-ink-muted">({trip.durationDays} days{trip.durationNights ? ` / ${trip.durationNights} nights` : ''})</span></li>}
@@ -126,7 +126,7 @@ export default async function TripPage({ params }: { params: Promise<{ slug: str
             <SaveButton itemType="TRIP" itemId={trip.id} />
             <ShareButton subjectType="TRIP" subjectId={trip.id} title={trip.title} />
             <TrackView subjectType="TRIP" subjectId={trip.id} />
-            {trip.stage && (
+            {trip.stage && !trip.isPast && (
               <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${trip.stage === 'TRIP_CONFIRMED' || trip.stage === 'DEPARTURE_READY' ? 'bg-safari-50 text-safari-700' : trip.stage === 'CANCELLED' ? 'bg-danger-soft text-danger' : 'bg-[#fbf6ec] text-warning'}`}>
                 {TRIP_STAGE_LABELS[trip.stage] ?? trip.stage}
               </span>
