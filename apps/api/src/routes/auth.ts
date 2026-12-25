@@ -180,63 +180,68 @@ authRouter.post(
         'rate_limited',
       );
     }
-    /** Counts a failed guess; tells the holder (at most hourly) when it starts a distributed-attack hold. */
-    const failed = () => {
-      if (recordLoginFailure(throttleKey, req.ip).notify && user) void sendSecurityNotice(user.id, 'sign_in_attack');
-    };
+    try {
+      /** Counts a failed guess; tells the holder (at most hourly) when it starts a distributed-attack hold. */
+      const failed = () => {
+        if (recordLoginFailure(throttleKey, req.ip).notify && user) void sendSecurityNotice(user.id, 'sign_in_attack');
+      };
 
-    // Same message and roughly the same work whether the email exists or not,
-    // so the response cannot be used to enumerate accounts.
-    const hash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
-    const valid = await bcrypt.compare(input.password, hash);
+      // Same message and roughly the same work whether the email exists or not,
+      // so the response cannot be used to enumerate accounts.
+      const hash = user?.passwordHash ?? DUMMY_PASSWORD_HASH;
+      const valid = await bcrypt.compare(input.password, hash);
 
-    if (!user || !valid) {
-      failed();
-      await recordLogin(req, input.email, user?.id ?? null, false, user ? 'bad_password' : 'unknown_account');
-      throw ApiError.unauthorized('That email and password do not match.');
-    }
-    // The development seed's accounts share a published password. On the live
-    // site they must never open a session, whatever is in the database.
-    if (user.isDemo && env.isProduction && process.env.ALLOW_DEMO_LOGIN !== 'true') {
-      await recordLogin(req, input.email, user.id, false, 'demo_account');
-      throw ApiError.forbidden('Demonstration accounts are switched off on the live site.');
-    }
-    // A deleted account never signs in again, even if an older bug set its status back (B1).
-    // Same answer as a wrong password: nothing is revealed about the account.
-    if (isDeletedAccount(user)) {
-      failed();
-      await recordLogin(req, input.email, user.id, false, 'deleted_account');
-      throw ApiError.unauthorized('That email and password do not match.');
-    }
-    if (user.status === 'SUSPENDED') {
-      await recordLogin(req, input.email, user.id, false, 'suspended');
-      throw ApiError.forbidden('This account is suspended. Contact Enhakkore on WhatsApp if you think this is a mistake.');
-    }
-
-    if (user.totpEnabled && user.totpSecret) {
-      if (!input.code) {
-        throw new ApiError(401, 'Enter the 6-digit code from your authenticator app.', 'two_factor_required');
-      }
-      const secret = decryptSecret(user.totpSecret);
-      // consumeTotp also refuses a code that was already used (L-2).
-      if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
-        // A wrong authenticator code is a guess too: count it against the account and source.
+      if (!user || !valid) {
         failed();
-        await recordLogin(req, input.email, user.id, false, 'bad_2fa_code');
-        throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+        await recordLogin(req, input.email, user?.id ?? null, false, user ? 'bad_password' : 'unknown_account');
+        throw ApiError.unauthorized('That email and password do not match.');
       }
-    }
+      // The development seed's accounts share a published password. On the live
+      // site they must never open a session, whatever is in the database.
+      if (user.isDemo && env.isProduction && process.env.ALLOW_DEMO_LOGIN !== 'true') {
+        await recordLogin(req, input.email, user.id, false, 'demo_account');
+        throw ApiError.forbidden('Demonstration accounts are switched off on the live site.');
+      }
+      // A deleted account never signs in again, even if an older bug set its status back (B1).
+      // Same answer as a wrong password: nothing is revealed about the account.
+      if (isDeletedAccount(user)) {
+        failed();
+        await recordLogin(req, input.email, user.id, false, 'deleted_account');
+        throw ApiError.unauthorized('That email and password do not match.');
+      }
+      if (user.status === 'SUSPENDED') {
+        await recordLogin(req, input.email, user.id, false, 'suspended');
+        throw ApiError.forbidden('This account is suspended. Contact Enhakkore on WhatsApp if you think this is a mistake.');
+      }
 
-    // A full, correct sign-in clears this source's failed-attempt budget (and the
-    // account's, unless a distributed attack is being held back right now).
-    clearLoginFailures(throttleKey, req.ip);
-    // The session and the account details are independent: fetch them together.
-    const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember, fullAuth: true }), sessionPayload(user.id)]);
-    res.json({ token, ...payload });
-    // After answering: the sign-in record, and re-saving an older, slower password hash.
-    void recordLogin(req, input.email, user.id, true, 'ok').catch(() => undefined);
-    if (needsRehash(user.passwordHash)) {
-      void hashPassword(input.password).then((passwordHash) => prisma.user.update({ where: { id: user.id }, data: { passwordHash } })).catch(() => undefined);
+      if (user.totpEnabled && user.totpSecret) {
+        if (!input.code) {
+          throw new ApiError(401, 'Enter the 6-digit code from your authenticator app.', 'two_factor_required');
+        }
+        const secret = decryptSecret(user.totpSecret);
+        // consumeTotp also refuses a code that was already used (L-2).
+        if (!secret || !(await consumeTotp(user.id, secret, input.code))) {
+          // A wrong authenticator code is a guess too: count it against the account and source.
+          failed();
+          await recordLogin(req, input.email, user.id, false, 'bad_2fa_code');
+          throw new ApiError(401, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+        }
+      }
+
+      // A full, correct sign-in clears this source's failed-attempt budget (and the
+      // account's, unless a distributed attack is being held back right now).
+      clearLoginFailures(throttleKey, req.ip);
+      // The session and the account details are independent: fetch them together.
+      const [token, payload] = await Promise.all([issueSession(user, req, { remember: input.remember, fullAuth: true }), sessionPayload(user.id)]);
+      res.json({ token, ...payload });
+      // After answering: the sign-in record, and re-saving an older, slower password hash.
+      void recordLogin(req, input.email, user.id, true, 'ok').catch(() => undefined);
+      if (needsRehash(user.passwordHash)) {
+        void hashPassword(input.password).then((passwordHash) => prisma.user.update({ where: { id: user.id }, data: { passwordHash } })).catch(() => undefined);
+      }
+    } finally {
+      // The attempt is decided (failure recorded, or signed in): it no longer holds a place.
+      gate.settle();
     }
   }),
 );

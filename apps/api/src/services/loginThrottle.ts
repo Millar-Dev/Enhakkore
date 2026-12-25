@@ -181,14 +181,19 @@ function sweep(at: number): void {
 }
 
 /** True while layer 2 holds back unknown sources for this account. */
-function layerTwo(state: AccountState, at: number): { active: boolean; retryMs: number; lockdown: boolean } {
+function layerTwo(state: AccountState, at: number, pending = 0): { active: boolean; retryMs: number; lockdown: boolean } {
   const lockdown = state.pressure.length >= limits.lockdown;
-  const overCount = state.fails.length >= limits.account;
+  const overCount = state.fails.length + pending >= limits.account;
   const waiting = state.level > 0 && at < state.nextAt;
   if (!lockdown && !overCount && !waiting) return { active: false, retryMs: 0, lockdown: false };
   let retryMs = 0;
   // Until the count drops below the limit: when the failure that would bring it back under leaves the window.
-  if (overCount) retryMs = Math.max(retryMs, state.fails[state.fails.length - limits.account]! + WINDOW_MS - at);
+  // Attempts still being checked count too. When the limit is reached only because of
+  // those, the wait is short (they settle in moments); otherwise as before.
+  if (overCount) {
+    const oldest = state.fails[state.fails.length + pending - limits.account];
+    retryMs = Math.max(retryMs, oldest === undefined ? 1000 : oldest + WINDOW_MS - at);
+  }
   if (waiting) retryMs = Math.max(retryMs, state.nextAt - at);
   if (lockdown) retryMs = Math.max(retryMs, state.pressure[state.pressure.length - limits.lockdown]! + WINDOW_MS - at);
   return { active: true, retryMs: Math.min(Math.max(retryMs, 1000), LADDER_CAP_MS), lockdown };
@@ -211,8 +216,21 @@ async function knownSources(key: string, userId: string): Promise<Set<string>> {
   return sources;
 }
 
+/**
+ * Attempts that passed the gate and are still being checked (password hash, code).
+ * Counted with the failures, so many guesses sent at the same moment cannot all pass
+ * the gate before the first of them is recorded as a failure.
+ */
+const inFlight = new Map<string, number>();
+const bump = (id: string, by: number) => {
+  const next = (inFlight.get(id) ?? 0) + by;
+  if (next > 0) inFlight.set(id, next);
+  else inFlight.delete(id);
+};
+const flying = (id: string) => inFlight.get(id) ?? 0;
+
 export type LoginGate =
-  | { allowed: true }
+  | { allowed: true; settle: () => void }
   | { allowed: false; layer: 1 | 2; retryAfterSeconds: number; lockdown: boolean; notify: boolean };
 
 /**
@@ -227,17 +245,26 @@ export async function checkLogin(key: string, ip: string | null | undefined, use
   const source = sourceOf(ip);
   const state = accountOf(key, at);
 
+  const pairId = `${key}|${source}`;
+  const accountId = `account:${key}`;
+  // Lets this attempt through and holds its place until it is settled (always, in a finally).
+  const pass = (): LoginGate => {
+    bump(pairId, 1);
+    bump(accountId, 1);
+    let settled = false;
+    return { allowed: true, settle: () => { if (settled) return; settled = true; bump(pairId, -1); bump(accountId, -1); } };
+  };
   const pair = pairOf(key, source, at);
-  if (pair.length >= limits.perSource) {
+  if (pair.length + flying(pairId) >= limits.perSource) {
     state.pressure.push(at);
     trimPressure(state);
     const retryMs = pair[pair.length - limits.perSource]! + WINDOW_MS - at;
     return { allowed: false, layer: 1, retryAfterSeconds: Math.ceil(Math.max(retryMs, 1000) / 1000), lockdown: false, notify: false };
   }
 
-  const gate = layerTwo(state, at);
-  if (!gate.active) return { allowed: true };
-  if (userId && (await knownSources(key, userId)).has(source)) return { allowed: true };
+  const gate = layerTwo(state, at, flying(accountId));
+  if (!gate.active) return pass();
+  if (userId && (await knownSources(key, userId)).has(source)) return pass();
 
   state.pressure.push(at);
   trimPressure(state);
@@ -321,6 +348,7 @@ export function resetLoginThrottle(): void {
   accounts.clear();
   pairs.clear();
   knownCache.clear();
+  inFlight.clear();
   limits = { ...DEFAULT_LIMITS };
   clock = () => Date.now();
 }

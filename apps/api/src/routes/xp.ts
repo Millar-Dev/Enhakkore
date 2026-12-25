@@ -1317,6 +1317,12 @@ xpAdmin.post(
     if (!c) throw ApiError.notFound();
     const user = await prisma.user.findFirst({ where: { username: input.username.replace(/^@/, '').toLowerCase(), status: 'ACTIVE' } });
     if (!user) throw ApiError.notFound('No active member with that username.');
+    // Appointing never bypasses the space's own rules: not the owner's place, not a
+    // removed or banned member, and not someone the space's age category refuses.
+    const existing = await prisma.communityMember.findUnique({ where: { communityId_userId: { communityId: c.id, userId: user.id } }, select: { role: true, status: true } });
+    if (existing?.role === 'OWNER') throw ApiError.conflict('This member owns this space, so their role cannot be changed here.');
+    if (existing && ['REMOVED', 'BANNED', 'DECLINED'].includes(existing.status)) throw ApiError.conflict('This member was removed from this space. They must be allowed back before they can be appointed.');
+    await assertSpaceAdmits(await communitySpaceHost(c), user.id, () => ApiError.conflict('This member cannot be added to this space because of its age rules.'), { type: 'COMMUNITY', id: c.id });
     await prisma.communityMember.upsert({ where: { communityId_userId: { communityId: c.id, userId: user.id } }, create: { communityId: c.id, userId: user.id, role: input.role, status: 'ACTIVE' }, update: { role: input.role, status: 'ACTIVE' } });
     await audit(req, { action: 'COMMUNITY_ROLE', entityType: 'Community', entityId: c.id, summary: `Appointed @${user.username} as ${input.role} of ${c.name}` });
     await notify({ userId: user.id, type: 'ANNOUNCEMENT', title: `You are now a ${input.role.toLowerCase()} of ${c.name}`, body: 'Appointed by Enhakkore.', link: `/experiences/communities/${c.slug}` });

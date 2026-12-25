@@ -6,7 +6,8 @@ import { eatDate, eatDayStart } from '../lib/eatDay';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
 import { textContains } from '../lib/search';
-import { requireAuth, type AuthUser } from '../middleware/auth';
+import type { Request } from 'express';
+import { can, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
 import { notifyStaff } from '../services/notifications';
 import { fixturesOn, sportsConnected, type Fixture } from '../services/liveSports';
@@ -28,14 +29,18 @@ localSportsAdmin.use(requireAuth);
 // Scores and teams are not entered by members: fixtures, results and tables
 // come from the live data service. Only the Enhakkore team may manage the
 // few competitions kept on the platform.
-localSportsMember.use('/sports/competitions', (req, _res, next) => (staff(req.auth) ? next() : next(ApiError.forbidden('Matches and results come from the live data service and cannot be added by members.'))));
+localSportsMember.use('/sports/competitions', (req, _res, next) => (staff(req) ? next() : next(ApiError.forbidden('Matches and results come from the live data service and cannot be added by members.'))));
 
 export const LOCAL_KINDS = ['KNOCKOUT_CUP', 'CLUB_TOURNAMENT', 'OPEN', 'SCHOOL', 'COMMUNITY', 'CHALLENGE'] as const;
 const KIND_LABEL: Record<string, string> = { KNOCKOUT_CUP: 'Knockout Cup', CLUB_TOURNAMENT: 'Club Tournament', OPEN: 'Open Competition', SCHOOL: 'School/College', COMMUNITY: 'Community Tournament', CHALLENGE: 'Friendly Challenge' };
 /** Competitions filter: Cups, Tournaments, Challenges. */
 const TYPE_KINDS: Record<string, string[]> = { cups: ['KNOCKOUT_CUP'], tournaments: ['CLUB_TOURNAMENT', 'OPEN', 'SCHOOL', 'COMMUNITY'], challenges: ['CHALLENGE'] };
 
-const staff = (auth: AuthUser | undefined) => !!auth && (auth.permissions.includes('*') || auth.permissions.some((p) => p.startsWith('communities.') || p.startsWith('activities.')));
+// Changing a competition needs the right to edit communities or activities; a
+// view-only right in those sections (Customer Support's activities.view) does not
+// count. `can` also applies the two-step hold and ignores own-listing roles.
+const staff = (req: Request) => can(req, 'communities.edit') || can(req, 'activities.edit');
+const staffViewer = (req: Request) => staff(req) || can(req, 'communities.view') || can(req, 'activities.view');
 const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 
 type Comp = { id: string; slug: string; name: string; kind: string; sport: string; countryCode: string | null; region: string | null; summary: string | null; coverImage: string | null; startsAt: Date | null; endsAt: Date | null; status: string; featured: boolean; createdById: string };
@@ -85,7 +90,7 @@ localSportsPublic.get(
   '/sports/local/:slug',
   route(async (req, res) => {
     const c = await prisma.sportsCompetition.findFirst({ where: { slug: req.params.slug, status: { in: ['PUBLISHED', 'COMPLETED'] } }, include: { teams: { orderBy: { name: 'asc' } }, _count: { select: { teams: true } } } });
-    if (!c && !(req.auth && staff(req.auth))) throw ApiError.notFound('That competition is not available.');
+    if (!c && !staffViewer(req)) throw ApiError.notFound('That competition is not available.');
     const comp = c ?? (await prisma.sportsCompetition.findUnique({ where: { slug: req.params.slug }, include: { teams: { orderBy: { name: 'asc' } }, _count: { select: { teams: true } } } }));
     if (!comp) throw ApiError.notFound();
     const matches = await prisma.sportsCompetitionMatch.findMany({ where: { competitionId: comp.id }, include: MATCH_INCLUDE, orderBy: { kickoffAt: 'asc' } });
@@ -98,7 +103,7 @@ localSportsPublic.get(
       if (m.homeScore > m.awayScore) { h.won++; a.lost++; h.points += 3; } else if (m.homeScore < m.awayScore) { a.won++; h.lost++; a.points += 3; } else { h.drawn++; a.drawn++; h.points++; a.points++; }
     }
     const standings = [...table.values()].map((r) => ({ ...r, goalDifference: r.goalsFor - r.goalsAgainst })).sort((x, y) => y.points - x.points || y.goalDifference - x.goalDifference || y.goalsFor - x.goalsFor || x.team.name.localeCompare(y.team.name)).map((r, i) => ({ rank: i + 1, ...r }));
-    const isOrganiser = staff(req.auth);
+    const isOrganiser = staff(req);
     res.json({
       competition: { ...compCard(comp), description: comp.description }, teams: comp.teams.map((t) => ({ id: t.id, name: t.name, logo: t.logoUrl })),
       fixtures: matches.filter((m) => m.status !== 'FINISHED').map((m) => ({ ...localFixture(m), matchId: m.id, homeTeamId: m.homeTeamId, awayTeamId: m.awayTeamId })),
@@ -186,10 +191,10 @@ localSportsMember.post(
   }),
 );
 
-async function mine(req: { params: { slug?: string }; auth?: AuthUser }) {
+async function mine(req: Request) {
   const c = await prisma.sportsCompetition.findUnique({ where: { slug: req.params.slug! } });
   if (!c) throw ApiError.notFound();
-  if (c.createdById !== req.auth!.id && !staff(req.auth)) throw ApiError.forbidden('Only the organiser can change this competition.');
+  if (c.createdById !== req.auth!.id && !staff(req)) throw ApiError.forbidden('Only the organiser can change this competition.');
   return c;
 }
 
@@ -321,7 +326,7 @@ localSportsMember.delete(
 localSportsAdmin.get(
   '/sports/competitions',
   route(async (req, res) => {
-    if (!staff(req.auth)) throw ApiError.forbidden();
+    if (!staffViewer(req)) throw ApiError.forbidden();
     const rows = await prisma.sportsCompetition.findMany({ include: { _count: { select: { teams: true, matches: true } } }, orderBy: { createdAt: 'desc' }, take: 300 });
     const owners = await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.createdById))] } }, select: { id: true, name: true, username: true } });
     res.json({ items: rows.map((r) => ({ ...compCard(r), matches: r._count.matches, organiser: owners.find((o) => o.id === r.createdById)?.username ?? owners.find((o) => o.id === r.createdById)?.name ?? null })) });
@@ -331,7 +336,7 @@ localSportsAdmin.get(
 localSportsAdmin.post(
   '/sports/competitions/:slug/moderate',
   route(async (req, res) => {
-    if (!staff(req.auth)) throw ApiError.forbidden();
+    if (!staff(req)) throw ApiError.forbidden();
     const { status, featured } = z.object({ status: z.enum(['PUBLISHED', 'COMPLETED', 'HIDDEN', 'ARCHIVED']).optional(), featured: z.boolean().optional() }).parse(req.body);
     const c = await prisma.sportsCompetition.findUnique({ where: { slug: req.params.slug } });
     if (!c) throw ApiError.notFound();
