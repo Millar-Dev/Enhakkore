@@ -295,7 +295,7 @@ describe('a booking in another currency than the trip’s deposit', () => {
     assert.equal(entries.length, 1, 'one entry for one override');
     const entry = entries[0]!;
     assert.equal(entry.sensitive, true);
-    assert.match(entry.actorName, /Staff mix-lead/);
+    assert.match(entry.actorName ?? '', /Staff mix-lead/);
     assert.match(entry.summary, /^Confirmed application .* WITHOUT FULL PAYMENT$/);
     assert.ok(entry.createdAt.getTime() >= before - 1000 && entry.createdAt.getTime() <= Date.now() + 1000, 'when');
     assert.deepEqual(JSON.parse(entry.before!), { status: 'APPLIED', amountPaid: 5_000, due: 25_000, currency: 'USD', depositCurrency: 'TZS' });

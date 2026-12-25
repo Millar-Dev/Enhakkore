@@ -113,7 +113,7 @@ export async function assertBooksAgree() {
     assert.equal(row.amountRecorded, booked(['PENDING', 'VERIFIED']), `${row.reference}: recorded equals the refund lines`);
     assert.equal(row.amountVerified, booked(['VERIFIED']), `${row.reference}: returned equals the verified refund lines`);
     assert.ok(row.amountVerified <= row.amountRecorded && row.amountRecorded <= row.amountDue && row.amountRetained >= 0, `${row.reference}: figures in order`);
-    assert.ok(row.booking.amountPaid >= row.amountDue - row.amountRecorded + row.amountRetained, `${row.reference}: never more promised than is held`);
+    assert.ok(row.booking!.amountPaid >= row.amountDue - row.amountRecorded + row.amountRetained, `${row.reference}: never more promised than is held`);
     assert.equal(row.resolvedAt !== null, row.amountVerified >= row.amountDue, `${row.reference}: finished only when all is verified`);
   }
 }

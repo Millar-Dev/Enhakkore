@@ -1,6 +1,6 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prisma, startApi, type TestApi } from './helpers';
+import { prisma, startApi, type Api } from './helpers';
 import { verificationOutbox } from '../src/services/email';
 import { encryptSecret, generateSecret, totpCode } from '../src/lib/totp';
 
@@ -9,7 +9,7 @@ import { encryptSecret, generateSecret, totpCode } from '../src/lib/totp';
  * account with two-step sign-in on can be deleted.
  */
 
-let api: TestApi;
+let api: Api;
 before(async () => {
   api = await startApi();
 });
