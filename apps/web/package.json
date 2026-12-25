@@ -9,7 +9,7 @@
     "start": "next start -p 3000",
     "lint": "next lint",
     "typecheck": "node scripts/embed-manual.mjs && tsc --noEmit",
-    "test": "node --test postcss/*.test.cjs"
+    "test": "node --test postcss/*.test.cjs scripts/*.test.cjs"
   },
   "dependencies": {
     "@enhakkore/shared": "*",
