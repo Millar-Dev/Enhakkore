@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, FlatList, Pressable, Share, View } from 'react-native';
 import { api } from '@/core/api';
@@ -12,6 +12,8 @@ import { WEBSITE_URL } from '@/core/config/env';
 import { errorMessage } from '@/core/errors';
 import { Avatar } from '@/features/chats/Avatar';
 import { Text, useTheme } from '@/ui';
+import { ReportSheet } from '@/ui/ReportSheet';
+import { CHAT_REPORT_REASONS } from '../chats/safety';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
 import { agoParts, recapPath, toggleReaction, videoPoster } from './data';
@@ -40,6 +42,8 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
   const [note, setNote] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
+  const reasons = useReportReasons();
   const webUrl = `${WEBSITE_URL}${recap.href ?? `/recaps/${recap.id}`}`;
   const who = recap.author.username ? `@${recap.author.username}` : recap.author.name;
 
@@ -71,6 +75,15 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
         },
       },
     ]);
+  // Someone else's recap: Report (and Remove, for a moderator) in one menu. One's own: Remove, as before.
+  const menu = () =>
+    recap.canReport
+      ? Alert.alert(tr('report.menu'), undefined, [
+          { text: tr('happening.report'), onPress: () => setReporting(true) },
+          ...(recap.canDelete ? [{ text: tr('recaps.remove'), style: 'destructive' as const, onPress: remove }] : []),
+          { text: tr('common.cancel'), style: 'cancel' as const },
+        ])
+      : remove();
   const profile = memberPath(recap.author.username);
 
   return (
@@ -90,8 +103,8 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             <Text variant="caption" tone="muted" numberOfLines={1}>{[ago(recap.createdAt), recap.community?.name].filter(Boolean).join(' · ')}</Text>
           </View>
         </Pressable>
-        {recap.canDelete ? (
-          <Pressable onPress={remove} accessibilityRole="button" accessibilityLabel={tr('recaps.removeTitle')} hitSlop={8} style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        {recap.canDelete || recap.canReport ? (
+          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={recap.canReport ? tr('report.menu') : tr('recaps.removeTitle')} hitSlop={8} testID="recap-menu" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="ellipsis-horizontal" size={20} color={t.colors.textMuted} />
           </Pressable>
         ) : null}
@@ -162,6 +175,23 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
         </View>
         {note ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite">{note}</Text> : null}
       </View>
+      <ReportSheet
+        visible={reporting}
+        title={tr('happening.report')}
+        body={tr('report.body')}
+        reasons={reasons}
+        onClose={() => setReporting(false)}
+        onSubmit={async (reason) => {
+          await api.report('RECAP', recap.id, reason, recap.activity.slug);
+          Alert.alert(tr('report.thanksTitle'), tr('report.thanksBody'));
+        }}
+      />
     </View>
   );
+}
+
+/** The same five reasons as reporting a chat message: shown in the member's language, sent in English. */
+export function useReportReasons() {
+  const { t: tr } = useTranslation();
+  return useMemo(() => CHAT_REPORT_REASONS.map((key) => ({ key, label: tr(`report.reason.${key}`), sendAs: tr(`report.reason.${key}`, { lng: 'en' }) })), [tr]);
 }

@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { api } from '@/core/api';
@@ -14,7 +14,8 @@ import { BackButton } from '@/ui/AccountButton';
 import { usePullRefresh } from '@/ui/usePullRefresh';
 import { absolute } from '../impact/data';
 import { memberPath } from '../members/data';
-import { RecapCard, useAgo } from './RecapCard';
+import { RecapCard, useAgo, useReportReasons } from './RecapCard';
+import { ReportSheet } from '@/ui/ReportSheet';
 import { heldForReview } from '@/features/moderation/HeldPostSheet';
 
 /** One recap with its comments (read, write, remove your own). `activity` comes from the link that opened it. */
@@ -31,6 +32,8 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<string | null>(null);
+  const reasons = useReportReasons();
 
   const setList = (next: (list: RecapComment[]) => RecapComment[]) => {
     qc.setQueryData<RecapComment[]>(['recap', id, 'comments'], (cur) => next(cur ?? []));
@@ -106,6 +109,11 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
                               <Text variant="caption" tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('recaps.removeComment')}</Text>
                             </Pressable>
                           ) : null}
+                          {c.canReport ? (
+                            <Pressable onPress={() => setReporting(c.id)} accessibilityRole="button" hitSlop={8} testID="recap-comment-report">
+                              <Text variant="caption" tone="muted" style={{ textDecorationLine: 'underline' }}>{tr('happening.report')}</Text>
+                            </Pressable>
+                          ) : null}
                         </View>
                       </View>
                     </View>
@@ -136,6 +144,17 @@ export function RecapScreen({ id, activity }: { id: string; activity?: string })
           </View>
         ) : null}
       </KeyboardAvoidingView>
+      <ReportSheet
+        visible={!!reporting}
+        title={tr('happening.report')}
+        body={tr('report.body')}
+        reasons={reasons}
+        onClose={() => setReporting(null)}
+        onSubmit={async (reason) => {
+          await api.report('RECAP_COMMENT', reporting!, reason, activity ?? recap.data?.activity.slug);
+          Alert.alert(tr('report.thanksTitle'), tr('report.thanksBody'));
+        }}
+      />
     </SafeAreaView>
   );
 }
