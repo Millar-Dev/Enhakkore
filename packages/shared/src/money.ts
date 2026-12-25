@@ -216,10 +216,10 @@ export const PAYMENT_SAFETY_LINE = 'Pay only with the payment details Enhakkore 
 
 /**
  * Repair 5 (P-5): the payment deadline of a held paid ticket, in the event's own time zone, with the
- * time computed by the server. English only, like PAYMENT_SAFETY_LINE: Swahili screens show it too
- * until a Swahili version is approved.
+ * time computed by the server: "Pay by HH:MM (zone)." Owner decision (option C): Swahili screens show
+ * only this part, as no Swahili wording is approved; English screens add PAY_BY_RELEASE_SENTENCE.
  */
-export function payByLine(holdExpiresAt: string | Date, zone: string): string {
+export function payByDeadline(holdExpiresAt: string | Date, zone: string): string {
   const at = new Date(holdExpiresAt);
   if (Number.isNaN(at.getTime())) return '';
   const timeZone = isValidTimeZone(zone) ? zone : 'UTC';
@@ -229,5 +229,14 @@ export function payByLine(holdExpiresAt: string | Date, zone: string): string {
   } catch {
     // Older engines without zone names: the zone's own id is still exact.
   }
-  return `Pay by ${formatInZone(at, timeZone, 'time')} (${name}). Tickets not paid for by then are released.`;
+  return `Pay by ${formatInZone(at, timeZone, 'time')} (${name}).`;
+}
+
+/** The approved English sentence that follows the deadline on English screens. */
+export const PAY_BY_RELEASE_SENTENCE = 'Tickets not paid for by then are released.';
+
+/** The complete approved English line: the deadline, then PAY_BY_RELEASE_SENTENCE. */
+export function payByLine(holdExpiresAt: string | Date, zone: string): string {
+  const deadline = payByDeadline(holdExpiresAt, zone);
+  return deadline ? `${deadline} ${PAY_BY_RELEASE_SENTENCE}` : '';
 }

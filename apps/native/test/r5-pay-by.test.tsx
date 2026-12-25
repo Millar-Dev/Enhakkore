@@ -43,9 +43,17 @@ describe('held ticket in the app', () => {
     expect(screen.queryByTestId('pay-by')).toBeNull();
   });
 
-  it('Swahili screens show the same English line (no Swahili wording was approved)', async () => {
+  it('Swahili screens show only the payment deadline, without the English sentence (owner decision, option C)', async () => {
     await i18n.changeLanguage('sw');
     await show({ status: 'PENDING_PAYMENT', reference: 'ENH-SAMPLE', amountDue: 10_000, currency: 'TZS', holdExpiresAt: '2026-12-25T11:05:00.000Z' });
-    expect(screen.getByTestId('pay-by').props.children).toContain('Pay by 14:05');
+    expect(screen.getByTestId('pay-by').props.children).toBe('Pay by 14:05 (East Africa Time).');
+    expect(screen.queryByText(/Tickets not paid for by then are released/)).toBeNull();
+  });
+
+  it('switching back to English shows the complete approved sentence again', async () => {
+    await i18n.changeLanguage('sw');
+    await i18n.changeLanguage('en');
+    await show({ status: 'PENDING_PAYMENT', reference: 'ENH-SAMPLE', amountDue: 10_000, currency: 'TZS', holdExpiresAt: '2026-12-25T11:05:00.000Z' });
+    expect(screen.getByTestId('pay-by').props.children).toBe('Pay by 14:05 (East Africa Time). Tickets not paid for by then are released.');
   });
 });

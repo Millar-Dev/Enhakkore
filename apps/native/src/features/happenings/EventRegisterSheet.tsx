@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { EventDetail } from '@enhakkore/api-client';
-import { PAYMENT_SAFETY_LINE, formatMoney, payByLine, type Money } from '@enhakkore/shared';
+import { PAYMENT_SAFETY_LINE, formatMoney, payByDeadline, payByLine, type Money } from '@enhakkore/shared';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -51,7 +51,10 @@ export function EventRegisterSheet({
 }) {
   const t = useTheme();
   const dark = useDarkSide();
-  const { t: tr } = useTranslation();
+  const { t: tr, i18n } = useTranslation();
+  // Owner decision (Repair 5, option C): Swahili screens show only the payment deadline; the English
+  // sentence that follows it on English screens has no approved Swahili wording.
+  const deadlineOnly = (i18n.language ?? '').toLowerCase().startsWith('sw');
   const { user } = useSession();
   // Prices the API reported as changed since the event was loaded (repair 4 B5): shown here, sent back once agreed.
   const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
@@ -141,7 +144,7 @@ export function EventRegisterSheet({
         {owes && amount && amount.amount > 0 ? (
           <>
             <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>
-            {payBy ? <Text weight="semibold" testID="pay-by">{payByLine(payBy, result?.timezone ?? zone)}</Text> : null}
+            {payBy ? <Text weight="semibold" testID="pay-by">{(deadlineOnly ? payByDeadline : payByLine)(payBy, result?.timezone ?? zone)}</Text> : null}
             <Text variant="caption" weight="semibold" testID="payment-safety-after">{PAYMENT_SAFETY_LINE}</Text>
             {instructions ? <Text style={{ lineHeight: 22 }}>{instructions}</Text> : null}
             {methods.map((m) => (
