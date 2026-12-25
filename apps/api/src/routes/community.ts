@@ -486,7 +486,10 @@ communityRouter.post(
       throw new ApiError(401, 'Sign in (or create a free account) to book paid tickets.', 'sign_in_required');
     }
 
-    const registration = await prisma.$transaction(async (tx) => {
+    // A busy database is retried, with the waits the other booking paths use (trip payments, the team's
+    // registrations): a failed attempt is rolled back whole and every write below is conditional, so a retry
+    // after another tap committed finds that registration instead of making a second one.
+    const registration = await retryOnConflict(() => prisma.$transaction(async (tx) => {
       // Lock the event row first, so registrations for one event run one at a
       // time and the event-wide capacity check below cannot be raced.
       // Read again under the lock: the team may have closed or cancelled it a moment ago.
@@ -563,7 +566,7 @@ communityRouter.post(
           notes: input.notes ?? null,
         },
       });
-    });
+    }, { maxWait: 10_000, timeout: 20_000 }));
 
     // A free ticket is confirmed at once, so its group chat opens now; a paid one waits for the payment check.
     const chatId = registration.status === 'CONFIRMED' && req.auth ? await chatOpenedFor('EVENT', event.id, req.auth.id).catch(() => null) : null;

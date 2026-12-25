@@ -61,6 +61,8 @@ describe('repeat registrations for free events', () => {
     assert.equal(await live(ev.id, m.id), 1);
     const references = new Set(answers.filter((a) => a.status < 300).map((a) => a.body.reference));
     assert.equal(references.size, 1);
+    // One place used, not five.
+    assert.equal((await prisma.eventTicket.findUniqueOrThrow({ where: { id: ev.tickets[0]!.id } })).sold, 1);
   });
 
   test('guests are unchanged: the same phone can register twice (owner decision 7)', async () => {
@@ -89,5 +91,69 @@ describe('repeat registrations for free events', () => {
     const second = await register(ev.slug, ev.tickets[0]!.id, m.token);
     assert.equal(second.status, 409);
     assert.equal(second.body.error.code, 'pending_hold');
+  });
+});
+
+/**
+ * Repair 5 verification: registration retries a busy database, as the other booking paths do.
+ * The database is made busy on purpose: each registration attempt does all its writes and is then
+ * failed with the error a busy database gives, so the attempt is rolled back as a real one would be.
+ */
+describe('registering while the database is busy', () => {
+  // Fails the first `times` registration attempts after their writes; counts every attempt.
+  const busyFor = (times: number) => {
+    const client = prisma as unknown as { $transaction: (work: unknown, options?: unknown) => Promise<unknown> };
+    // The real transaction function, read before the busy one is put in its place.
+    const run = client.$transaction;
+    const state = { attempts: 0 };
+    client.$transaction = (work: unknown, options?: unknown) => {
+      if (typeof work !== 'function') return run(work, options);
+      return run(async (tx: unknown) => {
+        const result = await (work as (tx: unknown) => Promise<unknown>)(tx);
+        const made = result as { reference?: unknown; repeated?: unknown } | null;
+        if (made && typeof made.reference === 'string' && made.reference.startsWith('EVT-') && !made.repeated) {
+          state.attempts += 1;
+          if (state.attempts <= times) throw Object.assign(new Error('Transaction API error: Transaction already closed (made busy by the test)'), { code: 'P2028' });
+        }
+        return result;
+      }, options);
+    };
+    // Removing the replacement brings the client's own $transaction back.
+    let restored = false;
+    return { state, restore: () => { if (!restored) { restored = true; delete (client as Partial<typeof client>).$transaction; } } };
+  };
+  const sold = async (ticketId: string) => (await prisma.eventTicket.findUniqueOrThrow({ where: { id: ticketId } })).sold;
+
+  test('two busy attempts, then the third registers once and uses one place', async (t) => {
+    const ev = await event();
+    const m = await api.register('r5reg');
+    const busy = busyFor(2);
+    t.after(busy.restore);
+    const answer = await register(ev.slug, ev.tickets[0]!.id, m.token);
+    busy.restore();
+    assert.equal(answer.status, 201, JSON.stringify(answer.body));
+    assert.equal(busy.state.attempts, 3);
+    assert.equal(await prisma.eventRegistration.count({ where: { eventId: ev.id } }), 1);
+    assert.equal(await sold(ev.tickets[0]!.id), 1);
+  });
+
+  test('when every attempt finds the database busy, a clear try-again answer and nothing kept', async (t) => {
+    const ev = await event();
+    const m = await api.register('r5reg');
+    const busy = busyFor(Number.POSITIVE_INFINITY);
+    t.after(busy.restore);
+    const answer = await register(ev.slug, ev.tickets[0]!.id, m.token);
+    busy.restore();
+    assert.equal(answer.status, 503, JSON.stringify(answer.body));
+    assert.equal(answer.body.error.code, 'database_busy');
+    assert.match(answer.body.error.message, /try again/i);
+    // Retried before giving up, and every attempt rolled back: no registration, no place used.
+    assert.equal(busy.state.attempts, 4);
+    assert.equal(await prisma.eventRegistration.count({ where: { eventId: ev.id } }), 0);
+    assert.equal(await sold(ev.tickets[0]!.id), 0);
+    // The member can register normally afterwards.
+    const later = await register(ev.slug, ev.tickets[0]!.id, m.token);
+    assert.equal(later.status, 201);
+    assert.equal(await sold(ev.tickets[0]!.id), 1);
   });
 });
