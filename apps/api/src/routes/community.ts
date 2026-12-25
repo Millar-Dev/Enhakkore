@@ -294,6 +294,10 @@ communityRouter.post(
         const left = Math.max(0, fresh.capacity - fresh.seatsBooked);
         throw ApiError.conflict(left === 0 ? 'This date is full.' : `Only ${left} ${left === 1 ? 'place is' : 'places are'} left on this date.`, 'not_enough_seats');
       }
+      // Checked again here, after the seat update has locked the departure row, so
+      // the same person tapping Apply several times at once gets one application (repair 5, D-4).
+      const twice = await tx.booking.findFirst({ where: { userId: req.auth!.id, tripDateId: departure.id, status: { in: ['APPLIED', 'PENDING_PAYMENT', 'CONFIRMED'] } } });
+      if (twice) throw ApiError.conflict(`You already have an application for this date (${twice.reference}).`, 'already_applied');
       const fresh = await tx.tripDate.findUniqueOrThrow({ where: { id: departure.id } });
       await tx.tripDate.update({ where: { id: departure.id }, data: { status: departureStatus(fresh.seatsBooked, fresh.capacity) } });
       return tx.booking.create({
@@ -593,16 +597,20 @@ communityRouter.post(
 
     // The organiser chose: everyone who taps Join is in at once (default), or each request is accepted first.
     if (activity.joinMode !== 'APPROVAL' && activity.status === 'PUBLISHED') {
-      const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: 'REQUESTED' }, update: { message: message ?? null, status: 'REQUESTED' } });
+      // An existing row keeps its status here: decideParticipant moves it to approved
+      // only if it is not approved already, so repeated taps count once (repair 5, D-4).
+      const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: 'REQUESTED' }, update: { message: message ?? null } });
       let joined = true;
+      let changed = false;
       try {
-        await decideParticipant(row.id, 'APPROVED');
+        changed = (await decideParticipant(row.id, 'APPROVED')).changed;
       } catch (error) {
-        // The last space went a moment ago: put them on the waitlist instead.
+        // The last space went a moment ago: put them on the waitlist instead (never over an approval).
         if ((error as { code?: string }).code !== 'activity_full') throw error;
-        await prisma.activityParticipant.update({ where: { id: row.id }, data: { status: 'WAITLIST' } });
-        joined = false;
+        await prisma.activityParticipant.updateMany({ where: { id: row.id, status: { not: 'APPROVED' } }, data: { status: 'WAITLIST' } });
+        joined = (await prisma.activityParticipant.findUniqueOrThrow({ where: { id: row.id } })).status === 'APPROVED';
       }
+      if (joined && !changed) return res.json({ status: 'APPROVED', joined: true, chatId: await chatFor() });
       if (joined) {
         if (activity.organiserUserId) await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New participant · ${activity.title}`, body: `${req.auth!.name} joined.`, link: '/account/hosting' });
         await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Joined ${activity.title}`, link: `/activities/${activity.slug}`, subjectType: 'ACTIVITY', subjectId: activity.id });
@@ -611,11 +619,11 @@ communityRouter.post(
       return res.status(201).json({ status: 'WAITLIST', joined: false, message: 'It just filled up, so you are on the waitlist.' });
     }
 
-    const participant = await prisma.activityParticipant.upsert({
-      where: key,
-      create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED' },
-      update: { message: message ?? null, status: activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED' },
-    });
+    const asked = activity.status === 'FULL' ? 'WAITLIST' : 'REQUESTED';
+    const row = await prisma.activityParticipant.upsert({ where: key, create: { activityId: activity.id, userId: req.auth!.id, message: message ?? null, status: asked }, update: { message: message ?? null } });
+    // Never turn an approval (made a moment ago by the organiser) back into a request.
+    await prisma.activityParticipant.updateMany({ where: { id: row.id, status: { not: 'APPROVED' } }, data: { status: asked } });
+    const participant = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: row.id } });
     if (activity.organiserUserId) {
       await notify({ userId: activity.organiserUserId, type: 'TRIP_UPDATE', title: `New request · ${activity.title}`, body: `${req.auth!.name} would like to join.`, link: '/account/hosting' });
     }
@@ -679,7 +687,7 @@ communityRouter.post(
     const result = await decideParticipant(participant.id, status);
     if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', participant.activityId, participant.userId).catch(() => null);
     else await leaveSubjectChat('ACTIVITY', participant.activityId, participant.userId);
-    await notify({
+    if (result.changed) await notify({
       userId: participant.userId,
       type: 'TRIP_UPDATE',
       title: participant.activity.title,

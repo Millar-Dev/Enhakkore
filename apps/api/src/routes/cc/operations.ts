@@ -1050,34 +1050,61 @@ operationsRouter.get(
   }),
 );
 
+/**
+ * Changes one participant's status and keeps the activity's place count equal
+ * to the people approved (repair 5, D-4).
+ *
+ * The status change itself is conditional ("only if not already approved", or
+ * "only if currently approved"), and a place is taken or given back only when
+ * that change really happened. So repeated taps, or several staff approving the
+ * same request at the same moment, count the person once. `changed` says
+ * whether this call moved the status, so callers notify only once.
+ */
 export async function decideParticipant(participantId: string, status: 'APPROVED' | 'DECLINED' | 'WAITLIST' | 'CANCELLED') {
+  const { activityId } = await prisma.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, select: { activityId: true } });
   return prisma.$transaction(async (tx) => {
+    // Lock the activity row first, as event registration does: decisions for one
+    // activity then run one at a time (and SQLite takes its write lock at once).
+    await tx.activity.updateMany({ where: { id: activityId }, data: { updatedAt: new Date() } });
     const participant = await tx.activityParticipant.findUniqueOrThrow({ where: { id: participantId }, include: { activity: true } });
-    const wasApproved = participant.status === 'APPROVED';
-    const willBeApproved = status === 'APPROVED';
-    if (!wasApproved && willBeApproved) {
-      const activity = participant.activity;
-      if (activity.capacity !== null) {
-        // The same guard as trip seats: a conditional increment, so two
-        // approvals for the last space cannot both succeed.
-        const claimed = await tx.activity.updateMany({
-          where: { id: activity.id, spotsTaken: { lte: activity.capacity - 1 } },
-          data: { spotsTaken: { increment: 1 } },
-        });
-        if (claimed.count === 0) throw ApiError.conflict('This activity is full. Increase the spaces or put the request on the waitlist.', 'activity_full');
-      } else {
-        await tx.activity.update({ where: { id: activity.id }, data: { spotsTaken: { increment: 1 } } });
+    const decidedAt = new Date();
+    let changed = false;
+    if (status === 'APPROVED') {
+      const moved = await tx.activityParticipant.updateMany({ where: { id: participantId, status: { not: 'APPROVED' } }, data: { status, decidedAt } });
+      if (moved.count === 1) {
+        changed = true;
+        const activity = participant.activity;
+        if (activity.capacity !== null) {
+          // The same guard as trip seats: a conditional increment, so two
+          // approvals for the last space cannot both succeed. Throwing undoes
+          // the status change above.
+          const claimed = await tx.activity.updateMany({
+            where: { id: activity.id, spotsTaken: { lte: activity.capacity - 1 } },
+            data: { spotsTaken: { increment: 1 } },
+          });
+          if (claimed.count === 0) throw ApiError.conflict('This activity is full. Increase the spaces or put the request on the waitlist.', 'activity_full');
+        } else {
+          await tx.activity.update({ where: { id: activity.id }, data: { spotsTaken: { increment: 1 } } });
+        }
       }
-    } else if (wasApproved && !willBeApproved) {
-      await tx.activity.update({ where: { id: participant.activityId }, data: { spotsTaken: { decrement: 1 } } });
+    } else {
+      // Leaving an approved place gives it back once; any other move takes no place.
+      const left = await tx.activityParticipant.updateMany({ where: { id: participantId, status: 'APPROVED' }, data: { status, decidedAt } });
+      if (left.count === 1) {
+        changed = true;
+        await tx.activity.updateMany({ where: { id: participant.activityId, spotsTaken: { gt: 0 } }, data: { spotsTaken: { decrement: 1 } } });
+      } else {
+        const moved = await tx.activityParticipant.updateMany({ where: { id: participantId, status: { notIn: ['APPROVED', status] } }, data: { status, decidedAt } });
+        changed = moved.count === 1;
+      }
     }
-    const updated = await tx.activityParticipant.update({ where: { id: participantId }, data: { status, decidedAt: new Date() } });
+    const updated = await tx.activityParticipant.findUniqueOrThrow({ where: { id: participantId } });
     const activity = await tx.activity.findUniqueOrThrow({ where: { id: participant.activityId } });
     if (activity.capacity !== null) {
       if (activity.spotsTaken >= activity.capacity && activity.status === 'PUBLISHED') await tx.activity.update({ where: { id: activity.id }, data: { status: 'FULL' } });
       if (activity.spotsTaken < activity.capacity && activity.status === 'FULL') await tx.activity.update({ where: { id: activity.id }, data: { status: 'PUBLISHED' } });
     }
-    return { participant: updated, activity };
+    return { participant: updated, activity, changed };
   });
 }
 
@@ -1086,10 +1113,10 @@ operationsRouter.post(
   route(async (req, res) => {
     assertPermission(req, 'activities.edit');
     const { status } = z.object({ status: z.enum(['APPROVED', 'DECLINED', 'WAITLIST', 'CANCELLED']) }).parse(req.body);
-    const { participant, activity } = await decideParticipant(req.params.id, status);
+    const { participant, activity, changed } = await decideParticipant(req.params.id, status);
     if (status === 'APPROVED') await chatOpenedFor('ACTIVITY', activity.id, participant.userId).catch(() => null);
     else await leaveSubjectChat('ACTIVITY', activity.id, participant.userId);
-    await notify({
+    if (changed) await notify({
       userId: participant.userId,
       type: 'TRIP_UPDATE',
       title: `${activity.title}`,
