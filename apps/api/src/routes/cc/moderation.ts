@@ -5,6 +5,7 @@ import { EVENT_STAYS_CANCELLED } from '../../services/eventGuard';
 import { prisma } from '../../lib/prisma';
 import { assertPermission, can } from '../../middleware/auth';
 import { audit } from '../../services/audit';
+import { tellAuthorRecapHidden } from '../../services/recapNotices';
 import { OPEN_STATUSES as OPEN_REPORT, assertSuspendableSubject, claimReport, readableDetails, suspendReportedMember, tellReporter, urgentReportIds } from '../../services/reports';
 import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
@@ -439,6 +440,7 @@ async function recapContent(req: Request, report: { id: string; status: string; 
     const changed = await prisma.activityRecap.updateMany({ where: { id: recap.id, status: from }, data: { status: to } });
     if (!changed.count) throw ApiError.conflict('Someone else changed this a moment ago. Refresh the queue.', 'wrong_state');
     await record('activity-recaps', recap.id, `Recap of ${recap.activity.title}`, { status: from }, { status: to });
+    if (to === 'HIDDEN') await tellAuthorRecapHidden(recap.id);
     return { id: recap.id, kind: 'RECAP', status: to };
   }
   const comment = await prisma.recapComment.findUnique({ where: { id: report.targetId }, select: { id: true, deletedAt: true, recap: { select: { status: true, activity: { select: { title: true } } } } } });

@@ -6,6 +6,7 @@ import { ApiError, route } from '../lib/http';
 import { prisma } from '../lib/prisma';
 import { can, fullPermissionsOf, requireAuth } from '../middleware/auth';
 import { audit } from '../services/audit';
+import { tellAuthorRecapHidden } from '../services/recapNotices';
 import { sexualImages, sexualText, uploadedFile } from '../services/safety';
 import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screenPost, sendHeld } from '../services/contentScreening';
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
@@ -286,7 +287,10 @@ recapsRouter.delete(
     const to = mine ? 'REMOVED' : 'HIDDEN';
     const changed = await prisma.activityRecap.updateMany({ where: { id: row.id, status: { in: from } }, data: { status: to } });
     if (!changed.count) throw new ApiError(409, mine ? 'This recap was already removed.' : 'This recap is already hidden.', 'wrong_state');
-    if (!mine) await audit(req, { action: 'moderation', entityType: 'activity-recaps', entityId: row.id, summary: 'Hid an activity recap', before: { status: row.status }, after: { status: to } });
+    if (!mine) {
+      await audit(req, { action: 'moderation', entityType: 'activity-recaps', entityId: row.id, summary: 'Hid an activity recap', before: { status: row.status }, after: { status: to } });
+      await tellAuthorRecapHidden(row.id);
+    }
     res.json({ ok: true, status: to });
   }),
 );

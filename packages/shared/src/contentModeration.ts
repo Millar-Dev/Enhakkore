@@ -225,3 +225,16 @@ export interface WordCheck {
   matches: WordHighlight[];
   categories: { key: ModerationCategory; label: string }[];
 }
+
+/**
+ * The note an author gets when a moderator hides their activity recap (owner-approved wording, English
+ * and Swahili). `[activity]` is replaced with the activity's title.
+ */
+export const RECAP_HIDDEN_NOTICE = {
+  en: 'Your recap of [activity] was hidden by a moderator because it may break the community rules.',
+  sw: 'Kumbukumbu yako ya [activity] imefichwa na msimamizi kwa sababu huenda inakiuka kanuni za jumuiya.',
+} as const;
+
+export function recapHiddenNotice(activityTitle: string, locale: string | null | undefined): string {
+  return RECAP_HIDDEN_NOTICE[locale === 'sw' ? 'sw' : 'en'].replace('[activity]', activityTitle);
+}
