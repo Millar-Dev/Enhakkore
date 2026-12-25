@@ -23,6 +23,7 @@ import { shortCode } from '../lib/ids';
 import { parseObjects } from '../lib/json';
 import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
 import { textContains } from '../lib/search';
 import { requireAuth } from '../middleware/auth';
 import { notifyStaff, notify, notifyMany } from '../services/notifications';
@@ -636,19 +637,34 @@ experiencesMember.post(
       if (age === null) throw ApiError.forbidden(`This tournament is for players aged ${tournament.minAge}+. Add your date of birth to your profile first.`);
       if (age < tournament.minAge) throw ApiError.forbidden(`This tournament is for players aged ${tournament.minAge} and over.`);
     }
-    const entry = await prisma.tournamentEntry.create({
-      data: {
-        reference: `GAM-${shortCode(6)}`,
-        tournamentId: tournament.id,
-        captainId: req.auth!.id,
-        playerName: input.playerName,
-        gameUid: input.gameUid,
-        server: input.server ?? null,
-        teamName: team ? input.teamName! : null,
-        inviteCode: team ? shortCode(8) : null,
-        agreedRules: true,
-      },
-    });
+    // Repair 5 (D-5): lock the tournament row first, then check the slots and the
+    // person again and write, so players registering at the same moment cannot
+    // take more slots than there are, or register the same person twice.
+    const entry = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        const open = await tx.tournament.updateMany({ where: { id: tournament.id, status: 'REGISTRATION_OPEN' }, data: { updatedAt: new Date() } });
+        if (open.count === 0) throw ApiError.conflict('Registration for this tournament is closed.');
+        if (tournament.slots) {
+          const taken = await tx.tournamentEntry.count({ where: { tournamentId: tournament.id, status: { in: ['REGISTERED', 'CONFIRMED'] } } });
+          if (taken >= tournament.slots) throw ApiError.conflict('Registration for this tournament is closed.');
+        }
+        const twice = await tx.tournamentEntry.findFirst({ where: { tournamentId: tournament.id, OR: [{ captainId: req.auth!.id }, { members: { some: { userId: req.auth!.id } } }] } });
+        if (twice) throw ApiError.conflict('You are already registered for this tournament.');
+        return tx.tournamentEntry.create({
+          data: {
+            reference: `GAM-${shortCode(6)}`,
+            tournamentId: tournament.id,
+            captainId: req.auth!.id,
+            playerName: input.playerName,
+            gameUid: input.gameUid,
+            server: input.server ?? null,
+            teamName: team ? input.teamName! : null,
+            inviteCode: team ? shortCode(8) : null,
+            agreedRules: true,
+          },
+        });
+      }),
+    );
     await recordEngagement(req, 'TOURNAMENT', tournament.id, 'REGISTER');
     await recordActivity({ userId: req.auth!.id, action: 'TOURNAMENT_REGISTERED', title: `Registered for ${tournament.title}`, link: `/experiences/gaming/${tournament.slug}`, subjectType: 'TOURNAMENT', subjectId: tournament.id });
     if (tournament.createdById && tournament.createdById !== req.auth!.id) {
@@ -687,7 +703,18 @@ experiencesMember.post(
       where: { tournamentId: entry.tournamentId, OR: [{ captainId: req.auth!.id }, { members: { some: { userId: req.auth!.id } } }] },
     });
     if (already) throw ApiError.conflict('You are already registered for this tournament.');
-    await prisma.tournamentTeamMember.create({ data: { entryId: entry.id, userId: req.auth!.id, playerName: input.playerName, gameUid: input.gameUid } });
+    // Repair 5 (D-5): under the tournament's lock, count the team and check the
+    // person again, so a team cannot grow past its size when several join at once.
+    await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        await tx.tournament.updateMany({ where: { id: entry.tournamentId }, data: { updatedAt: new Date() } });
+        const members = await tx.tournamentTeamMember.count({ where: { entryId: entry.id } });
+        if (members + 1 >= entry.tournament.teamSize) throw ApiError.conflict('That team is already full.');
+        const twice = await tx.tournamentEntry.findFirst({ where: { tournamentId: entry.tournamentId, OR: [{ captainId: req.auth!.id }, { members: { some: { userId: req.auth!.id } } }] } });
+        if (twice) throw ApiError.conflict('You are already registered for this tournament.');
+        await tx.tournamentTeamMember.create({ data: { entryId: entry.id, userId: req.auth!.id, playerName: input.playerName, gameUid: input.gameUid } });
+      }),
+    );
     await notify({ userId: entry.captainId, type: 'REGISTRATION_RECEIVED', title: `${input.playerName} joined ${entry.teamName ?? 'your team'}`, body: entry.tournament.title, link: `/experiences/gaming/${entry.tournament.slug}` });
     res.status(201).json({ joined: true, teamName: entry.teamName });
   }),
@@ -761,17 +788,25 @@ experiencesMember.post(
     // Age safety: a member-hosted activity is a single-category space (services/ageSafety.ts).
     await assertSpaceAdmits(await activitySpaceHost(session.activity), req.auth!.id, () => ApiError.notFound('That session is not available.'), { type: 'ACTIVITY', id: session.activity.id });
     const capacity = session.capacity ?? session.activity.capacity;
-    const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });
-      if (existing?.status === 'REGISTERED') return existing;
-      if (capacity) {
-        const taken = await tx.sessionRegistration.count({ where: { sessionId: session.id, status: 'REGISTERED' } });
-        if (taken >= capacity) throw ApiError.conflict('This session is full.');
-      }
-      return existing
-        ? tx.sessionRegistration.update({ where: { id: existing.id }, data: { status: 'REGISTERED' } })
-        : tx.sessionRegistration.create({ data: { sessionId: session.id, userId: req.auth!.id } });
-    });
+    // Repair 5 (D-5): lock the session row first, then count and write, as event
+    // registration does, so people registering at the same moment cannot pass the limit.
+    const { result, fresh } = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        await tx.activitySession.updateMany({ where: { id: session.id }, data: { updatedAt: new Date() } });
+        const existing = await tx.sessionRegistration.findUnique({ where: { sessionId_userId: { sessionId: session.id, userId: req.auth!.id } } });
+        if (existing?.status === 'REGISTERED') return { result: existing, fresh: false };
+        if (capacity) {
+          const taken = await tx.sessionRegistration.count({ where: { sessionId: session.id, status: 'REGISTERED' } });
+          if (taken >= capacity) throw ApiError.conflict('This session is full.');
+        }
+        const row = existing
+          ? await tx.sessionRegistration.update({ where: { id: existing.id }, data: { status: 'REGISTERED' } })
+          : await tx.sessionRegistration.create({ data: { sessionId: session.id, userId: req.auth!.id } });
+        return { result: row, fresh: true };
+      }),
+    );
+    // Asking again (a repeated tap) changes nothing and sends nothing.
+    if (!fresh) return res.status(201).json({ registered: true, id: result.id });
     await recordEngagement(req, 'ACTIVITY', session.activityId, 'REGISTER');
     await recordActivity({ userId: req.auth!.id, action: 'ACTIVITY_REGISTERED', title: `Registered for ${session.activity.title}`, link: `/activities/${session.activity.slug}`, subjectType: 'ACTIVITY', subjectId: session.activityId });
     await notify({

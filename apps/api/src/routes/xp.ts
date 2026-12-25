@@ -7,6 +7,7 @@ import { env } from '../env';
 import { ApiError, route } from '../lib/http';
 import { shortCode } from '../lib/ids';
 import { prisma } from '../lib/prisma';
+import { retryOnConflict } from '../lib/txConflict';
 import { alertNewReport, fileReport, ALREADY_REPORTED } from '../services/reports';
 import { textContains } from '../lib/search';
 import { requireAuth, type AuthUser } from '../middleware/auth';
@@ -1081,7 +1082,7 @@ xpMember.post(
   '/xp/gatherings/:slug/rsvp',
   route(async (req, res) => {
     const input = z.object({ status: z.enum(['GOING', 'MAYBE', 'NOT_GOING']), notify: z.boolean().optional(), code: z.string().max(20).optional() }).parse(req.body);
-    const { g, isHost, rsvp } = await loadGathering(req.params.slug, input.code, req.auth);
+    const { g, isHost } = await loadGathering(req.params.slug, input.code, req.auth);
     if (g.status !== 'PUBLISHED') throw ApiError.conflict(g.status === 'CANCELLED' ? 'This experience was cancelled.' : 'This experience is not open.');
     if ((g.endsAt ?? g.startsAt).getTime() < Date.now()) throw ApiError.conflict('This experience has already happened.');
     if (isHost) throw ApiError.badRequest('You are the host.');
@@ -1091,30 +1092,43 @@ xpMember.post(
     // Nobody from the other category, and nobody inside the pause after a change of category, can
     // answer Going or Maybe; the refusal matches a gathering that is not available.
     if (input.status !== 'NOT_GOING') await assertSpaceAdmits(g.hostId, req.auth!.id, () => ApiError.notFound('That experience is not available.'), { type: 'GATHERING', id: g.id });
+    // Repair 5 (D-5): lock the gathering row first, then read this member's answer,
+    // count and write, so simultaneous answers cannot pass the capacity. When places
+    // free up, as many people as there are free places move up from the waiting
+    // list, inside the same transaction.
     let status: string = input.status;
-    const result = await prisma.$transaction(async (tx) => {
-      if (input.status === 'GOING') {
-        if (g.visibility === 'PRIVATE' && rsvp?.status !== 'GOING') status = 'REQUESTED';
-        else if (g.capacity && rsvp?.status !== 'GOING') {
-          const going = await tx.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } });
-          if (going >= g.capacity) status = 'WAITLIST';
+    const { result, before, promoted } = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        status = input.status;
+        await tx.gathering.updateMany({ where: { id: g.id }, data: { updatedAt: new Date() } });
+        const mine = await tx.gatheringRsvp.findUnique({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.auth!.id } } });
+        if (input.status === 'GOING') {
+          if (g.visibility === 'PRIVATE' && mine?.status !== 'GOING') status = 'REQUESTED';
+          else if (g.capacity && mine?.status !== 'GOING') {
+            const going = await tx.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } });
+            if (going >= g.capacity) status = 'WAITLIST';
+          }
         }
-      }
-      const row = await tx.gatheringRsvp.upsert({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.auth!.id } }, create: { gatheringId: g.id, userId: req.auth!.id, status, notify: input.notify ?? true }, update: { status, ...(input.notify !== undefined ? { notify: input.notify } : {}) } });
-      return row;
-    });
-    // A place freed up: the first on the waiting list moves in.
-    if (rsvp?.status === 'GOING' && status !== 'GOING' && g.capacity) {
-      const next = await prisma.gatheringRsvp.findFirst({ where: { gatheringId: g.id, status: 'WAITLIST' }, orderBy: { updatedAt: 'asc' } });
-      if (next) {
-        await prisma.gatheringRsvp.update({ where: { id: next.id }, data: { status: 'GOING' } });
-        await notify({ userId: next.userId, type: 'ANNOUNCEMENT', title: `You're in: ${g.title}`, body: 'A place opened up.', link: `/experiences/nightlife/${g.slug}` });
-      }
+        const row = await tx.gatheringRsvp.upsert({ where: { gatheringId_userId: { gatheringId: g.id, userId: req.auth!.id } }, create: { gatheringId: g.id, userId: req.auth!.id, status, notify: input.notify ?? true }, update: { status, ...(input.notify !== undefined ? { notify: input.notify } : {}) } });
+        const moved: string[] = [];
+        if (mine?.status === 'GOING' && status !== 'GOING' && g.capacity) {
+          const going = await tx.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } });
+          const waiting = await tx.gatheringRsvp.findMany({ where: { gatheringId: g.id, status: 'WAITLIST' }, orderBy: { updatedAt: 'asc' }, take: Math.max(0, g.capacity - going) });
+          for (const next of waiting) {
+            const up = await tx.gatheringRsvp.updateMany({ where: { id: next.id, status: 'WAITLIST' }, data: { status: 'GOING' } });
+            if (up.count === 1) moved.push(next.userId);
+          }
+        }
+        return { result: row, before: mine, promoted: moved };
+      }),
+    );
+    for (const userId of promoted) {
+      await notify({ userId, type: 'ANNOUNCEMENT', title: `You're in: ${g.title}`, body: 'A place opened up.', link: `/experiences/nightlife/${g.slug}` });
     }
     if (status === 'REQUESTED') await notify({ userId: g.hostId, type: 'INVITATION', title: `${req.auth!.name} wants to come to ${g.title}`, body: 'Approve or decline in your guest list.', link: `/experiences/nightlife/${g.slug}` });
     if (status === 'GOING') void recordEngagement(req, 'EVENT', g.id, 'REGISTER').catch(() => undefined);
     // Leaving the guest list leaves the chat (history kept) and its live channel at once.
-    if (status !== 'GOING' && rsvp?.status === 'GOING') {
+    if (status !== 'GOING' && before?.status === 'GOING') {
       const { leaveSubjectChat } = await import('../services/subjectChat');
       await leaveSubjectChat('GATHERING', g.id, req.auth!.id);
     }
@@ -1150,8 +1164,16 @@ xpMember.post(
     if (!row || !['REQUESTED', 'WAITLIST'].includes(row.status)) throw ApiError.notFound('No request from that member.');
     if (approve && !(await spaceAdmits(g.hostId, row.userId, { type: 'GATHERING', id: g.id }))) throw ApiError.notFound('No request from that member.');
     if (approve) await assertMeetsAgeRestriction(g.ageRestriction, row.userId).catch(() => { throw ApiError.conflict(`This member cannot be approved: the experience is for ages ${g.ageRestriction} only.`); });
-    if (approve && g.capacity && (await prisma.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } })) >= g.capacity) throw ApiError.conflict('The experience is full.');
-    await prisma.gatheringRsvp.update({ where: { id: row.id }, data: { status: approve ? 'GOING' : 'DECLINED' } });
+    // Repair 5 (D-5): the capacity check and the change run under the gathering's lock,
+    // and only a request still waiting is changed, so two approvals cannot pass the limit.
+    const changed = await retryOnConflict(() =>
+      prisma.$transaction(async (tx) => {
+        await tx.gathering.updateMany({ where: { id: g.id }, data: { updatedAt: new Date() } });
+        if (approve && g.capacity && (await tx.gatheringRsvp.count({ where: { gatheringId: g.id, status: 'GOING' } })) >= g.capacity) throw ApiError.conflict('The experience is full.');
+        return (await tx.gatheringRsvp.updateMany({ where: { id: row.id, status: { in: ['REQUESTED', 'WAITLIST'] } }, data: { status: approve ? 'GOING' : 'DECLINED' } })).count === 1;
+      }),
+    );
+    if (!changed) return res.json({ ok: true });
     await notify({ userId: row.userId, type: 'ANNOUNCEMENT', title: approve ? `You're on the list: ${g.title}` : `Not this time: ${g.title}`, body: approve ? 'The host approved you. The address is now on the page.' : 'The host could not take your request.', link: `/experiences/nightlife/${g.slug}` });
     res.json({ ok: true });
   }),
