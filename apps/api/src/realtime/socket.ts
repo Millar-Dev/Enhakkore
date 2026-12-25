@@ -383,11 +383,23 @@ export function namedToViewer(viewer: RedactionViewer | undefined, viewerId: str
   return appearsTo(group, subject.dateOfBirth ?? null);
 }
 
+/** S-2: the members who blocked this author. They do not receive the author's new messages live. */
+async function blockersOf(authorId: string | null): Promise<string[]> {
+  if (!authorId) return [];
+  const rows = await prisma.block.findMany({ where: { blockedId: authorId }, select: { blockerId: true } });
+  return rows.map((r) => r.blockerId);
+}
+
 export function broadcastMessage(conversationId: string, message: MessageDto, redact?: AuthorRedaction) {
-  if (redact) void redactedBroadcast(conversationId, message, redact).catch((error) => console.error('[realtime] broadcast failed', error));
-  else io?.to(room(conversationId)).emit('message:new', { conversationId, message });
   // Group messages carry author.id; private messages carry authorId.
-  void notifyInboxes(conversationId, message.author?.id ?? (message as { authorId?: string }).authorId ?? null);
+  const authorId = message.author?.id ?? (message as { authorId?: string }).authorId ?? null;
+  void (async () => {
+    const skip = await blockersOf(authorId);
+    if (redact) await redactedBroadcast(conversationId, message, redact, skip);
+    else if (skip.length) io?.to(room(conversationId)).except(skip.map(userRoom)).emit('message:new', { conversationId, message });
+    else io?.to(room(conversationId)).emit('message:new', { conversationId, message });
+  })().catch((error) => console.error('[realtime] broadcast failed', error));
+  void notifyInboxes(conversationId, authorId);
 }
 
 /** Whether the live viewer behind a socket (resolved now, with current permissions) passes `check`. Fails closed. */
@@ -400,9 +412,9 @@ async function liveViewerPasses(socketId: string, check: (viewer: AuthUser) => b
   }
 }
 
-async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction) {
+async function redactedBroadcast(conversationId: string, message: MessageDto, redact: AuthorRedaction, skip: string[] = []) {
   if (!io) return;
-  const sockets = await roomSocketsWithAccess(conversationId);
+  const sockets = (await roomSocketsWithAccess(conversationId)).filter((socket) => !skip.includes(socket.data.userId as string));
   const ids = [...new Set(sockets.map((socket) => socket.data.userId as string).filter(Boolean))];
   const viewers = new Map((await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, role: true, ...TEAM_ROLES, dateOfBirth: true, ageCategoryChangedAt: true } })).map((u) => [u.id, u]));
   const reply = (message as unknown as { replyTo?: Record<string, unknown> | null }).replyTo;

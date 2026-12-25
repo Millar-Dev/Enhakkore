@@ -11,6 +11,7 @@ import { cannotPublish, heldByClientKey, holdPost, registerHeldPublisher, screen
 import { appearsTo, appearsToWhere, viewerGroup } from '../services/ageSafety';
 import { ownerHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere, recapHref } from '../services/participantPrivacy';
+import { blockedSet } from '../services/social';
 
 /**
  * Activity Recaps: photos, short videos and a caption from people who took
@@ -48,7 +49,10 @@ async function recapsVisibleTo(viewer: RecapViewer): Promise<Prisma.ActivityReca
   const me = viewer.id;
   const allowed = me ? ['PUBLIC', 'MEMBERS'] : ['PUBLIC'];
   const age = appearsToWhere(await viewerGroup(me));
-  return { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] };
+  // S-2: a member never sees the recaps of someone they blocked or who blocked them (both directions).
+  const blocked = me ? [...(await blockedSet(me))] : [];
+  const notBlocked: Prisma.ActivityRecapWhereInput = blocked.length ? { userId: { notIn: blocked } } : {};
+  return { AND: [notBlocked, { OR: [{ author: { AND: [age], profileVisibility: { in: allowed }, status: 'ACTIVE' } }, ...(me ? [{ userId: me }] : [])] }] };
 }
 
 /**
@@ -66,16 +70,22 @@ function namedActivity(req: Request): Prisma.ActivityRecapWhereInput {
  * they send that activity's address (`?activity=`), as for its own list, and it must be this recap's.
  * Without it the answer is the same as for a recap that does not exist.
  */
-async function openable(req: Request): Promise<Prisma.ActivityRecapWhereInput> {
-  const link = typeof req.query.activity === 'string' ? req.query.activity : '';
+async function openable(req: Request, linkGiven?: string): Promise<Prisma.ActivityRecapWhereInput> {
+  const link = linkGiven ?? (typeof req.query.activity === 'string' ? req.query.activity : '');
   return { AND: [await visibleAuthors(req), link ? { OR: [namedActivity(req), { activity: { OR: [{ slug: link }, { id: link }] } }] } : namedActivity(req)] };
 }
 
-/** Comment authors a viewer may see: the same age rule (moderators see every comment). */
-async function visibleCommenters(req: Request): Promise<Prisma.RecapCommentWhereInput> {
+/**
+ * Comment authors a viewer may see: the same age rule (moderators see every comment), and not someone
+ * the viewer blocked or who blocked them (S-2). The recap's own author still sees every comment on it,
+ * so they can remove an unwanted one.
+ */
+async function visibleCommenters(req: Request, recapAuthorId?: string): Promise<Prisma.RecapCommentWhereInput> {
   if (isStaffModerator(req)) return {};
   const me = req.auth?.id;
-  return { OR: [{ author: appearsToWhere(await viewerGroup(me)) }, ...(me ? [{ userId: me }] : [])] };
+  const blocked = me && me !== recapAuthorId ? [...(await blockedSet(me))] : [];
+  const notBlocked: Prisma.RecapCommentWhereInput = blocked.length ? { userId: { notIn: blocked } } : {};
+  return { AND: [notBlocked, { OR: [{ author: appearsToWhere(await viewerGroup(me)) }, ...(me ? [{ userId: me }] : [])] }] };
 }
 
 const publicActivity: Prisma.ActivityWhereInput = { status: { in: ACTIVITY_PUBLIC_STATUSES }, isDemo: false };
@@ -125,7 +135,11 @@ async function serialize(req: Request, rows: Row[]) {
       reactions: counts,
       mine: me ? r.reactions.filter((x) => x.userId === me).map((x) => x.emoji) : [],
       comments: r._count.comments,
-      canDelete: !!me && (me === r.userId || isStaffModerator(req)),
+      canDelete: r.status === 'PUBLISHED' && !!me && (me === r.userId || isStaffModerator(req)),
+      /** Someone else's published recap can be reported (A-10). */
+      canReport: !!me && me !== r.userId && r.status === 'PUBLISHED',
+      /** A moderator can put back a recap they hid. */
+      canRestore: r.status === 'HIDDEN' && isStaffModerator(req),
     };
   });
 }
@@ -203,7 +217,9 @@ recapsRouter.get(
 recapsRouter.get(
   '/:id',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, include: INCLUDE });
+    // Moderators can also open a recap they hid, so they can check it and put it back.
+    const status = isStaffModerator(req) ? { in: ['PUBLISHED', 'HIDDEN'] } : 'PUBLISHED';
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status, activity: publicActivity, AND: [await openable(req)] }, include: INCLUDE });
     if (!row) throw ApiError.notFound('That recap is not available.');
     res.json((await serialize(req, [row]))[0]);
   }),
@@ -254,7 +270,10 @@ recapsRouter.post(
   }),
 );
 
-/** The author removes their recap; a moderator hides it. Nothing is erased, so a mistaken hide can be undone. */
+/**
+ * The author removes their recap; a moderator hides it. Nothing is erased, so a mistaken hide can be undone.
+ * Each change applies once: two at the same moment cannot both succeed (the second gets 409).
+ */
 recapsRouter.delete(
   '/:id',
   requireAuth,
@@ -263,9 +282,28 @@ recapsRouter.delete(
     if (!row || row.status === 'REMOVED') throw ApiError.notFound('That recap is not available.');
     const mine = row.userId === req.auth!.id;
     if (!mine && !isStaffModerator(req)) throw ApiError.forbidden('Only the author or a moderator can remove a recap.');
-    await prisma.activityRecap.update({ where: { id: row.id }, data: { status: mine ? 'REMOVED' : 'HIDDEN' } });
-    if (!mine) await audit(req, { action: 'hide', entityType: 'activity-recaps', entityId: row.id, summary: 'Hid an activity recap' });
-    res.json({ ok: true, status: mine ? 'REMOVED' : 'HIDDEN' });
+    const from = mine ? ['PUBLISHED', 'HIDDEN'] : ['PUBLISHED'];
+    const to = mine ? 'REMOVED' : 'HIDDEN';
+    const changed = await prisma.activityRecap.updateMany({ where: { id: row.id, status: { in: from } }, data: { status: to } });
+    if (!changed.count) throw new ApiError(409, mine ? 'This recap was already removed.' : 'This recap is already hidden.', 'wrong_state');
+    if (!mine) await audit(req, { action: 'moderation', entityType: 'activity-recaps', entityId: row.id, summary: 'Hid an activity recap', before: { status: row.status }, after: { status: to } });
+    res.json({ ok: true, status: to });
+  }),
+);
+
+/** A moderator puts back a recap they hid. A recap its author removed stays removed. */
+recapsRouter.post(
+  '/:id/restore',
+  requireAuth,
+  route(async (req, res) => {
+    if (!isStaffModerator(req)) throw ApiError.forbidden('Only a moderator can put back a recap.');
+    const row = await prisma.activityRecap.findUnique({ where: { id: String(req.params.id) }, select: { id: true, status: true } });
+    if (!row) throw ApiError.notFound('That recap is not available.');
+    if (row.status === 'REMOVED') throw new ApiError(409, 'Its author removed this recap, so it cannot be put back.', 'wrong_state');
+    const changed = await prisma.activityRecap.updateMany({ where: { id: row.id, status: 'HIDDEN' }, data: { status: 'PUBLISHED' } });
+    if (!changed.count) throw new ApiError(409, 'This recap is not hidden.', 'wrong_state');
+    await audit(req, { action: 'moderation', entityType: 'activity-recaps', entityId: row.id, summary: 'Put back an activity recap', before: { status: 'HIDDEN' }, after: { status: 'PUBLISHED' } });
+    res.json({ ok: true, status: 'PUBLISHED' });
   }),
 );
 
@@ -289,16 +327,16 @@ recapsRouter.post(
 recapsRouter.get(
   '/:id/comments',
   route(async (req, res) => {
-    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, select: { id: true } });
+    const row = await prisma.activityRecap.findFirst({ where: { id: String(req.params.id), status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req)] }, select: { id: true, userId: true } });
     if (!row) throw ApiError.notFound('That recap is not available.');
     const comments = await prisma.recapComment.findMany({
-      where: { recapId: row.id, deletedAt: null, AND: [await visibleCommenters(req)] },
+      where: { recapId: row.id, deletedAt: null, AND: [await visibleCommenters(req, row.userId)] },
       include: { author: { select: { id: true, name: true, username: true, avatarUrl: true } } },
       orderBy: { createdAt: 'asc' },
       take: 200,
     });
     const me = req.auth?.id;
-    res.json(comments.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: !!me && (me === c.userId || isStaffModerator(req)) })));
+    res.json(comments.map((c) => ({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: !!me && (me === c.userId || me === row.userId || isStaffModerator(req)), canReport: !!me && me !== c.userId })));
   }),
 );
 
@@ -314,7 +352,7 @@ recapsRouter.post(
     const matches = await screenPost({ body });
     if (matches) return sendHeld(res, await holdPost({ surface: 'RECAP_COMMENT', contextId: row.id, authorId: req.auth!.id, payload: { body }, matches }));
     const c = await prisma.recapComment.create({ data: { recapId: row.id, userId: req.auth!.id, body }, include: { author: { select: { name: true, username: true, avatarUrl: true } } } });
-    res.status(201).json({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: true });
+    res.status(201).json({ id: c.id, body: c.body, createdAt: c.createdAt.toISOString(), author: { name: c.author.name.split(' ')[0], username: c.author.username, avatarUrl: c.author.avatarUrl }, canDelete: true, canReport: false });
   }),
 );
 
@@ -322,10 +360,18 @@ recapsRouter.delete(
   '/:id/comments/:commentId',
   requireAuth,
   route(async (req, res) => {
-    const c = await prisma.recapComment.findFirst({ where: { id: String(req.params.commentId), recapId: String(req.params.id), deletedAt: null } });
+    const c = await prisma.recapComment.findFirst({ where: { id: String(req.params.commentId), recapId: String(req.params.id), deletedAt: null }, include: { recap: { select: { userId: true } } } });
     if (!c) throw ApiError.notFound('That comment is not available.');
-    if (c.userId !== req.auth!.id && !isStaffModerator(req)) throw ApiError.forbidden('Only the author or a moderator can remove a comment.');
-    await prisma.recapComment.update({ where: { id: c.id }, data: { deletedAt: new Date() } });
+    const me = req.auth!.id;
+    // The comment's author, the recap's author (their own recap, S-2) or a moderator.
+    const asRecapAuthor = c.recap.userId === me && c.userId !== me;
+    if (c.userId !== me && !asRecapAuthor && !isStaffModerator(req)) throw ApiError.forbidden('Only the author, the recap’s author or a moderator can remove a comment.');
+    const changed = await prisma.recapComment.updateMany({ where: { id: c.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    if (!changed.count) throw ApiError.notFound('That comment is not available.');
+    if (c.userId !== me) {
+      const removedBy = asRecapAuthor ? 'recap author' : 'moderator';
+      await audit(req, { action: 'moderation', entityType: 'recap-comments', entityId: c.id, summary: `Removed a recap comment as ${asRecapAuthor ? 'the recap’s author' : 'a moderator'}`, after: { removedBy } });
+    }
     res.json({ ok: true });
   }),
 );
@@ -396,3 +442,28 @@ registerHeldPublisher('RECAP_COMMENT', {
     return recapHref(hold.contextId, recap?.activity);
   },
 });
+
+/**
+ * A-10: what a member may report. A recap: published, its activity listed, and openable by this member
+ * (the same rules as viewing it, blocks included). A comment: not removed, on such a recap, and visible to
+ * this member. Anything else answers like an item that does not exist, so a report cannot be used to learn
+ * about recaps the member cannot see. Nobody reports their own post.
+ */
+export async function recapReportTarget(req: Request, targetType: 'RECAP' | 'RECAP_COMMENT', targetId: string, activity?: string): Promise<{ subjectUserId: string }> {
+  const gone = () => ApiError.notFound('That item does not exist (any more).');
+  const me = req.auth!.id;
+  if (targetType === 'RECAP') {
+    const recap = await prisma.activityRecap.findFirst({ where: { id: targetId, status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req, activity ?? '')] }, select: { userId: true } });
+    if (!recap) throw gone();
+    if (recap.userId === me) throw ApiError.badRequest('You cannot report your own recap.');
+    return { subjectUserId: recap.userId };
+  }
+  const comment = await prisma.recapComment.findFirst({ where: { id: targetId, deletedAt: null }, select: { userId: true, recapId: true, recap: { select: { userId: true } } } });
+  if (!comment) throw gone();
+  const recap = await prisma.activityRecap.findFirst({ where: { id: comment.recapId, status: 'PUBLISHED', activity: publicActivity, AND: [await openable(req, activity ?? '')] }, select: { id: true } });
+  if (!recap) throw gone();
+  const visible = await prisma.recapComment.findFirst({ where: { id: targetId, AND: [await visibleCommenters(req, comment.recap.userId)] }, select: { id: true } });
+  if (!visible) throw gone();
+  if (comment.userId === me) throw ApiError.badRequest('You cannot report your own comment.');
+  return { subjectUserId: comment.userId };
+}

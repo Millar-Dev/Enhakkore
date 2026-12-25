@@ -10,6 +10,7 @@ import { bookingReference, shortCode } from '../lib/ids';
 import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, fileReport, ALREADY_REPORTED, reportTargetOf, detailsWithEvidence } from '../services/reports';
+import { recapReportTarget } from './recaps';
 import { returnSeats } from '../services/bookings';
 import { MAX_TICKETS_PER_ORDER, eventPaymentMethods, holdExpiresAt, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { retryOnConflict } from '../lib/txConflict';
@@ -1001,16 +1002,23 @@ communityRouter.post(
   route(async (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['USER', 'ACTIVITY', 'PLACE', 'EVENT', 'STORY', 'REVIEW', 'COMMUNITY', 'MESSAGE', 'TRIP']),
+        targetType: z.enum(['USER', 'ACTIVITY', 'PLACE', 'EVENT', 'STORY', 'REVIEW', 'COMMUNITY', 'MESSAGE', 'TRIP', 'RECAP', 'RECAP_COMMENT']),
         targetId: z.string().min(3).max(60),
         reason: z.string().trim().min(3, 'Choose a reason.').max(120),
         details: z.string().trim().max(2000).optional(),
+        // A recap of a private activity opens with that activity's address; it is checked, never stored.
+        activity: z.string().max(80).optional(),
       })
       .parse(req.body);
+    const { activity, ...fields } = input;
     // The item must exist; a chat message must be in a chat the reporter is in, and a sealed copy is kept (A-9).
-    const target = await reportTargetOf(req.auth!.id, input.targetType, input.targetId);
+    // A recap or recap comment must be one the reporter can see (A-10, S-2).
+    const target =
+      fields.targetType === 'RECAP' || fields.targetType === 'RECAP_COMMENT'
+        ? { ...(await recapReportTarget(req, fields.targetType, fields.targetId, activity)), evidence: null }
+        : await reportTargetOf(req.auth!.id, fields.targetType, fields.targetId);
     const details = target.evidence ? detailsWithEvidence(input.details ?? '', target.evidence) : input.details;
-    const { report, duplicate } = await fileReport({ ...input, details, reporterId: req.auth!.id });
+    const { report, duplicate } = await fileReport({ ...fields, details, reporterId: req.auth!.id });
     if (duplicate) return void res.json({ ok: true, alreadyReported: true, message: ALREADY_REPORTED });
     void alertNewReport(report, { subjectUserId: target.subjectUserId });
     res.status(201).json({ ok: true, message: 'Thank you. The community team will look into it.' });

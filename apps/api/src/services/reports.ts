@@ -111,6 +111,8 @@ const ABOUT: Record<string, string> = {
   COMMUNITY: 'a community',
   TRIP: 'a trip',
   GATHERING: 'a Social & Nightlife experience',
+  RECAP: 'an activity recap',
+  RECAP_COMMENT: 'a recap comment',
 };
 const MESSAGE_TYPES = new Set(['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE']);
 
@@ -276,11 +278,14 @@ export async function urgentReportIds(rows: { id: string; reason: string; report
   const rest = rows.filter((r) => !urgent.has(r.id));
   if (!rest.length) return urgent;
   const of = (...types: string[]) => [...new Set(rest.filter((r) => types.includes(r.targetType)).map((r) => r.targetId))];
-  const [messages, members, gatherings] = await Promise.all([
+  const [messages, members, gatherings, recaps, recapComments] = await Promise.all([
     of('DIRECT_MESSAGE', 'MESSAGE').length ? prisma.message.findMany({ where: { id: { in: of('DIRECT_MESSAGE', 'MESSAGE') } }, select: { id: true, userId: true } }) : [],
     of('DIRECT_CONVERSATION').length ? prisma.conversationMember.findMany({ where: { conversationId: { in: of('DIRECT_CONVERSATION') } }, select: { conversationId: true, userId: true } }) : [],
     of('GATHERING').length ? prisma.gathering.findMany({ where: { id: { in: of('GATHERING') } }, select: { id: true, hostId: true } }) : [],
+    of('RECAP').length ? prisma.activityRecap.findMany({ where: { id: { in: of('RECAP') } }, select: { id: true, userId: true } }) : [],
+    of('RECAP_COMMENT').length ? prisma.recapComment.findMany({ where: { id: { in: of('RECAP_COMMENT') } }, select: { id: true, userId: true } }) : [],
   ]);
+  const poster = new Map([...recaps, ...recapComments].map((r) => [r.id, r.userId]));
   const author = new Map(messages.map((m) => [m.id, m.userId]));
   const host = new Map(gatherings.map((g) => [g.id, g.hostId]));
   const people = (r: (typeof rest)[number]): string[] => {
@@ -289,6 +294,7 @@ export async function urgentReportIds(rows: { id: string; reason: string; report
       : r.targetType === 'DIRECT_MESSAGE' || r.targetType === 'MESSAGE' ? [author.get(r.targetId)]
       : r.targetType === 'DIRECT_CONVERSATION' ? members.filter((m) => m.conversationId === r.targetId && m.userId !== r.reporterId).map((m) => m.userId)
       : r.targetType === 'GATHERING' ? [host.get(r.targetId)]
+      : r.targetType === 'RECAP' || r.targetType === 'RECAP_COMMENT' ? [poster.get(r.targetId)]
       : [];
     return [r.reporterId, ...subject].filter((id): id is string => !!id);
   };

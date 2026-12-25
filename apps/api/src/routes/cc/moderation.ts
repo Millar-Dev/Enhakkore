@@ -10,6 +10,7 @@ import { notify } from '../../services/notifications';
 import { wordChecker } from '../../services/wordHighlights';
 import { DELETED_PERSON, deletedAmong } from '../../services/deletedAccounts';
 import { auditForReading } from '../../services/auditPrivacy';
+import { recapHref } from '../../services/participantPrivacy';
 
 /**
  * Admin → Review queue. One place for everything waiting on the team:
@@ -76,6 +77,46 @@ type ContentKind = keyof typeof CONTENT;
 const HIDDEN = 'ARCHIVED';
 const MESSAGE_TYPES = ['DIRECT_MESSAGE', 'DIRECT_CONVERSATION', 'MESSAGE'];
 
+/**
+ * A-10 (deferred from Repair 3, done in Repair 6): reported activity recaps and recap comments. Staff see what
+ * was posted (a preview, so the report can be judged), and those who moderate recaps (reviews.edit plus
+ * activities.edit or communities.edit, the same right that lets them hide a recap elsewhere) can hide it from
+ * the report and put it back. A recap is hidden with its existing HIDDEN status; a comment is taken down
+ * (deletedAt). Nothing is erased, and a comment its author or the recap's author removed is never put back.
+ */
+const RECAP_TYPES = ['RECAP', 'RECAP_COMMENT'];
+const canModerateRecaps = (req: Request) => can(req, 'reviews.edit') && (can(req, 'activities.edit') || can(req, 'communities.edit'));
+const HIDDEN_FROM_REPORT = 'Hidden from report';
+
+/** The report's target for a recap or a recap comment: title, status, link, preview and the actions allowed. */
+async function recapTargets(req: Request, rows: { targetType: string; targetId: string }[]) {
+  const ids = (type: string) => rows.filter((r) => r.targetType === type).map((r) => r.targetId);
+  const author = { select: { name: true, username: true, status: true } } as const;
+  const activity = { select: { title: true, slug: true, visibility: true } } as const;
+  const [recaps, comments] = await Promise.all([
+    ids('RECAP').length ? prisma.activityRecap.findMany({ where: { id: { in: ids('RECAP') } }, select: { id: true, status: true, caption: true, media: true, author, activity } }) : [],
+    ids('RECAP_COMMENT').length ? prisma.recapComment.findMany({ where: { id: { in: ids('RECAP_COMMENT') } }, select: { id: true, body: true, deletedAt: true, recapId: true, author, recap: { select: { status: true, activity } } } }) : [],
+  ]);
+  const lastHides = comments.length
+    ? await prisma.auditLog.findMany({ where: { entityType: 'recap-comments', entityId: { in: comments.map((c) => c.id) }, action: 'moderation' }, orderBy: { createdAt: 'desc' }, select: { entityId: true, summary: true } })
+    : [];
+  const latest = new Map<string, string>();
+  for (const a of lastHides) if (a.entityId && !latest.has(a.entityId)) latest.set(a.entityId, a.summary);
+  // B9: a deleted account is not named in the queue; what it posted is still there to be judged.
+  const who = (a: { name: string; username: string | null; status: string }) => (a.status === 'DELETED' ? DELETED_PERSON : a.username ? `@${a.username}` : a.name.split(' ')[0]);
+  const media = (raw: string) => { try { const list = JSON.parse(raw); return Array.isArray(list) ? list.filter((m) => m && typeof m.url === 'string').slice(0, 10) : []; } catch { return []; } };
+  const edit = canModerateRecaps(req);
+  const out = new Map<string, Record<string, unknown>>();
+  for (const r of recaps) {
+    out.set(`RECAP:${r.id}`, { title: `Recap of ${r.activity.title}`, status: r.status, url: recapHref(r.id, r.activity), actionable: false, preview: { author: who(r.author), text: r.caption, media: media(r.media) }, canHide: edit && r.status === 'PUBLISHED', canRestore: edit && r.status === 'HIDDEN' });
+  }
+  for (const c of comments) {
+    const hiddenHere = !!c.deletedAt && (latest.get(c.id) ?? '').startsWith(HIDDEN_FROM_REPORT);
+    out.set(`RECAP_COMMENT:${c.id}`, { title: `Comment on a recap of ${c.recap.activity.title}`, status: c.deletedAt ? 'REMOVED' : 'PUBLISHED', url: recapHref(c.recapId, c.recap.activity), actionable: false, preview: { author: who(c.author), text: c.body, media: [] }, canHide: edit && !c.deletedAt, canRestore: edit && hiddenHere && c.recap.status === 'PUBLISHED' });
+  }
+  return out;
+}
+
 async function contentRows(kind: ContentKind, ids: string[]) {
   if (!ids.length) return [] as { id: string; title: string; slug: string; status: string }[];
   const select = { id: true, slug: true, status: true } as const;
@@ -112,6 +153,7 @@ async function openReports(req: Request) {
     contentRows('COMMUNITY', ids('COMMUNITY')),
   ]);
   const content: Record<ContentKind, typeof places> = { PLACE: places, STORY: stories, COMMUNITY: communities };
+  const recapTargetOf = await recapTargets(req, rows.filter((r) => RECAP_TYPES.includes(r.targetType)));
   const reports = rows.map((r) => {
     const listing = r.targetType === 'ACTIVITY' ? activities.find((a) => a.id === r.targetId) : r.targetType === 'EVENT' ? events.find((e) => e.id === r.targetId) : null;
     const trip = r.targetType === 'TRIP' ? trips.find((t) => t.id === r.targetId) : null;
@@ -125,6 +167,7 @@ async function openReports(req: Request) {
       const edit = can(req, `${CONTENT[kind].module}.edit`) && can(req, 'reviews.edit');
       target = { title: item.title, status: item.status, url: CONTENT[kind].url(item), adminUrl: CONTENT[kind].admin(item), actionable: false, canHide: edit && item.status !== HIDDEN, canRestore: edit && item.status === HIDDEN };
     } else if (user) target = { title: user.name, status: null, url: `/admin/members?id=${user.id}`, actionable: false, canSuspend: can(req, 'reviews.act_on_reports') || can(req, 'members.edit') };
+    else if (RECAP_TYPES.includes(r.targetType)) target = recapTargetOf.get(`${r.targetType}:${r.targetId}`) ?? null;
     else if (MESSAGE_TYPES.includes(r.targetType)) target = { title: r.targetType === 'DIRECT_CONVERSATION' ? 'Private conversation' : 'Chat message', status: null, url: `/admin/messages?report=${r.id}`, actionable: false };
     return {
       id: r.id, reason: r.reason, details: readableDetails(r.details), status: r.status, createdAt: r.createdAt, targetType: r.targetType, targetId: r.targetId,
@@ -334,7 +377,8 @@ moderationRouter.post(
     const input = z.object({ action: z.enum(['hide', 'restore']), note: z.string().trim().min(3, 'Say why. It is kept in the moderation history.').max(1000) }).parse(req.body);
     const report = await prisma.report.findUnique({ where: { id: req.params.id } });
     if (!report) throw ApiError.notFound('That report was not found.');
-    if (!(report.targetType in CONTENT)) throw ApiError.badRequest('Only places, stories and communities can be hidden from a report.');
+    if (RECAP_TYPES.includes(report.targetType)) return void res.json(await recapContent(req, report, input));
+    if (!(report.targetType in CONTENT)) throw ApiError.badRequest('Only places, stories, communities, activity recaps and recap comments can be hidden from a report.');
     const kind = report.targetType as ContentKind;
     const spec = CONTENT[kind];
     assertPermission(req, `${spec.module}.edit`);
@@ -372,6 +416,51 @@ moderationRouter.post(
     res.json({ id: item.id, kind, status: to });
   }),
 );
+
+/** Hide or put back a reported recap or recap comment (A-10). Same rules as above: once each, audited. */
+async function recapContent(req: Request, report: { id: string; status: string; targetType: string; targetId: string }, input: { action: 'hide' | 'restore'; note: string }) {
+  if (!can(req, 'activities.edit') && !can(req, 'communities.edit')) assertPermission(req, 'activities.edit');
+  const record = (entityType: string, id: string, title: string, before: Record<string, unknown>, after: Record<string, unknown>) =>
+    audit(req, {
+      action: 'moderation',
+      entityType,
+      entityId: id,
+      summary: `${input.action === 'hide' ? HIDDEN_FROM_REPORT : 'Restored after report'} ${report.id}: ${title} — ${input.note}`.slice(0, 500),
+      before,
+      after: { ...after, reportId: report.id },
+    });
+  if (input.action === 'hide' && !OPEN_REPORT.includes(report.status)) throw ApiError.conflict('This report is closed. Open the item itself to change it.', 'wrong_state');
+  if (report.targetType === 'RECAP') {
+    const recap = await prisma.activityRecap.findUnique({ where: { id: report.targetId }, select: { id: true, status: true, activity: { select: { title: true } } } });
+    if (!recap) throw ApiError.notFound('That recap no longer exists.');
+    if (recap.status === 'REMOVED') throw ApiError.conflict('Its author removed this recap.', 'wrong_state');
+    const [from, to] = input.action === 'hide' ? ['PUBLISHED', 'HIDDEN'] : ['HIDDEN', 'PUBLISHED'];
+    if (recap.status !== from) throw ApiError.conflict(input.action === 'hide' ? 'This recap is already hidden.' : 'This recap is not hidden.', 'wrong_state');
+    const changed = await prisma.activityRecap.updateMany({ where: { id: recap.id, status: from }, data: { status: to } });
+    if (!changed.count) throw ApiError.conflict('Someone else changed this a moment ago. Refresh the queue.', 'wrong_state');
+    await record('activity-recaps', recap.id, `Recap of ${recap.activity.title}`, { status: from }, { status: to });
+    return { id: recap.id, kind: 'RECAP', status: to };
+  }
+  const comment = await prisma.recapComment.findUnique({ where: { id: report.targetId }, select: { id: true, deletedAt: true, recap: { select: { status: true, activity: { select: { title: true } } } } } });
+  if (!comment) throw ApiError.notFound('That comment no longer exists.');
+  const title = `Comment on a recap of ${comment.recap.activity.title}`;
+  if (input.action === 'hide') {
+    if (comment.deletedAt) throw ApiError.conflict('This comment is already removed.', 'wrong_state');
+    const changed = await prisma.recapComment.updateMany({ where: { id: comment.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    if (!changed.count) throw ApiError.conflict('Someone else changed this a moment ago. Refresh the queue.', 'wrong_state');
+    await record('recap-comments', comment.id, title, { status: 'PUBLISHED' }, { status: 'REMOVED' });
+    return { id: comment.id, kind: 'RECAP_COMMENT', status: 'REMOVED' };
+  }
+  if (!comment.deletedAt) throw ApiError.conflict('This comment is not removed.', 'wrong_state');
+  // Only a comment taken down from a report comes back; one its author or the recap's author removed stays removed.
+  const last = await prisma.auditLog.findFirst({ where: { entityType: 'recap-comments', entityId: comment.id, action: 'moderation' }, orderBy: { createdAt: 'desc' }, select: { summary: true } });
+  if (!last?.summary.startsWith(HIDDEN_FROM_REPORT)) throw ApiError.conflict('This comment was not taken down from a report, so it cannot be put back here.', 'wrong_state');
+  if (comment.recap.status !== 'PUBLISHED') throw ApiError.conflict('The recap this comment is on is not published.', 'wrong_state');
+  const changed = await prisma.recapComment.updateMany({ where: { id: comment.id, deletedAt: comment.deletedAt }, data: { deletedAt: null } });
+  if (!changed.count) throw ApiError.conflict('Someone else changed this a moment ago. Refresh the queue.', 'wrong_state');
+  await record('recap-comments', comment.id, title, { status: 'REMOVED' }, { status: 'PUBLISHED' });
+  return { id: comment.id, kind: 'RECAP_COMMENT', status: 'PUBLISHED' };
+}
 
 /* --------------------------------- History -------------------------------- */
 
