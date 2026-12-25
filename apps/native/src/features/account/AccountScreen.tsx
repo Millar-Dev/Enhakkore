@@ -4,6 +4,7 @@ import { Alert, Pressable, View } from 'react-native';
 import { APP_VERSION } from '@/core/config/env';
 import { LANGUAGES } from '@/core/i18n';
 import { useSession } from '@/core/session/SessionProvider';
+import { VerifyEmailCard } from './VerifyEmailCard';
 import { setLanguage } from '@/core/settings/language';
 import { Avatar } from '@/features/chats/Avatar';
 import { Button, Card, Screen, Text, useTheme } from '@/ui';
@@ -63,6 +64,8 @@ export function AccountScreen() {
           </View>
         </View>
       </Card>
+
+      <VerifyEmailCard />
 
       {menuFor(user).map((group) => (
         <View key={group.key} style={{ gap: theme.space[2] }}>

@@ -209,7 +209,12 @@
     "generic": "Hitilafu imetokea. Tafadhali jaribu tena.",
     "badCredentials": "Barua pepe na nenosiri havilingani.",
     "sessionEnded": "Tafadhali ingia tena.",
-    "held_for_review": "Ujumbe wako unasubiri msimamizi aukague. Utaonekana pindi utakapoidhinishwa."
+    "held_for_review": "Ujumbe wako unasubiri msimamizi aukague. Utaonekana pindi utakapoidhinishwa.",
+    "verify_invalid": "Msimbo huo si sahihi. Angalia barua pepe ya karibuni kutoka Enhakkore.",
+    "verify_expired": "Muda wa msimbo huu umeisha. Omba mpya.",
+    "verify_locked": "Misimbo mingi isiyo sahihi. Omba barua pepe mpya.",
+    "verify_cooldown": "Subiri dakika moja kabla ya kuomba msimbo mwingine.",
+    "verify_hourly_limit": "Umeomba misimbo mingi ndani ya saa moja iliyopita. Jaribu tena baadaye."
   },
   "explore": {
     "tabs": {
@@ -2218,5 +2223,12 @@
       "REJECTED": "Chapisho lako halikuchapishwa kwa sababu linakiuka kanuni za jumuiya. Unaweza kuliandika upya bila maneno hayo.",
       "WITHDRAWN": "Uliondoa chapisho hili. Halikuchapishwa."
     }
+  },
+  "verifyEmail": {
+    "title": "Thibitisha barua pepe yako",
+    "body": "Andika msimbo wa tarakimu 6 tuliotuma kwa {{email}}.",
+    "confirm": "Thibitisha",
+    "resend": "Tuma msimbo mpya",
+    "sent": "Tumetuma msimbo mpya kwa {{email}}."
   }
 }

@@ -7,6 +7,7 @@ import { DashboardShell, MEMBER_ROLES, TRAVELLER_NAV } from '@/components/layout
 import { Avatar } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { VerifyEmailCard } from '@/components/account/VerifyEmailCard';
 
 interface Application {
   reference: string;
@@ -123,6 +124,7 @@ export default function AccountHome() {
               <Link href="/admin" className="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-full bg-clay-400 text-sm font-bold text-acacia-700 shadow-lg">Open the control centre <span aria-hidden>›</span></Link>
             )}
           </div>
+          <VerifyEmailCard className="mx-4 mt-5" />
           {groups.map((group) => (
             <section key={group.title} className="mx-4 mt-5">
               <h2 className="mb-2 flex items-center gap-2 px-1 text-xs font-extrabold uppercase tracking-wider text-acacia-700"><span className="h-3.5 w-1 rounded-full bg-clay-400" aria-hidden />{group.title}</h2>
@@ -158,6 +160,8 @@ export default function AccountHome() {
               <Link href="/admin" className="ml-auto inline-flex h-11 items-center rounded-full bg-clay-400 px-5 text-sm font-bold text-acacia-700">Open the control centre</Link>
             )}
           </div>
+
+          <VerifyEmailCard className="max-w-xl" />
 
           <section>
             <h2 className="text-sm font-bold uppercase tracking-wider text-acacia-700">Your trip applications</h2>

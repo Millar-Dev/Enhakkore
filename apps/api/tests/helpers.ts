@@ -28,7 +28,7 @@ export function invitationLinkFor(email: string): string {
  * and tests about the hold itself clear the marker on purpose.
  */
 export const TEST_2FA_MARK = 'test-fixture-two-step-on';
-const ASKS_FOR_CODE = /^\/auth\/|\/two-factor\/reset$/;
+const ASKS_FOR_CODE = /^\/auth\/|\/two-factor\/reset$|^\/me\/delete-account$/;
 const STAFF_ROLES = ['ADMIN', 'STAFF'] as const;
 
 async function markedAccounts(path: string, body: unknown, token: string | null | undefined): Promise<string[]> {

@@ -61,6 +61,8 @@ export interface PublicUser {
   twoFactorHeld?: string[];
   /** Only ever sent to the member themselves. */
   dateOfBirth?: string | null;
+  /** True once the member has typed the code emailed to their address. */
+  emailVerified?: boolean;
 }
 
 /** A fellow traveller as shown on a trip page — deliberately minimal. */

@@ -160,3 +160,31 @@ export function securityNoticeEmail(input: {
 
   return { to: input.to, subject: input.subject, html, text };
 }
+
+/** The code that confirms a member's email address. Typed into the website or the app. */
+export function emailVerificationEmail(input: { to: string; name: string; code: string; expiresInMinutes: number }): OutgoingEmail {
+  const firstName = input.name.split(' ')[0] || 'there';
+  const subject = `${input.code} is your Enhakkore email code`;
+  const html = layout(
+    subject,
+    `<h1 style="margin:0 0 12px;font-size:22px;line-height:1.3;">Confirm your email</h1>
+     <p style="margin:0;font-size:15px;line-height:1.6;">Hi ${escape(firstName)}, welcome to Enhakkore. Type this code where you signed up to confirm this is your email address.</p>
+     <p style="margin:18px 0 6px;font-size:32px;font-weight:700;letter-spacing:8px;color:${INK};">${escape(input.code)}</p>
+     <p style="margin:0 0 12px;font-size:14px;line-height:1.6;color:${MUTED};">The code expires in ${input.expiresInMinutes} minutes. You can ask for a new one from your account.</p>
+     <p style="margin:0;font-size:14px;line-height:1.6;color:${MUTED};"><strong style="color:${INK};">Didn't sign up?</strong> Ignore this email. Nobody can confirm this address without the code.</p>`,
+  );
+  const text = [
+    `Hi ${firstName},`,
+    '',
+    'Welcome to Enhakkore. Type this code where you signed up to confirm this is your email address:',
+    '',
+    `Your code: ${input.code}`,
+    '',
+    `The code expires in ${input.expiresInMinutes} minutes. You can ask for a new one from your account.`,
+    '',
+    "Didn't sign up? Ignore this email. Nobody can confirm this address without the code.",
+    '',
+    '— Enhakkore · Travel & Impact',
+  ].join('\n');
+  return { to: input.to, subject, html, text, kind: 'email_verification' };
+}

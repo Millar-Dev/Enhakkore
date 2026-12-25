@@ -9,6 +9,7 @@ import { AGE_CATEGORY_CHANGE_COOLDOWN_DAYS, NOTIFICATION_TOPICS, MEMBER_ACTIVITY
 import { DOB_LOCKED_MESSAGE, DobAlreadySaved, correctionLimitProblem, dayOf, dobIsLocked, parseDob, toMemberRequest, writeDateOfBirth } from '../services/dobCorrection';
 import { notifyStaff } from '../services/notifications';
 import { ApiError, route } from '../lib/http';
+import { consumeTotp, decryptSecret } from '../lib/totp';
 import { stringify } from '../lib/json';
 import { announceDebtsOfDeleted, beforeDeletion, debtsToAnnounce } from '../services/accountDeletion';
 import { prisma } from '../lib/prisma';
@@ -692,10 +693,25 @@ meRouter.post(
   // It checks the password: wrong guesses are limited per account, as on the sign-in routes.
   credentialLimiter(),
   route(async (req, res) => {
-    const input = z.object({ password: z.string().min(1).max(200), confirm: z.literal('DELETE') }).parse(req.body);
+    const input = z
+      .object({ password: z.string().min(1).max(200), confirm: z.literal('DELETE'), code: z.string().trim().max(10).optional() })
+      .parse(req.body);
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
     const bcrypt = (await import('bcryptjs')).default;
     if (!(await bcrypt.compare(input.password, me.passwordHash))) throw ApiError.badRequest('Your password is not correct.');
+    // With two-step sign-in on, a password alone never deletes the account: the current
+    // authenticator code is needed too (same codes and messages as sign-in, one use per code).
+    // 403, not 401: the session is fine, and clients treat 401 as signed out.
+    // Lost authenticator: team-assisted reset (POST /cc/people/people/:id/two-factor/reset).
+    if (me.totpEnabled) {
+      if (!input.code) {
+        throw new ApiError(403, 'Enter the 6-digit code from your authenticator app to delete your account.', 'two_factor_required');
+      }
+      const secret = me.totpSecret ? decryptSecret(me.totpSecret) : null;
+      if (!secret || !(await consumeTotp(me.id, secret, input.code))) {
+        throw new ApiError(403, 'That code is not right. Check your authenticator app and try again.', 'two_factor_invalid');
+      }
+    }
     if (me.role === 'ADMIN' && !me.adminRoleId) throw ApiError.forbidden('The owner account cannot be deleted from the app. Hand ownership to someone else first.');
 
     const id = me.id;
@@ -715,6 +731,7 @@ meRouter.post(
       prisma.connection.deleteMany({ where: { OR: [{ requesterId: id }, { addresseeId: id }] } }),
       prisma.block.deleteMany({ where: { OR: [{ blockerId: id }, { blockedId: id }] } }),
       prisma.passwordResetToken.deleteMany({ where: { userId: id } }),
+      prisma.emailVerificationCode.deleteMany({ where: { userId: id } }),
       prisma.deviceToken.deleteMany({ where: { userId: id } }),
       forgetMemberTheme(id),
     ];

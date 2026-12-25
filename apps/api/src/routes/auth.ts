@@ -21,6 +21,7 @@ import { consumeTotp, decryptSecret, encryptSecret, generateSecret, otpauthUrl }
 import { timingSafeEqual, createHash, randomBytes } from 'node:crypto';
 import { toOrganizerSummary, toPublicUser } from '../serializers';
 import { env } from '../env';
+import { MAX_VERIFY_ATTEMPTS, VERIFY_TTL_MINUTES, confirmEmailVerification, issueEmailVerification } from '../services/emailVerification';
 import {
   RESET_TTL_MINUTES,
   checkPasswordReset,
@@ -122,6 +123,12 @@ authRouter.post(
       },
       include: { organizer: true },
     });
+
+    // Email verification: the code goes out in the background, so a slow or missing email
+    // service never holds up the sign-up. The member can ask for another from their account.
+    void issueEmailVerification(user.id).catch((error) =>
+      console.error('[auth] verification email failed:', error instanceof Error ? error.message : 'error'),
+    );
 
     res.status(201).json({
       token: await issueSession(user, req, { remember: true, fullAuth: true }),
@@ -441,6 +448,53 @@ authRouter.post(
     await revalidateUserSockets(result.userId);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: result.userId }, include: { organizer: true } });
     res.json({ token: await issueSession(user, req, { remember: true }), user: toPublicUser(user), organizer: user.organizer ? toOrganizerSummary(user.organizer) : null });
+  }),
+);
+
+/**
+ * Email verification for the signed-in member. Send (or send again) a code to the account's
+ * own address, then confirm it. Limits: one email a minute and 5 an hour per account, codes last
+ * VERIFY_TTL_MINUTES, 5 wrong codes retire one (ask for a new email). Wrong guesses are also
+ * limited per address and account by the credential limiter.
+ */
+authRouter.post(
+  '/email/send-code',
+  requireAuth,
+  route(async (req, res) => {
+    const result = await issueEmailVerification(req.auth!.id);
+    if (result.sent) {
+      res.json({ ok: true, expiresInMinutes: VERIFY_TTL_MINUTES, emailConnected: env.email.provider === 'resend' });
+      return;
+    }
+    if (result.reason === 'already_verified') {
+      res.json({ ok: true, alreadyVerified: true });
+      return;
+    }
+    if (result.reason === 'cooldown') {
+      throw new ApiError(429, `Wait ${result.retryAfterSeconds ?? 60} seconds before asking for another code.`, 'verify_cooldown');
+    }
+    if (result.reason === 'hourly_limit') {
+      throw new ApiError(429, 'Too many codes asked for in the last hour. Try again later.', 'verify_hourly_limit');
+    }
+    throw ApiError.forbidden('This account cannot be verified.');
+  }),
+);
+
+const VERIFY_FAILURE: Record<'invalid' | 'expired' | 'locked', string> = {
+  invalid: 'That code is not right. Check the latest email from Enhakkore and try again.',
+  expired: `This code has expired. Ask for a new one — codes last ${VERIFY_TTL_MINUTES} minutes.`,
+  locked: `Too many wrong codes (${MAX_VERIFY_ATTEMPTS}). Ask for a new email.`,
+};
+
+authRouter.post(
+  '/email/verify',
+  requireAuth, // first, so the limiter below counts per account
+  credentialLimiter,
+  route(async (req, res) => {
+    const { code } = z.object({ code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email.') }).parse(req.body);
+    const result = await confirmEmailVerification(req.auth!.id, code);
+    if (!result.ok) throw ApiError.unprocessable(VERIFY_FAILURE[result.reason], `verify_${result.reason}`);
+    res.json({ ok: true, emailVerified: true, emailVerifiedAt: result.verifiedAt.toISOString() });
   }),
 );
 

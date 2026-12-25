@@ -169,8 +169,10 @@ The platform sends two emails today: the **reset link** when someone clicks
 
 **Until you do anything, no email is sent.** Password reset still works end to
 end in development, where the link is printed to the API log. On Render the log
-names the recipient and subject only, never the link, because a reset link in
-hosting logs would let anyone who can read them take over the account.
+says only `[email] not sent — no email provider configured`: no address, no
+subject and no link, because subjects carry sign-in, reset and verification
+codes, and a code or link in hosting logs would let anyone who can read them
+take over the account.
 
 ### Turning email on
 
@@ -191,6 +193,22 @@ flow on your own account.
    your domain provider. Wait for the domain to show as verified.
 3. On Render, add `EMAIL_FROM` → `Enhakkore <hello@enhakkore.com>` (any address
    at your verified domain) → **Save and deploy**.
+
+### Email verification at sign-up
+
+Every new account is emailed a 6-digit code (subject "123456 is your Enhakkore
+email code"). The member types it on My Account (website) or the Me screen (app).
+Codes last 30 minutes; one email a minute and five an hour per account; five wrong
+codes retire a code and the member asks for a new one. Nothing is restricted for
+an unverified account yet, so sign-up keeps working while email is off, and the
+card simply waits. Accounts made before this change start unverified and see the
+same card.
+
+Before release, check in Resend that the domain used in `EMAIL_FROM` shows as
+**Verified** (its DKIM, SPF and return-path records all green), then sign up a
+test account at an outside address (e.g. Gmail) and confirm the code arrives in
+the inbox, not spam. A DMARC record (`_dmarc` TXT) with at least `p=none` helps
+inbox placement; tighten it later once delivery is steady.
 
 Email links point at `APP_URL`, which defaults to your first `CORS_ORIGIN` (your
 Vercel address). When the website moves to its own domain, update

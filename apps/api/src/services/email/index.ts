@@ -7,9 +7,10 @@ import { env } from '../../env';
  *
  * - `console` (no RESEND_API_KEY): nothing is sent. In development the whole
  *   message, links included, is printed to the API log so flows can be tested
- *   end to end. In production the log names the recipient and subject only —
- *   printing a password-reset link into hosting logs would hand account access
- *   to anyone who can read them.
+ *   end to end. In production the log says only that nothing was sent — no
+ *   address, subject or link: subjects carry sign-in, reset and verification
+ *   codes, and a code or link in hosting logs would hand account access to
+ *   anyone who can read them.
  * - `resend`: sends through the Resend HTTP API. No SDK dependency; one fetch.
  *
  * Sending never throws to callers. Email is a side effect: a failed send is
@@ -21,6 +22,8 @@ export interface OutgoingEmail {
   subject: string;
   html: string;
   text: string;
+  /** Set on email-verification codes so tests can keep them apart from other mail. */
+  kind?: 'email_verification';
 }
 
 export interface EmailResult {
@@ -36,15 +39,25 @@ export interface EmailResult {
  */
 export const testOutbox: OutgoingEmail[] = [];
 
+/**
+ * Email-verification codes "sent" while NODE_ENV=test. Every sign-up sends one, so they are kept
+ * out of testOutbox, where tests look for the one reset or invitation email they triggered.
+ */
+export const verificationOutbox: OutgoingEmail[] = [];
+
+/** The production log line when no provider is set. It names no person and repeats no code. */
+export function notSentNotice(): string {
+  return '[email] not sent — no email provider configured (set RESEND_API_KEY and EMAIL_FROM on the API service).';
+}
+
 async function sendViaConsole(message: OutgoingEmail): Promise<EmailResult> {
   if (env.nodeEnv === 'test') {
-    testOutbox.push(message);
+    (message.kind === 'email_verification' ? verificationOutbox : testOutbox).push(message);
     return { delivered: false, provider: 'console' };
   }
   if (env.isProduction) {
-    console.warn(
-      `[email] not sent — no email provider configured. to=${message.to} subject="${message.subject}"`,
-    );
+    // Neither the address nor the subject: subjects carry sign-in, reset and verification codes.
+    console.warn(notSentNotice());
   } else {
     console.log(
       [

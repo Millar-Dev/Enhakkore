@@ -209,7 +209,12 @@
     "generic": "Something went wrong. Please try again.",
     "badCredentials": "That email and password do not match.",
     "sessionEnded": "Please sign in again.",
-    "held_for_review": "Your message is waiting for a moderator to review it. It will appear once it is approved."
+    "held_for_review": "Your message is waiting for a moderator to review it. It will appear once it is approved.",
+    "verify_invalid": "That code is not right. Check the latest email from Enhakkore.",
+    "verify_expired": "This code has expired. Ask for a new one.",
+    "verify_locked": "Too many wrong codes. Ask for a new email.",
+    "verify_cooldown": "Wait a minute before asking for another code.",
+    "verify_hourly_limit": "Too many codes asked for in the last hour. Try again later."
   },
   "explore": {
     "tabs": {
@@ -2218,5 +2223,12 @@
       "REJECTED": "Your post was not published because it breaks the community guidelines. You can write it again without that language.",
       "WITHDRAWN": "You withdrew this post. It was not published."
     }
+  },
+  "verifyEmail": {
+    "title": "Confirm your email",
+    "body": "Type the 6-digit code we emailed to {{email}}.",
+    "confirm": "Confirm",
+    "resend": "Send a new code",
+    "sent": "We sent a new code to {{email}}."
   }
 }

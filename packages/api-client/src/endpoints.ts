@@ -1353,6 +1353,11 @@ export function endpoints(client: ApiClient) {
        */
       reauth: (input: { password: string; code?: string }, sessionToken: string | null) =>
         client.post<{ reauthToken: string; expiresAt: string }>('/auth/reauth', input, { token: sessionToken }),
+      /** Emails a fresh 6-digit code to the signed-in member's address (one a minute, five an hour). */
+      sendEmailCode: () =>
+        client.post<{ ok: true; alreadyVerified?: boolean; expiresInMinutes?: number; emailConnected?: boolean }>('/auth/email/send-code', {}),
+      /** Confirms the address with the code from the latest email. */
+      verifyEmail: (code: string) => client.post<{ ok: true; emailVerified: true; emailVerifiedAt: string }>('/auth/email/verify', { code }),
       usernameAvailable: (username: string) =>
         client.get<{ username: string; available: boolean; reason: string | null }>(`/public/username-available${query({ u: username })}`, { token: null }),
     },
@@ -1624,7 +1629,9 @@ export function endpoints(client: ApiClient) {
       removeDevice: (token: string) => client.post<{ ok: true }>('/me/devices/remove', { token }),
       /** What stays owed or booked, read before deleting: amounts per currency, never added together. */
       beforeDeleteAccount: () => client.get<BeforeDeletion>('/me/delete-account/summary'),
-      deleteAccount: (password: string) => client.post<{ ok: true }>('/me/delete-account', { password, confirm: 'DELETE' }),
+      /** `code`: the authenticator code, required when two-step sign-in is on (API answers two_factor_required). */
+      deleteAccount: (password: string, code?: string) =>
+        client.post<{ ok: true }>('/me/delete-account', { password, confirm: 'DELETE', ...(code ? { code } : {}) }),
       /** The member's own posts held for a moderator, with their status. */
       heldPosts: (status?: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN') => client.get<MyHeldPostsPage>(`/me/held-posts${query({ status })}`),
       withdrawHeldPost: (id: string) => client.post<MyHeldPost>(`/me/held-posts/${encodeURIComponent(id)}/withdraw`, {}),

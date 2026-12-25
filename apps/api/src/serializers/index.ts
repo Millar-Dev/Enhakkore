@@ -54,6 +54,7 @@ export function toPublicUser(user: any): PublicUser {
     locale: normaliseLanguage(user.locale),
     notificationPrefs: parseObject(user.notificationPrefs),
     dateOfBirth: user.dateOfBirth ? iso(user.dateOfBirth).slice(0, 10) : null,
+    emailVerified: Boolean(user.emailVerifiedAt),
   };
 }
 
