@@ -16,6 +16,7 @@ import {
   weekendWindow,
 } from '@enhakkore/shared';
 import { can } from '../middleware/auth';
+import { actionLimiter } from '../middleware/rateLimits';
 import { isPartner } from '../services/partnerScope';
 import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
@@ -45,7 +46,7 @@ const placeHasImage = () => ({ OR: [{ AND: [{ coverImage: { not: null } }, { NOT
 function withPlaceImages(out: Row, row: { slug: string; coverImage: string | null; googlePlaceId: string | null; googlePhotoCount: number; gallery: string }) {
   const own = [row.coverImage, ...parseList(row.gallery)].filter(Boolean).length;
   if (!row.coverImage && row.googlePlaceId && row.googlePhotoCount > 0 && googleEnabled()) {
-    out.coverImage = `${env.apiUrl}/public/places/${row.slug}/photo/0?w=800`;
+    out.coverImage = `${env.apiUrl}/api/public/places/${row.slug}/photo/0?w=800`;
     out.photoSource = 'GOOGLE';
     out.photoCount = row.googlePhotoCount;
   } else {
@@ -476,7 +477,7 @@ publicRouter.get(
     if (!photos.length && row.googlePlaceId && googleEnabled()) {
       try {
         const g = await googlePhotos(row.googlePlaceId);
-        photos = g.map((_, i) => `${env.apiUrl}/public/places/${row.slug}/photo/${i}`);
+        photos = g.map((_, i) => `${env.apiUrl}/api/public/places/${row.slug}/photo/${i}`);
         photoCredits = creditsOf(g);
         photoSource = photos.length ? 'GOOGLE' : null;
       } catch (error) {
@@ -501,17 +502,30 @@ publicRouter.get(
  * address and sends the browser there. The API key never leaves the server,
  * and nothing is stored.
  */
+/** Each photo address costs a billed Google call: kept for 10 minutes per photo and size. */
+const photoUris = new Map<string, { at: number; uri: string }>();
+const PHOTO_WIDTHS = [400, 800, 1200, 1600];
+
 publicRouter.get(
   '/places/:slug/photo/:index',
+  actionLimiter(60_000, 120, 'Too many photo requests from this connection. Please wait a minute.'),
   route(async (req, res) => {
     const index = Math.max(0, Math.min(9, Number(req.params.index) || 0));
-    const width = Math.max(200, Math.min(1600, Number(req.query.w) || 1200));
+    // A few fixed sizes (the next one up), so odd widths cannot each cost a new lookup.
+    const asked = Number(req.query.w) || 1200;
+    const width = PHOTO_WIDTHS.find((w) => w >= asked) ?? 1600;
     const row = await prisma.place.findFirst({ where: { slug: req.params.slug, status: 'PUBLISHED' }, select: { googlePlaceId: true } });
     if (!row?.googlePlaceId || !googleEnabled()) throw ApiError.notFound('No photo.');
     const photos = await googlePhotos(row.googlePlaceId);
     const photo = photos[index];
     if (!photo) throw ApiError.notFound('No photo.');
-    const uri = await googlePhotoUri(photo.name, width);
+    const cacheKey = `${photo.name}|${width}`;
+    const hit = photoUris.get(cacheKey);
+    const uri = hit && Date.now() - hit.at < 10 * 60_000 ? hit.uri : await googlePhotoUri(photo.name, width);
+    if (!hit || hit.uri !== uri) {
+      photoUris.set(cacheKey, { at: Date.now(), uri });
+      if (photoUris.size > 5000) photoUris.delete(photoUris.keys().next().value!);
+    }
     res.setHeader('Cache-Control', 'public, max-age=600');
     res.redirect(302, uri);
   }),

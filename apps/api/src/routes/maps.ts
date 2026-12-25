@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { ApiError, route } from '../lib/http';
+import { actionLimiter } from '../middleware/rateLimits';
 import { prisma } from '../lib/prisma';
 import { freshness, popularityScores } from '../services/popularity';
 
@@ -59,6 +60,8 @@ const haversine = (a: [number, number], b: [number, number]) => {
  */
 mapsPublic.get(
   '/route',
+  // Each answer asks a free public road router: a fair share per connection.
+  actionLimiter(60_000, 30, 'Too many directions requests from this connection. Please wait a minute.'),
   route(async (req, res) => {
     const coord = z.string().regex(/^-?\d{1,2}(\.\d+)?,-?\d{1,3}(\.\d+)?$/);
     const input = z.object({ from: coord, to: coord, mode: z.enum(['driving', 'walking']).default('driving') }).parse(req.query);
