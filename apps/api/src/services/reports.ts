@@ -138,7 +138,9 @@ export async function alertNewReport(report: NewReport, options: { subjectUserId
     const input = {
       type: 'SYSTEM_ALERT',
       title: `${urgent ? 'Urgent report' : 'New report'} about ${about}`,
-      body: `Reason given: ${shortenText(report.reason, 80)}. Open it to review.`,
+      // Generic: the reporter's own words stay in the report, seen only by those who open it with the right
+      // permission. Alerts are also pushed to phones and shown on lock screens.
+      body: 'A member sent a report. Open it to review.',
       link: options.link ?? (isMessage ? '/admin/messages' : '/admin/moderation'),
       dedupeKey: `report-new:${report.id}`,
     } as const;

@@ -61,7 +61,7 @@ export function HeldPostsScreen() {
           return (
             <View key={post.id} testID={`held-post-${post.id}`} style={{ borderRadius: t.radius.card, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[3], gap: t.space[2] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], flexWrap: 'wrap' }}>
-                <StatusPill label={post.statusTitle} tone={pillTone(post.tone)} />
+                <StatusPill label={tr(`heldPosts.status.${post.status}`, { defaultValue: post.statusTitle })} tone={pillTone(post.tone)} />
                 <Text variant="caption" tone="muted">
                   {post.surfaceLabel} · {post.context.label} · {day(post.createdAt)}
                 </Text>
@@ -69,7 +69,7 @@ export function HeldPostsScreen() {
               <Text weight="semibold" numberOfLines={3}>{headline(post)}</Text>
               {body ? <Text variant="caption" tone="muted" numberOfLines={4}>{body}</Text> : null}
               <View style={{ borderRadius: 12, padding: t.space[2], backgroundColor: t.colors.surfaceRaised }}>
-                <Text variant="caption">{post.message}</Text>
+                <Text variant="caption">{i18n.language === 'sw' ? tr(`heldPosts.line.${post.status}`, { defaultValue: post.message }) : post.message}</Text>
                 {post.categories.length ? (
                   <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>
                     {tr('heldPosts.about', { list: post.categories.join(', ') })}

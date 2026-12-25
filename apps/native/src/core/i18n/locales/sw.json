@@ -208,7 +208,8 @@
     "two_factor_invalid": "Msimbo huo si sahihi. Angalia programu yako ya uthibitishaji.",
     "generic": "Hitilafu imetokea. Tafadhali jaribu tena.",
     "badCredentials": "Barua pepe na nenosiri havilingani.",
-    "sessionEnded": "Tafadhali ingia tena."
+    "sessionEnded": "Tafadhali ingia tena.",
+    "held_for_review": "Ujumbe wako unasubiri msimamizi aukague. Utaonekana pindi utakapoidhinishwa."
   },
   "explore": {
     "tabs": {
@@ -2204,6 +2205,18 @@
     "withdraw": "Ondoa",
     "withdrawTitle": "Uondoe chapisho hili?",
     "withdrawBody": "Halitachapishwa, na msimamizi hatalikagua tena.",
-    "withdrawn": "Limeondolewa. Halitachapishwa."
+    "withdrawn": "Limeondolewa. Halitachapishwa.",
+    "status": {
+      "PENDING": "Linasubiri ukaguzi",
+      "APPROVED": "Limechapishwa",
+      "REJECTED": "Halikuchapishwa",
+      "WITHDRAWN": "Limeondolewa"
+    },
+    "line": {
+      "PENDING": "Chapisho lako linasubiri msimamizi alikague. Litaonekana pindi litakapoidhinishwa.",
+      "APPROVED": "Msimamizi amekagua chapisho lako na sasa linaonekana.",
+      "REJECTED": "Chapisho lako halikuchapishwa kwa sababu linakiuka kanuni za jumuiya. Unaweza kuliandika upya bila maneno hayo.",
+      "WITHDRAWN": "Uliondoa chapisho hili. Halikuchapishwa."
+    }
   }
 }

@@ -208,7 +208,8 @@
     "two_factor_invalid": "That code is not right. Check your authenticator app.",
     "generic": "Something went wrong. Please try again.",
     "badCredentials": "That email and password do not match.",
-    "sessionEnded": "Please sign in again."
+    "sessionEnded": "Please sign in again.",
+    "held_for_review": "Your message is waiting for a moderator to review it. It will appear once it is approved."
   },
   "explore": {
     "tabs": {
@@ -2204,6 +2205,18 @@
     "withdraw": "Withdraw",
     "withdrawTitle": "Withdraw this post?",
     "withdrawBody": "It will not be published, and a moderator will no longer review it.",
-    "withdrawn": "Withdrawn. It will not be published."
+    "withdrawn": "Withdrawn. It will not be published.",
+    "status": {
+      "PENDING": "Waiting for review",
+      "APPROVED": "Published",
+      "REJECTED": "Not published",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "line": {
+      "PENDING": "Your post is waiting for a moderator to review it. It will appear once it is approved.",
+      "APPROVED": "A moderator reviewed your post and it is now live.",
+      "REJECTED": "Your post was not published because it breaks the community guidelines. You can write it again without that language.",
+      "WITHDRAWN": "You withdrew this post. It was not published."
+    }
   }
 }
