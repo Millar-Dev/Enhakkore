@@ -17,13 +17,16 @@ let reporter: Who, kid: Who, author: Who, moderator: Who, support: Who, finance:
 let ownerId: string, dmId: string, groupChatId: string, placeId: string;
 
 async function alertsFor(reportId: string, wait = true) {
+  // Alerts go out one person at a time, so with many team accounts the fan-out takes a while: wait until the
+  // count stops growing (or 8 seconds) before judging who was, and who was not, told.
   const key = `report-new:${reportId}`;
-  let rows = await prisma.notification.findMany({ where: { dedupeKey: key } });
-  for (let i = 0; wait && i < 40 && rows.length === 0; i++) {
+  let count = await prisma.notification.count({ where: { dedupeKey: key } });
+  for (let i = 0, still = 0; wait && i < 160 && still < 8; i++) {
     await new Promise((r) => setTimeout(r, 50));
-    rows = await prisma.notification.findMany({ where: { dedupeKey: key } });
+    const next = await prisma.notification.count({ where: { dedupeKey: key } });
+    still = next > 0 && next === count ? still + 1 : 0;
+    count = next;
   }
-  await new Promise((r) => setTimeout(r, 150)); // let the rest of the fan-out land
   return prisma.notification.findMany({ where: { dedupeKey: key } });
 }
 const latestReport = (where: object) => prisma.report.findFirstOrThrow({ where, orderBy: { createdAt: 'desc' } });
