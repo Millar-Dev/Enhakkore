@@ -25,6 +25,7 @@ import { chooseMemberTheme, forgetMemberTheme, memberThemeState } from '../servi
 import type { Prisma } from '@prisma/client';
 import { toDonation, toNotification, toPublicUser, toReview, toTripSummary } from '../serializers';
 import { TRIP_SUMMARY_INCLUDE } from '../lib/includes';
+import { credentialLimiter } from '../middleware/rateLimits';
 
 export const meRouter = Router();
 
@@ -688,6 +689,8 @@ meRouter.get(
  */
 meRouter.post(
   '/delete-account',
+  // It checks the password: wrong guesses are limited per account, as on the sign-in routes.
+  credentialLimiter(),
   route(async (req, res) => {
     const input = z.object({ password: z.string().min(1).max(200), confirm: z.literal('DELETE') }).parse(req.body);
     const me = await prisma.user.findUniqueOrThrow({ where: { id: req.auth!.id } });
