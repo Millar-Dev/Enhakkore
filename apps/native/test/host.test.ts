@@ -113,6 +113,13 @@ describe('hosting builder in the app', () => {
     expect(pub.joinMode).toBe('OPEN');
   });
 
+  test('Repair 5 (J-7): an event never keeps "You approve each person"; an activity does', () => {
+    const options = [opt('running'), opt('conference')];
+    const asked = { ...jog, joinMode: 'APPROVAL' as const };
+    expect(chooseKind(asked, options[1], options).joinMode).toBe('OPEN');
+    expect(chooseKind(asked, options[0], options).joinMode).toBe('APPROVAL');
+  });
+
   test('drafts round-trip without the ticked rules', () => {
     const body = draftBody({ ...jog, acceptedRules: true }, 'ACTIVITY');
     expect(body).toMatchObject({ optionKey: 'running', destination: 'ACTIVITY', title: jog.title });

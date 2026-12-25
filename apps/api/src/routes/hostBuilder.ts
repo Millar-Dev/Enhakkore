@@ -562,7 +562,10 @@ async function createEvent(input: ListingInput, c: CreateCommon & { category: Ca
       builderKey: c.base.key,
       details: JSON.stringify(c.details),
       visibility: c.visibility,
-      joinMode: p.joinMode === 'OPEN' ? 'INSTANT' : 'APPROVAL',
+      // Repair 5 (J-7, owner decision 4 option A): event registration has no approval step, so
+      // events are always stored as instant. Older app versions may still send "You approve each
+      // person" (APPROVAL); it is not stored, so the event never promises an approval it does not do.
+      joinMode: 'INSTANT',
       attendeesVisible: input.settings.attendeesVisible,
       coHostIds: JSON.stringify(c.coHostIds),
       createdById: c.userId,

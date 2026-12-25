@@ -289,7 +289,8 @@ export function JoinSheet({ visible, f, set, errors, onClose, isTrip, option, pa
   const [more, setMore] = useState(!!(f.minParticipants || f.ageRestriction || f.eligibility));
   const [curOpen, setCurOpen] = useState(false);
   const visibility = option.visibility ?? 'ANY';
-  const modes = ([['OPEN', tr('host.join.open'), tr('host.join.openBody')], ['APPROVAL', tr('host.join.approval'), tr('host.join.approvalBody')], ['INVITE', tr('host.join.invite'), tr('host.join.inviteBody')]] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true));
+  const modes = ([['OPEN', tr('host.join.open'), tr('host.join.openBody')], ['APPROVAL', tr('host.join.approval'), tr('host.join.approvalBody')], ['INVITE', tr('host.join.invite'), tr('host.join.inviteBody')]] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true) && !(option.destination === 'EVENT' && v === 'APPROVAL'));
+  // Repair 5 (J-7): events register instantly, so "You approve each person" is not offered for them.
   const currencies = Object.keys(CURRENCIES);
   return (
     <Sheet visible={visible} title={tr('host.rows.join')} onClose={onClose} footer={<Done onPress={onClose} />} testID="host-join-sheet">

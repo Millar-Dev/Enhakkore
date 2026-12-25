@@ -168,6 +168,8 @@ export function BuilderScreen({ kind, draftId: startDraft, resumeLocal }: { kind
     if (!option || option.destination === 'TRAVEL') return;
     if (option.visibility === 'PRIVATE' && f.joinMode !== 'INVITE') set('joinMode', 'INVITE');
     else if (option.visibility === 'PUBLIC' && f.joinMode === 'INVITE') set('joinMode', 'OPEN');
+    // Repair 5 (J-7): events register instantly; a draft saved earlier with approval moves to Anyone.
+    else if (option.destination === 'EVENT' && f.joinMode === 'APPROVAL') set('joinMode', 'OPEN');
   }, [option, f.joinMode, set]);
 
   /* --------------------------------- Saving --------------------------------- */

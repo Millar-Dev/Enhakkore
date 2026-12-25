@@ -155,7 +155,8 @@ export function chooseKind(cur: Form, opt: ConfigOption, options: ConfigOption[]
     destination: opt.destination,
     details: before && before.module === opt.module ? cur.details : {},
     scheduleType: opt.destination !== 'ACTIVITY' && (cur.scheduleType === 'RECURRING' || cur.scheduleType === 'ONGOING') ? 'ONE_TIME' : cur.scheduleType,
-    joinMode: opt.destination === 'TRAVEL' ? cur.joinMode : opt.visibility === 'PRIVATE' ? 'INVITE' : opt.visibility === 'PUBLIC' && cur.joinMode === 'INVITE' ? 'OPEN' : cur.joinMode,
+    // Repair 5 (J-7): events register instantly, so an event never keeps "You approve each person".
+    joinMode: opt.destination === 'TRAVEL' ? cur.joinMode : opt.visibility === 'PRIVATE' ? 'INVITE' : opt.visibility === 'PUBLIC' && cur.joinMode === 'INVITE' ? 'OPEN' : opt.destination === 'EVENT' && cur.joinMode === 'APPROVAL' ? 'OPEN' : cur.joinMode,
   };
 }
 

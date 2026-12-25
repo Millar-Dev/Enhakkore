@@ -218,6 +218,8 @@ export function HostBuilder() {
     if (!option || option.destination === 'TRAVEL') return;
     if (option.visibility === 'PRIVATE' && f.joinMode !== 'INVITE') set('joinMode', 'INVITE');
     else if (option.visibility === 'PUBLIC' && f.joinMode === 'INVITE') set('joinMode', 'OPEN');
+    // Repair 5 (J-7): events register instantly; there is no approval step to offer.
+    else if (option.destination === 'EVENT' && f.joinMode === 'APPROVAL') set('joinMode', 'OPEN');
   }, [option, f.joinMode]); // eslint-disable-line react-hooks/exhaustive-deps
   const destination: Destination | null = option ? option.destination : null;
   const isTrip = destination === 'TRAVEL';
@@ -764,7 +766,7 @@ export function HostBuilder() {
           }}
           onClose={() => setSheet(null)} />
       )}
-      {sheet === 'join' && <JoinSheet f={f} set={set} isTrip={isTrip} visibility={option.visibility ?? 'ANY'} adultsOnly={!!option.adultsOnly} paidRefusal={paidRefusal} decision={decision} errors={errors} onClose={() => setSheet(null)} />}
+      {sheet === 'join' && <JoinSheet f={f} set={set} isTrip={isTrip} isEvent={isEvent} visibility={option.visibility ?? 'ANY'} adultsOnly={!!option.adultsOnly} paidRefusal={paidRefusal} decision={decision} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'host' && <HostSheet f={f} set={set} isTrip={isTrip} errors={errors} onClose={() => setSheet(null)} />}
       {sheet === 'media' && (
         <Sheet title="Photos & video" onClose={() => setSheet(null)}>
@@ -1103,7 +1105,7 @@ function WhereSheet({ f, set, patch, isTrip, countries, cities, country, errors,
   );
 }
 
-function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decision, errors, onClose }: { f: Form; set: SetForm; isTrip: boolean; visibility: 'ANY' | 'PUBLIC' | 'PRIVATE'; adultsOnly: boolean; paidRefusal: string | null; decision: ReturnType<typeof hostDecision> | null; errors: Record<string, string>; onClose: () => void }) {
+function JoinSheet({ f, set, isTrip, isEvent, visibility, adultsOnly, paidRefusal, decision, errors, onClose }: { f: Form; set: SetForm; isTrip: boolean; isEvent: boolean; visibility: 'ANY' | 'PUBLIC' | 'PRIVATE'; adultsOnly: boolean; paidRefusal: string | null; decision: ReturnType<typeof hostDecision> | null; errors: Record<string, string>; onClose: () => void }) {
   const [more, setMore] = useState(!!(f.minParticipants || f.ageRestriction || f.eligibility));
   const cap = f.capacity ? Number(f.capacity) : 0;
   return (
@@ -1126,7 +1128,7 @@ function JoinSheet({ f, set, isTrip, visibility, adultsOnly, paidRefusal, decisi
           <>
             <div className="grid gap-2">
               <p className={`text-[0.85rem] font-semibold ${INK}`}>Who can join</p>
-              {([['OPEN', 'Anyone', 'They’re in as soon as they join'], ['APPROVAL', 'By request', 'You approve each person'], ['INVITE', 'Invite only', 'Hidden from Explore — share a private link']] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true)).map(([v, t, d]) => (
+              {([['OPEN', 'Anyone', 'They’re in as soon as they join'], ['APPROVAL', 'By request', 'You approve each person'], ['INVITE', 'Invite only', 'Hidden from Explore — share a private link']] as const).filter(([v]) => (visibility === 'PUBLIC' ? v !== 'INVITE' : visibility === 'PRIVATE' ? v === 'INVITE' : true) && !(isEvent && v === 'APPROVAL')).map(([v, t, d]) => (
                 <button key={v} type="button" role="radio" aria-checked={f.joinMode === v} onClick={() => set('joinMode', v)} className={`flex min-h-14 items-center gap-3 rounded-2xl border px-4 py-2.5 text-left transition ${f.joinMode === v ? 'border-[#0b0e16] bg-[#fbf9f5]' : 'border-[#e9e4da]'}`}>
                   <span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${f.joinMode === v ? 'border-[#0b0e16]' : 'border-[#d8d0c2]'}`}>{f.joinMode === v && <span className="h-2.5 w-2.5 rounded-full bg-[#0b0e16]" />}</span>
                   <span className="min-w-0"><span className={`block text-[0.92rem] font-semibold ${INK}`}>{t}</span><span className="block text-[0.78rem] text-[#5d6474]">{d}</span></span>
