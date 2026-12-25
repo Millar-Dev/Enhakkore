@@ -1,6 +1,7 @@
 import { TOP_CLUBS, TOP_CLUB_SOURCE_SPORT, slugify } from '@enhakkore/shared';
 import { env } from '../env';
 import { shortCode } from '../lib/ids';
+import { safeFetch } from '../lib/urlGuard';
 import { readJsonSetting, writeJsonSetting } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { ownerAccount } from './owner';
@@ -23,8 +24,12 @@ import { processImage, putStoredFile } from './storage/db';
 
 type Fetch = (input: string, init?: RequestInit) => Promise<Response>;
 let http: Fetch = (...args) => fetch(...args);
+/** Badge addresses come from TheSportsDB's community-edited data: fetched with the address checks (no private hosts). */
+const safeLogoFetch: Fetch = (input, init) => safeFetch(input, { redirect: 'follow', maxBytes: 10 * 1024 * 1024, onTooBig: 'error', timeoutMs: 20_000, signal: init?.signal ?? undefined });
+let logoHttp: Fetch = safeLogoFetch;
 export function setClubsFetch(next: Fetch | null) {
   http = next ?? ((...args) => fetch(...args));
+  logoHttp = next ?? safeLogoFetch;
 }
 
 const BASE = 'https://www.thesportsdb.com/api/v1/json';
@@ -105,7 +110,7 @@ async function sportCategory(sport: string) {
 /** Downloads a badge, sizes it (512px WebP, transparency kept) and stores it with us. Returns our own address. */
 export async function storeLogo(url: string, name: string): Promise<string | null> {
   try {
-    const r = await http(url.startsWith('http') ? url : `https://${url}`, { signal: AbortSignal.timeout(20_000) });
+    const r = await logoHttp(url.startsWith('http') ? url : `https://${url}`, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return null;
     const type = r.headers.get('content-type') ?? 'image/png';
     const out = await processImage(Buffer.from(await r.arrayBuffer()), type.startsWith('image/') ? type : 'image/png', 512);

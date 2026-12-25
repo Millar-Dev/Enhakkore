@@ -151,7 +151,7 @@ const TOUCH_INTERVAL_MS = 5 * 60 * 1000;
 export async function resolveUser(token: string): Promise<AuthUser | null> {
   let payload: TokenPayload;
   try {
-    payload = jwt.verify(token, env.jwtSecret) as TokenPayload;
+    payload = jwt.verify(token, env.jwtSecret, { algorithms: ['HS256'] }) as TokenPayload;
   } catch {
     return null;
   }

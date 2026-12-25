@@ -11,7 +11,7 @@ export const experienceBannersRouter = Router();
 
 const keyOf = (value: string): BannerKey => {
   const key = value.toUpperCase();
-  if (!(BANNER_KEYS as readonly string[]).includes(key)) throw new ApiError(404, 'not_found', 'Unknown category.');
+  if (!(BANNER_KEYS as readonly string[]).includes(key)) throw new ApiError(404, 'Unknown category.', 'not_found');
   return key as BannerKey;
 };
 
@@ -43,7 +43,7 @@ experienceBannersRouter.put('/experience-banners/:key', route(async (req, res) =
   assertPermission(req, 'catalogue.edit');
   const key = keyOf(req.params.key!);
   const input = z.object({ url: z.string().url().max(600), credit: z.string().max(160).nullish() }).parse(req.body);
-  if (!uploadedFile(input.url, req.get('host'))) throw new ApiError(400, 'invalid_url', 'Upload the photo first.');
+  if (!uploadedFile(input.url, req.get('host'))) throw new ApiError(400, 'Upload the photo first.', 'invalid_url');
   const photo = await setOwnBanner(key, input.url, input.credit ?? null);
   await audit(req, { action: 'update', entityType: 'experience-banners', entityId: key, summary: `Set an own photo for the ${key} banner` });
   res.json({ photo });

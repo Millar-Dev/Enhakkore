@@ -23,6 +23,11 @@ export function errorHandler(error: unknown, _req: Request, res: Response, _next
     });
   }
 
+  // A badly encoded address (for example a stray % in a link): Express cannot read its parameters.
+  if (error instanceof URIError && (error as URIError & { status?: number }).status === 400) {
+    return res.status(400).json({ error: { code: 'bad_request', message: 'That address is not valid.' } });
+  }
+
   if (error instanceof ApiError) {
     // Field-level problems from the admin forms, shaped like a ZodError's.
     if ((error.code === 'validation_error' || error.code === 'duplicate') && error.details && typeof error.details === 'object') {
