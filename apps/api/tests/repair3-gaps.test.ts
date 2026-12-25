@@ -84,16 +84,35 @@ describe('Repair 3 · extra gaps in the report lifecycle', () => {
     assert.equal(readEvidence(row.details)?.body, secret, 'sealed copy kept');
   });
 
-  test('4 · one open report per member per item, even sent five times at once; a new one after it closes', async () => {
+  test('4 · one open report per member per item, even sent five times at once; a new one after it closes', async (t) => {
     const p = await place();
+    // The alert is sent after the reply, in this same process. Keep what the server logs about failed alerts,
+    // so the wait below ends on the real outcome (alert stored, or alert failed) rather than on a fixed delay.
+    const failedAlerts: string[] = [];
+    const logError = console.error;
+    console.error = (...args: unknown[]) => {
+      const line = args.map(String).join(' ');
+      if (line.includes('[reports] staff alert failed for report')) failedAlerts.push(line);
+      logError(...args);
+    };
+    t.after(() => { console.error = logError; });
     const five = await Promise.all(Array.from({ length: 5 }, () => file(reporter, { targetType: 'PLACE', targetId: p.id })));
     assert.deepEqual(five.map((r) => r.status).sort(), [200, 200, 200, 200, 201], JSON.stringify(five.map((r) => r.body)));
     assert.ok(five.filter((r) => r.status === 200).every((r) => r.body.alreadyReported === true));
     assert.equal(await prisma.report.count({ where: { targetType: 'PLACE', targetId: p.id } }), 1, 'one report');
     const r = await prisma.report.findFirstOrThrow({ where: { targetId: p.id } });
     // Alerts are keyed to the one report (one per person, unique key), so the repeats alerted nobody again.
+    // Wait until the alert is stored or the server reports that it failed. The 60-second bound only stops a
+    // run that hangs; it is not the expected wait.
     let alerted = 0;
-    for (let i = 0; i < 40 && !alerted; i++) { alerted = await prisma.notification.count({ where: { dedupeKey: `report-new:${r.id}` } }); if (!alerted) await new Promise((ok) => setTimeout(ok, 50)); }
+    let failure: string | undefined;
+    for (const started = Date.now(); Date.now() - started < 60_000; ) {
+      alerted = await prisma.notification.count({ where: { dedupeKey: `report-new:${r.id}` } });
+      failure = failedAlerts.find((line) => line.includes(r.id));
+      if (alerted || failure) break;
+      await new Promise((ok) => setTimeout(ok, 50));
+    }
+    assert.equal(failure, undefined, `the alert for the first report failed: ${failure}`);
     assert.ok(alerted > 0, 'the first report alerted the team');
     // Another member may still report the same place.
     assert.equal((await file(other, { targetType: 'PLACE', targetId: p.id })).status, 201);
