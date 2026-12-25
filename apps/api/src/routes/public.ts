@@ -22,7 +22,7 @@ import { parseList, parseObjects } from '../lib/json';
 import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
 import { eatDayEnd, eatDayStart } from '../lib/eatDay';
-import { releaseExpiredHolds } from '../services/eventHolds';
+import { eventPaymentMethods, holdExpiresAt, releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
 import { toPublic, type Row } from '../services/resources/engine';
@@ -649,13 +649,24 @@ publicRouter.get(
       // instead of offering to register again. A confirmed one wins over older pending ones.
       const mine = await prisma.eventRegistration.findMany({
         where: { eventId: row.id, userId: req.auth.id, status: { not: 'CANCELLED' } },
-        select: { id: true, status: true, reference: true, amountDue: true, currency: true },
+        select: { id: true, status: true, reference: true, amountDue: true, amountPaid: true, currency: true, createdAt: true, adjustments: { where: { kind: 'REOPEN' }, orderBy: { createdAt: 'desc' }, take: 1, select: { createdAt: true } } },
         orderBy: { createdAt: 'desc' },
       });
       const own = mine.find((r) => r.status === 'CONFIRMED') ?? mine[0] ?? null;
       const tickets = await holderTickets(req.auth.id, row.id);
       // Installed apps read amountDue as "still to pay": once tickets were cancelled or reduced, that is the balance.
-      const registration = own && { status: own.status, reference: own.reference, amountDue: tickets.get(own.id)?.toPay ?? own.amountDue, currency: own.currency };
+      const toPay = own ? tickets.get(own.id)?.toPay ?? own.amountDue : 0;
+      // Repair 5 (P-5): while the member still owes for a held ticket, the page shows when the hold
+      // ends and how to pay, so the details are not lost after the registration reply.
+      const owes = !!own && own.status === 'PENDING_PAYMENT' && toPay > 0;
+      const registration = own && {
+        status: own.status,
+        reference: own.reference,
+        amountDue: toPay,
+        currency: own.currency,
+        holdExpiresAt: holdExpiresAt(own, own.adjustments[0]?.createdAt ?? null),
+        ...(owes ? { paymentInstructions: row.paymentInstructions ?? null, paymentMethods: await eventPaymentMethods() } : {}),
+      };
       // Every purchase of this viewer that needs a word: cancelled, reopened, changed or with money coming back.
       event.viewerTickets = [...tickets.values()].map(({ eventId: _e, createdAt: _c, ...ticket }) => ticket);
       const organiser = [row.managerId, row.createdById, ...parseList(row.coHostIds)].includes(req.auth.id);

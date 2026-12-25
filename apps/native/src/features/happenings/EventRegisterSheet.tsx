@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { EventDetail } from '@enhakkore/api-client';
-import { PAYMENT_SAFETY_LINE, formatMoney, type Money } from '@enhakkore/shared';
+import { PAYMENT_SAFETY_LINE, formatMoney, payByLine, type Money } from '@enhakkore/shared';
 import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -33,6 +33,7 @@ export function EventRegisterSheet({
   title,
   tickets,
   existing,
+  zone = 'Africa/Dar_es_Salaam',
   whatsapp,
   onClose,
   onRegistered,
@@ -42,6 +43,8 @@ export function EventRegisterSheet({
   title: string;
   tickets: Ticket[];
   existing?: EventViewer['registration'];
+  /** The event's time zone: the pay-by time is shown there. */
+  zone?: string;
   whatsapp: string | null;
   onClose: () => void;
   onRegistered: (result: RegisterResult) => void;
@@ -115,6 +118,11 @@ export function EventRegisterSheet({
   const reference = result?.reference ?? existing?.reference ?? null;
   const owes = result ? result.status !== 'CONFIRMED' : !!existing && existing.status !== 'CONFIRMED';
   const amount = result ? { amount: result.amountDue, currency: result.currency } : existing ? { amount: existing.amountDue, currency: existing.currency ?? 'TZS' } : null;
+  // Repair 5 (P-5): the deadline and the payment details come from the reply, or later from the event page.
+  const payBy = result ? result.holdExpiresAt : existing?.holdExpiresAt;
+  const instructions = result ? result.paymentInstructions : existing?.paymentInstructions ?? null;
+  const methods = result ? result.paymentMethods : existing?.paymentMethods ?? [];
+  const methodsKnown = !!result || !!existing?.paymentMethods;
   const confirmWa = whatsapp && reference ? `${whatsapp}${encodeURIComponent(` ${tr('listing.register.waReference', { reference })}`)}` : null;
 
   // After registering, or looking at one's own registration.
@@ -133,9 +141,10 @@ export function EventRegisterSheet({
         {owes && amount && amount.amount > 0 ? (
           <>
             <Note>{tr('listing.register.payNow', { amount: formatMoney(amount as Money) })}</Note>
+            {payBy ? <Text weight="semibold" testID="pay-by">{payByLine(payBy, result?.timezone ?? zone)}</Text> : null}
             <Text variant="caption" weight="semibold" testID="payment-safety-after">{PAYMENT_SAFETY_LINE}</Text>
-            {result?.paymentInstructions ? <Text style={{ lineHeight: 22 }}>{result.paymentInstructions}</Text> : null}
-            {(result?.paymentMethods ?? []).map((m) => (
+            {instructions ? <Text style={{ lineHeight: 22 }}>{instructions}</Text> : null}
+            {methods.map((m) => (
               <View key={m.name} style={{ borderRadius: 18, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, padding: t.space[4], gap: 4 }}>
                 <Text weight="bold">{m.name}</Text>
                 {m.accountName ? <Text tone="muted">{tr('listing.register.accountName', { name: m.accountName })}</Text> : null}
@@ -148,7 +157,7 @@ export function EventRegisterSheet({
                 {m.instructions ? <Text variant="caption" tone="muted">{m.instructions}</Text> : null}
               </View>
             ))}
-            {result && !result.paymentInstructions && result.paymentMethods.length === 0 ? <Text tone="muted">{tr('listing.register.askWhatsApp')}</Text> : null}
+            {methodsKnown && !instructions && methods.length === 0 ? <Text tone="muted">{tr('listing.register.askWhatsApp')}</Text> : null}
             {confirmWa ? (
               <Pressable onPress={() => void Linking.openURL(confirmWa)} accessibilityRole="link" style={{ minHeight: 48, borderRadius: 999, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: '#1f9d55' }}>
                 <Ionicons name="logo-whatsapp" size={20} color="white" />

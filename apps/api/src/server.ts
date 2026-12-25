@@ -6,6 +6,7 @@ import { env } from './env';
 import { prisma } from './lib/prisma';
 import { attachRealtime } from './realtime/socket';
 import { paymentGateway } from './services/payments';
+import { startHoldExpiry } from './services/eventHolds';
 import { startJobs } from './services/jobs';
 import { startNearbyCleanup } from './services/nearby';
 import { startHeldPostRetention } from './services/heldPostRetention';
@@ -31,6 +32,8 @@ if (env.nodeEnv !== 'test') {
   startMatchReminders();
   // Repair 3: once a day at 09:00 East Africa time, when reports have waited more than a day.
   startReportReminders();
+  // Repair 5: unpaid ticket holds end on time, and the buyer is told once.
+  startHoldExpiry();
   // Held posts of deleted accounts: content removed 90 days after the deletion.
   startHeldPostRetention();
   startLiveFeed();

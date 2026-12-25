@@ -11,7 +11,7 @@ import { parseList, parseObjects } from '../lib/json';
 import { prisma } from '../lib/prisma';
 import { alertNewReport, fileReport, ALREADY_REPORTED, reportTargetOf, detailsWithEvidence } from '../services/reports';
 import { returnSeats } from '../services/bookings';
-import { MAX_TICKETS_PER_ORDER, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
+import { MAX_TICKETS_PER_ORDER, eventPaymentMethods, holdExpiresAt, liveHoldWhere, normalizeEmail, normalizePhone, releaseExpiredHolds } from '../services/eventHolds';
 import { retryOnConflict } from '../lib/txConflict';
 import { textContains } from '../lib/search';
 import { can, requireAuth } from '../middleware/auth';
@@ -569,20 +569,20 @@ communityRouter.post(
     const chatId = registration.status === 'CONFIRMED' && req.auth ? await chatOpenedFor('EVENT', event.id, req.auth.id).catch(() => null) : null;
     if ('repeated' in registration) {
       // Nothing new was registered: the member's existing registration, and nothing recorded again.
-      return res.json({ reference: registration.reference, status: registration.status, chatId, amountDue: registration.amountDue, currency: registration.currency, alreadyRegistered: true, paymentInstructions: null, paymentMethods: [] });
+      return res.json({ reference: registration.reference, status: registration.status, chatId, amountDue: registration.amountDue, currency: registration.currency, alreadyRegistered: true, holdExpiresAt: null, timezone: event.timezone, paymentInstructions: null, paymentMethods: [] });
     }
     if (req.auth) await recordActivity({ userId: req.auth.id, action: 'EVENT_REGISTERED', title: `Registered for ${event.title}`, link: `/events/${event.slug}`, subjectType: 'EVENT', subjectId: event.id });
-    const methods = await prisma.paymentMethod.findMany({ where: { status: 'ENABLED' }, orderBy: [{ isDefault: 'desc' }, { sortOrder: 'asc' }] });
     res.status(201).json({
       reference: registration.reference,
       status: registration.status,
       chatId,
       amountDue: registration.amountDue,
       currency: registration.currency,
+      // Repair 5 (P-5): when an unpaid hold ends, from the server's own rule (null when it does not lapse).
+      holdExpiresAt: holdExpiresAt(registration),
+      timezone: event.timezone,
       paymentInstructions: event.paymentInstructions,
-      paymentMethods: methods
-        .filter((method) => parseList(method.scopes).includes('EVENTS'))
-        .map((method) => ({ name: method.name, provider: method.provider, accountName: method.accountName, accountNumber: method.accountNumber, instructions: method.instructions })),
+      paymentMethods: await eventPaymentMethods(),
     });
   }),
 );

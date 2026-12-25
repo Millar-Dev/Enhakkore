@@ -81,7 +81,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
               {ended || item.status === 'CANCELLED' ? (
                 <p className="text-sm text-ink-muted">Registration is closed.</p>
               ) : item.registrationMode === 'ENHAKKORE' && item.status === 'PUBLISHED' ? (
-                <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} />
+                <RegisterForm slug={slug} tickets={tickets} whatsappHref={wa} zone={zone} />
               ) : item.registrationMode === 'EXTERNAL' && item.externalUrl ? (
                 <a href={String(item.externalUrl)} target="_blank" rel="noreferrer noopener" className="inline-flex h-12 w-full items-center justify-center rounded-full bg-acacia-600 font-bold text-white">Get tickets from the organiser</a>
               ) : (

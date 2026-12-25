@@ -5,7 +5,18 @@ import { holderTicketLines, type HolderTicket } from '@enhakkore/shared';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-export interface EventViewer { registration: { status: string; reference: string; amountDue: number } | null; isOrganiser: boolean }
+export interface EventViewer {
+  registration: {
+    status: string;
+    reference: string;
+    amountDue: number;
+    /** Repair 5 (P-5): when an unpaid hold ends (null when it does not lapse), and how to pay while the member owes. */
+    holdExpiresAt?: string | null;
+    paymentInstructions?: string | null;
+    paymentMethods?: { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null }[];
+  } | null;
+  isOrganiser: boolean;
+}
 interface Answer { viewer?: EventViewer; viewerTickets?: HolderTicket[] }
 
 /** Several parts of the event page ask at the same moment: one request answers them all. */

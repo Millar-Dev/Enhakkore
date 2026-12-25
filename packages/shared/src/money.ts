@@ -1,3 +1,5 @@
+import { formatInZone, isValidTimeZone } from './time';
+
 /**
  * Money primitives.
  *
@@ -211,3 +213,21 @@ export function progressPercent(raised: number, goal: number): number {
  * English only: a Swahili version needs the owner's approval first, so Swahili screens show this line too.
  */
 export const PAYMENT_SAFETY_LINE = 'Pay only with the payment details Enhakkore gives you after you register. Never send money to a number in a description or picture.';
+
+/**
+ * Repair 5 (P-5): the payment deadline of a held paid ticket, in the event's own time zone, with the
+ * time computed by the server. English only, like PAYMENT_SAFETY_LINE: Swahili screens show it too
+ * until a Swahili version is approved.
+ */
+export function payByLine(holdExpiresAt: string | Date, zone: string): string {
+  const at = new Date(holdExpiresAt);
+  if (Number.isNaN(at.getTime())) return '';
+  const timeZone = isValidTimeZone(zone) ? zone : 'UTC';
+  let name = timeZone;
+  try {
+    name = new Intl.DateTimeFormat('en-GB', { timeZone, timeZoneName: 'long' }).formatToParts(at).find((p) => p.type === 'timeZoneName')?.value ?? timeZone;
+  } catch {
+    // Older engines without zone names: the zone's own id is still exact.
+  }
+  return `Pay by ${formatInZone(at, timeZone, 'time')} (${name}). Tickets not paid for by then are released.`;
+}

@@ -145,8 +145,11 @@ export function chatStatusKey(access: ChatAccess, kind: ListingKind): string {
 
 /* --------------------------------- Events --------------------------------- */
 
+type PaymentMethod = { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null };
+
 export interface EventViewer {
-  registration: { status: string; reference: string; amountDue: number; currency?: string } | null;
+  /** Repair 5 (P-5): when an unpaid hold ends (null when it does not lapse), and how to pay while the member owes. Older servers send neither. */
+  registration: { status: string; reference: string; amountDue: number; currency?: string; holdExpiresAt?: string | null; paymentInstructions?: string | null; paymentMethods?: PaymentMethod[] } | null;
   isOrganiser: boolean;
 }
 
@@ -198,7 +201,10 @@ export interface RegisterResult {
   amountDue: number;
   currency: string;
   paymentInstructions: string | null;
-  paymentMethods: { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null }[];
+  paymentMethods: PaymentMethod[];
+  /** Repair 5 (P-5): when an unpaid hold ends, from the server, in the event's time zone. */
+  holdExpiresAt?: string | null;
+  timezone?: string;
 }
 
 /** POST /community/events/:slug/register, exactly as the website's form sends it. */

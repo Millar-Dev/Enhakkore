@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { formatMoney } from '@enhakkore/shared';
+import { formatMoney, payByLine } from '@enhakkore/shared';
 import { ApiError, api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { CopyButton } from './Actions';
@@ -17,19 +17,53 @@ interface Ticket {
   remaining: number | null;
 }
 
+type PaymentMethod = { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null };
+
 interface Result {
   reference: string;
   status: string;
   amountDue: number;
   currency: string;
   paymentInstructions: string | null;
-  paymentMethods: { name: string; provider: string | null; accountName: string | null; accountNumber: string | null; instructions: string | null }[];
+  paymentMethods: PaymentMethod[];
+  /** Repair 5 (P-5): when an unpaid hold ends, from the server (absent on older servers, null when it does not lapse). */
+  holdExpiresAt?: string | null;
+  timezone?: string;
   /** Repair 5 (J-8): the member already held this free registration; nothing new was registered. */
   alreadyRegistered?: boolean;
 }
 
+/** Repair 5 (P-5): the pay-by time of a held ticket, in the event's time zone. */
+function PayBy({ at, zone }: { at?: string | null; zone: string }) {
+  if (!at) return null;
+  return <p className="rounded-xl bg-[#fdf3e2] p-3 text-sm font-semibold text-acacia-700" data-testid="pay-by">{payByLine(at, zone)}</p>;
+}
+
+/** How to pay: the event's own instructions and the payment methods Enhakkore gives (never numbers from a description). */
+function PaymentDetails({ instructions, methods }: { instructions: string | null; methods: PaymentMethod[] }) {
+  return (
+    <>
+      <PaymentSafety />
+      {instructions && <p className="whitespace-pre-line text-sm text-ink-soft">{instructions}</p>}
+      {methods.map((method) => (
+        <div key={method.name} className="rounded-xl border border-line p-3 text-sm">
+          <p className="font-bold text-acacia-700">{method.name}</p>
+          {method.accountName && <p>Name: {method.accountName}</p>}
+          {method.accountNumber && (
+            <p className="flex items-center gap-2">
+              Number: <span className="font-mono font-bold">{method.accountNumber}</span> <CopyButton value={method.accountNumber} />
+            </p>
+          )}
+          {method.instructions && <p className="mt-1 text-ink-muted">{method.instructions}</p>}
+        </div>
+      ))}
+      {!instructions && methods.length === 0 && <p className="text-sm text-ink-soft">Message us on WhatsApp for payment details.</p>}
+    </>
+  );
+}
+
 /** Registration for an Enhakkore-hosted event. Places are held; payment is verified by the team. */
-export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: string; tickets: Ticket[]; whatsappHref: string }) {
+export function RegisterForm({ slug, tickets: given, whatsappHref, zone = 'Africa/Dar_es_Salaam' }: { slug: string; tickets: Ticket[]; whatsappHref: string; zone?: string }) {
   const { user, status } = useSession();
   // Prices the API reported as changed since the page loaded (B5): shown here, and sent back once agreed.
   const [changed, setChanged] = useState<Record<string, { price: number; currency: string }>>({});
@@ -60,6 +94,9 @@ export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: str
             {!confirmed && mine.amountDue > 0 && ' Your registration is confirmed once the payment is verified.'}
           </p>
         </div>
+        {!confirmed && mine.amountDue > 0 && <PayBy at={mine.holdExpiresAt} zone={zone} />}
+        {/* Repair 5 (P-5): the payment details stay on the page after the registration reply. */}
+        {!confirmed && mine.amountDue > 0 && mine.paymentMethods && <PaymentDetails instructions={mine.paymentInstructions ?? null} methods={mine.paymentMethods} />}
         {!confirmed && mine.amountDue > 0 && (
           <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${mine.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
             Send payment confirmation on WhatsApp
@@ -87,23 +124,8 @@ export function RegisterForm({ slug, tickets: given, whatsappHref }: { slug: str
         </div>
         {result.status !== 'CONFIRMED' && (
           <>
-            <PaymentSafety />
-            {result.paymentInstructions && <p className="whitespace-pre-line text-sm text-ink-soft">{result.paymentInstructions}</p>}
-            {result.paymentMethods.map((method) => (
-              <div key={method.name} className="rounded-xl border border-line p-3 text-sm">
-                <p className="font-bold text-acacia-700">{method.name}</p>
-                {method.accountName && <p>Name: {method.accountName}</p>}
-                {method.accountNumber && (
-                  <p className="flex items-center gap-2">
-                    Number: <span className="font-mono font-bold">{method.accountNumber}</span> <CopyButton value={method.accountNumber} />
-                  </p>
-                )}
-                {method.instructions && <p className="mt-1 text-ink-muted">{method.instructions}</p>}
-              </div>
-            ))}
-            {!result.paymentInstructions && result.paymentMethods.length === 0 && (
-              <p className="text-sm text-ink-soft">Message us on WhatsApp for payment details.</p>
-            )}
+            <PayBy at={result.holdExpiresAt} zone={result.timezone ?? zone} />
+            <PaymentDetails instructions={result.paymentInstructions} methods={result.paymentMethods} />
             <a href={`${whatsappHref}${encodeURIComponent(` My reference is ${result.reference}.`)}`} target="_blank" rel="noreferrer noopener" className="inline-flex h-11 items-center justify-center rounded-full bg-[#217a4d] text-sm font-bold text-white">
               Send payment confirmation on WhatsApp
             </a>
