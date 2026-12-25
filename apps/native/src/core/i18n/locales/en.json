@@ -1289,7 +1289,12 @@
         "tooBig": "{{name}} is over 50 MB. Trim it to a short clip.",
         "badType": "{{name}}: this kind of video cannot be uploaded. Use MP4 or MOV."
       }
-    }
+    },
+    "restore": "Put back",
+    "restoreTitle": "Put this recap back?",
+    "restoreBody": "Members will be able to see it again.",
+    "restored": "Put back. Members can see it again.",
+    "hiddenByModerator": "Hidden from members by a moderator."
   },
   "studyGroups": {
     "title": "Study groups",

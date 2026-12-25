@@ -1289,7 +1289,12 @@
         "tooBig": "{{name}} ina zaidi ya MB 50. Ikate iwe klipu fupi.",
         "badType": "{{name}}: aina hii ya video haiwezi kupakiwa. Tumia MP4 au MOV."
       }
-    }
+    },
+    "restore": "Rudisha",
+    "restoreTitle": "Rudisha kumbukumbu hii?",
+    "restoreBody": "Wanachama wataweza kuiona tena.",
+    "restored": "Imerudishwa. Wanachama wanaweza kuiona tena.",
+    "hiddenByModerator": "Imefichwa kwa wanachama na msimamizi."
   },
   "studyGroups": {
     "title": "Vikundi vya kujisomea",

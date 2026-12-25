@@ -43,6 +43,9 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
   const [width, setWidth] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [reporting, setReporting] = useState(false);
+  // A moderator opening a recap they hid sees that it is hidden and can put it back (Repair 6 follow-up).
+  const [hidden, setHidden] = useState(recap.status === 'HIDDEN');
+  const [canRestore, setCanRestore] = useState(!!recap.canRestore);
   const reasons = useReportReasons();
   const webUrl = `${WEBSITE_URL}${recap.href ?? `/recaps/${recap.id}`}`;
   const who = recap.author.username ? `@${recap.author.username}` : recap.author.name;
@@ -75,15 +78,37 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
         },
       },
     ]);
+  const restore = () =>
+    Alert.alert(tr('recaps.restoreTitle'), tr('recaps.restoreBody'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      {
+        text: tr('recaps.restore'),
+        onPress: async () => {
+          try {
+            await api.recaps.restore(recap.id);
+            setHidden(false);
+            setCanRestore(false);
+            setNote(tr('recaps.restored'));
+            await qc.invalidateQueries({ queryKey: ['recaps'] });
+          } catch (error) {
+            setNote(errorMessage(error));
+          }
+        },
+      },
+    ]);
   // Someone else's recap: Report (and Remove, for a moderator) in one menu. One's own: Remove, as before.
+  // A hidden recap a moderator may put back: Put back only.
   const menu = () =>
-    recap.canReport
-      ? Alert.alert(tr('report.menu'), undefined, [
-          { text: tr('happening.report'), onPress: () => setReporting(true) },
-          ...(recap.canDelete ? [{ text: tr('recaps.remove'), style: 'destructive' as const, onPress: remove }] : []),
-          { text: tr('common.cancel'), style: 'cancel' as const },
-        ])
-      : remove();
+    canRestore
+      ? restore()
+      : recap.canReport
+        ? Alert.alert(tr('report.menu'), undefined, [
+            { text: tr('happening.report'), onPress: () => setReporting(true) },
+            ...(recap.canDelete ? [{ text: tr('recaps.remove'), style: 'destructive' as const, onPress: remove }] : []),
+            { text: tr('common.cancel'), style: 'cancel' as const },
+          ])
+        : remove();
+  const hasMenu = canRestore || (!hidden && (recap.canDelete || !!recap.canReport));
   const profile = memberPath(recap.author.username);
 
   return (
@@ -103,12 +128,18 @@ export function RecapCard({ recap, showActivity = true, onOpen, onRemoved }: { r
             <Text variant="caption" tone="muted" numberOfLines={1}>{[ago(recap.createdAt), recap.community?.name].filter(Boolean).join(' · ')}</Text>
           </View>
         </Pressable>
-        {recap.canDelete || recap.canReport ? (
-          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={recap.canReport ? tr('report.menu') : tr('recaps.removeTitle')} hitSlop={8} testID="recap-menu" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+        {hasMenu ? (
+          <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={canRestore ? tr('recaps.restore') : recap.canReport ? tr('report.menu') : tr('recaps.removeTitle')} hitSlop={8} testID="recap-menu" style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="ellipsis-horizontal" size={20} color={t.colors.textMuted} />
           </Pressable>
         ) : null}
       </View>
+
+      {hidden ? (
+        <View style={{ marginHorizontal: t.space[3], marginBottom: t.space[2], borderRadius: 12, paddingHorizontal: t.space[3], paddingVertical: t.space[2], backgroundColor: t.colors.background }} testID="recap-hidden">
+          <Text variant="caption" weight="bold" tone="muted">{tr('recaps.hiddenByModerator')}</Text>
+        </View>
+      ) : null}
 
       {recap.media.length ? (
         <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ backgroundColor: '#000' }}>
