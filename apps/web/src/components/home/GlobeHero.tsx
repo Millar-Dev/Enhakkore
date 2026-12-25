@@ -66,7 +66,7 @@ const LEVELS: { key: GlobeItem['group']; label: string; icon: string; blurb: str
     label: 'Impact',
     icon: 'impact',
     blurb: 'Community projects and WSC — We Save Children',
-    subs: IMPACT_SUBCATEGORIES.map((item) => ({ key: item.key, label: item.label, href: item.key === 'VOLUNTEERING' ? '/impact#volunteer' : item.key === 'DONATIONS' ? '/donate' : item.key === 'STORIES' ? '/stories' : undefined })),
+    subs: IMPACT_SUBCATEGORIES.map((item) => ({ key: item.key, label: item.label, href: item.key === 'VOLUNTEERING' ? '/impact#volunteer' : item.key === 'DONATIONS' ? '/donate' : item.key === 'STORIES' ? '/community#stories' : undefined })),
   },
 ];
 const EXPERIENCE_PIN: Record<string, string> = { SPORTS: 'sports', GAMING: 'gaming', PARTIES: 'events', COMMUNITIES: 'communities' };

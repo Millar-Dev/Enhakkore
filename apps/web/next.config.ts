@@ -54,6 +54,8 @@ const nextConfig: NextConfig = {
       { source: '/:path((?!\\.well-known/).*)', has: [{ type: 'host', value: 'theenhakkore.com' }], destination: 'https://www.theenhakkore.com/:path', permanent: true },
       { source: '/packages/:slug', destination: '/travel/:slug', permanent: true },
       // Common guesses for the sign-up and sign-in pages.
+      // Stories are listed on the Community page; there is no /stories index.
+      { source: '/stories', destination: '/community#stories', permanent: false },
       { source: '/signup', destination: '/join', permanent: true },
       { source: '/register', destination: '/join', permanent: true },
       { source: '/login', destination: '/signin', permanent: true },

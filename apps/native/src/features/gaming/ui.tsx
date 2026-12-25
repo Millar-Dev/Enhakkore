@@ -104,6 +104,7 @@ export function Avatar({ uri, name, size = 44 }: { uri?: string | null; name: st
 
 export function SearchBox({ value, onChange, onSubmit, placeholder, testID }: { value: string; onChange: (v: string) => void; onSubmit?: () => void; placeholder: string; testID?: string }) {
   const t = useTheme();
+  const { t: tr } = useTranslation();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space[2], borderRadius: 999, borderWidth: 1, borderColor: t.colors.border, backgroundColor: t.colors.surface, paddingHorizontal: t.space[3], minHeight: 48 }}>
       <Ionicons name="search" size={18} color={t.colors.textMuted} />
@@ -120,7 +121,7 @@ export function SearchBox({ value, onChange, onSubmit, placeholder, testID }: { 
         testID={testID}
       />
       {value ? (
-        <Pressable onPress={() => { onChange(''); }} accessibilityRole="button" hitSlop={8}>
+        <Pressable onPress={() => { onChange(''); }} accessibilityRole="button" accessibilityLabel={tr('common.clear')} hitSlop={8}>
           <Ionicons name="close-circle" size={18} color={t.colors.textFaint} />
         </Pressable>
       ) : null}

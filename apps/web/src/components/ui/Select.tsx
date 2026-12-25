@@ -161,6 +161,7 @@ export function Select({ children, value, defaultValue, onChange, name, id, clas
         ref={trigger}
         id={id}
         type="button"
+        role="combobox"
         disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
