@@ -172,9 +172,13 @@ describe('cancelling some of the tickets', () => {
   });
 
   test('two purchases of one person are separate', async () => {
-    const on = await event({ price: 0 });
+    // Repair 5 (J-8): a signed-in member no longer registers twice for a free event, so the two
+    // purchases are made on a paid event, where buying more tickets later is still allowed.
+    const on = await event({ price: 10_000 });
     const first = await d.buy(on, 2);
+    await d.ok(d.pay(first.id, 20_000));
     const second = await d.buy(on, 3, { member: first.member, phone: first.phone });
+    await d.ok(d.pay(second.id, 30_000));
     await d.ok(d.cancelSome(second.id, 1));
     await is(first.id, { valid: 2 }, 'first untouched');
     await is(second.id, { valid: 2 }, 'second changed');
