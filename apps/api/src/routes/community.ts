@@ -29,6 +29,7 @@ import { locationShown } from '../services/social';
 import { OWNER_ALIAS, hiddenOwnerIds, ownerHiddenFrom, ownersHiddenFrom } from '../services/ownerPresence';
 import { namedActivityWhere } from '../services/participantPrivacy';
 import { activityIsMixedAge, activitySpaceHost, ageGroup, appearsTo, assertCanConnect, assertSpaceAdmits, canPrivatelyInteract, discoverableWhere, discoveryGroupOf, mayViewProfile, rosterFilter, spaceAdmits, viewerGroup } from '../services/ageSafety';
+import { plainDayEndEat } from '../lib/eatDay';
 
 /**
  * What members and visitors send: enquiries, trip applications, event
@@ -264,7 +265,7 @@ communityRouter.post(
     }
     if (departure.startDate.getTime() < Date.now()) throw ApiError.unprocessable('That departure has already left.', 'departure_past');
     if (departure.status === 'CLOSED') throw ApiError.unprocessable('Applications for this date are closed.', 'departure_closed');
-    if (departure.bookingDeadline && departure.bookingDeadline.getTime() + 12 * 3600000 < Date.now()) {
+    if (departure.bookingDeadline && plainDayEndEat(departure.bookingDeadline).getTime() < Date.now()) {
       throw ApiError.unprocessable('The application deadline for this date has passed.', 'deadline_passed');
     }
 

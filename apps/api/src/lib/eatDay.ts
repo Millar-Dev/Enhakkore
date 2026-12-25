@@ -18,3 +18,10 @@ export const eatDayStart = (day: string) => new Date(`${day}T00:00:00+03:00`);
 
 /** The last millisecond of a day (YYYY-MM-DD) in East Africa: 23:59:59.999 EAT. */
 export const eatDayEnd = (day: string) => new Date(`${day}T23:59:59.999+03:00`);
+
+/**
+ * When a date-only deadline (stored as midnight UTC of the picked day, as date fields
+ * are) has passed: at the end of that day in East Africa, 23:59:59.999 EAT. The trip
+ * page and the application must agree, so both use this.
+ */
+export const plainDayEndEat = (stored: Date | string) => new Date(new Date(stored).getTime() + 24 * 3600_000 - EAT_OFFSET_MS - 1);

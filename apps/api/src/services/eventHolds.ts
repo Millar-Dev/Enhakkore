@@ -67,6 +67,17 @@ export function holdExpiresAt(reg: { status: string; amountDue: number; amountPa
   return new Date(from.getTime() + EVENT_HOLD_MINUTES * 60_000);
 }
 
+/**
+ * Registrations that ever had a payment recorded (an income line), even one later
+ * marked "not received". Their amount paid can be back at 0, but they are no longer
+ * an unpaid hold: the team decides what happens to them, never the 30-minute timer.
+ */
+async function everRecordedPayment(ids: string[], db: Prisma.TransactionClient | typeof prisma = prisma): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const lines = await db.financeTransaction.findMany({ where: { registrationId: { in: ids }, type: 'INCOME' }, select: { registrationId: true } });
+  return new Set(lines.map((line) => line.registrationId!).filter(Boolean));
+}
+
 /** Where-clause for unpaid holds that have expired. */
 function expiredHoldWhere(eventId?: string): Prisma.EventRegistrationWhereInput {
   return {
@@ -111,10 +122,13 @@ const EXPIRED_NOTE = `[Hold expired: not paid within ${EVENT_HOLD_MINUTES} minut
  */
 export async function releaseExpiredHolds(eventId?: string, db?: Prisma.TransactionClient): Promise<number> {
   const client = db ?? prisma;
-  const expired = await client.eventRegistration.findMany({ where: expiredHoldWhere(eventId), select: { id: true, ticketId: true, quantity: true, validQuantity: true, notes: true }, take: 500 });
+  const candidates = await client.eventRegistration.findMany({ where: expiredHoldWhere(eventId), select: { id: true, ticketId: true, quantity: true, validQuantity: true, notes: true }, take: 500 });
+  const paidOnce = await everRecordedPayment(candidates.map((hold) => hold.id), client);
+  const expired = candidates.filter((hold) => !paidOnce.has(hold.id));
   const released: string[] = [];
   for (const hold of expired) {
     const release = async (tx: Prisma.TransactionClient) => {
+      if ((await everRecordedPayment([hold.id], tx)).size) return false;
       const moved = await tx.eventRegistration.updateMany({
         where: { id: hold.id, status: 'PENDING_PAYMENT', amountPaid: 0 },
         data: { status: 'CANCELLED', notes: `${hold.notes ? `${hold.notes}\n` : ''}${EXPIRED_NOTE}`.slice(0, 1000) },
@@ -171,18 +185,25 @@ export async function tellBuyersHoldEnded(ids?: string[]): Promise<number> {
  * wakes the database only then. A hold already past its time is due now.
  */
 export async function nextHoldDue(): Promise<Date | null> {
-  const [oldest, reopen] = await Promise.all([
-    prisma.eventRegistration.findFirst({
+  const [oldestRows, reopenRows] = await Promise.all([
+    prisma.eventRegistration.findMany({
       where: { status: 'PENDING_PAYMENT', amountDue: { gt: 0 }, amountPaid: 0, adjustments: { none: reopenedSince() } },
       orderBy: { createdAt: 'asc' },
-      select: { createdAt: true },
+      select: { id: true, createdAt: true },
+      take: 50,
     }),
-    prisma.registrationAdjustment.findFirst({
+    prisma.registrationAdjustment.findMany({
       where: { ...reopenedSince(), registration: { status: 'PENDING_PAYMENT', amountDue: { gt: 0 }, amountPaid: 0 } },
       orderBy: { createdAt: 'asc' },
-      select: { createdAt: true },
+      select: { registrationId: true, createdAt: true },
+      take: 50,
     }),
   ]);
+  // A registration whose payment was later marked "not received" never lapses by
+  // itself, so it must not keep waking the job (and the database) either.
+  const paidOnce = await everRecordedPayment([...oldestRows.map((row) => row.id), ...reopenRows.map((row) => row.registrationId)]);
+  const oldest = oldestRows.find((row) => !paidOnce.has(row.id));
+  const reopen = reopenRows.find((row) => !paidOnce.has(row.registrationId));
   const times = [oldest?.createdAt, reopen?.createdAt].filter((d): d is Date => !!d).map((d) => d.getTime() + EVENT_HOLD_MINUTES * 60_000);
   return times.length ? new Date(Math.min(...times)) : null;
 }

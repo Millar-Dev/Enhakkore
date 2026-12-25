@@ -21,7 +21,7 @@ import { ApiError, pageParams, paginated, route } from '../lib/http';
 import { parseList, parseObjects } from '../lib/json';
 import { holderTickets } from '../services/holderTickets';
 import { prisma } from '../lib/prisma';
-import { eatDayEnd, eatDayStart } from '../lib/eatDay';
+import { eatDayEnd, eatDayStart, plainDayEndEat } from '../lib/eatDay';
 import { eventPaymentMethods, holdExpiresAt, releaseExpiredHolds } from '../services/eventHolds';
 import { niaSettings } from '../services/nia';
 import { textContains } from '../lib/search';
@@ -688,7 +688,7 @@ export const TRIP_PUBLIC_INCLUDE = {
 export function toTrip(row: Row, full = false): Row {
   const now = Date.now();
   const departures = (row.departures ?? []).map((departure: Row) => {
-    const deadline = departure.bookingDeadline ? new Date(departure.bookingDeadline).getTime() + 86400000 : null;
+    const deadline = departure.bookingDeadline ? plainDayEndEat(departure.bookingDeadline).getTime() : null;
     const started = new Date(departure.startDate).getTime() < now;
     const seatsLeft = Math.max(0, departure.capacity - departure.seatsBooked);
     return {
