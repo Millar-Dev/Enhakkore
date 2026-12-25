@@ -9,6 +9,8 @@ import { changeAccountKeepingAnOwner } from '../middleware/auth';
 import { disconnectUser } from '../realtime/socket';
 import { audit } from './audit';
 import { decryptText, encryptText, tryDecryptText } from '../lib/crypto';
+import { env } from '../env';
+import { retryOnConflict } from '../lib/txConflict';
 
 /**
  * Repair 3 (A-9): a sealed copy of a reported chat message.
@@ -221,21 +223,38 @@ export async function tellReporter(report: { id: string; reporterId: string | nu
 /* ------------- Extra gaps: one open report per member per item, even when sent at once ------------- */
 
 const filing = new Map<string, Promise<unknown>>();
+const isPostgres = /^postgres(ql)?:\/\//.test(env.databaseUrl);
 
 /**
  * Saves a report unless the same member already has an open report about the same item: then nothing new is
- * saved, nobody is alerted again, and the existing report is returned with duplicate = true. Two requests sent
- * at the same moment are taken one after the other (per member and item, in this server process); a closed
- * report does not stop a new one.
+ * saved, nobody is alerted again, and the existing report is returned with duplicate = true. A closed report
+ * does not stop a new one.
+ *
+ * Safe across several API servers sharing one database (Repair 3 correction 2): the check and the save run in
+ * one transaction. On PostgreSQL the transaction first takes an advisory lock on "member + item", held until
+ * it commits, so a second server's transaction for the same member and item waits and then finds the first
+ * report. On SQLite only one writer can commit at a time; a transaction that loses that race is retried and
+ * then finds the first report. Within one server, requests are also queued per member and item, so they do
+ * not all wait on the database.
  */
 export async function fileReport(data: { reporterId: string; targetType: string; targetId: string; reason: string; details?: string | null }) {
   const key = `${data.reporterId}:${data.targetType}:${data.targetId}`;
   const previous = filing.get(key) ?? Promise.resolve();
-  const work = previous.catch(() => undefined).then(async () => {
-    const open = await prisma.report.findFirst({ where: { reporterId: data.reporterId, targetType: data.targetType, targetId: data.targetId, status: { in: OPEN_STATUSES } } });
-    if (open) return { report: open, duplicate: true };
-    return { report: await prisma.report.create({ data }), duplicate: false };
-  });
+  const work = previous.catch(() => undefined).then(() =>
+    retryOnConflict(
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            if (isPostgres) await tx.$queryRaw`SELECT 1 AS ok FROM pg_advisory_xact_lock(hashtext(${`report:${key}`}))`;
+            const open = await tx.report.findFirst({ where: { reporterId: data.reporterId, targetType: data.targetType, targetId: data.targetId, status: { in: OPEN_STATUSES } } });
+            if (open) return { report: open, duplicate: true };
+            return { report: await tx.report.create({ data }), duplicate: false };
+          },
+          { maxWait: 10_000, timeout: 20_000 },
+        ),
+      6,
+    ),
+  );
   filing.set(key, work);
   try {
     return await work;
