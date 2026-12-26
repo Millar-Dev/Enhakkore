@@ -30,6 +30,7 @@ import { ThemeSync } from '@/features/settings/ThemeSync';
 import { EmailConfirmSheetHost } from '@/features/account/EmailConfirmSheet';
 import { HeldPostSheetHost } from '@/features/moderation/HeldPostSheet';
 import { ConfirmProvider } from '@/ui/useConfirm';
+import { IntroShowing, barStyleFor, stackStatusBar, useBarStyle } from '@/ui/statusBar';
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -70,7 +71,9 @@ export default function RootLayout() {
               <SessionProvider>
                 <Bars intro={intro} />
                 <ThemeSync />
-                <RootNavigator />
+                <IntroShowing.Provider value={intro}>
+                  <RootNavigator />
+                </IntroShowing.Provider>
                 {/* "Waiting for review" when a post is held for a moderator. */}
                 <HeldPostSheetHost />
                 {/* "Confirm your email" over the screen before money, hosting and voting. */}
@@ -93,8 +96,7 @@ export default function RootLayout() {
 
 /** The phone's clock and signs: light on dark pages (and over the opening), dark on light ones. */
 function Bars({ intro }: { intro: boolean }) {
-  const dark = useTheme().name === 'dark';
-  const light = intro || dark;
+  const light = barStyleFor(useTheme().name, intro) === 'light';
   // <StatusBar> alone leaves the clock white on white on recent Android: see modules/system-bars.
   useEffect(() => setDarkSigns(!light), [light]);
   return <StatusBar style={light ? 'light' : 'dark'} />;
@@ -105,6 +107,7 @@ function RootNavigator() {
   const { updateRequired, maintenance } = useAppConfig();
   const theme = useTheme();
   const reduce = useReducedMotion();
+  const bars = useBarStyle(theme.name);
   useTranslation(); // re-render on language change
 
   if (updateRequired) return <UpdateRequired />;
@@ -127,6 +130,8 @@ function RootNavigator() {
           headerShown: false,
           contentStyle: { backgroundColor: theme.colors.background },
           animation: reduce ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
+          // On iPhone the top screen decides the clock's colour, so it is given the app's theme (src/ui/statusBar).
+          ...stackStatusBar(bars),
         }}
       >
         <Stack.Protected guard={access.auth} redirectTo={landing}>
