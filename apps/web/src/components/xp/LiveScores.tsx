@@ -529,11 +529,13 @@ export function ScoresBoard() {
   return (
     <div>
       {sport === 'football' && <GoalBanner goal={goal} />}
-      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1" role="tablist" aria-label="Sports">
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 py-1">
+      <div className="flex shrink-0 gap-2" role="tablist" aria-label="Sports">
         {picked.map((k) => {
           const x = SCORE_SPORTS.find((s) => s.key === k)!;
           return <button key={k} type="button" role="tab" aria-selected={sport === k} onClick={() => { setSport(k); setFilter('all'); }} className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[0.82rem] font-semibold shadow-sm ${sport === k ? 'bg-pitch text-white' : 'bg-white text-[#0b0e16] ring-1 ring-black/5'}`}><span aria-hidden>{x.emoji}</span>{x.label}</button>;
         })}
+      </div>
         <button type="button" onClick={() => setPicking(true)} className="inline-flex h-10 shrink-0 items-center gap-1 rounded-full bg-white px-3.5 text-[0.82rem] font-bold text-pitch shadow-sm ring-1 ring-pitch/40">＋ Sports</button>
       </div>
       <div ref={stripRef} className="no-scrollbar -mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 py-1">{days.map((d) => <button key={d.value} type="button" aria-pressed={date === d.value} onClick={() => setDate(d.value)} className={`inline-flex h-10 shrink-0 items-center rounded-full px-3 text-[0.8rem] font-semibold ${date === d.value ? 'bg-[#0b0e16] text-white' : 'bg-white ring-1 ring-black/5'}`} suppressHydrationWarning>{d.label}</button>)}</div>

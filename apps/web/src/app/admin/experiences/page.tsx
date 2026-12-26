@@ -78,7 +78,7 @@ function Communities() {
       </div>
       {msg && <p role="status" className="mt-2 text-sm font-semibold">{msg}</p>}
       {rows === null ? <p className="mt-3 text-sm">Loading…</p> : (
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Experiences table">
           <table className="w-full min-w-[46rem] text-left text-sm">
             <thead><tr className="text-ink-muted"><th className="py-2">Name</th><th>Category</th><th>Country</th><th>Members</th>{!parent && <th>Groups</th>}<th>Status</th><th>Actions</th></tr></thead>
             <tbody className="divide-y divide-line">

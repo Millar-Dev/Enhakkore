@@ -178,12 +178,12 @@ export default function StaffPage() {
             <p className="text-lg font-bold text-acacia-700">{editing.id ? `Edit “${editing.name}”` : 'New role'}</p>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               <input className="field" placeholder="Role name" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
-              <Select className="field" value={editing.scope} onChange={(event) => setScope(event.target.value)}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></Select>
+              <Select aria-label="What this role sees" className="field" value={editing.scope} onChange={(event) => setScope(event.target.value)}><option value="ALL">Sees everything in its sections</option><option value="OWN">Sees only listings assigned to them (partners)</option></Select>
               <input className="field sm:col-span-2" placeholder="What this role is for" value={editing.description ?? ''} onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
             </div>
             {own && <p className="mt-3 rounded-xl bg-[#fbf6ec] p-3 text-sm text-ink-soft" data-testid="partner-role-note">For partner businesses. They work on the places, experiences and events assigned to them, read enquiries about their own places, and see nothing of anyone else’s. Payment instructions, organiser names and ticket links stay with the team.</p>}
             {!own && <label className="mt-3 flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={editing.permissions.includes('*')} onChange={() => toggle('*')} /> Everything (super administrator)</label>}
-            <div className="mt-3 overflow-x-auto">
+            <div className="mt-3 overflow-x-auto" tabIndex={0} role="region" aria-label="Staff table">
               <table className="w-full min-w-[560px] text-xs">
                 <thead><tr><th className="py-2 text-left">Section</th>{roles.data.actions.map((action) => <th key={action.key}>{action.label}</th>)}</tr></thead>
                 <tbody className="divide-y divide-line">

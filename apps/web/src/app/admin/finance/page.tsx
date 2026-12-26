@@ -112,7 +112,7 @@ export default function FinancePage() {
                 ))}
               </div>
               <Panel title="Monthly">
-                <div className="overflow-x-auto">
+                <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Finance table">
                   <table className="w-full min-w-[560px] text-sm">
                     <thead className="text-left text-xs text-ink-muted"><tr><th className="py-2">Month</th><th>Income</th><th>Expenses</th><th>Refunds</th><th>Net</th></tr></thead>
                     <tbody className="divide-y divide-line">
@@ -172,8 +172,8 @@ export default function FinancePage() {
             ))}
           </div>
           <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
-            <Select className="field" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option><option value="REFUND">Refund</option></Select>
-            <Select className="field" value={filters.division} onChange={(event) => setFilters({ ...filters, division: event.target.value })}><option value="">All divisions</option>{Object.entries(DIVISION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
+            <Select aria-label="Type" className="field" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}><option value="">All types</option><option value="INCOME">Income</option><option value="EXPENSE">Expense</option><option value="REFUND">Refund</option></Select>
+            <Select aria-label="Division" className="field" value={filters.division} onChange={(event) => setFilters({ ...filters, division: event.target.value })}><option value="">All divisions</option>{Object.entries(DIVISION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</Select>
             <input className="field" placeholder="Currency (e.g. TZS)" value={filters.currency} onChange={(event) => setFilters({ ...filters, currency: event.target.value.toUpperCase() })} />
             <input className="field" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
             <input className="field" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />

@@ -53,7 +53,7 @@ export default function DepartureBudget({ params }: { params: Promise<{ id: stri
 
           <Panel title="Participants">
             {departure.bookings.length === 0 ? <p className="text-sm text-ink-muted">No applications yet.</p> : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Departure table">
                 <table className="w-full min-w-[640px] text-left text-sm">
                   <thead className="text-xs text-ink-muted"><tr><th className="py-2">Reference</th><th>Name</th><th>Travellers</th><th>Status</th><th className="text-right">Paid</th><th className="text-right">Balance</th></tr></thead>
                   <tbody className="divide-y divide-line">

@@ -207,7 +207,7 @@ export function ReportButton({ targetType, targetId }: { targetType: string; tar
         setSent(true);
       }}
     >
-      <Select name="reason" className="field" required defaultValue="">
+      <Select aria-label="Reason" name="reason" className="field" required defaultValue="">
         <option value="" disabled>
           Why are you reporting this?
         </option>

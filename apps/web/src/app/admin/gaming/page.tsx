@@ -338,7 +338,7 @@ function Invites() {
   return (
     <Panel title="Gaming invitations (monitoring)">
       <p className="mb-3 text-sm text-ink-muted">Counts only. Locations are never stored exactly and are never shown here; who declined is not recorded for anyone to see.</p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Gaming table">
         <table className="w-full min-w-[36rem] text-sm">
           <thead className="text-left text-xs uppercase text-ink-muted"><tr><th className="p-2">When</th><th className="p-2">Kind</th><th className="p-2">Game</th><th className="p-2">Accepted</th><th className="p-2">Notified</th><th className="p-2">Status</th></tr></thead>
           <tbody>{(data?.items ?? []).map((i) => <tr key={i.id} className="border-t border-line"><td className="p-2">{date(i.createdAt)}</td><td className="p-2">{i.kind.toLowerCase()}</td><td className="p-2">{i.game} · {i.platform}</td><td className="p-2">{i.accepted}/{i.slotsNeeded}</td><td className="p-2">{i.kind === 'EXTERNAL' ? 'link' : i.notified}</td><td className="p-2">{i.status.toLowerCase()}</td></tr>)}</tbody>

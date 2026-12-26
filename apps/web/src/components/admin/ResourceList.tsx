@@ -125,8 +125,8 @@ export function ResourceList({ resource }: { resource: ResourceDef }) {
       )}
 
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder={`Search ${resource.plural.toLowerCase()}`} className="field" />
-        <Select value={sort} onChange={(event) => setSort(event.target.value)} className="field sm:w-60">
+        <input value={q} onChange={(event) => { setQ(event.target.value); setPage(1); }} placeholder={`Search ${resource.plural.toLowerCase()}`} aria-label={`Search ${resource.plural.toLowerCase()}`} className="field" />
+        <Select aria-label="Sort by" value={sort} onChange={(event) => setSort(event.target.value)} className="field sm:w-60">
           <option value="updatedAt:desc">Recently changed</option>
           <option value="createdAt:desc">Newest first</option>
           <option value="createdAt:asc">Oldest first</option>

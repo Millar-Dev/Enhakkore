@@ -483,8 +483,8 @@ function Posts() {
     <div className="space-y-3">
       <div className="grid gap-2 sm:grid-cols-[1fr_12rem_12rem]">
         <input className="field" placeholder="Search titles, teams, picks" value={q} onChange={(e) => setQ(e.target.value)} />
-        <Select className="field" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds</option><option value="SLIP">Bet slips</option><option value="PREDICTION">Predictions</option><option value="TIP">Tips</option></Select>
-        <Select className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any status</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="HIDDEN">Hidden</option><option value="ARCHIVED">Archived</option></Select>
+        <Select aria-label="Kind" className="field" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">All kinds</option><option value="SLIP">Bet slips</option><option value="PREDICTION">Predictions</option><option value="TIP">Tips</option></Select>
+        <Select aria-label="Status" className="field" value={status} onChange={(e) => setStatus(e.target.value)}><option value="">Any status</option><option value="DRAFT">Draft</option><option value="PUBLISHED">Published</option><option value="HIDDEN">Hidden</option><option value="ARCHIVED">Archived</option></Select>
       </div>
       {error && <p className="text-sm text-danger">{error}</p>}
       {!data ? <p className="text-sm">Loading…</p> : !data.items.length ? <Panel><p className="text-sm text-ink-muted">Nothing yet.</p></Panel> : data.items.map((p) => (

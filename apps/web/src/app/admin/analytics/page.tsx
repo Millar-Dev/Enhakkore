@@ -31,7 +31,7 @@ export default function AnalyticsPage() {
           </Panel>
           <Panel title="Most engaged listings">
             {data.items.length === 0 ? <p className="text-sm text-ink-muted">No engagement recorded yet. Views are counted once per visitor per day; refreshing does not count.</p> : (
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Analytics table">
                 <table className="w-full text-sm">
                   <thead className="text-left text-xs uppercase tracking-wider text-ink-muted"><tr><th className="py-2">Listing</th>{KINDS.map((kind) => <th key={kind} className="px-2 py-2 text-right">{kind.toLowerCase()}</th>)}</tr></thead>
                   <tbody>

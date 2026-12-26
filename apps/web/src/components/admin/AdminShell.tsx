@@ -120,7 +120,7 @@ export function AdminShell({ title, actions, children, permission, team = false 
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder="Find a section or setting — e.g. “WhatsApp”, “prices”, “expenses”"
-                className="h-11 w-full max-w-xl rounded-full border border-[#ddd] bg-white px-4 text-sm text-[#0b0e16] shadow-[0_2px_10px_-6px_rgba(0,0,0,.25)] placeholder:text-[#5d6474] focus:border-[#0b0e16] focus:outline-none"
+                className="h-11 w-full max-w-xl text-ellipsis rounded-full border border-[#ddd] bg-white px-4 text-sm text-[#0b0e16] shadow-[0_2px_10px_-6px_rgba(0,0,0,.25)] placeholder:text-[#5d6474] focus:border-[#0b0e16] focus:outline-none"
                 aria-label="Search the control centre"
               />
               {matches.length > 0 && (

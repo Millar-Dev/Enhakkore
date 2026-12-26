@@ -183,6 +183,11 @@ body {
     outline-offset: 2px;
     border-radius: 4px;
   }
+  /* A field drawn without its own outline (a search pill) outlines its box instead. */
+  :is(label, div, form):has(> input.outline-none:focus-visible, > textarea.outline-none:focus-visible) {
+    outline: 2px solid var(--color-acacia-600);
+    outline-offset: 2px;
+  }
 
   ::selection {
     background: var(--color-acacia-100);
@@ -944,7 +949,7 @@ html[data-intro='off'] .enh-intro { display: none; }
 .enh-intro .glint { opacity: 0; animation: enh-intro-glint .7s ease 1.3s; }
 .enh-intro-word { display: flex; margin-top: 18px; padding-left: .22em; font-family: var(--font-serif); font-size: 26px; letter-spacing: .22em; color: #f4efe6; }
 .enh-intro-word span { opacity: 0; transform: translateY(8px); animation: enh-intro-letter .5s cubic-bezier(.2,.8,.2,1) forwards; }
-.enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(244,239,230,.35); }
+.enh-intro-skip { position: absolute; bottom: max(24px, env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 12px; color: rgba(244,239,230,.72); }
 @keyframes enh-intro-draw { to { stroke-dashoffset: 0; } }
 @keyframes enh-intro-bar { to { transform: scaleX(1); } }
 @keyframes enh-intro-pop { to { transform: scale(1); } }
