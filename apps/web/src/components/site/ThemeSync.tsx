@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { DEFAULT_THEME, themeInfo, type ThemeId } from '@enhakkore/shared';
 import { useSession } from '@/lib/session';
 import { followTheme, refreshThemes, whenMoved } from '@/lib/theme';
@@ -20,7 +20,9 @@ export function ThemeSync() {
 
   const [gone, setGone] = useState<ThemeId | null>(null);
 
-  useEffect(() => followTheme(), []);
+  // Before the browser paints: if React ever rebuilds the page after a hydration failure it wipes the theme
+  // from <html>, and putting it back after the paint showed a frame of the default theme (a white flash).
+  useLayoutEffect(() => followTheme(), []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;

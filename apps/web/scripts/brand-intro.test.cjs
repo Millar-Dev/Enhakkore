@@ -64,3 +64,9 @@ test('footer link keys are unique within each group, and every destination is un
   assert.equal((footer.match(/<li key=\{footerLinkKey\(link\)\}>/g) || []).length, 2, 'both layouts use the unique key');
   assert.doesNotMatch(footer, /<li key=\{link\.href\}>/);
 });
+
+test('ThemeSync puts the saved theme back before the browser paints (no flash after a hydration rebuild)', () => {
+  const text = read('components/site/ThemeSync.tsx');
+  assert.match(text, /useLayoutEffect\(\(\) => followTheme\(\), \[\]\)/);
+  assert.doesNotMatch(text, /useEffect\(\(\) => followTheme\(\), \[\]\)/, 'after the paint leaves one frame in the default theme');
+});
