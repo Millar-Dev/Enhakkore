@@ -932,6 +932,7 @@ input[type='search'] {
   animation: enh-intro-out 0.45s cubic-bezier(.4,0,.2,1) 2.35s forwards;
 }
 html[data-intro='off'] .enh-intro { display: none; }
+@media (prefers-reduced-motion: reduce) { .enh-intro { display: none; } }
 .enh-intro.is-skipped { animation: enh-intro-out 0.25s ease forwards; }
 .enh-intro-stage { position: relative; display: flex; flex-direction: column; align-items: center; animation: enh-intro-grow 0.45s cubic-bezier(.4,0,.2,1) 2.35s forwards; }
 .enh-intro-glow {

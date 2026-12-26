@@ -4,48 +4,7 @@ import { StayConnected } from '@/components/public/StayConnected';
 import { waHref, waNumbers } from '@/lib/site';
 import { WscLogo } from './BrandLogo';
 import { SocialIcon } from './SocialIcon';
-
-const COLUMNS = [
-  {
-    title: 'Explore',
-    links: [
-      { href: '/experiences', label: 'Experiences' },
-      { href: '/travel', label: 'Travel & trips' },
-      { href: '/experiences', label: 'Discover places' },
-      { href: '/experiences?section=FOOD', label: 'Food & dining' },
-      { href: '/destinations', label: 'Destinations' },
-    ],
-  },
-  {
-    title: 'Community',
-    links: [
-      { href: '/experiences/communities', label: 'Communities' },
-      { href: '/experiences#upcoming', label: 'Events' },
-      { href: '/experiences/c/sports', label: 'Sports' },
-      { href: '/experiences/gaming', label: 'Gaming' },
-      { href: '/experiences/host', label: 'Host & Organise' },
-    ],
-  },
-  {
-    title: 'Impact',
-    links: [
-      { href: '/impact', label: 'WSC — We Save Children' },
-      { href: '/impact#projects', label: 'Our projects' },
-      { href: '/impact#volunteer', label: 'Get involved' },
-      { href: '/donate', label: 'Donate' },
-    ],
-  },
-  {
-    title: 'Support',
-    links: [
-      { href: '/contact', label: 'Contact us' },
-      { href: '/faq', label: 'Help & FAQs' },
-      { href: '/partner', label: 'Partner with us' },
-      { href: '/about', label: 'About Enhakkore' },
-      { href: '/legal', label: 'Privacy & terms' },
-    ],
-  },
-];
+import { FOOTER_COLUMNS as COLUMNS, footerLinkKey } from './footerLinks';
 
 /**
  * The site footer: deep navy with a gold rule, the original logo prepared for
@@ -89,7 +48,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                   <p className="text-sm font-bold text-white">{column.title}</p>
                   <ul className="mt-3 space-y-1">
                     {column.links.map((link) => (
-                      <li key={link.href}>
+                      <li key={footerLinkKey(link)}>
                         <Link href={link.href} className="inline-flex min-h-9 items-center text-[0.875rem] text-white/70 transition-colors hover:text-clay-400">{link.label}</Link>
                       </li>
                     ))}
@@ -106,7 +65,7 @@ export function Footer({ settings }: { settings: SiteSettings }) {
                   </summary>
                   <ul className="grid grid-cols-2 gap-x-4 pb-3">
                     {column.links.map((link) => (
-                      <li key={link.href}>
+                      <li key={footerLinkKey(link)}>
                         <Link href={link.href} className="flex min-h-10 items-center text-[0.875rem] text-white/75 hover:text-clay-400">{link.label}</Link>
                       </li>
                     ))}
